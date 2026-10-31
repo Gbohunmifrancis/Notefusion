@@ -208,11 +208,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (a PDF's first 4 drawn by `pdftoppm`), keeps the first key signature where homr drops it on later systems, takes the top
   staff's top note at each moment as the tune (a top staff that began in the treble clef and is later read in the bass —
   homr losing a songbook system's tune and reporting its piano bass — is left out), reads a page again with its lighting
-  evened out (`_even_light`) when it yields under `FEW_NOTES` (16) and keeps the better reading, and hands that to the score path; the sheet says `READ_CONFIDENCE` (0.7), so the
+  evened out (`_even_light`) when it yields under `FEW_NOTES` (16), and a photo under `ENLARGE_BELOW` (2400 px) once more
+  enlarged twice, looking until `SMALL_PAGE_NOTES` (32); a look replaces the reading only with `CLEARLY_MORE` (1.25x) its
+  notes (a few more off a copy are as often worse ones), and hands that to the score path; the sheet says `READ_CONFIDENCE` (0.7), so the
   clients ask for a check. Measured: engraved hymn pages photographed 99% of syllables; real 1870 scans 89% (71% lengths).
   Measured on catalogue pieces (`content/pieces`) engraved and photographed: plain pages 39/40 named, 99.6% of pitches;
-  songbook pages (tune with a harmony note, piano bass, words) photographed small, blurred and half in shadow 32/40, 85%;
-  none misnamed. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
+  songbook pages (tune with a harmony note, piano bass, words) photographed small, blurred and half in shadow 34/40
+  (32 before the enlarged look and the title), none misnamed; two read no notes at all. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
   `check-ec2.yml`) reads a known engraved page, `app/data/sheet_check/amazing-grace.png`, the way a job does and fails
   unless its key, meter and 90% of the hymn's notes (`amazing-grace.json`, repeats joined) come back.
   `app/pipeline/harmony.py` writes SATB under the tune (Viterbi chord choice, then Viterbi over each
@@ -270,6 +272,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   0.2 ahead of the next (`PICK_SHARE`, `PICK_LEAD`); the offer says `chosen`, the clients open with it ("This page is …,
   sung to …") and the picker stays for a change. No words, or words we do not hold, and nothing is chosen. Measured on 40
   photographed words pages: 40 right, none wrong, and none picked with the right hymn taken out (closest other 0.33).
+  The evened copy of a page read poorly is read too (a title in shadow comes back on it), and a printed title is a second
+  witness for a page whose notes are too few to name a tune alone (`hymn_match.titled`, `match(among=…)`): the entry whose
+  title's words stand in order on the page is taken if the notes follow it from its first notes (`TITLE_MIN_MATCHED` 8,
+  `TITLE_MIN_DENSITY` 0.8, both starting within `TITLE_START` 3); a tune's opening under another tune's title was taken
+  2 times in 2,274 (both near-identical tunes).
   Words set by metre (`"setByMetre": true`; `tools/blog/import/watts.mjs`, Watts' *Hymns and Spiritual Songs* and `--book psalms` his *Psalms of David
   Imitated*, and `words-books.mjs`,
   Longfellow & Johnson's *Book of Hymns* (1848), Adams & Chapin's *Hymns for Christian Devotion* (1846) the *Olney Hymns* (1779) John Brownlie's five books of translations (metre read off the lines) and the 1927 *Evangelical Lutheran Hymn-Book*
@@ -322,7 +329,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   runtime policy: any native change (a new Expo module, a permission, a plugin) gives a new
   runtime, so an update can only reach builds that have its native code — anything native
   needs a store build first. `.github/workflows/mobile-ota.yml` (manual) reads what the Play production track serves (the API's
-  Play service account), finds that build's runtime on EAS, and publishes (`publish` ticked) only when this commit's runtime matches.
+  Play service account), finds that build's runtime on EAS, and publishes (`publish` ticked) only when this commit's runtime matches;
+  a store build made by `android-build.yml` (not an EAS cloud build) is named by its run id (`build_run_id`), its runtime
+  worked out at that run's commit. Play is read with `GOOGLEPLAY__SERVICEACCOUNTJSON`, else `GOOGLE_PLAY_SUBMIT_KEY`.
   Offline, JS only (no netinfo): opened/saved sheets are kept per account in `documents/offline/` (`lib/offlineLibrary`, pure `sheetCache`; pins exempt from the 8 MB cap; wiped on sign-out) and used on NETWORK_* errors. No take is lost (board 13): every one (never a link) is written ahead into `lib/outbox` (pure `sendQueue`) before its upload — audio moved to app storage beside a synchronous `<id>.json` record, a mic take `held` from the moment it stops while it is asked what it is — sent at once under an `Idempotency-Key` (`sendKey`: the take's id, a new suffix per job it left behind) and followed on the Record screen by `lib/useTakeSend` ("Kept on this phone" card when the connection drops, "Sending it again" card when the job is lost; no dialogs), and in "On its way" (`components/library/OnItsWay`: the Library above its sheets, Home above Recent, so a Listen take sent with the app closed is in sight on the screen it opens on); the audio stays until the job is done. A job lost (`errorCode: "JOB_LOST"`; the old sentences only as a fallback) or unanswered 4.5 h after sending is re-sent at once, a 5xx on the backoff, at most twice; the network is waited out however long; the recording's failures and refusals wait for Try again/Delete.
   Android pays through Google Play (board h-play; a store build, expo-iap pinned) once `sellsOnPlay`: the server can
   confirm Play purchases (`GET /api/billing/google-play/status`, its service account set) and Play sells the products;
