@@ -458,6 +458,46 @@ switch and link ("Notes and offers from NoteFusion").
 | — | `Offers__BatchSize` | `200` | Most offer emails one run sends (code default). |
 | — | `Offers__IntervalMinutes` | `5` | Minutes between runs (code default). |
 
+### 3.4 Scheduled social posts (Content & mail › Social)
+
+The console's Social page posts to NoteFusion's own Instagram and TikTok at the time chosen there: a caption, photos or
+videos, the platforms. The files ride in the R2 bucket (`social/`, §4), and Instagram fetches them from
+`R2__PublicBaseUrl`, so R2 must be on. The accounts are connected once from the page (each platform's own sign-in), and
+their tokens are kept in the database encrypted under a key derived from the JWT signing key: rotating that key means
+connecting the accounts again. Everything is off until a platform's app keys are set, and the page says so.
+
+| GitHub var/secret | Container var | Default | Notes |
+|---|---|---|---|
+| `SOCIAL_INSTAGRAM_APP_ID` (var) | `Social__InstagramAppId` | — | The Meta app's **Instagram app ID** (App dashboard › Instagram › API setup with Instagram login), not the Facebook app id. |
+| `SOCIAL_INSTAGRAM_APP_SECRET` (secret) | `Social__InstagramAppSecret` | — | The Instagram app secret beside it. |
+| `SOCIAL_TIKTOK_CLIENT_KEY` (var) | `Social__TikTokClientKey` | — | TikTok for Developers › the app › Client key. |
+| `SOCIAL_TIKTOK_CLIENT_SECRET` (secret) | `Social__TikTokClientSecret` | — | Client secret. |
+| `SOCIAL_TIKTOK_DIRECT_POST` (var) | `Social__TikTokDirectPost` | `false` | `false`: each video lands in the TikTok app's inbox as a draft to finish there (scope `video.upload`, no audit). `true`: posted outright (`video.publish`); TikTok keeps an unaudited app's posts private. Reconnect TikTok after changing it (the scopes differ). |
+| — | `Social__ApiBaseUrl` | `Outreach__ApiBaseUrl` (`https://api.notefusion.studio`) | Where the platforms return after sign-in: `{it}/api/social/oauth/{instagram\|tiktok}/callback`. |
+| — | `Social__ConsoleUrl` | `https://admin.notefusion.studio` | Where the browser lands afterwards (`/social`). |
+| — | `Social__Enabled` | `true` | `false` stops the publishing worker. |
+
+**Instagram** (Instagram API with Instagram Login): the account must be a **professional** account (Business or
+Creator; Instagram app › Settings › Account type). At developers.facebook.com create an app (type Business), add the
+**Instagram** product › *API setup with Instagram login*, add the redirect URL
+`https://api.notefusion.studio/api/social/oauth/instagram/callback` under Business login settings, and add the
+NoteFusion account as an Instagram tester while the app is in development (it can connect and post as soon as the
+tester invitation is accepted in the Instagram app). For live use, App Review for `instagram_business_basic` and
+`instagram_business_content_publish`, with business verification.
+
+**TikTok**: at developers.tiktok.com create an app, add **Login Kit** (redirect URI
+`https://api.notefusion.studio/api/social/oauth/tiktok/callback`, web) and **Content Posting API**, with the scopes
+`user.info.basic` and `video.upload` (and `video.publish` for direct posting), and add the NoteFusion account under
+Sandbox › target users while testing. Submit the app for review to use it beyond the sandbox, and for audit before
+direct posts can be public.
+
+Limits the page checks: a caption of 2,200 characters and 30 hashtags (Instagram); one photo, one video (a Reel) or a
+carousel of 2–10 on Instagram; one video on TikTok; photos 8 MB (made JPEG on upload, which Instagram requires),
+videos 95 MB (under the 100 MB a request may carry through Cloudflare); at most 60 days ahead. The worker never
+publishes a post twice on its own: anything a platform refuses fails with its reason, and Retry is a person's choice.
+
+---
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

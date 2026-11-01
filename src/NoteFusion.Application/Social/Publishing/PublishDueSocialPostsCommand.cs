@@ -1,0 +1,182 @@
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
+using NoteFusion.Shared.Results;
+
+namespace NoteFusion.Application.Social.Publishing;
+
+/// <summary>What one run did: steps taken, platform copies posted (or sent to the TikTok inbox), and failures.</summary>
+public sealed record SocialRunResult(int Steps, int Done, int Failed);
+
+/// <summary>
+/// The publishing worker's run (<c>SocialPublishWorker</c>, every 30 s and rung when a post is saved): refreshes the
+/// accounts' tokens before they lapse, then takes every due platform copy one step on (<see cref="InstagramSteps"/>,
+/// <see cref="TikTokSteps"/>), claiming each step (committed) before it calls the platform. Every 30 days after a
+/// post's time, a settled post's files are deleted from the store.
+/// </summary>
+public sealed record PublishDueSocialPostsCommand : IRequest<SocialRunResult>;
+
+public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<PublishDueSocialPostsCommand, SocialRunResult>
+{
+    /// <summary>Copies worked in one run.</summary>
+    public const int Batch = 20;
+
+    /// <summary>Instagram's tokens last 60 days and are refreshed once fewer than this are left (and a day has passed).</summary>
+    public static readonly TimeSpan InstagramRefreshWithin = TimeSpan.FromDays(20);
+
+    /// <summary>TikTok's last a day; refreshed in their last hour (which also keeps the year-long refresh token turning).</summary>
+    public static readonly TimeSpan TikTokRefreshWithin = TimeSpan.FromHours(1);
+
+    public static readonly TimeSpan KeepMedia = TimeSpan.FromDays(30);
+
+    private readonly IApplicationDbContext _db;
+    private readonly SocialSettings _settings;
+    private readonly ISocialTokenCipher _cipher;
+    private readonly IInstagramApi _instagram;
+    private readonly ITikTokApi _tiktok;
+    private readonly ISocialMediaStore _store;
+    private readonly IDateTimeProvider _clock;
+    private readonly ILogger<PublishDueSocialPostsCommandHandler> _logger;
+
+    public PublishDueSocialPostsCommandHandler(IApplicationDbContext db, SocialSettings settings, ISocialTokenCipher cipher,
+        IInstagramApi instagram, ITikTokApi tiktok, ISocialMediaStore store, IDateTimeProvider clock,
+        ILogger<PublishDueSocialPostsCommandHandler> logger)
+    {
+        _db = db;
+        _settings = settings;
+        _cipher = cipher;
+        _instagram = instagram;
+        _tiktok = tiktok;
+        _store = store;
+        _clock = clock;
+        _logger = logger;
+    }
+
+    public async Task<SocialRunResult> Handle(PublishDueSocialPostsCommand request, CancellationToken ct)
+    {
+        if (!_settings.Enabled)
+            return new SocialRunResult(0, 0, 0);
+
+        var connections = await _db.SocialConnections.ToListAsync(ct);
+        foreach (var connection in connections)
+            await RefreshIfDueAsync(connection, ct);
+        await _db.SaveChangesAsync(ct);
+
+        var now = _clock.UtcNow;
+        var open = await _db.SocialPosts.Include(p => p.Targets)
+            .Where(p => p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing))
+            .ToListAsync(ct);
+        var due = open
+            .SelectMany(p => p.Targets.Select(t => (Post: p, Target: t)))
+            .Where(x => IsDue(x.Post, x.Target, now))
+            .OrderBy(x => x.Post.ScheduledAtUtc)
+            .Take(Batch)
+            .ToList();
+
+        int steps = 0, done = 0, failed = 0;
+        foreach (var (post, target) in due)
+        {
+            now = _clock.UtcNow;
+            var connection = connections.FirstOrDefault(c => c.Platform == target.Platform);
+            var token = connection is null ? null : _cipher.Unprotect(connection.AccessTokenCipher);
+            target.Begin(now);
+            if (connection is null || token is null)
+            {
+                target.Failed(connection is null
+                    ? $"The {SocialNames.Of(target.Platform)} account isn't connected."
+                    : $"Reconnect the {SocialNames.Of(target.Platform)} account: its sign-in can't be read.", now);
+            }
+            else
+            {
+                // The claim, committed before the platform is called (a crash mid-call is never repeated blindly).
+                await _db.SaveChangesAsync(ct);
+                try
+                {
+                    if (target.Platform == SocialPlatform.Instagram)
+                        await InstagramSteps.StepAsync(_instagram, post, target, connection, token, now, ct);
+                    else
+                        await TikTokSteps.StepAsync(_tiktok, _store, _settings, post, target, connection, token, now, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    _logger.LogError(ex, "A {Platform} step for post {PostId} threw.", target.Platform, post.Id);
+                    target.Failed("Something went wrong on our side while posting. Press Retry.", now);
+                }
+            }
+
+            steps++;
+            if (target.Status is SocialTargetStatus.Published or SocialTargetStatus.InInbox)
+                done++;
+            else if (target.Status == SocialTargetStatus.Failed)
+            {
+                failed++;
+                _logger.LogWarning("A {Platform} post failed: {Error}", target.Platform, target.Error);
+            }
+            await _db.SaveChangesAsync(ct);
+        }
+
+        await DeleteOldMediaAsync(ct);
+        return new SocialRunResult(steps, done, failed);
+    }
+
+    public static bool IsDue(SocialPost post, SocialPostTarget target, DateTime now) => target.Status switch
+    {
+        SocialTargetStatus.Pending => post.ScheduledAtUtc <= now && (target.NextStepAtUtc is null || target.NextStepAtUtc <= now),
+        SocialTargetStatus.Processing => target.NextStepAtUtc is null || target.NextStepAtUtc <= now,
+        _ => false,
+    };
+
+    private async Task RefreshIfDueAsync(SocialConnection connection, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        Result<SocialTokenGrant>? grant = null;
+        if (connection.Platform == SocialPlatform.Instagram)
+        {
+            var issued = connection.RefreshedAtUtc ?? connection.ConnectedAtUtc;
+            if (connection.AccessExpiresAtUtc - now > InstagramRefreshWithin || now - issued < TimeSpan.FromDays(1)
+                || connection.AccessExpiresAtUtc <= now)
+                return;
+            if (_cipher.Unprotect(connection.AccessTokenCipher) is not { } token)
+                return;
+            grant = await _instagram.RefreshAsync(token, ct);
+        }
+        else
+        {
+            if (connection.AccessExpiresAtUtc - now > TikTokRefreshWithin || connection.RefreshTokenCipher is null)
+                return;
+            if (_cipher.Unprotect(connection.RefreshTokenCipher) is not { } refresh)
+                return;
+            grant = await _tiktok.RefreshAsync(refresh, ct);
+        }
+
+        if (grant.IsFailure)
+        {
+            connection.RefreshFailed(grant.Error.Message);
+            _logger.LogWarning("The {Platform} token was not refreshed: {Error}", connection.Platform, grant.Error.Message);
+            return;
+        }
+        var g = grant.Value;
+        connection.Refreshed(_cipher.Protect(g.AccessToken), g.AccessExpiresAtUtc,
+            g.RefreshToken is null ? null : _cipher.Protect(g.RefreshToken), g.RefreshExpiresAtUtc, now);
+    }
+
+    private async Task DeleteOldMediaAsync(CancellationToken ct)
+    {
+        var before = _clock.UtcNow - KeepMedia;
+        var old = await _db.SocialPosts.Include(p => p.Targets)
+            .Where(p => p.MediaDeletedAtUtc == null && p.ScheduledAtUtc < before
+                && p.Targets.All(t => t.Status != SocialTargetStatus.Pending && t.Status != SocialTargetStatus.Processing))
+            .Take(Batch)
+            .ToListAsync(ct);
+        foreach (var post in old)
+        {
+            await _store.DeleteAsync(post.Media.Select(m => m.Key).ToList(), ct);
+            post.MediaDeleted(_clock.UtcNow);
+        }
+        if (old.Count > 0)
+            await _db.SaveChangesAsync(ct);
+    }
+}

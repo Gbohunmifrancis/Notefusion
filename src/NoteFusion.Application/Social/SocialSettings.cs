@@ -1,0 +1,43 @@
+namespace NoteFusion.Application.Social;
+
+/// <summary>
+/// The console's Social page (<c>Social__*</c>, read by hand in <c>SocialDependencyInjection</c>): the two platforms'
+/// app credentials, where their sign-in returns (<see cref="ApiBaseUrl"/>) and where the browser goes after
+/// (<see cref="ConsoleUrl"/>). A platform without its app credentials cannot be connected; the page says so.
+/// </summary>
+public sealed class SocialSettings
+{
+    /// <summary><c>Social__Enabled</c>, on unless it says false: off, the worker posts nothing.</summary>
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>The Meta app's Instagram app id (Instagram API with Instagram Login), <c>Social__InstagramAppId</c>.</summary>
+    public string InstagramAppId { get; init; } = string.Empty;
+
+    /// <summary><c>Social__InstagramAppSecret</c>: a secret, env only.</summary>
+    public string InstagramAppSecret { get; init; } = string.Empty;
+
+    /// <summary>The TikTok developer app's client key, <c>Social__TikTokClientKey</c>.</summary>
+    public string TikTokClientKey { get; init; } = string.Empty;
+
+    /// <summary><c>Social__TikTokClientSecret</c>: a secret, env only.</summary>
+    public string TikTokClientSecret { get; init; } = string.Empty;
+
+    /// <summary>
+    /// <c>Social__TikTokDirectPost</c>: false (the default) sends each video to the account's TikTok inbox as a draft
+    /// to finish in the app (scope video.upload, no audit needed). True posts it outright (video.publish), which
+    /// TikTok keeps private until the app passes its audit.
+    /// </summary>
+    public bool TikTokDirectPost { get; init; }
+
+    /// <summary>The API's public origin, for the sign-in return address (<c>{it}/api/social/oauth/{platform}/callback</c>).</summary>
+    public string ApiBaseUrl { get; init; } = "https://api.notefusion.studio";
+
+    /// <summary>The console's origin, where the browser is sent back after connecting.</summary>
+    public string ConsoleUrl { get; init; } = "https://admin.notefusion.studio";
+
+    public bool InstagramReady => !string.IsNullOrWhiteSpace(InstagramAppId) && !string.IsNullOrWhiteSpace(InstagramAppSecret);
+    public bool TikTokReady => !string.IsNullOrWhiteSpace(TikTokClientKey) && !string.IsNullOrWhiteSpace(TikTokClientSecret);
+
+    public string RedirectUri(Core.Enums.SocialPlatform platform) =>
+        $"{ApiBaseUrl.TrimEnd('/')}/api/social/oauth/{platform.ToString().ToLowerInvariant()}/callback";
+}

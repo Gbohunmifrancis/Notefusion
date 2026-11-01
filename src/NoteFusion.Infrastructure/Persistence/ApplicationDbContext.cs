@@ -65,6 +65,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<GooglePlayPurchase> GooglePlayPurchases => Set<GooglePlayPurchase>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<OfferEmail> OfferEmails => Set<OfferEmail>();
+    public DbSet<SocialConnection> SocialConnections => Set<SocialConnection>();
+    public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

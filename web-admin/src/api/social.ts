@@ -1,0 +1,105 @@
+/**
+ * The Social page: NoteFusion's own Instagram and TikTok accounts and the posts scheduled to them. The types mirror
+ * the C# `SocialOverviewDto` and friends behind `/api/admin/social` (camelCase). Change both together.
+ *
+ * Connecting, disconnecting, scheduling and retrying are confirmed with the admin's passkey or password
+ * (`[FreshPhoneUnlock]`); every change goes in the audit log.
+ */
+
+import { request } from "@/api/client";
+
+export type SocialPlatform = "Instagram" | "TikTok";
+
+/** `Pending` waits for its time; `Processing` the platform is taking the media in; `InInbox` a TikTok draft to finish. */
+export type SocialTargetStatus = "Pending" | "Processing" | "InInbox" | "Published" | "Failed" | "Cancelled";
+
+export interface SocialConnection {
+  platform: SocialPlatform;
+  /** The platform's app keys are on the server. */
+  ready: boolean;
+  connected: boolean;
+  handle: string | null;
+  connectedAtUtc: string | null;
+  accessExpiresAtUtc: string | null;
+  /** Why the last token refresh failed. */
+  lastError: string | null;
+  /** TikTok only: `inbox` (drafts to finish in the app) or `direct`. */
+  mode: "inbox" | "direct" | null;
+}
+
+export interface SocialMedia {
+  key: string;
+  url: string;
+  kind: "image" | "video";
+  contentType: string;
+  bytes: number;
+}
+
+export interface SocialTarget {
+  platform: SocialPlatform;
+  status: SocialTargetStatus;
+  permalink: string | null;
+  error: string | null;
+  doneAtUtc: string | null;
+}
+
+export interface SocialPost {
+  id: string;
+  caption: string;
+  media: SocialMedia[];
+  scheduledAtUtc: string;
+  createdAtUtc: string;
+  cancelledAtUtc: string | null;
+  targets: SocialTarget[];
+}
+
+export interface SocialOverview {
+  connections: SocialConnection[];
+  posts: SocialPost[];
+}
+
+const base = "/api/admin/social";
+
+export const getSocial = (signal?: AbortSignal) => request<SocialOverview>(base, signal ? { signal } : {});
+
+/** The platform's sign-in address; the browser goes there and comes back to /social. */
+export const connectSocial = (platform: SocialPlatform) =>
+  request<{ url: string }>(`${base}/connect/${platform.toLowerCase()}`, { method: "POST" });
+
+export const disconnectSocial = (platform: SocialPlatform) =>
+  request<SocialOverview>(`${base}/connections/${platform.toLowerCase()}`, { method: "DELETE" });
+
+export function uploadSocialMedia(file: File): Promise<SocialMedia> {
+  const form = new FormData();
+  form.append("file", file);
+  return request<SocialMedia>(`${base}/media`, { method: "POST", body: form });
+}
+
+export interface NewSocialPost {
+  caption: string;
+  mediaKeys: string[];
+  platforms: SocialPlatform[];
+  /** ISO in UTC; null posts now. */
+  scheduledAtUtc: string | null;
+}
+
+export const scheduleSocialPost = (post: NewSocialPost) =>
+  request<SocialPost>(`${base}/posts`, { method: "POST", body: post });
+
+export const cancelSocialPost = (id: string) => request<SocialPost>(`${base}/posts/${id}`, { method: "DELETE" });
+
+export const retrySocialPost = (id: string) => request<SocialPost>(`${base}/posts/${id}/retry`, { method: "POST" });
+
+/** The page's limits, as the server checks them (`SocialUploads`, `ScheduleSocialPostCommandHandler`). */
+export const SOCIAL_LIMITS = {
+  captionChars: 2200,
+  hashtags: 30,
+  files: 10,
+  imageMb: 8,
+  videoMb: 95,
+  daysAhead: 60,
+} as const;
+
+export const SOCIAL_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
+
+export const hashtagCount = (caption: string) => (caption.match(/(^|[^\w])#\w+/g) ?? []).length;

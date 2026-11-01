@@ -96,5 +96,20 @@ public enum AdminAuditAction
     SendOfferLastCall = 32,
 
     /// <summary>An admin sent an offer's email (or its last call) as a notification too (the count is in the summary).</summary>
-    SendOfferPush = 33
+    SendOfferPush = 33,
+
+    /// <summary>An admin connected NoteFusion's Instagram or TikTok account for scheduled posts.</summary>
+    ConnectSocialAccount = 34,
+
+    /// <summary>An admin disconnected it.</summary>
+    DisconnectSocialAccount = 35,
+
+    /// <summary>An admin scheduled a post (or posted one now) from the Social page.</summary>
+    ScheduleSocialPost = 36,
+
+    /// <summary>An admin cancelled a scheduled post.</summary>
+    CancelSocialPost = 37,
+
+    /// <summary>An admin retried a post that failed.</summary>
+    RetrySocialPost = 38
 }

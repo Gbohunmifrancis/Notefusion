@@ -243,6 +243,13 @@ services:
       # The blog (docs/BLOG.md). Gemini drafts posts from the admin console and twice a week (Mon and Thu
       # 05:30 UTC); drafts never publish themselves. Publishing runs deploy-web.yml through GitHub's API with
       # GitHub__Token. Without the key or the token that part is off and the console says so. Blank = default.
+      # The console's scheduled Instagram and TikTok posts (docs/DEPLOYMENT.md §3.4). A platform without its app keys
+      # cannot be connected. The files ride in the R2 bucket (social/), read by Instagram from R2__PublicBaseUrl.
+      Social__InstagramAppId: ${Social__InstagramAppId:-}
+      Social__InstagramAppSecret: ${Social__InstagramAppSecret:-}
+      Social__TikTokClientKey: ${Social__TikTokClientKey:-}
+      Social__TikTokClientSecret: ${Social__TikTokClientSecret:-}
+      Social__TikTokDirectPost: ${Social__TikTokDirectPost:-}
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-}
       Gemini__FallbackModels: ${Gemini__FallbackModels:-}

@@ -781,6 +781,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   or `backlog.json` angle with a phone screenshot of the built site against demo fixtures (mocked API, never the
   admin console), drafted by Gemini in `voice.md`'s voice and checked in code; history on the `x-journal-state`
   branch, never main; a dry run (artifact only) unless `X_POSTING_ENABLED=true` and the four `X_*` secrets are set.
+- Scheduled social posts (`Application/Social`, `Infrastructure/Social`, console Content & mail › Social, docs/DEPLOYMENT.md
+  §3.4): NoteFusion's own Instagram (Instagram API with Instagram Login) and TikTok (Login Kit + Content Posting API) are
+  connected once from the page (`POST /api/admin/social/connect/{platform}` → the platform's sign-in → the anonymous
+  `GET /api/social/oauth/{platform}/callback`, a signed single-use `state` naming the admin, `HmacSocialOAuthState`), one
+  `SocialConnection` per platform, tokens AES-GCM encrypted under a key derived from the JWT signing key
+  (`AesSocialTokenCipher`; rotating it means reconnecting) and refreshed by the worker (Instagram's 60-day token in its last
+  20 days, TikTok's daily one in its last hour). A `SocialPost` (caption, files in R2 `social/` — photos made JPEG, Instagram
+  reads them from `R2__PublicBaseUrl` — and one `SocialPostTarget` per platform) is posted by `SocialPublishWorker` (30 s,
+  rung on save) one step a run, each step claimed before the call (`PublishDueSocialPostsCommand`, `InstagramSteps`: a
+  photo, a Reel, or a carousel's items then the carousel, looked at until FINISHED and published once — a lost answer is
+  looked at again, never published twice; `TikTokSteps`: chunked FILE_UPLOAD to the inbox as a draft, or posted with
+  `Social__TikTokDirectPost`, looked at until it settles). Only an unreached platform before anything was made is retried
+  (3 tries); refusals fail in the platform's words for a person's Retry. Files go 30 days after a settled post. Admin routes
+  behind a fresh unlock and in the audit log (`ConnectSocialAccount`…`RetrySocialPost`); the console uploads with
+  `FormData` (`api/client.ts`). Content for it is made with the project skills (`.claude/skills/README.md`: the kinetic
+  film, the creative agency's strategist/copywriter/designer/UGC/media-buyer/analyst skills, ad copy), which read
+  `docs/marketing/brand-brief.md` first.
 - Billing: naira plans are charged through Paystack, dollar plans through Bachs; currency routes the
   charge (`PaymentGatewayFactory.SelectForCurrency`). Flutterwave Standard is built for dollars beside Bachs
   (live with key + secret hash; each adapter is handed its own options, never one from the container) and

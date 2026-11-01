@@ -51,6 +51,7 @@ public static class DependencyInjection
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);
+        Social.SocialDependencyInjection.AddSocial(services, configuration);
 
         // The backups run in their own container (ops/backup); the API reads what they record, shows it on
         // System Health and alerts the admins when they fall behind.

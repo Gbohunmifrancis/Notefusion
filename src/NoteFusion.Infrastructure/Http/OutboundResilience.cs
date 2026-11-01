@@ -215,6 +215,41 @@ internal static class OutboundResilience
         MaxRetryAttempts = 2,
     };
 
+    /// <summary>
+    /// Instagram's API for scheduled posts: container creations and publishes are POSTs, never repeated here (the
+    /// worker looks at the container again rather than publish twice); status and permalink reads are retried.
+    /// </summary>
+    public static readonly OutboundResilienceOptions Instagram = new()
+    {
+        Provider = OutboundProviders.Instagram,
+        AttemptTimeout = TimeSpan.FromSeconds(30),
+        ReadAttemptTimeout = TimeSpan.FromSeconds(15),
+        TotalTimeout = TimeSpan.FromSeconds(45),
+        MaxRetryAttempts = 2,
+    };
+
+    /// <summary>
+    /// TikTok's API for scheduled posts: one upload's chunks (up to 64 MB each) are PUTs that take a while on a slow
+    /// link, so an attempt has five minutes; nothing written is repeated here.
+    /// </summary>
+    public static readonly OutboundResilienceOptions TikTok = new()
+    {
+        Provider = OutboundProviders.TikTok,
+        AttemptTimeout = TimeSpan.FromMinutes(5),
+        ReadAttemptTimeout = TimeSpan.FromSeconds(15),
+        TotalTimeout = TimeSpan.FromMinutes(5),
+        MaxRetryAttempts = 2,
+    };
+
+    /// <summary>The scheduled posts' files (up to 95 MB) in and out of the file store: ten minutes, nothing repeated.</summary>
+    public static readonly OutboundResilienceOptions SocialFiles = new()
+    {
+        Provider = OutboundProviders.SocialFiles,
+        AttemptTimeout = TimeSpan.FromMinutes(10),
+        ReadAttemptTimeout = TimeSpan.FromMinutes(10),
+        TotalTimeout = TimeSpan.FromMinutes(10),
+    };
+
     /// <summary>Registers the shared breaker-state tracker (idempotent).</summary>
     public static IServiceCollection AddProviderHealth(this IServiceCollection services)
     {
