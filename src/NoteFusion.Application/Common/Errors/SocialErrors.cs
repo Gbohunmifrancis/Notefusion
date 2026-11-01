@@ -95,4 +95,17 @@ public static class SocialErrors
     /// <summary>The platform refused, in its own words (admin-only).</summary>
     public static Error Refused(string platform, string reason) =>
         Error.Failure("SOCIAL_REFUSED", $"{platform} refused: {reason}");
+
+    public static readonly Error AutomationOff =
+        Error.Validation("SOCIAL_AUTOMATION_OFF", "Posting is switched off on the server (Social__Enabled).");
+
+    public static readonly Error AutomationDraftsOnly =
+        Error.Validation("SOCIAL_AUTOMATION_DRAFTS_ONLY",
+            "TikTok is set to post directly (Social__TikTokDirectPost), and automatic videos only ever go to the inbox as drafts.");
+
+    public static Error AutomationDailyCap(int cap) =>
+        Error.Validation("SOCIAL_AUTOMATION_DAILY_CAP", $"{cap} automatic drafts were sent in the last 24 hours; that is the most.");
+
+    public static readonly Error AutomationVideoOnly =
+        Error.Validation("SOCIAL_AUTOMATION_VIDEO_ONLY", "Send one MP4 video.");
 }

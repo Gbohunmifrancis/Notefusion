@@ -67,7 +67,7 @@ async function main() {
     options: {
       idea: { type: "string", default: "" }, "plan-file": { type: "string" }, out: { type: "string", default: "out/video" },
       theme: { type: "string", default: "dark" }, "executable-path": { type: "string" }, "relay-cdn": { type: "boolean", default: false },
-      "keep-frames": { type: "boolean", default: false },
+      "keep-frames": { type: "boolean", default: false }, "avoid-file": { type: "string" },
     },
   });
   const out = path.resolve(values.out);
@@ -80,7 +80,13 @@ async function main() {
     const problems = check(plan);
     if (problems.length) throw new Error(`The plan file has problems: ${problems.join(" ")}`);
   } else {
+    // The recent posts' captions (GET /api/social/automation/recent), so a scheduled video says something new.
+    let recent = [];
+    if (values["avoid-file"] && fs.existsSync(values["avoid-file"])) {
+      try { recent = JSON.parse(fs.readFileSync(values["avoid-file"], "utf8")).captions || []; } catch { recent = []; }
+    }
     ({ plan, model, usage } = await planVideo(values.idea, {
+      recent,
       apiKey: process.env.ANTHROPIC_API_KEY,
       model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
       effort: process.env.ANTHROPIC_EFFORT || "medium",
@@ -91,6 +97,7 @@ async function main() {
   const shots = await film(plan, { out, theme: values.theme, executablePath: values["executable-path"], relayCdn: values["relay-cdn"] });
   const { video, poster, seconds } = encode(shots, plan.soundtrack, out);
   const caption = `${plan.caption.trim()}\n\n${plan.hashtags.map((t) => "#" + String(t).replace(/^#+/, "")).join(" ")}`;
+  fs.writeFileSync(path.join(out, "caption.txt"), caption);
   fs.writeFileSync(path.join(out, "post.json"), JSON.stringify({
     video: path.basename(video), poster: path.basename(poster), seconds: Number(seconds.toFixed(2)), bytes: fs.statSync(video).size,
     caption, altText: plan.altText, notes: plan.notes, plan, model, usage,

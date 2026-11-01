@@ -33,6 +33,10 @@ public class SocialPost : BaseEntity
     public DateTime ScheduledAtUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>Made by the scheduled video run (<c>social-video.yml</c>), not by an admin on the page: always a TikTok draft.</summary>
+    public bool Automatic { get; private set; }
+
     public DateTime? CancelledAtUtc { get; private set; }
 
     /// <summary>When its files were deleted from the file store (cancelled, or kept long enough after posting).</summary>
@@ -44,7 +48,8 @@ public class SocialPost : BaseEntity
         JsonSerializer.Deserialize<List<SocialMediaItem>>(MediaJson, Json) ?? [];
 
     public static SocialPost Schedule(string caption, IReadOnlyList<SocialMediaItem> media,
-        IReadOnlyCollection<SocialPlatform> platforms, DateTime scheduledAtUtc, Guid adminId, DateTime utcNow)
+        IReadOnlyCollection<SocialPlatform> platforms, DateTime scheduledAtUtc, Guid adminId, DateTime utcNow,
+        bool automatic = false)
     {
         if (media.Count == 0 || platforms.Count == 0)
             throw new ArgumentException("A post carries at least one file and goes to at least one platform.");
@@ -56,6 +61,7 @@ public class SocialPost : BaseEntity
             ScheduledAtUtc = scheduledAtUtc,
             CreatedAtUtc = utcNow,
             CreatedByUserId = Guard.AgainstEmpty(adminId),
+            Automatic = automatic,
         };
         foreach (var platform in platforms.Distinct())
             post._targets.Add(SocialPostTarget.For(post.Id, platform));

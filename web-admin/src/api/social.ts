@@ -51,6 +51,8 @@ export interface SocialPost {
   createdAtUtc: string;
   cancelledAtUtc: string | null;
   targets: SocialTarget[];
+  /** Made by the scheduled video run (social-video.yml): always a TikTok inbox draft. */
+  automatic: boolean;
 }
 
 export interface SocialOverview {

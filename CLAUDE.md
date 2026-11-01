@@ -786,7 +786,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   post caption/hashtags/alt text; checked in code, sent back once), then the real site is filmed frame by frame on a 9:16
   phone against the screenshots' demo data (`director.mjs`: 1080×1920, captions and tap rings drawn in the page; a fake
   microphone for the recorder), a hymn on the site's piano under it (`soundtrack.mjs`, credited on the end card); the
-  MP4, poster and post.json are the run's artifact. No person or voice: no Anthropic model makes them.
+  MP4, poster and post.json are the run's artifact. No person or voice: no Anthropic model makes them. Three times a day
+  (cron) it reads the recent captions and sends the video to TikTok's inbox as a draft through the keyed
+  `/api/social/automation` (`SocialAutomationController`, `X-Social-Automation-Key` = `Social__AutomationKey`, secret
+  `SOCIAL_AUTOMATION_KEY`; TikTok drafts only, never Instagram or a direct post, 6 a day at most; `SocialPost.Automatic`).
 - Scheduled social posts (`Application/Social`, `Infrastructure/Social`, console Content & mail › Social, docs/DEPLOYMENT.md
   §3.4): NoteFusion's own Instagram (Instagram API with Instagram Login) and TikTok (Login Kit + Content Posting API) are
   connected once from the page (`POST /api/admin/social/connect/{platform}` → the platform's sign-in → the anonymous
