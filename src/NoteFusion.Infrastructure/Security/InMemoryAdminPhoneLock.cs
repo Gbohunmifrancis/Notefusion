@@ -113,8 +113,11 @@ public sealed class InMemoryAdminPhoneLock : IAdminPhoneLock
             return null;
         }
 
+        // Written back only if the entry is still the one read: a logout or lockout that removed it in between
+        // must win, and TryUpdate never re-adds a removed key.
         var moved = session with { ExpiresAtUtc = Ends(session.OpenedAtUtc, utcNow) };
-        _sessions[Hash(token)] = moved;
+        if (!_sessions.TryUpdate(Hash(token), moved, session))
+            return null;
         return moved with { Token = token };
     }
 
@@ -122,8 +125,8 @@ public sealed class InMemoryAdminPhoneLock : IAdminPhoneLock
     {
         if (Touch(token, userId, utcNow) is not { } session)
             return false;
-        _sessions[Hash(token!)] = session with { Token = "", UnlockedAtUtc = utcNow };
-        return true;
+        var stored = session with { Token = "" };
+        return _sessions.TryUpdate(Hash(token!), stored with { UnlockedAtUtc = utcNow }, stored);
     }
 
     public void Close(string? token)

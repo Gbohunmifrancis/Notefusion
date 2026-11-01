@@ -61,7 +61,10 @@ public sealed class GooglePlayBillingController : ApiControllerBase
         try
         {
             using var envelope = await JsonDocument.ParseAsync(Request.Body, cancellationToken: ct);
-            data = envelope.RootElement.TryGetProperty("message", out var message)
+            // ValueKind is checked before each lookup: TryGetProperty throws on anything but an object.
+            data = envelope.RootElement.ValueKind == JsonValueKind.Object
+                   && envelope.RootElement.TryGetProperty("message", out var message)
+                   && message.ValueKind == JsonValueKind.Object
                    && message.TryGetProperty("data", out var encoded) && encoded.ValueKind == JsonValueKind.String
                 ? Encoding.UTF8.GetString(Convert.FromBase64String(encoded.GetString()!))
                 : null;

@@ -48,6 +48,7 @@ public sealed class DeleteAccountRequestCommandHandler
     private readonly IEmailSender _email;
     private readonly IDateTimeProvider _clock;
     private readonly AuthSettings _authSettings;
+    private readonly IQuotaGate _gate;
     private readonly ILogger<DeleteAccountRequestCommandHandler> _logger;
 
     public DeleteAccountRequestCommandHandler(
@@ -56,8 +57,10 @@ public sealed class DeleteAccountRequestCommandHandler
         IEmailSender email,
         IDateTimeProvider clock,
         AuthSettings authSettings,
+        IQuotaGate gate,
         ILogger<DeleteAccountRequestCommandHandler> logger)
     {
+        _gate = gate;
         _db = db;
         _hasher = hasher;
         _email = email;
@@ -95,6 +98,12 @@ public sealed class DeleteAccountRequestCommandHandler
             throw new InvalidOperationException("AuthSettings.DeletionSecret was not resolved before use.");
 
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+
+        // A password guess shares login's per-account lease, so parallel guesses run one at a time and each reads
+        // the failed-attempt count the last one wrote; without it the lockout could be raced.
+        await using var lease = string.IsNullOrWhiteSpace(request.Password) || !string.IsNullOrWhiteSpace(request.Token)
+            ? null
+            : await _gate.AcquireAsync(QuotaGateExtensions.SignInKey(normalizedEmail), cancellationToken);
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
 
         // Security: answer an unknown address exactly as a known one with the wrong proof is answered.
@@ -139,6 +148,7 @@ public sealed class DeleteAccountRequestCommandHandler
             }
 
             var passwordMatches = _hasher.Verify(request.Password, user.PasswordHash);
+            // Checked after the (constant-cost) verify so timing does not reveal a lock, and before acting on it.
             if (user.IsLockedOut(now))
                 return Result.Success(NotDeleted);
 

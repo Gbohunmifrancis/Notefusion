@@ -146,12 +146,25 @@ public static class TrialUsage
     /// from the ledger (<see cref="LedgerEntryReason.TranscriptionPurchase"/>) so a payment fulfilled twice
     /// over — a webhook and the sweep — cannot grant two. Per account, not per device: it was paid for.
     /// </summary>
-    public static Task<int> CountBoughtAsync(IApplicationDbContext db, Guid userId, CancellationToken ct = default)
-        => db.LedgerEntries.CountAsync(
-            e => e.UserId == userId
-                 && e.Reason == LedgerEntryReason.TranscriptionPurchase
-                 && e.Direction == LedgerDirection.Credit,
-            ct);
+    public static async Task<int> CountBoughtAsync(IApplicationDbContext db, Guid userId, CancellationToken ct = default)
+    {
+        // A purchase that was later refunded (a Refund debit against the same transaction) no longer counts.
+        var bought = await db.LedgerEntries
+            .Where(e => e.UserId == userId
+                        && e.Reason == LedgerEntryReason.TranscriptionPurchase
+                        && e.Direction == LedgerDirection.Credit)
+            .Select(e => e.PaymentTransactionId)
+            .ToListAsync(ct);
+        if (bought.Count == 0)
+            return 0;
+        var refunded = await db.LedgerEntries
+            .Where(e => e.UserId == userId
+                        && e.Reason == LedgerEntryReason.Refund
+                        && e.Direction == LedgerDirection.Debit
+                        && bought.Contains(e.PaymentTransactionId))
+            .CountAsync(ct);
+        return Math.Max(0, bought.Count - refunded);
+    }
 
     /// <summary>
     /// Bought transcriptions <paramref name="userId"/> has spent or is holding: its own jobs paid for with

@@ -73,25 +73,33 @@ public sealed class GetPaymentOpsSummaryQueryHandler
             .Select(e => (DateTime?)e.ReceivedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
 
-        // Summed from the entries, never read from a stored balance — the same rule
-        // GetLedgerBalanceQuery follows for one account, which is the canonical statement of it.
-        var credited = await _db.LedgerEntries
+        // Summed from the entries, never read from a stored balance, and never added across currencies.
+        var ledgerRows = await _db.LedgerEntries
             .AsNoTracking()
-            .Where(e => e.Direction == LedgerDirection.Credit)
-            .SumAsync(e => e.AmountMinor, cancellationToken);
+            .GroupBy(e => new { e.Currency, e.Direction })
+            .Select(g => new { g.Key.Currency, g.Key.Direction, Sum = g.Sum(e => e.AmountMinor) })
+            .ToListAsync(cancellationToken);
+        var ledgerByCurrency = ledgerRows
+            .GroupBy(r => r.Currency.ToUpperInvariant())
+            .Select(g =>
+            {
+                var c = g.Where(r => r.Direction == LedgerDirection.Credit).Sum(r => r.Sum);
+                var d = g.Where(r => r.Direction == LedgerDirection.Debit).Sum(r => r.Sum);
+                return new LedgerCurrencyTotalsDto(g.Key, c, d, c - d);
+            })
+            .OrderByDescending(t => t.Currency == "NGN")
+            .ThenBy(t => t.Currency)
+            .ToList();
 
-        var refunded = await _db.LedgerEntries
-            .AsNoTracking()
-            .Where(e => e.Direction == LedgerDirection.Debit)
-            .SumAsync(e => e.AmountMinor, cancellationToken);
-
-        // The oldest entry's currency, matching the per-user balance. Falls back to USD only when there
-        // are no entries at all, where the figure is zero and the code is a label on nothing.
-        var currency = await _db.LedgerEntries
+        // The headline currency is the oldest entry's (USD when there are none); the scalar totals cover it only.
+        var currency = (await _db.LedgerEntries
             .AsNoTracking()
             .OrderBy(e => e.CreatedAtUtc)
             .Select(e => e.Currency)
-            .FirstOrDefaultAsync(cancellationToken) ?? "USD";
+            .FirstOrDefaultAsync(cancellationToken) ?? "USD").ToUpperInvariant();
+        var headline = ledgerByCurrency.FirstOrDefault(t => t.Currency == currency);
+        var credited = headline?.CreditedMinor ?? 0;
+        var refunded = headline?.RefundedMinor ?? 0;
 
         int PaymentsIn(PaymentStatus status)
             => paymentCounts.FirstOrDefault(c => c.Status == status)?.Count ?? 0;
@@ -114,22 +122,32 @@ public sealed class GetPaymentOpsSummaryQueryHandler
                 {
                     s.Provider,
                     s.CurrentPeriodEndUtc,
+                    s.Status,
                     p.AmountMinor,
+                    p.Currency,
                     p.Interval
                 })
             .ToListAsync(cancellationToken);
 
-        var activePaidSubs = activeSubs.Where(s => s.Provider != null).ToList();
+        // A canceled subscription keeps access to its period end but will not renew, so it is not recurring revenue.
+        var activePaidSubs = activeSubs.Where(s => s.Provider != null && s.Status == SubscriptionStatus.Active).ToList();
         var activeSubscribersCount = activePaidSubs.Count;
 
-        long mrrMinor = 0;
-        foreach (var sub in activePaidSubs)
+        static long Monthly(long amount, BillingInterval interval) => interval switch
         {
-            if (sub.Interval == BillingInterval.Monthly)
-                mrrMinor += sub.AmountMinor;
-            else if (sub.Interval == BillingInterval.Yearly)
-                mrrMinor += (long)Math.Round(sub.AmountMinor / 12.0);
-        }
+            BillingInterval.Monthly => amount,
+            BillingInterval.Yearly => (long)Math.Round(amount / 12.0),
+            _ => 0
+        };
+
+        var mrrByCurrency = activePaidSubs
+            .GroupBy(s => s.Currency.ToUpperInvariant())
+            .Select(g => new CurrencyAmountDto(g.Key, g.Sum(s => Monthly(s.AmountMinor, s.Interval))))
+            .Where(m => m.AmountMinor > 0)
+            .OrderByDescending(m => m.Currency == "NGN")
+            .ThenBy(m => m.Currency)
+            .ToList();
+        var mrrMinor = mrrByCurrency.FirstOrDefault(m => m.Currency == currency)?.AmountMinor ?? 0;
 
         // Money in today, West Africa Time, one total per currency (never added across them): the phone admin's
         // Today tile. A ledger credit is a completed payment.
@@ -171,6 +189,8 @@ public sealed class GetPaymentOpsSummaryQueryHandler
             activeSubscribersCount,
             expiringInSevenDaysCount,
             paidToday,
-            today.Count);
+            today.Count,
+            ledgerByCurrency,
+            mrrByCurrency);
     }
 }

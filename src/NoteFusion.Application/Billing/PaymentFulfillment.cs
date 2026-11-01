@@ -307,6 +307,14 @@ internal sealed class Fulfillment
 
         if (_verification.StorePeriodEndUtc is { } storeEnd)
         {
+            // An order whose store period has already ended is recorded in the ledger only: it must not move the
+            // membership onto its plan or hand management to a store token that has already lapsed.
+            if (storeEnd <= _now)
+            {
+                RenewsAtUtc = sub.CurrentPeriodEndUtc;
+                return;
+            }
+
             // A store that renews the membership itself sold access to its own date, so the period runs to it
             // rather than stacking another one; time already paid past it (on the website, say) is kept. An order
             // whose access has already run out (read late, after a hold) is recorded and moves no date.
