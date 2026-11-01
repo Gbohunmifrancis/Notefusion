@@ -781,6 +781,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   or `backlog.json` angle with a phone screenshot of the built site against demo fixtures (mocked API, never the
   admin console), drafted by Gemini in `voice.md`'s voice and checked in code; history on the `x-journal-state`
   branch, never main; a dry run (artifact only) unless `X_POSTING_ENABLED=true` and the four `X_*` secrets are set.
+  Promo videos (`social-video.yml`, manual; `tools/social/video`, docs/SOCIAL.md "Promo videos"): Claude on
+  `ANTHROPIC_API_KEY` plans one from an idea (takes by id from `takes.mjs`, seconds, on-screen captions, end line, tune,
+  post caption/hashtags/alt text; checked in code, sent back once), then the real site is filmed frame by frame on a 9:16
+  phone against the screenshots' demo data (`director.mjs`: 1080×1920, captions and tap rings drawn in the page; a fake
+  microphone for the recorder), a hymn on the site's piano under it (`soundtrack.mjs`, credited on the end card); the
+  MP4, poster and post.json are the run's artifact. No person or voice: no Anthropic model makes them.
 - Scheduled social posts (`Application/Social`, `Infrastructure/Social`, console Content & mail › Social, docs/DEPLOYMENT.md
   §3.4): NoteFusion's own Instagram (Instagram API with Instagram Login) and TikTok (Login Kit + Content Posting API) are
   connected once from the page (`POST /api/admin/social/connect/{platform}` → the platform's sign-in → the anonymous

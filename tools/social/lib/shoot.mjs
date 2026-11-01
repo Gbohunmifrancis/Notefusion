@@ -84,8 +84,12 @@ const IDENTIFY_FOUND = {
 };
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 
-/** Every call the site makes to the API, answered from the demo data. Unknown reads are 404s. */
-export async function mockApi(ctx, siteDir) {
+/**
+ * Every call the site makes to the API, answered from the demo data. Unknown reads are 404s.
+ * `readyAfterMs` (the videos): a job's event stream answers "ready" after that long, so the app shows its wait
+ * before reading the finished job; without it the stream is refused and the app reads the job at once.
+ */
+export async function mockApi(ctx, siteDir, { readyAfterMs = 0 } = {}) {
   const grace = graceSheet(siteDir), hundredth = hundredthSheet(), result = hundredthResult();
   const lib = [grace, hundredth].map(({ id, title, key, tempoBpm, timeSignature, createdAtUtc }) => ({ id, title, key, tempoBpm, timeSignature, createdAtUtc, preview: [] }));
   await ctx.route(`${API}/**`, (route) => {
@@ -103,6 +107,11 @@ export async function mockApi(ctx, siteDir) {
     if (p === "/api/shared/demo-sheet") return json({ ...hundredth, lyrics: "", sharedBy: "NoteFusion Demo" });
     if (p === "/api/transcriptions" && req.method() === "POST") return json({ jobId: "demo-job", status: "Pending", stage: "queued", queuePosition: 0 }, 202);
     // A fresh take has no parts yet (the hymnbook offer is only made then).
+    if (readyAfterMs && /^\/api\/transcriptions\/jobs\/[^/]+\/events$/.test(p)) {
+      return new Promise((r) => setTimeout(r, readyAfterMs)).then(() => route.fulfill({
+        status: 200, headers: { ...CORS, "content-type": "text/event-stream" }, body: "event: ready\ndata: {}\n\nevent: ended\ndata: {}\n\n",
+      })).catch(() => {});
+    }
     if (p.startsWith("/api/transcriptions/jobs/")) return json({ jobId: "demo-job", status: "done", progress: 1, stage: "transcribing", result: { ...result, parts: null, partsMusicXml: "" } });
     if (p === "/api/hymns/identify") return json(IDENTIFY_FOUND);
     if (req.method() === "GET") return json({ code: "NOT_FOUND", message: "Not found." }, 404);
@@ -111,10 +120,10 @@ export async function mockApi(ctx, siteDir) {
 }
 
 /** Ads, third-party analytics and Google sign-in never load: they would put someone else's pixels in the shot. */
-const BLOCKED = /googlesyndication|googletagmanager|google-analytics|doubleclick|adservice|accounts\.google\.com|gstatic\.com\/recaptcha/;
+export const BLOCKED = /googlesyndication|googletagmanager|google-analytics|doubleclick|adservice|accounts\.google\.com|gstatic\.com\/recaptcha/;
 
-const CDN = /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//;
-async function relay(route) {
+export const CDN = /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//;
+export async function relay(route) {
   try {
     const res = await fetch(route.request().url(), { headers: { "user-agent": route.request().headers()["user-agent"] || "Mozilla/5.0" } });
     const body = Buffer.from(await res.arrayBuffer());

@@ -1,12 +1,13 @@
 {
   "name": "notefusion-social",
   "private": true,
-  "description": "The build-in-public journal on X: picks what shipped, screenshots the real UI against a mocked API, drafts the post with Gemini, posts it.",
+  "description": "The build-in-public journal on X: picks what shipped, screenshots the real UI against a mocked API, drafts the post with Gemini, posts it; and promo videos planned by Claude and filmed on the real site.",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "journal": "node run.mjs"
+    "journal": "node run.mjs",
+    "video": "node video/make.mjs"
   },
   "dependencies": {
     "playwright-core": "1.56.1"

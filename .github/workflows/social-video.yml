@@ -1,0 +1,97 @@
+name: Social video
+
+# Makes one short vertical promo video for TikTok and Instagram Reels on demand, all on the team's Anthropic key:
+# Claude (ANTHROPIC_API_KEY) plans it from an idea (which app screens, in what order, the captions on screen, the end
+# card, the post's caption and hashtags), then the real site is filmed frame by frame on a 9:16 phone against demo data
+# (never production, never the admin console, never real people), with a hymn on the site's own piano underneath.
+# The MP4, its poster and post.json are this run's artifact: download it and upload the video on the console's Social
+# page. See docs/SOCIAL.md, "Promo videos".
+#
+#   Secret:    ANTHROPIC_API_KEY
+#   Variables: ANTHROPIC_MODEL (default claude-opus-5-5), ANTHROPIC_EFFORT (default medium)
+
+on:
+  workflow_dispatch:
+    inputs:
+      idea:
+        description: "What the video is about, in your own words (blank: Claude picks from the brand brief)"
+        required: false
+        default: ""
+      theme:
+        description: "The app's look in the video"
+        type: choice
+        options: [dark, light]
+        default: dark
+
+permissions:
+  contents: read
+
+
+jobs:
+  video:
+    name: Plan and film
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            tools/blog/package-lock.json
+            tools/social/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci --prefix tools/blog
+          npm ci --prefix tools/social
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+
+      - name: Test
+        working-directory: tools/social
+        run: npm test
+
+      - name: Build the site
+        run: node tools/blog/build.mjs
+
+      - name: Install Chromium
+        working-directory: tools/social
+        run: npx playwright-core install --with-deps chromium chromium-headless-shell
+
+      - name: Plan with Claude and film
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
+          IDEA: ${{ inputs.idea }}
+          THEME: ${{ inputs.theme }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::The ANTHROPIC_API_KEY secret is not set."; exit 1; fi
+          node tools/social/video/make.mjs --idea "$IDEA" --theme "$THEME" --out "$RUNNER_TEMP/video"
+
+      - name: Summary
+        if: success()
+        run: |
+          node -e '
+            const p = require(process.argv[1]);
+            const lines = ["## Promo video", "", `**${p.seconds} s**, ${(p.bytes / 1e6).toFixed(1)} MB, planned by ${p.model || "a plan file"}` +
+              (p.usage ? ` (${p.usage.input_tokens} in, ${p.usage.output_tokens} out)` : "") + ".", "",
+              "| Take | Seconds | On screen |", "|---|---|---|",
+              ...p.plan.beats.map((b) => `| ${b.take} | ${b.seconds} | ${b.caption.replace(/\|/g, "/")} |`),
+              `| end card | 2.5 | ${p.plan.endLine.replace(/\|/g, "/")} |`, "",
+              "### Caption", "", "```", p.caption, "```", "", `**Alt text:** ${p.altText}`];
+            if (p.notes) lines.push("", `**Check before posting:** ${p.notes}`);
+            lines.push("", "Download the artifact below, then upload video.mp4 on the console's Social page.");
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          ' "$RUNNER_TEMP/video/post.json"
+
+      - name: Keep the video
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: promo-video-${{ github.run_id }}
+          path: ${{ runner.temp }}/video
+          retention-days: 30
+          if-no-files-found: error
