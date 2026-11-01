@@ -43,9 +43,10 @@ public static class TrialUsage
     /// and are counted per account by <see cref="CountBoughtSpentAsync"/> instead.
     /// </summary>
     /// <param name="deviceFingerprint">
-    /// The caller's device, or null when the client sent none. Null falls back to the per-account count —
-    /// deliberately open, so an install that predates the device header keeps working while it updates,
-    /// rather than being refused a trial it is entitled to.
+    /// The caller's device, or null when the client sent none. Null counts the account and its inbox only:
+    /// what such an install is shown. The submits never let a free one through on that count, since without a
+    /// handset every new account on the phone would get a fresh three (<c>TRANS_DEVICE_REQUIRED</c>, unless a
+    /// bought one pays).
     /// </param>
     /// <remarks>
     /// A running job is held against the allowance until it settles: it is charged only when it finishes,
@@ -146,24 +147,50 @@ public static class TrialUsage
     /// from the ledger (<see cref="LedgerEntryReason.TranscriptionPurchase"/>) so a payment fulfilled twice
     /// over — a webhook and the sweep — cannot grant two. Per account, not per device: it was paid for.
     /// </summary>
-    public static async Task<int> CountBoughtAsync(IApplicationDbContext db, Guid userId, CancellationToken ct = default)
+    /// <remarks>
+    /// A refund (a <see cref="LedgerEntryReason.Refund"/> debit against a purchase) takes one back only if one was
+    /// still unspent when it came, replayed in order with the spends: one already spent stays spent, and a later
+    /// purchase is never spent on it. Every refund stays in the ledger as money either way.
+    /// </remarks>
+    public static async Task<int> CountBoughtAsync(
+        IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
     {
-        // A purchase that was later refunded (a Refund debit against the same transaction) no longer counts.
-        var bought = await db.LedgerEntries
+        var entries = await db.LedgerEntries
             .Where(e => e.UserId == userId
-                        && e.Reason == LedgerEntryReason.TranscriptionPurchase
-                        && e.Direction == LedgerDirection.Credit)
-            .Select(e => e.PaymentTransactionId)
+                        && ((e.Reason == LedgerEntryReason.TranscriptionPurchase && e.Direction == LedgerDirection.Credit)
+                            || (e.Reason == LedgerEntryReason.Refund && e.Direction == LedgerDirection.Debit)))
+            .Select(e => new { e.PaymentTransactionId, e.Direction, e.CreatedAtUtc })
             .ToListAsync(ct);
-        if (bought.Count == 0)
-            return 0;
-        var refunded = await db.LedgerEntries
-            .Where(e => e.UserId == userId
-                        && e.Reason == LedgerEntryReason.Refund
-                        && e.Direction == LedgerDirection.Debit
-                        && bought.Contains(e.PaymentTransactionId))
-            .CountAsync(ct);
-        return Math.Max(0, bought.Count - refunded);
+        var credits = entries.Where(e => e.Direction == LedgerDirection.Credit).ToList();
+        var purchases = credits.Select(e => e.PaymentTransactionId).ToHashSet();
+        var refunds = entries
+            .Where(e => e.Direction == LedgerDirection.Debit && purchases.Contains(e.PaymentTransactionId))
+            .Select(e => e.CreatedAtUtc)
+            .ToList();
+        if (refunds.Count == 0)
+            return credits.Count;
+
+        const int Purchase = 0, Spend = 1, Refund = 2; // the order at one instant
+        var spends = await BoughtSpent(db, userId, utcNow).Select(j => j.CreatedAtUtc).ToListAsync(ct);
+        var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase))
+            .Concat(spends.Select(at => (At: at, Kind: Spend)))
+            .Concat(refunds.Select(at => (At: at, Kind: Refund)))
+            .OrderBy(e => e.At)
+            .ThenBy(e => e.Kind);
+        int unspent = 0, takenBack = 0;
+        foreach (var (_, kind) in replay)
+        {
+            if (kind == Purchase)
+                unspent++;
+            else if (kind == Spend)
+                unspent--;
+            else if (unspent > 0)
+            {
+                unspent--;
+                takenBack++;
+            }
+        }
+        return credits.Count - takenBack;
     }
 
     /// <summary>
@@ -174,13 +201,15 @@ public static class TrialUsage
     /// </summary>
     public static Task<int> CountBoughtSpentAsync(
         IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
+        => BoughtSpent(db, userId, utcNow).CountAsync(ct);
+
+    private static IQueryable<Core.Entities.TranscriptionJob> BoughtSpent(IApplicationDbContext db, Guid userId, DateTime utcNow)
     {
         var since = utcNow - HeldFor;
-        return db.TranscriptionJobs.CountAsync(
+        return db.TranscriptionJobs.Where(
             j => j.UserId == userId
                  && j.PaidByCredit
-                 && (j.TrialConsumedAtUtc != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)),
-            ct);
+                 && (j.TrialConsumedAtUtc != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)));
     }
 
     /// <summary>
@@ -193,7 +222,7 @@ public static class TrialUsage
         CancellationToken ct = default)
     {
         var used = await CountUsedAsync(db, userId, deviceFingerprint, utcNow, ct);
-        var bought = await CountBoughtAsync(db, userId, ct);
+        var bought = await CountBoughtAsync(db, userId, utcNow, ct);
         var boughtSpent = bought == 0 ? 0 : await CountBoughtSpentAsync(db, userId, utcNow, ct);
 
         return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow));

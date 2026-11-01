@@ -367,10 +367,13 @@ public class ActivityLogTests
 
     private static Task<Result<string>> Upload(
         TestHarness h, Guid user, FakeApi api, string fileName, string? contentType = "audio/mp4", long? size = 1234, string? device = null)
-        => new SubmitTranscriptionCommandHandler(
+    {
+        device ??= StubDeviceFingerprint.OwnPhone(user);
+        return new SubmitTranscriptionCommandHandler(
                 api, h.Db, new StubCurrentUser(user), h.Clock, new StubDeviceFingerprint(device), h.DeviceRegister, h.Activity(user, device), h.QuotaGate)
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), fileName, TranscriptionMode.Melody, null, null,
                 ContentType: contentType, SizeBytes: size), default);
+    }
 
     private static Task<Result<Application.Activity.Dtos.TranscriptionLogPageDto>> Log(TestHarness h, GetTranscriptionLogQuery query)
         => new GetTranscriptionLogQueryHandler(h.Db).Handle(query, default);

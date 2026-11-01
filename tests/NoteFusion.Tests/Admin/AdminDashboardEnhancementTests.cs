@@ -90,6 +90,13 @@ public class AdminDashboardEnhancementTests
         Assert.Equal(2, summary.Value.ActiveSubscribersCount);
         // Expiring in 7 days should be 1 (sub2)
         Assert.Equal(1, summary.Value.ExpiringInSevenDaysCount);
+
+        // Cancelled, sub1 keeps Pro to its period end: still a member, no longer recurring revenue.
+        sub1.Cancel(Now);
+        await h.Db.SaveChangesAsync();
+        var cancelled = (await handler.Handle(new GetPaymentOpsSummaryQuery(), CancellationToken.None)).Value;
+        Assert.Equal(1000, cancelled.MrrMinor);
+        Assert.Equal(2, cancelled.ActiveSubscribersCount);
     }
 
     [Fact]

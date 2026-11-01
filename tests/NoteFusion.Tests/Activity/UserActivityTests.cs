@@ -10,11 +10,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Api.Common;
 using NoteFusion.Api.Controllers;
 using NoteFusion.Application.Activity;
+using NoteFusion.Application.Activity.Commands;
 using NoteFusion.Application.Activity.Queries;
 using NoteFusion.Application.Analytics.Queries;
 using NoteFusion.Application.AppEvents.Commands;
 using NoteFusion.Application.Auth.Commands;
 using NoteFusion.Application.Auth.Services;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Me.Commands;
 using NoteFusion.Application.Web.Commands;
 using NoteFusion.Core.Entities;
@@ -160,6 +162,27 @@ public class UserActivityTests
         Assert.Empty(await h.Db.AppEvents.ToListAsync());
         var left = await h.Db.UserActivities.SingleAsync();
         Assert.Equal((UserActivity.AccountDeleted, "via=app", (string?)null), (left.Name, left.Detail, left.Client));
+    }
+
+    [Fact]
+    public async Task An_account_made_again_on_a_deleted_address_has_used_its_free_harmony_while_the_log_remembers()
+    {
+        // Deleting and signing up again must not hand back the one free harmony. The deletion's row says the address
+        // was here before, for as long as the activity log keeps any row: two years, as the privacy policy says.
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id), h.Clock)
+            .Handle(new DeleteMyAccountCommand("password123", null), default);
+
+        var again = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("password123"), Now);
+        await ReturningAccount.ApplyAsync(h.Db, again, Now);
+        Assert.NotNull(again.FreeHarmonyUsedAtUtc);
+
+        h.Clock.UtcNow = Now.AddDays(UserActivity.RetentionDays + 1);
+        await new PurgeOldActivityCommandHandler(h.Db, h.Clock).Handle(new PurgeOldActivityCommand(), default);
+        var later = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("password123"), h.Clock.UtcNow);
+        await ReturningAccount.ApplyAsync(h.Db, later, h.Clock.UtcNow);
+        Assert.Null(later.FreeHarmonyUsedAtUtc);
     }
 
     [Fact]

@@ -175,6 +175,8 @@ export function AdminUserScreen() {
                 message: `Grants ${g.label.toLowerCase()} of Pro to ${u.email} at no charge. No payment is recorded, so this never counts as revenue. It is written to the audit trail against your account.`,
                 confirmLabel: "Grant Pro",
                 note: {},
+                // The server wants a fresh unlock for this (FreshPhoneUnlock), so it is asked for here.
+                secondAsk: true,
               },
               (note) => adminApi.giftPro(u.id, g.duration, note),
               "Pro access granted",
@@ -350,6 +352,7 @@ export function AdminUserScreen() {
                   message: `Gives ${u.email} this week's free transcriptions back.`,
                   confirmLabel: "Reset",
                   note: {},
+                  secondAsk: true,
                 },
                 (note) => adminApi.resetTrialQuota(u.id, note),
                 "Free three reset",

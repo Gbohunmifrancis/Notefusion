@@ -371,8 +371,8 @@ public class NeverLoseATakeTests
 
     private static Task<Result<string>> Submit(TestHarness h, User user, Worker api, string? key)
         => new SubmitTranscriptionCommandHandler(
-                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(null), h.DeviceRegister,
-                h.Activity(user.Id), h.QuotaGate)
+                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "clip.m4a", TranscriptionMode.Melody, null, null,
                 IdempotencyKey: key), CancellationToken.None);
 

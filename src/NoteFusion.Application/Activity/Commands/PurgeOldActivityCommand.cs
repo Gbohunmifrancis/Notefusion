@@ -34,10 +34,9 @@ public sealed class PurgeOldActivityCommandHandler : IRequestHandler<PurgeOldAct
         var appEvents = await _db.AppEvents.Where(e => e.OccurredAtUtc < cutoff).ExecuteDeleteAsync(ct);
         // The server's own record is kept longer: it is small, and it is the one place a customer's whole story is.
         var activityCutoff = _clock.UtcNow.AddDays(-UserActivity.RetentionDays);
-        // Account-deleted markers are kept: they are how a re-created account is recognised (ReturningAccount).
-        var activities = await _db.UserActivities
-            .Where(e => e.OccurredAtUtc < activityCutoff && e.Name != UserActivity.AccountDeleted)
-            .ExecuteDeleteAsync(ct);
+        // Account-deleted markers too: the privacy policy promises these records go after two years at most, so a
+        // re-created account is recognised (ReturningAccount) within that window and not after it.
+        var activities = await _db.UserActivities.Where(e => e.OccurredAtUtc < activityCutoff).ExecuteDeleteAsync(ct);
         return new PurgeOldActivityResult(events, logs, appEvents, activities);
     }
 }

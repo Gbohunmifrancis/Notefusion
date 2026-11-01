@@ -40,14 +40,17 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
     private readonly IPasswordHasher _hasher;
     private readonly ITokenIssuer _tokenIssuer;
     private readonly IDateTimeProvider _clock;
+    private readonly ICountryResolver _country;
 
     public RefreshTokenCommandHandler(
-        IApplicationDbContext db, IPasswordHasher hasher, ITokenIssuer tokenIssuer, IDateTimeProvider clock)
+        IApplicationDbContext db, IPasswordHasher hasher, ITokenIssuer tokenIssuer, IDateTimeProvider clock,
+        ICountryResolver country)
     {
         _db = db;
         _hasher = hasher;
         _tokenIssuer = tokenIssuer;
         _clock = clock;
+        _country = country;
     }
 
     public async Task<Result<TokenPairResponse>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
@@ -99,6 +102,12 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             return AuthErrors.InvalidRefreshToken;
 
         user.RecordSessionRefresh(now);
+
+        // The sign-in's backfill (LoginCommand), for an account that stays signed in: a phone refreshes for months
+        // without signing in again, and an unknown country is offered the dollar plans only (PlanEligibility). Only
+        // while it is missing, so a known one costs no lookup.
+        if (user.Country is null)
+            user.RecordCountry(await _country.ResolveAsync(cancellationToken));
 
         // The client the chain began on, never the one this request names: a phone's token refreshed by a thief
         // pretending to be a browser is still a phone token. Rows from before it was kept read the request.

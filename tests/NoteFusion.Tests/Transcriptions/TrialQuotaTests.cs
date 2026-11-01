@@ -355,17 +355,21 @@ public class TrialQuotaTests
     }
 
     [Fact]
-    public async Task An_install_that_sends_no_device_keeps_its_own_three()
+    public async Task An_install_that_sends_no_device_is_asked_to_update_rather_than_given_a_free_one()
     {
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var second = Seed(h, "second@example.com");
-        Spend(h, first, 3); // unstamped: jobs from before the header existed
+        Spend(h, first, 3, "phone-a");
+        var api = new FakeTranscriptionApi();
 
-        // Fail open. Pooling every header-less install into one bucket would refuse a genuine first-time
-        // user their first transcription — a silent failure, and worse than the farming it would stop.
+        // Leaving the header out used to count the account and its inbox only, so every new account on the
+        // phone had a fresh three. The count shown is still the account's own, but the gate gives no free one.
         Assert.Equal(3, await Remaining(h, second));
-        Assert.True((await Submit(h, second)).IsSuccess);
+        var refused = await Submit(h, second, api, noDevice: true);
+
+        Assert.Equal("TRANS_DEVICE_REQUIRED", refused.Error.Code);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => j.UserId == second.Id));
     }
 
     [Fact]
@@ -642,12 +646,15 @@ public class TrialQuotaTests
         h.Db.SaveChanges();
     }
 
+    /// <param name="device">The handset; the account's own phone when none is named.</param>
+    /// <param name="noDevice">An install that sends no device header at all.</param>
     private static Task<Result<string>> Submit(
         TestHarness h, User user, FakeTranscriptionApi? api = null, string? device = null,
-        TranscriptionMode mode = TranscriptionMode.Melody)
+        TranscriptionMode mode = TranscriptionMode.Melody, bool noDevice = false)
         => new SubmitTranscriptionCommandHandler(
                 api ?? new FakeTranscriptionApi(), h.Db, new StubCurrentUser(user.Id), h.Clock,
-                new StubDeviceFingerprint(device), h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
+                new StubDeviceFingerprint(noDevice ? null : device ?? StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
             .Handle(
                 new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "clip.m4a", mode, null, null),
                 CancellationToken.None);

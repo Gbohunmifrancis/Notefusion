@@ -180,6 +180,52 @@ public class AdminPhoneLockTests
         Assert.Null(phoneLock.Touch(closed.Token, user, Now));
     }
 
+    [Fact]
+    public void Requests_on_one_pass_at_the_same_moment_are_never_turned_away_and_an_unlock_is_never_lost()
+    {
+        // Every admin request moves its pass on. Giving up when another request had just moved the same pass turned
+        // a console's parallel calls away as locked; writing back blindly could undo an unlock made in between.
+        var phoneLock = new InMemoryAdminPhoneLock();
+        var user = Guid.NewGuid();
+        var pass = phoneLock.Open(user, null, Now, fresh: false);
+        var refused = 0;
+
+        Parallel.For(0, 20_000, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        {
+            if (phoneLock.Touch(pass.Token, user, Now.AddTicks(i)) is null)
+                Interlocked.Increment(ref refused);
+        });
+        Assert.Equal(0, refused);
+
+        var unlockedAt = Now.AddSeconds(1);
+        Parallel.For(0, 2_000, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        {
+            if (i == 1_000)
+                Assert.True(phoneLock.MarkFresh(pass.Token, user, unlockedAt));
+            else
+                Assert.NotNull(phoneLock.Touch(pass.Token, user, unlockedAt.AddTicks(i)));
+        });
+        Assert.Equal(unlockedAt, phoneLock.Touch(pass.Token, user, Now.AddSeconds(2))!.UnlockedAtUtc);
+    }
+
+    [Fact]
+    public void A_pass_closed_while_requests_run_stays_closed()
+    {
+        var phoneLock = new InMemoryAdminPhoneLock();
+        var user = Guid.NewGuid();
+        var pass = phoneLock.Open(user, null, Now);
+
+        Parallel.For(0, 4_000, new ParallelOptions { MaxDegreeOfParallelism = 8 }, i =>
+        {
+            if (i == 2_000)
+                phoneLock.Close(pass.Token);
+            else
+                phoneLock.Touch(pass.Token, user, Now.AddTicks(i));
+        });
+
+        Assert.Null(phoneLock.Touch(pass.Token, user, Now.AddSeconds(1)));
+    }
+
     // ── The policy ──────────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -248,8 +294,9 @@ public class AdminPhoneLockTests
         var fresh = actions.Where(a => a.Method.GetCustomAttribute<FreshPhoneUnlockAttribute>() is not null)
             .Select(a => $"{a.Type.Name}.{a.Method.Name}").OrderBy(n => n).ToList();
         Assert.Equal(
-            ["AdminController.EndSubscription", "AdminController.RevokePro", "AdminController.Role",
-             "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
+            ["AdminController.ClearStalePayments", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
+             "AdminController.GiftPro", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
+             "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
              "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send"],
             fresh);
@@ -288,7 +335,7 @@ public class AdminPhoneLockTests
 
         // A thief's request says it is a browser; the chain began on the phone.
         client.Current = ClientKinds.Web;
-        var refreshed = await new RefreshTokenCommandHandler(h.Db, h.Hasher, issuer, h.Clock)
+        var refreshed = await new RefreshTokenCommandHandler(h.Db, h.Hasher, issuer, h.Clock, h.Country)
             .Handle(new RefreshTokenCommand(first.RefreshToken), default);
         Assert.Equal(ClientKinds.App, ClaimOf(refreshed.Value.AccessToken));
     }
