@@ -148,23 +148,7 @@ jobs:
 
       - name: Summary
         if: success() && steps.mode.outputs.go == 'true'
-        run: |
-          node -e '
-            const p = require(process.argv[1]);
-            const lines = ["## Promo video", "", `**${p.seconds} s**, ${(p.bytes / 1e6).toFixed(1)} MB, planned by ${p.model || "a plan file"}` +
-              (p.usage ? ` (${p.usage.input_tokens} in, ${p.usage.output_tokens} out)` : "") + ".", "",
-              "| Take | Seconds | On screen |", "|---|---|---|",
-              ...p.plan.beats.map((b) => `| ${b.take} | ${b.seconds} | ${b.caption.replace(/\|/g, "/")} |`),
-              `| end card | 2.5 | ${p.plan.endLine.replace(/\|/g, "/")} |`, "",
-              "### Caption", "", "```", p.caption, "```", "", `**Alt text:** ${p.altText}`];
-            if (p.notes) lines.push("", `**Check before posting:** ${p.notes}`);
-            lines.push("", process.env.SENT === "true"
-              ? "Sent to the TikTok inbox as a draft: open TikTok, finish it (add a sound if you like) and post it."
-              : "Download the artifact below, then upload video.mp4 on the console's Social page.");
-            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
-          ' "$RUNNER_TEMP/video/post.json"
-        env:
-          SENT: ${{ steps.mode.outputs.send }}
+        run: node tools/social/video/summary.mjs "$RUNNER_TEMP/video/post.json" "${{ steps.mode.outputs.send }}"
 
       - name: Keep the video
         if: always() && steps.mode.outputs.go == 'true'

@@ -16,7 +16,9 @@ Read the brand brief below first. It is the only source of facts about NoteFusio
 - Each caption is one short line a person would type on their own video: at most 9 words, plain, first or second
   person ("I hummed it. It wrote the solfa."). It matches what the take shows at that moment, never something else.
 - `endLine`: the end card's line, at most 6 words (the card also shows the NoteFusion mark and notefusion.studio).
-- `soundtrack`: the tune the piano plays: `amazing-grace` or `old-hundredth` (the one the takes show, when they show one).
+- `soundtrack`: the tune the piano plays: `amazing-grace` or `old-hundredth`. Pick the tune the takes show most: the
+  recorder takes come back as Old Hundredth; staff, solfa and the hymn pages show Amazing Grace; parts and Learn my part
+  show Old Hundredth.
 - `caption` and `hashtags`: the post's caption (a strong first line on its own, 1–3 short lines, one next step such as
   "Try it at notefusion.studio" or "Link in bio"; at most 600 characters, hashtags not in it) and 5–10 hashtags people
   searching for this would type, without the #.
