@@ -48,7 +48,8 @@ concurrency:
 jobs:
   video:
     name: Plan and film
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.56 cannot install Chromium on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       API_URL: ${{ vars.SOCIAL_API_URL || 'https://api.notefusion.studio' }}
