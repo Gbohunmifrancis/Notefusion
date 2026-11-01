@@ -13,7 +13,9 @@
 # Other stacks
 mobile/
 server/
-docs/
+docs/*
+# …but the brand brief, which the API embeds for the Social page's Claude drafts.
+!docs/marketing/
 web-admin/
 
 # Local env / secrets.
