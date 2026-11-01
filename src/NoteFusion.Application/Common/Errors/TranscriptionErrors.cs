@@ -11,6 +11,11 @@ public static class TranscriptionErrors
         Error.Validation("TRANS_INVALID_KEY",
             "Key must be a note (A–G) with an optional #/b and an optional major/minor, e.g. \"C\", \"Bb\", \"F# minor\", \"Am\".");
 
+    /// <summary>A free (metered) submit that names no handset: without one the per-device free limit cannot apply.</summary>
+    public static readonly Error DeviceRequired =
+        Error.Validation("TRANS_DEVICE_REQUIRED",
+            "Please update the app to keep using free transcriptions.");
+
     public static readonly Error JobNotFound =
         Error.NotFound("TRANS_JOB_NOT_FOUND", "The transcription job was not found.");
 

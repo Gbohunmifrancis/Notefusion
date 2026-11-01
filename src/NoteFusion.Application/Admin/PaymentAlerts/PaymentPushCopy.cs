@@ -163,9 +163,10 @@ public static partial class PaymentPushCopy
         if (names.Count <= shown)
             return $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
 
-        var others = names.Count - (shown - 1);
-        var lead = names.Take(Math.Max(1, shown - 1));
-        return $"{string.Join(", ", lead)} and {others} others";
+        // Counted from the names actually shown, so the one already named is not counted again.
+        var lead = names.Take(Math.Max(1, shown - 1)).ToList();
+        var others = names.Count - lead.Count;
+        return $"{string.Join(", ", lead)} and {others} {(others == 1 ? "other" : "others")}";
     }
 
     private static string Name(string? fullName)

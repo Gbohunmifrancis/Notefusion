@@ -21,7 +21,7 @@ public sealed class UpdateTranscriptionTimeSignatureCommandValidator : AbstractV
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.TimeSignature)
             .NotEmpty()
-            .Matches(@"^\d{1,2}/\d{1,2}$")
+            .Matches(@"^[1-9][0-9]?/(1|2|4|8|16|32)$")
             .WithMessage("Time signature must be in format N/D (e.g. 4/4, 3/4, 6/8).");
     }
 }
@@ -30,7 +30,7 @@ public sealed class UpdateTranscriptionTimeSignatureCommandHandler : IRequestHan
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
-    private static readonly Regex MeterRegex = new(@"^\d{1,2}/\d{1,2}$", RegexOptions.Compiled);
+    private static readonly Regex MeterRegex = new(@"^[1-9][0-9]?/(1|2|4|8|16|32)$", RegexOptions.Compiled);
 
     public UpdateTranscriptionTimeSignatureCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
     {
