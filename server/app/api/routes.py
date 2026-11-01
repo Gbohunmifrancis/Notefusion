@@ -745,6 +745,8 @@ async def submit_score_transcription(
     callback_url: str | None = Form(None),
     priority: str = Form("normal"),
 ) -> SubmitResponse:
+    # Checked before the upload is written, so a bad value cannot leave a temp file behind.
+    priority = _priority(priority)
     if tempo is not None and not (20 <= tempo <= 400):
         raise HTTPException(422, "tempo must be between 20 and 400 BPM.")
 
@@ -794,8 +796,11 @@ async def submit_score_transcription(
         job_id = queue.submit_score(tmp_path, key=key, tempo=tempo,
                                     time_signature=time_signature,
                                     correlation_id=_correlation_id(request),
-                                    callback_url=callback_url, priority=_priority(priority))
+                                    callback_url=callback_url, priority=priority)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return SubmitResponse(job_id=job_id)

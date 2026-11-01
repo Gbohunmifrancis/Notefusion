@@ -45,7 +45,7 @@ public sealed class SaveTranscriptionCommandValidator : AbstractValidator<SaveTr
         RuleFor(x => x.Title).NotEmpty().MaximumLength(120);
         RuleFor(x => x.Key).NotEmpty();
         RuleFor(x => x.TempoBpm).InclusiveBetween(20, 300);
-        RuleFor(x => x.TimeSignature).NotEmpty();
+        RuleFor(x => x.TimeSignature).NotEmpty().Matches(@"^[1-9][0-9]?/(1|2|4|8|16|32)$");
         RuleFor(x => x.MusicXml).NotEmpty().WithinScoreSize();
         RuleFor(x => x.OverallConfidence).InclusiveBetween(0.0, 1.0);
         RuleFor(x => x.Lyrics).MaximumLength(20_000);

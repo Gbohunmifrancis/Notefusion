@@ -1,7 +1,10 @@
 using System.Text.Json;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Entities.Billing;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Billing.GooglePlay;
@@ -26,13 +29,18 @@ public sealed class HandleGooglePlayNotificationCommandHandler : IRequestHandler
 
     private readonly GooglePlaySync _sync;
     private readonly IGooglePlayClient _play;
+    private readonly IApplicationDbContext _db;
+    private readonly IDateTimeProvider _clock;
     private readonly ILogger<HandleGooglePlayNotificationCommandHandler> _logger;
 
     public HandleGooglePlayNotificationCommandHandler(
-        GooglePlaySync sync, IGooglePlayClient play, ILogger<HandleGooglePlayNotificationCommandHandler> logger)
+        GooglePlaySync sync, IGooglePlayClient play, IApplicationDbContext db, IDateTimeProvider clock,
+        ILogger<HandleGooglePlayNotificationCommandHandler> logger)
     {
         _sync = sync;
         _play = play;
+        _db = db;
+        _clock = clock;
         _logger = logger;
     }
 
@@ -69,11 +77,12 @@ public sealed class HandleGooglePlayNotificationCommandHandler : IRequestHandler
         else if (root.TryGetProperty("voidedPurchaseNotification", out var voided) && Read(voided, "purchaseToken") is { } voidedToken)
         {
             // A refund or chargeback. For a subscription Google also revokes it, and re-reading the token ends the
-            // access it paid for. A one-song purchase is usually spent by then, so nothing is taken back.
+            // access it paid for. A one-song purchase is taken back with a refund debit against its credit, so an
+            // unspent bought transcription can no longer be used (one already spent stays spent).
             if (voided.TryGetProperty("productType", out var type) && type.TryGetInt32(out var t) && t == VoidedSubscription)
                 synced = await _sync.SyncSubscriptionAsync(voidedToken, caller: null, ct);
             else
-                _logger.LogInformation("Google Play refunded a one-song purchase; the transcription it bought is kept.");
+                await RevokeOneTimeAsync(Read(voided, "orderId"), ct);
         }
 
         // A failure to reach Google is the one thing worth Pub/Sub delivering again; anything else (a token Google
@@ -83,6 +92,38 @@ public sealed class HandleGooglePlayNotificationCommandHandler : IRequestHandler
         if (synced is { IsFailure: true } other)
             _logger.LogWarning("Google Play notification not applied: {Code}", other.Error.Code);
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Appends a refund debit for a voided one-song order. Idempotent: the unique (transaction, reason) index and
+    /// the check below mean a redelivered notification debits once.
+    /// </summary>
+    private async Task RevokeOneTimeAsync(string? orderId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(orderId))
+        {
+            _logger.LogWarning("Google Play voided a one-song purchase without an order id; nothing taken back.");
+            return;
+        }
+
+        var tx = await _db.PaymentTransactions.FirstOrDefaultAsync(
+            p => p.Provider == PaymentProvider.GooglePlay && p.ProviderReference == orderId, ct);
+        if (tx is null)
+            return;
+
+        var credited = await _db.LedgerEntries.AnyAsync(
+            e => e.PaymentTransactionId == tx.Id && e.Reason == LedgerEntryReason.TranscriptionPurchase
+                 && e.Direction == LedgerDirection.Credit, ct);
+        var refunded = await _db.LedgerEntries.AnyAsync(
+            e => e.PaymentTransactionId == tx.Id && e.Reason == LedgerEntryReason.Refund, ct);
+        if (!credited || refunded)
+            return;
+
+        _db.LedgerEntries.Add(LedgerEntry.Create(
+            tx.UserId, tx.Id, LedgerDirection.Debit, LedgerEntryReason.Refund,
+            tx.AmountMinor, tx.Currency, "Google Play refund", _clock.UtcNow));
+        await _db.SaveChangesAsync(ct);
+        _logger.LogInformation("Google Play refunded a one-song purchase; its unspent transcription was taken back.");
     }
 
     private static string? Read(JsonElement element, string name)

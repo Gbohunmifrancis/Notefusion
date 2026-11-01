@@ -4,6 +4,7 @@ using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Billing.GooglePlay;
 using NoteFusion.Application.Billing.Queries;
 using NoteFusion.Application.Common.Errors;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Entities;
@@ -308,6 +309,27 @@ public class GooglePlaySyncTests
     }
 
     [Fact]
+    public async Task A_refunded_one_song_purchase_takes_back_its_unspent_transcription_once()
+    {
+        using var h = new TestHarness(Now);
+        var (user, _, _) = Seed(h);
+        var song = Plan.Create(Guid.NewGuid(), "one_song_ngn", "One song", 150_000, "NGN", BillingInterval.Single);
+        h.Db.Plans.Add(song);
+        h.Db.SaveChanges();
+        var play = new FakePlay();
+        play.OneTime[Token] = new PlayOneTimePurchase("PURCHASED", Order, user.Id.ToString("N"), false, false, "NG", "{}");
+        play.Orders[Order] = new PlayOrder(150_000, "NGN", "PROCESSED");
+        Assert.Equal(1, (await Register(h, play, user, GooglePlaySync.SongProduct, Token)).Value.BoughtTranscriptionsRemaining);
+
+        var voided = $$$"""{"packageName":"com.notefusion.com","voidedPurchaseNotification":{"purchaseToken":"{{{Token}}}","orderId":"{{{Order}}}","productType":2}}""";
+        Assert.True((await Handle(h, play, voided)).IsSuccess);
+        Assert.True((await Handle(h, play, voided)).IsSuccess); // redelivered: debited once
+
+        Assert.Equal(0, await TrialUsage.CountBoughtAsync(h.Db, user.Id));
+        Assert.Single(h.Db.LedgerEntries, e => e.Reason == LedgerEntryReason.Refund && e.Direction == LedgerDirection.Debit);
+    }
+
+    [Fact]
     public async Task Without_a_service_account_nothing_is_granted_and_the_app_is_told_to_try_again()
     {
         using var h = new TestHarness(Now);
@@ -454,7 +476,7 @@ public class GooglePlaySyncTests
         => Handle(h, play, $$$"""{"packageName":"com.notefusion.com","subscriptionNotification":{"notificationType":2,"purchaseToken":"{{{token}}}","subscriptionId":"pro"}}""");
 
     private static Task<Result> Handle(TestHarness h, IGooglePlayClient play, string json)
-        => new HandleGooglePlayNotificationCommandHandler(Sync(h, play), play, NullLogger<HandleGooglePlayNotificationCommandHandler>.Instance)
+        => new HandleGooglePlayNotificationCommandHandler(Sync(h, play), play, h.Db, h.Clock, NullLogger<HandleGooglePlayNotificationCommandHandler>.Instance)
             .Handle(new HandleGooglePlayNotificationCommand(json), CancellationToken.None);
 
     private static async Task<Application.Billing.Dtos.SubscriptionDto> Mine(TestHarness h, User user)

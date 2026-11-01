@@ -194,6 +194,11 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 }
                 else
                 {
+                    // A free one is counted per handset; with no handset named, only this account's inbox would be
+                    // counted and every new account would get a fresh allowance. Bought ones are per account, so
+                    // they still work without the header.
+                    if (fingerprint is null && allowance.BoughtRemaining <= 0)
+                        return (TranscriptionErrors.DeviceRequired, false);
                     if (allowance.Remaining <= 0)
                     {
                         // Told the numbers that actually applied to them, not a global one: a refusal that names

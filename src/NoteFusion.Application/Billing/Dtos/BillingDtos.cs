@@ -118,4 +118,8 @@ public sealed record SubscriptionDto(
     string? StoreProductId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
-public sealed record LedgerBalanceDto(long BalanceMinor, string Currency);
+public sealed record LedgerBalanceDto(
+    long BalanceMinor, string Currency, IReadOnlyList<CurrencyBalanceDto>? ByCurrency = null);
+
+/// <summary>The ledger balance in one currency.</summary>
+public sealed record CurrencyBalanceDto(string Currency, long BalanceMinor);

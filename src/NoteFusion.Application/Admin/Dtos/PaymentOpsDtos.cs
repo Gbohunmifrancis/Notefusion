@@ -158,8 +158,8 @@ public sealed record AdminLedgerRowDto(
 /// <param name="RefundedMinor">Sum of debits — money out.</param>
 /// <param name="NetMinor">Credits minus debits, summed from the entries rather than stored anywhere.</param>
 /// <param name="Currency">
-/// Taken from the oldest entry, matching how the per-user balance is computed. Mixed-currency ledgers
-/// would make this figure meaningless, and today every plan is priced in one currency.
+/// The currency of the oldest entry. <c>CreditedMinor</c>, <c>RefundedMinor</c>, <c>NetMinor</c> and <c>MrrMinor</c>
+/// cover this currency only; every currency's figures are in <c>LedgerByCurrency</c> and <c>MrrByCurrency</c>.
 /// </param>
 /// <param name="GraceWindowMinutes">How long a payment may sit in <c>Processing</c> before it counts as stuck.</param>
 /// <param name="SweepIntervalMinutes">How often the reconciliation worker looks. Printed so the page can say when the next pass is due.</param>
@@ -186,7 +186,13 @@ public sealed record PaymentOpsSummaryDto(
     int ExpiringInSevenDaysCount = 0,
     // Completed today (West Africa Time), one total per currency, and how many: the phone admin's Today tile.
     IReadOnlyList<NoteFusion.Application.Analytics.Dtos.CurrencyAmountDto>? PaidToday = null,
-    int PaidTodayCount = 0);
+    int PaidTodayCount = 0,
+    // Never added across currencies: one row per currency.
+    IReadOnlyList<LedgerCurrencyTotalsDto>? LedgerByCurrency = null,
+    IReadOnlyList<NoteFusion.Application.Analytics.Dtos.CurrencyAmountDto>? MrrByCurrency = null);
+
+/// <summary>Ledger totals for one currency.</summary>
+public sealed record LedgerCurrencyTotalsDto(string Currency, long CreditedMinor, long RefundedMinor, long NetMinor);
 
 /// <summary>
 /// What an operator-triggered reconciliation actually did.

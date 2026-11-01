@@ -28,7 +28,7 @@ public sealed class HarmoniseSheetCommandValidator : AbstractValidator<Harmonise
     {
         RuleFor(x => x.Key).NotEmpty();
         RuleFor(x => x.TempoBpm).InclusiveBetween(20, 400);
-        RuleFor(x => x.TimeSignature).NotEmpty().Matches(@"^\d{1,2}/\d{1,2}$");
+        RuleFor(x => x.TimeSignature).NotEmpty().Matches(@"^[1-9][0-9]?/(1|2|4|8|16|32)$");
         // The harmoniser's cost is beats × notes: a six-minute song at 400 BPM is 2400 beats.
         RuleFor(x => x.Notes).NotEmpty().Must(n => n.Count <= 5000).WithMessage("At most 5000 notes can be harmonised at once.");
         RuleForEach(x => x.Notes).Must(n => n.StartBeat >= 0 && n.DurBeats > 0 && n.StartBeat + n.DurBeats <= 2400)

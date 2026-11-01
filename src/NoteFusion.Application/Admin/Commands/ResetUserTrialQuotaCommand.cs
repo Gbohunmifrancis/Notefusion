@@ -34,6 +34,13 @@ public sealed class ResetUserTrialQuotaCommandHandler : IRequestHandler<ResetUse
 
     public async Task<Result<int>> Handle(ResetUserTrialQuotaCommand request, CancellationToken ct)
     {
+        if (_currentUser.UserId is not { } actorId)
+            return AdminErrors.NotAuthenticated;
+
+        // Separation of duties, as for gifts and extensions: an administrator must not restore their own free quota.
+        if (actorId == request.UserId)
+            return AdminErrors.CannotBillSelf;
+
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId, ct);
         if (user is null)
             return UserErrors.NotFound;

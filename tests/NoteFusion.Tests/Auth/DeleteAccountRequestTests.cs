@@ -278,6 +278,7 @@ public class DeleteAccountRequestTests
             h.Email,
             h.Clock,
             h.Auth,
+            h.QuotaGate,
             NullLogger<DeleteAccountRequestCommandHandler>.Instance);
     }
 

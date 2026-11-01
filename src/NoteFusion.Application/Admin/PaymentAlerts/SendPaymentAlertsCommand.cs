@@ -65,7 +65,12 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
         var retryBefore = now - SendPaymentAlertsCommand.RetryAfter;
 
         var due = (await _db.AdminPaymentAlerts
-                .Where(a => a.SentAtUtc == null && a.CreatedAtUtc >= since)
+                // The due test runs in SQL before the Take, so alerts that used up their tries (which stay unsent
+                // forever) cannot fill the batch and keep a new one from being picked.
+                .Where(a => a.SentAtUtc == null && a.CreatedAtUtc >= since
+                            && (a.Attempts == 0
+                                || (a.Error != null && a.Attempts < AdminPaymentAlert.MaxAttempts
+                                    && a.LastAttemptAtUtc <= retryBefore)))
                 .OrderBy(a => a.CreatedAtUtc)
                 .ThenBy(a => a.Id)
                 .Take(SendPaymentAlertsCommand.MaxPerRun * 2)
