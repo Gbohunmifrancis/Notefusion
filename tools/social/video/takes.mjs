@@ -66,7 +66,7 @@ async function humAndSend(d, origin, humSeconds) {
 
 export const TAKES = {
   "hum-record": {
-    about: "Opens the app, taps Record, hums for a few seconds (the clock and level move), stops; the app reads it and the tune comes back written as staff notation. The core promise in one take.",
+    about: "Opens the app, taps Record, hums for a few seconds (the clock and level move), stops; the app reads it and the tune comes back written as staff notation (the demo take is Old Hundredth, offered as its hymnbook version). The core promise in one take.",
     min: 7,
     async run(d, { origin, seconds }) {
       await humAndSend(d, origin, Math.max(2.5, Math.min(5, seconds - 4)));
