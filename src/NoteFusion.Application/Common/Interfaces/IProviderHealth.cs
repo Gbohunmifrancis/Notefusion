@@ -54,6 +54,9 @@ public static class OutboundProviders
     /// <summary>The scheduled posts' photos and videos in the file store: large, so slow, and kept apart from the backings.</summary>
     public const string SocialFiles = "social-files";
 
+    /// <summary>Claude's API (the Social page's drafts).</summary>
+    public const string Anthropic = "anthropic";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }

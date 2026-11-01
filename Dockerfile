@@ -20,6 +20,8 @@ RUN dotnet restore src/NoteFusion.Api/NoteFusion.Api.csproj
 
 # Copy the rest of the source and publish a framework-dependent build.
 COPY src/ src/
+# The brand brief the Social page's Claude drafts read (embedded into NoteFusion.Application).
+COPY docs/marketing/ docs/marketing/
 RUN dotnet publish src/NoteFusion.Api/NoteFusion.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS runtime

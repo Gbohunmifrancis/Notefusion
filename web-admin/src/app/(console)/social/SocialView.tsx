@@ -1,25 +1,32 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, ImagePlus, Loader2, RotateCcw, Send, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Copy, ExternalLink, ImagePlus, LayoutTemplate, Loader2, RotateCcw, Send, Sparkles, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import {
   cancelSocialPost,
+  captionWithTags,
   connectSocial,
   disconnectSocial,
+  draftSocialPost,
   getSocial,
   hashtagCount,
+  renderSocialCards,
   retrySocialPost,
   scheduleSocialPost,
   SOCIAL_ACCEPT,
   SOCIAL_LIMITS,
   uploadSocialMedia,
+  type SocialCardTheme,
   type SocialConnection,
+  type SocialDraft,
+  type SocialDraftFormat,
   type SocialMedia,
   type SocialPlatform,
   type SocialPost,
+  type SocialSlide,
   type SocialTarget,
 } from "@/api/social";
 import { Badge } from "@/components/Badge";
@@ -250,15 +257,40 @@ function Compose({ connections }: { connections: SocialConnection[] }) {
     }
   }
 
+  function addCards(cards: SocialMedia[]) {
+    setFiles((all) => [
+      ...all,
+      ...cards.map((media, i) => ({
+        id: crypto.randomUUID(), name: `Card ${i + 1}`, preview: media.url, video: false, media, error: null,
+      })),
+    ]);
+  }
+
+  const drafting = (
+    <DraftWithClaude
+      canUse={connected.length > 0}
+      onCaption={(text) => setCaption(text)}
+      onCards={(cards) => {
+        addCards(cards);
+        toast.success(cards.length === 1 ? "The flyer is in the post below." : `${cards.length} cards are in the post below.`);
+      }}
+    />
+  );
+
   if (connected.length === 0) {
     return (
-      <Card title="New post">
-        <p className="text-sm text-muted-foreground">Connect Instagram or TikTok above to schedule posts.</p>
-      </Card>
+      <>
+        {drafting}
+        <Card title="New post">
+          <p className="text-sm text-muted-foreground">Connect Instagram or TikTok above to schedule posts.</p>
+        </Card>
+      </>
     );
   }
 
   return (
+    <>
+    {drafting}
     <Card title="New post" hint="Instagram: one photo, one video (a Reel) or a carousel of up to 10. TikTok: one video.">
       <div className="space-y-4">
         <div className="space-y-1.5">
@@ -355,6 +387,228 @@ function Compose({ connections }: { connections: SocialConnection[] }) {
         </Button>
       </div>
     </Card>
+    </>
+  );
+}
+
+// ── Draft with Claude ────────────────────────────────────────────────────────
+
+const FORMATS: { value: SocialDraftFormat; label: string; hint: string }[] = [
+  { value: "video", label: "Video", hint: "A script, shot list and on-screen text for someone to film (UGC, a Reel, a TikTok)." },
+  { value: "carousel", label: "Carousel", hint: "5–8 cards, drawn here as images." },
+  { value: "flyer", label: "Flyer", hint: "One card, drawn here as an image." },
+  { value: "photo", label: "Photo", hint: "A caption and what the photo should show." },
+];
+
+const THEMES: { value: SocialCardTheme; label: string }[] = [
+  { value: "blue", label: "Blue" },
+  { value: "night", label: "Night" },
+  { value: "paper", label: "Paper" },
+];
+
+const copy = (text: string, what: string) => {
+  void navigator.clipboard.writeText(text);
+  toast.success(`${what} copied.`);
+};
+
+/**
+ * Claude (the server's `Anthropic__ApiKey`) drafts a post from an idea, in the brand brief's voice. Nothing is saved or
+ * posted: "Use caption" fills the composer, and a carousel's or flyer's cards are drawn on the server and added to it.
+ * Motion videos are made with the kinetic-film skill in a Claude Code session; a video draft is for a person to film.
+ */
+function DraftWithClaude({ canUse, onCaption, onCards }: {
+  canUse: boolean;
+  onCaption: (text: string) => void;
+  onCards: (cards: SocialMedia[]) => void;
+}) {
+  const [idea, setIdea] = useState("");
+  const [format, setFormat] = useState<SocialDraftFormat>("video");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<SocialDraft | null>(null);
+  const [slides, setSlides] = useState<SocialSlide[]>([]);
+  const [theme, setTheme] = useState<SocialCardTheme>("blue");
+  const [drawing, setDrawing] = useState(false);
+
+  async function run() {
+    setBusy(true);
+    try {
+      const result = await draftSocialPost(idea.trim(), format, ["Instagram", "TikTok"]);
+      setDraft(result);
+      setSlides(result.slides);
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function draw() {
+    setDrawing(true);
+    try {
+      onCards(await renderSocialCards(slides, theme));
+    } catch (error) {
+      toast.error(errorText(error));
+    } finally {
+      setDrawing(false);
+    }
+  }
+
+  const caption = draft ? captionWithTags(draft.caption, draft.hashtags) : "";
+  const tooLong = slides.some((s) => s.title.length > 80 || s.body.length > 300);
+
+  return (
+    <Card title="Draft with Claude" hint="Describe the post. Claude writes it in NoteFusion's voice; check it before it goes out.">
+      <div className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="social-idea">Idea</Label>
+          <Textarea id="social-idea" rows={3} maxLength={1000} value={idea} onChange={(e) => setIdea(e.target.value)}
+            placeholder="e.g. A choir director hums a hymn and gets the solfa for every part in a minute." />
+        </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Format</legend>
+          <div className="flex flex-wrap gap-4 text-sm">
+            {FORMATS.map((f) => (
+              <label key={f.value} className="flex items-center gap-2">
+                <input type="radio" name="social-format" checked={format === f.value} onChange={() => setFormat(f.value)} />
+                {f.label}
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">{FORMATS.find((f) => f.value === format)?.hint}</p>
+        </fieldset>
+        <Button disabled={busy || idea.trim().length === 0} onClick={() => void run()}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+          {busy ? "Drafting… (up to a minute)" : draft ? "Draft again" : "Draft"}
+        </Button>
+
+        {draft ? (
+          <div className="space-y-5 border-t border-border pt-4">
+            {draft.notes ? (
+              <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning-deep">{draft.notes}</p>
+            ) : null}
+
+            {draft.hooks.length > 0 ? (
+              <DraftSection title="Hooks" hint="Openings to try: the first line, the first frame.">
+                <ul className="space-y-1.5">
+                  {draft.hooks.map((h) => (
+                    <li key={h} className="flex items-start justify-between gap-2 text-sm">
+                      <span>{h}</span>
+                      <Button size="sm" variant="ghost" aria-label="Copy hook" onClick={() => copy(h, "Hook")}>
+                        <Copy aria-hidden="true" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </DraftSection>
+            ) : null}
+
+            <DraftSection title="Caption">
+              <p className="whitespace-pre-wrap rounded-md bg-muted px-3 py-2 text-sm">{caption}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={!canUse} onClick={() => {
+                  onCaption(caption);
+                  toast.success("The caption is in the post below.");
+                }}>
+                  Use caption
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => copy(caption, "Caption")}>
+                  <Copy aria-hidden="true" />
+                  Copy
+                </Button>
+              </div>
+            </DraftSection>
+
+            {draft.onScreenText.length > 0 ? (
+              <DraftSection title="On-screen text">
+                <ol className="list-decimal space-y-1 pl-5 text-sm">
+                  {draft.onScreenText.map((t, i) => <li key={i}>{t}</li>)}
+                </ol>
+              </DraftSection>
+            ) : null}
+
+            {draft.script.length > 0 ? (
+              <DraftSection title="Script" hint="For whoever films it.">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-xs text-muted-foreground">
+                      <tr><th className="py-1 pr-3">When</th><th className="py-1 pr-3">Said</th><th className="py-1">Shot</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {draft.script.map((l, i) => (
+                        <tr key={i} className="align-top">
+                          <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">{l.at}</td>
+                          <td className="py-1.5 pr-3">{l.line}</td>
+                          <td className="py-1.5 text-muted-foreground">{l.shot}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Button size="sm" variant="outline" onClick={() =>
+                  copy(draft.script.map((l) => `${l.at}  ${l.line}  [${l.shot}]`).join("\n"), "Script")}>
+                  <Copy aria-hidden="true" />
+                  Copy script
+                </Button>
+              </DraftSection>
+            ) : null}
+
+            {draft.shotList.length > 0 ? (
+              <DraftSection title="Shot list">
+                <ol className="list-decimal space-y-1 pl-5 text-sm">
+                  {draft.shotList.map((t, i) => <li key={i}>{t}</li>)}
+                </ol>
+              </DraftSection>
+            ) : null}
+
+            {slides.length > 0 ? (
+              <DraftSection title={slides.length === 1 ? "Flyer" : "Cards"} hint="Edit the words, then draw them as images.">
+                <ol className="space-y-3">
+                  {slides.map((s, i) => (
+                    <li key={i} className="space-y-1.5 rounded-md border border-border p-3">
+                      <Input aria-label={`Card ${i + 1} title`} value={s.title}
+                        onChange={(e) => setSlides((all) => all.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                      <Textarea aria-label={`Card ${i + 1} words`} rows={2} value={s.body}
+                        onChange={(e) => setSlides((all) => all.map((x, j) => (j === i ? { ...x, body: e.target.value } : x)))} />
+                      {s.title.length > 80 || s.body.length > 300 ? (
+                        <p className="text-xs text-warning-deep">A title fits 80 characters and the words 300.</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex flex-wrap items-center gap-3">
+                  <select aria-label="Colours" value={theme} onChange={(e) => setTheme(e.target.value as SocialCardTheme)}
+                    className="h-9 rounded-md border border-border bg-background px-2 text-sm">
+                    {THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                  <Button size="sm" disabled={!canUse || drawing || tooLong} onClick={() => void draw()}>
+                    {drawing ? <Loader2 className="animate-spin" aria-hidden="true" /> : <LayoutTemplate aria-hidden="true" />}
+                    {slides.length === 1 ? "Make the flyer" : "Make the cards"}
+                  </Button>
+                </div>
+              </DraftSection>
+            ) : null}
+
+            {draft.altText ? (
+              <DraftSection title="Alt text">
+                <p className="text-sm text-muted-foreground">{draft.altText}</p>
+              </DraftSection>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
+function DraftSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <div>
+        <h3 className="text-sm font-medium">{title}</h3>
+        {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+      </div>
+      {children}
+    </section>
   );
 }
 

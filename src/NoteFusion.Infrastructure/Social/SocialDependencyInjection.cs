@@ -39,8 +39,28 @@ public static class SocialDependencyInjection
             services.AddSingleton<ISocialMediaStore, UnavailableSocialMediaStore>();
         }
 
+        // Draft with Claude, and the carousel slides it writes drawn as images.
+        services.AddSingleton(ResolveClaude(configuration));
+        services.AddHttpClient<Application.Social.Drafting.ISocialWriter, ClaudeSocialWriter>()
+            .AddOutboundResilience(OutboundResilience.Anthropic);
+        services.AddSingleton<Application.Social.Drafting.ISlideRenderer, SkiaSlideRenderer>();
+
         services.AddHostedService<SocialPublishWorker>();
         return services;
+    }
+
+    /// <summary>Claude for the Social page: <c>Anthropic__ApiKey</c> (a secret), <c>Anthropic__Model</c>, <c>Anthropic__Effort</c>.</summary>
+    public static Application.Social.Drafting.ClaudeSettings ResolveClaude(IConfiguration configuration)
+    {
+        var s = configuration.GetSection("Anthropic");
+        var defaults = new Application.Social.Drafting.ClaudeSettings();
+        static string Text(string? v) => string.IsNullOrWhiteSpace(v) ? string.Empty : v.Trim();
+        return new Application.Social.Drafting.ClaudeSettings
+        {
+            ApiKey = Text(s["ApiKey"]),
+            Model = Text(s["Model"]) is { Length: > 0 } model ? model : defaults.Model,
+            Effort = Text(s["Effort"]) is { Length: > 0 } effort ? effort : defaults.Effort,
+        };
     }
 
     /// <summary>Read by hand, as the other settings are: the deploy writes every variable, so an unset one is "".</summary>

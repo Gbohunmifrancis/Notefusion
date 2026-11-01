@@ -496,6 +496,23 @@ carousel of 2–10 on Instagram; one video on TikTok; photos 8 MB (made JPEG on 
 videos 95 MB (under the 100 MB a request may carry through Cloudflare); at most 60 days ahead. The worker never
 publishes a post twice on its own: anything a platform refuses fails with its reason, and Retry is a person's choice.
 
+**Draft with Claude.** The page's first card has Claude write a post from an idea, in the voice of
+`docs/marketing/brand-brief.md` (baked into the API with `src/NoteFusion.Application/Social/Drafting/social-writer.md`):
+hooks, the caption and hashtags, and per format a video's on-screen text, script and shot list (for a person to film),
+a carousel's 5–8 cards or a flyer's one, the photo it needs, alt text, and what to check (`[PROOF]` marks a fact it
+would not invent). Nothing is saved or posted: "Use caption" fills the composer, and "Make the cards" draws the cards
+on the server (1080×1350 JPEGs, Archivo and Instrument Sans, SIL OFL, `Social/Fonts`) into the post's files. Motion
+videos are made with the kinetic-film skill in a Claude Code session and uploaded like any video; photos are taken.
+
+| GitHub var/secret | Container var | Default | Notes |
+|---|---|---|---|
+| `ANTHROPIC_API_KEY` (secret) | `Anthropic__ApiKey` | — | console.anthropic.com › API keys. Without it the card says drafting isn't set up yet. |
+| `ANTHROPIC_MODEL` (var) | `Anthropic__Model` | `claude-opus-5-5` | |
+| `ANTHROPIC_EFFORT` (var) | `Anthropic__Effort` | `medium` | `low` is quicker and cheaper; `high` thinks longer. |
+
+Each draft is one call (through `OutboundResilience.Anthropic`: 150 s per try, one retry when Claude is busy), about
+a minute and a few US cents.
+
 ---
 
 ## 4. Profile pictures (Cloudflare R2)
