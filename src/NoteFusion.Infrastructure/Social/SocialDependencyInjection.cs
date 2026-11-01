@@ -78,6 +78,7 @@ public static class SocialDependencyInjection
             TikTokClientKey = Text(s["TikTokClientKey"]),
             TikTokClientSecret = Text(s["TikTokClientSecret"]),
             TikTokDirectPost = bool.TryParse(s["TikTokDirectPost"], out var direct) && direct,
+            AutomationKey = Text(s["AutomationKey"]),
             ApiBaseUrl = api.Length > 0 ? api : OutreachDependencyInjection.ResolveSettings(configuration).ApiBaseUrl,
             ConsoleUrl = Text(s["ConsoleUrl"]) is { Length: > 0 } console ? console : defaults.ConsoleUrl,
         };

@@ -39,6 +39,8 @@ public sealed class SocialPostConfiguration : IEntityTypeConfiguration<SocialPos
         builder.Ignore(p => p.Media);
         builder.Ignore(p => p.Settled);
         builder.HasIndex(p => p.ScheduledAtUtc);
+        builder.Property(p => p.Automatic).HasDefaultValue(false);
+        builder.HasIndex(p => p.CreatedAtUtc);
 
         builder.HasMany(p => p.Targets).WithOne().HasForeignKey(t => t.PostId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Targets).UsePropertyAccessMode(PropertyAccessMode.Field);

@@ -314,6 +314,95 @@ public sealed class SocialTests
 
     private static StubCurrentUser Caller(User admin) => new(admin.Id, UserRole.Admin, admin.Email, admin.FullName);
 
+    // ── The scheduled video run's door ─────────────────────────────────────────
+
+    private static CreateAutomaticTikTokDraftCommandHandler Automation(TestHarness h, FakeStore store, SocialSettings? settings = null) =>
+        new(h.Db, store, settings ?? Settings, h.Clock);
+
+    private static CreateAutomaticTikTokDraftCommand Video(string caption = "Hum it, read it. #tonicsolfa", string type = "video/mp4") =>
+        new(new MemoryStream(new byte[1000]), type, 1000, caption);
+
+    [Fact]
+    public async Task An_automatic_video_becomes_a_tiktok_draft_on_behalf_of_whoever_connected_tiktok()
+    {
+        using var h = new TestHarness(Now);
+        Connect(h, SocialPlatform.TikTok);
+        Connect(h, SocialPlatform.Instagram);
+        var store = new FakeStore();
+
+        var made = await Automation(h, store).Handle(Video(), default);
+
+        Assert.True(made.IsSuccess, made.IsFailure ? made.Error.Message : "");
+        Assert.True(made.Value.Automatic);
+        var post = h.Db.SocialPosts.Include(p => p.Targets).Single();
+        Assert.True(post.Automatic);
+        Assert.Equal(SocialPlatform.TikTok, post.Targets.Single().Platform);
+        Assert.Equal(Now, post.ScheduledAtUtc);
+        Assert.Equal(h.Db.SocialConnections.Single(c => c.Platform == SocialPlatform.TikTok).ConnectedByUserId, post.CreatedByUserId);
+        Assert.Equal("Hum it, read it. #tonicsolfa", post.Caption);
+    }
+
+    [Fact]
+    public async Task Automatic_videos_never_go_out_directly_or_without_tiktok_or_while_posting_is_off()
+    {
+        using var h = new TestHarness(Now);
+        var store = new FakeStore();
+        Assert.Equal("SOCIAL_NOT_CONNECTED", (await Automation(h, store).Handle(Video(), default)).Error.Code);
+
+        Connect(h, SocialPlatform.TikTok);
+        var direct = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", TikTokDirectPost = true };
+        Assert.Equal("SOCIAL_AUTOMATION_DRAFTS_ONLY", (await Automation(h, store, direct).Handle(Video(), default)).Error.Code);
+        var off = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", Enabled = false };
+        Assert.Equal("SOCIAL_AUTOMATION_OFF", (await Automation(h, store, off).Handle(Video(), default)).Error.Code);
+        Assert.Equal("SOCIAL_AUTOMATION_VIDEO_ONLY", (await Automation(h, store).Handle(Video(type: "image/jpeg"), default)).Error.Code);
+        Assert.Equal("SOCIAL_CAPTION_TOO_LONG", (await Automation(h, store).Handle(Video(new string('a', 2201)), default)).Error.Code);
+        Assert.Empty(h.Db.SocialPosts);
+    }
+
+    [Fact]
+    public async Task Automatic_drafts_stop_at_the_daily_cap_and_start_again_a_day_later()
+    {
+        using var h = new TestHarness(Now);
+        Connect(h, SocialPlatform.TikTok);
+        var store = new FakeStore();
+        for (var i = 0; i < SocialAutomation.DailyCap; i++)
+            Assert.True((await Automation(h, store).Handle(Video(), default)).IsSuccess);
+
+        var refused = await Automation(h, store).Handle(Video(), default);
+        Assert.Equal("SOCIAL_AUTOMATION_DAILY_CAP", refused.Error.Code);
+
+        h.Clock.UtcNow = Now.AddHours(24).AddMinutes(1);
+        Assert.True((await Automation(h, store).Handle(Video(), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task The_recent_captions_are_the_newest_posts_first_and_trimmed()
+    {
+        using var h = new TestHarness(Now);
+        Connect(h, SocialPlatform.TikTok);
+        var store = new FakeStore();
+        await Automation(h, store).Handle(Video("first"), default);
+        h.Clock.UtcNow = Now.AddHours(5);
+        await Automation(h, store).Handle(Video(new string('b', 900)), default);
+
+        var recent = await new GetRecentSocialCaptionsQueryHandler(h.Db).Handle(new GetRecentSocialCaptionsQuery(), default);
+
+        Assert.Equal(2, recent.Value.Captions.Count);
+        Assert.Equal(SocialAutomation.RecentCaptionLength, recent.Value.Captions[0].Length);
+        Assert.Equal("first", recent.Value.Captions[1]);
+    }
+
+    [Fact]
+    public void The_automation_key_must_match_exactly_and_be_long()
+    {
+        var key = new string('k', 40);
+        Assert.True(NoteFusion.Api.Controllers.SocialAutomationController.KeyMatches(key, key));
+        Assert.False(NoteFusion.Api.Controllers.SocialAutomationController.KeyMatches(key + "x", key));
+        Assert.False(NoteFusion.Api.Controllers.SocialAutomationController.KeyMatches("", key));
+        Assert.False(new SocialSettings { AutomationKey = "short" }.AutomationReady);
+        Assert.True(new SocialSettings { AutomationKey = key }.AutomationReady);
+    }
+
     private static void Connect(TestHarness h, SocialPlatform platform, DateTime? expires = null)
     {
         var cipher = new AesSocialTokenCipher(h.Keys);
@@ -362,8 +451,12 @@ public sealed class SocialTests
 
         public SocialMediaItem? Find(string key) => _items.GetValueOrDefault(key);
         public Task<SocialMediaItem?> FindAsync(string key, CancellationToken ct) => Task.FromResult(Find(key));
-        public Task<Result<SocialMediaItem>> SaveAsync(Stream content, string contentType, long bytes, CancellationToken ct) =>
-            throw new NotSupportedException();
+        public Task<Result<SocialMediaItem>> SaveAsync(Stream content, string contentType, long bytes, CancellationToken ct)
+        {
+            var key = $"social/{Guid.NewGuid():N}.mp4";
+            _items[key] = new SocialMediaItem(key, $"https://media.example/{key}", "video", contentType, bytes);
+            return Task.FromResult<Result<SocialMediaItem>>(_items[key]);
+        }
         public Task<Stream?> OpenReadAsync(string key, CancellationToken ct) =>
             Task.FromResult<Stream?>(_items.ContainsKey(key) ? new MemoryStream(new byte[Bytes]) : null);
         public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)

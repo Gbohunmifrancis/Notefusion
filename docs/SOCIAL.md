@@ -127,7 +127,26 @@ fonts and the staff engraver are then fetched by Node.
 everything on the team's Anthropic key. **Actions › Social video › Run workflow**, type the idea (or leave it blank),
 pick dark or light, and wait about five minutes. The run's summary shows the plan and the caption; its artifact holds
 `video.mp4` (1080×1920, 30 fps, H.264 + AAC, 15–35 s), `poster.jpg` and `post.json`. Upload the video on the console's
-Social page and paste the caption.
+Social page and paste the caption, or tick **send_to_tiktok** to have it sent as below.
+
+**Three a day, to TikTok's drafts.** The workflow also runs at 06:47, 11:47 and 17:47 UTC (07:47, 12:47, 18:47 in
+Lagos; the one `cron:` line; GitHub may start a schedule a few minutes late). A scheduled run first reads the newest
+posts' captions (`GET /api/social/automation/recent`) and gives them to Claude, so each video opens on another hook and
+angle; then it films the video and hands it, with its caption, to `POST /api/social/automation/tiktok-drafts`. The API
+makes it a post on the Social page marked **Automatic** and the scheduler uploads it to NoteFusion's TikTok inbox as a
+**draft** at once: nothing is public until someone opens TikTok, adds a sound if they like, and posts it.
+
+- That door has one credential, the `X-Social-Automation-Key` header, the secret `SOCIAL_AUTOMATION_KEY`, which the
+  deploy also gives the API as `Social__AutomationKey`. Unset (or under 32 characters) the door answers 404 and the
+  scheduled runs stop before spending anything. To make one in Windows PowerShell:
+  `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })`,
+  pasted as the repository secret `SOCIAL_AUTOMATION_KEY` (then redeploy so the API has it too).
+- It can only make TikTok drafts: never Instagram (its API has no drafts, so anything sent there is public at once), and
+  it refuses while `Social__TikTokDirectPost` is on or TikTok is not connected. At most 6 automatic drafts in any 24 hours
+  (`SocialAutomation.DailyCap`), posted on behalf of the admin who connected TikTok. No audit-log row (no admin acted);
+  the post itself says Automatic.
+- To stop it: disable the workflow (Actions › Social video › ⋯ › Disable workflow), or delete the secret.
+- Cost: three plans a day, a few US cents each on the Anthropic key, and about 8 minutes of GitHub Actions per video.
 
 ```
 tools/social/video/

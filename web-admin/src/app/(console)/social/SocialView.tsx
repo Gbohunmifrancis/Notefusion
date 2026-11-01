@@ -667,7 +667,10 @@ function Posts({ posts }: { posts: SocialPost[] }) {
                 ))}
               </div>
               <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-sm font-medium">{when(post.scheduledAtUtc)}</p>
+                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                  {when(post.scheduledAtUtc)}
+                  {post.automatic ? <Badge tone="neutral">Automatic</Badge> : null}
+                </p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{post.caption || "No caption"}</p>
                 <div className="flex flex-wrap gap-2">
                   {post.targets.map((t) => (

@@ -179,3 +179,10 @@ test("the end card escapes its line and credits the piano", () => {
   assert.match(html, /Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0/);
   assert.match(html, /notefusion\.studio/);
 });
+
+test("the recent posts go to Claude so the next video takes another angle", () => {
+  const body = requestBody("", { recent: ["Hum it.\n\n#choir", "Four parts from one hum"] });
+  assert.match(body.messages[0].content, /<recent>\n- Hum it\. #choir\n- Four parts from one hum\n<\/recent>/);
+  assert.match(body.messages[0].content, /\(none: choose the strongest angle from the brief\)/);
+  assert.doesNotMatch(requestBody("x").messages[0].content, /<recent>/);
+});

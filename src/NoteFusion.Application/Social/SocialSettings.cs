@@ -29,11 +29,21 @@ public sealed class SocialSettings
     /// </summary>
     public bool TikTokDirectPost { get; init; }
 
+    /// <summary>
+    /// <c>Social__AutomationKey</c> (the <c>SOCIAL_AUTOMATION_KEY</c> secret, which the scheduled video run sends too): the
+    /// one credential of <c>/api/social/automation</c>, which can only hand a video to TikTok's inbox as a draft. Empty
+    /// turns that door off.
+    /// </summary>
+    public string AutomationKey { get; init; } = string.Empty;
+
     /// <summary>The API's public origin, for the sign-in return address (<c>{it}/api/social/oauth/{platform}/callback</c>).</summary>
     public string ApiBaseUrl { get; init; } = "https://api.notefusion.studio";
 
     /// <summary>The console's origin, where the browser is sent back after connecting.</summary>
     public string ConsoleUrl { get; init; } = "https://admin.notefusion.studio";
+
+    /// <summary>The automation door opens only for a long random key (32+ characters); a short one leaves it shut.</summary>
+    public bool AutomationReady => AutomationKey.Length >= 32;
 
     public bool InstagramReady => !string.IsNullOrWhiteSpace(InstagramAppId) && !string.IsNullOrWhiteSpace(InstagramAppSecret);
     public bool TikTokReady => !string.IsNullOrWhiteSpace(TikTokClientKey) && !string.IsNullOrWhiteSpace(TikTokClientSecret);

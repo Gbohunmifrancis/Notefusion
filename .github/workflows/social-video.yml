@@ -4,13 +4,22 @@ name: Social video
 # Claude (ANTHROPIC_API_KEY) plans it from an idea (which app screens, in what order, the captions on screen, the end
 # card, the post's caption and hashtags), then the real site is filmed frame by frame on a 9:16 phone against demo data
 # (never production, never the admin console, never real people), with a hymn on the site's own piano underneath.
-# The MP4, its poster and post.json are this run's artifact: download it and upload the video on the console's Social
-# page. See docs/SOCIAL.md, "Promo videos".
+# The MP4, its poster and post.json are this run's artifact.
 #
-#   Secret:    ANTHROPIC_API_KEY
-#   Variables: ANTHROPIC_MODEL (default claude-opus-5-5), ANTHROPIC_EFFORT (default medium)
+# Three times a day (the cron below) it also hands the video to the API's automation door, which sends it to
+# NoteFusion's TikTok inbox as a DRAFT: nothing is public until someone opens the TikTok app, adds a sound if wanted and
+# posts it. Claude is shown the recent posts' captions so each video takes another angle. A run by hand sends it too
+# when "send_to_tiktok" is ticked. See docs/SOCIAL.md, "Promo videos".
+#
+#   Secrets:   ANTHROPIC_API_KEY, SOCIAL_AUTOMATION_KEY (the same value the deploy gives the API as Social__AutomationKey;
+#              without it the scheduled runs stop before spending anything)
+#   Variables: ANTHROPIC_MODEL (default claude-opus-5-5), ANTHROPIC_EFFORT (default medium),
+#              SOCIAL_API_URL (default https://api.notefusion.studio)
 
 on:
+  schedule:
+    # 06:47, 11:47 and 17:47 UTC (07:47, 12:47 and 18:47 in Lagos): a draft waiting before morning, lunch and evening.
+    - cron: "47 6,11,17 * * *"
   workflow_dispatch:
     inputs:
       idea:
@@ -22,9 +31,18 @@ on:
         type: choice
         options: [dark, light]
         default: dark
+      send_to_tiktok:
+        description: "Also send it to the TikTok inbox as a draft"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# One video at a time; a scheduled run waits for one by hand rather than cancelling it.
+concurrency:
+  group: social-video
+  cancel-in-progress: false
 
 
 jobs:
@@ -32,10 +50,35 @@ jobs:
     name: Plan and film
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      API_URL: ${{ vars.SOCIAL_API_URL || 'https://api.notefusion.studio' }}
     steps:
+      - name: Send to TikTok?
+        id: mode
+        env:
+          EVENT: ${{ github.event_name }}
+          SEND_INPUT: ${{ inputs.send_to_tiktok }}
+          KEY: ${{ secrets.SOCIAL_AUTOMATION_KEY }}
+        run: |
+          send=false
+          if [ "$EVENT" = "schedule" ] || [ "$SEND_INPUT" = "true" ]; then send=true; fi
+          go=true
+          if [ "$send" = true ] && [ -z "$KEY" ]; then
+            if [ "$EVENT" = "schedule" ]; then
+              go=false
+              echo "::notice::The SOCIAL_AUTOMATION_KEY secret is not set, so the scheduled video was not made (nothing spent)."
+            else
+              echo "::error::send_to_tiktok needs the SOCIAL_AUTOMATION_KEY secret."; exit 1
+            fi
+          fi
+          echo "send=$send" >> "$GITHUB_OUTPUT"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.mode.outputs.go == 'true'
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.mode.outputs.go == 'true'
         with:
           node-version: "22"
           cache: npm
@@ -44,35 +87,66 @@ jobs:
             tools/social/package-lock.json
 
       - name: Install
+        if: steps.mode.outputs.go == 'true'
         run: |
           npm ci --prefix tools/blog
           npm ci --prefix tools/social
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg
 
       - name: Test
+        if: steps.mode.outputs.go == 'true'
         working-directory: tools/social
         run: npm test
 
       - name: Build the site
+        if: steps.mode.outputs.go == 'true'
         run: node tools/blog/build.mjs
 
       - name: Install Chromium
+        if: steps.mode.outputs.go == 'true'
         working-directory: tools/social
         run: npx playwright-core install --with-deps chromium chromium-headless-shell
 
+      - name: What was posted lately
+        if: steps.mode.outputs.go == 'true' && steps.mode.outputs.send == 'true'
+        env:
+          KEY: ${{ secrets.SOCIAL_AUTOMATION_KEY }}
+        run: |
+          if ! curl -fsS --max-time 30 -H "X-Social-Automation-Key: $KEY" "$API_URL/api/social/automation/recent" -o "$RUNNER_TEMP/recent.json"; then
+            echo "::warning::Could not read the recent posts; Claude plans without them."
+            rm -f "$RUNNER_TEMP/recent.json"
+          fi
+
       - name: Plan with Claude and film
+        if: steps.mode.outputs.go == 'true'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
           IDEA: ${{ inputs.idea }}
-          THEME: ${{ inputs.theme }}
+          THEME: ${{ inputs.theme || 'dark' }}
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::The ANTHROPIC_API_KEY secret is not set."; exit 1; fi
-          node tools/social/video/make.mjs --idea "$IDEA" --theme "$THEME" --out "$RUNNER_TEMP/video"
+          node tools/social/video/make.mjs --idea "$IDEA" --theme "$THEME" --out "$RUNNER_TEMP/video" --avoid-file "$RUNNER_TEMP/recent.json"
+
+      - name: Send to the TikTok inbox as a draft
+        if: steps.mode.outputs.go == 'true' && steps.mode.outputs.send == 'true'
+        env:
+          KEY: ${{ secrets.SOCIAL_AUTOMATION_KEY }}
+        run: |
+          status=$(curl -sS --max-time 300 -o "$RUNNER_TEMP/sent.json" -w '%{http_code}' \
+            -H "X-Social-Automation-Key: $KEY" \
+            -F "file=@$RUNNER_TEMP/video/video.mp4;type=video/mp4" \
+            -F "caption=<$RUNNER_TEMP/video/caption.txt" \
+            "$API_URL/api/social/automation/tiktok-drafts")
+          if [ "$status" != "200" ]; then
+            echo "::error::The API refused the draft (HTTP $status): $(node -e 'try{const e=require(process.argv[1]);console.log(e.message||e.title||"")}catch{}' "$RUNNER_TEMP/sent.json")"
+            exit 1
+          fi
+          echo "::notice::Sent to the TikTok inbox as a draft. It shows on the console's Social page as Automatic."
 
       - name: Summary
-        if: success()
+        if: success() && steps.mode.outputs.go == 'true'
         run: |
           node -e '
             const p = require(process.argv[1]);
@@ -83,15 +157,19 @@ jobs:
               `| end card | 2.5 | ${p.plan.endLine.replace(/\|/g, "/")} |`, "",
               "### Caption", "", "```", p.caption, "```", "", `**Alt text:** ${p.altText}`];
             if (p.notes) lines.push("", `**Check before posting:** ${p.notes}`);
-            lines.push("", "Download the artifact below, then upload video.mp4 on the console's Social page.");
+            lines.push("", process.env.SENT === "true"
+              ? "Sent to the TikTok inbox as a draft: open TikTok, finish it (add a sound if you like) and post it."
+              : "Download the artifact below, then upload video.mp4 on the console's Social page.");
             require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
           ' "$RUNNER_TEMP/video/post.json"
+        env:
+          SENT: ${{ steps.mode.outputs.send }}
 
       - name: Keep the video
-        if: success()
+        if: always() && steps.mode.outputs.go == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: promo-video-${{ github.run_id }}
           path: ${{ runner.temp }}/video
           retention-days: 30
-          if-no-files-found: error
+          if-no-files-found: warn

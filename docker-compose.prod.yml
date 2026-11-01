@@ -250,6 +250,8 @@ services:
       Social__TikTokClientKey: ${Social__TikTokClientKey:-}
       Social__TikTokClientSecret: ${Social__TikTokClientSecret:-}
       Social__TikTokDirectPost: ${Social__TikTokDirectPost:-}
+      # The scheduled video run's key: /api/social/automation makes TikTok drafts only; empty keeps it shut.
+      Social__AutomationKey: ${Social__AutomationKey:-}
       # Draft with Claude on the Social page: the key from the ANTHROPIC_API_KEY secret; model and effort default in code.
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Anthropic__Model: ${Anthropic__Model:-}

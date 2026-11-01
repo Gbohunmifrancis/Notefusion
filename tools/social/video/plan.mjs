@@ -53,21 +53,26 @@ export function takeCatalogue() {
   return TAKE_IDS.map((id) => `- ${id} (at least ${TAKES[id].min} s): ${TAKES[id].about}`).join("\n");
 }
 
-export function userMessage(idea, problems = []) {
+export function userMessage(idea, problems = [], recent = []) {
   const lines = [
     "The takes you can use:", takeCatalogue(), "",
     "The team's idea for this video:", "<idea>", (idea || "").trim() || "(none: choose the strongest angle from the brief)", "</idea>",
   ];
+  if (recent.length) {
+    lines.push("", "NoteFusion's most recent posts, newest first. This video must open with a different hook, speak to a",
+      "different person or moment, and lead with different takes from each of them:", "<recent>",
+      ...recent.map((c) => `- ${String(c).replace(/\s+/g, " ").trim().slice(0, 300)}`), "</recent>");
+  }
   if (problems.length) lines.push("", "Your last plan had these problems; fix every one:", ...problems.map((p) => `- ${p}`));
   return lines.join("\n");
 }
 
-export function requestBody(idea, { model = "claude-opus-5-5", effort = "medium", problems = [] } = {}) {
+export function requestBody(idea, { model = "claude-opus-5-5", effort = "medium", problems = [], recent = [] } = {}) {
   return {
     model,
     max_tokens: 16000,
     system: [{ type: "text", text: systemPrompt(), cache_control: { type: "ephemeral" } }],
-    messages: [{ role: "user", content: userMessage(idea, problems) }],
+    messages: [{ role: "user", content: userMessage(idea, problems, recent) }],
     output_config: { effort, format: { type: "json_schema", schema: schema() } },
     fallbacks: "default",
   };

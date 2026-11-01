@@ -473,6 +473,7 @@ connecting the accounts again. Everything is off until a platform's app keys are
 | `SOCIAL_TIKTOK_CLIENT_KEY` (var) | `Social__TikTokClientKey` | — | TikTok for Developers › the app › Client key. |
 | `SOCIAL_TIKTOK_CLIENT_SECRET` (secret) | `Social__TikTokClientSecret` | — | Client secret. |
 | `SOCIAL_TIKTOK_DIRECT_POST` (var) | `Social__TikTokDirectPost` | `false` | `false`: each video lands in the TikTok app's inbox as a draft to finish there (scope `video.upload`, no audit). `true`: posted outright (`video.publish`); TikTok keeps an unaudited app's posts private. Reconnect TikTok after changing it (the scopes differ). |
+| `SOCIAL_AUTOMATION_KEY` (secret) | `Social__AutomationKey` | — | The scheduled video run's key (docs/SOCIAL.md, "Promo videos"): `/api/social/automation` can only send a video to TikTok's inbox as a draft. 32+ random characters; the same secret is read by `social-video.yml`. Unset, that door is shut. |
 | — | `Social__ApiBaseUrl` | `Outreach__ApiBaseUrl` (`https://api.notefusion.studio`) | Where the platforms return after sign-in: `{it}/api/social/oauth/{instagram\|tiktok}/callback`. |
 | — | `Social__ConsoleUrl` | `https://admin.notefusion.studio` | Where the browser lands afterwards (`/social`). |
 | — | `Social__Enabled` | `true` | `false` stops the publishing worker. |
