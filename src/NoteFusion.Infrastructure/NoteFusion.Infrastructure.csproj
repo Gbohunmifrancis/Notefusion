@@ -21,6 +21,9 @@
   <ItemGroup>
     <!-- The blog posts and topics that were files in the repository; the AddBlog migration inserts them once. -->
     <EmbeddedResource Include="Persistence\Seed\blog-seed.json" LogicalName="NoteFusion.BlogSeed.json" />
+    <!-- The Social page's carousel slides are drawn with these (SIL OFL 1.1, licences beside them). -->
+    <EmbeddedResource Include="Social\Fonts\Archivo.ttf" LogicalName="NoteFusion.Fonts.Archivo.ttf" />
+    <EmbeddedResource Include="Social\Fonts\InstrumentSans.ttf" LogicalName="NoteFusion.Fonts.InstrumentSans.ttf" />
   </ItemGroup>
 
   <ItemGroup>

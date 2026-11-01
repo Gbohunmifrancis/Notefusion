@@ -64,6 +64,30 @@ public static class SocialErrors
     public static readonly Error NothingToRetry =
         Error.Conflict("SOCIAL_NOTHING_TO_RETRY", "Nothing in that post failed.");
 
+    public static readonly Error WriterOff =
+        Error.Validation("SOCIAL_WRITER_OFF", "Drafting with Claude isn't set up on the server yet (Anthropic__ApiKey).");
+
+    public static readonly Error IdeaMissing =
+        Error.Validation("SOCIAL_IDEA_MISSING", "Say what the post is about.");
+
+    public static readonly Error IdeaTooLong =
+        Error.Validation("SOCIAL_IDEA_TOO_LONG", "Keep the idea under 1,000 characters.");
+
+    public static readonly Error FormatUnknown =
+        Error.Validation("SOCIAL_FORMAT_UNKNOWN", "Choose a video, a carousel, a flyer or a photo.");
+
+    public static readonly Error SlideCount =
+        Error.Validation("SOCIAL_SLIDE_COUNT", "Make 1 card (a flyer) or 2 to 10 (a carousel).");
+
+    public static readonly Error SlideTooLong =
+        Error.Validation("SOCIAL_SLIDE_TOO_LONG", "Keep each slide's title under 80 characters and its words under 300.");
+
+    public static readonly Error WriterBusy =
+        Error.Network("SOCIAL_WRITER_BUSY", "Claude is busy right now. Try again in a minute.");
+
+    public static Error WriterFailed(string reason) =>
+        Error.Failure("SOCIAL_WRITER_FAILED", $"Claude couldn't draft it: {reason}");
+
     /// <summary>The platform could not be reached (nothing was made there), so it may be tried again.</summary>
     public static Error Unavailable(string platform) =>
         Error.Network("SOCIAL_UNAVAILABLE", $"{platform} didn't answer. It will be tried again.");

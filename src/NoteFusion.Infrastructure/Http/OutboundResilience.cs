@@ -241,6 +241,20 @@ internal static class OutboundResilience
         MaxRetryAttempts = 2,
     };
 
+    /// <summary>
+    /// Claude's API for the Social page's drafts: one POST that thinks and writes, never repeated here (the writer tries a
+    /// busy answer once more itself). Overloaded and rate-limited answers are it being busy, not broken.
+    /// </summary>
+    public static readonly OutboundResilienceOptions Anthropic = new()
+    {
+        Provider = OutboundProviders.Anthropic,
+        AttemptTimeout = TimeSpan.FromSeconds(150),
+        TotalTimeout = TimeSpan.FromSeconds(160),
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(1),
+        BusyCountsAsFailure = false,
+    };
+
     /// <summary>The scheduled posts' files (up to 95 MB) in and out of the file store: ten minutes, nothing repeated.</summary>
     public static readonly OutboundResilienceOptions SocialFiles = new()
     {

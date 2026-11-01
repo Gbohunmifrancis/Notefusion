@@ -795,7 +795,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Social__TikTokDirectPost`, looked at until it settles). Only an unreached platform before anything was made is retried
   (3 tries); refusals fail in the platform's words for a person's Retry. Files go 30 days after a settled post. Admin routes
   behind a fresh unlock and in the audit log (`ConnectSocialAccount`…`RetrySocialPost`); the console uploads with
-  `FormData` (`api/client.ts`). Content for it is made with the project skills (`.claude/skills/README.md`: the kinetic
+  `FormData` (`api/client.ts`). Draft with Claude (`Application/Social/Drafting`, `POST /api/admin/social/drafts|slides`,
+  no fresh unlock as neither posts): `ClaudeSocialWriter` (raw Messages API over `OutboundResilience.Anthropic`,
+  `Anthropic__ApiKey`/`__Model`/`__Effort`, a JSON schema answer) writes hooks, caption, hashtags, a video's script and
+  shots, a carousel's or flyer's cards and alt text from an idea, its prompt `social-writer.md` + the embedded brand brief;
+  `SkiaSlideRenderer` draws the cards (1080×1350 JPEG, blue/night/paper) into R2 for the composer. Motion videos come from
+  the kinetic-film skill in a session, UGC is filmed from the script. Content for it is made with the project skills (`.claude/skills/README.md`: the kinetic
   film, the creative agency's strategist/copywriter/designer/UGC/media-buyer/analyst skills, ad copy), which read
   `docs/marketing/brand-brief.md` first.
 - Billing: naira plans are charged through Paystack, dollar plans through Bachs; currency routes the

@@ -103,3 +103,48 @@ export const SOCIAL_LIMITS = {
 export const SOCIAL_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
 
 export const hashtagCount = (caption: string) => (caption.match(/(^|[^\w])#\w+/g) ?? []).length;
+
+// ── Draft with Claude ────────────────────────────────────────────────────────
+// `/api/admin/social/drafts` and `/slides` (C# `SocialDraftDto`, `RenderSocialSlidesCommand`). Neither posts anything,
+// so neither asks for a fresh unlock; the post is still scheduled through the composer.
+
+export type SocialDraftFormat = "video" | "carousel" | "flyer" | "photo";
+
+export type SocialCardTheme = "blue" | "night" | "paper";
+
+export interface SocialScriptLine {
+  at: string;
+  line: string;
+  shot: string;
+}
+
+export interface SocialSlide {
+  title: string;
+  body: string;
+}
+
+export interface SocialDraft {
+  hooks: string[];
+  caption: string;
+  hashtags: string[];
+  onScreenText: string[];
+  script: SocialScriptLine[];
+  shotList: string[];
+  slides: SocialSlide[];
+  altText: string;
+  /** What a person must check or fill in (`[PROOF]` marks a fact Claude would not invent). */
+  notes: string;
+}
+
+export const draftSocialPost = (idea: string, format: SocialDraftFormat, platforms: SocialPlatform[]) =>
+  request<SocialDraft>(`${base}/drafts`, { method: "POST", body: { idea, format, platforms } });
+
+/** Draws the cards (1 = a flyer, 2–10 = a carousel) as 1080×1350 JPEGs, stored ready for a post. */
+export const renderSocialCards = (slides: SocialSlide[], theme: SocialCardTheme) =>
+  request<SocialMedia[]>(`${base}/slides`, { method: "POST", body: { slides, theme } });
+
+/** The caption with its hashtags at the end, each written once with its #. */
+export function captionWithTags(caption: string, hashtags: string[]): string {
+  const tags = [...new Set(hashtags.map((t) => t.trim().replace(/^#*/, "")).filter(Boolean))].map((t) => `#${t}`);
+  return tags.length === 0 ? caption.trim() : `${caption.trim()}\n\n${tags.join(" ")}`;
+}

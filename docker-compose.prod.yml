@@ -250,6 +250,10 @@ services:
       Social__TikTokClientKey: ${Social__TikTokClientKey:-}
       Social__TikTokClientSecret: ${Social__TikTokClientSecret:-}
       Social__TikTokDirectPost: ${Social__TikTokDirectPost:-}
+      # Draft with Claude on the Social page: the key from the ANTHROPIC_API_KEY secret; model and effort default in code.
+      Anthropic__ApiKey: ${Anthropic__ApiKey:-}
+      Anthropic__Model: ${Anthropic__Model:-}
+      Anthropic__Effort: ${Anthropic__Effort:-}
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-}
       Gemini__FallbackModels: ${Gemini__FallbackModels:-}

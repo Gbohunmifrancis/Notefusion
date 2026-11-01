@@ -7,6 +7,7 @@ using NoteFusion.Api.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Social;
 using NoteFusion.Application.Social.Commands;
+using NoteFusion.Application.Social.Drafting;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Api.Controllers;
@@ -56,6 +57,16 @@ public sealed class AdminSocialController : ApiControllerBase
         return HandleResult(await _sender.Send(new UploadSocialMediaCommand(stream, file.ContentType ?? string.Empty, file.Length), ct));
     }
 
+    /// <summary>Claude drafts a post from an idea (hooks, caption, on-screen text, script, shots, slides). Nothing is saved.</summary>
+    [HttpPost("drafts")]
+    public async Task<IActionResult> Draft(SocialDraftBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new DraftSocialPostCommand(body.Idea, body.Format, body.Platforms), ct));
+
+    /// <summary>Draws cards (one flyer, or a carousel's slides) as images and stores them for a post.</summary>
+    [HttpPost("slides")]
+    public async Task<IActionResult> Slides(SocialSlidesBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new RenderSocialSlidesCommand(body.Slides, body.Theme), ct));
+
     /// <summary>Schedules a post, or posts it now when no time is given.</summary>
     [HttpPost("posts")]
     [FreshPhoneUnlock]
@@ -79,6 +90,10 @@ public sealed class SocialUploadForm
 {
     public IFormFile? File { get; set; }
 }
+
+public sealed record SocialDraftBody(string? Idea, string? Format, IReadOnlyList<string>? Platforms);
+
+public sealed record SocialSlidesBody(IReadOnlyList<SocialSlide>? Slides, string? Theme);
 
 public sealed record SocialPostBody(
     string? Caption, IReadOnlyList<string>? MediaKeys, IReadOnlyList<string>? Platforms, DateTime? ScheduledAtUtc);
