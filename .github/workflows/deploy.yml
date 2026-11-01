@@ -279,6 +279,13 @@ jobs:
           GEMINI_FALLBACK_MODELS: ${{ vars.GEMINI_FALLBACK_MODELS }}
           GH_DEPLOY_TOKEN: ${{ secrets.GH_DEPLOY_TOKEN }}
           GH_REPOSITORY: ${{ github.repository }}
+          # ── Social (docs/DEPLOYMENT.md §3.4): the console's scheduled Instagram and TikTok posts. Each platform is
+          # off until its app's keys are set; the console says so. The ids are not secret, the secrets are.
+          SOCIAL_INSTAGRAM_APP_ID: ${{ vars.SOCIAL_INSTAGRAM_APP_ID || secrets.SOCIAL_INSTAGRAM_APP_ID }}
+          SOCIAL_INSTAGRAM_APP_SECRET: ${{ secrets.SOCIAL_INSTAGRAM_APP_SECRET }}
+          SOCIAL_TIKTOK_CLIENT_KEY: ${{ vars.SOCIAL_TIKTOK_CLIENT_KEY || secrets.SOCIAL_TIKTOK_CLIENT_KEY }}
+          SOCIAL_TIKTOK_CLIENT_SECRET: ${{ secrets.SOCIAL_TIKTOK_CLIENT_SECRET }}
+          SOCIAL_TIKTOK_DIRECT_POST: ${{ vars.SOCIAL_TIKTOK_DIRECT_POST }}
           BLOG_AUTODRAFT_ENABLED: ${{ vars.BLOG_AUTODRAFT_ENABLED }}
           BLOG_AUTOPUBLISH_DRAFTS: ${{ vars.BLOG_AUTOPUBLISH_DRAFTS }}
           BLOG_AUTODRAFT_DAYS: ${{ vars.BLOG_AUTODRAFT_DAYS }}
@@ -341,6 +348,7 @@ jobs:
             OUTREACH_ENABLED,OUTREACH_FOUNDER_NAME,OUTREACH_REPLY_TO,OUTREACH_BATCH_SIZE,OUTREACH_INTERVAL_MINUTES,
             GEMINI_API_KEY,GEMINI_MODEL,GEMINI_FALLBACK_MODELS,GH_DEPLOY_TOKEN,GH_REPOSITORY,
             BLOG_AUTODRAFT_ENABLED,BLOG_AUTOPUBLISH_DRAFTS,BLOG_AUTODRAFT_DAYS,BLOG_AUTODRAFT_TIME_UTC,BLOG_AUTODRAFT_COUNT,
+            SOCIAL_INSTAGRAM_APP_ID,SOCIAL_INSTAGRAM_APP_SECRET,SOCIAL_TIKTOK_CLIENT_KEY,SOCIAL_TIKTOK_CLIENT_SECRET,SOCIAL_TIKTOK_DIRECT_POST,
             DOZZLE_USER,DOZZLE_PASSWORD_HASH,
             BACKUP_IMAGE,BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_REGION,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY,
             BACKUP_ENCRYPTION_PASSWORD,BACKUP_MIRROR,BACKUP_WALG_PREFIX,MAINTENANCE_READ_ONLY,
@@ -491,6 +499,11 @@ jobs:
             Outreach__ReplyTo="${OUTREACH_REPLY_TO:-hello@notefusion.studio}"
             Outreach__BatchSize="${OUTREACH_BATCH_SIZE:-5}"
             Outreach__IntervalMinutes="${OUTREACH_INTERVAL_MINUTES:-60}"
+            Social__InstagramAppId="${SOCIAL_INSTAGRAM_APP_ID}"
+            Social__InstagramAppSecret="${SOCIAL_INSTAGRAM_APP_SECRET}"
+            Social__TikTokClientKey="${SOCIAL_TIKTOK_CLIENT_KEY}"
+            Social__TikTokClientSecret="${SOCIAL_TIKTOK_CLIENT_SECRET}"
+            Social__TikTokDirectPost="${SOCIAL_TIKTOK_DIRECT_POST}"
             Gemini__ApiKey="${GEMINI_API_KEY}"
             Gemini__Model="${GEMINI_MODEL}"
             Gemini__FallbackModels="${GEMINI_FALLBACK_MODELS}"

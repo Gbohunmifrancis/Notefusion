@@ -81,7 +81,9 @@ async function parseError(response: Response): Promise<ApiError> {
 
 async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  // A file upload (FormData) sets its own multipart boundary; everything else is JSON.
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   if (!options.anonymous) {
     const token = getAccessToken();
@@ -93,7 +95,7 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   return fetch(`${BASE_URL}${path}`, {
     method: options.method ?? "GET",
     headers,
-    ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    ...(options.body !== undefined ? { body: isForm ? (options.body as FormData) : JSON.stringify(options.body) } : {}),
     ...(options.signal ? { signal: options.signal } : {}),
   });
 }
