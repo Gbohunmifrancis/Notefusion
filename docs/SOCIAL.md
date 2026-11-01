@@ -120,3 +120,57 @@ A local run without `GITHUB_TOKEN` reads PRs from `git log --merges` (title only
 `GEMINI_API_KEY` it uses the template. It never posts without `--post`, `--history` and all four X secrets.
 Behind an HTTPS proxy the browser cannot use (some sandboxes), run Node with `NODE_USE_ENV_PROXY=1`: the
 fonts and the staff engraver are then fetched by Node.
+
+## Promo videos
+
+`.github/workflows/social-video.yml` makes one short vertical video for TikTok and Instagram Reels on demand,
+everything on the team's Anthropic key. **Actions › Social video › Run workflow**, type the idea (or leave it blank),
+pick dark or light, and wait about five minutes. The run's summary shows the plan and the caption; its artifact holds
+`video.mp4` (1080×1920, 30 fps, H.264 + AAC, 15–35 s), `poster.jpg` and `post.json`. Upload the video on the console's
+Social page and paste the caption.
+
+```
+tools/social/video/
+  make.mjs           one video: plan → film every take → end card → soundtrack → MP4, poster, post.json
+  plan.mjs           Claude's plan (ANTHROPIC_API_KEY, Messages API, a JSON schema), checked in code, asked again once
+  video-writer.md    the planner's rules; the brand brief (docs/marketing/brand-brief.md) follows it
+  takes.mjs          the screens a video can show, each a script of taps and scrolls on the real site
+  director.mjs       films a take frame by frame at 1080×1920: captions and the finger's ring drawn in the page
+  studio.mjs         the browser: the built site, a 9:16 phone, the demo API (lib/shoot.mjs), a fake microphone
+  soundtrack.mjs     a hymn on the site's own piano (Salamander Grand, CC BY 3.0, credited on the end card)
+  endcard.mjs        the last 2.5 s: the mark, Claude's line, notefusion.studio
+```
+
+**What it looks like.** A creator's own screen recording: the NoteFusion app on a phone being used — a hum into the
+recorder (its clock and level moving), "Transcribing your recording…", the sheet back with "Use the hymnbook
+version?", the solfa, the four parts full screen, Learn my part, the hymn finder, the hymn library — with a finger's
+ring on every tap, big white caption boxes as people type on their own videos, a hymn on the piano under it, and the end
+card. No person appears and nothing is spoken: no Anthropic model makes photoreal people or voices, so the captions
+carry the message. Hard cuts between takes, as such videos are cut.
+
+**What Claude decides** (`plan.mjs`, effort `ANTHROPIC_EFFORT`, model `ANTHROPIC_MODEL`): 2–5 takes from
+`takes.mjs` by id, in order, each with its seconds (at least the take's minimum) and its caption (the first is the
+hook, ≤ 7 words; the rest ≤ 9), the end card's line (≤ 6), which tune the piano plays, and the post's caption,
+5–10 hashtags, alt text and notes. The whole video runs 15–35 s. Every plan is checked in code (takes, timings,
+lengths, the brief's banned words, one emoji at most); a plan that fails is sent back once with the reasons, and a
+second failure ends the run with them. Claude only picks takes and writes words: nothing it writes is run. One plan is
+one call (two at most), a few US cents.
+
+**Facts.** The demo data is the screenshots' (Amazing Grace from its hymn page, Old Hundredth with its parts, the
+account "NoteFusion Demo"); nothing comes from production, and the admin console is never filmed. Claude's words
+follow the brand brief's "Proof we can use" and "Claims we must NOT make"; read `notes` and the captions before
+posting all the same.
+
+**Adding a take**: a new entry in `TAKES` (`about` is what Claude is told it shows, `min` its shortest length, `run`
+the script, using the director's `hold`, `scroll`, `tap`, `live` and the page). Film it alone first:
+
+```bash
+node tools/blog/build.mjs
+npm ci --prefix tools/social
+echo '{"beats":[{"take":"solfa","seconds":6,"caption":"Test"},{"take":"parts","seconds":7,"caption":"Test"}],
+  "endLine":"Hum it. Read it.","soundtrack":"amazing-grace","caption":"Test","hashtags":["a","b","c","d","e"],
+  "altText":"Test","notes":""}' > /tmp/plan.json
+node tools/social/video/make.mjs --plan-file /tmp/plan.json --out /tmp/video --keep-frames
+```
+
+`--plan-file` skips Claude; without it `ANTHROPIC_API_KEY` must be set. Rendering needs ffmpeg on the PATH.
