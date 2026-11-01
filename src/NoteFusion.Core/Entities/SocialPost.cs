@@ -68,6 +68,50 @@ public class SocialPost : BaseEntity
         return post;
     }
 
+    /// <summary>
+    /// A video the scheduled run made beyond TikTok's daily drafts: kept on the Social page with no platform yet, for a
+    /// person to send (<see cref="Send"/>) or dismiss. Its files go with the rest 30 days on if nobody does.
+    /// </summary>
+    public static SocialPost Ready(string caption, IReadOnlyList<SocialMediaItem> media, Guid adminId, DateTime utcNow)
+    {
+        if (media.Count == 0)
+            throw new ArgumentException("A post carries at least one file.");
+        return new SocialPost
+        {
+            Id = Guid.NewGuid(),
+            Caption = caption.Trim(),
+            MediaJson = JsonSerializer.Serialize(media, Json),
+            ScheduledAtUtc = utcNow,
+            CreatedAtUtc = utcNow,
+            CreatedByUserId = Guard.AgainstEmpty(adminId),
+            Automatic = true,
+        };
+    }
+
+    /// <summary>Waiting for a person: no platform chosen yet, not dismissed, its files still kept.</summary>
+    public bool IsReady => _targets.Count == 0 && CancelledAtUtc is null && MediaDeletedAtUtc is null;
+
+    /// <summary>Sends a ready video to the platforms now. Returns false when it is not ready.</summary>
+    public bool Send(IReadOnlyCollection<SocialPlatform> platforms, Guid adminId, DateTime utcNow)
+    {
+        if (!IsReady || platforms.Count == 0)
+            return false;
+        foreach (var platform in platforms.Distinct())
+            _targets.Add(SocialPostTarget.For(Id, platform));
+        ScheduledAtUtc = utcNow;
+        CreatedByUserId = Guard.AgainstEmpty(adminId);
+        return true;
+    }
+
+    /// <summary>Puts a ready video aside for good. Returns false when it is not ready.</summary>
+    public bool Dismiss(DateTime utcNow)
+    {
+        if (!IsReady)
+            return false;
+        CancelledAtUtc = utcNow;
+        return true;
+    }
+
     /// <summary>Cancels every target not yet handed to its platform. Returns whether anything was left to go.</summary>
     public bool Cancel(DateTime utcNow)
     {

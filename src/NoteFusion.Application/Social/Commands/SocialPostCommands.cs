@@ -183,6 +183,15 @@ public sealed class CancelSocialPostCommandHandler : IRequestHandler<CancelSocia
         if (post is null)
             return SocialErrors.PostNotFound;
         var now = _clock.UtcNow;
+        if (post.IsReady)
+        {
+            post.Dismiss(now);
+            await _store.DeleteAsync(post.Media.Select(m => m.Key).ToList(), ct);
+            post.MediaDeleted(now);
+            _audit.Record(AdminAuditAction.CancelSocialPost, null, "Dismissed a ready video.");
+            await _db.SaveChangesAsync(ct);
+            return SocialPostDto.From(post);
+        }
         if (!post.Cancel(now))
             return SocialErrors.NothingToCancel;
 
@@ -193,6 +202,64 @@ public sealed class CancelSocialPostCommandHandler : IRequestHandler<CancelSocia
         }
         _audit.Record(AdminAuditAction.CancelSocialPost, null,
             $"Cancelled the post scheduled for {post.ScheduledAtUtc:ddd d MMM HH:mm} UTC.");
+        await _db.SaveChangesAsync(ct);
+        return SocialPostDto.From(post);
+    }
+}
+
+/// <summary>
+/// <c>POST /api/admin/social/posts/{id}/send</c>: a Ready video (the scheduled run's, past TikTok's daily drafts) goes to
+/// the platforms chosen, now, under the same checks as a new post. Written to the audit log.
+/// </summary>
+public sealed record SendReadySocialPostCommand(Guid Id, IReadOnlyList<string> Platforms) : IRequest<Result<SocialPostDto>>;
+
+public sealed class SendReadySocialPostCommandHandler : IRequestHandler<SendReadySocialPostCommand, Result<SocialPostDto>>
+{
+    private readonly IApplicationDbContext _db;
+    private readonly IAuditLogger _audit;
+    private readonly ICurrentUser _user;
+    private readonly IDateTimeProvider _clock;
+
+    public SendReadySocialPostCommandHandler(IApplicationDbContext db, IAuditLogger audit, ICurrentUser user, IDateTimeProvider clock)
+    {
+        _db = db;
+        _audit = audit;
+        _user = user;
+        _clock = clock;
+    }
+
+    public async Task<Result<SocialPostDto>> Handle(SendReadySocialPostCommand request, CancellationToken ct)
+    {
+        var post = await _db.SocialPosts.Include(p => p.Targets).FirstOrDefaultAsync(p => p.Id == request.Id, ct);
+        if (post is null)
+            return SocialErrors.PostNotFound;
+        if (!post.IsReady)
+            return SocialErrors.NotReady;
+
+        var platforms = new List<SocialPlatform>();
+        foreach (var name in request.Platforms ?? [])
+        {
+            if (SocialNames.Parse(name) is not { } p)
+                return SocialErrors.PlatformUnknown;
+            if (!platforms.Contains(p))
+                platforms.Add(p);
+        }
+        if (platforms.Count == 0)
+            return SocialErrors.NoPlatform;
+        var connected = await _db.SocialConnections.Select(c => c.Platform).ToListAsync(ct);
+        foreach (var p in platforms.Where(p => !connected.Contains(p)))
+            return SocialErrors.NotConnected(SocialNames.Of(p));
+        var media = post.Media;
+        if (platforms.Contains(SocialPlatform.TikTok) && (media.Count != 1 || !media[0].IsVideo))
+            return SocialErrors.TikTokOneVideo;
+        if (platforms.Contains(SocialPlatform.Instagram) && ScheduleSocialPostCommandHandler.Hashtags(post.Caption) > ScheduleSocialPostCommandHandler.MaxHashtags)
+            return SocialErrors.TooManyHashtags;
+
+        if (_user.UserId is not { } adminId)
+            throw new InvalidOperationException("Sending a post needs a signed-in admin.");
+        post.Send(platforms, adminId, _clock.UtcNow);
+        _audit.Record(AdminAuditAction.ScheduleSocialPost, null,
+            $"Sent a ready video to {string.Join(" and ", platforms.Select(SocialNames.Of))} now.");
         await _db.SaveChangesAsync(ct);
         return SocialPostDto.From(post);
     }

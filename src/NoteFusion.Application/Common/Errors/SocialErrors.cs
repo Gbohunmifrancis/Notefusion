@@ -106,6 +106,9 @@ public static class SocialErrors
     public static Error AutomationDailyCap(int cap) =>
         Error.Validation("SOCIAL_AUTOMATION_DAILY_CAP", $"{cap} automatic drafts were sent in the last 24 hours; that is the most.");
 
+    public static readonly Error NotReady =
+        Error.Validation("SOCIAL_NOT_READY", "This video has already been sent or dismissed.");
+
     public static readonly Error AutomationVideoOnly =
         Error.Validation("SOCIAL_AUTOMATION_VIDEO_ONLY", "Send one MP4 video.");
 }

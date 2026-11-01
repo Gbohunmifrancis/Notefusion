@@ -51,8 +51,10 @@ export interface SocialPost {
   createdAtUtc: string;
   cancelledAtUtc: string | null;
   targets: SocialTarget[];
-  /** Made by the scheduled video run (social-video.yml): always a TikTok inbox draft. */
+  /** Made by the scheduled video run (social-video.yml): a TikTok inbox draft, or Ready. */
   automatic: boolean;
+  /** A video the run made past TikTok's 5 drafts a day: no platform yet, waiting for a person to send or dismiss. */
+  ready: boolean;
 }
 
 export interface SocialOverview {
@@ -89,6 +91,10 @@ export const scheduleSocialPost = (post: NewSocialPost) =>
   request<SocialPost>(`${base}/posts`, { method: "POST", body: post });
 
 export const cancelSocialPost = (id: string) => request<SocialPost>(`${base}/posts/${id}`, { method: "DELETE" });
+
+/** Sends a Ready video to the platforms chosen, now (fresh unlock). */
+export const sendReadySocialPost = (id: string, platforms: SocialPlatform[]) =>
+  request<SocialPost>(`${base}/posts/${id}/send`, { method: "POST", body: { platforms } });
 
 export const retrySocialPost = (id: string) => request<SocialPost>(`${base}/posts/${id}/retry`, { method: "POST" });
 

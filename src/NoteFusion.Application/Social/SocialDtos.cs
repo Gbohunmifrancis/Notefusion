@@ -17,14 +17,15 @@ public sealed record SocialTargetDto(string Platform, string Status, string? Per
 
 public sealed record SocialPostDto(
     Guid Id, string Caption, IReadOnlyList<SocialMediaDto> Media, DateTime ScheduledAtUtc, DateTime CreatedAtUtc,
-    DateTime? CancelledAtUtc, IReadOnlyList<SocialTargetDto> Targets, bool Automatic)
+    DateTime? CancelledAtUtc, IReadOnlyList<SocialTargetDto> Targets, bool Automatic, bool Ready)
 {
     public static SocialPostDto From(SocialPost p) => new(
         p.Id, p.Caption, p.Media.Select(SocialMediaDto.From).ToList(), p.ScheduledAtUtc, p.CreatedAtUtc, p.CancelledAtUtc,
         p.Targets.OrderBy(t => t.Platform)
             .Select(t => new SocialTargetDto(t.Platform.ToString(), t.Status.ToString(), t.Permalink, t.Error, t.DoneAtUtc))
             .ToList(),
-        p.Automatic);
+        p.Automatic,
+        p.IsReady);
 }
 
 public sealed record SocialOverviewDto(IReadOnlyList<SocialConnectionDto> Connections, IReadOnlyList<SocialPostDto> Posts);

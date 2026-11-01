@@ -80,6 +80,12 @@ public sealed class AdminSocialController : ApiControllerBase
         => HandleResult(await _sender.Send(new CancelSocialPostCommand(id), ct));
 
     /// <summary>Starts the failed platforms' copies again.</summary>
+    /// <summary>Sends a Ready video (the scheduled run's, past TikTok's daily drafts) to the platforms chosen, now.</summary>
+    [HttpPost("posts/{id:guid}/send")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> Send(Guid id, SocialSendBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new SendReadySocialPostCommand(id, body.Platforms ?? []), ct));
+
     [HttpPost("posts/{id:guid}/retry")]
     [FreshPhoneUnlock]
     public async Task<IActionResult> Retry(Guid id, CancellationToken ct)
@@ -92,6 +98,8 @@ public sealed class SocialUploadForm
 }
 
 public sealed record SocialDraftBody(string? Idea, string? Format, IReadOnlyList<string>? Platforms);
+
+public sealed record SocialSendBody(IReadOnlyList<string>? Platforms);
 
 public sealed record SocialSlidesBody(IReadOnlyList<SocialSlide>? Slides, string? Theme);
 

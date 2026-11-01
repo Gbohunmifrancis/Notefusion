@@ -251,7 +251,7 @@ public class AdminPhoneLockTests
             ["AdminController.EndSubscription", "AdminController.RevokePro", "AdminController.Role",
              "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
-             "AdminSocialController.Retry", "AdminSocialController.Schedule"],
+             "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send"],
             fresh);
 
         var open = actions.Where(a => a.Method.GetCustomAttribute<AllowLockedPhoneAttribute>() is not null
