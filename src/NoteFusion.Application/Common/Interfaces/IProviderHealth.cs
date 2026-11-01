@@ -45,6 +45,15 @@ public static class OutboundProviders
     /// <summary>The file store (R2) the backings kept with sheets live in.</summary>
     public const string FileStore = "file-store";
 
+    /// <summary>Instagram's API (the console's scheduled posts).</summary>
+    public const string Instagram = "instagram";
+
+    /// <summary>TikTok's API (the console's scheduled posts).</summary>
+    public const string TikTok = "tiktok";
+
+    /// <summary>The scheduled posts' photos and videos in the file store: large, so slow, and kept apart from the backings.</summary>
+    public const string SocialFiles = "social-files";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }

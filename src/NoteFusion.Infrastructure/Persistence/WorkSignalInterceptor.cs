@@ -90,6 +90,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case BlogGenerationRun:
                     staged.Work.Add(Work.BlogDrafts);
                     break;
+                case SocialPost: // "post now" goes out at once; a later time is the sweep's
+                    staged.Work.Add(Work.SocialPosts);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;
