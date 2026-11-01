@@ -42,6 +42,8 @@ public sealed class UpdateTranscriptionNotesCommandValidator : AbstractValidator
             // so the one thing worth re-checking is that the result is still a real MIDI note.
             note.RuleFor(n => n.PitchMidi).InclusiveBetween(0, 127);
             note.RuleFor(n => n.Conf).InclusiveBetween(0.0, 1.0);
+            note.RuleFor(n => n.StartBeat).Must(b => double.IsFinite(b) && b >= 0).WithMessage("StartBeat must be a finite, non-negative number.");
+            note.RuleFor(n => n.DurBeats).Must(d => double.IsFinite(d) && d > 0).WithMessage("DurBeats must be a finite, positive number.");
         });
     }
 }

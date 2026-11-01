@@ -150,7 +150,8 @@ public sealed class NotifyTranscriptionReadyCommandHandler
 
         // Same rule and the same idempotent methods the client's GET uses, because either path may be the
         // one that first observes success and the allowance must be spent exactly once regardless.
-        JobCharge.Apply(job, result, await IsProAsync(job.UserId, ct), now);
+        var isPro = await IsProAsync(job.UserId, ct);
+        JobCharge.Apply(job, result, isPro, now);
 
         // Committed before the push, matching the billing notices: delivery is best-effort and cannot
         // throw, so pushing first would risk notifying twice about a job we then failed to close.
@@ -162,7 +163,7 @@ public sealed class NotifyTranscriptionReadyCommandHandler
 
         // What the owner is sent over the live connection is what their poll would answer: a free account's copy
         // without the Pro parts (MIDI, harmony), which only the stored result keeps.
-        var shown = await IsProAsync(job.UserId, ct) ? result : ProGate.ForFree(result);
+        var shown = isPro ? result : ProGate.ForFree(result);
         var dto = Library.LibraryFiling.WithSheet(
             Queries.GetTranscriptionJobQueryHandler.WithBacking(
                 new TranscriptionJobDto(job.JobId, TranscriptionStatus.Done, 1, shown), sheet, includeBacking: true),

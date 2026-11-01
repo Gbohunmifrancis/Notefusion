@@ -42,6 +42,8 @@ public sealed class GetWebhookEventsQueryHandler
     {
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, GetWebhookEventsQuery.MaxPageSize);
+        // long math: a huge Page would otherwise overflow to a negative Skip (500).
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
 
         var query = _db.WebhookEvents.AsNoTracking();
 
@@ -70,7 +72,7 @@ public sealed class GetWebhookEventsQueryHandler
             .OrderByDescending(e => e.ReceivedAtUtc)
             // Two callbacks inside the same tick would otherwise page nondeterministically.
             .ThenBy(e => e.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(skip)
             .Take(pageSize)
             .Select(e => new AdminWebhookEventRowDto(
                 e.Id,
@@ -82,7 +84,7 @@ public sealed class GetWebhookEventsQueryHandler
                 // value is in the events that do NOT match a payment — a reference we cannot place is a
                 // finding, and an inner join would hide exactly those rows.
                 _db.PaymentTransactions
-                    .Where(t => t.Reference == e.PaymentReference)
+                    .Where(t => t.Reference == e.PaymentReference && t.Provider == e.Provider)
                     .Select(t => (Guid?)t.Id)
                     .FirstOrDefault(),
                 e.Status.ToString(),

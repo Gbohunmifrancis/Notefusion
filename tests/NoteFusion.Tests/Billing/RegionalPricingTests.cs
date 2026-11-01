@@ -52,7 +52,7 @@ public class RegionalPricingTests
     }
 
     [Fact]
-    public async Task An_unknown_country_keeps_naira_and_standard_dollars_and_not_the_regional_set()
+    public async Task An_unknown_country_gets_standard_dollars_only()
     {
         using var h = new TestHarness(Now);
         SeedPlans(h);
@@ -60,7 +60,7 @@ public class RegionalPricingTests
 
         var codes = (await Plans(h, user)).Select(p => p.Code).Order().ToArray();
 
-        Assert.Equal(Naira.Concat(Standard).Order().ToArray(), codes);
+        Assert.Equal(Standard.Order().ToArray(), codes);
     }
 
     [Fact]

@@ -539,6 +539,10 @@ public class User : BaseEntity
     {
         PasswordHash = Guard.NotNullOrWhiteSpace(newPasswordHash);
         IsFirstLogin = false;
+
+        // A reset link sent before this change must not be able to overwrite the password just chosen.
+        PasswordResetTokenHash = null;
+        PasswordResetTokenExpiry = null;
     }
 
     /// <summary>

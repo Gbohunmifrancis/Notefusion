@@ -63,7 +63,9 @@ public sealed class ExtendSubscriptionCommandHandler : IRequestHandler<ExtendSub
         // Kind is pinned because the wire can hand us either — "2026-09-01T00:00:00Z" arrives as Utc,
         // a bare "2026-09-01" as Unspecified — and Npgsql rejects anything that is not Utc for a
         // timestamptz column. Pinning here means a date-only input still lands as midnight UTC.
-        var newEnd = DateTime.SpecifyKind(request.NewEndUtc, DateTimeKind.Utc);
+        var newEnd = request.NewEndUtc.Kind == DateTimeKind.Local
+            ? request.NewEndUtc.ToUniversalTime()
+            : DateTime.SpecifyKind(request.NewEndUtc, DateTimeKind.Utc);
         var now = _clock.UtcNow;
 
         // Checked before the forward check so a date past the sentinel gets the specific answer rather than

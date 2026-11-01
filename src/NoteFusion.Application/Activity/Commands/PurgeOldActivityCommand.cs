@@ -34,7 +34,10 @@ public sealed class PurgeOldActivityCommandHandler : IRequestHandler<PurgeOldAct
         var appEvents = await _db.AppEvents.Where(e => e.OccurredAtUtc < cutoff).ExecuteDeleteAsync(ct);
         // The server's own record is kept longer: it is small, and it is the one place a customer's whole story is.
         var activityCutoff = _clock.UtcNow.AddDays(-UserActivity.RetentionDays);
-        var activities = await _db.UserActivities.Where(e => e.OccurredAtUtc < activityCutoff).ExecuteDeleteAsync(ct);
+        // Account-deleted markers are kept: they are how a re-created account is recognised (ReturningAccount).
+        var activities = await _db.UserActivities
+            .Where(e => e.OccurredAtUtc < activityCutoff && e.Name != UserActivity.AccountDeleted)
+            .ExecuteDeleteAsync(ct);
         return new PurgeOldActivityResult(events, logs, appEvents, activities);
     }
 }

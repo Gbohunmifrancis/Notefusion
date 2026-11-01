@@ -252,7 +252,7 @@ public class BillingSeederTests
     [InlineData("US", 5)]
     [InlineData("KE", 5)]  // the regional dollar set
     [InlineData("IN", 5)]
-    [InlineData(null, 10)] // no country known: naira and standard dollars, rather than a guessed one
+    [InlineData(null, 5)]  // no country known: the standard dollar set only
     public async Task What_a_region_is_actually_offered_after_seeding(string? country, int expected)
     {
         // The two halves of the feature meet here. PlanEligibilityTests proves the rule against hand-made

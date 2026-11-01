@@ -15,7 +15,8 @@ public static class AdminConsolePass
 {
     public static void Attach(HttpContext http, LoginResponse signedIn, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock)
     {
-        if (signedIn.User.Role != nameof(UserRole.Admin) || client.Current == ClientKinds.App)
+        if (signedIn.User.Role != nameof(UserRole.Admin) || client.Current == ClientKinds.App
+            || passes.IsLockedOut(signedIn.User.Id, clock.UtcNow))
             return;
 
         var session = passes.Open(signedIn.User.Id, null, clock.UtcNow);

@@ -52,6 +52,8 @@ public sealed class SetMyEmailPreferencesCommandHandler
             {
                 // The unsubscribe link (or a second tap) recorded it at the same moment: the account is opted out.
                 _db.EmailOptOuts.Remove(optOut);
+                if (!await _db.EmailOptOuts.AnyAsync(o => o.UserId == userId, cancellationToken))
+                    throw;
             }
         }
 

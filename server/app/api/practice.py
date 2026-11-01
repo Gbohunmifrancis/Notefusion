@@ -244,7 +244,7 @@ def _run_file(path: Path, spec: GradeTargetDto):
     from app.pipeline.grade import TargetNote
 
     y, sr = _load(path, spec.max_sec or min(PATTERN_MAX_SECONDS, GRADE_MAX_SECONDS))
-    return runs.grade_run(y, sr, [TargetNote(n.pitch_midi, n.start_beat, n.dur_beats) for n in spec.notes],
+    return runs.grade_run(y, sr, [TargetNote(n.pitch_midi, n.start_beat, n.dur_beats, n.cents) for n in spec.notes],
                           spec.tempo_bpm, spec.lead_in_sec)
 
 

@@ -66,7 +66,8 @@ public class BillingModelTests
         Assert.False(PlanEligibility.IsOffered("pro_monthly_usd", "USD", "NG"));
         Assert.True(PlanEligibility.IsOffered("pro_monthly_usd", "USD", "US"));
         Assert.False(PlanEligibility.IsOffered("pro_monthly_ngn", "NGN", "GB"));
-        Assert.True(PlanEligibility.IsOffered("pro_monthly_usd", "USD", null)); // unknown country: naira and standard dollars
+        Assert.True(PlanEligibility.IsOffered("pro_monthly_usd", "USD", null)); // unknown country: standard dollars only
+        Assert.False(PlanEligibility.IsOffered("pro_monthly_ngn", "NGN", null)); // not naira
         Assert.False(PlanEligibility.IsOffered("pro_monthly_usd_regional", "USD", null)); // but not the regional set
     }
 

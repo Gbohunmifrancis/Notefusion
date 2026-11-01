@@ -85,6 +85,7 @@ public sealed class GoogleSignInCommandHandler : IRequestHandler<GoogleSignInCom
                 googleId: identity.SubjectId,
                 profilePictureUrl: identity.PictureUrl,
                 utcNow: now);
+            await NoteFusion.Application.Common.ReturningAccount.ApplyAsync(_db, user, now, cancellationToken);
             // Where the account came from, as the password sign-up records it: the web app sends a browser
             // user agent, the phone app does not. Google sign-ups left this empty, so the console's
             // "signed up from" could not place them.

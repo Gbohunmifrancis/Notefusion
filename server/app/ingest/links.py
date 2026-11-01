@@ -521,6 +521,9 @@ def _resolve_apple(url: str) -> Source:
         item = _itunes_lookup(track_id, country if re.fullmatch(r"[a-z]{2}", country) else None)
     except Exception:  # noqa: BLE001 - the page tags below still name the song
         item = None
+    # Fetch (and remember) the link as Apple's own address: no port, userinfo or stray scheme.
+    parsed = urllib.parse.urlparse(url)
+    url = urllib.parse.urlunparse(("https", (parsed.hostname or "").lower(), parsed.path, "", parsed.query, ""))
     if item:
         millis = item.get("trackTimeMillis")
         return Source("apple_music", url, _clean(str(item.get("trackName", ""))), _clean(str(item.get("artistName", ""))),

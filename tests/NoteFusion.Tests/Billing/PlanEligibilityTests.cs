@@ -37,8 +37,8 @@ public class PlanEligibilityTests
     [InlineData("GB", "pro_monthly_ngn", "NGN", false)]  // the incentive to lie about your country
     [InlineData("GB", "pro_monthly_usd_regional", "USD", false)] // nor the regional dollar price
     [InlineData("ng", "pro_monthly_ngn", "ngn", true)]   // case is a storage detail, not a rule
-    [InlineData(null, "pro_monthly_usd", "USD", true)]   // unknown country keeps naira and standard dollars
-    [InlineData(null, "pro_monthly_ngn", "NGN", true)]
+    [InlineData(null, "pro_monthly_usd", "USD", true)]   // unknown country gets standard dollars only
+    [InlineData(null, "pro_monthly_ngn", "NGN", false)]
     [InlineData(null, "pro_monthly_usd_regional", "USD", false)] // but a failed lookup is not a discount
     [InlineData("KE", "pro_monthly_usd_regional", "USD", true)]  // Africa outside Nigeria
     [InlineData("KE", "pro_monthly_usd", "USD", false)]
@@ -79,14 +79,13 @@ public class PlanEligibilityTests
     }
 
     [Fact]
-    public async Task An_account_with_no_known_country_is_shown_both()
+    public async Task An_account_with_no_known_country_is_shown_dollars_only()
     {
-        // Every account that predates country resolution, and anyone whose lookup failed. Guessing a tier
-        // for them would mis-price people who are already paying us; showing both only costs a decision.
+        // A failed or missing lookup is no evidence of a naira market, so it gets the standard dollar set.
         using var h = new TestHarness(Now);
         var user = SeedPlansAndUser(h, null);
 
-        Assert.Equal(3, (await Plans(h, user)).Count);
+        Assert.All(await Plans(h, user), p => Assert.Equal("USD", p.Currency));
     }
 
     [Fact]
@@ -204,7 +203,7 @@ public class PlanEligibilityTests
     }
 
     [Fact]
-    public async Task An_account_with_no_known_country_can_buy_either_tier()
+    public async Task An_account_with_no_known_country_can_buy_a_dollar_plan()
     {
         using var h = new TestHarness(Now);
         var user = SeedPlansAndUser(h, null);

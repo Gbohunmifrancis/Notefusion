@@ -88,12 +88,11 @@ internal sealed class PaymentWebhookWorker : BackgroundService
 
         // Backoff is decided per row (WebhookEvent.IsDueForRetry), so a window of candidates is read and
         // filtered here. Fewest attempts first: a fresh event is never queued behind one that is waiting
-        // out a long retry delay.
+        // out a long retry delay. No window cap: a cap would let rows waiting out backoff hide due ones behind them.
         var candidates = await db.WebhookEvents
             .Where(e => e.Status == WebhookStatus.Received)
             .OrderBy(e => e.ProcessAttempts)
             .ThenBy(e => e.ReceivedAtUtc)
-            .Take(BatchSize * 10)
             .Select(e => new { e.Id, e.ProcessAttempts, e.LastAttemptAtUtc })
             .ToListAsync(ct);
 

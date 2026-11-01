@@ -19,7 +19,9 @@ public sealed class BcryptPasswordHasher : IPasswordHasher
         {
             return BCrypt.Net.BCrypt.Verify(plainText, hash);
         }
-        catch (BCrypt.Net.SaltParseException)
+        catch (Exception ex) when (ex is BCrypt.Net.SaltParseException
+                                       or BCrypt.Net.BcryptAuthenticationException
+                                       or ArgumentException)
         {
             return false;
         }

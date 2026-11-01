@@ -73,7 +73,7 @@ public sealed class HarmoniseSheetCommandHandler : IRequestHandler<HarmoniseShee
             return TranscriptionErrors.HarmonyProRequired;
 
         var written = await _api.HarmoniseAsync(request.Key, request.TempoBpm, request.TimeSignature, request.Notes, cancellationToken);
-        if (written.IsSuccess && user is not null && written.Value.Parts is not null)
+        if (written.IsSuccess && user is not null && (written.Value.Parts is not null || !string.IsNullOrEmpty(written.Value.PartsMusicXml)))
         {
             user.UseFreeHarmony(_clock.UtcNow);
             await _db.SaveChangesAsync(cancellationToken);

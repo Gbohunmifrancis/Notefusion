@@ -45,6 +45,7 @@ public sealed class CreateUserCommandHandler : IRequestHandler<CreateUserCommand
             return UserErrors.EmailAlreadyExists;
 
         var user = User.Create(request.FullName.Trim(), email, _hasher.Hash(request.Password), _clock.UtcNow);
+        await NoteFusion.Application.Common.ReturningAccount.ApplyAsync(_db, user, _clock.UtcNow, cancellationToken);
         _db.Users.Add(user);
 
         // An account that exists because an operator typed a password into a console is worth a trail

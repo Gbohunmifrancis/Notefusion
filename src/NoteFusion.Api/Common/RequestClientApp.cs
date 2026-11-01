@@ -18,7 +18,7 @@ public sealed class RequestClientApp : IClientApp
         get
         {
             var agent = _http.HttpContext?.Request.Headers.UserAgent.ToString();
-            if (agent is null)
+            if (string.IsNullOrEmpty(agent))
                 return null;
             return agent.StartsWith("Mozilla/", StringComparison.Ordinal) ? "web" : "app";
         }

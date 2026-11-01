@@ -26,7 +26,8 @@ public readonly partial record struct PaymentReference
 
         var sanitizedPrefix = prefix.Trim().ToUpperInvariant();
         var unique = Guid.NewGuid().ToString("N");
-        return new PaymentReference($"{sanitizedPrefix}_{unique}");
+        // Validate like Create so a bad prefix fails here, not later at lookup.
+        return Create($"{sanitizedPrefix}_{unique}");
     }
 
     /// <summary>

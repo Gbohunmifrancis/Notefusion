@@ -64,8 +64,8 @@ internal static class CurrencyUnits
             return null;
 
         // Deliberately narrow: no exponent notation, no thousands separators, no currency symbols.
-        // A provider sending any of those is anomalous, and "unreadable" is the safe verdict.
-        const NumberStyles styles = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+        // A provider sending any of those, or a sign, is anomalous, and "unreadable" is the safe verdict.
+        const NumberStyles styles = NumberStyles.AllowDecimalPoint;
         if (!decimal.TryParse(amount.Trim(), styles, CultureInfo.InvariantCulture, out var major))
             return null;
 
