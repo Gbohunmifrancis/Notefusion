@@ -3,7 +3,9 @@ using System.Text.Json;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Billing.GooglePlay;
 using NoteFusion.Application.Common.Interfaces;
 
@@ -41,6 +43,7 @@ public sealed class GooglePlayBillingController : ApiControllerBase
     /// account is refused with <c>BILLING_PLAY_OTHER_ACCOUNT</c>, and Google being unreachable with a "try again".
     /// </summary>
     [HttpPost("purchases")]
+    [EnableRateLimiting(AuthRateLimiting.Billing)]
     public async Task<IActionResult> Register(PurchaseBody body, CancellationToken ct)
         => HandleResult(await _sender.Send(new RegisterGooglePlayPurchaseCommand(body.ProductId, body.PurchaseToken), ct));
 

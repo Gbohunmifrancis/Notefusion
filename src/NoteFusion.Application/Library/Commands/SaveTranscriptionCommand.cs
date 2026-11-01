@@ -50,6 +50,13 @@ public sealed class SaveTranscriptionCommandValidator : AbstractValidator<SaveTr
         RuleFor(x => x.OverallConfidence).InclusiveBetween(0.0, 1.0);
         RuleFor(x => x.Lyrics).MaximumLength(20_000);
         RuleFor(x => x.Notes).NotNull().WithinNoteCount();
+        RuleForEach(x => x.Notes).ChildRules(note =>
+        {
+            note.RuleFor(n => n.PitchMidi).InclusiveBetween(0, 127);
+            note.RuleFor(n => n.Conf).InclusiveBetween(0.0, 1.0);
+            note.RuleFor(n => n.StartBeat).Must(b => double.IsFinite(b) && b >= 0).WithMessage("StartBeat must be a finite, non-negative number.");
+            note.RuleFor(n => n.DurBeats).Must(d => double.IsFinite(d) && d > 0).WithMessage("DurBeats must be a finite, positive number.");
+        }).When(x => x.Notes is not null);
         RuleFor(x => x.Parts).WithinPartsSize();
         RuleFor(x => x.PartsMusicXml).WithinScoreSize();
         RuleForEach(x => x.Chords).SetValidator(new ChordSymbolDtoValidator()).When(x => x.Chords is not null);

@@ -84,7 +84,7 @@ public sealed class EmailFailedTranscriptionTipsCommandHandler
             .Select(g => new { UserId = g.Key, At = g.Max(j => j.CreatedAtUtc) })
             .ToDictionaryAsync(x => x.UserId, x => x.At, ct);
         var users = await _db.Users.AsNoTracking()
-            .Where(u => userIds.Contains(u.Id) && u.IsActive)
+            .Where(u => userIds.Contains(u.Id) && u.IsActive && !_db.EmailOptOuts.Any(o => o.UserId == u.Id))
             .ToDictionaryAsync(u => u.Id, ct);
 
         var due = failures

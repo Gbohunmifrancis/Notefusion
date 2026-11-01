@@ -180,7 +180,8 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
                     .FirstOrDefault(),
                 Earlier = _db.PaymentTransactions.Any(o =>
                     o.UserId == t.UserId && o.Id != t.Id && o.Status == PaymentStatus.Completed
-                    && o.CreatedAtUtc < t.CreatedAtUtc),
+                    && (o.UpdatedAtUtc < t.UpdatedAtUtc
+                        || (o.UpdatedAtUtc == t.UpdatedAtUtc && o.CreatedAtUtc < t.CreatedAtUtc))),
                 ProUntil = _db.Subscriptions.Where(s => s.UserId == t.UserId)
                     .Select(s => (DateTime?)s.CurrentPeriodEndUtc)
                     .FirstOrDefault(),
@@ -199,7 +200,7 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
                 r.Plan?.ChoirSeats,
                 r.User?.FullName,
                 r.User?.Country,
-                // A payment found with an earlier one of the same account in this run is not its first.
+                // Not the account's first if another completed payment was completed before it (ties: created first).
                 FirstPayment: !r.Earlier,
                 ProUntilUtc: r.Plan is { Interval: not BillingInterval.Single, ChoirSeats: null } ? r.ProUntil : null,
                 PaidAtUtc: r.UpdatedAtUtc))

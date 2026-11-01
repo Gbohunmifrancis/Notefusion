@@ -36,6 +36,11 @@ public sealed class GradeTakeCommandValidator : AbstractValidator<GradeTakeComma
         RuleFor(x => x.Target.Notes).NotEmpty().When(x => x.Target is not null);
         RuleFor(x => x.Target.TempoBpm).InclusiveBetween(20, 300).When(x => x.Target is not null);
         RuleFor(x => x.Target.LeadInSec).InclusiveBetween(0, 60).When(x => x.Target is not null);
+        RuleForEach(x => x.Target.Notes)
+            .Must(n => n is not null && double.IsFinite(n.StartBeat) && double.IsFinite(n.DurBeats)
+                       && n.StartBeat >= 0 && n.StartBeat <= 100_000 && n.DurBeats <= 10_000)
+            .When(x => x.Target?.Notes is not null)
+            .WithMessage("A target note's timing is out of range.");
     }
 }
 

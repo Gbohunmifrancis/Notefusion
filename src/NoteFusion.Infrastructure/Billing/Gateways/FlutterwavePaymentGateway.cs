@@ -149,9 +149,9 @@ internal sealed class FlutterwavePaymentGateway : IPaymentGateway
             }
 
             // Looked up by Flutterwave's own id, the transaction must still be this checkout's: one carrying
-            // another reference is someone else's payment, and no retry will make it ours.
+            // another reference (or none at all) is not provably ours, and no retry will make it ours.
             var echoed = ReadElementString(data, "tx_ref");
-            if (!string.IsNullOrEmpty(echoed) && !string.Equals(echoed, request.Reference, StringComparison.Ordinal))
+            if (!string.Equals(echoed, request.Reference, StringComparison.Ordinal))
             {
                 _logger.LogError(
                     "Flutterwave transaction {Id} carries tx_ref {Echoed}, expected {Expected}.",

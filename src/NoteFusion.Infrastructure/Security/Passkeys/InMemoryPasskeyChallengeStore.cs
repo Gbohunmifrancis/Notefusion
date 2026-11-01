@@ -21,8 +21,13 @@ public sealed class InMemoryPasskeyChallengeStore : IPasskeyChallengeStore
 
     public InMemoryPasskeyChallengeStore(IDateTimeProvider clock) => _clock = clock;
 
+    private readonly object _saveLock = new();
+
     public void Save(PasskeyChallenge challenge)
     {
+        // Serialise check-evict-insert so concurrent saves cannot overshoot Capacity.
+        lock (_saveLock)
+        {
         if (_challenges.Count >= Capacity)
             Sweep();
 
@@ -35,6 +40,7 @@ public sealed class InMemoryPasskeyChallengeStore : IPasskeyChallengeStore
         }
 
         _challenges[challenge.Challenge] = challenge;
+        }
     }
 
     public PasskeyChallenge? Take(string challenge)

@@ -407,6 +407,11 @@ internal sealed class BachsPaymentGateway : IPaymentGateway
                 // not know which one the customer was charged — so neither is used. Escalating beats fulfilling
                 // against the wrong money, and beats declining a payment that may be good.
                 var chargeMinor = CurrencyUnits.TryToMinor(chargeAmountStr, currency);
+                if (!string.IsNullOrWhiteSpace(chargeAmountStr) && chargeMinor is null)
+                {
+                    return Error.Network(
+                        "Bachs.Verify", $"Bachs checkout {checkoutId} reports a charge amount that cannot be read.");
+                }
                 if (sessionAmountStr is not null && chargeMinor is not null && chargeMinor > amountMinor)
                 {
                     _logger.LogInformation(

@@ -81,7 +81,7 @@ public static class PlanEligibility
     /// <summary>The one tier an account in a known <paramref name="country"/> buys from.</summary>
     public static Tier TierFor(string country)
     {
-        if (string.Equals(country, NairaCountry, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(country.Trim(), NairaCountry, StringComparison.OrdinalIgnoreCase))
             return Tier.Naira;
 
         return RegionalCountries.Contains(country.Trim()) ? Tier.RegionalDollar : Tier.StandardDollar;
