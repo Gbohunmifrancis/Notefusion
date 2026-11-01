@@ -82,7 +82,7 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
 
         var grade = graded.Value;
         var part = PartLetter(request.Part);
-        var (sheetId, wholePart) = await SheetAsync(userId, request.TranscriptionId, part, request.Target.Notes.Count, cancellationToken);
+        var (sheetId, wholePart) = await SheetAsync(userId, request.TranscriptionId, part, request.Target.Notes, cancellationToken);
         var end = request.Target.Notes.Max(n => n.StartBeat + Math.Max(0, n.DurBeats));
         var session = PracticeSession.Record(
             userId, PracticeKind.Part, grade.Score, grade.Hits, grade.Near, grade.Wrong, grade.Missed,
@@ -117,7 +117,7 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
     /// cannot open is not recorded at all, rather than recorded under an id that is not theirs.
     /// </summary>
     private async Task<(Guid? SheetId, bool WholePart)> SheetAsync(
-        Guid userId, Guid? transcriptionId, string? part, int notesSung, CancellationToken ct)
+        Guid userId, Guid? transcriptionId, string? part, IReadOnlyList<GradeTargetNoteDto> target, CancellationToken ct)
     {
         if (transcriptionId is not { } id)
             return (null, false);
@@ -137,7 +137,35 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
             "B" => sheet.Parts?.GetValueOrDefault("bass"),
             _ => null
         };
-        var inPart = notes?.Count(n => n.PitchMidi > 0) ?? 0;
-        return (sheet.Id, inPart > 0 && notesSung >= inPart);
+        var inPart = notes?.Where(n => n.PitchMidi > 0).ToList() ?? [];
+        return (sheet.Id, CoversWholePart(inPart, target));
+    }
+
+    /// <summary>Beat tolerance when matching a target note to a sheet note.</summary>
+    private const double BeatTolerance = 1e-3;
+
+    /// <summary>
+    /// Whether the client's target really is the whole part of the saved sheet: every sheet note has a target note at
+    /// the same start and length, and every matched pitch is moved by one shared interval (a part sung in another key
+    /// or in the singer's range is still that part). A target padded with extra or made-up notes no longer counts.
+    /// </summary>
+    internal static bool CoversWholePart(IReadOnlyList<NoteEvent> part, IReadOnlyList<GradeTargetNoteDto> target)
+    {
+        if (part.Count == 0 || target.Count != part.Count)
+            return false;
+
+        int? shift = null;
+        foreach (var n in part)
+        {
+            var match = target.FirstOrDefault(t => Math.Abs(t.StartBeat - n.StartBeat) < BeatTolerance
+                                                   && Math.Abs(t.DurBeats - n.DurationBeats) < BeatTolerance);
+            if (match is null)
+                return false;
+            var d = match.PitchMidi - n.PitchMidi;
+            shift ??= d;
+            if (d != shift)
+                return false;
+        }
+        return true;
     }
 }

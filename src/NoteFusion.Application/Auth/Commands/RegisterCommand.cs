@@ -101,6 +101,7 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
         }
 
         var user = User.Create(request.FullName.Trim(), email, passwordHash, _clock.UtcNow);
+        await NoteFusion.Application.Common.ReturningAccount.ApplyAsync(_db, user, _clock.UtcNow, cancellationToken);
 
         // Before the insert, so the country rides the same commit as the account. Which tier this person
         // is offered follows from it, and a resolver that never throws means a geolocation outage costs us
