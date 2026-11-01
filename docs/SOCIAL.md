@@ -129,24 +129,34 @@ pick dark or light, and wait about five minutes. The run's summary shows the pla
 `video.mp4` (1080×1920, 30 fps, H.264 + AAC, 15–35 s), `poster.jpg` and `post.json`. Upload the video on the console's
 Social page and paste the caption, or tick **send_to_tiktok** to have it sent as below.
 
-**Three a day, to TikTok's drafts.** The workflow also runs at 06:47, 11:47 and 17:47 UTC (07:47, 12:47, 18:47 in
-Lagos; the one `cron:` line; GitHub may start a schedule a few minutes late). A scheduled run first reads the newest
-posts' captions (`GET /api/social/automation/recent`) and gives them to Claude, so each video opens on another hook and
-angle; then it films the video and hands it, with its caption, to `POST /api/social/automation/tiktok-drafts`. The API
-makes it a post on the Social page marked **Automatic** and the scheduler uploads it to NoteFusion's TikTok inbox as a
-**draft** at once: nothing is public until someone opens TikTok, adds a sound if they like, and posts it.
+**Twelve a day: five TikTok drafts, the rest Ready.** The workflow also runs every two hours at :47 UTC (the one
+`cron:` line; GitHub may start a schedule a few minutes late). Each run has its own angle from
+`tools/social/video/angles.mjs` (twelve, so a day's twelve differ, and the same hour gets a different one tomorrow) and
+alternates the app's dark and light look; it also reads the newest posts' captions (`GET /api/social/automation/recent`,
+the last 30) and gives them to Claude, so no two videos open on the same hook. Then it films the video and hands it, with
+its caption, to `POST /api/social/automation/videos`:
+
+- While TikTok can take another draft (TikTok allows "at most 5 pending shares within any 24-hour period", and refuses a
+  sixth as spam risk; `SocialAutomation.TikTokDraftsPerDay`, counting every TikTok post made here in 24 hours), it becomes a
+  post marked **Automatic** that the scheduler uploads to NoteFusion's TikTok inbox as a **draft**: nothing is public
+  until someone opens TikTok, adds a sound if they like, and posts it.
+- Past that, it waits on the Social page as **Ready for you**: watch it (the thumbnail opens it), then **Post to TikTok**
+  (a draft), **Post to Instagram** (a Reel, public at once) or **Dismiss** (deleted). Posting one asks for the passkey or
+  password, like scheduling. A Ready video nobody posts goes 30 days on, with the rest.
 
 - That door has one credential, the `X-Social-Automation-Key` header, the secret `SOCIAL_AUTOMATION_KEY`, which the
   deploy also gives the API as `Social__AutomationKey`. Unset (or under 32 characters) the door answers 404 and the
   scheduled runs stop before spending anything. To make one in Windows PowerShell:
   `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })`,
   pasted as the repository secret `SOCIAL_AUTOMATION_KEY` (then redeploy so the API has it too).
-- It can only make TikTok drafts: never Instagram (its API has no drafts, so anything sent there is public at once), and
-  it refuses while `Social__TikTokDirectPost` is on or TikTok is not connected. At most 6 automatic drafts in any 24 hours
-  (`SocialAutomation.DailyCap`), posted on behalf of the admin who connected TikTok. No audit-log row (no admin acted);
-  the post itself says Automatic.
+- It never makes anything public: a TikTok draft or a Ready video, never Instagram by itself (its API has no drafts), and
+  never TikTok while `Social__TikTokDirectPost` is on (then every video is Ready). At most 16 automatic videos in any 24
+  hours (`SocialAutomation.DailyCap`), made on behalf of the admin who connected TikTok. No audit-log row (no admin
+  acted); the post itself says Automatic. Sending or dismissing a Ready video is in the audit log.
 - To stop it: disable the workflow (Actions › Social video › ⋯ › Disable workflow), or delete the secret.
-- Cost: three plans a day, a few US cents each on the Anthropic key, and about 8 minutes of GitHub Actions per video.
+- Cost: twelve plans a day, about 3 US cents each on the Anthropic key (about $11 a month), and about 5 minutes of GitHub
+  Actions per video (about 1,800 minutes a month on top of CI and deploys, so a private repository may pass its plan's
+  free minutes; the rest are billed per minute). Fewer a day: change the `cron:` line, like `"47 */3 * * *"` for eight.
 
 ```
 tools/social/video/

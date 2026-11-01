@@ -38,6 +38,7 @@ public sealed class SocialPostConfiguration : IEntityTypeConfiguration<SocialPos
         builder.Property(p => p.MediaJson).IsRequired();
         builder.Ignore(p => p.Media);
         builder.Ignore(p => p.Settled);
+        builder.Ignore(p => p.IsReady);
         builder.HasIndex(p => p.ScheduledAtUtc);
         builder.Property(p => p.Automatic).HasDefaultValue(false);
         builder.HasIndex(p => p.CreatedAtUtc);

@@ -16,6 +16,7 @@ import {
   renderSocialCards,
   retrySocialPost,
   scheduleSocialPost,
+  sendReadySocialPost,
   SOCIAL_ACCEPT,
   SOCIAL_LIMITS,
   uploadSocialMedia,
@@ -95,7 +96,7 @@ export function SocialView() {
           <>
             <Accounts connections={data.connections} />
             <Compose connections={data.connections} />
-            <Posts posts={data.posts} />
+            <Posts posts={data.posts} connections={data.connections} />
           </>
         )}
       </StateView>
@@ -623,7 +624,8 @@ const STATUS: Record<SocialTarget["status"], { label: string; tone: "neutral" | 
   Cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
-function Posts({ posts }: { posts: SocialPost[] }) {
+function Posts({ posts, connections }: { posts: SocialPost[]; connections: SocialConnection[] }) {
+  const connected = connections.filter((c) => c.connected).map((c) => c.platform);
   const client = useQueryClient();
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
@@ -645,8 +647,12 @@ function Posts({ posts }: { posts: SocialPost[] }) {
     );
   }
 
+  const ready = posts.filter((p) => p.ready).length;
+
   return (
-    <Card title="Posts" hint="Newest time first. A post's status moves on by itself.">
+    <Card title="Posts" hint={ready > 0
+      ? `${ready} automatic video${ready === 1 ? " is" : "s are"} ready for you below. TikTok takes 5 drafts a day, so the rest wait here.`
+      : "Newest time first. A post's status moves on by itself."}>
       <ul className="divide-y divide-border">
         {posts.map((post) => {
           const pending = post.targets.some((t) => t.status === "Pending");
@@ -656,20 +662,22 @@ function Posts({ posts }: { posts: SocialPost[] }) {
             <li key={post.id} className="flex flex-wrap gap-4 py-4">
               <div className="flex gap-1">
                 {post.media.slice(0, 3).map((m) => (
-                  <div key={m.key} className="h-16 w-12 overflow-hidden rounded border border-border bg-muted">
+                  <a key={m.key} href={m.url} target="_blank" rel="noreferrer" aria-label="Open the file"
+                    className="block h-16 w-12 overflow-hidden rounded border border-border bg-muted">
                     {m.kind === "video" ? (
                       <video src={m.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={m.url} alt="" className="h-full w-full object-cover" />
                     )}
-                  </div>
+                  </a>
                 ))}
               </div>
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                   {when(post.scheduledAtUtc)}
                   {post.automatic ? <Badge tone="neutral">Automatic</Badge> : null}
+                  {post.ready ? <Badge tone="blue">Ready for you</Badge> : null}
                 </p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{post.caption || "No caption"}</p>
                 <div className="flex flex-wrap gap-2">
@@ -690,7 +698,42 @@ function Posts({ posts }: { posts: SocialPost[] }) {
                   <p key={t.platform} className="text-xs text-danger-deep">{t.platform}: {t.error}</p>
                 ))}
               </div>
-              <div className="flex items-start gap-2">
+              <div className="flex flex-wrap items-start gap-2">
+                {post.ready ? (
+                  <>
+                    {connected.map((platform) => (
+                      <Button key={platform} size="sm" onClick={() => setConfirm({
+                        title: `Post to ${platform}?`,
+                        body: platform === "TikTok"
+                          ? "It goes to the TikTok app's inbox as a draft: finish it there to post it."
+                          : "It goes up on Instagram as a Reel now, publicly.",
+                        confirmLabel: `Post to ${platform}`,
+                        onConfirm: async () => act(() => sendReadySocialPost(post.id, [platform]),
+                          platform === "TikTok" ? "On its way to the TikTok inbox." : "Posting to Instagram now."),
+                      })}>
+                        <Send aria-hidden="true" />
+                        {platform}
+                      </Button>
+                    ))}
+                    <Button size="sm" variant="outline" onClick={() => {
+                      void navigator.clipboard.writeText(post.caption);
+                      toast.success("Caption copied.");
+                    }}>
+                      <Copy aria-hidden="true" />
+                      Copy caption
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setConfirm({
+                      title: "Dismiss this video?",
+                      body: "It is deleted and won't be posted anywhere.",
+                      confirmLabel: "Dismiss",
+                      tone: "danger",
+                      onConfirm: async () => act(() => cancelSocialPost(post.id), "Dismissed."),
+                    })}>
+                      <Trash2 aria-hidden="true" />
+                      Dismiss
+                    </Button>
+                  </>
+                ) : null}
                 {inbox ? (
                   <Button size="sm" variant="outline" onClick={() => {
                     void navigator.clipboard.writeText(post.caption);

@@ -186,3 +186,16 @@ test("the recent posts go to Claude so the next video takes another angle", () =
   assert.match(body.messages[0].content, /\(none: choose the strongest angle from the brief\)/);
   assert.doesNotMatch(requestBody("x").messages[0].content, /<recent>/);
 });
+
+test("each two-hour slot of a day gets its own angle and the look alternates", async () => {
+  const { ANGLES, angleFor } = await import("../video/angles.mjs");
+  const day = [...Array(12)].map((_, s) => angleFor(new Date(Date.UTC(2026, 10, 2, s * 2, 47))));
+  assert.equal(new Set(day.map((d) => d.angle)).size, 12);
+  assert.deepEqual(day.slice(0, 2).map((d) => d.theme), ["dark", "light"]);
+  const tomorrow = angleFor(new Date(Date.UTC(2026, 10, 3, 0, 47)));
+  assert.notEqual(tomorrow.angle, day[0].angle);
+  assert.equal(ANGLES.length, 12);
+  const body = requestBody("", { angle: "Choir directors" });
+  assert.match(body.messages[0].content, /today's angle for this video: Choir directors/);
+  assert.doesNotMatch(requestBody("my idea", { angle: "Choir directors" }).messages[0].content, /today's angle/);
+});

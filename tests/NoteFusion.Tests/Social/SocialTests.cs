@@ -343,20 +343,66 @@ public sealed class SocialTests
     }
 
     [Fact]
-    public async Task Automatic_videos_never_go_out_directly_or_without_tiktok_or_while_posting_is_off()
+    public async Task Automatic_videos_wait_as_ready_when_tiktok_cannot_take_them_and_stop_while_posting_is_off()
     {
         using var h = new TestHarness(Now);
         var store = new FakeStore();
         Assert.Equal("SOCIAL_NOT_CONNECTED", (await Automation(h, store).Handle(Video(), default)).Error.Code);
 
+        // Only Instagram connected: kept Ready, never posted there by itself.
+        Connect(h, SocialPlatform.Instagram);
+        var ready = await Automation(h, store).Handle(Video(), default);
+        Assert.True(ready.Value.Ready);
+        Assert.Empty(ready.Value.Targets);
+
+        // TikTok set to post directly: never used by the automation, kept Ready.
         Connect(h, SocialPlatform.TikTok);
         var direct = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", TikTokDirectPost = true };
-        Assert.Equal("SOCIAL_AUTOMATION_DRAFTS_ONLY", (await Automation(h, store, direct).Handle(Video(), default)).Error.Code);
+        Assert.True((await Automation(h, store, direct).Handle(Video(), default)).Value.Ready);
+
         var off = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", Enabled = false };
         Assert.Equal("SOCIAL_AUTOMATION_OFF", (await Automation(h, store, off).Handle(Video(), default)).Error.Code);
         Assert.Equal("SOCIAL_AUTOMATION_VIDEO_ONLY", (await Automation(h, store).Handle(Video(type: "image/jpeg"), default)).Error.Code);
         Assert.Equal("SOCIAL_CAPTION_TOO_LONG", (await Automation(h, store).Handle(Video(new string('a', 2201)), default)).Error.Code);
-        Assert.Empty(h.Db.SocialPosts);
+        Assert.Equal(2, h.Db.SocialPosts.Count());
+    }
+
+    [Fact]
+    public async Task Five_tiktok_drafts_a_day_then_the_rest_wait_ready_to_send_or_dismiss()
+    {
+        using var h = new TestHarness(Now);
+        var admin = AddAdmin(h);
+        Connect(h, SocialPlatform.TikTok);
+        Connect(h, SocialPlatform.Instagram);
+        var store = new FakeStore();
+        for (var i = 0; i < SocialAutomation.TikTokDraftsPerDay; i++)
+            Assert.False((await Automation(h, store).Handle(Video(), default)).Value.Ready);
+
+        var sixth = (await Automation(h, store).Handle(Video("#a #b"), default)).Value;
+        var seventh = (await Automation(h, store).Handle(Video(), default)).Value;
+        Assert.True(sixth.Ready);
+        Assert.Equal(SocialAutomation.TikTokDraftsPerDay,
+            h.Db.SocialPosts.Include(p => p.Targets).SelectMany(p => p.Targets).Count(t => t.Platform == SocialPlatform.TikTok));
+
+        h.Clock.UtcNow = Now.AddMinutes(30);
+        var send = new SendReadySocialPostCommandHandler(h.Db, h.AuditAs(admin), Caller(admin), h.Clock);
+        Assert.Equal(SocialErrors.NoPlatform, (await send.Handle(new SendReadySocialPostCommand(sixth.Id, []), default)).Error);
+        var sent = await send.Handle(new SendReadySocialPostCommand(sixth.Id, ["Instagram"]), default);
+        Assert.False(sent.Value.Ready);
+        Assert.Equal("Instagram", sent.Value.Targets.Single().Platform);
+        Assert.Equal(Now.AddMinutes(30), sent.Value.ScheduledAtUtc);
+        Assert.Equal(SocialErrors.NotReady, (await send.Handle(new SendReadySocialPostCommand(sixth.Id, ["TikTok"]), default)).Error);
+        Assert.Contains(h.Db.AdminAuditLogs, a => a.Summary == "Sent a ready video to Instagram now.");
+
+        var dismissed = await new CancelSocialPostCommandHandler(h.Db, store, h.AuditAs(admin), h.Clock)
+            .Handle(new CancelSocialPostCommand(seventh.Id), default);
+        Assert.False(dismissed.Value.Ready);
+        Assert.NotNull(dismissed.Value.CancelledAtUtc);
+        Assert.Contains(seventh.Media.Single().Key, store.Deleted);
+
+        // A day on, TikTok takes drafts again.
+        h.Clock.UtcNow = Now.AddHours(24).AddMinutes(31);
+        Assert.False((await Automation(h, store).Handle(Video(), default)).Value.Ready);
     }
 
     [Fact]

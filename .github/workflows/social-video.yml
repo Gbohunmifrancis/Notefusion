@@ -6,10 +6,12 @@ name: Social video
 # (never production, never the admin console, never real people), with a hymn on the site's own piano underneath.
 # The MP4, its poster and post.json are this run's artifact.
 #
-# Three times a day (the cron below) it also hands the video to the API's automation door, which sends it to
-# NoteFusion's TikTok inbox as a DRAFT: nothing is public until someone opens the TikTok app, adds a sound if wanted and
-# posts it. Claude is shown the recent posts' captions so each video takes another angle. A run by hand sends it too
-# when "send_to_tiktok" is ticked. See docs/SOCIAL.md, "Promo videos".
+# Every two hours (the cron below, twelve a day) it also hands the video to the API's automation door: while TikTok takes
+# more drafts today (5 in any 24 hours, TikTok's own limit) it goes to NoteFusion's TikTok inbox as a DRAFT, nothing public
+# until someone posts it from the TikTok app; after that it waits on the console's Social page as Ready, to post to
+# Instagram or TikTok with one tap or dismiss. Each run has its own angle (tools/social/video/angles.mjs) and look, and
+# Claude is shown the recent posts' captions, so no two are alike. A run by hand sends it too when "send_to_tiktok" is
+# ticked. See docs/SOCIAL.md, "Promo videos".
 #
 #   Secrets:   ANTHROPIC_API_KEY, SOCIAL_AUTOMATION_KEY (the same value the deploy gives the API as Social__AutomationKey;
 #              without it the scheduled runs stop before spending anything)
@@ -18,8 +20,8 @@ name: Social video
 
 on:
   schedule:
-    # 06:47, 11:47 and 17:47 UTC (07:47, 12:47 and 18:47 in Lagos): a draft waiting before morning, lunch and evening.
-    - cron: "47 6,11,17 * * *"
+    # Every two hours at :47 UTC (00:47, 02:47 … 22:47): twelve videos a day.
+    - cron: "47 */2 * * *"
   workflow_dispatch:
     inputs:
       idea:
@@ -27,12 +29,12 @@ on:
         required: false
         default: ""
       theme:
-        description: "The app's look in the video"
+        description: "The app's look in the video (auto: alternates by the hour)"
         type: choice
-        options: [dark, light]
-        default: dark
+        options: [auto, dark, light]
+        default: auto
       send_to_tiktok:
-        description: "Also send it to the TikTok inbox as a draft"
+        description: "Also hand it over: a TikTok draft, or Ready on the Social page past TikTok's 5 a day"
         type: boolean
         default: false
 
@@ -125,12 +127,13 @@ jobs:
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
           IDEA: ${{ inputs.idea }}
-          THEME: ${{ inputs.theme || 'dark' }}
+          THEME: ${{ inputs.theme || 'auto' }}
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::The ANTHROPIC_API_KEY secret is not set."; exit 1; fi
           node tools/social/video/make.mjs --idea "$IDEA" --theme "$THEME" --out "$RUNNER_TEMP/video" --avoid-file "$RUNNER_TEMP/recent.json"
 
-      - name: Send to the TikTok inbox as a draft
+      - name: Hand it over (a TikTok draft, or Ready on the Social page)
+        id: handover
         if: steps.mode.outputs.go == 'true' && steps.mode.outputs.send == 'true'
         env:
           KEY: ${{ secrets.SOCIAL_AUTOMATION_KEY }}
@@ -139,16 +142,22 @@ jobs:
             -H "X-Social-Automation-Key: $KEY" \
             -F "file=@$RUNNER_TEMP/video/video.mp4;type=video/mp4" \
             -F "caption=<$RUNNER_TEMP/video/caption.txt" \
-            "$API_URL/api/social/automation/tiktok-drafts")
+            "$API_URL/api/social/automation/videos")
           if [ "$status" != "200" ]; then
             echo "::error::The API refused the draft (HTTP $status): $(node -e 'try{const e=require(process.argv[1]);console.log(e.message||e.title||"")}catch{}' "$RUNNER_TEMP/sent.json")"
             exit 1
           fi
-          echo "::notice::Sent to the TikTok inbox as a draft. It shows on the console's Social page as Automatic."
+          where=$(node -e 'const p=require(process.argv[1]);console.log(p.ready?"ready":"tiktok")' "$RUNNER_TEMP/sent.json")
+          echo "where=$where" >> "$GITHUB_OUTPUT"
+          if [ "$where" = ready ]; then
+            echo "::notice::TikTok has its 5 drafts for today, so the video is Ready on the Social page to post or dismiss."
+          else
+            echo "::notice::Sent to the TikTok inbox as a draft. It shows on the Social page as Automatic."
+          fi
 
       - name: Summary
         if: success() && steps.mode.outputs.go == 'true'
-        run: node tools/social/video/summary.mjs "$RUNNER_TEMP/video/post.json" "${{ steps.mode.outputs.send }}"
+        run: node tools/social/video/summary.mjs "$RUNNER_TEMP/video/post.json" "${{ steps.handover.outputs.where || 'kept' }}"
 
       - name: Keep the video
         if: always() && steps.mode.outputs.go == 'true'

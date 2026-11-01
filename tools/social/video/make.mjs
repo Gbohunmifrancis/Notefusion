@@ -10,6 +10,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { Director, FPS, concatList } from "./director.mjs";
 import { endCardHtml } from "./endcard.mjs";
+import { angleFor } from "./angles.mjs";
 import { END_CARD_SECONDS, check, planVideo } from "./plan.mjs";
 import { writeSoundtrack } from "./soundtrack.mjs";
 import { IDENTIFY, openStudio } from "./studio.mjs";
@@ -70,6 +71,10 @@ async function main() {
       "keep-frames": { type: "boolean", default: false }, "avoid-file": { type: "string" },
     },
   });
+  // "auto" (the scheduled runs): the day's slot sets the angle and alternates dark and light.
+  const rotation = angleFor();
+  const theme = values.theme === "auto" ? rotation.theme : values.theme;
+  const angle = values.idea.trim() ? "" : rotation.angle;
   const out = path.resolve(values.out);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -87,6 +92,7 @@ async function main() {
     }
     ({ plan, model, usage } = await planVideo(values.idea, {
       recent,
+      angle,
       apiKey: process.env.ANTHROPIC_API_KEY,
       model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
       effort: process.env.ANTHROPIC_EFFORT || "medium",
@@ -94,13 +100,13 @@ async function main() {
     console.log(`[video] planned by ${model}: ${plan.beats.map((b) => `${b.take} ${b.seconds}s`).join(" → ")}`);
   }
 
-  const shots = await film(plan, { out, theme: values.theme, executablePath: values["executable-path"], relayCdn: values["relay-cdn"] });
+  const shots = await film(plan, { out, theme, executablePath: values["executable-path"], relayCdn: values["relay-cdn"] });
   const { video, poster, seconds } = encode(shots, plan.soundtrack, out);
   const caption = `${plan.caption.trim()}\n\n${plan.hashtags.map((t) => "#" + String(t).replace(/^#+/, "")).join(" ")}`;
   fs.writeFileSync(path.join(out, "caption.txt"), caption);
   fs.writeFileSync(path.join(out, "post.json"), JSON.stringify({
     video: path.basename(video), poster: path.basename(poster), seconds: Number(seconds.toFixed(2)), bytes: fs.statSync(video).size,
-    caption, altText: plan.altText, notes: plan.notes, plan, model, usage,
+    caption, altText: plan.altText, notes: plan.notes, angle: angle || null, theme, plan, model, usage,
   }, null, 2) + "\n");
   if (!values["keep-frames"]) fs.rmSync(path.join(out, "frames"), { recursive: true, force: true });
   console.log(`[video] ${video}: ${seconds.toFixed(1)} s, ${(fs.statSync(video).size / 1e6).toFixed(1)} MB`);
