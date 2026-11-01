@@ -129,9 +129,11 @@ public sealed class GetPaymentOpsSummaryQueryHandler
                 })
             .ToListAsync(cancellationToken);
 
-        // A canceled subscription keeps access to its period end but will not renew, so it is not recurring revenue.
-        var activePaidSubs = activeSubs.Where(s => s.Provider != null && s.Status == SubscriptionStatus.Active).ToList();
-        var activeSubscribersCount = activePaidSubs.Count;
+        // A canceled subscription keeps Pro to its period end, so it is still a member (and counts among those
+        // ending within the week beside it), but it will not renew, so it is not recurring revenue.
+        var paidSubs = activeSubs.Where(s => s.Provider != null).ToList();
+        var activeSubscribersCount = paidSubs.Count;
+        var activePaidSubs = paidSubs.Where(s => s.Status == SubscriptionStatus.Active).ToList();
 
         static long Monthly(long amount, BillingInterval interval) => interval switch
         {

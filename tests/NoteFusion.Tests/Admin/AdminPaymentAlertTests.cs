@@ -191,6 +191,28 @@ public class AdminPaymentAlertTests
     }
 
     [Fact]
+    public async Task A_google_play_refund_of_a_song_is_not_an_unexplained_debit()
+    {
+        // The one debit this code writes: Google refunded a one-song order and its transcription was taken back.
+        // Counting it as unexplained pushed the alarm on every refund and put its title on every alert after.
+        using var h = new TestHarness(Now);
+        var (_, payer, plan) = Seed(h);
+        var tx = PaymentTransaction.ForStoreOrder(
+            payer.Id, plan.Id, PaymentProvider.GooglePlay, "GPA.3301-0000-0000-00001", plan.AmountMinor, plan.Currency, Overdue);
+        tx.MarkVerified("GPA.3301-0000-0000-00001", "{}", Overdue);
+        tx.MarkCompleted(Overdue);
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.SaveChanges();
+        Credit(h, payer, tx, plan.AmountMinor, Overdue);
+        Debit(h, payer, tx, plan.AmountMinor, Now.AddMinutes(-30));
+
+        var result = await Check(h);
+
+        Assert.Equal(0, result.Value.LedgerDebits);
+        Assert.Empty(h.Push.DeviceSends);
+    }
+
+    [Fact]
     public async Task Reports_several_conditions_as_one_notification()
     {
         using var h = new TestHarness(Now);

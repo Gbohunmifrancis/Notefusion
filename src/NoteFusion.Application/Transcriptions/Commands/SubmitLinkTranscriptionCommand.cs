@@ -134,6 +134,10 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             paidByCredit = await HasBoughtTranscriptionAsync(userId, fingerprint, ct);
             if (!paidByCredit)
             {
+                // The one preview is shared by every account on the handset; with none named, only the inbox could
+                // be counted and each new account would get another (as for the free three, SubmitTranscriptionCommand).
+                if (fingerprint is null)
+                    return TranscriptionErrors.DeviceRequired;
                 var used = await SongCredits.CountPreviewsUsedAsync(_db, userId, fingerprint, _clock.UtcNow, ct);
                 if (used >= SongCredits.FreePreviews)
                     return BillingErrors.SongPreviewUsed;

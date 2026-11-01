@@ -39,7 +39,7 @@ public class ChoirPlanTests
     [InlineData("GB", new[] { "choir_monthly_usd", "choir_yearly_usd" })]
     [InlineData("KE", new[] { "choir_monthly_usd_regional", "choir_yearly_usd_regional" })]
     [InlineData("IN", new[] { "choir_monthly_usd_regional", "choir_yearly_usd_regional" })]
-    [InlineData(null, new[] { "choir_monthly_ngn", "choir_monthly_usd", "choir_yearly_ngn", "choir_yearly_usd" })]
+    [InlineData(null, new[] { "choir_monthly_usd", "choir_yearly_usd" })]
     public async Task Each_region_is_offered_its_own_choir_plans(string? country, string[] expected)
     {
         using var h = new TestHarness(Now);

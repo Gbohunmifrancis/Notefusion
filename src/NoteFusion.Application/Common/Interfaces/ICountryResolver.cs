@@ -8,8 +8,9 @@ namespace NoteFusion.Application.Common.Interfaces;
 /// </summary>
 /// <remarks>
 /// Never throws and never blocks for long. The country decides which billing tier a user is offered, and
-/// an outage in a geolocation service is not a reason to fail a sign-up — null (show every tier) is the
-/// safe answer, and the only one that degrades in the customer's favour.
+/// an outage in a geolocation service is not a reason to fail a sign-up. Null is the safe answer: an unknown
+/// country is offered the standard dollar plans (<c>PlanEligibility</c>), never the naira or regional ones, and
+/// the next sign-in or token refresh asks again.
 /// </remarks>
 public interface ICountryResolver
 {

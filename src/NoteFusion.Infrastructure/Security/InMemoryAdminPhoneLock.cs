@@ -104,29 +104,41 @@ public sealed class InMemoryAdminPhoneLock : IAdminPhoneLock
     }
 
     public AdminPhoneSession? Touch(string? token, Guid userId, DateTime utcNow)
-    {
-        if (string.IsNullOrEmpty(token) || !_sessions.TryGetValue(Hash(token), out var session) || session.UserId != userId)
-            return null;
-        if (session.ExpiresAtUtc <= utcNow)
-        {
-            _sessions.TryRemove(Hash(token), out _);
-            return null;
-        }
-
-        // Written back only if the entry is still the one read: a logout or lockout that removed it in between
-        // must win, and TryUpdate never re-adds a removed key.
-        var moved = session with { ExpiresAtUtc = Ends(session.OpenedAtUtc, utcNow) };
-        if (!_sessions.TryUpdate(Hash(token), moved, session))
-            return null;
-        return moved with { Token = token };
-    }
+        => Update(token, userId, utcNow, fresh: false);
 
     public bool MarkFresh(string? token, Guid userId, DateTime utcNow)
+        => Update(token, userId, utcNow, fresh: true) is not null;
+
+    /// <summary>
+    /// Moves the pass's idle end on (and, when <paramref name="fresh"/>, marks it unlocked now), or null when it is
+    /// gone. A compare-and-swap, retried: a logout or lockout that removes the pass in between always wins, since
+    /// TryUpdate never re-adds a removed key, while another request moving the same pass at the same moment only
+    /// means reading it again. Giving up on that turned a busy console's parallel calls away as locked.
+    /// </summary>
+    private AdminPhoneSession? Update(string? token, Guid userId, DateTime utcNow, bool fresh)
     {
-        if (Touch(token, userId, utcNow) is not { } session)
-            return false;
-        var stored = session with { Token = "" };
-        return _sessions.TryUpdate(Hash(token!), stored with { UnlockedAtUtc = utcNow }, stored);
+        if (string.IsNullOrEmpty(token))
+            return null;
+        var hash = Hash(token);
+        while (_sessions.TryGetValue(hash, out var session) && session.UserId == userId)
+        {
+            if (session.ExpiresAtUtc <= utcNow)
+            {
+                // Only the entry read: one another request has just moved on is not ended by this one.
+                if (_sessions.TryRemove(KeyValuePair.Create(hash, session)))
+                    return null;
+                continue;
+            }
+
+            var moved = session with
+            {
+                ExpiresAtUtc = Ends(session.OpenedAtUtc, utcNow),
+                UnlockedAtUtc = fresh ? utcNow : session.UnlockedAtUtc,
+            };
+            if (_sessions.TryUpdate(hash, moved, session))
+                return moved with { Token = token };
+        }
+        return null;
     }
 
     public void Close(string? token)

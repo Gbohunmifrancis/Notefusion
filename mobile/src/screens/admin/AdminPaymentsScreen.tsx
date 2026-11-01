@@ -133,6 +133,8 @@ export function AdminPaymentsScreen() {
       }. Reconcile asks ${row.provider} what happened and applies the answer: the same step the sweep runs every 5 minutes, so it is safe to repeat.`,
       confirmLabel: "Reconcile",
       note: { placeholder: "Customer emailed: charged, no song" },
+      // The server wants a fresh unlock for a reconcile (FreshPhoneUnlock), so it is asked for here.
+      secondAsk: true,
       onConfirm: async (note) => {
         const result = await adminApi.reconcile(row.id, note);
         // The server's own sentence, written for the operator.

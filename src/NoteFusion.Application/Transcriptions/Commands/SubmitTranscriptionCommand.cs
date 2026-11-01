@@ -194,20 +194,28 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 }
                 else
                 {
-                    // A free one is counted per handset; with no handset named, only this account's inbox would be
-                    // counted and every new account would get a fresh allowance. Bought ones are per account, so
-                    // they still work without the header.
-                    if (fingerprint is null && allowance.BoughtRemaining <= 0)
-                        return (TranscriptionErrors.DeviceRequired, false);
-                    if (allowance.Remaining <= 0)
+                    if (fingerprint is null)
                     {
-                        // Told the numbers that actually applied to them, not a global one: a refusal that names
-                        // a different count than the trial pill did is indistinguishable from a billing bug.
-                        return (BillingErrors.FreeTierLimitReached(
-                            allowance.Free, allowance.Bought, allowance.FreeResetsAtUtc, account?.TimeZone), false);
+                        // A free one is counted per handset as well as per account and inbox. With no handset named
+                        // only the inbox could be counted, and every new account on the phone would get a fresh three,
+                        // so a submit that names none is never a free one: a bought one pays (it is the account's own,
+                        // counted per account), or it is refused.
+                        if (allowance.BoughtRemaining <= 0)
+                            return (TranscriptionErrors.DeviceRequired, false);
+                        paidByCredit = true;
                     }
+                    else
+                    {
+                        if (allowance.Remaining <= 0)
+                        {
+                            // Told the numbers that actually applied to them, not a global one: a refusal that names
+                            // a different count than the trial pill did is indistinguishable from a billing bug.
+                            return (BillingErrors.FreeTierLimitReached(
+                                allowance.Free, allowance.Bought, allowance.FreeResetsAtUtc, account?.TimeZone), false);
+                        }
 
-                    paidByCredit = allowance.FreeRemaining == 0;
+                        paidByCredit = allowance.FreeRemaining == 0;
+                    }
                 }
             }
             else if (request.Separate && !isScore)

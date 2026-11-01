@@ -1450,6 +1450,18 @@ export interface PaymentOpsSummary {
   /** Completed today (West Africa Time), one total per currency, never added across them. */
   paidToday: CurrencyAmount[] | null;
   paidTodayCount: number;
+  /** Credits, refunds and net per currency, never added across them; the totals above are `currency`'s only. */
+  ledgerByCurrency: LedgerCurrencyTotals[] | null;
+  /** Recurring revenue per currency (memberships that will renew); `mrrMinor` is `currency`'s only. */
+  mrrByCurrency: CurrencyAmount[] | null;
+}
+
+/** One currency's ledger totals in the payments summary. */
+export interface LedgerCurrencyTotals {
+  currency: string;
+  creditedMinor: number;
+  refundedMinor: number;
+  netMinor: number;
 }
 
 /**

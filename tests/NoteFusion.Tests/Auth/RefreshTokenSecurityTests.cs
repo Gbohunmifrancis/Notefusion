@@ -199,7 +199,7 @@ public class RefreshTokenSecurityTests
 
         // An expired bcrypt row is refused without running bcrypt, so an old id cannot be replayed to burn CPU.
         var counting = new CountingHasher(h.Hasher);
-        var replay = await new RefreshTokenCommandHandler(h.Db, counting, h.TokenIssuer, h.Clock)
+        var replay = await new RefreshTokenCommandHandler(h.Db, counting, h.TokenIssuer, h.Clock, h.Country)
             .Handle(new RefreshTokenCommand(CompositeTokenCodec.Compose(expired.Id, secret)), default);
         Assert.True(replay.IsFailure);
         Assert.Equal(0, counting.Verifies);
@@ -214,7 +214,26 @@ public class RefreshTokenSecurityTests
     }
 
     private static RefreshTokenCommandHandler Refresh(TestHarness h)
-        => new(h.Db, h.Hasher, h.TokenIssuer, h.Clock);
+        => new(h.Db, h.Hasher, h.TokenIssuer, h.Clock, h.Country);
+
+    [Fact]
+    public async Task A_refresh_fills_in_a_missing_country_and_asks_no_more_once_it_is_known()
+    {
+        // A phone refreshes for months without signing in again, and an account with no country is offered the
+        // dollar plans only: the sign-in's backfill alone left a Nigerian account there for good.
+        using var h = new TestHarness();
+        var user = await Seed(h);
+        var token = await IssueAsync(h, user);
+        h.Country.Country = "NG";
+
+        var refreshed = await Refresh(h).Handle(new RefreshTokenCommand(token), default);
+        var asked = h.Country.Calls;
+        await Refresh(h).Handle(new RefreshTokenCommand(refreshed.Value.RefreshToken), default);
+
+        Assert.Equal("NG", h.Db.Users.Single(u => u.Id == user.Id).Country);
+        Assert.Equal(1, asked);
+        Assert.Equal(asked, h.Country.Calls);
+    }
 
     private static async Task<string> IssueAsync(TestHarness h, User user)
     {

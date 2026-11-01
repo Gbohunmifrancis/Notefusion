@@ -460,7 +460,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`FreeTier.UploadSeconds`), Pro's (and a bought song's) for six, as a linked song. The week turns every Friday 18:00 West Africa
   Time (17:00 UTC, for everyone; `FreeTier.WeekStart`/`NextReset`, the one place for the maths), and a job counts in
   the week it was submitted. Counted per account, per inbox and per device from `TranscriptionJob` rows
-  (`TrialUsage`); old rows simply fall out of the window, nothing to migrate. The inbox is `users.CanonicalEmail` (`Core/ValueObjects/Mailbox`:
+  (`TrialUsage`); old rows simply fall out of the window, nothing to migrate. A free one (or the link preview) wants a
+  device: a submit with no `X-Device-Id` is refused `TRANS_DEVICE_REQUIRED` unless a bought one pays. The inbox is `users.CanonicalEmail` (`Core/ValueObjects/Mailbox`:
   lowercase, `+tag` dropped, and for gmail/googlemail dots dropped too; non-unique, filled at startup for old
   rows): every account on one inbox, like every account on one phone, shares the week's free three and the one
   link preview (still once ever) — never bought ones. Aliases still sign up and sign in; they just find the free ones gone. Password
@@ -824,6 +825,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`GooglePlayPurchase`, unique token; obfuscated account id = user id, but only the account's own app call ties a new token, never a notification alone), records each charged order once
   (`PaymentProvider.GooglePlay`, order id as reference, Google's order total) through `PaymentFulfillment`, makes the
   membership follow Google's expiry (`FollowStore`: renewals, grace, hold, cancel, refund), and acknowledges/consumes;
+  a refunded one-song order is a `Refund` debit, which takes its transcription back only while one is unspent;
   `GooglePlaySyncWorker` backstops. A Play membership renews by itself, so the website's checkout and cancel refuse it
   (`BILLING_MANAGED_BY_GOOGLE_PLAY`), it gets no expiry email, and `SubscriptionDto` says `billedThrough`/`autoRenews`/
   `paymentIssue`. Every web checkout is a one-off priced from the
@@ -835,8 +837,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   retried). Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
   Nigeria gets naira; the lower-income markets in `PlanEligibility.RegionalCountries` (every African country but
   Nigeria, and IN PK BD LK NP ID PH VN MM KH LA) get the regional dollar set (codes carrying `_regional`: Pro
-  $4.99/$39.99, one song $1.99: no region sells a song for less, so naira's is ₦3,000); everyone else the standard dollar set; an unknown country sees naira and
-  standard dollars, never the regional set. Checkout refuses a plan from another set
+  $4.99/$39.99, one song $1.99: no region sells a song for less, so naira's is ₦3,000); everyone else the standard dollar set; an unknown country sees the standard
+  dollar set only (filled in at the next sign-in or token refresh). Checkout refuses a plan from another set
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99 / $1.99) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
   `public-plans`, which older clients label as Pro; hidden for Pro, refused at checkout with `BILLING_SINGLE_NOT_NEEDED`); the
