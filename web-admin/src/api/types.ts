@@ -1871,6 +1871,13 @@ export interface SupportMessage {
   automatic?: boolean;
 }
 
+/** C# `AdminAttentionDto`: videos waiting to be posted, feedback to answer and mail since the caller last looked. */
+export interface AdminAttention {
+  socialReady: number;
+  feedbackNew: number;
+  mailNew: number;
+}
+
 export interface SupportRow {
   id: string;
   userId: string | null;

@@ -177,6 +177,30 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("admin_phone_keys", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.AdminSeen", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("SeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdminId", "Area")
+                        .IsUnique();
+
+                    b.ToTable("admin_seen", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.AdminTrustedBrowser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2938,6 +2962,15 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.AdminSeen", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("AdminId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

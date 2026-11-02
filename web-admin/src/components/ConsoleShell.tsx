@@ -43,7 +43,7 @@ import type { FormEvent, ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getSupportUnread } from "@/api/endpoints";
+import { getAdminAttention, getSupportUnread, markAdminSeen } from "@/api/endpoints";
 import { ConsoleLock } from "@/components/ConsoleLock";
 import { LiveNotices } from "@/components/LiveNotices";
 import { NotificationBell } from "@/components/NotificationBell";
@@ -168,6 +168,58 @@ function useSupportUnread(): number {
   const unread = useQuery({ queryKey: ["support-unread"], queryFn: ({ signal }) => getSupportUnread(signal) });
   useEffect(() => followLiveFeed(() => void queryClient.invalidateQueries({ queryKey: ["support-unread"] }), "support"), [queryClient]);
   return unread.data ?? 0;
+}
+
+/**
+ * The nav's unread badges: Support's threads, videos ready to post (Social), feedback that wants an answer and mail since
+ * this admin last opened Feedback or Mail. Kept live by the feed (`support`, `inbox`, `attention`) and read again every two
+ * minutes (a TikTok draft reaching TikTok's inbox is not told live). Opening Feedback or Mail clears its badge, and keeps it
+ * clear while the page is open.
+ */
+function useNavBadges(pathname: string): Record<string, number> {
+  const queryClient = useQueryClient();
+  const support = useSupportUnread();
+  const attention = useQuery({
+    queryKey: ["admin-attention"],
+    queryFn: ({ signal }) => getAdminAttention(signal),
+    refetchInterval: 120_000,
+  });
+  useEffect(() => {
+    const refetch = () => void queryClient.invalidateQueries({ queryKey: ["admin-attention"] });
+    const stops = [followLiveFeed(refetch, "attention"), followLiveFeed(refetch, "inbox")];
+    return () => stops.forEach((stop) => stop());
+  }, [queryClient]);
+
+  const area = isActivePath(pathname, "/feedback") ? "feedback" : isActivePath(pathname, "/inbox") ? "mail" : null;
+  const here = area === "feedback" ? attention.data?.feedbackNew ?? 0 : area === "mail" ? attention.data?.mailNew ?? 0 : 0;
+  const waitingHere = here > 0;
+  useEffect(() => {
+    if (!area) return;
+    markAdminSeen(area)
+      .then(() => queryClient.invalidateQueries({ queryKey: ["admin-attention"] }))
+      .catch(() => {
+        // The badge stays until the next look: nothing else depends on it.
+      });
+  }, [area, waitingHere, queryClient]);
+
+  return {
+    "/support": support,
+    "/social": attention.data?.socialReady ?? 0,
+    "/feedback": attention.data?.feedbackNew ?? 0,
+    "/inbox": attention.data?.mailNew ?? 0,
+  };
+}
+
+/** "(3) NoteFusion Admin" in the browser tab while anything is unread, so a tab in the background still catches the eye. */
+function useTabCount(total: number, pathname: string) {
+  useEffect(() => {
+    // After the page sets its own title on navigation.
+    const timer = setTimeout(() => {
+      const base = document.title.replace(/^\(\d+\) /, "");
+      document.title = total > 0 ? `(${total}) ${base}` : base;
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [total, pathname]);
 }
 
 function isActivePath(pathname: string, to: string): boolean {
@@ -308,6 +360,7 @@ function NavItem({
   icon: Icon,
   active,
   badge,
+  unread = 0,
 }: {
   to: string;
   label: string;
@@ -315,6 +368,8 @@ function NavItem({
   active: boolean;
   /** A small blue pill after the label ("New"); hidden when the sidebar is folded to icons. */
   badge?: string;
+  /** Things waiting here: a solid count after the label, and a dot on the icon when the sidebar is folded to icons. */
+  unread?: number;
 }) {
   const { setOpenMobile } = useSidebar();
   return (
@@ -331,16 +386,33 @@ function NavItem({
         )}
       >
         <Link href={to} onClick={() => setOpenMobile(false)} className="flex items-center gap-2.5">
-          <Icon
-            size={16}
-            className={active ? "text-brand" : "text-faint"}
-            aria-hidden="true"
-          />
-          <span>{label}</span>
-          {badge && (
-            <span className="ml-auto rounded-[5px] bg-brand/10 px-1.5 py-px text-[10.5px] font-medium text-brand-deep group-data-[collapsible=icon]:hidden">
-              {badge}
+          <span className="relative flex">
+            <Icon
+              size={16}
+              className={active || unread > 0 ? "text-brand" : "text-faint"}
+              aria-hidden="true"
+            />
+            {unread > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-1 -right-1 hidden size-2 rounded-full bg-brand ring-2 ring-sidebar group-data-[collapsible=icon]:block"
+              />
+            )}
+          </span>
+          <span className={unread > 0 ? "text-foreground" : undefined}>{label}</span>
+          {unread > 0 ? (
+            <span
+              className="ml-auto min-w-5 rounded-full bg-brand px-1.5 py-px text-center text-[10.5px] font-semibold text-white tabular-nums group-data-[collapsible=icon]:hidden"
+              aria-label={`${unread} unread`}
+            >
+              {unread > 99 ? "99+" : unread}
             </span>
+          ) : (
+            badge && (
+              <span className="ml-auto rounded-[5px] bg-brand/10 px-1.5 py-px text-[10.5px] font-medium text-brand-deep group-data-[collapsible=icon]:hidden">
+                {badge}
+              </span>
+            )
           )}
         </Link>
       </SidebarMenuButton>
@@ -350,7 +422,8 @@ function NavItem({
 
 function ConsoleNav() {
   const pathname = usePathname();
-  const supportUnread = useSupportUnread();
+  const badges = useNavBadges(pathname);
+  useTabCount(Object.values(badges).reduce((a, b) => a + b, 0), pathname);
   const [folded, toggle] = useFoldedGroups();
   const { state, isMobile } = useSidebar();
   // Folded to icons there are no group headings to open, so every icon shows.
@@ -367,7 +440,7 @@ function ConsoleNav() {
               label={label}
               icon={icon}
               active={isActivePath(pathname, to)}
-              {...(to === "/support" && supportUnread > 0 ? { badge: String(supportUnread) } : {})}
+              unread={badges[to] ?? 0}
             />
           ))}
         </SidebarMenu>
@@ -376,6 +449,8 @@ function ConsoleNav() {
       {NAV_GROUPS.map((group) => {
         const holdsActive = group.items.some((item) => isActivePath(pathname, item.to));
         const open = iconsOnly || holdsActive || !folded.has(group.key);
+        // A folded group still shows what waits inside it.
+        const waiting = open ? 0 : group.items.reduce((sum, item) => sum + (badges[item.to] ?? 0), 0);
         return (
           <SidebarGroup key={group.key} className="p-0">
             <SidebarGroupLabel asChild className="h-7 px-2.5 text-xs font-medium text-faint">
@@ -386,7 +461,14 @@ function ConsoleNav() {
                 aria-expanded={open}
                 className="w-full justify-between hover:text-foreground disabled:cursor-default disabled:hover:text-faint"
               >
-                {group.label}
+                <span className="flex items-center gap-1.5">
+                  {group.label}
+                  {waiting > 0 && (
+                    <span className="min-w-4 rounded-full bg-brand px-1 text-center text-[10px] font-semibold text-white tabular-nums">
+                      {waiting > 99 ? "99+" : waiting}
+                    </span>
+                  )}
+                </span>
                 {!holdsActive && (
                   <ChevronDown
                     aria-hidden="true"
@@ -404,6 +486,7 @@ function ConsoleNav() {
                     label={item.label}
                     icon={item.icon}
                     active={isActivePath(pathname, item.to)}
+                    unread={badges[item.to] ?? 0}
                     {...(item.badge ? { badge: item.badge } : {})}
                   />
                 ))}

@@ -41,7 +41,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   making several, and transcription floods per account, per phone and in all (`AdminConsoleAlerts__*`, admins/internal left out),
   and new mail (`AdminInboxWatchWorker`, every minute: Resend inbound since the last look, `WatchAdminInboxCommand`, up to 3
   a notification each, more one summary, the live notice `inbox` the Mail page refetches on; the first look after a start only
-  notes the place). Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
+  notes the place), feedback that wants an answer (`AdminAttentionRules.NeedsAnswer`: a message, or a rating of 3 stars or fewer or a
+  transcription called off or close that came with words; up to 3 a notification each) and a video waiting for a person (made Ready
+  on the Social page, or a TikTok draft that reached TikTok's inbox). The nav wears unread badges for them (`GET /api/admin/attention`,
+  `Admin/Attention`; Support's own `…/support/unread` beside): Social counts the videos waiting, Feedback and Mail what came since this
+  admin last opened the page (`AdminSeen` rows, `POST /api/admin/attention/{feedback|mail}/seen` on opening; a first look reaches back
+  7 days; mail counted from the inbox watch's memory, `IAdminInboxNewest`, never a call to Resend), kept live by the feed's
+  `attention`/`inbox`/`support` notices and every 2 min; a folded group shows its total, a folded sidebar a dot on the icon, the tab
+  "(n)". Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
   `lib/consolePush` subscribes afresh on a stale key and re-registers a browser the server dropped
   (`GET /api/admin/push/subscriptions/status`), so "on" is never a guess.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
