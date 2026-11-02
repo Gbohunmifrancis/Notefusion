@@ -16,6 +16,13 @@ export function fileExtension(name: string | null | undefined): string {
   return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
 }
 
+const PAGE_EXTENSIONS: ReadonlySet<string> = new Set(["jpg", "jpeg", "png", "webp", "pdf"]);
+
+/** A photo or PDF of a printed page: staff notation or tonic solfa, which the app asks (`notation` on the submit). */
+export function isPageFile(name: string | null | undefined): boolean {
+  return PAGE_EXTENSIONS.has(fileExtension(name));
+}
+
 /** A score, a MIDI file, or a photo or PDF of printed music: read as written, nothing to isolate. */
 export function isScoreFile(name: string | null | undefined): boolean {
   return SCORE_EXTENSIONS.has(fileExtension(name));

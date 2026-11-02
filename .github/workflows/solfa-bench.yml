@@ -1,0 +1,74 @@
+# How well Claude reads photographed pages of tonic solfa: the accuracy bench of the API's solfa page reader
+# (src/NoteFusion.Application/Transcriptions/SolfaPages). It draws hymn-book pages of the website's published hymn tunes in
+# Curwen's notation, as clean scans and as phone photos, sends each to Claude exactly as the API does, and scores the
+# reading against the tune (server/tests/accuracy/solfa_pages.py). The report is the job's summary and its artifact.
+#
+# Runs by hand, and on a pull request that changes the reader's rules or the bench (12 pages, about $2 on the key).
+#   Secrets:   ANTHROPIC_API_KEY (the key the API and the promo videos use)
+#   Variables: ANTHROPIC_MODEL (default claude-opus-5-5)
+name: Solfa page bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      split:
+        description: "Which tunes: dev (to tune on), test (held out) or all"
+        type: choice
+        options: [dev, test, all]
+        default: dev
+      limit:
+        description: "How many pages (about 20 US cents each)"
+        type: string
+        default: "20"
+  pull_request:
+    paths:
+      - "src/NoteFusion.Application/Transcriptions/SolfaPages/solfa-reader.*"
+      - "server/tests/accuracy/solfa_pages.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solfa-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    # Secrets reach only this repository's own branches.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Read the pages
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          NF_ALLOW_NO_AUTH: "1"
+          SPLIT: ${{ inputs.split || 'dev' }}
+          LIMIT: ${{ inputs.limit || '12' }}
+        run: python -m tests.accuracy.solfa_pages --split "$SPLIT" --limit "$LIMIT" --out solfa-bench.json --save-pages solfa-pages
+
+      - name: Keep the report and the pages
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: solfa-bench
+          path: |
+            server/solfa-bench.json
+            server/solfa-pages
+          if-no-files-found: ignore

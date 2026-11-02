@@ -2418,6 +2418,19 @@
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
   function chosenKind() { var k = stored(KIND_KEY); return KINDS.indexOf(k) >= 0 ? k : null; }
+  // ── Sheet music: is the page staff notation or tonic solfa (kept on this browser) ──
+  var SHEET_NOTATION_KEY = "nf.web.sheetNotation";
+  function sheetNotation() {
+    var el = document.querySelector('input[name="sheet-notation"]:checked');
+    return el ? el.value : "staff";
+  }
+  (function () {
+    var saved = stored(SHEET_NOTATION_KEY), el = saved && document.querySelector('input[name="sheet-notation"][value="' + saved + '"]');
+    if (el) el.checked = true;
+    document.querySelectorAll('input[name="sheet-notation"]').forEach(function (r) {
+      r.addEventListener("change", function () { if (r.checked) { store(SHEET_NOTATION_KEY, r.value); track("Sheet notation " + r.value); } });
+    });
+  })();
   function checkedKind() { var el = document.querySelector('input[name="upload-kind"]:checked'); return el ? el.value : "song"; }
   function selectKind(kind) { var el = document.querySelector('input[name="upload-kind"][value="' + kind + '"]'); if (el) el.checked = true; renderKindOptions(); }
   /**
@@ -2566,6 +2579,8 @@
     // The sheet in the keys pressed on a transposed keyboard: always sent for chords, otherwise only when set.
     if (!sheet && (kind === "chords" || kbTranspose() !== 0)) form.append("keyboardTranspose", String(kbTranspose()));
     if (meter) form.append("timeSignature", meter);
+    // A page of tonic solfa is read by the server's solfa reader; staff notation by the worker's own.
+    if (sheet && sheetNotation() === "solfa") form.append("notation", "solfa");
     // The browser renders its own playback from the notes: the server's piano WAV (about
     // 10 MB and nine seconds of synthesis for a three-minute song) is not wanted here.
     form.append("audioPreview", "false");

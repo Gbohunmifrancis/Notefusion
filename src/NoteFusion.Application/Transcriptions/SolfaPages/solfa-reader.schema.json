@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "notation": { "type": "string", "enum": ["solfa", "staff", "none"] },
+    "title": { "type": "string" },
+    "doh": { "type": "string" },
+    "beatsPerBar": { "type": "integer" },
+    "pickupBeats": { "type": "number" },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "syllable": {
+            "type": "string",
+            "enum": ["d", "de", "ra", "r", "re", "ma", "m", "f", "fe", "sa", "s", "se", "la", "l", "le", "ta", "t", "rest"]
+          },
+          "octave": { "type": "integer" },
+          "beats": { "type": "number" }
+        },
+        "required": ["syllable", "octave", "beats"],
+        "additionalProperties": false
+      }
+    },
+    "words": { "type": "string" },
+    "unclear": { "type": "string" }
+  },
+  "required": ["notation", "title", "doh", "beatsPerBar", "pickupBeats", "notes", "words", "unclear"],
+  "additionalProperties": false
+}

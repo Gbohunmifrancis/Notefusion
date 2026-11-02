@@ -70,6 +70,16 @@ public sealed record TranscribeOptions
     /// </summary>
     public bool NoVoiceAsChords { get; init; }
 
+    /// <summary>
+    /// A score file only: the score was read off a page (a photo of tonic solfa, read by Claude), so the worker treats it
+    /// as a page it read itself: the sheet asks for a check and is offered its hymnbook version, with
+    /// <see cref="PageWords"/> naming which hymn sung to the tune it is.
+    /// </summary>
+    public bool FromPage { get; init; }
+
+    /// <summary>The words printed on the page (its title and first verse), with <see cref="FromPage"/>.</summary>
+    public string? PageWords { get; init; }
+
     /// <summary>The furthest a keyboard's transpose setting goes either way, in semitones.</summary>
     public const int MaxKeyboardTranspose = 11;
 

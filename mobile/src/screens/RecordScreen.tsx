@@ -41,7 +41,7 @@ import { useIosAnnouncement } from "../lib/announce";
 import { useSubscription } from "../lib/subscription";
 import { importKind, importKindAnswered, loadImportKind, setImportKind } from "../lib/importKind";
 import { setLeaveGuard } from "../lib/leaveGuard";
-import { audioRefused, canImport, isScoreFile } from "../lib/importFile";
+import { audioRefused, canImport, isPageFile, isScoreFile } from "../lib/importFile";
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
@@ -887,6 +887,21 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     });
   }
 
+  /** Is the page staff notation or tonic solfa? Null when the sheet is put away. */
+  function askPageNotation(): Promise<"staff" | "solfa" | null> {
+    return new Promise((resolve) => {
+      showDialog({
+        title: "What is the page written in?",
+        message: "We read the tune off the page and write it in both solfa and staff notation.",
+        choices: [
+          { label: "Staff notation", icon: "music", onPress: () => resolve("staff") },
+          { label: "Tonic solfa", icon: "doh", onPress: () => resolve("solfa") },
+        ],
+        actions: [{ label: "Cancel", style: "cancel", onPress: () => resolve(null) }],
+      });
+    });
+  }
+
   async function pickAudioFile() {
     setPermError(null);
     setPermSettings(false);
@@ -950,12 +965,22 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // a scatter of wrong notes. Scores and MIDI files have nothing to isolate.
       // Chords mode reads the instruments themselves, so nothing is isolated there either.
       const isScore = isScoreFile(asset.name);
+      // A page is staff notation (the worker reads it) or tonic solfa (the server reads it with Claude): asked.
+      const notation = isPageFile(asset.name) ? await askPageNotation() : "staff";
+      if (notation === null) return;
       const separate = isScore || mode === "chords" ? false : await askIfSong(true, false);
       if (separate === null) return;
       const send = async (isolate: boolean) => {
         setPhase("uploading");
         const keyOpt = selectedKey === "Auto" ? undefined : selectedKey;
-        const opts = { mode, key: keyOpt, separate: isolate, keyboardTranspose: kbTranspose || undefined, timeSignature: meter ?? undefined };
+        const opts = {
+          mode,
+          key: keyOpt,
+          separate: isolate,
+          keyboardTranspose: kbTranspose || undefined,
+          timeSignature: meter ?? undefined,
+          notation: notation === "solfa" ? ("solfa" as const) : undefined,
+        };
         void logAnalyticsEvent("beats_in_a_bar", { meter: meterEventValue(meter), source: "file" });
         const jobId = await submitOrQueue(asset.uri, asset.name || "imported-audio.m4a", opts);
         // Only once the job is really queued — a quota refusal has no completion

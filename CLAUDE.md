@@ -217,6 +217,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (32 before the enlarged look and the title), none misnamed; two read no notes at all. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
   `check-ec2.yml`) reads a known engraved page, `app/data/sheet_check/amazing-grace.png`, the way a job does and fails
   unless its key, meter and 90% of the hymn's notes (`amazing-grace.json`, repeats joined) come back.
+  A page of tonic solfa is read by the API instead (homr reads staff only): the Sheet music tab's "Tonic solfa" (web
+  `sheet-notation`, kept as `nf.web.sheetNotation`; phone Import asks of a photo or PDF, `lib/importFile` `isPageFile`) sends
+  `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has Claude read it
+  (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/ClaudeSolfaPageReader`, a photo upright and at most
+  2000 px, a PDF as it is; rules `solfa-reader.md`, answer `solfa-reader.schema.json`, effort medium): Curwen's `|` `:` `.` `,`
+  `-`, the doh, the tune (the top line of parts), title, first verse and anything unclear. `SolfaScore.Write` places each
+  syllable on the doh and writes an ABC score (every note its own accidental, a pickup as a rest before it), sent to the
+  worker's score path with the doh as the key and `from_page`/`page_words`, so the job is checked (`READ_CONFIDENCE`) and
+  offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before; refusals
+  `TRANS_NOT_SOLFA`, `TRANS_SOLFA_NO_DOH`, `TRANS_SOLFA_TOO_FEW`, `AI_OFF`. Bench: `python -m tests.accuracy.solfa_pages`
+  (the published tunes drawn as Curwen pages, scans and phone photos, sent as the API sends them, scored on doh, bar,
+  pickup, title, syllables with and without octave marks, lengths; `--dry` draws only), run by `solfa-bench.yml` (by hand,
+  and on a PR changing the reader's rules; `ANTHROPIC_API_KEY`).
   `app/pipeline/harmony.py` writes SATB under the tune (Viterbi chord choice, then Viterbi over each
   note's voicings so the inner parts move as lines — steps, light passing notes off the beat, no parallels —
   homorhythmic parts; bench against CCEH's own harmonisations: `python -m tests.accuracy.harmony_bench`,

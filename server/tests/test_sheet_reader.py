@@ -267,3 +267,64 @@ def test_a_photographed_hymn_page_is_offered_its_hymnbook_version(tmp_path, monk
     assert (offer["slug"], offer["kind"], offer["key"]) == ("amazing-grace", "score", "G major")
     # The hymnbook's notes: its held notes whole, as the page printed them.
     assert len(offer["notes"]) == len(hymn)
+
+
+def _abc(midis):
+    """A plain ABC tune, a quarter note each, every note with its own accidental (as the API writes a solfa page)."""
+    names = ["=C", "^C", "=D", "^D", "=E", "=F", "^F", "=G", "^G", "=A", "^A", "=B"]
+
+    def note(m):
+        name, octave = names[m % 12], m // 12 - 1
+        return name[0] + (name[1].lower() + "'" * (octave - 5) if octave >= 5 else name[1] + "," * (4 - octave))
+
+    return "X:1\nT:Amazing Grace\nM:3/4\nL:1/4\nK:C\nz2 " + " ".join(note(m) for m in midis) + " |]\n"
+
+
+def _run_score(client, abc, **form):
+    import io
+    import time
+
+    r = client.post("/v1/transcribe/score", files={"score": ("page.abc", io.BytesIO(abc.encode()), "text/plain")}, data=form)
+    assert r.status_code == 202, r.text
+    job_id = r.json()["jobId"]
+    for _ in range(100):
+        job = client.get(f"/v1/jobs/{job_id}").json()
+        if job["status"] in ("done", "failed"):
+            return job
+        time.sleep(0.1)
+    return job
+
+
+def test_a_score_read_off_a_page_of_solfa_is_checked_and_offered_as_a_page_is():
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.pipeline import sheet_check
+
+    hymn = json.loads(sheet_check.PAGE.with_suffix(".json").read_text(encoding="utf-8"))["pitchMidi"]
+    with TestClient(app) as client:
+        page = _run_score(client, _abc(hymn), key="G", from_page="true", page_words="Amazing Grace\nAmazing grace how sweet the sound")
+        plain = _run_score(client, _abc(hymn), key="G")
+    assert page["status"] == "done", page
+    assert 0.5 <= page["result"]["overallConfidence"] < 0.75   # read off a page: the clients ask for a check
+    assert page["result"]["hymnMatch"]["slug"] == "amazing-grace"
+    assert page["result"]["key"] == "G major"
+    # A score file sent as itself is exact and offered nothing, as before.
+    assert plain["result"]["overallConfidence"] == 1.0
+    assert not plain["result"].get("hymnMatch")
+
+
+def test_a_page_s_words_are_bounded():
+    import io
+
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import PAGE_WORDS_MAX
+    from app.main import app
+
+    with TestClient(app) as client:
+        r = client.post("/v1/transcribe/score", files={"score": ("page.abc", io.BytesIO(b"X:1\nK:C\nC D E F|]\n"), "text/plain")},
+                        data={"from_page": "true", "page_words": "x" * (PAGE_WORDS_MAX + 1)})
+    assert r.status_code == 422

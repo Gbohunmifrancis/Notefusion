@@ -17,6 +17,8 @@
     <EmbeddedResource Include="Social\Drafting\social-writer.md" LogicalName="NoteFusion.SocialWriter.md" />
     <EmbeddedResource Include="Support\support-writer.md" LogicalName="NoteFusion.SupportWriter.md" />
     <EmbeddedResource Include="Practice\Coach\coach-writer.md" LogicalName="NoteFusion.CoachWriter.md" />
+    <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.md" LogicalName="NoteFusion.SolfaReader.md" />
+    <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.schema.json" LogicalName="NoteFusion.SolfaReader.schema.json" />
     <EmbeddedResource Include="..\..\docs\marketing\brand-brief.md" LogicalName="NoteFusion.BrandBrief.md" Link="Social\Drafting\brand-brief.md" />
     <EmbeddedResource Include="Auth\Services\disposable_email_domains.txt"
                       LogicalName="NoteFusion.Application.Auth.Services.disposable_email_domains.txt" />

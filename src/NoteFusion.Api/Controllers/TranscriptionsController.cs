@@ -63,6 +63,12 @@ public sealed class SubmitTranscriptionRequest
     /// are music caught with no idea what it is (see <see cref="TranscribeOptions.NoVoiceAsChords"/>).
     /// </summary>
     public bool NoVoiceAsChords { get; init; }
+
+    /// <summary>
+    /// "solfa" for a photo or PDF of a page of tonic solfa (the Sheet music tab's choice): its tune is read by Claude. Anything
+    /// else (or nothing) reads a page as staff notation, as before.
+    /// </summary>
+    public string? Notation { get; init; }
 }
 
 /// <summary>JSON body for transcribing a song behind a streaming link.</summary>
@@ -126,7 +132,8 @@ public sealed class TranscriptionsController : ApiControllerBase
 
         await using var stream = request.Audio.OpenReadStream();
         var command = new SubmitTranscriptionCommand(stream, request.Audio.FileName, request.Mode, request.Key, request.Tempo, request.TimeSignature, request.Separate, request.AudioPreview, request.KeyboardTranspose, request.Audio.ContentType, request.Audio.Length, idempotencyKey,
-            NoVoiceAsChords: request.NoVoiceAsChords);
+            NoVoiceAsChords: request.NoVoiceAsChords,
+            SolfaPage: string.Equals(request.Notation, "solfa", StringComparison.OrdinalIgnoreCase));
         var result = await _sender.Send(command, ct);
 
         if (result.IsFailure)

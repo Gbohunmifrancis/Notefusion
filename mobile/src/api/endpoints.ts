@@ -274,6 +274,11 @@ export interface SubmitOptions {
    * anywhere, whose takes are music caught over another app. Mirrors `SubmitTranscriptionRequest.NoVoiceAsChords`.
    */
   noVoiceAsChords?: boolean;
+  /**
+   * A photo or PDF of a page of tonic solfa: the server reads its tune (with Claude). Unset reads a page as staff
+   * notation. Mirrors `SubmitTranscriptionRequest.Notation`.
+   */
+  notation?: "solfa";
 }
 
 /** A recording or score on the phone as a multipart part: React Native's FormData takes a {uri,name,type} descriptor. */
@@ -323,6 +328,7 @@ export const transcriptionsApi = {
     if (opts.separate) form.append("separate", "true");
     if (opts.keyboardTranspose) form.append("keyboardTranspose", String(opts.keyboardTranspose));
     if (opts.noVoiceAsChords && opts.mode === "melody") form.append("noVoiceAsChords", "true");
+    if (opts.notation === "solfa") form.append("notation", "solfa");
     // The app plays results with its own sampled piano, so the worker's rendered preview is never used.
     form.append("audioPreview", "false");
 

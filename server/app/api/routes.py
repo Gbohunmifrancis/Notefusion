@@ -739,6 +739,10 @@ async def get_job(request: Request, job_id: str) -> JobResponse:
 ACCEPTED_SCORE_SUFFIXES = {".musicxml", ".xml", ".mxl", ".mid", ".midi", ".abc", ".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 
 
+#: The most of a page's printed words a score read off a page may carry (its title and first verse).
+PAGE_WORDS_MAX = 4000
+
+
 @router.post("/transcribe/score", status_code=status.HTTP_202_ACCEPTED,
              response_model=SubmitResponse)
 async def submit_score_transcription(
@@ -749,11 +753,16 @@ async def submit_score_transcription(
     time_signature: str | None = Form(None),
     callback_url: str | None = Form(None),
     priority: str = Form("normal"),
+    from_page: bool = Form(False),
+    page_words: str | None = Form(None),
 ) -> SubmitResponse:
     # Checked before the upload is written, so a bad value cannot leave a temp file behind.
     priority = _priority(priority)
     if tempo is not None and not (20 <= tempo <= 400):
         raise HTTPException(422, "tempo must be between 20 and 400 BPM.")
+    # A score the API read off a page (a photo of tonic solfa): its printed words name which hymn it is.
+    if page_words is not None and len(page_words) > PAGE_WORDS_MAX:
+        raise HTTPException(422, f"page_words is longer than {PAGE_WORDS_MAX} characters.")
 
     if time_signature is not None:
         time_signature = time_signature.strip()
@@ -801,7 +810,8 @@ async def submit_score_transcription(
         job_id = queue.submit_score(tmp_path, key=key, tempo=tempo,
                                     time_signature=time_signature,
                                     correlation_id=_correlation_id(request),
-                                    callback_url=callback_url, priority=priority)
+                                    callback_url=callback_url, priority=priority,
+                                    from_page=from_page, page_words=page_words or "")
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
