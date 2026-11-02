@@ -56,6 +56,12 @@ public class UserFeedback : BaseEntity
     /// <summary>"web" or "app".</summary>
     public string Client { get; private set; } = "app";
 
+    /// <summary>
+    /// Where it was sent from, as the console shows it: "Android app", "iOS app" or "Web · Chrome on Android" (read off the
+    /// request's User-Agent, never kept itself). Null on rows from before it was recorded.
+    /// </summary>
+    public string? Platform { get; private set; }
+
     /// <summary>The app's version, when the app sent it.</summary>
     public string? AppVersion { get; private set; }
 
@@ -108,6 +114,13 @@ public class UserFeedback : BaseEntity
             Screen = Clip(screen, ShortMaxLength),
             CreatedAtUtc = utcNow
         };
+
+    /// <summary>Records where it was sent from (<see cref="Platform"/>).</summary>
+    public UserFeedback From(string? platform)
+    {
+        Platform = Clip(platform, ShortMaxLength);
+        return this;
+    }
 
     private static string OneOf(string? value, string[] allowed)
     {

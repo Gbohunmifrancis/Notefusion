@@ -1,12 +1,12 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Star } from "lucide-react";
+import { Globe, Smartphone, Star } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { getFeedbackList, getFeedbackSummary } from "@/api/endpoints";
-import type { CategoryCount, FeedbackKind, FeedbackRow } from "@/api/types";
+import type { CategoryCount, FeedbackRow, FeedbackSummary } from "@/api/types";
 import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
 import { OutreachCard } from "@/components/OutreachCard";
@@ -132,26 +132,100 @@ function What({ row }: { row: FeedbackRow }) {
   }
 }
 
-type Filter = "all" | FeedbackKind;
-const FILTERS = [
-  { value: "all", label: "Everything" },
-  { value: "feedback", label: "Feedback" },
-  { value: "rating", label: "Ratings" },
-  { value: "transcription", label: "Transcriptions" },
-  { value: "heard_about", label: "Heard about us" },
-] as const satisfies readonly { value: Filter; label: string }[];
+/**
+ * One tab per kind of answer, never mixed: what someone wrote to us, how a transcription came out, the app's rating,
+ * and where they heard about us are different questions with different readers.
+ */
+type Tab = "feedback" | "transcription" | "rating" | "heard_about";
+type Client = "all" | "app" | "web";
+const CLIENTS = [
+  { value: "all", label: "Everywhere" },
+  { value: "app", label: "Phone app" },
+  { value: "web", label: "Web" },
+] as const satisfies readonly { value: Client; label: string }[];
 
-/** What users told us: ratings from the app, verdicts on single transcriptions, where they heard about us, and feedback messages. */
+const TABS: { value: Tab; label: string; count: (s: FeedbackSummary) => number; title: string; empty: string }[] = [
+  { value: "feedback", label: "Messages", count: (s) => s.feedbackMessages, title: "What people wrote to us", empty: "No messages yet" },
+  { value: "transcription", label: "Transcriptions", count: (s) => s.transcriptionVerdicts ?? 0, title: "How their transcriptions came out", empty: "No verdicts yet" },
+  { value: "rating", label: "App ratings", count: (s) => s.ratings, title: "The ratings they gave the app", empty: "No ratings yet" },
+  { value: "heard_about", label: "Heard about us", count: (s) => s.heardAboutAnswers, title: "Where each person heard about us", empty: "No answers yet" },
+];
+
+/** Where it was sent from, plainly: the phone app or the web, and which. */
+function Platform({ row }: { row: FeedbackRow }) {
+  const web = row.client === "web";
+  const Icon = web ? Globe : Smartphone;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-foreground">
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <span>
+        {row.platform ?? (web ? "Web" : "Phone app")}
+        {!web && row.appVersion && <span className="text-muted-foreground"> {row.appVersion}</span>}
+      </span>
+    </span>
+  );
+}
+
+function Summary({ tab, s }: { tab: Tab; s: FeedbackSummary }) {
+  switch (tab) {
+    case "feedback":
+      return <Bars title="Messages by topic" rows={s.feedbackByCategory} labels={CATEGORIES} total={s.feedbackMessages} />;
+    case "transcription":
+      return (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Bars
+            title="How transcriptions came out"
+            rows={s.transcriptionDistribution ?? []}
+            total={s.transcriptionVerdicts ?? 0}
+            labels={{ "spot on": "Spot on", close: "Close", off: "Off" }}
+          />
+          <Bars
+            title="What was off"
+            rows={s.transcriptionIssues ?? []}
+            labels={ISSUES}
+            total={(s.transcriptionIssues ?? []).reduce((n, r) => n + r.count, 0)}
+          />
+        </div>
+      );
+    case "rating":
+      return (
+        <Card title="App rating" hint={`${s.ratings} ratings · ${s.dismissals} chose "Not now"`}>
+          <div className="flex items-baseline gap-2">
+            <span className="text-4xl font-bold tabular-nums text-foreground">{s.averageRating?.toFixed(1) ?? "—"}</span>
+            <span className="text-sm text-muted-foreground">out of 5</span>
+          </div>
+          {s.averageRating != null && <Stars value={Math.round(s.averageRating)} />}
+          <ul className="mt-4 max-w-md space-y-1.5">
+            {s.ratingDistribution.map((r) => (
+              <li key={r.label} className="grid grid-cols-[2rem_1fr_2rem] items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-0.5 text-muted-foreground">{r.label}<Star size={14} aria-hidden="true" className="text-faint" /><span className="sr-only"> stars</span></span>
+                <span className="h-2 rounded-full bg-muted">
+                  <span className="block h-2 rounded-full bg-amber-400" style={{ width: `${(r.count / Math.max(1, s.ratings)) * 100}%` }} />
+                </span>
+                <span className="text-right tabular-nums text-foreground">{r.count}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      );
+    case "heard_about":
+      return <Bars title="Where they heard about us" rows={s.heardAbout} labels={SOURCES} total={s.heardAboutAnswers} />;
+  }
+}
+
+/** What users told us, one kind at a time: each answer with the person who gave it and the app or browser it came from. */
 export function FeedbackView() {
-  const [filter, setFilter] = useState<Filter>("all");
+  const [tab, setTab] = useState<Tab>("feedback");
+  const [client, setClient] = useState<Client>("all");
   const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [filter]);
+  useEffect(() => setPage(1), [tab, client]);
   const offset = getReportingOffset();
+  const current = TABS.find((t) => t.value === tab)!;
 
   const summary = useQuery({ queryKey: ["feedback-summary"], queryFn: ({ signal }) => getFeedbackSummary(signal) });
   const list = useQuery({
-    queryKey: ["feedback-list", page, filter],
-    queryFn: ({ signal }) => getFeedbackList(page, 25, filter === "all" ? undefined : filter, undefined, signal),
+    queryKey: ["feedback-list", page, tab, client],
+    queryFn: ({ signal }) => getFeedbackList(page, 25, tab, undefined, signal, client === "all" ? undefined : client),
     placeholderData: keepPreviousData,
   });
   useClampPage(page, list.data?.totalPages, setPage);
@@ -160,70 +234,58 @@ export function FeedbackView() {
     <div className="animate-fade-in space-y-5">
       <PageHeader title="Feedback" breadcrumb={["Dashboard", "Feedback"]} />
 
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What to show">
+        {TABS.map((t) => {
+          const n = summary.data ? t.count(summary.data) : null;
+          const on = t.value === tab;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setTab(t.value)}
+              className={`inline-flex min-h-9 items-center gap-2 rounded-[8px] border px-3 text-[13px] font-medium transition-colors ${
+                on ? "border-brand bg-brand/10 text-brand-deep" : "border-border bg-background text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.label}
+              {n != null && <span className="tabular-nums text-[12px] opacity-80">{n}</span>}
+            </button>
+          );
+        })}
+      </div>
+
       <StateView state={summary} loadingLabel="Loading feedback summary">
-        {(s) => (
-          <div className="grid gap-5 lg:grid-cols-3">
-            <Card title="App rating" hint={`${s.ratings} ratings · ${s.dismissals} chose "Not now"`}>
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold tabular-nums text-foreground">{s.averageRating?.toFixed(1) ?? "—"}</span>
-                <span className="text-sm text-muted-foreground">out of 5</span>
-              </div>
-              {s.averageRating != null && <Stars value={Math.round(s.averageRating)} />}
-              <ul className="mt-4 space-y-1.5">
-                {s.ratingDistribution.map((r) => (
-                  <li key={r.label} className="grid grid-cols-[2rem_1fr_2rem] items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-0.5 text-muted-foreground">{r.label}<Star size={14} aria-hidden="true" className="text-faint" /><span className="sr-only"> stars</span></span>
-                    <span className="h-2 rounded-full bg-muted">
-                      <span
-                        className="block h-2 rounded-full bg-amber-400"
-                        style={{ width: `${(r.count / Math.max(1, s.ratings)) * 100}%` }}
-                      />
-                    </span>
-                    <span className="text-right tabular-nums text-foreground">{r.count}</span>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-            <Bars title="Where they heard about us" rows={s.heardAbout} labels={SOURCES} total={s.heardAboutAnswers} />
-            <Bars title="Feedback by topic" rows={s.feedbackByCategory} labels={CATEGORIES} total={s.feedbackMessages} />
-            <Bars
-              title="How transcriptions came out"
-              rows={s.transcriptionDistribution ?? []}
-              total={s.transcriptionVerdicts ?? 0}
-              labels={{ "spot on": "Spot on", close: "Close", off: "Off" }}
-            />
-            <Bars
-              title="What was off"
-              rows={s.transcriptionIssues ?? []}
-              labels={ISSUES}
-              total={(s.transcriptionIssues ?? []).reduce((n, r) => n + r.count, 0)}
-            />
-          </div>
-        )}
+        {(s) => <Summary tab={tab} s={s} />}
       </StateView>
 
       <Card
-        title="Everything users told us"
+        title={current.title}
         hint="Newest first"
-        action={<Segmented label="Show" options={FILTERS} value={filter} onChange={setFilter} />}
+        action={<Segmented label="Sent from" options={CLIENTS} value={client} onChange={setClient} />}
         bleed
       >
-        <StateView state={list} isEmpty={(d) => d.items.length === 0} emptyMessage="Nothing here yet" loadingLabel="Loading feedback">
+        <StateView state={list} isEmpty={(d) => d.items.length === 0} emptyMessage={current.empty} loadingLabel="Loading feedback">
           {(d) => (
             <div className="border-t border-border">
+              <div className="hidden grid-cols-[14rem_11rem_1fr] gap-4 px-5 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:grid">
+                <span>Who</span>
+                <span>Sent from</span>
+                <span>What they said</span>
+              </div>
               <ul className="divide-y divide-border">
                 {d.items.map((row) => (
-                  <li key={row.id} className="grid gap-2 px-5 py-3 sm:grid-cols-[12rem_1fr]">
-                    <div className="text-xs">
-                      <Link href={`/users/${row.userId}`} className="font-semibold text-foreground hover:text-brand">
+                  <li key={row.id} className="grid gap-2 px-5 py-3 sm:grid-cols-[14rem_11rem_1fr] sm:gap-4">
+                    <div className="min-w-0 text-xs">
+                      <Link href={`/users/${row.userId}`} className="block truncate font-semibold text-foreground hover:text-brand">
                         {row.userName || row.userEmail}
                       </Link>
+                      {row.userName && row.userEmail && <div className="truncate text-muted-foreground">{row.userEmail}</div>}
                       <div className="text-muted-foreground">{formatInstantDateTime(row.createdAtUtc, offset)}</div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {row.client === "web" ? "Web" : "Mobile app"}
-                        {row.appVersion && ` ${row.appVersion}`}
-                        {row.screen && ` · ${row.screen}`}
-                      </div>
+                    </div>
+                    <div className="space-y-0.5">
+                      <Platform row={row} />
+                      {row.screen && <div className="text-[11px] text-muted-foreground">On {row.screen}</div>}
                     </div>
                     <What row={row} />
                   </li>

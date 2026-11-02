@@ -9,4 +9,10 @@ namespace NoteFusion.Application.Common.Interfaces;
 public interface IClientApp
 {
     string? Current { get; }
+
+    /// <summary>
+    /// Where the request came from, as a person reads it: "Android app", "iOS app", or "Web · Chrome on Android" (the
+    /// browser and system families only, <see cref="Web.UserAgentFamily"/>); null with no request. Kept on feedback rows.
+    /// </summary>
+    string? Platform => null;
 }

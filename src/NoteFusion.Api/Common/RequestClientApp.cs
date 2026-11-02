@@ -23,4 +23,21 @@ public sealed class RequestClientApp : IClientApp
             return agent.StartsWith("Mozilla/", StringComparison.Ordinal) ? "web" : "app";
         }
     }
+
+    public string? Platform => Label(_http.HttpContext?.Request.Headers.UserAgent.ToString());
+
+    /// <summary>
+    /// The app's own HTTP stack names no browser: CFNetwork (and Darwin) is the iPhone app, anything else not a browser
+    /// the Android app (okhttp). A browser is its browser and system families.
+    /// </summary>
+    public static string? Label(string? userAgent)
+    {
+        if (string.IsNullOrWhiteSpace(userAgent))
+            return null;
+        if (!userAgent.StartsWith("Mozilla/", StringComparison.Ordinal))
+            return userAgent.Contains("CFNetwork", StringComparison.Ordinal) || userAgent.Contains("Darwin", StringComparison.Ordinal)
+                ? "iOS app" : "Android app";
+        var agent = Application.Web.UserAgentFamily.Read(userAgent);
+        return agent.IsBot ? "Web" : $"Web · {agent.Browser} on {agent.Os}";
+    }
 }
