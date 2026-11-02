@@ -652,7 +652,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `alongMoments` for play-along's end), `assets/moments.js` plays every moment, one at a time, never with reduced motion
   (the 3D ones only with WebGL2). The phone plays the same six over the air: `lib/practiceMoments` and `lib/momentArt` mirror
   the two web files (same tests), drawn through `lib/svgCanvas` (canvas calls recorded as react-native-svg, ~30 fps) by
-  `components/practice/Moments` once the marks land; its level-up and badge stay the 3D stills until a store build. Doh beyond Practice (mobile `components/doh`) is
+  `components/practice/Moments` once the marks land; its level-up and badge stay the 3D stills until a store build.
+  Playful's buddy is alive (a character studio's motion craft on his own look: squash and stretch about his feet,
+  anticipation, overshoot, a pose changed inside a squash, blinks on his own clock, effects in his colours): pure
+  `assets/doh-moves.js` ↔ mobile `lib/dohMoves.ts` (same tests) hold the moves (idle, appear, hello, think with a thought
+  bubble, celebrate with confetti, oops, sleep with Zzz, point, love with floating hearts, sing with notes, a poke laid over
+  any) and the buddy's mood as a move (`moveForMood`; the views add "thinking" while a take is marked, three stars a
+  celebration, one star a nudge); web `assets/doh-live.js` (one kept across renders) and phone `components/practice/LiveDoh`
+  play them on `doh-<pose>` and its blink twin (new poses think, point, love; pieces `fx-bubble|heart|z|note`). A tap squishes
+  him and he sings his doh on the piano with sounds on; three quick taps, d m s d'; on the web he leans toward a pointer near
+  him. Frames only while on screen and something happens (idle stops 30 s after the last move or tap); Reduce Motion: pose
+  changes only. Doh beyond Practice (mobile `components/doh`) is
   only: one Home card (`lib/dohSuggestion`; a sheet saved in the last 24 h → Practise this tune, i.e. Learn my part, else Rehearse;
   after 18:00 a 2+-day streak no freeze covers, today unsung → today's drill; the account's first week (`/api/me` `createdAt`) while it can
   transcribe → hello; never two, a card's key on Home one day only, × hides it for good; Settings' "Doh's suggestions", per device, turns

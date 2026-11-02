@@ -714,15 +714,83 @@
   }
 
   /** Playful's practice buddy: Doh the doh bird, in the mood of the moment, and a speech bubble. */
-  /** Doh in the corner of Playful's drill card, his mood the take's; what he says is read out, not printed. */
+  /**
+   * Doh in the corner of Playful's drill card, his mood the take's; what he says is read out, not printed. Alive where
+   * the browser has it (assets/doh-live.js on doh-moves.js): one Doh kept across renders, so a move is never cut off by
+   * a redraw, moving to the moment (singing along, thinking while a take is marked, celebrating three stars) and
+   * answering a tap; else his still picture.
+   */
   function buddy(p, T) {
     var allowance = (s.progress && s.progress.drills) || (s.drill && s.drill.allowance);
     var scene = { picking: showPicker(), recording: s.phase !== "idle", grade: s.grade, hasDrill: !!s.drill, drillsLeft: allowance ? PP().drillsLeft(allowance) : null };
     var mood = T.mascotMood(p, scene), line = T.mascotLine(mood, p, scene), box = el("div", "pv-drill-doh");
-    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Doh, your practice buddy, says: " + line);
     box.title = line;
+    if (window.NfDohLive && window.NfDohMoves) {
+      var key = seasonName() || "";
+      if (!live || live.key !== key) {
+        if (live) live.doh.destroy();
+        live = { key: key, doh: window.NfDohLive.make({ size: 92, art: artUrl, costume: liveCostume, sing: dohSing }) };
+      }
+      live.doh.mood(liveMood(mood, T), line);
+      box.appendChild(live.doh.el);
+      return box;
+    }
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", "Doh, your practice buddy, says: " + line);
     box.appendChild(dohArt(T.mascotArt(mood), 92));
     return box;
+  }
+
+  // ── Doh, alive: one buddy kept across renders ───────────────────────────
+  var live = null, liveAudio = null;
+  function artUrl(name) { return ART_DIR + name + ".svg" + ART_V; }
+  /**
+   * His move for the moment: thinking while a take is marked, and for a take just marked with nothing bigger to say
+   * (his mood still the day's wave), three stars a celebration and one star a nudge to listen again.
+   */
+  function liveMood(mood, T) {
+    if (s.phase === "grading") return "thinking";
+    if (s.grade && s.phase === "idle" && mood === "wave") {
+      var stars = T.starsFor(s.grade.score);
+      if (stars === 3) return "cheer";
+      if (stars === 1) return "encourage";
+    }
+    return mood;
+  }
+  /** The season's costume on him (the cap, the witch hat), following his pose; null when no season is on. */
+  function liveCostume() {
+    var S = window.NfSeason, season = seasonName();
+    if (!season || !S || !S.costumeOf) return null;
+    var costume = S.costumeOf(season), NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg"), g = document.createElementNS(NS, "g"), img = document.createElementNS(NS, "image");
+    svg.setAttribute("viewBox", "0 0 200 200"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "pv-cap");
+    img.setAttribute("href", S.COSTUME_ART[costume]);
+    img.setAttribute("x", "-100"); img.setAttribute("y", "-125"); img.setAttribute("width", "200"); img.setAttribute("height", "150");
+    g.appendChild(img); svg.appendChild(g);
+    return { el: svg, pose: function (name) { g.setAttribute("transform", S.costumeOnDoh(costume, name)); } };
+  }
+  function soundsOn() { try { return localStorage.getItem("nf.web.sounds") !== "off"; } catch (e) { return true; } }
+  /** His doh: the drill's own (its first d, brought near C5), else C5. */
+  function dohMidi() {
+    var notes = (s.drill && s.drill.notes) || [];
+    for (var i = 0; i < notes.length; i++) {
+      var m = notes[i].pitchMidi;
+      if (notes[i].solfa === "d" && m) { while (m < 67) m += 12; while (m > 78) m -= 12; return m; }
+    }
+    return 72;
+  }
+  /** Doh sings (a tap's "doh", three taps' d m s d'): a quarter-second a note on the rehearsal piano, with sounds on. */
+  function dohSing(semitones) {
+    if (!soundsOn() || !ctx || !ctx.choir) return;
+    var C = ctx.choir;
+    try {
+      liveAudio = liveAudio || new (window.AudioContext || window.webkitAudioContext)();
+      if (liveAudio.state === "suspended") liveAudio.resume();
+    } catch (e) { return; }
+    var doh = dohMidi();
+    C.loadPiano(liveAudio).then(function () {
+      var out = C.createPianoOutput(liveAudio), t0 = liveAudio.currentTime + 0.03;
+      semitones.forEach(function (st, i) { C.pianoNote(liveAudio, out, doh + st, 0.32, t0 + i * 0.25, 0.7); });
+    }, function () { /* no piano: he sings without a sound */ });
   }
 
   function statsCards(p, P) {
@@ -1366,6 +1434,7 @@
   function reset() {
     s.gen++;
     leave();
+    if (live) { live.doh.destroy(); live = null; }
     if (window.NfPracticeModeView) window.NfPracticeModeView.reset();
     if (window.NfPracticeCarols) window.NfPracticeCarols.reset();
     if (window.NfPracticeGameView) window.NfPracticeGameView.reset();

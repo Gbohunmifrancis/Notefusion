@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { birdSvg, blinkSvg, BLINKS, POSES } from "./mascot.mjs";
+import { birdSvg, blinkSvg, BLINKS, FX, POSES } from "./mascot.mjs";
 import { emblem, LEVELS } from "./emblems.mjs";
 import { BADGES, sticker } from "./badges.mjs";
 import * as B from "./bits.mjs";
@@ -29,6 +29,8 @@ export function assets() {
   for (const k of Object.keys(POSES)) out.push([`doh-${k}`, birdSvg(k)]);
   for (const k of BLINKS) out.push([`doh-${k}-blink`, blinkSvg(k)]);
   out.push(["doh-avatar", S.avatar()]);
+  // The moves' effects beside him (doh-moves.js / lib/dohMoves.ts).
+  for (const k of Object.keys(FX)) out.push([`fx-${k}`, FX[k]()]);
   LEVELS.forEach((L, i) => out.push([`level-${i + 1}-${slug(L.name)}`, emblem(i)]));
   for (const b of BADGES) out.push([`badge-${b.id}`, sticker(b)], [`badge-${b.id}-locked`, sticker(b, true)]);
   out.push(["flame-active", B.streak.active()], ["flame-at-risk", B.streak.atRisk()], ["flame-out", B.streak.out()], ["freeze", B.freeze()]);

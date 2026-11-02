@@ -50,6 +50,14 @@
 .pv-drill-head { display: flex; align-items: flex-start; gap: 8px; }
 .pv-drill-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .pv-drill-doh { flex: none; margin: -6px -4px -14px 0; }
+/* Doh, alive (assets/doh-live.js): every move turns and squashes about his feet; the effects fly free of his box. */
+.dl-doh { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.dl-doh:focus-visible { outline: 2px solid var(--gg-blue, #2F7BFF); outline-offset: 2px; border-radius: 50%; }
+.dl-fig { position: absolute; inset: 0; transform-origin: 50% 94%; will-change: transform; }
+.dl-fig img, .dl-fig .pv-cap { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dl-shut { visibility: hidden; }
+.dl-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.dl-piece { position: absolute; left: 0; top: 0; height: auto; visibility: hidden; will-change: transform, opacity; }
 .pv-eyebrow { margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue-dark); }
 .pv-title { font-size: 1.1rem; font-weight: 700; }
 .pv-meta { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
