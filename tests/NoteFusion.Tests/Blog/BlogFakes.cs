@@ -44,6 +44,25 @@ public sealed class FakeGitHub : IGitHubActions
 
     public Task<Result<SiteDeployRun?>> LatestSiteDeployAsync(CancellationToken ct)
         => Task.FromResult(Result.Success<SiteDeployRun?>(new SiteDeployRun("completed", "success", "https://github.com/x", DateTime.UtcNow, "workflow_dispatch")));
+
+    /// <summary>Every other workflow dispatched: its file name and inputs.</summary>
+    public List<(string Workflow, IReadOnlyDictionary<string, string> Inputs)> WorkflowDispatches { get; } = [];
+
+    /// <summary>The runs GitHub says exist, by creation time, for <see cref="CountRunsSinceAsync"/>.</summary>
+    public List<DateTime> Runs { get; } = [];
+
+    public Error? CountFailsWith { get; set; }
+
+    public Task<Result> DispatchWorkflowAsync(string workflow, IReadOnlyDictionary<string, string> inputs, CancellationToken ct)
+    {
+        if (FailWith is { } e)
+            return Task.FromResult(Result.Failure(e));
+        WorkflowDispatches.Add((workflow, inputs));
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task<Result<int>> CountRunsSinceAsync(string workflow, DateTime sinceUtc, CancellationToken ct)
+        => Task.FromResult(CountFailsWith is { } e ? Result.Failure<int>(e) : Result.Success(Runs.Count(r => r >= sinceUtc)));
 }
 
 /// <summary>Gemini, answering from a script; records every request.</summary>

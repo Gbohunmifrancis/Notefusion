@@ -6,7 +6,8 @@ name: Social video
 # (never production, never the admin console, never real people), with a hymn on the site's own piano underneath.
 # The MP4, its poster and post.json are this run's artifact.
 #
-# Every two hours (the cron below, twelve a day) it also hands the video to the API's automation door: while TikTok takes
+# Every two hours (twelve a day) the API starts it itself (SocialVideoWorker, Social__VideoEveryHours, through
+# GitHub__Token: GitHub's own schedule skipped most runs), with send_to_tiktok, and it hands the video to the API's door: while TikTok takes
 # more drafts today (5 in any 24 hours, TikTok's own limit) it goes to NoteFusion's TikTok inbox as a DRAFT, nothing public
 # until someone posts it from the TikTok app; after that it waits on the console's Social page as Ready, to post to
 # Instagram or TikTok with one tap or dismiss. Each run has its own angle (tools/social/video/angles.mjs) and look, and
@@ -19,9 +20,6 @@ name: Social video
 #              SOCIAL_API_URL (default https://api.notefusion.studio)
 
 on:
-  schedule:
-    # Every two hours at :47 UTC (00:47, 02:47 … 22:47): twelve videos a day.
-    - cron: "47 */2 * * *"
   workflow_dispatch:
     inputs:
       idea:
@@ -41,7 +39,7 @@ on:
 permissions:
   contents: read
 
-# One video at a time; a scheduled run waits for one by hand rather than cancelling it.
+# One video at a time; a run waits for the one before rather than cancelling it.
 concurrency:
   group: social-video
   cancel-in-progress: false

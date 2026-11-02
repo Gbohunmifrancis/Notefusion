@@ -43,6 +43,13 @@ public sealed class SocialSettings
     /// <summary>The console's origin, where the browser is sent back after connecting.</summary>
     public string ConsoleUrl { get; init; } = "https://admin.notefusion.studio";
 
+    /// <summary>
+    /// <c>Social__VideoEveryHours</c> (2 unless set; 0 turns it off): the API starts the Social video workflow
+    /// (<c>social-video.yml</c>, handing its video over) once in every window of this many hours, counted from midnight
+    /// UTC, through <c>GitHub__Token</c>; GitHub's own schedule skipped most runs. 1 to 24.
+    /// </summary>
+    public int VideoEveryHours { get; init; } = 2;
+
     /// <summary>The automation door opens only for a long random key (32+ characters); a short one leaves it shut.</summary>
     public bool AutomationReady => AutomationKey.Length >= 32;
 

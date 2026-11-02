@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Social;
+using NoteFusion.Application.Social.Video;
 using NoteFusion.Infrastructure.Http;
 using NoteFusion.Infrastructure.Media;
 using NoteFusion.Infrastructure.Outreach;
@@ -46,6 +47,8 @@ public static class SocialDependencyInjection
         services.AddSingleton<Application.Social.Drafting.ISlideRenderer, SkiaSlideRenderer>();
 
         services.AddHostedService<SocialPublishWorker>();
+        services.AddSingleton<SocialVideoScheduler>();
+        services.AddHostedService<SocialVideoWorker>();
         return services;
     }
 
@@ -79,6 +82,7 @@ public static class SocialDependencyInjection
             TikTokClientSecret = Text(s["TikTokClientSecret"]),
             TikTokDirectPost = bool.TryParse(s["TikTokDirectPost"], out var direct) && direct,
             AutomationKey = Text(s["AutomationKey"]),
+            VideoEveryHours = int.TryParse(s["VideoEveryHours"], out var every) ? Math.Clamp(every, 0, 24) : defaults.VideoEveryHours,
             ApiBaseUrl = api.Length > 0 ? api : OutreachDependencyInjection.ResolveSettings(configuration).ApiBaseUrl,
             ConsoleUrl = Text(s["ConsoleUrl"]) is { Length: > 0 } console ? console : defaults.ConsoleUrl,
         };

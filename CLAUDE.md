@@ -788,7 +788,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   phone against the screenshots' demo data (`director.mjs`: 1080×1920, captions and tap rings drawn in the page; a fake
   microphone for the recorder), a hymn on the site's piano under it (`soundtrack.mjs`, credited on the end card); the
   MP4, poster and post.json are the run's artifact. No person or voice: no Anthropic model makes them. Every two hours
-  (cron, twelve a day, each its own `angles.mjs` angle and alternating dark/light) it reads the last 30 captions and hands
+  (twelve a day, started by the API itself: `SocialVideoWorker`/`SocialVideoScheduler`, one workflow_dispatch per window of
+  `Social__VideoEveryHours` from midnight UTC through `GitHub__Token`, never two in a window as it asks GitHub first; GitHub's
+  cron skipped most runs; each its own `angles.mjs` angle and alternating dark/light) it reads the last 30 captions and hands
   the video to the keyed `/api/social/automation/videos` (`SocialAutomationController`, `X-Social-Automation-Key` =
   `Social__AutomationKey`, secret `SOCIAL_AUTOMATION_KEY`): a TikTok post while TikTok takes one (5 in any 24 h,
   `SocialAutomation.TikTokDraftsPerDay`; posted outright with `Social__TikTokDirectPost`, else an inbox draft), else a Ready
