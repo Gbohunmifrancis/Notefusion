@@ -49,6 +49,7 @@ import type {
   Plan,
   PracticeMode,
   PracticeModeGrade,
+  PracticeTip,
   PracticeGame,
   PracticeGameGrade,
   PracticeGameId,
@@ -562,6 +563,10 @@ export const practiceApi = {
    * Marks a mode's take (spends one of the day's marked drills) and returns the mark with what it earned. `leadInSec` is
    * the count-in played before beat one, required.
    */
+  /** Doh's tip for a take just marked (its marks' `coachId`): once per take, written from the marks alone. */
+  coachTip: (coachId: string) =>
+    api.post<PracticeTip>(`/api/practice/coach/${encodeURIComponent(coachId)}`, null, { timeout: 45_000 }).then((r) => r.data),
+
   gradeMode: (fileUri: string, exerciseId: string, leadInSec: number) => {
     const form = new FormData();
     form.append("audio", { uri: fileUri, name: "take.m4a", type: "audio/m4a" } as unknown as Blob);

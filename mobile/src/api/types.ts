@@ -321,6 +321,13 @@ export interface GradeResult {
   reward?: PracticeReward | null;
   /** A practice-path milestone this drill just reached (a unit or a grade finished); null for most takes. */
   milestone?: PracticeMilestone | null;
+  /** Names this marked take for Doh's tip (`POST /api/practice/coach/{coachId}`); null while the server has no coach. */
+  coachId?: string | null;
+}
+
+/** POST /api/practice/coach/{coachId} (C# `PracticeTipDto`): Doh's one tip for the take just marked. */
+export interface PracticeTip {
+  tip: string;
 }
 
 // ── Practice (C# Application/Practice/Dtos/PracticeDtos.cs) ─────────────────

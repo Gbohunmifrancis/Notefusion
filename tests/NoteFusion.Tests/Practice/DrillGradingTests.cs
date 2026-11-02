@@ -422,6 +422,38 @@ public class DrillGradingTests
 
     // ── Harness ─────────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task A_marked_drill_carries_a_coach_id_its_singer_trades_once_for_dohs_tip()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var drill = FirstDrill(user.Id);
+        var claude = new NoteFusion.Tests.Ai.FakeClaude("""{"tip":"Lovely and in tune. Try it from memory next time."}""");
+        var takes = new NoteFusion.Infrastructure.Practice.InMemoryPracticeCoachTakes(h.Clock);
+        var coach = new Application.Practice.Coach.PracticeCoaching(takes, claude, h.Db);
+        var handler = new GradeDrillCommandHandler(new RecordingApi(score: 96), h.Db, new StubCurrentUser(user.Id), h.Clock,
+            new StubClientTimeZone(), h.QuotaGate, new PracticeRecorder(h.Db), coach);
+
+        var marks = (await handler.Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).Value;
+
+        Assert.NotNull(marks.CoachId);
+        var tip = await new Application.Practice.Coach.GetPracticeTipCommandHandler(takes, new StubCurrentUser(user.Id), claude)
+            .Handle(new Application.Practice.Coach.GetPracticeTipCommand(marks.CoachId), default);
+        Assert.Equal("Lovely and in tune. Try it from memory next time.", tip.Value.Tip);
+        var ask = Assert.Single(claude.Asks);
+        Assert.Contains($"Exercise: {drill.Pattern.Title}", ask.Text);
+        Assert.Contains($"1. {drill.Notes[0].Solfa}{drill.Notes[0].OctaveMark}: hit +3 cents", ask.Text);
+        // Once: the take is forgotten when its tip is written.
+        Assert.Equal("PRACTICE_TIP_GONE", (await new Application.Practice.Coach.GetPracticeTipCommandHandler(takes, new StubCurrentUser(user.Id), claude)
+            .Handle(new Application.Practice.Coach.GetPracticeTipCommand(marks.CoachId), default)).Error.Code);
+
+        // Without Claude set up the marks carry no id, so the apps ask for no tip.
+        var off = new Application.Practice.Coach.PracticeCoaching(takes, new NoteFusion.Tests.Ai.FakeClaude("{}", ready: false), h.Db);
+        var plain = await new GradeDrillCommandHandler(new RecordingApi(score: 96), h.Db, new StubCurrentUser(user.Id), h.Clock,
+            new StubClientTimeZone(), h.QuotaGate, new PracticeRecorder(h.Db), off).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+        Assert.Null(plain.Value.CoachId);
+    }
+
     private static GradeDrillCommandHandler Grade(TestHarness h, User user, ITranscriptionApi api, string? zone = null)
         => new(api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubClientTimeZone(zone), h.QuotaGate, new PracticeRecorder(h.Db));
 

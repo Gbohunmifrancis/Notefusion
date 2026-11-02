@@ -4,6 +4,7 @@ using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
+using NoteFusion.Application.Practice.Coach;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -33,11 +34,13 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
     private readonly IClientTimeZone _timeZone;
     private readonly IQuotaGate _gate;
     private readonly PracticeRecorder _recorder;
+    private readonly PracticeCoaching? _coach;
 
     public GradeDrillCommandHandler(
         ITranscriptionApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder)
+        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeCoaching? coach = null)
     {
+        _coach = coach;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -85,6 +88,8 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var facts = await PracticeRecorder.FactsAsync(_db, userId, cancellationToken);
         var reading = await PracticePathReader.ReadAsync(_db, userId, facts, cancellationToken);
         var milestone = reading.ReachedBy(session.Id) is { } reached ? PracticePathReader.Describe(reached) : null;
-        return grade with { Reward = reward, Milestone = milestone };
+        var coachId = _coach is null ? null
+            : await _coach.KeepAsync(userId, drill.Pattern.Title, drill.Key.DohHeader(), grade, drill.Notes, cancellationToken);
+        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId };
     }
 }

@@ -133,6 +133,7 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
                   marks={noteMarks(grade.marks, ex.notes).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? "✓ spot on · ~ close · struck through: not quite" : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  coachId={grade.marks?.coachId}
                   playful={playful}
                 />
                 {advice ? (

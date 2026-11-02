@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Practice.Coach;
 using NoteFusion.Application.Practice.Dtos;
 using NoteFusion.Application.Practice.Modes;
 using NoteFusion.Application.Transcriptions.Dtos;
@@ -33,11 +34,13 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
     private readonly IQuotaGate _gate;
     private readonly PracticeRecorder _recorder;
     private readonly PracticeModeSettings _modes;
+    private readonly PracticeCoaching? _coach;
 
     public GradePracticeModeCommandHandler(
         IPracticeAudioApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeModeSettings modes)
+        IClientTimeZone timeZone, IQuotaGate gate, PracticeRecorder recorder, PracticeModeSettings modes, PracticeCoaching? coach = null)
     {
+        _coach = coach;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -109,9 +112,13 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
         var season = (await Flags.FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
         var reward = await _recorder.RecordAsync(session, season, cancellationToken);
 
+        // A take marked note by note can have Doh's tip, as a drill's can.
+        var marks = mark.Notes is { } marked && _coach is not null && exercise.Key is { } key
+            ? marked with { CoachId = await _coach.KeepAsync(userId, exercise.Title, key.DohHeader(), marked, exercise.Notes, cancellationToken) }
+            : mark.Notes;
         return new PracticeModeGradeDto(
             exercise.Mode, exercise.Id, exercise.GraderName, mark.Score, mark.Summary, exercise.SpeedPercent,
-            mark.Notes, mark.Run, mark.Rhythm, reward);
+            marks, mark.Run, mark.Rhythm, reward);
     }
 
     /// <summary>A grader's answer as a practice row counts it, whichever grader it was.</summary>

@@ -181,7 +181,7 @@
    * The modes' screens and the live pitch meter: loaded the first time a mode is opened, never with the view.
    * practice-modes.js (the words and arithmetic) comes with the view, for the hub's list.
    */
-  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=8"];
+  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=9"];
   /** The modes' icons, drawn inline (24 × 24, stroked): the app's sprite has none of these. */
   var MODE_ICONS = {
     "warm-up": '<circle cx="12" cy="4.6" r="1.9"/><path d="M4.5 9l7.5 1.6L19.5 9M12 10.6V15m0 0l-3.6 6M12 15l3.6 6"/>',
@@ -832,6 +832,7 @@
     }
     if (s.grade && s.phase === "idle") {
       card.appendChild(playful ? starGrade(s.grade, d.notes, PT()) : gradeMarks(s.grade, d.notes, P));
+      if (s.grade.tip) card.appendChild(tipCard(s.grade.tip));
       if (focused) {
         // Focused: the take's overall lean, and the take itself to listen back to.
         var row = el("div", "pv-focus-row");
@@ -1251,6 +1252,7 @@
       moments.forEach(rewardMoment);
       refreshProgress();
       fetchNext();
+      askTip(g, gen);
     }, function (err) {
       if (gen !== s.gen) return;
       s.phase = "idle"; s.error = P.gradeError(err);
@@ -1260,6 +1262,32 @@
       }
       render();
     });
+  }
+
+  /**
+   * Doh's tip for the take just marked (the marks' coachId; none while the server has no coach): written from the marks,
+   * shown under them when it comes. Nothing is shown if it does not.
+   */
+  function askTip(g, gen) {
+    if (!g.coachId) return;
+    ctx.request("/api/practice/coach/" + encodeURIComponent(g.coachId), { method: "POST" }).then(function (t) {
+      if (gen !== s.gen || s.grade !== g || !t || !t.tip) return;
+      g.tip = t.tip;
+      track("practice_tip_shown");
+      if (s.phase === "idle") render();
+    }, function () { /* no tip is no loss */ });
+  }
+
+  /** Doh's tip under a marked take. */
+  function tipCard(tip) {
+    var box = el("div", "pv-tip");
+    box.setAttribute("role", "status");
+    box.appendChild(dohArt("doh-encourage", 48, "pv-tip-doh"));
+    var text = el("p", null);
+    text.appendChild(el("strong", null, "Doh's tip: "));
+    text.appendChild(document.createTextNode(tip));
+    box.appendChild(text);
+    return box;
   }
 
   /** After a marked take: the path's next drill, ready for "Continue" (its label says "Try it again" when it is the same). */

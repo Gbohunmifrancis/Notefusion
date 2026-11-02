@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<Outreach.OutreachService>();
         services.AddScoped<Offers.OfferEmailService>();
         services.AddScoped<Practice.PracticeRecorder>();
+        services.AddScoped<Practice.Coach.PracticeCoaching>();
         services.AddScoped<Practice.Reminders.PracticeReminderService>();
         services.AddScoped<Blog.Drafting.BlogDraftWriter>();
         services.AddScoped<Blog.Drafting.BlogGenerationRunner>();

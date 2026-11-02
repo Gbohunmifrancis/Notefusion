@@ -16,6 +16,7 @@ import { playfulRewardLine, starsArt, starsFor, starWord } from "../../lib/pract
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { Art } from "./Art";
+import { DohTip } from "./DohTip";
 import { Icon } from "../Icon";
 
 export interface ResultMark {
@@ -34,6 +35,7 @@ export function ModeResult({
   legend,
   reward,
   playful,
+  coachId,
   children,
 }: {
   score: number;
@@ -44,6 +46,8 @@ export function ModeResult({
   legend?: string | null;
   reward: PracticeReward | null | undefined;
   playful: boolean;
+  /** The marks' `coachId`: Doh's tip shows under the marks when it comes (components/practice/DohTip). */
+  coachId?: string | null;
   /** Anything that belongs on the card under the marks (a run's two lines, "Replay my take"). */
   children?: React.ReactNode;
 }) {
@@ -95,6 +99,7 @@ export function ModeResult({
       ) : null}
       {legend ? <Text style={styles.legend}>{legend}</Text> : null}
       {children}
+      <DohTip coachId={coachId} />
       {earned ? (
         <View style={[styles.earnedRow, playful && styles.earnedCenter]}>
           <Icon name="reward" size={15} color={playful ? c.play : c.icon} />
