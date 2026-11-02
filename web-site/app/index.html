@@ -507,13 +507,18 @@
 
       <!-- Printed music read off the page (the worker's sheet_reader): a photo or a PDF, not a recording. -->
       <div class="source-panel" id="src-sheet" role="tabpanel" aria-labelledby="src-tab-sheet" hidden>
+      <!-- Which notation the page is in: staff notation goes to the worker's own reader, tonic solfa is read by Claude. -->
+      <div class="upload-kind studio-kind sheet-notation" role="radiogroup" aria-label="What is the page written in?">
+        <label><input type="radio" name="sheet-notation" value="staff" checked><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Staff notation</label>
+        <label><input type="radio" name="sheet-notation" value="solfa"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg>Tonic solfa</label>
+      </div>
       <label class="drop" id="sheet-drop">
         <input id="sheet-input" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" aria-describedby="sheet-hint">
         <svg class="ic drop-ic" aria-hidden="true"><use href="/assets/icons.svg#i-camera"/></svg>
         <span class="btn btn-light">Choose a photo or PDF</span>
         <span class="drop-hint">or drop it here · up to 25 MB</span>
       </label>
-      <p class="studio-hint" id="sheet-hint">A photo or PDF of printed music: we read the tune off the page and write it in solfa. Take the photo straight on, in good light, then check the notes.</p>
+      <p class="studio-hint" id="sheet-hint">A photo or PDF of printed music, in staff notation or tonic solfa: we read the tune off the page and write it in both. Take the photo straight on, in good light, then check the notes.</p>
       </div>
 
       <!-- Out of the form's row and still its submit button: shown on the Song link tab only (app.js selectSource). -->
@@ -1177,7 +1182,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=1" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=92" defer></script>
+<script src="/assets/app.js?v=93" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=8" defer></script>
   <script src="/assets/support.js?v=2" defer></script>

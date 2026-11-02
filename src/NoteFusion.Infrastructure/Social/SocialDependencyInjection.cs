@@ -47,6 +47,7 @@ public static class SocialDependencyInjection
         // The same key and model for the app's own uses of Claude (support drafts, the practice coach, solfa pages).
         services.AddHttpClient<Application.Common.Ai.IClaude, Ai.ClaudeClient>()
             .AddOutboundResilience(OutboundResilience.Anthropic);
+        services.AddScoped<Application.Transcriptions.SolfaPages.ISolfaPageReader, Ai.ClaudeSolfaPageReader>();
         services.AddSingleton<Application.Social.Drafting.ISlideRenderer, SkiaSlideRenderer>();
 
         services.AddHostedService<SocialPublishWorker>();

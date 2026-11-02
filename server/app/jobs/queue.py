@@ -241,14 +241,20 @@ class JobQueue:
                      time_signature: str | None = None,
                      correlation_id: str | None = None,
                      callback_url: str | None = None,
-                     priority: str = PRIORITY_NORMAL) -> str:
+                     priority: str = PRIORITY_NORMAL,
+                     from_page: bool = False,
+                     page_words: str = "") -> str:
+        """``from_page``: the score was read off a page by the API (a photo of tonic solfa), so it is checked and
+        offered as a page this worker read is, ``page_words`` (the page's title and verse) naming its hymn."""
         job = self._new_job(correlation_id, callback_url, priority)
         if self._journal is not None:
             score_path = self._journal.keep(job.id, score_path)
-        self._journal_write(job, kind="score", score=str(score_path), key=key, tempo=tempo, time_signature=time_signature)
-        logger.info("Score job %s queued: key=%s tempo=%s meter=%s%s",
-                    job.id[:8], key or "auto", tempo or "auto", time_signature or "auto", self._trail(job))
-        self._enqueue(job, lambda: self._run_score(job, score_path, key, tempo, time_signature))
+        self._journal_write(job, kind="score", score=str(score_path), key=key, tempo=tempo, time_signature=time_signature,
+                            from_page=from_page, page_words=page_words)
+        logger.info("Score job %s queued: key=%s tempo=%s meter=%s%s%s",
+                    job.id[:8], key or "auto", tempo or "auto", time_signature or "auto",
+                    " from a page" if from_page else "", self._trail(job))
+        self._enqueue(job, lambda: self._run_score(job, score_path, key, tempo, time_signature, from_page, page_words))
         return job.id
 
     def get(self, job_id: str) -> Job | None:
@@ -361,7 +367,8 @@ class JobQueue:
             score = Path(str(record.get("score") or ""))
             if not score.is_file():
                 return None
-            return lambda: self._run_score(job, score, record.get("key"), record.get("tempo"), record.get("time_signature"))
+            return lambda: self._run_score(job, score, record.get("key"), record.get("tempo"), record.get("time_signature"),
+                                           bool(record.get("from_page", False)), str(record.get("page_words") or ""))
         return None
 
     def _push(self, rank: int, fn) -> tuple[int, int]:
@@ -651,7 +658,8 @@ class JobQueue:
 
     def _run_score(self, job: Job, score_path: Path,
                    key: str | None, tempo: int | None,
-                   time_signature: str | None) -> None:
+                   time_signature: str | None,
+                   from_page: bool = False, page_words: str = "") -> None:
         self._journal_started(job)
         job.status = STATUS_PROCESSING
         job.stage = STAGE_TRANSCRIBING
@@ -676,6 +684,10 @@ class JobQueue:
                     # printed on it name which hymn sung to that tune it is.
                     words = work / PAGE_WORDS
                     _offer_hymn(job, "melody", words.read_text(encoding="utf-8") if words.exists() else "")
+                elif from_page:
+                    # A page of tonic solfa the API read (with Claude) and sent as a score: a page reading all the same.
+                    job.result.overall_confidence = READ_CONFIDENCE
+                    _offer_hymn(job, "melody", page_words)
             finally:
                 score_path.unlink(missing_ok=True)
                 if work is not None:

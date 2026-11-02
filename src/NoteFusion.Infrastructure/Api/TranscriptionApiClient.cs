@@ -433,6 +433,13 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent(options.KeyboardTranspose.ToString(System.Globalization.CultureInfo.InvariantCulture)), "keyboard_transpose");
         if (withMode && options.NoVoiceAsChords && options.Mode == TranscriptionMode.Melody)
             form.Add(new StringContent("true"), "no_voice_as_chords");
+        // A score read off a page by Claude (a photo of tonic solfa): the worker checks and offers it as a page it read.
+        if (!withMode && options.FromPage)
+        {
+            form.Add(new StringContent("true"), "from_page");
+            if (!string.IsNullOrWhiteSpace(options.PageWords))
+                form.Add(new StringContent(options.PageWords), "page_words");
+        }
 
         var baseUrl = config["TranscriptionApi:WebhookBaseUrl"] ?? "http://api:8080";
         var callbackUrl = $"{baseUrl.TrimEnd('/')}/api/internal/webhooks/transcription/{{job_id}}";

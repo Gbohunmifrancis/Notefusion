@@ -37,6 +37,8 @@ export interface QueuedOptions {
   keyboardTranspose?: number;
   /** Listen from anywhere's melody takes: no voice in it means read it as chords (mirrors `SubmitOptions`). */
   noVoiceAsChords?: boolean;
+  /** A photo or PDF of a page of tonic solfa (mirrors `SubmitOptions`). */
+  notation?: "solfa";
 }
 
 export interface QueuedSend {

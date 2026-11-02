@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { audioRefused, canImport, fileExtension, isScoreFile } from "./importFile.ts";
+import { audioRefused, canImport, fileExtension, isPageFile, isScoreFile } from "./importFile.ts";
 
 test("audio the API could not read, or heard no notes in, is recorded again rather than resent", () => {
   assert.equal(audioRefused("UNSUPPORTED_MEDIA"), true);
@@ -29,4 +29,9 @@ test("recordings and scores the worker reads are sent; anything else is refused 
   assert.equal(canImport("notes.docx"), false);
   assert.equal(canImport("photo.heic"), false);
   assert.equal(isScoreFile("song.mp3"), false);
+});
+
+test("a photo or PDF of a page is asked staff or solfa; a score file and a recording are not", () => {
+  for (const name of ["hymn.JPG", "page.jpeg", "scan.png", "shot.webp", "Book.pdf"]) assert.ok(isPageFile(name), name);
+  for (const name of ["tune.musicxml", "song.mid", "take.m4a", "page", null]) assert.equal(isPageFile(name), false, String(name));
 });

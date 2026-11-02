@@ -6,6 +6,7 @@ using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions.Dtos;
+using NoteFusion.Application.Transcriptions.SolfaPages;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.Solfa;
@@ -40,7 +41,13 @@ public sealed record SubmitTranscriptionCommand(
     /// </summary>
     string? IdempotencyKey = null,
     /// <summary>Melody only: no voice in the take means read it as chords. See <see cref="TranscribeOptions.NoVoiceAsChords"/>.</summary>
-    bool NoVoiceAsChords = false) : IRequest<Result<string>>;
+    bool NoVoiceAsChords = false,
+    /// <summary>
+    /// A photo or PDF of a page of tonic solfa (the Sheet music tab's "Tonic solfa"): Claude reads its tune
+    /// (<see cref="ISolfaPageReader"/>) and the worker is sent that as a score; a page that turns out to be staff
+    /// notation goes to the worker's own page reader as any photo does.
+    /// </summary>
+    bool SolfaPage = false) : IRequest<Result<string>>;
 
 public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTranscriptionCommand, Result<string>>
 {
@@ -52,6 +59,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
     private readonly ITrialDeviceRecorder _devices;
     private readonly ActivityRecorder _activity;
     private readonly IQuotaGate _gate;
+    private readonly ISolfaPageReader? _solfaPages;
 
     public SubmitTranscriptionCommandHandler(
         ITranscriptionApi api,
@@ -61,8 +69,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         IDeviceFingerprint device,
         ITrialDeviceRecorder devices,
         ActivityRecorder activity,
-        IQuotaGate gate)
+        IQuotaGate gate,
+        ISolfaPageReader? solfaPages = null)
     {
+        _solfaPages = solfaPages;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -100,6 +110,40 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
     /// A score the worker reads without listening: a notation file, or a photo or PDF of printed music, whose tune the
     /// worker reads off the page first (server/app/pipeline/sheet_reader.py).
     /// </summary>
+    /// <summary>
+    /// The page read: its tune as an ABC score with the page's doh as the key (unless one was chosen) and its words for
+    /// the hymn it is, or, for a page of staff notation, the picture itself for the worker's own reader.
+    /// </summary>
+    private async Task<Result<(Stream Score, string Name, TranscribeOptions Options)>> ReadSolfaPageAsync(
+        SubmitTranscriptionCommand request, MemoryStream buffer, TranscribeOptions options, CancellationToken ct)
+    {
+        if (_solfaPages is null)
+            return Common.Ai.AiErrors.Off;
+        await request.Audio.CopyToAsync(buffer, ct);
+        var read = await _solfaPages.ReadAsync(buffer.ToArray(), request.FileName, ct);
+        if (read.IsFailure)
+            return read.Error;
+        if (read.Value.IsStaff)
+            return (new MemoryStream(buffer.ToArray()), request.FileName, options);
+        var file = SolfaScore.Write(read.Value);
+        if (file.IsFailure)
+            return file.Error;
+        var abc = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(file.Value.Abc));
+        var words = $"{read.Value.Title}\n{file.Value.Words}".Trim();
+        return (abc, "page.abc", options with
+        {
+            Key = options.Key ?? file.Value.Doh,
+            TimeSignature = options.TimeSignature ?? file.Value.TimeSignature,
+            FromPage = true,
+            PageWords = words.Length > PageWordsMax ? words[..PageWordsMax] : words,
+        });
+    }
+
+    /// <summary>The most of a page's words the worker is sent: a title and a verse are a few hundred characters.</summary>
+    private const int PageWordsMax = 2000;
+
+    private static bool IsPageFile(string ext) => ext is ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf";
+
     private static bool IsScoreFile(string ext)
         => ext is ".musicxml" or ".xml" or ".mxl" or ".mid" or ".midi" or ".abc" or ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf";
 
@@ -259,9 +303,23 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             Priority = isPro ? TranscribePriority.High : TranscribePriority.Normal
         };
 
+        // A page of tonic solfa: read by Claude now, past every check, so only a submit that may go costs a reading.
+        Stream score = request.Audio;
+        var scoreName = request.FileName;
+        using var read = isScore && request.SolfaPage && IsPageFile(ext) ? new MemoryStream() : null;
+        if (read is not null)
+        {
+            var page = await ReadSolfaPageAsync(request, read, options, cancellationToken);
+            if (page.IsFailure)
+                return (Result.Failure<string>(page.Error), false);
+            (score, scoreName, options) = page.Value;
+        }
+
         var submitted = isScore
-            ? await _api.SubmitScoreAsync(request.Audio, request.FileName, options, cancellationToken)
+            ? await _api.SubmitScoreAsync(score, scoreName, options, cancellationToken)
             : await _api.SubmitAsync(request.Audio, request.FileName, options, cancellationToken);
+        if (!ReferenceEquals(score, request.Audio))
+            await score.DisposeAsync();
 
         // Attribute the job before the id leaves the server, so the very first poll can check
         // ownership. Nothing is charged here — the audio has not been transcribed yet, and a job that
