@@ -26,7 +26,7 @@
  * mounted, so leaving it mid-take stops the take, as leaving the old pushed screen did.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Animated, Linking, Platform, RefreshControl, StyleSheet, Text, View, type ScrollView } from "react-native";
 import { Icon } from "../components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
@@ -81,14 +81,15 @@ import {
 import {
   celebrationFor,
   gradeAnnouncement,
-  mascotArt,
   mascotLine,
   mascotMood,
   playfulRewardLine,
   rewardArt,
+  starsFor,
   trackTitle,
   tuningLine,
 } from "../lib/practiceTrack";
+import { LiveDoh } from "../components/practice/LiveDoh";
 import { ProblemNote } from "../components/ProblemNote";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { CostumedArt } from "../components/season/Costume";
@@ -547,6 +548,22 @@ export function PracticeScreen() {
   const scene = { picking: showPicker, recording: busy, grade, hasDrill: !!drill, drillsLeft: left };
   const buddyMood = progress ? mascotMood(progress, scene) : "wave";
   const buddy = { mood: buddyMood, line: progress ? mascotLine(buddyMood, progress, scene) : "" };
+  // His move for the moment (components/practice/LiveDoh): thinking while a take is marked, and for a take just marked
+  // with nothing bigger to say (still the day's wave), three stars a celebration and one star a nudge to listen again.
+  const liveMood =
+    phase === "grading" ? "thinking"
+      : grade && phase === "idle" && buddyMood === "wave"
+        ? (starsFor(grade.score) === 3 ? "cheer" : starsFor(grade.score) === 1 ? "encourage" : buddyMood)
+        : buddyMood;
+  /** His doh, for the note he sings when tapped: the drill's own (its first d, brought near C5), else C5. */
+  const dohMidi = useMemo(() => {
+    const d = drill?.notes.find((n) => n.solfa === "d")?.pitchMidi;
+    if (!d) return 72;
+    let m = d;
+    while (m < 67) m += 12;
+    while (m > 78) m -= 12;
+    return m;
+  }, [drill]);
   // More ways to practise: the live modes in the track's words (a phone has no live pitch meter: no needle promised).
   const modeRows = progress ? hubModes(progress.modes, track, false) : [];
   // The season's path, only while its season is on for the singer: one card under today's drill — the carols' pine
@@ -659,9 +676,7 @@ export function PracticeScreen() {
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
-                        <View accessible accessibilityLabel={`Doh, your practice buddy, says: ${buddy.line}`}>
-                          <CostumedArt name={mascotArt(buddy.mood)} width={72} costume={costume} />
-                        </View>
+                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} />
                       ) : null
                     }
                   />
@@ -687,9 +702,7 @@ export function PracticeScreen() {
                         </Text>
                       </View>
                       {buddyShown && stops.length === 0 ? (
-                        <View accessible accessibilityLabel={`Doh, your practice buddy, says: ${buddy.line}`}>
-                          <CostumedArt name={mascotArt(buddy.mood)} width={60} costume={costume} />
-                        </View>
+                        <LiveDoh mood={liveMood} line={buddy.line} size={60} costume={costume} dohMidi={dohMidi} />
                       ) : null}
                     </View>
 
