@@ -156,6 +156,7 @@ public class FeedbackAndEngagementTests
         var bob = Signup(h, "bob@example.com", "Bob");
         await new SubmitFeedbackCommandHandler(h.Db, new StubCurrentUser(ada), h.Clock, new StubClientApp("app", "Android app"))
             .Handle(new SubmitFeedbackCommand("feedback", Category: "bug", Message: "Crashed on save"), default);
+        h.Clock.UtcNow = Now.AddMinutes(1);   // newest first, so the order is the clock's
         await new SubmitFeedbackCommandHandler(h.Db, new StubCurrentUser(bob), h.Clock, new StubClientApp("web", "Web · Chrome on Android"))
             .Handle(new SubmitFeedbackCommand("feedback", Category: "idea", Message: "Dark staff, please"), default);
         // A row from before the platform was kept: the account's phone names it.
@@ -165,7 +166,7 @@ public class FeedbackAndEngagementTests
         h.Db.SaveChanges();
 
         var all = (await new GetFeedbackListQueryHandler(h.Db).Handle(new GetFeedbackListQuery(Kind: "feedback"), default)).Value.Items;
-        Assert.Equal(["Android app", "Web · Chrome on Android", "iOS app"], all.Select(r => r.Platform));
+        Assert.Equal(["Web · Chrome on Android", "Android app", "iOS app"], all.Select(r => r.Platform));
 
         var web = (await new GetFeedbackListQueryHandler(h.Db).Handle(new GetFeedbackListQuery(Kind: "feedback", Client: "web"), default)).Value.Items;
         Assert.Equal("Dark staff, please", Assert.Single(web).Message);
