@@ -129,8 +129,14 @@ pick dark or light, and wait about five minutes. The run's summary shows the pla
 `video.mp4` (1080×1920, 30 fps, H.264 + AAC, 15–35 s), `poster.jpg` and `post.json`. Upload the video on the console's
 Social page and paste the caption, or tick **send_to_tiktok** to have it sent as below.
 
-**Twelve a day: five to TikTok, the rest Ready.** The workflow also runs every two hours at :47 UTC (the one
-`cron:` line; GitHub may start a schedule a few minutes late). Each run has its own angle from
+**Twelve a day: five to TikTok, the rest Ready.** The API starts the workflow itself once in every two-hour window
+from midnight UTC (`SocialVideoWorker` + `SocialVideoScheduler`, a look every minute, `workflow_dispatch` through
+`GitHub__Token`, the token the blog's site rebuilds use, with Actions read and write). GitHub's own schedule was tried
+first and skipped most runs (three of eight overnight), so the workflow has no `cron:` any more. Before starting one the
+API asks GitHub whether a run of the workflow was already created in that window (a restart, a second API or a run by
+hand), so a window never gets two; a failure is tried again ten minutes on. `Social__VideoEveryHours` (the optional
+variable `SOCIAL_VIDEO_EVERY_HOURS`) sets the window, 2 by default, 3 for eight a day, 0 to stop; it is also off without
+`Social__AutomationKey` or `GitHub__Token`, and the API's log says so once at startup. Each run has its own angle from
 `tools/social/video/angles.mjs` (twelve, so a day's twelve differ, and the same hour gets a different one tomorrow) and
 alternates the app's dark and light look; it also reads the newest posts' captions (`GET /api/social/automation/recent`,
 the last 30) and gives them to Claude, so no two videos open on the same hook. Then it films the video and hands it, with
@@ -157,10 +163,11 @@ its caption, to `POST /api/social/automation/videos`:
   `Social__TikTokDirectPost` on and the app audited, else makes a draft. At most 16 automatic videos in any 24
   hours (`SocialAutomation.DailyCap`), made on behalf of the admin who connected TikTok. No audit-log row (no admin
   acted); the post itself says Automatic. Sending or dismissing a Ready video is in the audit log.
-- To stop it: disable the workflow (Actions › Social video › ⋯ › Disable workflow), or delete the secret.
+- To stop it: set the variable `SOCIAL_VIDEO_EVERY_HOURS` to 0 and redeploy, disable the workflow (Actions › Social video ›
+  ⋯ › Disable workflow), or delete the secret.
 - Cost: twelve plans a day, about 3 US cents each on the Anthropic key (about $11 a month), and about 5 minutes of GitHub
   Actions per video (about 1,800 minutes a month on top of CI and deploys, so a private repository may pass its plan's
-  free minutes; the rest are billed per minute). Fewer a day: change the `cron:` line, like `"47 */3 * * *"` for eight.
+  free minutes; the rest are billed per minute). Fewer a day: `SOCIAL_VIDEO_EVERY_HOURS` 3 for eight, 4 for six.
 
 ```
 tools/social/video/

@@ -28,6 +28,12 @@ public interface IGitHubActions
 
     /// <summary>The newest run of the deploy workflow, or null when it has none.</summary>
     Task<Result<SiteDeployRun?>> LatestSiteDeployAsync(CancellationToken ct);
+
+    /// <summary>workflow_dispatch of another workflow (by file name) on the same branch, with its inputs.</summary>
+    Task<Result> DispatchWorkflowAsync(string workflow, IReadOnlyDictionary<string, string> inputs, CancellationToken ct);
+
+    /// <summary>How many runs of a workflow (by file name), of any kind, were created at or after <paramref name="sinceUtc"/>.</summary>
+    Task<Result<int>> CountRunsSinceAsync(string workflow, DateTime sinceUtc, CancellationToken ct);
 }
 
 /// <summary>Stages a rebuild request in the caller's save (see <see cref="BlogSiteRebuild"/>).</summary>

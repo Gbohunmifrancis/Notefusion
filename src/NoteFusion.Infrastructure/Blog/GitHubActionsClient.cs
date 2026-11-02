@@ -46,12 +46,16 @@ internal sealed class GitHubActionsClient : IGitHubActions
 
     public string Target => $"{_settings.Repo} · {_settings.Workflow} on {_settings.Ref}";
 
-    public async Task<Result> DispatchSiteDeployAsync(CancellationToken ct)
+    public Task<Result> DispatchSiteDeployAsync(CancellationToken ct)
+        => DispatchWorkflowAsync(_settings.Workflow, new Dictionary<string, string>(), ct);
+
+    public async Task<Result> DispatchWorkflowAsync(string workflow, IReadOnlyDictionary<string, string> inputs, CancellationToken ct)
     {
         if (!IsConfigured)
-            return Error.Failure("GITHUB_NOT_CONFIGURED", "Site rebuilds are off: set GitHub__Token on the API.");
-        using var request = Request(HttpMethod.Post, $"repos/{_settings.Repo}/actions/workflows/{Uri.EscapeDataString(_settings.Workflow)}/dispatches");
-        request.Content = new StringContent(JsonSerializer.Serialize(new { @ref = _settings.Ref }), Encoding.UTF8, "application/json");
+            return Error.Failure("GITHUB_NOT_CONFIGURED", "GitHub dispatches are off: set GitHub__Token on the API.");
+        using var request = Request(HttpMethod.Post, $"repos/{_settings.Repo}/actions/workflows/{Uri.EscapeDataString(workflow)}/dispatches");
+        object body = inputs.Count == 0 ? new { @ref = _settings.Ref } : new { @ref = _settings.Ref, inputs };
+        request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
         var sent = await SendAsync(request, ct);
         if (sent.IsFailure)
             return sent.Error;
@@ -81,6 +85,22 @@ internal sealed class GitHubActionsClient : IGitHubActions
         var created = DateTime.TryParse(Str("created_at"), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var at)
             ? at : DateTime.MinValue;
         return Result.Success<SiteDeployRun?>(new SiteDeployRun(Str("status") ?? "unknown", Str("conclusion"), Str("html_url") ?? string.Empty, created, Str("event") ?? string.Empty));
+    }
+
+    public async Task<Result<int>> CountRunsSinceAsync(string workflow, DateTime sinceUtc, CancellationToken ct)
+    {
+        if (!IsConfigured)
+            return Error.Failure("GITHUB_NOT_CONFIGURED", "GitHub dispatches are off: set GitHub__Token on the API.");
+        var since = Uri.EscapeDataString(">=" + DateTime.SpecifyKind(sinceUtc, DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ"));
+        using var request = Request(HttpMethod.Get, $"repos/{_settings.Repo}/actions/workflows/{Uri.EscapeDataString(workflow)}/runs?per_page=1&created={since}");
+        var sent = await SendAsync(request, ct);
+        if (sent.IsFailure)
+            return sent.Error;
+        using var response = sent.Value;
+        if (!response.IsSuccessStatusCode)
+            return await Refusal(response, ct);
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.TryGetProperty("total_count", out var total) && total.TryGetInt32(out var n) ? n : 0;
     }
 
     private HttpRequestMessage Request(HttpMethod method, string path)
