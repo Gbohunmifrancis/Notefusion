@@ -2,6 +2,7 @@ import { query, request, requestBlob } from "@/api/client";
 import type {
   AdminLedgerRow,
   ConsoleTrust,
+  SupportDraft,
   SupportMessage,
   SupportRow,
   SupportThread,
@@ -590,6 +591,10 @@ export const getSupportThread = (id: string, signal?: AbortSignal) =>
 
 export const replySupport = (id: string, body: string) =>
   request<SupportMessage>(`/api/admin/support/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } });
+
+/** Claude drafts the next reply from the thread and the account; nothing is sent or saved. */
+export const draftSupportReply = (id: string) =>
+  request<SupportDraft>(`/api/admin/support/conversations/${encodeURIComponent(id)}/draft`, { method: "POST" });
 
 export const setSupportClosed = (id: string, closed: boolean) =>
   request<void>(`/api/admin/support/conversations/${encodeURIComponent(id)}/${closed ? "close" : "reopen"}`, { method: "POST" });

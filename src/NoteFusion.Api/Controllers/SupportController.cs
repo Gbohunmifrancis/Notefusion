@@ -98,6 +98,11 @@ public sealed class AdminSupportController : ApiControllerBase
     public async Task<IActionResult> Reply(Guid id, AdminSupportReplyRequest body, CancellationToken ct)
         => HandleResult(await _sender.Send(new ReplySupportCommand(id, body.Body), ct));
 
+    /// <summary>Claude's draft of the next reply, for the admin to edit and send; nothing is sent or saved.</summary>
+    [HttpPost("conversations/{id:guid}/draft")]
+    public async Task<IActionResult> Draft(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new DraftSupportReplyCommand(id), ct));
+
     [HttpPost("conversations/{id:guid}/close")]
     public async Task<IActionResult> Close(Guid id, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new SetSupportClosedCommand(id, true), ct));
