@@ -279,8 +279,35 @@ def _align(truth: list, read: list) -> tuple[int, list[tuple[int, int]]]:
     return dp[n][m], pairs[::-1]
 
 
+def pickup_from_blanks(read: dict) -> dict:
+    """The API's own tidy-up of a reading (C# ``SolfaPageRead.PickupFromBlanks``): rests before the first note are a
+    full-width first bar's blank beats, so they go and the pickup is what is left of their bar; rests after the last note
+    go too. A reading with no rests at either end is left as it is."""
+    notes = list(read.get("notes") or [])
+    lead = 0
+    while lead < len(notes) and notes[lead].get("syllable") == "rest":
+        lead += 1
+    trail = 0
+    while trail < len(notes) - lead and notes[len(notes) - 1 - trail].get("syllable") == "rest":
+        trail += 1
+    if (lead == 0 and trail == 0) or lead == len(notes):
+        return read
+    pickup = float(read.get("pickupBeats") or 0)
+    if lead:
+        bar = int(read.get("beatsPerBar") or 0)
+        bar = bar if 1 <= bar <= 12 else 4
+        blank = sum(float(n.get("beats") or 0) for n in notes[:lead]) % bar
+        pickup = bar - blank if blank > 0.001 and bar - blank > 0.001 else 0.0
+    return {**read, "pickupBeats": pickup, "notes": notes[lead:len(notes) - trail]}
+
+
 def score(page: Page, read: dict) -> dict:
-    """One page's marks: each 0-1, the notes by edit distance against the tune's own."""
+    """One page's marks: each 0-1, the notes by edit distance against the tune's own. Scored as the API uses the
+    reading (after ``pickup_from_blanks``); what Claude wrote for the pickup is kept beside it."""
+    raw_pickup = read.get("pickupBeats")
+    raw_notes = read.get("notes") or []
+    lead_rests = next((i for i, n in enumerate(raw_notes) if n.get("syllable") != "rest"), len(raw_notes))
+    read = pickup_from_blanks(read)
     notes = [n for n in (read.get("notes") or []) if n.get("syllable") != "rest"]
     is_solfa = read.get("notation") == "solfa"
     truth_syl = [n.solfa for n in page.notes]
@@ -304,6 +331,9 @@ def score(page: Page, read: dict) -> dict:
         "lengths": lengths / total,
         "exact": float(full_dist == 0 and lengths == len(page.notes)),
         "unclear": read.get("unclear") or "",
+        "pickup_expected": page.pickup,
+        "pickup_written": raw_pickup,
+        "rests_before_first_note": lead_rests,
     }
 
 

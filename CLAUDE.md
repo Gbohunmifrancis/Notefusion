@@ -229,7 +229,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has Claude read it
   (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/ClaudeSolfaPageReader`, a photo upright and at most
   2000 px, a PDF as it is; rules `solfa-reader.md`, answer `solfa-reader.schema.json`, effort medium): Curwen's `|` `:` `.` `,`
-  `-`, the doh, the tune (the top line of parts), title, first verse and anything unclear. `SolfaScore.Write` places each
+  `-`, the doh, the tune (the top line of parts), title, first verse and anything unclear; a pickup printed as a full-width
+  first bar with blank opening beats is a pickup, never rests (the rules say so, and `SolfaPageRead.PickupFromBlanks` turns
+  rests before the first note into it and drops those after the last; the bench scores the tidied reading and keeps
+  what was written). `SolfaScore.Write` places each
   syllable on the doh and writes an ABC score (every note its own accidental, a pickup as a rest before it), sent to the
   worker's score path with the doh as the key and `from_page`/`page_words`, so the job is checked (`READ_CONFIDENCE`) and
   offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before; refusals

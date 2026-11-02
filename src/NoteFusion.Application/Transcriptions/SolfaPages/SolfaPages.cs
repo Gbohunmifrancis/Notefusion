@@ -35,7 +35,7 @@ public sealed record SolfaPageRead(
         try
         {
             var read = JsonSerializer.Deserialize<SolfaPageRead>(json, Json);
-            return read is null ? null : read with
+            return read is null ? null : (read with
             {
                 Notation = read.Notation ?? "none",
                 Title = read.Title ?? "",
@@ -43,12 +43,34 @@ public sealed record SolfaPageRead(
                 Notes = read.Notes ?? [],
                 Words = read.Words ?? "",
                 Unclear = read.Unclear ?? "",
-            };
+            }).PickupFromBlanks();
         }
         catch (JsonException)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// A pickup printed as a full-width first bar with its opening beats blank, read as rests: the blanks are the pickup's
+    /// missing beats, not rests. Rests before the first note are dropped and the pickup is what is left of their bar
+    /// (whatever pickup came with them, which was either the same thing or the blanks counted); rests after the last note
+    /// (the last bar's blanks) are dropped too. A tune read with no rests at either end is left as it is.
+    /// </summary>
+    public SolfaPageRead PickupFromBlanks()
+    {
+        var lead = Notes.TakeWhile(n => n.Syllable == "rest").ToList();
+        var trail = Notes.Skip(lead.Count).Reverse().TakeWhile(n => n.Syllable == "rest").Count();
+        if (lead.Count == 0 && trail == 0 || lead.Count == Notes.Count)
+            return this;
+        var pickup = PickupBeats;
+        if (lead.Count > 0)
+        {
+            var bar = BeatsPerBar is >= 1 and <= 12 ? BeatsPerBar : 4;
+            var blank = lead.Sum(n => n.Beats) % bar;
+            pickup = blank > 0.001 && bar - blank > 0.001 ? bar - blank : 0;
+        }
+        return this with { PickupBeats = pickup, Notes = Notes.Skip(lead.Count).Take(Notes.Count - lead.Count - trail).ToList() };
     }
 }
 
