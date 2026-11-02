@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { SITE_DIR, graceSheet, hundredthResult } from "../lib/shoot.mjs";
+import { SITE_DIR, hundredthResult, hymnData } from "../lib/shoot.mjs";
 
 const NAMES = { C: 0, Ds: 3, Fs: 6, A: 9 };
 
@@ -34,9 +34,12 @@ function loadSamples(dir) {
 
 /** The tunes a video can carry: notes as {pitchMidi, startBeat, durBeats}, and the tempo. */
 export function tune(id, siteDir = SITE_DIR) {
-  if (id === "amazing-grace") { const g = graceSheet(siteDir); return { notes: g.notes, tempo: g.tempoBpm, beatsPerBar: Number(String(g.timeSignature).split("/")[0]) || 3 }; }
   if (id === "old-hundredth") { const r = hundredthResult(); return { notes: r.notes, tempo: r.tempo, beatsPerBar: 4 }; }
-  throw new Error(`No tune "${id}".`);
+  // Any other is a hymn page's own tune (amazing-grace, holy-holy-holy…), at its published tempo.
+  if (!/^[a-z0-9-]+$/.test(id || "")) throw new Error(`No tune "${id}".`);
+  const d = hymnData(id, siteDir);
+  const [top, bottom] = String(d.time || "4/4").split("/").map(Number);
+  return { notes: d.notes, tempo: d.tempo, beatsPerBar: top && bottom ? (top * 4) / bottom : 4 };
 }
 
 /**

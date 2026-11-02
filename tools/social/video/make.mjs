@@ -17,13 +17,13 @@ import { IDENTIFY, openStudio } from "./studio.mjs";
 import { TAKES } from "./takes.mjs";
 
 /** The whole video: every beat's pictures, then the end card's. */
-export async function film(plan, { out, theme = "dark", executablePath, relayCdn = false, chromium, log = console.log } = {}) {
+export async function film(plan, { out, theme = "dark", look = "white", executablePath, relayCdn = false, chromium, log = console.log } = {}) {
   const studio = await openStudio({ theme, executablePath, relayCdn, chromium });
   const shots = [];
   try {
     for (const [i, beat] of plan.beats.entries()) {
       const page = await studio.newPage();
-      const d = new Director(page, path.join(out, "frames", `beat-${i + 1}`));
+      const d = new Director(page, path.join(out, "frames", `beat-${i + 1}`), { look });
       const started = Date.now();
       await page.goto(studio.origin + "/", { waitUntil: "domcontentloaded" });
       await d.setCaption(beat.caption, { hook: i === 0 });
@@ -75,6 +75,7 @@ async function main() {
   const rotation = angleFor();
   const theme = values.theme === "auto" ? rotation.theme : values.theme;
   const angle = values.idea.trim() ? "" : rotation.angle;
+  const look = angle ? rotation.look : "white";
   const out = path.resolve(values.out);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -93,6 +94,7 @@ async function main() {
     ({ plan, model, usage } = await planVideo(values.idea, {
       recent,
       angle,
+      ...(angle ? { lead: rotation.lead, format: rotation.format, tune: rotation.tune } : {}),
       apiKey: process.env.ANTHROPIC_API_KEY,
       model: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
       effort: process.env.ANTHROPIC_EFFORT || "medium",
@@ -100,13 +102,13 @@ async function main() {
     console.log(`[video] planned by ${model}: ${plan.beats.map((b) => `${b.take} ${b.seconds}s`).join(" → ")}`);
   }
 
-  const shots = await film(plan, { out, theme, executablePath: values["executable-path"], relayCdn: values["relay-cdn"] });
+  const shots = await film(plan, { out, theme, look, executablePath: values["executable-path"], relayCdn: values["relay-cdn"] });
   const { video, poster, seconds } = encode(shots, plan.soundtrack, out);
   const caption = `${plan.caption.trim()}\n\n${plan.hashtags.map((t) => "#" + String(t).replace(/^#+/, "")).join(" ")}`;
   fs.writeFileSync(path.join(out, "caption.txt"), caption);
   fs.writeFileSync(path.join(out, "post.json"), JSON.stringify({
     video: path.basename(video), poster: path.basename(poster), seconds: Number(seconds.toFixed(2)), bytes: fs.statSync(video).size,
-    caption, altText: plan.altText, notes: plan.notes, angle: angle || null, theme, plan, model, usage,
+    caption, altText: plan.altText, notes: plan.notes, angle: angle || null, format: angle ? rotation.format : null, theme, look, plan, model, usage,
   }, null, 2) + "\n");
   if (!values["keep-frames"]) fs.rmSync(path.join(out, "frames"), { recursive: true, force: true });
   console.log(`[video] ${video}: ${seconds.toFixed(1)} s, ${(fs.statSync(video).size / 1e6).toFixed(1)} MB`);

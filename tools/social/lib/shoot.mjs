@@ -47,12 +47,17 @@ function solfaEngine(siteDir) {
   return window.NfChoir;
 }
 
+/** A hymn page's own published tune (its hymn-data block): key, tempo, time, notes and MusicXML. */
+export function hymnData(slug, siteDir = SITE_DIR) {
+  const file = path.join(siteDir, "hymns", slug, "index.html");
+  const m = fs.existsSync(file) && /<script type="application\/json" id="hymn-data">([\s\S]*?)<\/script>/.exec(fs.readFileSync(file, "utf8"));
+  if (!m) throw new Error(`hymns/${slug}/index.html has no hymn-data block; build the site first.`);
+  return JSON.parse(m[1]);
+}
+
 /** Amazing Grace as its hymn page publishes it (the page's own JSON), shaped as a saved sheet. */
 export function graceSheet(siteDir = SITE_DIR) {
-  const html = fs.readFileSync(path.join(siteDir, "hymns/amazing-grace/index.html"), "utf8");
-  const m = /<script type="application\/json" id="hymn-data">([\s\S]*?)<\/script>/.exec(html);
-  if (!m) throw new Error("hymns/amazing-grace/index.html has no hymn-data block; build the site first.");
-  const d = JSON.parse(m[1]);
+  const d = hymnData("amazing-grace", siteDir);
   return {
     id: "grace", title: "Amazing Grace", key: d.key, tempoBpm: d.tempo, timeSignature: d.time, overallConfidence: 0.96,
     notes: solfaEngine(siteDir).label(d.notes.map((n) => ({ ...n, conf: 1 })), d.key), musicXml: d.musicXml, lyrics: "",
@@ -62,6 +67,27 @@ export function graceSheet(siteDir = SITE_DIR) {
 
 export function hundredthResult() {
   return JSON.parse(fs.readFileSync(path.join(HERE, "../fixtures/old-hundredth.json"), "utf8"));
+}
+
+/**
+ * The Practice tab's demo: a Playful singer nine days into a streak, the next drill on the path and an arcade stage of
+ * each quick game. Written by the app's own handlers (the API's practice queries over a seeded test database), so the
+ * screens draw exactly what they draw for a real account.
+ */
+export function practiceDemo() {
+  return JSON.parse(fs.readFileSync(path.join(HERE, "../fixtures/practice.json"), "utf8"));
+}
+
+/** A stage's answers marked as the server marks them, with the reward a good stage earns. */
+function gradeGame(deal, answers, progress) {
+  const marks = deal.rounds.map((r, i) => answers[i] === r.answer);
+  const right = marks.filter(Boolean).length;
+  const score = Math.round((100 * right) / Math.max(1, deal.rounds.length));
+  return {
+    game: deal.game, dealId: deal.dealId, score, right, answered: answers.length, rounds: deal.rounds.length, marks,
+    counted: true, notCounted: null, nextLevel: score >= 80 ? (deal.level || 1) + 1 : deal.level,
+    reward: { xpGained: score >= 80 ? 8 : 5, xp: progress.xp + 8, levelUp: false, level: progress.level, streak: progress.streak.current + 1, newBadges: [] },
+  };
 }
 
 function hundredthSheet() {
@@ -82,6 +108,22 @@ const IDENTIFY_FOUND = {
   match: { slug: "amazing-grace", title: "Amazing Grace", tune: "NEW BRITAIN", url: "https://notefusion.studio/hymns/amazing-grace", kind: "hymn", confidence: 0.32, firstLine: "Amazing grace! how sweet the sound" },
   notesHeard: 16, tooShort: false, secondsHeard: 15,
 };
+/** A song link's details as the API answers them (the demo's own words: no real video or channel is named). */
+const LINK_INFO = {
+  provider: "youtube", url: "https://youtu.be/notefusion-demo", title: "All People That on Earth Do Dwell", artist: "Hymn recording",
+  thumbnailUrl: null, durationSeconds: 154, maxSeconds: 360,
+};
+
+/** Amazing Grace as the worker returns a photographed page of it: the published notes, read with the score path's confidence. */
+function graceRead(siteDir) {
+  const g = graceSheet(siteDir);
+  return {
+    key: g.key, keyConfidence: 0.9, tempo: g.tempoBpm, timeSignature: g.timeSignature, musicXml: g.musicXml, notes: g.notes,
+    overallConfidence: 0.7, pitchRefined: false, chromaticSpelling: false, truncated: false, separated: false,
+    parts: null, partsMusicXml: "", hymnMatch: null,
+  };
+}
+
 const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 
 /**
@@ -91,6 +133,9 @@ const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers
  */
 export async function mockApi(ctx, siteDir, { readyAfterMs = 0 } = {}) {
   const grace = graceSheet(siteDir), hundredth = hundredthSheet(), result = hundredthResult();
+  const practice = practiceDemo(), read = graceRead(siteDir);
+  // What the last submit was, so the job answers with its sheet: a photo of a page is Amazing Grace, anything else Old Hundredth.
+  let sent = "take";
   const lib = [grace, hundredth].map(({ id, title, key, tempoBpm, timeSignature, createdAtUtc }) => ({ id, title, key, tempoBpm, timeSignature, createdAtUtc, preview: [] }));
   await ctx.route(`${API}/**`, (route) => {
     const req = route.request();
@@ -105,15 +150,35 @@ export async function mockApi(ctx, siteDir, { readyAfterMs = 0 } = {}) {
     if (p === "/api/library/hundredth") return json(hundredth);
     // Without the words: on a phone the words-under-notes grid scrolls sideways and shows one bar a row.
     if (p === "/api/shared/demo-sheet") return json({ ...hundredth, lyrics: "", sharedBy: "NoteFusion Demo" });
-    if (p === "/api/transcriptions" && req.method() === "POST") return json({ jobId: "demo-job", status: "Pending", stage: "queued", queuePosition: 0 }, 202);
+    if (p === "/api/transcriptions" && req.method() === "POST") {
+      sent = /filename="[^"]+\.(?:png|jpe?g|webp|pdf)"/i.test(req.postDataBuffer()?.toString("latin1") || "") ? "page" : "take";
+      return json({ jobId: "demo-job", status: "Pending", stage: "queued", queuePosition: 0 }, 202);
+    }
+    if (p === "/api/transcriptions/link/info") return json(LINK_INFO);
+    if (p === "/api/transcriptions/link" && req.method() === "POST") {
+      sent = "link";
+      return json({ jobId: "demo-job", status: "Pending", stage: "queued", queuePosition: 0 }, 202);
+    }
     // A fresh take has no parts yet (the hymnbook offer is only made then).
     if (readyAfterMs && /^\/api\/transcriptions\/jobs\/[^/]+\/events$/.test(p)) {
       return new Promise((r) => setTimeout(r, readyAfterMs)).then(() => route.fulfill({
         status: 200, headers: { ...CORS, "content-type": "text/event-stream" }, body: "event: ready\ndata: {}\n\nevent: ended\ndata: {}\n\n",
       })).catch(() => {});
     }
-    if (p.startsWith("/api/transcriptions/jobs/")) return json({ jobId: "demo-job", status: "done", progress: 1, stage: "transcribing", result: { ...result, parts: null, partsMusicXml: "" } });
+    if (p.startsWith("/api/transcriptions/jobs/")) {
+      const done = sent === "page" ? read : { ...result, parts: null, partsMusicXml: "" };
+      return json({ jobId: "demo-job", status: "done", progress: 1, stage: "transcribing", result: done });
+    }
     if (p === "/api/hymns/identify") return json(IDENTIFY_FOUND);
+    if (p === "/api/practice/progress") return json(practice.progress);
+    if (p === "/api/practice/drills/next" || p === "/api/practice/drills/today") return json(practice.next);
+    if (p === "/api/practice/games/grade" && req.method() === "POST") {
+      const body = req.postDataJSON() || {};
+      const deal = Object.values(practice).find((x) => x && x.dealId === body.dealId);
+      return deal ? json(gradeGame(deal, body.answers || [], practice.progress)) : json({ code: "NOT_FOUND", message: "Not found." }, 404);
+    }
+    const game = /^\/api\/practice\/games\/([a-z-]+)$/.exec(p);
+    if (game && practice["game:" + game[1]]) return json(practice["game:" + game[1]]);
     if (req.method() === "GET") return json({ code: "NOT_FOUND", message: "Not found." }, 404);
     return route.fulfill({ status: 204, headers: CORS });
   });

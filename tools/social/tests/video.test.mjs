@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FPS, Director, concatList, ease } from "../video/director.mjs";
 import { endCardHtml } from "../video/endcard.mjs";
-import { END_CARD_SECONDS, answerText, callClaude, check, planVideo, requestBody, schema, systemPrompt } from "../video/plan.mjs";
-import { mix, pick, sampleMidi } from "../video/soundtrack.mjs";
+import { END_CARD_SECONDS, TUNES, answerText, callClaude, check, planVideo, requestBody, schema, systemPrompt } from "../video/plan.mjs";
+import { mix, pick, sampleMidi, tune } from "../video/soundtrack.mjs";
 import { TAKES, TAKE_IDS } from "../video/takes.mjs";
 
 const GOOD = {
@@ -74,7 +74,8 @@ test("the request: the model, a cached system prompt with the brand brief, the s
   assert.equal(body.fallbacks, "default");
   assert.equal(body.thinking, undefined);
   assert.match(body.messages[0].content, /<idea>\nchoir directors\n<\/idea>/);
-  assert.match(body.messages[0].content, /hum-record \(at least 7 s\)/);
+  assert.match(body.messages[0].content, /hum-record \(at least 7 s; shows old-hundredth\)/);
+  assert.match(body.messages[0].content, /game-scale \(at least 6 s\)/);
   const again = requestBody("x", { problems: ["Beat 1 has no caption."] });
   assert.match(again.messages[0].content, /fix every one:\n- Beat 1 has no caption\./);
   assert.ok(systemPrompt().length > 3000);
@@ -187,15 +188,74 @@ test("the recent posts go to Claude so the next video takes another angle", () =
   assert.doesNotMatch(requestBody("x").messages[0].content, /<recent>/);
 });
 
-test("each two-hour slot of a day gets its own angle and the look alternates", async () => {
-  const { ANGLES, angleFor } = await import("../video/angles.mjs");
+test("each two-hour slot of a day opens on its own feature, told its own way, and the look alternates", async () => {
+  const { ANGLES, FORMATS, FREE_TUNES, angleFor } = await import("../video/angles.mjs");
   const day = [...Array(12)].map((_, s) => angleFor(new Date(Date.UTC(2026, 10, 2, s * 2, 47))));
   assert.equal(new Set(day.map((d) => d.angle)).size, 12);
+  assert.equal(new Set(day.map((d) => d.lead)).size, 12);
+  assert.equal(new Set(day.map((d) => d.format)).size, 12);
   assert.deepEqual(day.slice(0, 2).map((d) => d.theme), ["dark", "light"]);
+  assert.equal(new Set(day.map((d) => d.look)).size, 3);
   const tomorrow = angleFor(new Date(Date.UTC(2026, 10, 3, 0, 47)));
   assert.notEqual(tomorrow.angle, day[0].angle);
-  assert.equal(ANGLES.length, 12);
-  const body = requestBody("", { angle: "Choir directors" });
+  assert.notEqual(tomorrow.format, day[0].format);
+  // One angle per take: every feature gets its turn, and each lead is a take the director can film.
+  assert.deepEqual(ANGLES.map((a) => a.lead).sort(), [...TAKE_IDS].sort());
+  assert.ok(FORMATS.length >= 12);
+  for (const t of FREE_TUNES) assert.ok(TUNES.includes(t), t);
+  const body = requestBody("", { angle: "Choir directors", lead: "game-staff", format: "A quiz to the viewer.", tune: "abide-with-me" });
   assert.match(body.messages[0].content, /today's angle for this video: Choir directors/);
-  assert.doesNotMatch(requestBody("my idea", { angle: "Choir directors" }).messages[0].content, /today's angle/);
+  assert.match(body.messages[0].content, /Open on the take "game-staff"/);
+  assert.match(body.messages[0].content, /How to tell it this time: A quiz to the viewer\./);
+  assert.match(body.messages[0].content, /The tune for the piano, unless your takes show a tune: abide-with-me\./);
+  const mine = requestBody("my idea", { angle: "Choir directors", lead: "game-staff", format: "A quiz." }).messages[0].content;
+  assert.doesNotMatch(mine, /today's angle|Open on the take|How to tell it/);
+});
+
+test("a scheduled video opens on its angle's take and does not fall back on the old sequence", () => {
+  const plan = {
+    ...GOOD,
+    beats: [
+      { take: "game-staff", seconds: 8, caption: "Can you read this note?" },
+      { take: "game-which-note", seconds: 8, caption: "Now name it by ear" },
+    ],
+    soundtrack: "abide-with-me",
+  };
+  assert.deepEqual(check(plan, { lead: "game-staff" }), []);
+  assert.match(check(plan, { lead: "transpose" }).join(" "), /first beat must be the take "transpose"/);
+  const old = { ...GOOD, beats: [{ take: "fix-note", seconds: 6, caption: "One note was wrong" }, ...GOOD.beats] };
+  assert.match(check(old, { lead: "fix-note" }).join(" "), /at most one of hum-record/);
+  // A video that opens on a core take may use the others.
+  assert.deepEqual(check(GOOD, { lead: "hum-record" }), []);
+  const twice = { ...GOOD, beats: [...GOOD.beats, GOOD.beats[1]] };
+  assert.match(check(twice).join(" "), /each take once/);
+});
+
+test("the piano plays the tune the takes show, and any tune when they show none", () => {
+  assert.deepEqual(check({ ...GOOD, soundtrack: "amazing-grace" }), []);
+  assert.match(check({ ...GOOD, soundtrack: "abide-with-me" }).join(" "), /The takes show old-hundredth and amazing-grace: the soundtrack must be one of them/);
+  const games = { ...GOOD, beats: [{ take: "game-which-note", seconds: 8, caption: "Name this note" }, { take: "game-scale", seconds: 8, caption: "Now the scale" }] };
+  assert.deepEqual(check({ ...games, soundtrack: "lead-kindly-light" }), []);
+  assert.match(check({ ...games, soundtrack: "jingle" }).join(" "), /soundtrack must be one of/);
+});
+
+test("every tune a plan may choose is one the piano can play: a hymn page's own notes, or Old Hundredth", () => {
+  for (const id of TUNES) {
+    const t = tune(id);
+    assert.ok(t.notes.length >= 20 && t.tempo > 0 && t.beatsPerBar > 0, id);
+  }
+  assert.throws(() => tune("../secrets"), /No tune/);
+});
+
+test("the practice demo the arcade takes play is a whole deal of each game, answers included", async () => {
+  const { practiceDemo } = await import("../lib/shoot.mjs");
+  const demo = practiceDemo();
+  assert.equal(demo.progress.track, "playful");
+  assert.ok(demo.next.notes.length > 0);
+  for (const game of ["which-note", "staff", "hymn", "which-scale"]) {
+    const deal = demo["game:" + game];
+    assert.equal(deal.game, game);
+    assert.ok(deal.rounds.length >= 4, game);
+    for (const r of deal.rounds) assert.ok(r.choices.includes(r.answer), `${game} round ${r.index}`);
+  }
 });
