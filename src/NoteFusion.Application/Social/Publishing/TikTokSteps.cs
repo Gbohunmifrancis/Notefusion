@@ -8,12 +8,24 @@ namespace NoteFusion.Application.Social.Publishing;
 /// TikTok's publishing, one step a call: the upload begun (to the inbox as a draft, or posted outright with
 /// <see cref="SocialSettings.TikTokDirectPost"/>) and the video sent from our store in TikTok's chunks, then looked at
 /// until TikTok says it is in the inbox, posted or failed. An unreachable TikTok before the upload began is tried again;
-/// an upload cut off is failed for a person (TikTok may have it all), as is anything TikTok refuses.
+/// an upload cut off is failed for a person (TikTok may have it all), as is anything TikTok refuses. A draft in the inbox
+/// is looked at every <see cref="InboxLook"/> until someone posts it in the app (then it is Published, and its files go),
+/// for as long as its files are kept.
 /// </summary>
 public static class TikTokSteps
 {
     public const int MaxLooks = 60;
     public static readonly TimeSpan Look = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often a draft waiting in the TikTok inbox is asked about.</summary>
+    public static readonly TimeSpan InboxLook = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// TikTok's refusal of a direct post from an app it has not audited to a public account. Such a post goes to the
+    /// inbox as a draft instead (the direct scopes include <c>video.upload</c>), so posting works before the audit and
+    /// goes out directly once it passes.
+    /// </summary>
+    public const string UnauditedRefusal = "unaudited_client_can_only_post_to_private_accounts";
 
     /// <summary>Public when the account may post publicly; TikTok keeps an unaudited app's posts to SELF_ONLY.</summary>
     public const string PreferredPrivacy = "PUBLIC_TO_EVERYONE";
@@ -21,6 +33,12 @@ public static class TikTokSteps
     public static async Task StepAsync(ITikTokApi api, ISocialMediaStore store, SocialSettings settings, SocialPost post,
         SocialPostTarget t, SocialConnection c, string token, DateTime now, CancellationToken ct)
     {
+        if (t.Status == SocialTargetStatus.InInbox)
+        {
+            await LookAtDraftAsync(api, t, c, token, now, ct);
+            return;
+        }
+
         if (t.Status == SocialTargetStatus.Pending)
         {
             var video = post.Media.FirstOrDefault(m => m.IsVideo);
@@ -45,6 +63,8 @@ public static class TikTokSteps
 
             var init = await api.InitAsync(token, new TikTokInit(settings.TikTokDirectPost, video.Bytes,
                 settings.TikTokDirectPost ? post.Caption : null, privacy), ct);
+            if (init.IsFailure && settings.TikTokDirectPost && init.Error.Message.Contains(UnauditedRefusal, StringComparison.Ordinal))
+                init = await api.InitAsync(token, new TikTokInit(false, video.Bytes), ct);
             if (init.IsFailure)
             {
                 FailOrRetry(t, init.Error, now);
@@ -85,7 +105,7 @@ public static class TikTokSteps
         switch (status.Value.Status)
         {
             case "SEND_TO_USER_INBOX":
-                t.SentToInbox(now);
+                t.SentToInbox(now, now + InboxLook);
                 return;
             case "PUBLISH_COMPLETE":
                 var id = status.Value.PostId;
@@ -98,6 +118,21 @@ public static class TikTokSteps
                 t.Processing(t.WorkId ?? string.Empty, null, now + Look);
                 return;
         }
+    }
+
+    /// <summary>A draft in the inbox: Published once someone has posted it in the TikTok app, else asked again later.</summary>
+    private static async Task LookAtDraftAsync(
+        ITikTokApi api, SocialPostTarget t, SocialConnection c, string token, DateTime now, CancellationToken ct)
+    {
+        var status = await api.GetStatusAsync(token, t.WorkId ?? string.Empty, ct);
+        if (status.IsSuccess && status.Value.Status == "PUBLISH_COMPLETE")
+        {
+            var id = status.Value.PostId;
+            t.Published(id, id is null ? null : $"https://www.tiktok.com/@{c.Handle}/video/{id}", now);
+            return;
+        }
+        // Still waiting (or TikTok did not say): it stays in the inbox, and is asked about again.
+        t.LookAgainAt(now + InboxLook);
     }
 
     private static void FailOrRetry(SocialPostTarget t, Error error, DateTime now) =>

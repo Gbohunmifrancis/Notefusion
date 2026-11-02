@@ -790,9 +790,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   MP4, poster and post.json are the run's artifact. No person or voice: no Anthropic model makes them. Every two hours
   (cron, twelve a day, each its own `angles.mjs` angle and alternating dark/light) it reads the last 30 captions and hands
   the video to the keyed `/api/social/automation/videos` (`SocialAutomationController`, `X-Social-Automation-Key` =
-  `Social__AutomationKey`, secret `SOCIAL_AUTOMATION_KEY`): a TikTok inbox draft while TikTok takes one (5 pending in any
-  24 h, `SocialAutomation.TikTokDraftsPerDay`), else a Ready post on the Social page (`SocialPost.Ready`, no targets) that
-  an admin sends (`POST …/posts/{id}/send`, fresh unlock) or dismisses; never public by itself, 16 a day at most.
+  `Social__AutomationKey`, secret `SOCIAL_AUTOMATION_KEY`): a TikTok post while TikTok takes one (5 in any 24 h,
+  `SocialAutomation.TikTokDraftsPerDay`; posted outright with `Social__TikTokDirectPost`, else an inbox draft), else a Ready
+  post on the Social page (`SocialPost.Ready`, no targets) that an admin sends (`POST …/posts/{id}/send`, fresh unlock) or
+  dismisses; never Instagram by itself, 16 a day at most.
 - Scheduled social posts (`Application/Social`, `Infrastructure/Social`, console Content & mail › Social, docs/DEPLOYMENT.md
   §3.4): NoteFusion's own Instagram (Instagram API with Instagram Login) and TikTok (Login Kit + Content Posting API) are
   connected once from the page (`POST /api/admin/social/connect/{platform}` → the platform's sign-in → the anonymous
@@ -804,8 +805,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   rung on save) one step a run, each step claimed before the call (`PublishDueSocialPostsCommand`, `InstagramSteps`: a
   photo, a Reel, or a carousel's items then the carousel, looked at until FINISHED and published once — a lost answer is
   looked at again, never published twice; `TikTokSteps`: chunked FILE_UPLOAD to the inbox as a draft, or posted with
-  `Social__TikTokDirectPost`, looked at until it settles). Only an unreached platform before anything was made is retried
-  (3 tries); refusals fail in the platform's words for a person's Retry. Files go 30 days after a settled post. Admin routes
+  `Social__TikTokDirectPost` (TikTok's refusal of an unaudited app's direct post, `UnauditedRefusal`, sends it to the inbox
+  instead), looked at until it settles; a draft in the inbox is asked after hourly, `InboxLook`, until TikTok says it was
+  posted). Only an unreached platform before anything was made is retried (3 tries); refusals fail in the platform's words
+  for a person's Retry. Files go 3 hours after every platform confirms the post (`KeepAfterPosted`), else 30 days after a
+  settled post. Admin routes
   behind a fresh unlock and in the audit log (`ConnectSocialAccount`…`RetrySocialPost`); the console uploads with
   `FormData` (`api/client.ts`). Draft with Claude (`Application/Social/Drafting`, `POST /api/admin/social/drafts|slides`,
   no fresh unlock as neither posts): `ClaudeSocialWriter` (raw Messages API over `OutboundResilience.Anthropic`,
