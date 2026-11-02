@@ -963,6 +963,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   above the tab bar and the mini player): Home (Send us a message with the typical reply time, `GET /api/support/info`
   `GetSupportInfoQuery`: the median wait over 60 days once 5 were answered, else "within a few hours"; the `HELP` questions,
   searchable; Follow us on X, x.com/NoteFusion), Messages (the chat) and Help, on a tab bar; web-admin `/support`. Threads go with their account.
+  The console's Draft button (`POST /api/admin/support/conversations/{id}/draft`, `DraftSupportReplyCommand`) has Claude draft
+  the next reply from the newest 30 messages and the account's facts (plan, free ones left, latest 5 jobs and checkouts; never
+  an address, token or payment detail), its rules and the product's facts in `Support/support-writer.md`: the draft fills the
+  reply box and "Check first" notes show above it; nothing is sent or saved. Every in-app use of Claude goes through
+  `Common/Ai/IClaude` (`Infrastructure/Ai/ClaudeClient`: the Social page's `Anthropic__ApiKey`/`__Model`, a JSON schema answer,
+  the system prompt cached, `OutboundResilience.Anthropic`; `AI_OFF` without the key).
   The phone: `screens/SupportChatScreen` (route `SupportChat`, its stream by XHR while in front, a read every 15 s otherwise),
   the one floating `components/SupportBubble` on Home only (a dot for an unread answer, `lib/supportSeen`), and "Chat with us" in
   Profile and Help; pushes `SupportChat` (the customer) and `AdminSupport` (an admin: the console's Support page).

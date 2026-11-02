@@ -1881,6 +1881,12 @@ export interface SupportRow {
   closed: boolean;
 }
 
+/** POST /api/admin/support/conversations/{id}/draft: Claude's draft reply and what to check first (mirrors SupportDraftDto). */
+export interface SupportDraft {
+  reply: string;
+  notes: string;
+}
+
 export interface SupportThread {
   id: string;
   userId: string | null;

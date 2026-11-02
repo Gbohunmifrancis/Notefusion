@@ -1,13 +1,14 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, ExternalLink, Globe, Loader2, MessageCircle, RotateCcw, Send, Smartphone } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, Globe, Loader2, MessageCircle, RotateCcw, Send, Smartphone, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { getSupportInbox, getSupportThread, replySupport, setSupportClosed } from "@/api/endpoints";
+import { ApiError } from "@/api/client";
+import { draftSupportReply, getSupportInbox, getSupportThread, replySupport, setSupportClosed } from "@/api/endpoints";
 import type { SupportRow, SupportThread } from "@/api/types";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyView, ErrorView, LoadingView } from "@/components/StateView";
@@ -119,7 +120,11 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const [notes, setNotes] = useState("");
   const end = useRef<HTMLDivElement | null>(null);
+  const last = thread.messages[thread.messages.length - 1];
+  const awaitingReply = !!last && !last.fromAdmin;
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -138,11 +143,27 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
     try {
       await replySupport(thread.id, body);
       setDraft("");
+      setNotes("");
       refresh();
     } catch {
       toast.error("Couldn’t send that. Try again.");
     } finally {
       setSending(false);
+    }
+  }
+
+  /** Claude's draft goes into the reply box to be read, edited and sent; what to check first shows above it. */
+  async function draftReply() {
+    if (drafting) return;
+    setDrafting(true);
+    try {
+      const d = await draftSupportReply(thread.id);
+      setDraft(d.reply);
+      setNotes(d.notes);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn’t draft a reply. Try again.");
+    } finally {
+      setDrafting(false);
     }
   }
 
@@ -215,7 +236,23 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
         <div ref={end} />
       </div>
 
+      {notes && (
+        <p className="border-t border-border bg-sidebar-accent/60 px-3 py-2 text-[12.5px] text-muted-foreground">
+          <span className="font-medium text-foreground">Check first:</span> {notes}
+        </p>
+      )}
       <form onSubmit={(e) => void send(e)} className="flex items-end gap-2 border-t border-border p-3">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={drafting || !awaitingReply}
+          onClick={() => void draftReply()}
+          aria-label="Draft a reply with Claude"
+          title={awaitingReply ? "Draft a reply from the thread and the account" : "They haven’t written since the last reply"}
+        >
+          {drafting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+          Draft
+        </Button>
         <label htmlFor="support-reply" className="sr-only">Reply</label>
         <textarea
           id="support-reply"
