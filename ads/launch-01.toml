@@ -1,0 +1,29 @@
+# Launch 01: sign-ups from Nigeria, optimised for the Conversions API's CompleteRegistration.
+# Check it (creates nothing):      Actions › Meta ads › check-plan, target ads/launch-01.toml
+# Create it, everything PAUSED:     … launch-paused, with the owner's words in "approved"
+# Switch on:                        … activate <campaign, ad set and ad ids>, again with the owner's words
+# Fill in video_url from a promo video on the console's Social page (its file's address on R2), and the text from
+# docs/marketing/brand-brief.md's voice (the ad-creative / primary-text / headlines skills).
+
+[campaign]
+name = "NoteFusion | Sign-ups | NG | 2026-11"   # don't rename after launch: it is how the tool finds it again
+objective = "OUTCOME_LEADS"                     # a website sign-up; OUTCOME_SALES with optimise_for = "Purchase" later
+special_category = []
+
+[[adset]]
+name = "Prospecting · NG"
+daily_budget_usd = 10                            # the account's total stays under META_ADS_MAX_DAILY_USD
+countries = ["NG"]
+optimise_for = "CompleteRegistration"            # CompleteRegistration | InitiateCheckout | Purchase
+age_min = 18
+
+[[ad]]
+name = "V1 · hum a hymn, get the solfa"
+adset = "Prospecting · NG"
+type = "video"
+video_url = ""                                   # https://… the promo video's MP4
+thumbnail_url = ""                               # optional: its poster
+title = "Hum it. Get the tonic solfa."
+text = """"""
+cta = "SIGN_UP"
+link = "https://notefusion.studio/tools/hum-to-sheet-music"

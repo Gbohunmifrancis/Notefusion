@@ -516,6 +516,46 @@ a minute and a few US cents.
 
 ---
 
+### 3.5 Meta's Conversions API (ads on Facebook and Instagram)
+
+Tells Meta which of our ads led to a sign-up, a checkout started or a payment, from our own server: no Meta pixel or
+script on any page. Only visitors who arrived from one of our Meta ads are ever sent: `track.js` passes the link's
+`fbclid` with the page view, the API keeps it as a `MetaAdClick` (with the browser's User-Agent, deleted after 28 days)
+and ties it to the account once that browser signs in; `MetaConversionsWorker` (every 5 min) stages
+`CompleteRegistration` (an account made within 7 days of the click), `InitiateCheckout` and `Purchase` (web checkouts,
+never Google Play) once each as `MetaConversion` rows and sends them in batches (email and account id SHA-256 hashed, the
+click id, the User-Agent, country; amount, currency and plan for checkouts), at most 3 tries, Meta deduplicating on each
+row's id. The privacy policy's "Who else sees it" says so.
+
+1. Events Manager › Connect data sources › Web: make a dataset for notefusion.studio (no pixel needed on the site). Its id
+   is the dataset id.
+2. Business settings › System users: a system user with the dataset assigned, then Generate token (permissions
+   `ads_management`, `business_management`); keep it only as the GitHub secret below.
+3. Optionally Events Manager › Test events: copy its test code into `META_TEST_EVENT_CODE`, deploy, click one of the ads,
+   sign up, and watch the events arrive there; then empty the variable and deploy again to send live data.
+4. Ads: point them at notefusion.studio pages (the converter tools, `/app`), and in the ad set choose the dataset and the
+   event to optimise for (`CompleteRegistration` to start, `Purchase` once there are enough).
+
+| GitHub var/secret | Container var | Default | Notes |
+|---|---|---|---|
+| `META_DATASET_ID` (var) | `MetaConversions__DatasetId` | — | Off unless both this and the token are set. |
+| `META_CAPI_TOKEN` (secret) | `MetaConversions__AccessToken` | — | The system user's token. Never in chat or the repo. |
+| `META_TEST_EVENT_CODE` (var) | `MetaConversions__TestEventCode` | — | Sends to Test events instead of live data while set. |
+
+The worker's line on System Health is `MetaConversions` (staged, sent, failed, clicks deleted); a refused batch's reason is
+kept on each row's `Error`.
+
+**Running the ads** (`tools/ads/meta_ads.py`, the manual **Meta ads** workflow, the `meta-ads` skill): status, numbers, a plan
+from `ads/*.toml` checked or created paused, and activate / pause / budget only with the owner's words in `approved`.
+
+| GitHub var/secret | Notes |
+|---|---|
+| `META_ADS_TOKEN` (secret) | A system user's token with `ads_management`, the ad account and the Page assigned (can be the same system user as above). |
+| `META_AD_ACCOUNT_ID` (var) | The ad account (USD), `act_…` or its number. Set a spending limit on it in Ads Manager too. |
+| `META_PAGE_ID` (var) | NoteFusion's Facebook Page, which the ads run as. |
+| `META_IG_ACTOR_ID` (var, optional) | The Instagram account the ads run as. |
+| `META_ADS_MAX_DAILY_USD` (var) | The most the active ad sets may spend a day together (20 when unset). |
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

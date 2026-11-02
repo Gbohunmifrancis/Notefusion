@@ -69,6 +69,12 @@ test("a link's campaign tags: utm_*, ?ref= or ?via=, decoded, the first of each,
   assert.deepEqual(plain(campaignFrom("")), {});
 });
 
+test("Meta's click id rides with the campaign tags, up to 400 characters, and goes on the wire", () => {
+  assert.deepEqual(plain(campaignFrom("?utm_source=facebook&fbclid=IwAR0abc")), { utmSource: "facebook", fbclid: "IwAR0abc" });
+  assert.equal(campaignFrom("?fbclid=" + "a".repeat(500)).fbclid.length, 400);
+  assert.equal(plain(wire({ id: "abcdefgh", kind: "pageview", at: 0, fbclid: "IwAR0abc" }, 0)).fbclid, "IwAR0abc");
+});
+
 test("a page load reopens what an earlier page beaconed", () => {
   assert.ok(reopen([ev(1, { b: 5 }), ev(2)]).every((e) => !("b" in e)));
 });

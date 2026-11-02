@@ -46,7 +46,7 @@
   var BACKOFF_MS = [5000, 30000, 120000];
   var WIRE_FIELDS = ["id", "kind", "name", "path", "target", "referrer", "device", "detail"];
   /** Sent only when the page's link carried them, so the usual event costs nothing more. */
-  var CAMPAIGN_FIELDS = ["utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent", "ref"];
+  var CAMPAIGN_FIELDS = ["utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent", "ref", "fbclid"];
 
   /** Drops what is past keeping: events older than the API honours, then the oldest past MAX_KEPT. */
   function trim(events, now) {
@@ -120,10 +120,12 @@
   function settled(status) { return status >= 200 && status < 500 && status !== 408 && status !== 429; }
 
   /**
-   * The campaign tags of a page's query string (utm_source … utm_content, and ?ref= or its alias ?via=), as the event's
-   * campaign fields: only those present, each at most 200 characters. Plain string work, so it runs anywhere.
+   * The campaign tags of a page's query string (utm_source … utm_content, ?ref= or its alias ?via=, and Meta's ?fbclid=), as
+   * the event's campaign fields: only those present, each at most 200 characters (a click id 400). Plain string work, so it runs anywhere.
    */
-  var CAMPAIGN_PARAMS = { utm_source: "utmSource", utm_medium: "utmMedium", utm_campaign: "utmCampaign", utm_term: "utmTerm", utm_content: "utmContent", ref: "ref", via: "ref" };
+  // fbclid: Meta's click id on a link from a Meta ad. The API keeps it (with this browser's User-Agent) only for the
+  // Conversions API, to tell Meta which ad led to a sign-up or a purchase; it is never stored on the event.
+  var CAMPAIGN_PARAMS = { utm_source: "utmSource", utm_medium: "utmMedium", utm_campaign: "utmCampaign", utm_term: "utmTerm", utm_content: "utmContent", ref: "ref", via: "ref", fbclid: "fbclid" };
   function campaignFrom(search) {
     var out = {};
     String(search || "").replace(/^\?/, "").split("&").forEach(function (pair) {
@@ -131,7 +133,7 @@
       if (!field || out[field]) return;
       var value;
       try { value = decodeURIComponent((i < 0 ? "" : pair.slice(i + 1)).replace(/\+/g, " ")).trim(); } catch (e) { return; }
-      if (value) out[field] = value.slice(0, 200);
+      if (value) out[field] = value.slice(0, field === "fbclid" ? 400 : 200);
     });
     return out;
   }
