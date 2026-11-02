@@ -86,6 +86,9 @@ public sealed class EmailSender : IEmailSender
     public Task SendTranscriptionFailedAsync(EmailRecipient to, bool onPro, CancellationToken ct = default)
         => TrySendAsync(EmailKind.TranscriptionTips, _template.TranscriptionFailed(to, onPro), ct);
 
+    public Task SendSupportFollowUpAsync(EmailRecipient to, NoteFusion.Application.Support.SupportFollowUpEmail email, CancellationToken ct = default)
+        => TrySendAsync(EmailKind.SupportFollowUp, _template.SupportFollowUp(to, email), ct);
+
     public Task SendCustomEmailAsync(
         EmailRecipient to,
         string subject,

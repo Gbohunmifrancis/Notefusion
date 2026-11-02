@@ -322,6 +322,15 @@ public sealed class RecordingEmailSender : IEmailSender
 
     public List<(EmailRecipient To, string Subject, string Heading, string BodyHtml, string? CtaText, string? CtaUrl)> CustomEmails { get; } = [];
 
+    public List<(EmailRecipient To, NoteFusion.Application.Support.SupportFollowUpEmail Email)> SupportFollowUps { get; } = [];
+
+    public Task SendSupportFollowUpAsync(EmailRecipient to, NoteFusion.Application.Support.SupportFollowUpEmail email, CancellationToken ct = default)
+    {
+        Sent.Add(("SupportFollowUp", to));
+        SupportFollowUps.Add((to, email));
+        return Task.CompletedTask;
+    }
+
     public Task SendTranscriptionFailedAsync(EmailRecipient to, bool onPro, CancellationToken ct = default)
     {
         Sent.Add((onPro ? "transcription-failed-pro" : "transcription-failed", to));

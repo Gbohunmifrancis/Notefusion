@@ -46,6 +46,18 @@ public class SupportConversation : BaseEntity
     public DateTime? CustomerReadAtUtc { get; private set; }
     public DateTime? ClosedAtUtc { get; private set; }
 
+    /// <summary>
+    /// The customer message the assistant last looked at to answer while no one was in (its time): each message is
+    /// looked at once, whether or not it could be answered.
+    /// </summary>
+    public DateTime? AutoReplyCheckedAtUtc { get; private set; }
+
+    /// <summary>
+    /// When the customer was asked whether our answer sorted it out (an email and a note in the chat), after going quiet;
+    /// cleared when they write. The thread closes a few days after it if they stay quiet.
+    /// </summary>
+    public DateTime? FollowUpSentAtUtc { get; private set; }
+
     public bool IsClosed => ClosedAtUtc is not null;
 
     /// <summary>Something the customer wrote that no admin has opened since.</summary>
@@ -83,12 +95,20 @@ public class SupportConversation : BaseEntity
         LastCustomerMessageAtUtc = utcNow;
         CustomerReadAtUtc = utcNow;
         ClosedAtUtc = null;
+        FollowUpSentAtUtc = null;
     }
 
+    /// <summary>The assistant wrote (an automatic answer or a follow-up note): no admin has read anything by it.</summary>
+    public void AssistantWrote(DateTime utcNow) => LastMessageAtUtc = utcNow;
+
+    public void FollowedUp(DateTime utcNow) => FollowUpSentAtUtc = utcNow;
+
+    /// <summary>An admin answered: read, and a new answer for the assistant to check in about later.</summary>
     public void AdminWrote(DateTime utcNow)
     {
         LastMessageAtUtc = utcNow;
         AdminReadAtUtc = utcNow;
+        FollowUpSentAtUtc = null;
     }
 
     public void ReadByAdmin(DateTime utcNow) => AdminReadAtUtc = utcNow;
@@ -108,7 +128,7 @@ public class SupportConversation : BaseEntity
     }
 }
 
-/// <summary>One message in a <see cref="SupportConversation"/>: the customer's, or an admin's answer.</summary>
+/// <summary>One message in a <see cref="SupportConversation"/>: the customer's, an admin's answer, or the assistant's.</summary>
 public class SupportMessage : BaseEntity
 {
     public const int BodyMaxLength = 2000;
@@ -117,10 +137,26 @@ public class SupportMessage : BaseEntity
 
     public Guid ConversationId { get; private set; }
 
-    /// <summary>The admin who answered; null for the customer's own message.</summary>
+    /// <summary>The admin who answered; null for the customer's own message and the assistant's.</summary>
     public Guid? AdminId { get; private set; }
 
-    public bool FromAdmin => AdminId is not null;
+    /// <summary>
+    /// Written by NoteFusion's assistant, not a person: an answer while no one was in, or a follow-up note. Shown as the
+    /// assistant's, and never counted as the customer's or as an admin's answer.
+    /// </summary>
+    public bool Automatic { get; private set; }
+
+    /// <summary>From NoteFusion's side: an admin's answer or the assistant's.</summary>
+    public bool FromAdmin => AdminId is not null || Automatic;
+
+    /// <summary>The assistant's message; null when empty.</summary>
+    public static SupportMessage? Assistant(Guid conversationId, string? body, DateTime utcNow)
+    {
+        var message = Create(conversationId, null, body, utcNow);
+        if (message is not null)
+            message.Automatic = true;
+        return message;
+    }
 
     public string Body { get; private set; } = string.Empty;
 

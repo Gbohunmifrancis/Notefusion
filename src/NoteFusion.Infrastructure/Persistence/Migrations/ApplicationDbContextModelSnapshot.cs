@@ -1935,6 +1935,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("AdminReadAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("AutoReplyCheckedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("ClosedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1947,6 +1950,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("FollowUpSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("LastCustomerMessageAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -1994,6 +2000,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("AdminId")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("Automatic")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Body")
                         .IsRequired()
