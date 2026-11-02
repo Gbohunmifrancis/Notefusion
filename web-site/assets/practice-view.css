@@ -57,6 +57,9 @@
 .pv-path { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
 .pv-drill .pv-unit-bar { height: 3px; margin-top: -4px; }
 /* A unit or grade finished: a short card above the marks (the toast or burst plays too). */
+.pv-tip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--blue-soft); }
+.pv-tip p { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--ink); }
+.pv-tip .pv-tip-doh { flex: none; }
 .pv-milestone { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--blue); background: var(--blue-soft); }
 .pv-milestone strong { display: block; color: var(--ink); }
 .pv-milestone p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }

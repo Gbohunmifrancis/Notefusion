@@ -217,6 +217,15 @@ public sealed class PracticeController : ApiControllerBase
     /// XP, level, streak, weekly goal, badges, the last seven days, the track (null until chosen), the practice modes
     /// live for that track (<c>modes</c>), and while a season is on, <c>season</c>: its path's card (the carols, the Midnight path).
     /// </summary>
+    /// <summary>
+    /// Doh's one tip for the take just marked (its marks' <c>coachId</c>), written by Claude from the marks alone; once per
+    /// take, only by its singer (404 <c>PRACTICE_TIP_GONE</c> otherwise), <c>AI_OFF</c> while Claude is not set up.
+    /// </summary>
+    [HttpPost("coach/{coachId}")]
+    [NoActivity]
+    public async Task<IActionResult> Coach(string coachId, CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Practice.Coach.GetPracticeTipCommand(coachId), ct));
+
     [HttpGet("progress")]
     public async Task<IActionResult> Progress(CancellationToken ct)
         => HandleResult(await _sender.Send(new GetPracticeProgressQuery(), ct));

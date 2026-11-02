@@ -232,6 +232,7 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
                   marks={noteMarks(grade.marks, sung.notes).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? null : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  coachId={grade.marks?.coachId}
                   playful={playful}
                 >
                   {!playful && takeUri ? (

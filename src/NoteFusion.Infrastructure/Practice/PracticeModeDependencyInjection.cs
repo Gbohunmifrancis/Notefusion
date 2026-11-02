@@ -10,6 +10,8 @@ public static class PracticeModeDependencyInjection
     public static IServiceCollection AddPracticeModes(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(ResolveSettings(configuration));
+        // Marked takes waiting for Doh's tip (the practice coach).
+        services.AddSingleton<Application.Practice.Coach.IPracticeCoachTakes, InMemoryPracticeCoachTakes>();
         return services;
     }
 

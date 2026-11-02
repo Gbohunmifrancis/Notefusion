@@ -589,6 +589,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   "Listening back…" while the take uploads, "Checking each note…", "Still marking — slow connection" after 8 s; then
   `useMarkReveal` lands the marks 120 ms apart (in tune pops with a light buzz and plays as a run, sound on), counts the
   score up, and the reward toast and confetti wait for it; Reduce Motion shows it at once.
+  Doh's tip (the practice coach, `Application/Practice/Coach`): a drill's or a note-by-note mode's marks carry `coachId` while
+  Claude is set up (`PracticeCoaching` keeps the take in memory 30 min, `InMemoryPracticeCoachTakes`); the app trades it once
+  at `POST /api/practice/coach/{coachId}` (`GetPracticeTipCommand`, the singer's own take only) for one tip of at most 200
+  characters, written by Claude at low effort from the marks alone (each note's syllable, mark and cents, the take's lean) in
+  the track's voice (`coach-writer.md`); web `practice-view.js`/`practice-mode-view.js` (`.pv-tip`) and phone
+  `components/practice/DohTip` (under `ModeResult` and the drill's marks) show it when it comes, and nothing when it does not.
 - Practice reminders are server pushes to phones only (`Application/Practice/Reminders`, `PracticeReminderWorker` every
   10 min, `PracticeReminders__Enabled`): never web push. The singer's clock is `users.TimeZone` (written by
   `ClientTimeZoneMiddleware` when `X-Time-Zone` changes; null = Lagos). `PracticeReminderRules`: at their hour (8–21, default

@@ -52,6 +52,7 @@ import { Touchable } from "../components/Touchable";
 import { TabHeader } from "../components/TabHeader";
 import { GradeMarks } from "../components/GradeMarks";
 import { TrackPicker } from "../components/practice/TrackPicker";
+import { DohTip } from "../components/practice/DohTip";
 import { StarGrade } from "../components/practice/StarGrade";
 import { Confetti } from "../components/practice/Confetti";
 import { Moments, type MomentBatch } from "../components/practice/Moments";
@@ -772,6 +773,7 @@ export function PracticeScreen() {
                     ) : null}
                     {grade && playful ? <StarGrade grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
                     {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
+                    {grade ? <DohTip coachId={grade.coachId} /> : null}
                     {grade && focused ? (
                       <View style={styles.focusRow}>
                         <Text style={styles.focusTuning}>{tuningLine(grade.tuningCents)}</Text>

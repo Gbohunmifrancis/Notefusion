@@ -171,6 +171,14 @@
       card.appendChild(marks);
     }
     if (o.legend) card.appendChild(el("p", "pm-legend", o.legend));
+    if (o.tip) {
+      // Doh's tip for this take (the practice coach), as under a path drill's marks.
+      var tipBox = el("div", "pv-tip"); tipBox.setAttribute("role", "status");
+      tipBox.appendChild(o.art("doh-encourage", 48, 48));
+      var tipText = el("p", null); tipText.appendChild(el("strong", null, "Doh's tip: ")); tipText.appendChild(document.createTextNode(o.tip));
+      tipBox.appendChild(tipText);
+      card.appendChild(tipBox);
+    }
     (o.extra || []).forEach(function (n) { if (n) card.appendChild(n); });
     var earned = playful() ? T().playfulRewardLine(o.reward) : (P().rewardMoment(o.reward) || {}).line;
     if (earned) {
@@ -326,7 +334,7 @@
     if (m.grade && m.grade.marks) {
       var g = m.grade;
       out.push(resultCard({
-        score: g.score, summary: g.summary, sub: T().tuningLine(g.marks.tuningCents), reward: g.reward, art: ctx.art,
+        score: g.score, summary: g.summary, sub: T().tuningLine(g.marks.tuningCents), reward: g.reward, art: ctx.art, tip: g.marks.tip,
         marks: M().noteMarks(g.marks, ex.notes).map(function (k) { return { text: k.text, sub: k.cents, tone: k.tone }; }),
         legend: playful() ? "✓ spot on · ~ close · struck through: not quite" : "✓ in tune · ~ close · struck through: off. Numbers are cents off."
       }));
@@ -623,7 +631,7 @@
     }
     if (m.grade && m.grade.marks) {
       out.push(resultCard({
-        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art,
+        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art, tip: m.grade.marks.tip,
         marks: M().noteMarks(m.grade.marks, M().sungNotes(ex)).map(function (k) { return { text: k.text, sub: k.cents, tone: k.tone }; }),
         legend: playful() ? null : "✓ in tune · ~ close · struck through: off. Numbers are cents off."
       }));
@@ -673,7 +681,7 @@
     if (m.grade && m.grade.rhythm) {
       var rg = m.grade.rhythm, advice = M().rhythmAdvice(rg);
       out.push(resultCard({
-        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art,
+        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art, tip: m.grade.marks.tip,
         marks: marks.map(function (k, i) { return { text: String(k.index + 1), sub: k.tone === "missed" ? "—" : M().centsText(rg.claps[i] && rg.claps[i].errorMs), tone: k.tone }; }),
         legend: playful() ? "✓ in time · ~ close · struck through: off" : "✓ in time · ~ close · struck through: off. Numbers are ms early (−) or late (+).",
         extra: [advice ? el("p", "pm-advice-line", advice) : null]
@@ -1269,6 +1277,7 @@
           track("practice_mode_marked", "mode=" + ex.mode + ";score=" + grade.score + ";xp=" + ((grade.reward && grade.reward.xpGained) || 0));
           P().rewardEvents(grade.reward).forEach(function (e) { track(e.name, e.detail); });
           render();
+          askTip(grade, g);
           window.scrollTo({ top: 0 }); // smooth by the stylesheet, unless less motion is asked for
           load(true).then(function () {
             if (g !== gen) return;
@@ -1289,6 +1298,18 @@
         });
       }
     });
+  }
+
+  /** Doh's tip for a take marked note by note (its marks' coachId), shown under the marks when it comes; none, no matter. */
+  function askTip(grade, g) {
+    var marks = grade && grade.marks;
+    if (!marks || !marks.coachId) return;
+    ctx.request("/api/practice/coach/" + encodeURIComponent(marks.coachId), { method: "POST" }).then(function (t) {
+      if (g !== gen || m.grade !== grade || !t || !t.tip) return;
+      marks.tip = t.tip;
+      track("practice_tip_shown");
+      if (m.phase === "idle") render();
+    }, function () { /* no tip is no loss */ });
   }
 
   /** The range finder: a few seconds holding the lowest (or highest) easy note, measured by the server. */

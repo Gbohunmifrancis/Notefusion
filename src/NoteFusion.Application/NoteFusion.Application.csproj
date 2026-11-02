@@ -16,6 +16,7 @@
     <!-- The Social page's Claude drafts: the writer's rules and the brand brief (docs/marketing, the skills' copy). -->
     <EmbeddedResource Include="Social\Drafting\social-writer.md" LogicalName="NoteFusion.SocialWriter.md" />
     <EmbeddedResource Include="Support\support-writer.md" LogicalName="NoteFusion.SupportWriter.md" />
+    <EmbeddedResource Include="Practice\Coach\coach-writer.md" LogicalName="NoteFusion.CoachWriter.md" />
     <EmbeddedResource Include="..\..\docs\marketing\brand-brief.md" LogicalName="NoteFusion.BrandBrief.md" Link="Social\Drafting\brand-brief.md" />
     <EmbeddedResource Include="Auth\Services\disposable_email_domains.txt"
                       LogicalName="NoteFusion.Application.Auth.Services.disposable_email_domains.txt" />

@@ -176,6 +176,7 @@ export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" 
                   marks={noteMarks(grade.marks, sungNotes(ex)).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? null : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  coachId={grade.marks?.coachId}
                   playful={playful}
                 />
               </View>
