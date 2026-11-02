@@ -16,14 +16,22 @@ to you.
   `beatsPerBar` is how many pulses a full bar has (count the colons in a full bar and add one).
 - Inside a beat, `.` splits it in halves and `,` splits a half in quarters: `d . r` is two half beats, `d , r . m` is
   two quarters and a half, `. d` is a half-beat rest then a half beat, `d . ,r` is three quarters then one.
-- `-` holds the note before it for that beat (or that part of a beat). An empty beat or part of a beat is a rest.
+- `-` holds the note before it for that beat (or that part of a beat). An empty beat or part of a beat between notes
+  is a rest.
 - The syllables: d r m f s l t, and the chromatics de re fe se le (raised) and ra ma sa la ta (lowered). Write each in
   lower case, as printed.
 - Octave marks: a small mark above or after a syllable (`d'`, `d¹`) is an octave up, below or after it low (`s₁`,
   `s,` at the end of a note) an octave down; two marks are two octaves. `octave` is 0 for the unmarked octave, 1 for
   one mark up, -1 for one mark down.
-- A bar shorter than the rest at the start is a pickup: `pickupBeats` is its length in beats (0 when the first bar is
-  full).
+- The tune often starts on an upbeat, a pickup, printed one of two ways: a first bar shorter than the rest (`:d | m : r
+  : m : f |`, or just `d | m : r ...`), or a full-width first bar whose opening beats are left blank
+  (`|   :   :   : d | m : r : m : f |`, the same tune). Either way the blank space before the first note is not a
+  rest: leave it out of `notes`, and `pickupBeats` is the length of the music in the first bar, from its first note to
+  the first bar line (1 in both examples; `|   :   : s : l | ...` in 4/4 is 2, as is `|   :   :   :   : d : - | ...`
+  in 6/4). `pickupBeats` is 0 when the first note is on the first beat of a full bar. Count the beats from the bar
+  line backwards, never the blank beats.
+- Blank beats after the last note in the last bar (the pickup's other half, `| d : - : - :   |`) are not rests either:
+  leave them out. A rest is a blank beat between notes.
 
 ## What to write
 

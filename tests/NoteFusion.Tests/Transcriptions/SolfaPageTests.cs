@@ -86,6 +86,44 @@ public sealed class SolfaPageTests
         Assert.Contains("Curwen", SolfaReaderPrompt.System);
     }
 
+    private static string Page(int beatsPerBar, double pickup, string notes)
+        => $$"""{"notation":"solfa","title":"T","doh":"D","beatsPerBar":{{beatsPerBar}},"pickupBeats":{{pickup}},"notes":[{{notes}}],"words":"","unclear":""}""";
+
+    private static string N(string syllable, double beats) => $$"""{"syllable":"{{syllable}}","octave":0,"beats":{{beats}}}""";
+
+    [Theory]
+    // |   :   :   : m . f | s ...   in 4/4, the blanks read as three rests and no pickup: a one-beat pickup.
+    [InlineData(4, 0, 3, 1)]
+    // The blanks read as rests and also counted as the pickup (3): still a one-beat pickup.
+    [InlineData(4, 3, 3, 1)]
+    // |   :   :   :   : d : - | d ...   in 6/4, four beats of blanks as one rest: a two-beat pickup.
+    [InlineData(6, 0, 4, 2)]
+    // A whole bar of rest before the tune is no pickup.
+    [InlineData(4, 0, 4, 0)]
+    public void Blank_beats_before_the_first_note_are_the_pickup_not_rests(int bar, double pickup, double blanks, double expected)
+    {
+        var read = SolfaPageRead.Parse(Page(bar, pickup, string.Join(',', N("rest", blanks), N("m", 0.5), N("f", 0.5), N("s", 1), N("d", 2), N("rest", 1))))!;
+
+        Assert.Equal(expected, read.PickupBeats);
+        Assert.Equal(["m", "f", "s", "d"], read.Notes.Select(n => n.Syllable));   // and the last bar's blank is no rest either
+    }
+
+    [Fact]
+    public void A_reading_with_its_pickup_and_rests_only_between_notes_is_left_as_it_is()
+    {
+        var read = SolfaPageRead.Parse(Page(4, 1, string.Join(',', N("d", 1), N("m", 1), N("rest", 1), N("s", 2))))!;
+
+        Assert.Equal(1, read.PickupBeats);
+        Assert.Equal(["d", "m", "rest", "s"], read.Notes.Select(n => n.Syllable));
+    }
+
+    [Fact]
+    public void The_rules_say_blank_beats_before_the_first_note_are_a_pickup()
+    {
+        Assert.Contains("the blank space before the first note is not a\n  rest", SolfaReaderPrompt.System.Replace("\r", ""));
+        Assert.Contains("A rest is a blank beat between notes.", SolfaReaderPrompt.System);
+    }
+
     [Fact]
     public async Task The_reader_sends_a_photo_upright_and_small_and_a_pdf_as_it_is()
     {
