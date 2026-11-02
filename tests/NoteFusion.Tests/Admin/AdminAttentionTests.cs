@@ -1,0 +1,170 @@
+using NoteFusion.Application.Admin.Attention;
+using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
+using NoteFusion.Tests.Support;
+
+namespace NoteFusion.Tests.Admin;
+
+/// <summary>
+/// The console's unread badges (videos ready to post, feedback to answer, mail since the last look) and the alerts that
+/// ring for the first two (mail rings from the inbox watch).
+/// </summary>
+public class AdminAttentionTests
+{
+    private static readonly DateTime Now = new(2026, 11, 2, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly SocialMediaItem Video = new("social/v.mp4", "https://media.example/v.mp4", "video", "video/mp4", 1000);
+
+    private static User Admin(TestHarness h)
+    {
+        var admin = User.CreateAdmin("Francis Gbohunmi", "francis@notefusion.studio", h.Hasher.Hash("pw"), Now.AddDays(-90));
+        h.Db.Users.Add(admin);
+        h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(admin.Id, "https://fcm.googleapis.com/fcm/send/console-1",
+            "p", "a", null, Now, WebPushSubscription.ConsoleAudience));
+        h.Db.SaveChanges();
+        return admin;
+    }
+
+    private static User Person(TestHarness h, string name)
+    {
+        var user = User.Create(name, $"{name.ToLowerInvariant().Replace(' ', '.')}@example.com", h.Hasher.Hash("pw"), Now.AddDays(-30));
+        h.Db.Users.Add(user);
+        h.Db.SaveChanges();
+        return user;
+    }
+
+    private static void Add(TestHarness h, UserFeedback row)
+    {
+        h.Db.UserFeedback.Add(row);
+        h.Db.SaveChanges();
+    }
+
+    private static async Task<AdminAttentionDto> Badges(TestHarness h, User admin, IAdminInboxNewest? mail = null)
+        => (await new GetAdminAttentionQueryHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock, mail ?? new InMemoryAdminInboxNewest())
+            .Handle(new GetAdminAttentionQuery(), default)).Value;
+
+    private static Task Seen(TestHarness h, User admin, string area)
+        => new MarkAdminSeenCommandHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock).Handle(new MarkAdminSeenCommand(area), default);
+
+    [Fact]
+    public async Task Feedback_that_wants_an_answer_counts_until_the_admin_opens_feedback()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var ada = Person(h, "Ada Obi");
+        Add(h, UserFeedback.Feedback(ada.Id, "bug", "Crashed on save", "app", null, null, Now.AddHours(-3)));
+        Add(h, UserFeedback.Rate(ada.Id, 2, "Too slow on my phone", "app", null, null, Now.AddHours(-2)));
+        // Never asks for an answer: a happy rating, a star with no words, where they heard of us, an admin's own test.
+        Add(h, UserFeedback.Rate(ada.Id, 5, "Love it", "app", null, null, Now.AddHours(-2)));
+        Add(h, UserFeedback.Rate(Person(h, "Bola").Id, 1, null, "app", null, null, Now.AddHours(-2)));
+        Add(h, UserFeedback.HeardAbout(Person(h, "Chidi").Id, "church", null, "web", null, Now.AddHours(-2)));
+        Add(h, UserFeedback.Feedback(admin.Id, "other", "Testing", "web", null, null, Now.AddHours(-1)));
+        // Older than a first look reaches.
+        Add(h, UserFeedback.Feedback(ada.Id, "idea", "Dark staff", "app", null, null, Now.AddDays(-8)));
+
+        Assert.Equal(2, (await Badges(h, admin)).FeedbackNew);
+
+        await Seen(h, admin, AdminSeen.Feedback);
+        Assert.Equal(0, (await Badges(h, admin)).FeedbackNew);
+
+        h.Clock.UtcNow = Now.AddMinutes(5);
+        Add(h, UserFeedback.Feedback(ada.Id, "payments", "Charged twice", "web", null, null, Now.AddMinutes(4)));
+        Assert.Equal(1, (await Badges(h, admin)).FeedbackNew);
+    }
+
+    [Fact]
+    public async Task Mail_counts_what_arrived_since_the_admin_last_opened_mail()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var mail = new InMemoryAdminInboxNewest();
+        mail.Note([(Guid.NewGuid(), Now.AddHours(-2)), (Guid.NewGuid(), Now.AddMinutes(-10)), (Guid.NewGuid(), Now.AddDays(-9))]);
+
+        Assert.Equal(2, (await Badges(h, admin, mail)).MailNew);
+        await Seen(h, admin, AdminSeen.Mail);
+        Assert.Equal(0, (await Badges(h, admin, mail)).MailNew);
+
+        mail.Note([(Guid.NewGuid(), Now.AddMinutes(1))]);
+        Assert.Equal(1, (await Badges(h, admin, mail)).MailNew);
+    }
+
+    [Fact]
+    public async Task Videos_waiting_for_a_person_count_until_they_are_sent_or_dismissed()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var ready = SocialPost.Ready("Hum a hymn", [Video], admin.Id, Now.AddHours(-1));
+        var dismissed = SocialPost.Ready("Old one", [Video], admin.Id, Now.AddHours(-2));
+        dismissed.Dismiss(Now.AddHours(-1));
+        var draft = SocialPost.Schedule("In the inbox", [Video], [SocialPlatform.TikTok], Now.AddHours(-3), admin.Id, Now.AddHours(-3), automatic: true);
+        draft.Targets.Single().SentToInbox(Now.AddHours(-2), Now.AddHours(-1));
+        var posted = SocialPost.Schedule("Posted", [Video], [SocialPlatform.TikTok], Now.AddHours(-3), admin.Id, Now.AddHours(-3), automatic: true);
+        posted.Targets.Single().Published("1", null, Now.AddHours(-2));
+        h.Db.SocialPosts.AddRange(ready, dismissed, draft, posted);
+        h.Db.SaveChanges();
+
+        Assert.Equal(2, (await Badges(h, admin)).SocialReady);
+
+        ready.Send([SocialPlatform.Instagram], admin.Id, Now);
+        h.Db.SaveChanges();
+        Assert.Equal(1, (await Badges(h, admin)).SocialReady);
+    }
+
+    [Fact]
+    public async Task Only_feedback_and_mail_have_a_seen_mark()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var result = await new MarkAdminSeenCommandHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock)
+            .Handle(new MarkAdminSeenCommand("payments"), default);
+        Assert.True(result.IsFailure);
+        await Seen(h, admin, "FEEDBACK");
+        await Seen(h, admin, "feedback");   // the same row, moved on
+        Assert.Single(h.Db.AdminSeen);
+    }
+
+    private static Task<NoteFusion.Shared.Results.Result<AdminConsoleAlertRun>> Alerts(TestHarness h)
+        => new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush)
+            .Handle(new SendAdminConsoleAlertsCommand(Now.AddMinutes(-1), Now, new Dictionary<string, DateTime>()), default);
+
+    [Fact]
+    public async Task New_feedback_and_a_ready_video_ring_the_admins_console()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var ada = Person(h, "Ada Obi");
+        var row = UserFeedback.Feedback(ada.Id, "bug", "Crashed on save", "app", null, null, Now.AddSeconds(-30)).From("Android app");
+        Add(h, row);
+        Add(h, UserFeedback.Rate(ada.Id, 5, "Love it", "app", null, null, Now.AddSeconds(-20)));   // no answer wanted
+        var video = SocialPost.Ready("Hum a hymn and get the solfa", [Video], admin.Id, Now.AddSeconds(-10));
+        var draft = SocialPost.Schedule("Draft", [Video], [SocialPlatform.TikTok], Now.AddHours(-1), admin.Id, Now.AddHours(-1), automatic: true);
+        draft.Targets.Single().SentToInbox(Now.AddSeconds(-5), Now.AddHours(1));
+        h.Db.SocialPosts.AddRange(video, draft);
+        h.Db.SaveChanges();
+
+        var run = (await Alerts(h)).Value;
+
+        Assert.Equal([$"feedback:{row.Id}", $"social-ready:{video.Id}", $"tiktok-inbox:{draft.Id}"], run.Alerted);
+        var pushes = h.WebPush.SentToConsole.Select(p => p.Notification).ToList();
+        Assert.Equal(("Feedback · Ada Obi", "Bug, Android app: Crashed on save", "/feedback"), (pushes[0].Title, pushes[0].Body, pushes[0].Url));
+        Assert.Equal(("A video is ready to post", "/social"), (pushes[1].Title, pushes[1].Url));
+        Assert.Equal(("A TikTok draft is ready", "/social"), (pushes[2].Title, pushes[2].Url));
+        Assert.All(h.WebPush.SentToConsole, p => Assert.Equal(admin.Id, p.UserId));
+    }
+
+    [Fact]
+    public async Task Several_pieces_of_feedback_are_one_notification()
+    {
+        using var h = new TestHarness(Now);
+        Admin(h);
+        foreach (var name in new[] { "Ada Obi", "Bola Ade", "Chidi Eze", "Dayo Ola" })
+            Add(h, UserFeedback.Feedback(Person(h, name).Id, "idea", "More hymns", "web", null, null, Now.AddSeconds(-30)));
+
+        await Alerts(h);
+
+        var push = Assert.Single(h.WebPush.SentToConsole).Notification;
+        Assert.Equal("4 new feedback to answer", push.Title);
+        Assert.StartsWith("From ", push.Body);
+        Assert.EndsWith("and others.", push.Body);
+    }
+}

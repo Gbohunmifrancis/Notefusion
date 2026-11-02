@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.PaymentAlerts;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
@@ -54,6 +55,9 @@ public sealed record SendAdminConsoleAlertsCommand(
 
 public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendAdminConsoleAlertsCommand, Result<AdminConsoleAlertRun>>
 {
+    /// <summary>Up to this many new pieces of feedback get a notification each; more are one summary.</summary>
+    public const int EachUpTo = 3;
+
     private readonly IApplicationDbContext _db;
     private readonly IWebPushSender _push;
     private readonly AdminConsoleAlertSettings _settings;
@@ -128,6 +132,36 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
         if (jobs.Count >= _settings.JobBurstTotal && !Quiet("jobs:all"))
             alerts.Add(("jobs:all", AdminConsoleAlertCopy.EveryoneFlood(jobs.Count, _settings.JobWindowMinutes)));
 
+        // Feedback that wants an answer: each of the first few, more as one.
+        var feedback = await _db.UserFeedback.AsNoTracking()
+            .Where(AdminAttentionRules.NeedsAnswer)
+            .Where(f => f.CreatedAtUtc > after && f.CreatedAtUtc <= until && real.Any(u => u.Id == f.UserId))
+            .OrderBy(f => f.CreatedAtUtc)
+            .Select(f => new NewFeedback(f.Id, f.Kind, f.Category, f.Rating, f.Message, f.Platform ?? f.Client,
+                _db.Users.Where(u => u.Id == f.UserId).Select(u => u.FullName).FirstOrDefault()))
+            .Take(50)
+            .ToListAsync(ct);
+        if (feedback.Count is > 0 and <= EachUpTo)
+            alerts.AddRange(feedback.Select(f => ($"feedback:{f.Id}", AdminConsoleAlertCopy.Feedback(f))));
+        else if (feedback.Count > EachUpTo)
+            alerts.Add(($"feedback:{feedback[0].Id}", AdminConsoleAlertCopy.Feedback(feedback)));
+
+        // Videos waiting for a person: made ready on the Social page, or a TikTok draft that reached TikTok's inbox.
+        var ready = await _db.SocialPosts.AsNoTracking()
+            .Where(p => p.CreatedAtUtc > after && p.CreatedAtUtc <= until
+                        && p.CancelledAtUtc == null && p.MediaDeletedAtUtc == null && !p.Targets.Any())
+            .Select(p => new { p.Id, p.Caption })
+            .ToListAsync(ct);
+        foreach (var post in ready)
+            alerts.Add(($"social-ready:{post.Id}", AdminConsoleAlertCopy.VideoReady(post.Id, post.Caption)));
+        var drafts = await _db.SocialPosts.AsNoTracking()
+            .Where(p => p.Targets.Any(t => t.Platform == SocialPlatform.TikTok && t.Status == SocialTargetStatus.InInbox
+                                           && t.DoneAtUtc > after && t.DoneAtUtc <= until))
+            .Select(p => new { p.Id, p.Caption })
+            .ToListAsync(ct);
+        foreach (var post in drafts)
+            alerts.Add(($"tiktok-inbox:{post.Id}", AdminConsoleAlertCopy.TikTokDraft(post.Id, post.Caption)));
+
         if (alerts.Count == 0)
             return AdminConsoleAlertRun.Nothing;
 
@@ -138,6 +172,8 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 }
 
 public sealed record FailedPayment(Guid Id, long AmountMinor, string Currency, string? Plan, string? Name);
+
+public sealed record NewFeedback(Guid Id, string Kind, string? Category, int? Rating, string? Message, string? Platform, string? Name);
 
 /// <summary>Sends one notification to every active admin's console browsers.</summary>
 public static class AdminConsolePush
@@ -184,6 +220,48 @@ public static class AdminConsoleAlertCopy
             $"{failed.Count} payments failed",
             names.Count == 0 ? "Open Payments to see who." : $"{string.Join(", ", names)}{(failed.Count > names.Count ? " and others" : "")}: open Payments to see why.",
             "nf-payments-failed", "/payments", "payment-failed");
+    }
+
+    /// <summary>"Feedback · Ada Obi" / "Bug, Android app: Crashed on save".</summary>
+    public static WebPushNotification Feedback(NewFeedback f)
+    {
+        var who = string.IsNullOrWhiteSpace(f.Name) ? "a customer" : f.Name!.Trim();
+        var what = f.Kind switch
+        {
+            UserFeedback.RatingKind => $"{f.Rating} star{(f.Rating == 1 ? "" : "s")}",
+            UserFeedback.TranscriptionKind => f.Rating == 1 ? "Transcription off" : "Transcription close",
+            _ => f.Category is { Length: > 0 } c ? char.ToUpperInvariant(c[0]) + c[1..] : "Message",
+        };
+        var line = $"{what}{(string.IsNullOrWhiteSpace(f.Platform) ? "" : $", {f.Platform}")}: {Clip(f.Message ?? "", 100)}";
+        return new WebPushNotification($"Feedback · {who}", line, $"nf-feedback-{f.Id}", "/feedback", "feedback");
+    }
+
+    public static WebPushNotification Feedback(IReadOnlyList<NewFeedback> all)
+    {
+        var names = all.Select(f => string.IsNullOrWhiteSpace(f.Name) ? null : f.Name!.Trim().Split(' ')[0])
+            .OfType<string>().Distinct().Take(3).ToList();
+        return new WebPushNotification(
+            $"{all.Count} new feedback to answer",
+            names.Count == 0 ? "Open Feedback to read them." : $"From {string.Join(", ", names)}{(all.Count > names.Count ? " and others" : "")}.",
+            "nf-feedback", "/feedback", "feedback");
+    }
+
+    /// <summary>A video the scheduled run made ready on the Social page: send it or dismiss it there.</summary>
+    public static WebPushNotification VideoReady(Guid postId, string caption)
+        => new("A video is ready to post",
+            caption.Length > 0 ? Clip(caption, 110) : "Open Social to send it to TikTok or Instagram.",
+            $"nf-social-{postId}", "/social", "social");
+
+    /// <summary>A TikTok draft in TikTok's inbox: finished in the TikTok app.</summary>
+    public static WebPushNotification TikTokDraft(Guid postId, string caption)
+        => new("A TikTok draft is ready",
+            $"It's in TikTok's inbox: open TikTok to post it.{(caption.Length > 0 ? " " + Clip(caption, 70) : "")}",
+            $"nf-tiktok-{postId}", "/social", "social");
+
+    private static string Clip(string text, int max)
+    {
+        var line = string.Join(' ', text.Split((char[])['\n', '\r'], StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return line.Length <= max ? line : line[..(max - 1)] + "…";
     }
 
     public static WebPushNotification SignupWave(int count, int minutes)

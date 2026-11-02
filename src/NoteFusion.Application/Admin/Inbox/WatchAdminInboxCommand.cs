@@ -1,4 +1,5 @@
 using MediatR;
+using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.ConsoleAlerts;
 using NoteFusion.Application.Analytics;
 using NoteFusion.Application.Common.Interfaces;
@@ -28,19 +29,24 @@ public sealed class WatchAdminInboxCommandHandler : IRequestHandler<WatchAdminIn
     private readonly IApplicationDbContext _db;
     private readonly IWebPushSender _webPush;
     private readonly IJobEvents _events;
+    private readonly IAdminInboxNewest? _newest;
 
-    public WatchAdminInboxCommandHandler(IResendInboxService inbox, IApplicationDbContext db, IWebPushSender webPush, IJobEvents events)
+    public WatchAdminInboxCommandHandler(
+        IResendInboxService inbox, IApplicationDbContext db, IWebPushSender webPush, IJobEvents events, IAdminInboxNewest? newest = null)
     {
         _inbox = inbox;
         _db = db;
         _webPush = webPush;
         _events = events;
+        _newest = newest;
     }
 
     public async Task<WatchAdminInboxRun> Handle(WatchAdminInboxCommand request, CancellationToken ct)
     {
         var page = await _inbox.ListAsync(1, Newest, ct);
         var newest = page.Items.Count > 0 ? page.Items.Max(e => e.ReceivedAt) : (DateTime?)null;
+        // The Mail badge counts from these (every look, the first after a start too).
+        _newest?.Note(page.Items.Select(e => (e.Id, e.ReceivedAt)));
         if (request.SeenUpTo is not { } seenUpTo)
             return new WatchAdminInboxRun(newest ?? DateTime.MinValue, []);
 

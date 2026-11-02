@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  AdminAttention,
   AdminLedgerRow,
   ConsoleTrust,
   SupportDraft,
@@ -587,6 +588,13 @@ export const getSupportInbox = (signal?: AbortSignal) =>
   request<SupportRow[]>("/api/admin/support/conversations", signal ? { signal } : {});
 
 export const getSupportUnread = (signal?: AbortSignal) => request<number>("/api/admin/support/unread", signal ? { signal } : {});
+
+/** C# `AdminAttentionDto`: the nav's unread badges beside Support's. */
+export const getAdminAttention = (signal?: AbortSignal) => request<AdminAttention>("/api/admin/attention", signal ? { signal } : {});
+
+/** The caller opened Feedback or Mail: its badge clears. */
+export const markAdminSeen = (area: "feedback" | "mail") =>
+  request<void>(`/api/admin/attention/${area}/seen`, { method: "POST" });
 
 export const getSupportThread = (id: string, signal?: AbortSignal) =>
   request<SupportThread>(`/api/admin/support/conversations/${encodeURIComponent(id)}`, signal ? { signal } : {});

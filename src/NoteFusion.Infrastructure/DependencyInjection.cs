@@ -247,6 +247,8 @@ public static class DependencyInjection
         // is configured in Resend (so the page renders gracefully without crashing).
         services.AddHttpClient<IResendInboxService, ResendInboxService>()
             .AddOutboundResilience(OutboundResilience.EmailInbox);
+        // The newest inbound emails the inbox watch has seen: the console's Mail badge counts from memory.
+        services.AddSingleton<NoteFusion.Application.Admin.Attention.IAdminInboxNewest, NoteFusion.Application.Admin.Attention.InMemoryAdminInboxNewest>();
         // The sent mail's log, for the console's Sent mail: the same reads-only pipeline.
         services.AddHttpClient<ISentMailService, ResendSentMailService>()
             .AddOutboundResilience(OutboundResilience.EmailInbox);

@@ -1,6 +1,8 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.Attention;
+using NoteFusion.Application.Analytics;
 using NoteFusion.Application.Analytics.Dtos;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
@@ -55,13 +57,16 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly IClientApp _clientApp;
+    private readonly IJobEvents? _events;
 
-    public SubmitFeedbackCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IClientApp clientApp)
+    public SubmitFeedbackCommandHandler(
+        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IClientApp clientApp, IJobEvents? events = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _clientApp = clientApp;
+        _events = events;
     }
 
     public async Task<Result> Handle(SubmitFeedbackCommand request, CancellationToken ct)
@@ -87,7 +92,7 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
             _db.UserFeedback.RemoveRange(earlier);
         }
 
-        _db.UserFeedback.Add((request.Kind switch
+        var row = (request.Kind switch
         {
             UserFeedback.RatingKind => UserFeedback.Rate(userId, request.Rating!.Value, request.Message, client, request.AppVersion, request.Screen, now),
             UserFeedback.RatingDismissedKind => UserFeedback.DismissRating(userId, client, request.AppVersion, request.Screen, now),
@@ -95,8 +100,12 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
                 userId, request.JobId!, request.Rating!.Value, request.Category, request.Message, client, request.AppVersion, now),
             UserFeedback.HeardAboutKind => UserFeedback.HeardAbout(userId, request.Source!, request.Message, client, request.AppVersion, now),
             _ => UserFeedback.Feedback(userId, request.Category, request.Message!, client, request.AppVersion, request.Screen, now)
-        }).From(_clientApp.Platform));
+        }).From(_clientApp.Platform);
+        _db.UserFeedback.Add(row);
         await _db.SaveChangesAsync(ct);
+        // The console's Feedback badge counts what wants an answer: told live (the alert worker pushes it within a minute).
+        if (_events is not null && AdminAttentionRules.WantsAnswer(row))
+            AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
         return Result.Success();
     }
 }

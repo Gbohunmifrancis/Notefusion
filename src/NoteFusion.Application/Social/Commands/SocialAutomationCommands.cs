@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.Attention;
+using NoteFusion.Application.Analytics;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
@@ -42,14 +44,16 @@ public sealed class CreateAutomaticTikTokDraftCommandHandler : IRequestHandler<C
     private readonly ISocialMediaStore _store;
     private readonly SocialSettings _settings;
     private readonly IDateTimeProvider _clock;
+    private readonly IJobEvents? _events;
 
     public CreateAutomaticTikTokDraftCommandHandler(IApplicationDbContext db, ISocialMediaStore store, SocialSettings settings,
-        IDateTimeProvider clock)
+        IDateTimeProvider clock, IJobEvents? events = null)
     {
         _db = db;
         _store = store;
         _settings = settings;
         _clock = clock;
+        _events = events;
     }
 
     public async Task<Result<SocialPostDto>> Handle(CreateAutomaticTikTokDraftCommand request, CancellationToken ct)
@@ -94,6 +98,9 @@ public sealed class CreateAutomaticTikTokDraftCommandHandler : IRequestHandler<C
             : SocialPost.Ready(caption, [saved.Value], adminId, now);
         _db.SocialPosts.Add(post);
         await _db.SaveChangesAsync(ct);
+        // A video waiting for a person: the Social badge, told live (the alert worker pushes it within a minute).
+        if (!toTikTok && _events is not null)
+            AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
         return SocialPostDto.From(post);
     }
 }
