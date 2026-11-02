@@ -55,7 +55,7 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
         if (thread.Count == 0 || thread[^1].FromAdmin)
             return SupportDraftErrors.NothingToAnswer;
 
-        var account = c.UserId is { } userId ? await AccountFactsAsync(userId, ct) : $"A website visitor without an account{(c.Name is { } n ? $", who gave the name {n}" : "")}.";
+        var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct);
         var text = Question(thread, account, c.Source, c.Path);
         var answer = await _claude.AskAsync(new ClaudeAsk(SupportWriterPrompt.System, text, Schema(), Effort: "low", MaxTokens: 4000), ct);
         if (answer.IsFailure)
@@ -74,17 +74,18 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
     }
 
     /// <summary>The question: the account's facts and the thread, each in its own tags so neither reads as instructions.</summary>
-    public static string Question(IReadOnlyList<SupportMessageDto> thread, string account, string source, string? path)
+    public static string Question(
+        IReadOnlyList<SupportMessageDto> thread, string account, string source, string? path, string ask = "Draft the next reply to the customer.")
     {
         var b = new StringBuilder();
         b.Append("<account>\n").Append(account).Append($"\nWrote from: {source}{(string.IsNullOrWhiteSpace(path) ? "" : $" ({path})")}.\n</account>\n\n");
         b.Append("<thread>\n");
         foreach (var m in thread)
         {
-            var who = m.FromAdmin ? $"NoteFusion ({m.AdminName ?? "team"})" : "Customer";
+            var who = m.Automatic ? $"NoteFusion ({SupportRules.AssistantName}, written automatically)" : m.FromAdmin ? $"NoteFusion ({m.AdminName ?? "team"})" : "Customer";
             b.Append($"[{m.CreatedAtUtc:yyyy-MM-dd HH:mm} UTC] {who}: {m.Body}\n");
         }
-        b.Append("</thread>\n\nDraft the next reply to the customer.");
+        b.Append("</thread>\n\n").Append(ask);
         return b.ToString();
     }
 
@@ -99,12 +100,21 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
         ["required"] = new JsonArray("reply", "notes"),
         ["additionalProperties"] = false,
     };
+}
+
+/// <summary>What Claude is told of the person writing, for a draft and for the assistant's own answers.</summary>
+public static class SupportAccountFacts
+{
+    public static Task<string> ReadAsync(IApplicationDbContext db, IDateTimeProvider clock, Core.Entities.SupportConversation c, CancellationToken ct)
+        => c.UserId is { } userId
+            ? AccountAsync(db, clock, userId, ct)
+            : Task.FromResult($"A website visitor without an account{(c.Name is { } n ? $", who gave the name {n}" : "")}.");
 
     /// <summary>What the app knows that bears on support, as plain lines: never a password, token or payment detail.</summary>
-    private async Task<string> AccountFactsAsync(Guid userId, CancellationToken ct)
+    private static async Task<string> AccountAsync(IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct)
     {
-        var now = _clock.UtcNow;
-        var user = await _db.Users.AsNoTracking().Where(u => u.Id == userId)
+        var now = clock.UtcNow;
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)
             .Select(u => new { u.FullName, u.Country, u.CreatedAt, u.SignupSource, u.TimeZone })
             .FirstOrDefaultAsync(ct);
         if (user is null)
@@ -115,10 +125,10 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
             $"Joined {user.CreatedAt:d MMM yyyy} on {user.SignupSource ?? "the website"}; country {user.Country ?? "unknown"}; time zone {user.TimeZone ?? "unknown (Lagos assumed)"}.",
         };
 
-        var pro = await ProStatus.ReadAsync(_db, _clock, userId, ct);
-        var sub = await _db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId)
+        var pro = await ProStatus.ReadAsync(db, clock, userId, ct);
+        var sub = await db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId)
             .OrderByDescending(s => s.CurrentPeriodEndUtc)
-            .Select(s => new { s.CurrentPeriodEndUtc, s.Provider, Plan = _db.Plans.Where(p => p.Id == s.PlanId).Select(p => p.Name).FirstOrDefault() })
+            .Select(s => new { s.CurrentPeriodEndUtc, s.Provider, Plan = db.Plans.Where(p => p.Id == s.PlanId).Select(p => p.Name).FirstOrDefault() })
             .FirstOrDefaultAsync(ct);
         if (pro.IsPro)
             lines.Add(pro.OwnPro && sub is not null
@@ -127,12 +137,12 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
         else
         {
             lines.Add(sub is null ? "Free account, never Pro." : $"Free account; Pro ({sub.Plan}) ended {sub.CurrentPeriodEndUtc:d MMM yyyy}.");
-            var trial = await TrialUsage.ReadAsync(_db, userId, null, user.Country, now, ct);
+            var trial = await TrialUsage.ReadAsync(db, userId, null, user.Country, now, ct);
             lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Bought transcriptions left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
         }
 
-        var jobs = await _db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
-            .OrderByDescending(j => j.CreatedAtUtc).Take(RecentRows)
+        var jobs = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
+            .OrderByDescending(j => j.CreatedAtUtc).Take(DraftSupportReplyCommandHandler.RecentRows)
             .Select(j => new { j.CreatedAtUtc, j.Kind, j.SettledAtUtc, j.FailureCode, Done = j.ResultJson != null })
             .ToListAsync(ct);
         lines.Add(jobs.Count == 0 ? "No transcriptions yet." : "Latest transcriptions, newest first:");
@@ -142,9 +152,9 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
             lines.Add($"- {j.CreatedAtUtc:d MMM HH:mm} UTC, {(j.Kind == TranscriptionJobKind.Song ? "a song (link or voice taken out of a band)" : "a recording or upload")}: {state}.");
         }
 
-        var payments = await _db.PaymentTransactions.AsNoTracking().Where(p => p.UserId == userId)
-            .OrderByDescending(p => p.CreatedAtUtc).Take(RecentRows)
-            .Select(p => new { p.CreatedAtUtc, p.Status, p.Provider, p.AmountMinor, p.Currency, Plan = _db.Plans.Where(x => x.Id == p.PlanId).Select(x => x.Name).FirstOrDefault() })
+        var payments = await db.PaymentTransactions.AsNoTracking().Where(p => p.UserId == userId)
+            .OrderByDescending(p => p.CreatedAtUtc).Take(DraftSupportReplyCommandHandler.RecentRows)
+            .Select(p => new { p.CreatedAtUtc, p.Status, p.Provider, p.AmountMinor, p.Currency, Plan = db.Plans.Where(x => x.Id == p.PlanId).Select(x => x.Name).FirstOrDefault() })
             .ToListAsync(ct);
         if (payments.Count > 0)
         {

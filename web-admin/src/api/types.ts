@@ -1867,6 +1867,8 @@ export interface SupportMessage {
   adminName: string | null;
   body: string;
   createdAtUtc: string;
+  /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
+  automatic?: boolean;
 }
 
 export interface SupportRow {

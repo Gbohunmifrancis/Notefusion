@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddBilling(configuration);
         services.AddGeo(configuration);
         services.AddOutreach(configuration);
+        Support.SupportAssistantDependencyInjection.AddSupportAssistant(services, configuration);
         services.AddOffers(configuration);
         services.AddPracticeReminders(configuration);
         services.AddPracticeModes(configuration);

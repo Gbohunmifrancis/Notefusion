@@ -222,12 +222,16 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
             <div
               className={cn(
                 "max-w-[80%] rounded-[12px] px-3 py-2 text-[13.5px] leading-relaxed whitespace-pre-wrap",
-                m.fromAdmin ? "bg-brand text-white" : "bg-sidebar-accent text-foreground",
+                m.automatic
+                  ? "border border-dashed border-brand/60 bg-brand/10 text-foreground"
+                  : m.fromAdmin
+                    ? "bg-brand text-white"
+                    : "bg-sidebar-accent text-foreground",
               )}
             >
               {m.body}
-              <p className={cn("mt-1 text-[11px]", m.fromAdmin ? "text-white/75" : "text-faint")}>
-                {m.fromAdmin && m.adminName ? `${m.adminName} · ` : ""}
+              <p className={cn("mt-1 text-[11px]", m.fromAdmin && !m.automatic ? "text-white/75" : "text-faint")}>
+                {m.automatic ? "Assistant, sent automatically · " : m.fromAdmin && m.adminName ? `${m.adminName} · ` : ""}
                 {formatInstantDateTime(m.createdAtUtc, offset)}
               </p>
             </div>

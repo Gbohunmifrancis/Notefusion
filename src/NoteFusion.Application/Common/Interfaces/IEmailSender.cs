@@ -1,5 +1,6 @@
 using NoteFusion.Application.Offers;
 using NoteFusion.Application.Outreach;
+using NoteFusion.Application.Support;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Common.Interfaces;
@@ -162,4 +163,10 @@ public interface IEmailSender
     /// <paramref name="test"/> send (an admin's own copy) is recorded as written-for-one-case mail and always goes.
     /// </summary>
     Task<Result> SendOfferAsync(EmailRecipient to, OfferEmailContent email, bool test = false, CancellationToken ct = default);
+
+    /// <summary>
+    /// The support assistant's check-in after a complaint went quiet (<see cref="SupportFollowUpEmail"/>): did our answer
+    /// sort it out, and the day the conversation closes if we hear nothing. Optional mail, held by the quota.
+    /// </summary>
+    Task SendSupportFollowUpAsync(EmailRecipient to, SupportFollowUpEmail email, CancellationToken ct = default);
 }

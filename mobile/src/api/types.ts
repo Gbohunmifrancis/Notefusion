@@ -2087,6 +2087,8 @@ export interface SupportMessage {
   adminName: string | null;
   body: string;
   createdAtUtc: string;
+  /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
+  automatic?: boolean;
 }
 
 /** C# `SupportThreadDto`: `conversationId` is null until the first message. */

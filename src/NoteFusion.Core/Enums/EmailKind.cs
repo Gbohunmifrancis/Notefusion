@@ -68,4 +68,10 @@ public enum EmailKind
 
     /// <summary>A seasonal Pro offer (Halloween, Christmas): marketing mail, held by the quota like outreach.</summary>
     Offer = 16,
+
+    /// <summary>
+    /// The support assistant asking whether our answer to a complaint sorted it out, and when the conversation closes if
+    /// we hear nothing: optional, held by the quota (the note in the chat goes regardless).
+    /// </summary>
+    SupportFollowUp = 17,
 }

@@ -17,7 +17,8 @@ namespace NoteFusion.Application.Support;
 // (sent as X-Support-Key; only its SHA-256 is stored). Every new message is told live: to the customer's open chat
 // (IJobEvents key "support:{id}") and to the console (AdminLiveFeed "support"), and pushed to whoever is not looking.
 
-public sealed record SupportMessageDto(Guid Id, bool FromAdmin, string? AdminName, string Body, DateTime CreatedAtUtc);
+/// <summary>One message; <c>Automatic</c> is the assistant's (an answer while no one was in, a follow-up note), named <see cref="SupportRules.AssistantName"/>.</summary>
+public sealed record SupportMessageDto(Guid Id, bool FromAdmin, string? AdminName, string Body, DateTime CreatedAtUtc, bool Automatic = false);
 
 public sealed record SupportThreadDto(Guid? ConversationId, bool Closed, IReadOnlyList<SupportMessageDto> Messages);
 
@@ -59,23 +60,52 @@ public static class SupportRules
 
     public static string EventKey(Guid conversationId) => $"support:{conversationId}";
 
+    /// <summary>The name the assistant's messages carry, so a customer always knows a person did not write them.</summary>
+    public const string AssistantName = "NoteFusion assistant";
+
+    /// <summary>The ask that puts support-writer.md in its "answer by yourself" mode.</summary>
+    public const string AnswerAlone = "Mode: answer by yourself. No one from the team is in.";
+
+    /// <summary>The ask that puts support-writer.md in its "is it still open" mode.</summary>
+    public const string StillOpen = "Mode: still open? The customer has not written since our last answer.";
+
+    /// <summary>
+    /// Tells everyone of an answer from our side: the thread's own stream and the console live, and the customer's phone
+    /// (an account's) and web app when their chat is not open.
+    /// </summary>
+    public static async Task TellCustomerAsync(
+        IJobEvents events, IPushSender push, IWebPushSender webPush, SupportConversation conversation, string title, string body, CancellationToken ct)
+    {
+        var key = EventKey(conversation.Id);
+        var looking = events.IsWatched(key);
+        events.Publish(key, new JobEvent(SupportEvents.Message));
+        AdminLiveFeed.Tell(events, SupportEvents.ConsoleFeed);
+        if (looking || conversation.UserId is not { } userId)
+            return;
+        var line = body.Length <= 140 ? body : body[..137] + "…";
+        await push.SendAsync([userId], new PushMessage(
+            title, line, new Dictionary<string, string> { ["screen"] = "SupportChat" }, Sound: "default"), ct);
+        await webPush.SendAsync(userId, new WebPushNotification(title, line, "nf-support", "/app?support=1", "support"), ct);
+    }
+
     public static string? HashKey(string? key)
         => key is { Length: >= MinKeyLength and <= MaxKeyLength } ? AdminPhoneLockRules.Hash(key.Trim()) : null;
 
-    internal static async Task<List<SupportMessageDto>> ThreadAsync(IApplicationDbContext db, Guid conversationId, CancellationToken ct)
+    public static async Task<List<SupportMessageDto>> ThreadAsync(IApplicationDbContext db, Guid conversationId, CancellationToken ct)
     {
         var rows = await db.SupportMessages.AsNoTracking()
             .Where(m => m.ConversationId == conversationId)
             .OrderByDescending(m => m.CreatedAtUtc).Take(ThreadLength)
             .Select(m => new
             {
-                m.Id, m.AdminId, m.Body, m.CreatedAtUtc,
+                m.Id, m.AdminId, m.Automatic, m.Body, m.CreatedAtUtc,
                 Admin = db.Users.Where(u => u.Id == m.AdminId).Select(u => u.FullName).FirstOrDefault(),
             })
             .ToListAsync(ct);
-        // Admins sign with their first name only.
+        // Admins sign with their first name only; the assistant as itself.
         return rows.OrderBy(m => m.CreatedAtUtc)
-            .Select(m => new SupportMessageDto(m.Id, m.AdminId != null, m.Admin?.Split(' ')[0], m.Body, m.CreatedAtUtc))
+            .Select(m => new SupportMessageDto(
+                m.Id, m.AdminId != null || m.Automatic, m.Automatic ? AssistantName : m.Admin?.Split(' ')[0], m.Body, m.CreatedAtUtc, m.Automatic))
             .ToList();
     }
 }
@@ -158,7 +188,7 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
         {
             var since = now - SupportRules.BurstWindow;
             var recent = await _db.SupportMessages.CountAsync(
-                m => m.ConversationId == conversation.Id && m.AdminId == null && m.CreatedAtUtc > since, ct);
+                m => m.ConversationId == conversation.Id && m.AdminId == null && !m.Automatic && m.CreatedAtUtc > since, ct);
             if (recent >= SupportRules.BurstLimit)
                 return SupportErrors.TooFast;
         }
@@ -244,14 +274,14 @@ public sealed class GetSupportInboxQueryHandler : IRequestHandler<GetSupportInbo
                 c.Id, c.UserId, c.Name, c.Email, c.Source, c.LastMessageAtUtc, c.LastCustomerMessageAtUtc, c.AdminReadAtUtc, c.ClosedAtUtc,
                 Account = _db.Users.Where(u => u.Id == c.UserId).Select(u => new { u.FullName, u.Email }).FirstOrDefault(),
                 Last = _db.SupportMessages.Where(m => m.ConversationId == c.Id).OrderByDescending(m => m.CreatedAtUtc)
-                    .Select(m => new { m.Body, m.AdminId }).FirstOrDefault(),
+                    .Select(m => new { m.Body, FromUs = m.AdminId != null || m.Automatic }).FirstOrDefault(),
             })
             .ToListAsync(ct);
 
         return rows
             .Select(r => new AdminSupportRowDto(
                 r.Id, r.UserId, r.Account?.FullName ?? r.Name ?? "Visitor", r.Account?.Email ?? r.Email, r.Source,
-                r.Last?.Body, r.Last?.AdminId != null, r.LastMessageAtUtc,
+                r.Last?.Body, r.Last?.FromUs == true, r.LastMessageAtUtc,
                 r.LastCustomerMessageAtUtc is { } at && (r.AdminReadAtUtc is null || r.AdminReadAtUtc < at),
                 r.ClosedAtUtc != null))
             .OrderBy(r => r.Closed).ThenByDescending(r => r.Unread).ThenByDescending(r => r.LastMessageAtUtc)
@@ -351,21 +381,10 @@ public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCom
         conversation.Reopen();
         await _db.SaveChangesAsync(ct);
 
-        var key = SupportRules.EventKey(conversation.Id);
-        var looking = _events.IsWatched(key);
-        _events.Publish(key, new JobEvent(SupportEvents.Message));
-        AdminLiveFeed.Tell(_events, SupportEvents.ConsoleFeed);
-
         var adminName = await _db.Users.Where(u => u.Id == adminId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         var first = adminName?.Split(' ')[0];
-        if (!looking && conversation.UserId is { } userId)
-        {
-            var title = string.IsNullOrWhiteSpace(first) ? "NoteFusion support" : $"{first} from NoteFusion";
-            var line = message.Body.Length <= 140 ? message.Body : message.Body[..137] + "…";
-            await _push.SendAsync([userId], new PushMessage(
-                title, line, new Dictionary<string, string> { ["screen"] = "SupportChat" }, Sound: "default"), ct);
-            await _webPush.SendAsync(userId, new WebPushNotification(title, line, "nf-support", "/app?support=1", "support"), ct);
-        }
+        var title = string.IsNullOrWhiteSpace(first) ? "NoteFusion support" : $"{first} from NoteFusion";
+        await SupportRules.TellCustomerAsync(_events, _push, _webPush, conversation, title, message.Body, ct);
         return new SupportMessageDto(message.Id, true, first, message.Body, message.CreatedAtUtc);
     }
 }
@@ -429,7 +448,8 @@ public sealed class GetSupportInfoQueryHandler : IRequestHandler<GetSupportInfoQ
     {
         var since = _clock.UtcNow.AddDays(-GetSupportInfoQuery.WindowDays);
         var messages = await _db.SupportMessages.AsNoTracking()
-            .Where(m => m.CreatedAtUtc >= since)
+            // A person's answers only: the assistant's would make the typical wait look shorter than a person's.
+            .Where(m => m.CreatedAtUtc >= since && !m.Automatic)
             .Select(m => new { m.ConversationId, FromAdmin = m.AdminId != null, m.CreatedAtUtc })
             .ToListAsync(ct);
 
