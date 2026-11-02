@@ -1239,6 +1239,8 @@ export interface FeedbackRow {
   userEmail: string | null;
   /** The transcription job a "transcription" verdict is about. */
   jobId?: string | null;
+  /** Where it was sent from: "Android app", "iOS app", "Web · Chrome on Android" (older rows: "Phone app" or "Web"). */
+  platform?: string | null;
 }
 
 export interface FeedbackSummary {

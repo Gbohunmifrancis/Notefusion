@@ -548,8 +548,10 @@ export const getEngagement =(from?: string, to?: string, top = 20, signal?: Abor
 export const getFeedbackSummary = (signal?: AbortSignal) =>
   request<FeedbackSummary>("/api/admin/feedback/summary", signal ? { signal } : {});
 
-export const getFeedbackList = (page: number, pageSize: number, kind?: FeedbackKind, userId?: string, signal?: AbortSignal) =>
-  request<PagedResult<FeedbackRow>>(`/api/admin/feedback${query({ page, pageSize, kind, userId })}`, signal ? { signal } : {});
+export const getFeedbackList = (
+  page: number, pageSize: number, kind?: FeedbackKind, userId?: string, signal?: AbortSignal, client?: "web" | "app",
+) =>
+  request<PagedResult<FeedbackRow>>(`/api/admin/feedback${query({ page, pageSize, kind, userId, client })}`, signal ? { signal } : {});
 
 
 /* ── Sessions (board k-sessions) ─────────────────────────────────────────── */

@@ -148,6 +148,41 @@ public class FeedbackAndEngagementTests
         h.Db.SaveChanges();
     }
 
+    [Fact]
+    public async Task Each_answer_says_where_it_was_sent_from_and_the_list_keeps_the_app_apart_from_the_web()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Signup(h, "ada@example.com", "Ada");
+        var bob = Signup(h, "bob@example.com", "Bob");
+        await new SubmitFeedbackCommandHandler(h.Db, new StubCurrentUser(ada), h.Clock, new StubClientApp("app", "Android app"))
+            .Handle(new SubmitFeedbackCommand("feedback", Category: "bug", Message: "Crashed on save"), default);
+        h.Clock.UtcNow = Now.AddMinutes(1);   // newest first, so the order is the clock's
+        await new SubmitFeedbackCommandHandler(h.Db, new StubCurrentUser(bob), h.Clock, new StubClientApp("web", "Web · Chrome on Android"))
+            .Handle(new SubmitFeedbackCommand("feedback", Category: "idea", Message: "Dark staff, please"), default);
+        // A row from before the platform was kept: the account's phone names it.
+        var old = UserFeedback.Feedback(bob, "other", "Old one", "app", "1.0", "Help", Now.AddDays(-30));
+        h.Db.UserFeedback.Add(old);
+        h.Db.DeviceTokens.Add(DeviceToken.Create(bob, "ExponentPushToken[bob]", "ios", 1, Now.AddDays(-40)));
+        h.Db.SaveChanges();
+
+        var all = (await new GetFeedbackListQueryHandler(h.Db).Handle(new GetFeedbackListQuery(Kind: "feedback"), default)).Value.Items;
+        Assert.Equal(["Web · Chrome on Android", "Android app", "iOS app"], all.Select(r => r.Platform));
+
+        var web = (await new GetFeedbackListQueryHandler(h.Db).Handle(new GetFeedbackListQuery(Kind: "feedback", Client: "web"), default)).Value.Items;
+        Assert.Equal("Dark staff, please", Assert.Single(web).Message);
+        var app = (await new GetFeedbackListQueryHandler(h.Db).Handle(new GetFeedbackListQuery(Kind: "feedback", Client: "app"), default)).Value.Items;
+        Assert.Equal(2, app.Count);
+    }
+
+    [Theory]
+    [InlineData("okhttp/4.12.0", "Android app")]
+    [InlineData("NoteFusion/42 CFNetwork/1494.0.7 Darwin/23.4.0", "iOS app")]
+    [InlineData("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36", "Web · Chrome on Android")]
+    [InlineData("Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1", "Web · Safari on iOS")]
+    [InlineData("", null)]
+    public void The_platform_is_read_off_the_user_agent(string agent, string? label)
+        => Assert.Equal(label, NoteFusion.Api.Common.RequestClientApp.Label(agent));
+
     private static async Task<FeedbackPromptsDto> Prompts(TestHarness h, Guid userId, string client)
         => (await new GetFeedbackPromptsQueryHandler(h.Db, new StubCurrentUser(userId), h.Clock)
             .Handle(new GetFeedbackPromptsQuery(client), default)).Value;

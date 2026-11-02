@@ -87,7 +87,7 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
             _db.UserFeedback.RemoveRange(earlier);
         }
 
-        _db.UserFeedback.Add(request.Kind switch
+        _db.UserFeedback.Add((request.Kind switch
         {
             UserFeedback.RatingKind => UserFeedback.Rate(userId, request.Rating!.Value, request.Message, client, request.AppVersion, request.Screen, now),
             UserFeedback.RatingDismissedKind => UserFeedback.DismissRating(userId, client, request.AppVersion, request.Screen, now),
@@ -95,7 +95,7 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
                 userId, request.JobId!, request.Rating!.Value, request.Category, request.Message, client, request.AppVersion, now),
             UserFeedback.HeardAboutKind => UserFeedback.HeardAbout(userId, request.Source!, request.Message, client, request.AppVersion, now),
             _ => UserFeedback.Feedback(userId, request.Category, request.Message!, client, request.AppVersion, request.Screen, now)
-        });
+        }).From(_clientApp.Platform));
         await _db.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -163,10 +163,14 @@ public sealed class GetFeedbackPromptsQueryHandler : IRequestHandler<GetFeedback
 
 /* ── The admin console ──────────────────────────────────────────────────────── */
 
+/// <summary>
+/// One thing a user told us, with who and where: <c>Platform</c> is "Android app", "iOS app" or "Web · Chrome on Android";
+/// on a row from before that was recorded, the app's platform is the account's latest phone's and the web's just "Web".
+/// </summary>
 public sealed record FeedbackRowDto(
     Guid Id, DateTime CreatedAtUtc, string Kind, int? Rating, string? Category, string? Message,
     string Client, string? AppVersion, string? Screen, Guid UserId, string? UserName, string? UserEmail,
-    string? JobId = null);
+    string? JobId = null, string? Platform = null);
 
 /// <summary>Ratings, where people heard about us and the feedback categories, over everything recorded.</summary>
 public sealed record FeedbackSummaryDto(
@@ -225,8 +229,10 @@ public sealed class GetFeedbackSummaryQueryHandler : IRequestHandler<GetFeedback
     }
 }
 
-/// <summary>Feedback rows newest first; <paramref name="Kind"/> narrows to one kind.</summary>
-public sealed record GetFeedbackListQuery(int Page = 1, int PageSize = 25, string? Kind = null, Guid? UserId = null)
+/// <summary>
+/// Feedback rows newest first; <paramref name="Kind"/> narrows to one kind, <paramref name="Client"/> to "web" or "app".
+/// </summary>
+public sealed record GetFeedbackListQuery(int Page = 1, int PageSize = 25, string? Kind = null, Guid? UserId = null, string? Client = null)
     : IRequest<Result<PagedResultDto<FeedbackRowDto>>>;
 
 public sealed class GetFeedbackListQueryHandler : IRequestHandler<GetFeedbackListQuery, Result<PagedResultDto<FeedbackRowDto>>>
@@ -244,6 +250,8 @@ public sealed class GetFeedbackListQueryHandler : IRequestHandler<GetFeedbackLis
             query = query.Where(f => f.Kind == request.Kind);
         if (request.UserId is { } userId)
             query = query.Where(f => f.UserId == userId);
+        if (request.Client is "web" or "app")
+            query = query.Where(f => f.Client == request.Client);
 
         var total = await query.CountAsync(ct);
         var items = await query
@@ -253,9 +261,19 @@ public sealed class GetFeedbackListQueryHandler : IRequestHandler<GetFeedbackLis
                 f.Id, f.CreatedAtUtc, f.Kind, f.Rating, f.Category, f.Message, f.Client, f.AppVersion, f.Screen, f.UserId,
                 _db.Users.Where(u => u.Id == f.UserId).Select(u => u.FullName).FirstOrDefault(),
                 _db.Users.Where(u => u.Id == f.UserId).Select(u => u.Email).FirstOrDefault(),
-                f.JobId))
+                f.JobId,
+                f.Platform ?? (f.Client == "web" ? "Web"
+                    : _db.DeviceTokens.Where(t => t.UserId == f.UserId).OrderByDescending(t => t.UpdatedAt).Select(t => t.Platform).FirstOrDefault())))
             .ToListAsync(ct);
 
+        // An older app row names only its phone's platform ("android", "ios", or none known).
+        items = [.. items.Select(r => r with { Platform = r.Platform switch
+        {
+            "android" => "Android app",
+            "ios" => "iOS app",
+            null or "" or "web" => r.Client == "web" ? "Web" : "Phone app",
+            var label => label,
+        } })];
         return new PagedResultDto<FeedbackRowDto>(items, page, pageSize, total);
     }
 }

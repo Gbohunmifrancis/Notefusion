@@ -42,6 +42,6 @@ public sealed class AdminFeedbackController : ApiControllerBase
     [HttpGet]
     public async Task<IActionResult> List(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 25, [FromQuery] string? kind = null, [FromQuery] Guid? userId = null,
-        CancellationToken ct = default)
-        => HandleResult(await _sender.Send(new GetFeedbackListQuery(page, pageSize, kind, userId), ct));
+        [FromQuery] string? client = null, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new GetFeedbackListQuery(page, pageSize, kind, userId, client), ct));
 }
