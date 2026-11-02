@@ -242,6 +242,83 @@ public sealed class SocialTests
     }
 
     [Fact]
+    public async Task A_draft_in_the_tiktok_inbox_is_asked_after_until_it_is_posted_and_its_files_go_three_hours_on()
+    {
+        using var h = new TestHarness(Now);
+        var tiktok = new FakeTikTok();
+        var store = new FakeStore();
+        var post = AddPost(h, store, [SocialPlatform.TikTok], ["video"], Now);
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        tiktok.Status = "SEND_TO_USER_INBOX";
+        h.Clock.UtcNow += TikTokSteps.Look;
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        var looks = tiktok.StatusLooks;
+
+        // Not asked again before the hour, and still waiting when it is.
+        h.Clock.UtcNow += TimeSpan.FromMinutes(30);
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        Assert.Equal(looks, tiktok.StatusLooks);
+        h.Clock.UtcNow += TikTokSteps.InboxLook;
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        Assert.Equal(looks + 1, tiktok.StatusLooks);
+        Assert.Equal(SocialTargetStatus.InInbox, Target(h, post).Status);
+
+        // Someone posts it in the app: it is Published, and its files go three hours later, not before.
+        tiktok.Status = "PUBLISH_COMPLETE";
+        h.Clock.UtcNow += TikTokSteps.InboxLook;
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        Assert.Equal("https://www.tiktok.com/@NoteFusion/video/7001", Target(h, post).Permalink);
+        h.Clock.UtcNow += PublishDueSocialPostsCommandHandler.KeepAfterPosted - TimeSpan.FromMinutes(1);
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        Assert.Empty(store.Deleted);
+        h.Clock.UtcNow += TimeSpan.FromMinutes(2);
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store);
+        Assert.Equal(post.Media.Select(m => m.Key), store.Deleted);
+    }
+
+    [Fact]
+    public async Task A_direct_post_tiktok_refuses_before_its_audit_goes_to_the_inbox_instead()
+    {
+        using var h = new TestHarness(Now);
+        var tiktok = new FakeTikTok { RefuseUnaudited = true };
+        var store = new FakeStore();
+        var post = AddPost(h, store, [SocialPlatform.TikTok], ["video"], Now);
+        var direct = new SocialSettings { TikTokDirectPost = true, TikTokClientKey = "k", TikTokClientSecret = "s" };
+
+        await Run(h, new FakeInstagram(h.Clock), tiktok, store, direct);
+
+        Assert.Equal([true, false], tiktok.Inits.Select(i => i.DirectPost));
+        Assert.Equal(SocialTargetStatus.Processing, Target(h, post).Status);
+        Assert.Equal(store.Bytes, tiktok.Uploaded);
+    }
+
+    [Fact]
+    public async Task Files_are_kept_while_any_platform_has_not_confirmed_and_go_three_hours_after_all_have()
+    {
+        using var h = new TestHarness(Now);
+        var store = new FakeStore();
+        var posted = AddPost(h, store, [SocialPlatform.Instagram], ["image"], Now);
+        var refused = AddPost(h, store, [SocialPlatform.Instagram], ["image"], Now);
+        var half = AddPost(h, store, [SocialPlatform.Instagram, SocialPlatform.TikTok], ["video"], Now);
+        foreach (var p in h.Db.SocialPosts.Include(p => p.Targets).ToList())
+            foreach (var t in p.Targets)
+            {
+                // A failed copy is not posted, nor one still in the TikTok inbox: their posts keep their files, to the 30 days.
+                if (p.Id == refused.Id)
+                    t.Failed("Instagram refused: the image is too small.", Now);
+                else if (t.Platform == SocialPlatform.TikTok)
+                    t.SentToInbox(Now, Now.AddDays(40));
+                else
+                    t.Published("media-1", null, Now);
+            }
+        h.Db.SaveChanges();
+        h.Clock.UtcNow += PublishDueSocialPostsCommandHandler.KeepAfterPosted + TimeSpan.FromMinutes(1);
+        await Run(h, new FakeInstagram(h.Clock), new FakeTikTok(), store);
+
+        Assert.Equal(posted.Media.Select(m => m.Key), store.Deleted);
+    }
+
+    [Fact]
     public async Task A_direct_tiktok_post_goes_public_when_allowed_and_links_the_video()
     {
         using var h = new TestHarness(Now);
@@ -355,10 +432,12 @@ public sealed class SocialTests
         Assert.True(ready.Value.Ready);
         Assert.Empty(ready.Value.Targets);
 
-        // TikTok set to post directly: never used by the automation, kept Ready.
+        // TikTok set to post directly: the video goes to TikTok, to be posted outright.
         Connect(h, SocialPlatform.TikTok);
         var direct = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", TikTokDirectPost = true };
-        Assert.True((await Automation(h, store, direct).Handle(Video(), default)).Value.Ready);
+        var posted = (await Automation(h, store, direct).Handle(Video(), default)).Value;
+        Assert.False(posted.Ready);
+        Assert.Equal("TikTok", posted.Targets.Single().Platform);
 
         var off = new SocialSettings { TikTokClientKey = "k", TikTokClientSecret = "s", Enabled = false };
         Assert.Equal("SOCIAL_AUTOMATION_OFF", (await Automation(h, store, off).Handle(Video(), default)).Error.Code);
@@ -565,6 +644,8 @@ public sealed class SocialTests
     {
         public IReadOnlyList<string> Privacy { get; init; } = ["SELF_ONLY"];
         public string Status { get; set; } = "PROCESSING_UPLOAD";
+        public bool RefuseUnaudited { get; init; }
+        public int StatusLooks { get; private set; }
         public List<TikTokInit> Inits { get; } = [];
         public long Uploaded { get; private set; }
 
@@ -581,6 +662,9 @@ public sealed class SocialTests
         public Task<Result<TikTokUpload>> InitAsync(string accessToken, TikTokInit init, CancellationToken ct)
         {
             Inits.Add(init);
+            if (RefuseUnaudited && init.DirectPost)
+                return Task.FromResult<Result<TikTokUpload>>(SocialErrors.Refused("TikTok",
+                    "unaudited_client_can_only_post_to_private_accounts: Please review our integration guidelines."));
             return Task.FromResult<Result<TikTokUpload>>(new TikTokUpload($"pub-{Inits.Count}", "https://upload.example/u"));
         }
         public async Task<Result> UploadAsync(string uploadUrl, Stream video, long bytes, string contentType, CancellationToken ct)
@@ -590,8 +674,11 @@ public sealed class SocialTests
             Uploaded = buffer.Length;
             return Result.Success();
         }
-        public Task<Result<TikTokStatus>> GetStatusAsync(string accessToken, string publishId, CancellationToken ct) =>
-            Task.FromResult<Result<TikTokStatus>>(new TikTokStatus(Status, null, Status == "PUBLISH_COMPLETE" ? "7001" : null));
+        public Task<Result<TikTokStatus>> GetStatusAsync(string accessToken, string publishId, CancellationToken ct)
+        {
+            StatusLooks++;
+            return Task.FromResult<Result<TikTokStatus>>(new TikTokStatus(Status, null, Status == "PUBLISH_COMPLETE" ? "7001" : null));
+        }
         public Task RevokeAsync(string accessToken, CancellationToken ct) => Task.CompletedTask;
     }
 }

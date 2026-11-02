@@ -25,14 +25,15 @@ public sealed class SocialSettings
     /// <summary>
     /// <c>Social__TikTokDirectPost</c>: false (the default) sends each video to the account's TikTok inbox as a draft
     /// to finish in the app (scope video.upload, no audit needed). True posts it outright (video.publish), which
-    /// TikTok keeps private until the app passes its audit.
+    /// TikTok keeps private until the app passes its audit; while TikTok refuses a public account's direct post from an
+    /// unaudited app, the video goes to the inbox as a draft instead.
     /// </summary>
     public bool TikTokDirectPost { get; init; }
 
     /// <summary>
     /// <c>Social__AutomationKey</c> (the <c>SOCIAL_AUTOMATION_KEY</c> secret, which the scheduled video run sends too): the
-    /// one credential of <c>/api/social/automation</c>, which can only hand a video to TikTok's inbox as a draft. Empty
-    /// turns that door off.
+    /// one credential of <c>/api/social/automation</c>, which can only hand a video to TikTok (posted outright with
+    /// <see cref="TikTokDirectPost"/>, else an inbox draft) or keep it Ready. Empty turns that door off.
     /// </summary>
     public string AutomationKey { get; init; } = string.Empty;
 

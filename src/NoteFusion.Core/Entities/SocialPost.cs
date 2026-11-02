@@ -199,13 +199,19 @@ public class SocialPostTarget : BaseEntity
         NextStepAtUtc = null;
     }
 
-    /// <summary>A TikTok draft sent to the account's inbox: someone finishes it in the TikTok app.</summary>
-    public void SentToInbox(DateTime utcNow)
+    /// <summary>
+    /// A TikTok draft sent to the account's inbox: someone finishes it in the TikTok app. It is asked about again at
+    /// <paramref name="nextLookUtc"/>, to learn when it is posted.
+    /// </summary>
+    public void SentToInbox(DateTime utcNow, DateTime nextLookUtc)
     {
         Status = SocialTargetStatus.InInbox;
         DoneAtUtc = utcNow;
-        NextStepAtUtc = null;
+        NextStepAtUtc = nextLookUtc;
     }
+
+    /// <summary>A draft still waiting in the inbox: asked about again at <paramref name="nextLookUtc"/>.</summary>
+    public void LookAgainAt(DateTime nextLookUtc) => NextStepAtUtc = nextLookUtc;
 
     /// <summary>
     /// A failure. <paramref name="retryAtUtc"/> set (and tries left) keeps it pending for another try then; otherwise

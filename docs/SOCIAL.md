@@ -129,28 +129,32 @@ pick dark or light, and wait about five minutes. The run's summary shows the pla
 `video.mp4` (1080×1920, 30 fps, H.264 + AAC, 15–35 s), `poster.jpg` and `post.json`. Upload the video on the console's
 Social page and paste the caption, or tick **send_to_tiktok** to have it sent as below.
 
-**Twelve a day: five TikTok drafts, the rest Ready.** The workflow also runs every two hours at :47 UTC (the one
+**Twelve a day: five to TikTok, the rest Ready.** The workflow also runs every two hours at :47 UTC (the one
 `cron:` line; GitHub may start a schedule a few minutes late). Each run has its own angle from
 `tools/social/video/angles.mjs` (twelve, so a day's twelve differ, and the same hour gets a different one tomorrow) and
 alternates the app's dark and light look; it also reads the newest posts' captions (`GET /api/social/automation/recent`,
 the last 30) and gives them to Claude, so no two videos open on the same hook. Then it films the video and hands it, with
 its caption, to `POST /api/social/automation/videos`:
 
-- While TikTok can take another draft (TikTok allows "at most 5 pending shares within any 24-hour period", and refuses a
+- While TikTok can take another (TikTok allows "at most 5 pending shares within any 24-hour period", and refuses a
   sixth as spam risk; `SocialAutomation.TikTokDraftsPerDay`, counting every TikTok post made here in 24 hours), it becomes a
-  post marked **Automatic** that the scheduler uploads to NoteFusion's TikTok inbox as a **draft**: nothing is public
-  until someone opens TikTok, adds a sound if they like, and posts it.
+  post marked **Automatic** that the scheduler sends to NoteFusion's TikTok. With `SOCIAL_TIKTOK_DIRECT_POST` true it is
+  **posted outright** (public once TikTok has audited the app; until then TikTok refuses a public account's direct post,
+  and the video goes to the inbox as a draft instead). Otherwise it is a **draft** in the TikTok inbox: nothing is public
+  until someone opens TikTok, adds a sound if they like, and posts it. A draft is asked after every hour; once TikTok
+  says it was posted it shows as posted, with its link.
 - Past that, it waits on the Social page as **Ready for you**: watch it (the thumbnail opens it), then **Post to TikTok**
   (a draft), **Post to Instagram** (a Reel, public at once) or **Dismiss** (deleted). Posting one asks for the passkey or
-  password, like scheduling. A Ready video nobody posts goes 30 days on, with the rest.
+  password, like scheduling. A post's files go 3 hours after every platform confirms it posted; anything else (a Ready
+  video nobody posts, a failed copy, a draft never posted) goes 30 days on.
 
 - That door has one credential, the `X-Social-Automation-Key` header, the secret `SOCIAL_AUTOMATION_KEY`, which the
   deploy also gives the API as `Social__AutomationKey`. Unset (or under 32 characters) the door answers 404 and the
   scheduled runs stop before spending anything. To make one in Windows PowerShell:
   `$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | % { $_.ToString('x2') })`,
   pasted as the repository secret `SOCIAL_AUTOMATION_KEY` (then redeploy so the API has it too).
-- It never makes anything public: a TikTok draft or a Ready video, never Instagram by itself (its API has no drafts), and
-  never TikTok while `Social__TikTokDirectPost` is on (then every video is Ready). At most 16 automatic videos in any 24
+- It never posts to Instagram by itself (its API has no drafts); on TikTok it posts publicly only with
+  `Social__TikTokDirectPost` on and the app audited, else makes a draft. At most 16 automatic videos in any 24
   hours (`SocialAutomation.DailyCap`), made on behalf of the admin who connected TikTok. No audit-log row (no admin
   acted); the post itself says Automatic. Sending or dismissing a Ready video is in the audit log.
 - To stop it: disable the workflow (Actions › Social video › ⋯ › Disable workflow), or delete the secret.
