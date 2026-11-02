@@ -1,0 +1,79 @@
+# NoteFusion's Meta ads (tools/ads/meta_ads.py): read the account and the numbers, check or launch a plan from ads/*.toml,
+# and the moves that change spend, each only with the owner's written approval in "approved". Everything is created paused.
+# Runs by hand only (or by Claude through the GitHub tools, with the owner's ok for any money move).
+#
+#   Secret:    META_ADS_TOKEN (a system user's token with ads_management; may be the same system user as META_CAPI_TOKEN)
+#   Variables: META_AD_ACCOUNT_ID, META_PAGE_ID, META_IG_ACTOR_ID (optional), META_DATASET_ID, META_ADS_MAX_DAILY_USD (default 20)
+name: Meta ads
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "What to do"
+        type: choice
+        options: [status, numbers, check-plan, launch-paused, activate, pause, budget]
+        default: status
+      target:
+        description: "check-plan / launch-paused: the plan (ads/launch-01.toml); activate / pause / budget: the id"
+        type: string
+        default: ""
+      amount:
+        description: "budget: dollars a day; numbers: days (default 7)"
+        type: string
+        default: ""
+      level:
+        description: "numbers: campaign, adset or ad"
+        type: choice
+        options: [ad, adset, campaign]
+        default: ad
+      approved:
+        description: "launch-paused / activate / pause / budget: the owner's own words approving it (who and when)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meta-ads
+  cancel-in-progress: false
+
+jobs:
+  ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      META_ADS_TOKEN: ${{ secrets.META_ADS_TOKEN }}
+      META_AD_ACCOUNT_ID: ${{ vars.META_AD_ACCOUNT_ID }}
+      META_PAGE_ID: ${{ vars.META_PAGE_ID }}
+      META_IG_ACTOR_ID: ${{ vars.META_IG_ACTOR_ID }}
+      META_DATASET_ID: ${{ vars.META_DATASET_ID }}
+      META_ADS_MAX_DAILY_USD: ${{ vars.META_ADS_MAX_DAILY_USD }}
+      # Inputs reach the script as environment variables, never spliced into the command.
+      COMMAND: ${{ inputs.command }}
+      TARGET: ${{ inputs.target }}
+      AMOUNT: ${{ inputs.amount }}
+      LEVEL: ${{ inputs.level }}
+      APPROVED: ${{ inputs.approved }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Tests
+        run: python -m unittest discover -s tools/ads/tests
+
+      - name: Run
+        run: |
+          set -euo pipefail
+          case "$COMMAND" in
+            status)        python tools/ads/meta_ads.py status ;;
+            numbers)       python tools/ads/meta_ads.py numbers --days "${AMOUNT:-7}" --level "$LEVEL" ;;
+            check-plan)    python tools/ads/meta_ads.py launch "$TARGET" ;;
+            launch-paused) python tools/ads/meta_ads.py launch "$TARGET" --create --approved "$APPROVED" ;;
+            activate|pause) python tools/ads/meta_ads.py "$COMMAND" "$TARGET" --approved "$APPROVED" ;;
+            budget)        python tools/ads/meta_ads.py budget "$TARGET" "$AMOUNT" --approved "$APPROVED" ;;
+          esac

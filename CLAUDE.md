@@ -799,6 +799,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   its browser signs in to; `MetaConversionsWorker` (5 min) stages `CompleteRegistration` (within 7 days of the click),
   `InitiateCheckout` and `Purchase` (web only) once each (`MetaConversion`, unique kind + source, its id Meta's event id) and
   sends them hashed (email, account id; country), at most 3 tries; no Meta script on any page; the privacy policy says so.
+  The ads themselves: the `meta-ads` skill drives `tools/ads/meta_ads.py` through the manual **Meta ads** workflow (status,
+  numbers, a plan from `ads/*.toml` checked or created paused, activate/pause/budget only with the owner's words in
+  `approved`, a raise ≤ +20%, the active total ≤ `META_ADS_MAX_DAILY_USD`; tests `python -m unittest discover -s tools/ads/tests`).
 - Free tools and comparisons (`tools/blog/lib/render-tools.mjs`, built with the hymns; `/tools`, `/tools/<tool>`,
   `/compare/<app>-alternative`): one page per search people make that NoteFusion answers (convert a song to Tonic Solfa,
   hum to sheet music, YouTube to sheet music, sheet music to solfa, the solfa of worship songs), each the home page's own

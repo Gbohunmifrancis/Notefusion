@@ -545,6 +545,17 @@ row's id. The privacy policy's "Who else sees it" says so.
 The worker's line on System Health is `MetaConversions` (staged, sent, failed, clicks deleted); a refused batch's reason is
 kept on each row's `Error`.
 
+**Running the ads** (`tools/ads/meta_ads.py`, the manual **Meta ads** workflow, the `meta-ads` skill): status, numbers, a plan
+from `ads/*.toml` checked or created paused, and activate / pause / budget only with the owner's words in `approved`.
+
+| GitHub var/secret | Notes |
+|---|---|
+| `META_ADS_TOKEN` (secret) | A system user's token with `ads_management`, the ad account and the Page assigned (can be the same system user as above). |
+| `META_AD_ACCOUNT_ID` (var) | The ad account (USD), `act_…` or its number. Set a spending limit on it in Ads Manager too. |
+| `META_PAGE_ID` (var) | NoteFusion's Facebook Page, which the ads run as. |
+| `META_IG_ACTOR_ID` (var, optional) | The Instagram account the ads run as. |
+| `META_ADS_MAX_DAILY_USD` (var) | The most the active ad sets may spend a day together (20 when unset). |
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

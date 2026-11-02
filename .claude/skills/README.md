@@ -11,6 +11,7 @@ Claude Code loads every `SKILL.md` here for sessions in this repository. The cre
 | `ad-creative` | coreyhaines31/marketingskills (MIT), via the meta-ads bundle | Ad copy at scale for any platform. |
 | `competitive-ads-extractor` | the meta-ads bundle | Reads competitors' ads from the ad libraries. |
 
-The meta-ads bundle's account workflow (`ads-meta` and its `ads.py`, which creates and spends on Meta ads) comes in
-separately, reworked for NoteFusion: app installs and sign-ups in the account's own currency, every spend behind a
-written OK, leads and logs kept out of git.
+`meta-ads` is NoteFusion's own: it runs `tools/ads/meta_ads.py` through the **Meta ads** workflow (status, numbers, launching
+a plan from `ads/*.toml` paused, and switching on, off or the budget only with the owner's written OK), in dollars,
+optimising for the Conversions API's website sign-ups and purchases. Written for NoteFusion after the meta-ads bundle's
+`ads-meta` workflow, whose code is not used.
