@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Ads;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
@@ -26,7 +27,9 @@ public sealed record WebEventInput(
     string? UtmCampaign = null,
     string? UtmTerm = null,
     string? UtmContent = null,
-    string? Ref = null);
+    string? Ref = null,
+    /// <summary>Meta's click id when the visit came from a Meta ad (<c>?fbclid=</c>): kept only as a <see cref="MetaAdClick"/>, never on the event.</summary>
+    string? Fbclid = null);
 
 /// <summary>
 /// A batch of page views, clicks and app actions from one browser. Anonymous: a visitor is counted
@@ -64,14 +67,16 @@ public sealed class RecordWebEventsCommandHandler : IRequestHandler<RecordWebEve
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly ICountryResolver? _country;
+    private readonly MetaConversionsSettings? _meta;
 
     public RecordWebEventsCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        ICountryResolver? country = null)
+        ICountryResolver? country = null, MetaConversionsSettings? meta = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _country = country;
+        _meta = meta;
     }
 
     public async Task<Result<int>> Handle(RecordWebEventsCommand request, CancellationToken cancellationToken)
@@ -116,7 +121,37 @@ public sealed class RecordWebEventsCommandHandler : IRequestHandler<RecordWebEve
             var campaign = WebCampaign.From(input.UtmSource, input.UtmMedium, input.UtmCampaign, input.UtmTerm, input.UtmContent, input.Ref);
             _db.WebEvents.Add(evt.WithVisit(campaign, country, agent.Browser, agent.Os));
         }
+        if (_meta is { Enabled: true })
+            await KeepMetaClicksAsync(request, kept, userId, now, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return kept.Count;
+    }
+
+    /// <summary>
+    /// A visit from a Meta ad is kept as a <see cref="MetaAdClick"/> (its click id and this browser's User-Agent), and once the
+    /// browser is signed in its clicks within Meta's click window are tied to the account: the Conversions API's only inputs.
+    /// </summary>
+    private async Task KeepMetaClicksAsync(
+        RecordWebEventsCommand request, List<(WebEvent Event, WebEventInput Input)> kept, Guid? userId, DateTime now, CancellationToken ct)
+    {
+        var visitor = request.VisitorId?.Trim();
+        if (string.IsNullOrEmpty(visitor))
+            return;
+        foreach (var (evt, input) in kept)
+        {
+            if (evt.Kind != WebEvent.Pageview || string.IsNullOrWhiteSpace(input.Fbclid))
+                continue;
+            var tail = "." + input.Fbclid.Trim();
+            var known = await _db.MetaAdClicks.AnyAsync(c => c.VisitorId == visitor && c.Fbc.EndsWith(tail), ct);
+            if (!known && MetaAdClick.From(visitor, input.Fbclid, request.UserAgent, evt.OccurredAtUtc) is { } click)
+                _db.MetaAdClicks.Add(click);
+        }
+        if (userId is not { } user)
+            return;
+        await _db.SaveChangesAsync(ct);
+        var since = now.AddDays(-MetaAdClick.ClickWindowDays);
+        await _db.MetaAdClicks
+            .Where(c => c.VisitorId == visitor && c.UserId == null && c.ClickedAtUtc >= since)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UserId, user), ct);
     }
 }

@@ -18,6 +18,8 @@ public interface IApplicationDbContext
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<AdminSeen> AdminSeen { get; }
+    DbSet<MetaAdClick> MetaAdClicks { get; }
+    DbSet<MetaConversion> MetaConversions { get; }
 
     /// <summary>Browsers subscribed to web push (the web app's notifications when its tab is closed).</summary>
     DbSet<WebPushSubscription> WebPushSubscriptions { get; }

@@ -258,6 +258,10 @@ services:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Anthropic__Model: ${Anthropic__Model:-}
       Anthropic__Effort: ${Anthropic__Effort:-}
+      # Meta's Conversions API: the dataset id and a system user's token (META_DATASET_ID / META_CAPI_TOKEN); off unless both.
+      MetaConversions__DatasetId: ${MetaConversions__DatasetId:-}
+      MetaConversions__AccessToken: ${MetaConversions__AccessToken:-}
+      MetaConversions__TestEventCode: ${MetaConversions__TestEventCode:-}
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-}
       Gemini__FallbackModels: ${Gemini__FallbackModels:-}

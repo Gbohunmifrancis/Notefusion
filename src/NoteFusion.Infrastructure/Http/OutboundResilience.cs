@@ -255,6 +255,19 @@ internal static class OutboundResilience
         BusyCountsAsFailure = false,
     };
 
+    /// <summary>
+    /// Meta's Conversions API: one POST of a batch of events, never repeated here. The worker tries a batch again on its
+    /// next run, and Meta deduplicates on each event's id, so a lost answer costs nothing.
+    /// </summary>
+    public static readonly OutboundResilienceOptions MetaConversions = new()
+    {
+        Provider = OutboundProviders.MetaConversions,
+        AttemptTimeout = TimeSpan.FromSeconds(20),
+        TotalTimeout = TimeSpan.FromSeconds(25),
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(2),
+    };
+
     /// <summary>The scheduled posts' files (up to 95 MB) in and out of the file store: ten minutes, nothing repeated.</summary>
     public static readonly OutboundResilienceOptions SocialFiles = new()
     {

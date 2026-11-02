@@ -57,6 +57,9 @@ public static class OutboundProviders
     /// <summary>Claude's API (the Social page's drafts).</summary>
     public const string Anthropic = "anthropic";
 
+    /// <summary>Meta's Conversions API: the sign-ups and purchases of people who came from a Meta ad.</summary>
+    public const string MetaConversions = "meta-conversions";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }

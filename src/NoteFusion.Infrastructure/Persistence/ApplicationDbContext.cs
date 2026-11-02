@@ -21,6 +21,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
     public DbSet<AdminSeen> AdminSeen => Set<AdminSeen>();
+    public DbSet<MetaAdClick> MetaAdClicks => Set<MetaAdClick>();
+    public DbSet<MetaConversion> MetaConversions => Set<MetaConversion>();
     public DbSet<WebPushSubscription> WebPushSubscriptions => Set<WebPushSubscription>();
     public DbSet<Transcription> Transcriptions => Set<Transcription>();
     public DbSet<TranscriptionJob> TranscriptionJobs => Set<TranscriptionJob>();
