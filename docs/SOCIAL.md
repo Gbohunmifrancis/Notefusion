@@ -136,9 +136,13 @@ first and skipped most runs (three of eight overnight), so the workflow has no `
 API asks GitHub whether a run of the workflow was already created in that window (a restart, a second API or a run by
 hand), so a window never gets two; a failure is tried again ten minutes on. `Social__VideoEveryHours` (the optional
 variable `SOCIAL_VIDEO_EVERY_HOURS`) sets the window, 2 by default, 3 for eight a day, 0 to stop; it is also off without
-`Social__AutomationKey` or `GitHub__Token`, and the API's log says so once at startup. Each run has its own angle from
-`tools/social/video/angles.mjs` (twelve, so a day's twelve differ, and the same hour gets a different one tomorrow) and
-alternates the app's dark and light look; it also reads the newest posts' captions (`GET /api/social/automation/recent`,
+`Social__AutomationKey` or `GitHub__Token`, and the API's log says so once at startup. Each run gets its own mix from
+`tools/social/video/angles.mjs`, every part turning on its own step so the same hour is different tomorrow: an angle
+(one for each of the 22 takes, so a day's twelve open on twelve different features, and the plan is refused unless its
+first beat is that take and, past a core opening, it uses at most one of the hum, hymnbook, staff, solfa and parts
+takes), a format (twelve: POV, a quiz, a how-to, before and after, a challenge, a list…), a tune for the piano when the
+takes show none (eleven hymns from their own pages), the captions' look (white, blue or near-black boxes) and the app's
+dark or light theme; it also reads the newest posts' captions (`GET /api/social/automation/recent`,
 the last 30) and gives them to Claude, so no two videos open on the same hook. Then it films the video and hands it, with
 its caption, to `POST /api/social/automation/videos`:
 
@@ -183,9 +187,11 @@ tools/social/video/
 
 **What it looks like.** A creator's own screen recording: the NoteFusion app on a phone being used — a hum into the
 recorder (its clock and level moving), "Transcribing your recording…", the sheet back with "Use the hymnbook
-version?", the solfa, the four parts full screen, Learn my part, the hymn finder, the hymn library — with a finger's
-ring on every tap, big white caption boxes as people type on their own videos, a hymn on the piano under it, and the end
-card. No person appears and nothing is spoken: no Anthropic model makes photoreal people or voices, so the captions
+version?", the solfa, the four parts full screen, Learn my part, the hymn finder, the hymn library, the Practice tab and
+its four arcade games played (Which note?, Note race, Name that hymn, Which scale?), the Piano tab's falling notes and
+Play along tapped key by key, Slow & loop, Transpose, Fix a note typed in words, a song link pasted, a photo of a printed
+page read, the Library searched — with a finger's ring on every tap, big caption boxes as people type on their own
+videos, a hymn on the piano under it, and the end card. No person appears and nothing is spoken: no Anthropic model makes photoreal people or voices, so the captions
 carry the message. Hard cuts between takes, as such videos are cut.
 
 **What Claude decides** (`plan.mjs`, effort `ANTHROPIC_EFFORT`, model `ANTHROPIC_MODEL`): 2–5 takes from
@@ -197,12 +203,16 @@ second failure ends the run with them. Claude only picks takes and writes words:
 one call (two at most), a few US cents.
 
 **Facts.** The demo data is the screenshots' (Amazing Grace from its hymn page, Old Hundredth with its parts, the
-account "NoteFusion Demo"); nothing comes from production, and the admin console is never filmed. Claude's words
+account "NoteFusion Demo"), plus `fixtures/practice.json`: a Playful singer's progress, next drill and an arcade stage of
+each game, written by the API's own practice handlers over a seeded test database (regenerate it the same way when the
+practice screens' DTOs change). A song link's details name no real video or channel, and a photo sent is the worker's
+own engraved check page (`server/app/data/sheet_check/amazing-grace.png`); nothing comes from production, and the admin console is never filmed. Claude's words
 follow the brand brief's "Proof we can use" and "Claims we must NOT make"; read `notes` and the captions before
 posting all the same.
 
-**Adding a take**: a new entry in `TAKES` (`about` is what Claude is told it shows, `min` its shortest length, `run`
-the script, using the director's `hold`, `scroll`, `tap`, `live` and the page). Film it alone first:
+**Adding a take**: a new entry in `TAKES` (`about` is what Claude is told it shows, `min` its shortest length, `tune`
+the tune it shows or null, `run` the script, using the director's `hold`, `scroll`, `tap`, `tapAt`, `type`, `live` and
+the page) and its angle in `ANGLES` (a test holds one angle per take). Film it alone first:
 
 ```bash
 node tools/blog/build.mjs

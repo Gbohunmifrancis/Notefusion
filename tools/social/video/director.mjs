@@ -28,6 +28,8 @@ const OVERLAY = `
       font: 750 22px/1.32 "NF Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: -0.01em; text-align: center;
       -webkit-box-decoration-break: clone; box-decoration-break: clone; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
     #nf-vid-cap.hook span { font-size: 27px; }
+    #nf-vid.look-blue #nf-vid-cap span { background: #2563EB; color: #fff; }
+    #nf-vid.look-ink #nf-vid-cap span { background: rgba(11,13,18,.9); color: #fff; box-shadow: 0 0 0 1.5px rgba(255,255,255,.22), 0 6px 18px rgba(0,0,0,.35); }
     #nf-vid-cap.hidden { display: none; }
     #nf-vid-ring { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
       background: rgba(255,255,255,.35); border: 2px solid rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(0,0,0,.15);
@@ -38,11 +40,18 @@ const OVERLAY = `
 })();
 `;
 
+/** How a video's captions look, one per video (angles.mjs turns them): a white box, a blue box, a near-black box. */
+export const LOOKS = ["white", "blue", "ink"];
+
 export class Director {
-  /** @param {import("playwright-core").Page} page  @param {string} dir  where the frames go */
-  constructor(page, dir) {
+  /**
+   * @param {import("playwright-core").Page} page  @param {string} dir  where the frames go
+   * @param {{ look?: string }} [style]  the captions' look
+   */
+  constructor(page, dir, { look = "white" } = {}) {
     this.page = page;
     this.dir = dir;
+    this.look = LOOKS.includes(look) ? look : "white";
     /** Each picture and how many frames it is held: [{ file, frames }]. */
     this.shots = [];
     this.n = 0;
@@ -57,13 +66,14 @@ export class Director {
   async overlay() {
     await this.page.evaluate(OVERLAY);
     await this.page.evaluate(() => document.fonts.load('750 22px "NF Geist"')).catch(() => {});
-    await this.page.evaluate(({ text, hook }) => {
+    await this.page.evaluate(({ text, hook, look }) => {
+      document.getElementById("nf-vid").className = "look-" + look;
       const cap = document.getElementById("nf-vid-cap");
       cap.classList.toggle("hidden", !text);
       cap.classList.toggle("hook", hook);
       cap.innerHTML = "";
       if (text) { const s = document.createElement("span"); s.textContent = text; cap.appendChild(s); }
-    }, this.caption);
+    }, { ...this.caption, look: this.look });
   }
 
   async setCaption(text, { hook = false } = {}) {
@@ -126,7 +136,17 @@ export class Director {
     await el.scrollIntoViewIfNeeded();
     const box = await el.boundingBox();
     if (!box) throw new Error(`Nothing to tap at ${selector}.`);
-    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await this.ring(box.x + box.width / 2, box.y + box.height / 2);
+    if (click) await el.click();
+  }
+
+  /** A finger tap at a point on the screen (a key on the piano's canvas): the ring, then the click there. */
+  async tapAt(x, y) {
+    await this.ring(x, y);
+    await this.page.mouse.click(x, y);
+  }
+
+  async ring(x, y) {
     await this.animate(0.3, (k) => this.page.evaluate(({ x, y, k }) => {
       const r = document.getElementById("nf-vid-ring");
       r.style.left = x + "px"; r.style.top = y + "px";
@@ -134,7 +154,17 @@ export class Director {
       r.style.transform = `scale(${0.6 + 0.6 * k})`;
     }, { x, y, k }));
     await this.page.evaluate(() => { document.getElementById("nf-vid-ring").style.opacity = "0"; });
-    if (click) await el.click();
+  }
+
+  /** Types `text` into the field at `selector` a letter at a time over `seconds`, as a thumb types it. */
+  async type(selector, text, seconds) {
+    await this.page.locator(selector).first().scrollIntoViewIfNeeded();
+    await this.page.focus(selector);
+    await this.animate(seconds, (k) => this.page.evaluate(({ sel, v }) => {
+      const el = document.querySelector(sel);
+      el.value = v;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }, { sel: selector, v: text.slice(0, Math.round(text.length * Math.min(1, k * 1.15))) }));
   }
 
   /**
