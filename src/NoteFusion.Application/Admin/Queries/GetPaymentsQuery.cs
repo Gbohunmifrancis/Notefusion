@@ -61,6 +61,8 @@ public sealed class GetPaymentsQueryHandler
     {
         var page = Math.Max(1, request.Page);
         var pageSize = Math.Clamp(request.PageSize, 1, GetPaymentsQuery.MaxPageSize);
+        // long math: a huge Page would otherwise overflow to a negative Skip (500).
+        var skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
 
         var stuckCutoff = PaymentOps.StuckCutoff(_clock.UtcNow, _settings);
 
@@ -117,7 +119,7 @@ public sealed class GetPaymentsQueryHandler
             .OrderByDescending(t => t.CreatedAtUtc)
             // Two attempts inside the same tick would otherwise page nondeterministically.
             .ThenBy(t => t.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(skip)
             .Take(pageSize)
             .Select(t => new AdminPaymentRowDto(
                 t.Id,

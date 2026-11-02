@@ -123,7 +123,9 @@ public sealed class HandleGooglePlayNotificationCommandHandler : IRequestHandler
             tx.UserId, tx.Id, LedgerDirection.Debit, LedgerEntryReason.Refund,
             tx.AmountMinor, tx.Currency, "Google Play refund", _clock.UtcNow));
         await _db.SaveChangesAsync(ct);
-        _logger.LogInformation("Google Play refunded a one-song purchase; its unspent transcription was taken back.");
+        // The debit is the refund's money record; it takes the transcription back only if one is still unspent
+        // (TrialUsage.CountBoughtAsync).
+        _logger.LogInformation("Google Play refunded a one-song purchase; recorded as a refund.");
     }
 
     private static string? Read(JsonElement element, string name)

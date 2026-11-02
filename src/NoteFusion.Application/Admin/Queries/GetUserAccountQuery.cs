@@ -55,7 +55,7 @@ public sealed class GetUserAccountQueryHandler : IRequestHandler<GetUserAccountQ
         var trialUsed = await _db.TranscriptionJobs.AsNoTracking()
             .CountAsync(j => j.UserId == request.UserId && j.Kind == TranscriptionJobKind.Upload
                              && j.TrialConsumedAtUtc != null && !j.PaidByCredit && j.CreatedAtUtc >= week, ct);
-        var boughtTotal = await TrialUsage.CountBoughtAsync(_db, request.UserId, ct);
+        var boughtTotal = await TrialUsage.CountBoughtAsync(_db, request.UserId, _clock.UtcNow, ct);
         var boughtUsed = await TrialUsage.CountBoughtSpentAsync(_db, request.UserId, _clock.UtcNow, ct);
         var previewsUsed = await _db.TranscriptionJobs.AsNoTracking()
             .CountAsync(j => j.UserId == request.UserId && j.Kind == TranscriptionJobKind.Link

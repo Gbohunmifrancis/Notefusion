@@ -196,6 +196,9 @@ async def submit_transcription(
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return SubmitResponse(job_id=job_id)
 
 
@@ -222,13 +225,15 @@ def _working_audio(path: Path, cap: float) -> tuple[Path, float | None]:
         path.unlink(missing_ok=True)
         logger.warning("Decoding a %.0fs upload failed: %s", duration, ex)
         raise HTTPException(422, "This audio file could not be read. Try saving it as an MP3 or WAV and upload it again.")
-    if duration > cap + 0.5:
-        return out, duration
     try:
         import soundfile as sf
         kept = float(sf.info(str(out)).duration)
     except Exception:  # noqa: BLE001 - our own WAV; unreadable only if the disk failed
-        kept = 0.0
+        kept = None
+    # Only a cut that actually came out at the cap proves the clip was longer (the size estimate can overshoot).
+    if duration > cap + 0.5 and (kept is None or kept >= cap - 0.05):
+        return out, duration
+    kept = kept or 0.0
     # The measurement said less than was actually there (0 s for a streamed WebM, or the
     # size estimate), so it is no evidence the clip ended within the cap.
     if kept >= cap - 0.05 and duration < kept - 0.5:

@@ -29,7 +29,7 @@ internal sealed class PaystackWebhookValidator : IPaymentWebhookValidator
         if (!request.Headers.TryGetValue(SignatureHeader, out var signature) || string.IsNullOrWhiteSpace(signature))
             return Error.Unauthorized("Paystack.Webhook", "Missing signature header.");
 
-        var expected = ComputeHmacSha512Hex(request.RawBody);
+        var expected = ComputeHmacSha512Hex(request.RawBytes ?? Encoding.UTF8.GetBytes(request.RawBody));
         var match = CryptographicOperations.FixedTimeEquals(
             Encoding.UTF8.GetBytes(expected),
             Encoding.UTF8.GetBytes(signature.Trim().ToLowerInvariant()));
@@ -57,10 +57,10 @@ internal sealed class PaystackWebhookValidator : IPaymentWebhookValidator
         }
     }
 
-    private string ComputeHmacSha512Hex(string body)
+    private string ComputeHmacSha512Hex(byte[] body)
     {
         using var hmac = new HMACSHA512(_secret);
-        var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(body));
+        var hash = hmac.ComputeHash(body);
         var sb = new StringBuilder(hash.Length * 2);
         foreach (var b in hash)
             sb.Append(b.ToString("x2"));

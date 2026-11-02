@@ -188,9 +188,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy(AdminDashboardCorsPolicy, policy =>
     {
-        // The list above, plus any https *.vercel.app origin: Vercel gives every preview deploy its own
-        // hostname, and those are where web changes are checked before they ship. Credentials are not
-        // allowed, so a matching origin can call the API only with a token it already holds.
+        // Exactly the list above. Wildcard *.vercel.app preview origins are not allowed: anyone can deploy one.
         policy.SetIsOriginAllowed(origin => IsAllowedOrigin(origin, allowedOrigins))
               .AllowAnyHeader()
               // The console reads the pass a sign-in hands it (AdminConsolePass); a header is hidden from it unless named.
@@ -332,16 +330,8 @@ public partial class Program
 
     /// <summary>
     /// Whether a browser on <paramref name="origin"/> may call the API: one of <paramref name="allowedOrigins"/>
-    /// exactly, or an https origin on a <c>.vercel.app</c> subdomain (preview deploys).
+    /// exactly. Preview deploys on *.vercel.app are no longer trusted, since anyone can create one.
     /// </summary>
     internal static bool IsAllowedOrigin(string origin, IReadOnlyCollection<string> allowedOrigins)
-    {
-        if (allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase))
-            return true;
-
-        return Uri.TryCreate(origin, UriKind.Absolute, out var uri)
-            && uri.Scheme == Uri.UriSchemeHttps
-            && uri.IsDefaultPort
-            && uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase);
-    }
+        => allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase);
 }

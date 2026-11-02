@@ -13,9 +13,9 @@ namespace NoteFusion.Api.Controllers;
 
 /// <summary>
 /// The scheduled video run's door (<c>.github/workflows/social-video.yml</c>): no account, the one key
-/// <c>X-Social-Automation-Key</c> (<c>Social__AutomationKey</c>). It can only hand over a video, which becomes a TikTok
-/// draft (nobody sees it until a person posts it from the TikTok app) or a Ready video on the Social page, and read the
-/// recent captions. Unset or short, the
+/// <c>X-Social-Automation-Key</c> (<c>Social__AutomationKey</c>). It can only hand over a video, which goes to TikTok
+/// (posted outright with <c>Social__TikTokDirectPost</c>, else an inbox draft) or waits as a Ready video on the Social
+/// page, and read the recent captions. Unset or short, the
 /// door answers 404; a wrong key 401.
 /// </summary>
 [AllowAnonymous]
@@ -39,7 +39,7 @@ public sealed class SocialAutomationController : ApiControllerBase
         => Refused() ?? HandleResult(await _sender.Send(new GetRecentSocialCaptionsQuery(), ct));
 
     /// <summary>
-    /// One MP4 (multipart <c>file</c>) and its <c>caption</c>: a TikTok draft while TikTok takes more today, else a Ready
+    /// One MP4 (multipart <c>file</c>) and its <c>caption</c>: a TikTok post while TikTok takes more today, else a Ready
     /// video on the Social page (the answer's <c>ready</c>). <c>tiktok-drafts</c> is the first name it had.
     /// </summary>
     [HttpPost("videos")]

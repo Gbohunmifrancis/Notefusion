@@ -64,13 +64,11 @@ public static class PlanEligibility
     {
         var tier = TierOf(code, currency);
 
-        // Unknown country keeps what it always saw: naira and the standard dollar set. Every account created
-        // before countries were resolved is in that state, along with anyone whose lookup failed, and guessing
-        // a tier for them would mis-price real people who are already paying us. Not the regional set: an
-        // unknown country is no evidence of a lower-income market, and offering it there would make a failed
-        // lookup the cheapest way to buy.
+        // Unknown country is offered the standard dollar set only. A failed or missing country lookup is no
+        // evidence of a Nigerian or lower-income market, so neither the naira nor the regional tier is open to it;
+        // otherwise blanking the country would be the cheapest way to buy.
         if (string.IsNullOrWhiteSpace(country))
-            return tier is Tier.Naira or Tier.StandardDollar;
+            return tier == Tier.StandardDollar;
 
         // Exactly one tier per known country, in every direction: a Nigerian account is not offered dollars,
         // an international one is not offered naira, and neither dollar set is open to the other's countries.
@@ -81,7 +79,7 @@ public static class PlanEligibility
     /// <summary>The one tier an account in a known <paramref name="country"/> buys from.</summary>
     public static Tier TierFor(string country)
     {
-        if (string.Equals(country, NairaCountry, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(country.Trim(), NairaCountry, StringComparison.OrdinalIgnoreCase))
             return Tier.Naira;
 
         return RegionalCountries.Contains(country.Trim()) ? Tier.RegionalDollar : Tier.StandardDollar;

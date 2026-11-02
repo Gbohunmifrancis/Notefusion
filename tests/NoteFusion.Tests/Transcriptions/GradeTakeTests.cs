@@ -126,6 +126,34 @@ public class GradeTakeTests
     }
 
     [Fact]
+    public async Task A_target_padded_to_the_parts_note_count_is_not_the_whole_part()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        GoPro(h, user);
+        var sheet = Sheet(h, user.Id, pitches: [60, 64, 67, 72]);
+        var padded = new GradeTargetDto([new(60, 0, 1), new(64, 1, 1), new(60, 50, 1), new(60, 51, 1)], 100, 2.4);
+
+        await Handler(h, user, new RecordingApi()).Handle(new GradeTakeCommand(Stream.Null, "take.m4a", padded, sheet.Id, "S"), default);
+
+        Assert.False(Assert.Single(h.Db.PracticeSessions).WholePart);
+    }
+
+    [Fact]
+    public async Task The_whole_part_sung_in_another_key_still_counts()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        GoPro(h, user);
+        var sheet = Sheet(h, user.Id, pitches: [60, 64]);
+        var transposed = new GradeTargetDto([new(57, 0, 1), new(61, 1, 1)], 100, 2.4);
+
+        await Handler(h, user, new RecordingApi()).Handle(new GradeTakeCommand(Stream.Null, "take.m4a", transposed, sheet.Id, "S"), default);
+
+        Assert.True(Assert.Single(h.Db.PracticeSessions).WholePart);
+    }
+
+    [Fact]
     public async Task A_sheet_the_singer_cannot_open_is_not_recorded_against_them()
     {
         using var h = new TestHarness(Now);

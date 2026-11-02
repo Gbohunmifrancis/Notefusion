@@ -94,6 +94,22 @@ public class LinkTranscriptionTests
     }
 
     [Fact]
+    public async Task The_free_preview_wants_a_device_since_every_account_on_the_phone_shares_it()
+    {
+        // With no handset named only the inbox could be counted, and each new account would get another preview.
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+
+        var result = await new SubmitLinkTranscriptionCommandHandler(
+                new FakeTranscriptionApi(), h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(null),
+                h.Activity(user.Id), h.QuotaGate)
+            .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, null), CancellationToken.None);
+
+        Assert.Equal("TRANS_DEVICE_REQUIRED", result.Error.Code);
+        Assert.Empty(h.Db.TranscriptionJobs);
+    }
+
+    [Fact]
     public async Task Two_links_sent_at_once_are_not_both_the_free_preview()
     {
         using var h = new TestHarness(Now);
@@ -627,7 +643,9 @@ public class LinkTranscriptionTests
 
     private static Task<Result<string>> LinkWith(
         TestHarness h, User user, FakeTranscriptionApi api, string? timeSignature = null, int? tempo = null, double? start = null, double? end = null)
-        => new SubmitLinkTranscriptionCommandHandler(api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(null), h.Activity(user.Id), h.QuotaGate)
+        => new SubmitLinkTranscriptionCommandHandler(
+                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, tempo, timeSignature, StartSeconds: start, EndSeconds: end),
                 CancellationToken.None);
 
@@ -705,12 +723,14 @@ public class LinkTranscriptionTests
     private static Task<Result<string>> SubmitLink(
         TestHarness h, User user, FakeTranscriptionApi? api = null, string url = Link, string? device = null)
         => new SubmitLinkTranscriptionCommandHandler(
-                api ?? new FakeTranscriptionApi(), h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(device), h.Activity(user.Id), h.QuotaGate)
+                api ?? new FakeTranscriptionApi(), h.Db, new StubCurrentUser(user.Id), h.Clock,
+                new StubDeviceFingerprint(device ?? StubDeviceFingerprint.OwnPhone(user.Id)), h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitLinkTranscriptionCommand(url, TranscriptionMode.Melody, null, null), CancellationToken.None);
 
     private static Task<Result<string>> SubmitUpload(TestHarness h, User user, FakeTranscriptionApi api, bool separate, int keyboardTranspose = 0)
         => new SubmitTranscriptionCommandHandler(
-                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(null), h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
+                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "song.m4a", TranscriptionMode.Melody, null, null, Separate: separate, KeyboardTranspose: keyboardTranspose),
                 CancellationToken.None);
 

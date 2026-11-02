@@ -57,7 +57,10 @@ public static partial class SentryScrub
         request.Cookies = null;
         request.QueryString = null;
         request.Data = null;
-        request.Url = Text(request.Url);
+        // The SDK's Url can carry the query string too (an unsubscribe token): keep only the address before it.
+        var url = request.Url;
+        var cut = url?.IndexOfAny(['?', '#']) ?? -1;
+        request.Url = Text(cut >= 0 ? url![..cut] : url);
 
         return sentryEvent;
     }

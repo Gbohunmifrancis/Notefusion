@@ -279,6 +279,13 @@ internal sealed class Fulfillment
             var from = choir.CurrentPeriodEndUtc > _now ? choir.CurrentPeriodEndUtc : _now;
             if (_verification.StorePeriodEndUtc is { } choirStoreEnd)
             {
+                // As for Pro: a lapsed store order is recorded only; it must not move the choir onto its plan.
+                if (choirStoreEnd <= _now)
+                {
+                    RenewsAtUtc = choir.CurrentPeriodEndUtc;
+                    return;
+                }
+
                 // The store sold access to its own date; time already paid past it is kept.
                 RenewsAtUtc = choirStoreEnd > choir.CurrentPeriodEndUtc ? choirStoreEnd : choir.CurrentPeriodEndUtc;
                 from = _now;

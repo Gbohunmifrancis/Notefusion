@@ -147,6 +147,7 @@ public sealed class AdminController : ApiControllerBase
     /// extending is the explicit action for that.
     /// </summary>
     [HttpPost("users/{id:guid}/gift-pro")]
+    [FreshPhoneUnlock]
     public async Task<IActionResult> GiftPro(Guid id, GiftBody body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new GiftProCommand(id, body.Duration, body.Note), ct));
 
@@ -161,6 +162,7 @@ public sealed class AdminController : ApiControllerBase
 
     /// <summary>Moves the end of the current period out. Charges nothing and takes no payment.</summary>
     [HttpPost("users/{id:guid}/subscription/extend")]
+    [FreshPhoneUnlock]
     public async Task<IActionResult> ExtendSubscription(Guid id, ExtendBody body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(
             new ExtendSubscriptionCommand(id, body.NewEndUtc, body.Note), ct));
@@ -231,6 +233,7 @@ public sealed class AdminController : ApiControllerBase
     /// Resets an account's consumed free-trial generations so they can generate free transcriptions again.
     /// </summary>
     [HttpPost("users/{id:guid}/reset-trial")]
+    [FreshPhoneUnlock]
     public async Task<IActionResult> ResetTrialQuota(Guid id, NoteBody? body, CancellationToken ct)
         => HandleResult(await _sender.Send(new ResetUserTrialQuotaCommand(id, body?.Note), ct));
 
@@ -316,6 +319,7 @@ public sealed class AdminController : ApiControllerBase
     /// could not. Safe to repeat: a settled payment is a no-op, and the response says which it was.
     /// </remarks>
     [HttpPost("payments/{id:guid}/reconcile")]
+    [FreshPhoneUnlock]
     public async Task<IActionResult> ReconcilePayment(Guid id, NoteBody? body, CancellationToken ct)
         => HandleResult(await _sender.Send(new ReconcilePaymentAdminCommand(id, body?.Note), ct));
 
@@ -324,6 +328,7 @@ public sealed class AdminController : ApiControllerBase
     /// without waiting for the scheduled background worker.
     /// </summary>
     [HttpPost("payments/clear-stale")]
+    [FreshPhoneUnlock]
     public async Task<IActionResult> ClearStalePayments(CancellationToken ct)
         => HandleResult(await _sender.Send(new ClearStalePaymentsCommand(), ct));
 

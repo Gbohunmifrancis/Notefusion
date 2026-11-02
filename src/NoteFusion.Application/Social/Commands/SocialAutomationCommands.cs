@@ -11,8 +11,9 @@ namespace NoteFusion.Application.Social.Commands;
 /// <summary>
 /// The scheduled video run's door (<c>/api/social/automation</c>, behind <see cref="SocialSettings.AutomationKey"/>):
 /// it hands over one video at a time, and reads the recent captions so the next video says something else. A video goes
-/// to TikTok's inbox as a draft (nobody sees it until a person posts it from the TikTok app) while TikTok takes more
-/// drafts today; otherwise it waits on the Social page as Ready for a person to send or dismiss. Never public by itself.
+/// to TikTok while TikTok takes more today: posted outright with <see cref="SocialSettings.TikTokDirectPost"/> (private
+/// until TikTok has audited the app, which until then takes it as an inbox draft), else to the inbox as a draft for a
+/// person to post from the TikTok app; otherwise it waits on the Social page as Ready for a person to send or dismiss.
 /// </summary>
 public static class SocialAutomation
 {
@@ -62,10 +63,9 @@ public sealed class CreateAutomaticTikTokDraftCommandHandler : IRequestHandler<C
         if (recent >= SocialAutomation.DailyCap)
             return SocialErrors.AutomationDailyCap(SocialAutomation.DailyCap);
 
-        // TikTok, when it can still take a draft today; else the Social page keeps it as Ready.
-        var tiktok = _settings.TikTokDirectPost
-            ? null
-            : await _db.SocialConnections.FirstOrDefaultAsync(c => c.Platform == SocialPlatform.TikTok, ct);
+        // TikTok, when it can still take one today (posted outright with Social__TikTokDirectPost, else an inbox draft);
+        // else the Social page keeps it as Ready.
+        var tiktok = await _db.SocialConnections.FirstOrDefaultAsync(c => c.Platform == SocialPlatform.TikTok, ct);
         var tiktokToday = await _db.SocialPosts.Where(p => p.CreatedAtUtc > since || p.ScheduledAtUtc > since)
             .SelectMany(p => p.Targets)
             .CountAsync(t => t.Platform == SocialPlatform.TikTok

@@ -325,7 +325,7 @@ public class GooglePlaySyncTests
         Assert.True((await Handle(h, play, voided)).IsSuccess);
         Assert.True((await Handle(h, play, voided)).IsSuccess); // redelivered: debited once
 
-        Assert.Equal(0, await TrialUsage.CountBoughtAsync(h.Db, user.Id));
+        Assert.Equal(0, await TrialUsage.CountBoughtAsync(h.Db, user.Id, h.Clock.UtcNow));
         Assert.Single(h.Db.LedgerEntries, e => e.Reason == LedgerEntryReason.Refund && e.Direction == LedgerDirection.Debit);
     }
 
@@ -347,6 +347,8 @@ public class GooglePlaySyncTests
     {
         using var h = new TestHarness(Now);
         var (user, monthly, _) = Seed(h);
+        user.RecordCountry("NG"); // the naira plan is offered to Nigeria only, so the checkout gets as far as the store's rule
+        h.Db.SaveChanges();
         var play = new FakePlay();
         play.Subscriptions[Token] = Sub(user, GooglePlaySync.StateActive, Now.AddDays(30), Order);
         await Register(h, play, user, GooglePlaySync.ProProduct, Token);

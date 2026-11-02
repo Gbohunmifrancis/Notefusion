@@ -196,8 +196,25 @@ public static partial class PaymentPushCopy
         {
             "NGN" => "₦" + major.ToString(amountMinor % 100 == 0 ? "#,0" : "#,0.00", Invariant),
             "USD" => "$" + major.ToString("#,0.00", Invariant),
-            _ => $"{code} {major.ToString("#,0.00", Invariant)}",
+            _ => OtherMoney(amountMinor, code),
         };
+    }
+
+    // Same exponents as Infrastructure's CurrencyUnits: not every currency has two minor-unit decimals.
+    private static readonly HashSet<string> ZeroDecimal = new()
+    {
+        "BIF", "CLP", "DJF", "GNF", "ISK", "JPY", "KMF", "KRW", "PYG", "RWF", "UGX", "UYI", "VND", "VUV", "XAF", "XOF", "XPF",
+    };
+
+    private static readonly HashSet<string> ThreeDecimal = new() { "BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND" };
+
+    private static string OtherMoney(long amountMinor, string code)
+    {
+        if (ZeroDecimal.Contains(code))
+            return $"{code} {amountMinor.ToString("#,0", Invariant)}";
+        if (ThreeDecimal.Contains(code))
+            return $"{code} {(amountMinor / 1000m).ToString("#,0.000", Invariant)}";
+        return $"{code} {(amountMinor / 100m).ToString("#,0.00", Invariant)}";
     }
 
     /// <summary>The countries payers come from, by name; anything else goes unnamed rather than as a bare code.</summary>

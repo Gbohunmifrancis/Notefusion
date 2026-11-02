@@ -108,6 +108,8 @@ public sealed class UnlockConsoleWithPasskeyCommandHandler
         var now = _clock.UtcNow;
         passkey.RecordUse(counter, now);
         await _db.SaveChangesAsync(ct);
+        if (_lock.IsLockedOut(userId, now))
+            return AdminPhoneLockErrors.TooManyTries;
 
         _lock.Close(request.Session);
         var session = _lock.Open(userId, null, now);
@@ -169,6 +171,8 @@ public sealed class UnlockConsoleWithPasswordCommandHandler
         var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct);
         if (user.IsFailure)
             return user.Error;
+        if (_lock.IsLockedOut(userId, now))
+            return AdminPhoneLockErrors.TooManyTries;
 
         _lock.Close(request.Session);
         var session = _lock.Open(userId, null, now);

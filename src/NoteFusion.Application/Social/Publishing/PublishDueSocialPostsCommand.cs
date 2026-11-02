@@ -14,8 +14,9 @@ public sealed record SocialRunResult(int Steps, int Done, int Failed);
 /// <summary>
 /// The publishing worker's run (<c>SocialPublishWorker</c>, every 30 s and rung when a post is saved): refreshes the
 /// accounts' tokens before they lapse, then takes every due platform copy one step on (<see cref="InstagramSteps"/>,
-/// <see cref="TikTokSteps"/>), claiming each step (committed) before it calls the platform. Every 30 days after a
-/// post's time, a settled post's files are deleted from the store.
+/// <see cref="TikTokSteps"/>), claiming each step (committed) before it calls the platform, and asks after the drafts
+/// waiting in the TikTok inbox. A post's files are deleted from the store <see cref="KeepAfterPosted"/> after every
+/// platform has confirmed it posted, and any other settled post's <see cref="KeepMedia"/> after its time.
 /// </summary>
 public sealed record PublishDueSocialPostsCommand : IRequest<SocialRunResult>;
 
@@ -31,6 +32,9 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
     public static readonly TimeSpan TikTokRefreshWithin = TimeSpan.FromHours(1);
 
     public static readonly TimeSpan KeepMedia = TimeSpan.FromDays(30);
+
+    /// <summary>How long a post's files are kept once every platform has confirmed it posted.</summary>
+    public static readonly TimeSpan KeepAfterPosted = TimeSpan.FromHours(3);
 
     private readonly IApplicationDbContext _db;
     private readonly SocialSettings _settings;
@@ -66,13 +70,17 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
         await _db.SaveChangesAsync(ct);
 
         var now = _clock.UtcNow;
+        var inboxSince = now - KeepMedia;
         var open = await _db.SocialPosts.Include(p => p.Targets)
-            .Where(p => p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing))
+            .Where(p => p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing
+                || (t.Status == SocialTargetStatus.InInbox && t.DoneAtUtc > inboxSince)))
             .ToListAsync(ct);
+        // Posting first; the drafts waiting in the TikTok inbox are only asked after.
         var due = open
             .SelectMany(p => p.Targets.Select(t => (Post: p, Target: t)))
             .Where(x => IsDue(x.Post, x.Target, now))
-            .OrderBy(x => x.Post.ScheduledAtUtc)
+            .OrderBy(x => x.Target.Status == SocialTargetStatus.InInbox)
+            .ThenBy(x => x.Post.ScheduledAtUtc)
             .Take(Batch)
             .ToList();
 
@@ -82,6 +90,7 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
             now = _clock.UtcNow;
             var connection = connections.FirstOrDefault(c => c.Platform == target.Platform);
             var token = connection is null ? null : _cipher.Unprotect(connection.AccessTokenCipher);
+            var before = target.Status;
             target.Begin(now);
             if (connection is null || token is null)
             {
@@ -108,7 +117,7 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
             }
 
             steps++;
-            if (target.Status is SocialTargetStatus.Published or SocialTargetStatus.InInbox)
+            if (target.Status != before && target.Status is SocialTargetStatus.Published or SocialTargetStatus.InInbox)
                 done++;
             else if (target.Status == SocialTargetStatus.Failed)
             {
@@ -126,6 +135,9 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
     {
         SocialTargetStatus.Pending => post.ScheduledAtUtc <= now && (target.NextStepAtUtc is null || target.NextStepAtUtc <= now),
         SocialTargetStatus.Processing => target.NextStepAtUtc is null || target.NextStepAtUtc <= now,
+        // A draft in the TikTok inbox, asked about until it is posted, for as long as its files are kept.
+        SocialTargetStatus.InInbox => target.DoneAtUtc > now - KeepMedia
+                                      && (target.NextStepAtUtc is null || target.NextStepAtUtc <= now),
         _ => false,
     };
 
@@ -165,10 +177,16 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
 
     private async Task DeleteOldMediaAsync(CancellationToken ct)
     {
-        var before = _clock.UtcNow - KeepMedia;
+        var now = _clock.UtcNow;
+        var before = now - KeepMedia;
+        var postedBefore = now - KeepAfterPosted;
         var old = await _db.SocialPosts.Include(p => p.Targets)
-            .Where(p => p.MediaDeletedAtUtc == null && p.ScheduledAtUtc < before
-                && p.Targets.All(t => t.Status != SocialTargetStatus.Pending && t.Status != SocialTargetStatus.Processing))
+            .Where(p => p.MediaDeletedAtUtc == null
+                && ((p.ScheduledAtUtc < before
+                     && p.Targets.All(t => t.Status != SocialTargetStatus.Pending && t.Status != SocialTargetStatus.Processing))
+                    // Confirmed posted everywhere it was sent, a few hours ago: no platform needs our copy again.
+                    || (p.Targets.Any()
+                        && p.Targets.All(t => t.Status == SocialTargetStatus.Published && t.DoneAtUtc <= postedBefore))))
             .Take(Batch)
             .ToListAsync(ct);
         foreach (var post in old)

@@ -40,5 +40,5 @@ public sealed class AuthSettings
 
     /// <summary>True when <see cref="DeletionSecret"/> holds something a caller could not know.</summary>
     public bool HasOwnDeletionSecret
-        => !string.IsNullOrWhiteSpace(DeletionSecret) && DeletionSecret != PublishedDeletionSecret;
+        => !string.IsNullOrWhiteSpace(DeletionSecret) && DeletionSecret.Trim() != PublishedDeletionSecret;
 }

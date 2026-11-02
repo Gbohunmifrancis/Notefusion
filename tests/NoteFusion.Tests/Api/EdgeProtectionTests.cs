@@ -18,14 +18,14 @@ public class EdgeProtectionTests
     [InlineData("https://notefusion.studio", true)]
     [InlineData("HTTPS://NOTEFUSION.STUDIO", true)]
     [InlineData("http://localhost:3000", true)]
-    [InlineData("https://notefusion-web-git-feature-x.vercel.app", true)]
+    [InlineData("https://notefusion-web-git-feature-x.vercel.app", false)]
     [InlineData("http://notefusion-web-git-feature-x.vercel.app", false)]
     [InlineData("https://evil.example", false)]
     [InlineData("https://vercel.app.evil.example", false)]
     [InlineData("https://evilvercel.app", false)]
     [InlineData("https://preview.vercel.app:8443", false)]
     [InlineData("null", false)]
-    public void Cors_allows_the_listed_origins_and_https_vercel_previews_only(string origin, bool allowed)
+    public void Cors_allows_only_the_listed_origins(string origin, bool allowed)
         => Assert.Equal(allowed, Program.IsAllowedOrigin(origin, Listed));
 
     [Theory]

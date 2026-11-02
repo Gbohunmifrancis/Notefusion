@@ -101,11 +101,15 @@ public sealed class NotifyAdminsOfPaymentIssuesCommandHandler
             .AsNoTracking()
             .CountAsync(e => e.Status == WebhookStatus.Received && e.ReceivedAtUtc < cutoff, ct);
 
-        // An invariant alarm, not a feature watcher: no code in this system writes a debit, so one
-        // existing means money left by a route nobody here can account for.
+        // An invariant alarm, not a feature watcher: the one debit this system writes is Google Play's refund of a
+        // one-song order (HandleGooglePlayNotificationCommand), so any other means money left by a route nobody here
+        // can account for.
         var ledgerDebits = await _db.LedgerEntries
             .AsNoTracking()
-            .CountAsync(e => e.Direction == LedgerDirection.Debit, ct);
+            .CountAsync(e => e.Direction == LedgerDirection.Debit
+                             && !(e.Reason == LedgerEntryReason.Refund
+                                  && _db.PaymentTransactions.Any(t => t.Id == e.PaymentTransactionId
+                                                                      && t.Provider == PaymentProvider.GooglePlay)), ct);
 
         var signature = new PaymentIssueSignature(
             strandedVerified, stuckProcessing, failedWebhooks, webhookBacklog, ledgerDebits);

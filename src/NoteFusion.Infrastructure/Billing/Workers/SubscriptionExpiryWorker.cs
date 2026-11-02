@@ -91,6 +91,7 @@ internal sealed class SubscriptionExpiryWorker : BackgroundService
             .Select(s => s.Id)
             .ToListAsync(ct);
 
+        var sent = 0;
         foreach (var id in due)
         {
             var result = await sender.Send(new NotifySubscriptionExpiringCommand(id), ct);
@@ -102,9 +103,11 @@ internal sealed class SubscriptionExpiryWorker : BackgroundService
             }
             if (result.IsFailure)
                 _logger.LogWarning("Expiry notice for {Id} failed: {Error}", id, result.Error.Message);
+            else
+                sent++;
         }
 
-        if (due.Count > 0)
-            _logger.LogInformation("Sent {Count} subscription expiry notice(s).", due.Count);
+        if (sent > 0)
+            _logger.LogInformation("Sent {Count} subscription expiry notice(s).", sent);
     }
 }

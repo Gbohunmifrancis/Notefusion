@@ -42,7 +42,7 @@ public class OneSongPurchaseTests
         Assert.Equal(LedgerEntryReason.TranscriptionPurchase, entry.Reason);
         Assert.Equal(150_000, entry.AmountMinor);
         Assert.Equal(PaymentStatus.Completed, h.Db.PaymentTransactions.Single().Status);
-        Assert.Equal(1, await TrialUsage.CountBoughtAsync(h.Db, user.Id));
+        Assert.Equal(1, await TrialUsage.CountBoughtAsync(h.Db, user.Id, h.Clock.UtcNow));
 
         // The receipt is for one song, not "You're on Pro".
         var receipt = Assert.Single(h.Email.Receipts);
@@ -61,7 +61,7 @@ public class OneSongPurchaseTests
         await Fulfil(h, tx, "evt_2");
 
         Assert.Single(h.Db.LedgerEntries);
-        Assert.Equal(1, await TrialUsage.CountBoughtAsync(h.Db, user.Id));
+        Assert.Equal(1, await TrialUsage.CountBoughtAsync(h.Db, user.Id, h.Clock.UtcNow));
     }
 
     // ---------------------------------------------------------------- the free-tier gate
@@ -92,6 +92,68 @@ public class OneSongPurchaseTests
         var refused = await SubmitUpload(h, user, api);
         Assert.Equal("BILLING_FREE_TIER_LIMIT", refused.Error.Code);
         Assert.Contains("the 1 you bought", refused.Error.Message);
+    }
+
+    [Fact]
+    public async Task Without_a_device_header_only_a_bought_one_pays_and_the_free_ones_wait()
+    {
+        // An install that names no handset cannot be counted with the other accounts on its phone, so the free
+        // three are not offered to it. A bought one is the account's own: it pays, and the free ones stay put.
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        Buy(h, user);
+        var api = new FakeApi();
+
+        var paid = await SubmitUpload(h, user, api, noDevice: true);
+
+        Assert.True(paid.IsSuccess);
+        Assert.True(h.Db.TranscriptionJobs.Single().PaidByCredit);
+        Assert.Equal(3, (await Shown(h, user)).FreeTranscriptionsRemaining);
+        Assert.Equal("TRANS_DEVICE_REQUIRED", (await SubmitUpload(h, user, api, noDevice: true)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_refund_after_the_song_was_used_takes_nothing_back_and_a_later_purchase_stays_whole()
+    {
+        // Refunded after it was spent there is nothing left to take back, and the next song bought must not be
+        // spent on it: counted as bought less refunds, the second purchase came up "0 left".
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        Spend(h, user, 3);
+        var first = Buy(h, user, Now.AddHours(-2));
+        var api = new FakeApi();
+        var jobId = (await SubmitUpload(h, user, api)).Value;
+        api.Status = TranscriptionStatus.Done;
+        await Poll(h, user, jobId, api);
+
+        h.Clock.UtcNow = Now.AddHours(1);
+        Refund(h, user, first, h.Clock.UtcNow);
+        Assert.Equal(0, (await Shown(h, user)).BoughtTranscriptionsRemaining);
+
+        Buy(h, user, h.Clock.UtcNow.AddMinutes(1));
+        h.Clock.UtcNow = h.Clock.UtcNow.AddMinutes(2);
+        Assert.Equal(1, (await Shown(h, user)).BoughtTranscriptionsRemaining);
+    }
+
+    [Fact]
+    public async Task A_refund_takes_back_a_song_still_unspent_even_beside_one_already_used()
+    {
+        // Two bought, one used, one refunded: the one left is the refunded one, so none remains.
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        Spend(h, user, 3);
+        var first = Buy(h, user, Now.AddHours(-2));
+        Buy(h, user, Now.AddHours(-2));
+        var api = new FakeApi();
+        var jobId = (await SubmitUpload(h, user, api)).Value;
+        api.Status = TranscriptionStatus.Done;
+        await Poll(h, user, jobId, api);
+
+        h.Clock.UtcNow = Now.AddHours(1);
+        Refund(h, user, first, h.Clock.UtcNow);
+
+        Assert.Equal(0, (await Shown(h, user)).BoughtTranscriptionsRemaining);
+        Assert.Equal(1, await TrialUsage.CountBoughtAsync(h.Db, user.Id, h.Clock.UtcNow));
     }
 
     [Fact]
@@ -418,7 +480,7 @@ public class OneSongPurchaseTests
     }
 
     /// <summary>A fulfilled one-song purchase, as the ledger records it.</summary>
-    private static void Buy(TestHarness h, User user, DateTime? at = null)
+    private static PaymentTransaction Buy(TestHarness h, User user, DateTime? at = null)
     {
         var when = at ?? Now.AddMinutes(-1);
         var reference = $"NF_{Guid.NewGuid():N}";
@@ -426,6 +488,15 @@ public class OneSongPurchaseTests
         h.Db.PaymentTransactions.Add(tx);
         h.Db.LedgerEntries.Add(LedgerEntry.Create(
             user.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 150_000, "NGN", "One song", when));
+        h.Db.SaveChanges();
+        return tx;
+    }
+
+    /// <summary>The purchase refunded at <paramref name="at"/>: the debit HandleGooglePlayNotificationCommand writes.</summary>
+    private static void Refund(TestHarness h, User user, PaymentTransaction tx, DateTime at)
+    {
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(
+            user.Id, tx.Id, LedgerDirection.Debit, LedgerEntryReason.Refund, tx.AmountMinor, tx.Currency, "Refund", at));
         h.Db.SaveChanges();
     }
 
@@ -448,17 +519,21 @@ public class OneSongPurchaseTests
         h.Db.SaveChanges();
     }
 
+    /// <param name="device">The handset; the account's own phone when none is named.</param>
+    /// <param name="noDevice">An install that sends no device header at all.</param>
     private static Task<Result<string>> SubmitUpload(
-        TestHarness h, User user, FakeApi api, bool separate = false, string? device = null)
+        TestHarness h, User user, FakeApi api, bool separate = false, string? device = null, bool noDevice = false)
         => new SubmitTranscriptionCommandHandler(
-                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(device), h.DeviceRegister,
-                h.Activity(user.Id), h.QuotaGate)
+                api, h.Db, new StubCurrentUser(user.Id), h.Clock,
+                new StubDeviceFingerprint(noDevice ? null : device ?? StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "song.m4a", TranscriptionMode.Melody, null, null, Separate: separate),
                 default);
 
     private static Task<Result<string>> SubmitLink(TestHarness h, User user, FakeApi api)
         => new SubmitLinkTranscriptionCommandHandler(
-                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(null), h.Activity(user.Id), h.QuotaGate)
+                api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
+                h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, null), default);
 
     private static async Task<LinkInfoDto> LinkInfo(TestHarness h, User user, FakeApi api)
