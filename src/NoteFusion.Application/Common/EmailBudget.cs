@@ -62,7 +62,8 @@ public static class EmailBudget
         or EmailKind.TranscriptionTips
         or EmailKind.Outreach
         or EmailKind.Offer
-        or EmailKind.SupportFollowUp;
+        or EmailKind.SupportFollowUp
+        or EmailKind.AdvisorFollowUp;
 
     /// <summary>The windows that have a limit, shortest first.</summary>
     public static IReadOnlyList<EmailWindow> Windows(EmailQuotaSettings settings)

@@ -1,0 +1,47 @@
+using MediatR;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NoteFusion.Api.Common;
+using NoteFusion.Application.Admin.Advisor;
+using NoteFusion.Api.Auth;
+
+namespace NoteFusion.Api.Controllers;
+
+/// <summary>
+/// The console's Advisor (<c>/advisor</c>): live numbers, scores and forecasts worked out in code, Claude's brief and
+/// per-person readings with a follow-up drafted, and the follow-up sent by an admin.
+/// </summary>
+[Authorize(Policy = AuthorizationPolicies.Admin)]
+[Route("api/admin/advisor")]
+public sealed class AdminAdvisorController : ApiControllerBase
+{
+    private readonly ISender _sender;
+
+    public AdminAdvisorController(ISender sender) => _sender = sender;
+
+    [HttpGet]
+    public async Task<IActionResult> Get(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAdvisorQuery(), ct));
+
+    /// <summary>Claude writes a new brief (or the one written in the last few minutes comes back).</summary>
+    [HttpPost("brief")]
+    public async Task<IActionResult> Brief(CancellationToken ct)
+        => HandleResult(await _sender.Send(new WriteAdvisorBriefCommand(), ct));
+
+    [HttpGet("people/{id:guid}")]
+    public async Task<IActionResult> Person(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAdvisorPersonQuery(id), ct));
+
+    /// <summary>Claude reads the person and drafts the follow-up; the day's reading comes back unless <paramref name="fresh"/>.</summary>
+    [HttpPost("people/{id:guid}/reading")]
+    public async Task<IActionResult> Reading(Guid id, [FromQuery] bool fresh = false, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new DraftAdvisorReadingCommand(id, fresh), ct));
+
+    /// <summary>Sends the follow-up as the admin left it: optional mail, held by the quota, never to someone unsubscribed.</summary>
+    [HttpPost("people/{id:guid}/send")]
+    public async Task<IActionResult> Send(Guid id, AdvisorSendRequest body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(
+            new SendAdvisorFollowUpCommand(id, body.Reason ?? "", body.Subject ?? "", body.Paragraphs ?? [], body.Cta ?? "none"), ct));
+}
+
+public sealed record AdvisorSendRequest(string? Reason, string? Subject, IReadOnlyList<string>? Paragraphs, string? Cta);

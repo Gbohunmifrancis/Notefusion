@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddBilling(configuration);
         services.AddGeo(configuration);
         services.AddOutreach(configuration);
+        Advisor.AdvisorDependencyInjection.AddAdvisor(services, configuration);
         Support.SupportAssistantDependencyInjection.AddSupportAssistant(services, configuration);
         Ads.MetaConversionsDependencyInjection.AddMetaConversions(services, configuration);
         services.AddOffers(configuration);

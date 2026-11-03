@@ -169,4 +169,11 @@ public interface IEmailSender
     /// sort it out, and the day the conversation closes if we hear nothing. Optional mail, held by the quota.
     /// </summary>
     Task SendSupportFollowUpAsync(EmailRecipient to, SupportFollowUpEmail email, CancellationToken ct = default);
+
+    /// <summary>
+    /// A follow-up an admin sent from the console's Advisor (<see cref="Admin.Advisor.AdvisorFollowUpEmail"/>): the founder's
+    /// personal note, replies to the founder, the founder-notes unsubscribe. Optional mail held by the quota
+    /// (<see cref="EmailBudget.Held"/>); reports how it went and never throws.
+    /// </summary>
+    Task<Result> SendAdvisorFollowUpAsync(EmailRecipient to, Admin.Advisor.AdvisorFollowUpEmail email, CancellationToken ct = default);
 }

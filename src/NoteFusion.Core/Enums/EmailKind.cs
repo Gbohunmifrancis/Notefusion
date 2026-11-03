@@ -74,4 +74,7 @@ public enum EmailKind
     /// we hear nothing: optional, held by the quota (the note in the chat goes regardless).
     /// </summary>
     SupportFollowUp = 17,
+
+    /// <summary>A personal follow-up an admin sent from the console's Advisor (Claude's draft, read and sent by a person): optional, held by the quota.</summary>
+    AdvisorFollowUp = 18,
 }

@@ -111,7 +111,7 @@ public static class SupportAccountFacts
             : Task.FromResult($"A website visitor without an account{(c.Name is { } n ? $", who gave the name {n}" : "")}.");
 
     /// <summary>What the app knows that bears on support, as plain lines: never a password, token or payment detail.</summary>
-    private static async Task<string> AccountAsync(IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct)
+    public static async Task<string> AccountAsync(IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)

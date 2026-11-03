@@ -51,6 +51,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   "(n)". Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
   `lib/consolePush` subscribes afresh on a stale key and re-registers a browser the server dropped
   (`GET /api/admin/push/subscriptions/status`), so "on" is never a guess.
+  The console's Advisor (`/advisor`, phone first; `Application/Admin/Advisor`, `GET /api/admin/advisor[/people/{id}]`): the
+  scores are code, never Claude (`AdvisorScoring`: log-odds of paying within 30 days for anyone without a running membership,
+  of buying again for a member, each with its drivers; Google Play 0.9 until cancelled), read off `AdvisorFactsReader` as of a
+  moment (rows before it only) and calibrated by `AdvisorModel.BacktestAsync`, the same reading 37 days back against who paid
+  in the 30 after (bands, smoothed, monotone; the measured renewal rate; kept 6 h, `AdvisorBacktestCache`); the page shows
+  today against a week ago, the payment forecast (members at their renewal chance on their end day, likely payers on theirs;
+  "likely by" = the first day at least one is more likely than not), the follow-up list (renew, lapsed, checkout, limit,
+  rescue, new; never unsubscribed, outreached in 7 days or followed up in 14), sign-ups by first-touch source and how the
+  scores did. Claude (`advisor-writer.md`) writes the brief (`POST …/brief`, effort medium, at most every
+  `Advisor__BriefMinMinutes`; the morning one at `Advisor__MorningBriefHourLagos` 7 by `AdvisorBriefWorker`) and a person's
+  reading with the follow-up drafted (`POST …/people/{id}/reading`, kept a day unless `?fresh=true`), never handed an
+  email address, at most `Advisor__AsksPerDay` (60) a Lagos day, each kept as an `AdvisorNote`. `POST …/people/{id}/send`
+  sends the admin's words as the founder's note (`EmailKind.AdvisorFollowUp`: optional, held by the quota, the founder-notes
+  unsubscribe, refused for an opted-out account or a second tap in 10 minutes), audited, and the page says what came of it.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

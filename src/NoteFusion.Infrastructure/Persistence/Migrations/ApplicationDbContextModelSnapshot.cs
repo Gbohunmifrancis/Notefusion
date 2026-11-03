@@ -241,6 +241,36 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("admin_trusted_browsers", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.AdvisorNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "CreatedAtUtc");
+
+                    b.HasIndex("UserId", "Kind", "CreatedAtUtc");
+
+                    b.ToTable("advisor_notes", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.AppEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3159,6 +3189,14 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.AdvisorNote", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("NoteFusion.Core.Entities.Billing.CheckoutExit", b =>
