@@ -141,12 +141,15 @@ public sealed class GenerateBlogDraftsCommandHandler : IRequestHandler<GenerateB
     private readonly IAuditLogger _audit;
     private readonly ICurrentUser _user;
     private readonly IDateTimeProvider _clock;
+    private readonly Drafting.IBlogClaude _claude;
 
     public GenerateBlogDraftsCommandHandler(
-        IApplicationDbContext db, Drafting.IGeminiClient gemini, IAuditLogger audit, ICurrentUser user, IDateTimeProvider clock)
+        IApplicationDbContext db, Drafting.IGeminiClient gemini, IAuditLogger audit, ICurrentUser user, IDateTimeProvider clock,
+        Drafting.IBlogClaude? claude = null)
     {
         _db = db;
         _gemini = gemini;
+        _claude = claude ?? Drafting.NoBlogClaude.Instance;
         _audit = audit;
         _user = user;
         _clock = clock;
@@ -154,7 +157,7 @@ public sealed class GenerateBlogDraftsCommandHandler : IRequestHandler<GenerateB
 
     public async Task<Result<BlogGenerationRunDto>> Handle(GenerateBlogDraftsCommand request, CancellationToken ct)
     {
-        if (!_gemini.IsConfigured)
+        if (!_gemini.IsConfigured && !_claude.Ready)
             return Drafting.GeminiErrors.NotConfigured;
         if (request.Count is < 1 or > BlogGenerationRun.MaxCount)
             return Error.Validation("BLOG_GENERATE_COUNT", $"Ask for 1 to {BlogGenerationRun.MaxCount} drafts.");

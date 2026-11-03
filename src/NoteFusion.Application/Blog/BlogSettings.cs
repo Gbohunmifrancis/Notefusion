@@ -44,13 +44,30 @@ public sealed class BlogSettings
     /// </summary>
     public bool AutoPublishDrafts { get; init; } = true;
 
-    /// <summary>Drafts one batch on <see cref="AutoDraftDays"/> at <see cref="AutoDraftTimeUtc"/>.</summary>
+    /// <summary>How hard Claude thinks over a post (<c>Blog__ClaudeEffort</c>): low, medium, high, xhigh or max.</summary>
+    public string ClaudeEffort { get; init; } = "medium";
+
+    /// <summary>The longest answer, thinking included: a 2,000-word post as JSON is about 4,000 tokens.</summary>
+    public int ClaudeMaxTokens { get; init; } = 24000;
+
+    /// <summary>
+    /// While Claude is set up and fewer topics than this wait in the queue, it plans <see cref="TopicsPerPlan"/> more
+    /// before the next batch (<see cref="BlogTopicPlanner"/>): about three days at three posts a day. 0 never plans.
+    /// </summary>
+    public int TopicsLowWater { get; init; } = 9;
+
+    public int TopicsPerPlan { get; init; } = 12;
+
+    /// <summary>Every draft (and every live post without one) gets a cover drawn in the brand's colours.</summary>
+    public bool CoversEnabled { get; init; } = true;
+
+    /// <summary>Drafts one batch on each of <see cref="AutoDraftDays"/> at each of <see cref="AutoDraftTimesUtc"/>.</summary>
     public bool AutoDraftEnabled { get; init; } = true;
 
-    public IReadOnlyList<DayOfWeek> AutoDraftDays { get; init; } = [DayOfWeek.Monday, DayOfWeek.Thursday];
+    public IReadOnlyList<DayOfWeek> AutoDraftDays { get; init; } = Enum.GetValues<DayOfWeek>();
 
-    /// <summary>05:30 UTC is 06:30 in Lagos.</summary>
-    public TimeOnly AutoDraftTimeUtc { get; init; } = new(5, 30);
+    /// <summary>Three a day: 06:30, 13:30 and 19:30 in Lagos (morning, lunch and evening readers in Europe and Africa).</summary>
+    public IReadOnlyList<TimeOnly> AutoDraftTimesUtc { get; init; } = [new(5, 30), new(12, 30), new(18, 30)];
 
     public int AutoDraftCount { get; init; } = 1;
 

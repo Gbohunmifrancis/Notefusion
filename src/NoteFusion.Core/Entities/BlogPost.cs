@@ -158,6 +158,22 @@ public partial class BlogPost : BaseEntity
         return changed;
     }
 
+    /// <summary>Drafted by a model (Gemini before, Claude now), not written by hand or imported.</summary>
+    public bool IsDrafted => Source is BlogPostSource.Gemini or BlogPostSource.Claude;
+
+    /// <summary>
+    /// Gives the post a cover drawn for it. Not a revision of what it says, so a live post's "updated" date stays as it was;
+    /// the caller asks for a site rebuild.
+    /// </summary>
+    public void SetCover(string url, string alt, int width, int height, DateTime utcNow)
+    {
+        CoverUrl = url;
+        CoverAlt = alt;
+        CoverWidth = width;
+        CoverHeight = height;
+        Touch(utcNow);
+    }
+
     /// <summary>Changes the URL. Only while <see cref="SlugLocked"/> is false; the caller checks it and uniqueness.</summary>
     public void ChangeSlug(string slug, DateTime utcNow)
     {

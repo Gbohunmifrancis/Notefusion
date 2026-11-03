@@ -29,6 +29,10 @@ internal sealed class SkiaSlideRenderer : ISlideRenderer
     private static readonly Lazy<SKTypeface> Display = new(() => Load("NoteFusion.Fonts.Archivo.ttf"));
     private static readonly Lazy<SKTypeface> Sans = new(() => Load("NoteFusion.Fonts.InstrumentSans.ttf"));
 
+    /// <summary>The embedded faces, for the blog's covers too.</summary>
+    internal static SKTypeface DisplayFace => Display.Value;
+    internal static SKTypeface SansFace => Sans.Value;
+
     private static SKTypeface Load(string name)
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name)

@@ -160,9 +160,12 @@ public sealed class GetBlogSiteStatusQueryHandler : IRequestHandler<GetBlogSiteS
     private readonly IGitHubActions _github;
     private readonly IGeminiClient _gemini;
     private readonly BlogSettings _settings;
+    private readonly IBlogClaude _claude;
 
-    public GetBlogSiteStatusQueryHandler(IApplicationDbContext db, IGitHubActions github, IGeminiClient gemini, BlogSettings settings)
+    public GetBlogSiteStatusQueryHandler(IApplicationDbContext db, IGitHubActions github, IGeminiClient gemini, BlogSettings settings,
+        IBlogClaude? claude = null)
     {
+        _claude = claude ?? NoBlogClaude.Instance;
         _db = db;
         _github = github;
         _gemini = gemini;
@@ -183,11 +186,17 @@ public sealed class GetBlogSiteStatusQueryHandler : IRequestHandler<GetBlogSiteS
                 deploy = new BlogDeployRunDto(r.Status, r.Conclusion, r.Url, r.CreatedAtUtc, r.Event);
         }
 
-        var schedule = _settings.AutoDraftEnabled && _settings.AutoDraftDays.Count > 0
-            ? $"{_settings.AutoDraftCount} draft(s) every {string.Join(" and ", _settings.AutoDraftDays)} at {_settings.AutoDraftTimeUtc:HH\\:mm} UTC"
+        var schedule = _settings.AutoDraftEnabled && _settings.AutoDraftDays.Count > 0 && _settings.AutoDraftTimesUtc.Count > 0
+            ? $"{_settings.AutoDraftCount} draft(s) {Days(_settings.AutoDraftDays)} at {string.Join(", ", _settings.AutoDraftTimesUtc.Select(t => t.ToString("HH:mm")))} UTC"
             : null;
+        var claude = _claude.Ready;
         return new BlogSiteStatusDto(
-            _github.IsConfigured, _github.IsConfigured ? _github.Target : null, _gemini.IsConfigured, _settings.GeminiModel,
-            _settings.SiteUrl, pending, last?.RequestedAtUtc, lastDispatched, last?.Error, deploy, schedule, _settings.AutoPublishDrafts);
+            _github.IsConfigured, _github.IsConfigured ? _github.Target : null, claude || _gemini.IsConfigured,
+            claude ? _claude.Model : _settings.GeminiModel,
+            _settings.SiteUrl, pending, last?.RequestedAtUtc, lastDispatched, last?.Error, deploy, schedule, _settings.AutoPublishDrafts,
+            claude ? "Claude" : "Gemini", claude && _settings.TopicsLowWater > 0);
     }
+
+    private static string Days(IReadOnlyList<DayOfWeek> days)
+        => days.Count == 7 ? "every day" : $"every {string.Join(" and ", days)}";
 }

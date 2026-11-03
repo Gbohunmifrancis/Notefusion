@@ -256,14 +256,24 @@ Visit https://example.com for more.
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Blog:AutoDraftDays"] = "Tue, fri",
-            ["Blog:AutoDraftTimeUtc"] = "07:15",
+            ["Blog:AutoDraftTimeUtc"] = "19:00, 07:15",
             ["Blog:AutoDraftCount"] = "",
+            ["Blog:ClaudeEffort"] = "",
             ["Gemini:Model"] = "",
             ["GitHub:Token"] = "",
         }).Build();
         var s = BlogDependencyInjection.ResolveSettings(config);
         Assert.Equal([DayOfWeek.Tuesday, DayOfWeek.Friday], s.AutoDraftDays);
-        Assert.Equal(new TimeOnly(7, 15), s.AutoDraftTimeUtc);
+        Assert.Equal([new TimeOnly(7, 15), new TimeOnly(19, 0)], s.AutoDraftTimesUtc);
+        Assert.Equal("medium", s.ClaudeEffort);
+
+        // Unset: three a day, every day.
+        var d = BlogDependencyInjection.ResolveSettings(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Blog:AutoDraftDays"] = "", ["Blog:AutoDraftTimeUtc"] = "",
+        }).Build());
+        Assert.Equal(7, d.AutoDraftDays.Count);
+        Assert.Equal([new TimeOnly(5, 30), new TimeOnly(12, 30), new TimeOnly(18, 30)], d.AutoDraftTimesUtc);
         Assert.Equal(1, s.AutoDraftCount);
         Assert.Equal(BlogSettings.DefaultModel, s.GeminiModel);
         Assert.False(BlogDependencyInjection.ResolveGitHub(config).IsConfigured);

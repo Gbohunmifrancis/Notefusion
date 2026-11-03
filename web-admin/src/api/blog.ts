@@ -10,7 +10,7 @@ import { query, request } from "@/api/client";
 import type { PagedResult } from "@/api/types";
 
 export type BlogPostStatus = "Draft" | "Scheduled" | "Published" | "Archived";
-export type BlogPostSource = "Manual" | "Gemini" | "Imported";
+export type BlogPostSource = "Manual" | "Gemini" | "Claude" | "Imported";
 
 export interface BlogFaq {
   question: string;
@@ -190,8 +190,12 @@ export interface BlogSiteStatus {
   lastError: string | null;
   latestDeploy: BlogDeployRun | null;
   autoDraftSchedule: string | null;
-  /** A Gemini draft that passes every check goes live by itself; one with problems left waits here. */
+  /** A drafted post that passes every check goes live by itself; one with problems left waits here. */
   autoPublishDrafts: boolean;
+  /** Who writes the drafts: "Claude" while Anthropic__ApiKey is set, else "Gemini". */
+  writer?: "Claude" | "Gemini";
+  /** Claude plans more topics when the queue runs low. */
+  plansTopics?: boolean;
 }
 
 export const isFinished = (run: BlogGenerationRun) =>
@@ -251,7 +255,7 @@ export const updateBlogTopic = (id: string, topic: BlogTopicInput) =>
 
 export const deleteBlogTopic = (id: string) => request<void>(`/api/admin/blog/topics/${id}`, { method: "DELETE" });
 
-/** Queues a batch of Gemini drafts and returns it at once; poll `getBlogGeneration` for progress. */
+/** Queues a batch of drafts and returns it at once; poll `getBlogGeneration` for progress. */
 export const generateBlogDrafts = (count: number, topicId?: string | null, topic?: string | null) =>
   request<BlogGenerationRun>("/api/admin/blog/generate", {
     method: "POST",

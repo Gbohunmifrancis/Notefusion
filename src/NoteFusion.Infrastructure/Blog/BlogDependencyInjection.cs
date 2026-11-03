@@ -9,7 +9,7 @@ using NoteFusion.Infrastructure.Http;
 namespace NoteFusion.Infrastructure.Blog;
 
 /// <summary>
-/// Registers the blog: its settings, the Gemini client (drafts), the GitHub client (site rebuilds), the site's
+/// Registers the blog: its settings, Claude (drafts and topics) or the Gemini client (drafts), the cover art, the GitHub client (site rebuilds), the site's
 /// catalogue reader, and the two workers. Every outside call goes through <see cref="OutboundResilience"/>.
 /// </summary>
 public static class BlogDependencyInjection
@@ -22,6 +22,10 @@ public static class BlogDependencyInjection
         services.AddSingleton<BlogCatalogueCache>();
 
         services.AddHttpClient<IGeminiClient, GeminiClient>().AddOutboundResilience(OutboundResilience.Gemini);
+        // Claude writes the posts and plans the topics while Anthropic__ApiKey is set (the key the Social page uses).
+        services.AddHttpClient<IBlogClaude, Ai.BlogClaudeClient>().AddOutboundResilience(OutboundResilience.AnthropicBlog);
+        services.AddHttpClient(BlogCoverArt.HttpClientName).AddOutboundResilience(OutboundResilience.FileStore);
+        services.AddSingleton<IBlogCoverArt, BlogCoverArt>();
         services.AddHttpClient<IGitHubActions, GitHubActionsClient>().AddOutboundResilience(OutboundResilience.GitHub);
         services.AddHttpClient<IBlogSiteCatalogue, SiteCatalogueClient>().AddOutboundResilience(OutboundResilience.Website);
 
@@ -48,8 +52,10 @@ public static class BlogDependencyInjection
             AutoPublishDrafts = bool.TryParse(blog["AutoPublishDrafts"], out var publish) ? publish : d.AutoPublishDrafts,
             AutoDraftEnabled = bool.TryParse(blog["AutoDraftEnabled"], out var on) ? on : d.AutoDraftEnabled,
             AutoDraftDays = Days(blog["AutoDraftDays"]) ?? d.AutoDraftDays,
-            AutoDraftTimeUtc = TimeOnly.TryParseExact(Text(blog["AutoDraftTimeUtc"]) ?? string.Empty, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
-                ? at : d.AutoDraftTimeUtc,
+            AutoDraftTimesUtc = Times(blog["AutoDraftTimeUtc"]) ?? d.AutoDraftTimesUtc,
+            ClaudeEffort = Text(blog["ClaudeEffort"]) is { } effort && Efforts.Contains(effort) ? effort : d.ClaudeEffort,
+            TopicsLowWater = int.TryParse(blog["TopicsLowWater"], out var low) && low is >= 0 and <= 100 ? low : d.TopicsLowWater,
+            CoversEnabled = bool.TryParse(blog["CoversEnabled"], out var covers) ? covers : d.CoversEnabled,
             AutoDraftCount = int.TryParse(blog["AutoDraftCount"], out var count) && count is > 0 and <= 10 ? count : d.AutoDraftCount,
         };
     }
@@ -82,6 +88,25 @@ public static class BlogDependencyInjection
         if (text.Equals("none", StringComparison.OrdinalIgnoreCase))
             return [];
         return text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToList();
+    }
+
+    private static readonly HashSet<string> Efforts = ["low", "medium", "high", "xhigh", "max"];
+
+    /// <summary>"05:30, 12:30, 18:30" → the times, in order; empty or unreadable → the default.</summary>
+    internal static IReadOnlyList<TimeOnly>? Times(string? value)
+    {
+        var text = Text(value);
+        if (text is null)
+            return null;
+        var times = new List<TimeOnly>();
+        foreach (var part in text.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!TimeOnly.TryParseExact(part, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at))
+                return null;
+            if (!times.Contains(at))
+                times.Add(at);
+        }
+        return times.Count == 0 ? null : times.Order().ToList();
     }
 
     /// <summary>"Mon,Thu" or "Monday, Thursday" → the days; "none" → no days; empty → the default.</summary>

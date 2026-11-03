@@ -103,7 +103,9 @@ public sealed record BlogSiteStatusDto(
     string? LastError,
     BlogDeployRunDto? LatestDeploy,
     string? AutoDraftSchedule,
-    bool AutoPublishDrafts);
+    bool AutoPublishDrafts,
+    string Writer = "Gemini",
+    bool PlansTopics = false);
 
 public sealed record BlogDeployRunDto(string Status, string? Conclusion, string Url, DateTime CreatedAtUtc, string Event);
 

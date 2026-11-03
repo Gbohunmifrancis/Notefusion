@@ -127,7 +127,7 @@ export function TopicsView() {
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Blog topics"
-        subtitle="The queue Gemini drafts from, top first. Twice a week the API drafts the next one; drafts wait for you in the Blog."
+        subtitle="The queue the drafts are written from, top first. Three times a day the API drafts the next one (Claude plans more when fewer than nine wait); a draft that passes every check goes live with its cover."
         breadcrumb={["Dashboard", "Blog", "Topics"]}
         actions={
           <>
@@ -276,7 +276,7 @@ export function TopicsView() {
       <Sheet open={runId !== null} onOpenChange={(open) => !open && setRunId(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle>Drafting with Gemini</SheetTitle>
+            <SheetTitle>Drafting</SheetTitle>
             <SheetDescription>The draft is saved to the Blog as a Draft when it is ready.</SheetDescription>
           </SheetHeader>
           <div className="px-4 pb-6">{runId && <RunProgress runId={runId} />}</div>

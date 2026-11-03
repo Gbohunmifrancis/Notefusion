@@ -212,14 +212,55 @@ public static partial class BlogChecks
     /// Everything a generated draft must pass (quality.mjs's <c>checkDraft</c>): the blockers, the advice, and
     /// the drafter's own limits — at most four tags, a slug no other post has.
     /// </summary>
-    public static IReadOnlyList<string> CheckDraft(BlogCheckInput draft, BlogCheckContext ctx, ISet<string> takenSlugs)
+    public static IReadOnlyList<string> CheckDraft(BlogCheckInput draft, BlogCheckContext ctx, ISet<string> takenSlugs, string? searchKeyword = null)
     {
         var problems = Check(draft, ctx).All.ToList();
+        problems.AddRange(Search(draft.Title, draft.Body, searchKeyword));
         if (takenSlugs.Contains(draft.Slug))
             problems.Insert(0, $"A post with the slug \"{draft.Slug}\" already exists.");
         if (draft.Tags.Count > DraftTagsMax)
             problems.Add($"Give 1–{DraftTagsMax} tags, each lowercase-hyphenated (e.g. tonic-solfa).");
         return problems.Distinct().ToList();
+    }
+
+    private static readonly HashSet<string> Small =
+    [
+        "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "in", "into", "is", "it",
+        "my", "of", "on", "or", "the", "to", "what", "when", "which", "who", "why", "with", "you", "your",
+    ];
+
+    /// <summary>The words of a keyword that carry it (short and common ones out), each without a plural s.</summary>
+    public static IReadOnlyList<string> KeywordWords(string? keyword)
+        => Word().Matches(keyword ?? string.Empty).Select(m => Stem(m.Value)).Where(w => w.Length > 1 && !Small.Contains(w)).Distinct().ToList();
+
+    private static string Stem(string word)
+    {
+        var w = word.ToLowerInvariant().Replace('’', '\'');
+        return w.Length > 4 && w.EndsWith('s') && !w.EndsWith("ss", StringComparison.Ordinal) ? w[..^1] : w;
+    }
+
+    /// <summary>
+    /// What a drafted post needs to be found for its keyword (the drafter's brief, so a draft that misses one is revised):
+    /// the keyword's words in the title, all of them in the opening hundred words, and a section heading people would
+    /// type as a question.
+    /// </summary>
+    public static IReadOnlyList<string> Search(string title, string body, string? keyword)
+    {
+        var words = KeywordWords(keyword);
+        if (words.Count == 0)
+            return [];
+        var problems = new List<string>();
+        HashSet<string> Words(string text) => Word().Matches(text).Select(m => Stem(m.Value)).ToHashSet();
+        var inTitle = Words(title);
+        if (words.Count(w => !inTitle.Contains(w)) * 2 > words.Count)
+            problems.Add($"Put the target keyword (\"{keyword!.Trim()}\") in the title, near the start.");
+        var prose = StripFences(body);
+        var opening = Words(string.Join(' ', Word().Matches(string.Join('\n', prose.Split('\n').Where(l => !l.TrimStart().StartsWith('#')))).Take(120).Select(m => m.Value)));
+        if (words.Any(w => !opening.Contains(w)))
+            problems.Add($"Use the target keyword (\"{keyword!.Trim()}\") in the first 100 words, with a direct answer to it.");
+        if (!QuestionHeading().IsMatch(prose))
+            problems.Add("Phrase at least one ## heading as a question people search for, ending with a question mark.");
+        return problems;
     }
 
     /// <summary>Words in a piece of text (util.mjs <c>countWords</c>), for length and reading time.</summary>
@@ -321,6 +362,9 @@ public static partial class BlogChecks
 
     [GeneratedRegex(@"^[^\s#>\-*|][^\n]*\n=+[ \t]*$", RegexOptions.Multiline)]
     private static partial Regex SetextH1();
+
+    [GeneratedRegex(@"^#{2,3}\s+[^\n]*\?[ \t]*$", RegexOptions.Multiline)]
+    private static partial Regex QuestionHeading();
 
     [GeneratedRegex(@"^##\s+\S", RegexOptions.Multiline)]
     private static partial Regex H2();
