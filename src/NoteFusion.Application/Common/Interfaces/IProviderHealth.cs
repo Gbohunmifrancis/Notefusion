@@ -57,6 +57,9 @@ public static class OutboundProviders
     /// <summary>Claude's API (the Social page's drafts).</summary>
     public const string Anthropic = "anthropic";
 
+    /// <summary>Claude writing the blog's posts and planning its topics: long answers, so a breaker and timeouts of their own.</summary>
+    public const string AnthropicBlog = "anthropic-blog";
+
     /// <summary>Meta's Conversions API: the sign-ups and purchases of people who came from a Meta ad.</summary>
     public const string MetaConversions = "meta-conversions";
 

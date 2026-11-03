@@ -642,8 +642,8 @@ export function BlogEditorView({ id }: { id: string | null }) {
             </Card>
           )}
 
-          {post && post.source === "Gemini" && (
-            <Card title="How it was drafted" hint={post.generationModel ?? "Gemini"}>
+          {post && (post.source === "Gemini" || post.source === "Claude") && (
+            <Card title="How it was drafted" hint={post.generationModel ?? post.source}>
               <div className="space-y-3 text-xs">
                 <ul className="space-y-0.5 tabular-nums text-muted-foreground">
                   {post.generationUsage.map((u, i) => (

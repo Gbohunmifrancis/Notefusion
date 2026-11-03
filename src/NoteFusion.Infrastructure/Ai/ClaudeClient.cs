@@ -38,6 +38,13 @@ internal sealed class ClaudeClient : IClaude
 
     public async Task<Result<string>> AskAsync(ClaudeAsk ask, CancellationToken ct)
     {
+        var raw = await AskRawAsync(ask, ct);
+        return raw.IsFailure ? raw.Error : Read(raw.Value);
+    }
+
+    /// <summary>The whole response body of a 200 (the blog reads its token counts too), with the same retry and refusals.</summary>
+    internal async Task<Result<string>> AskRawAsync(ClaudeAsk ask, CancellationToken ct)
+    {
         if (!Ready)
             return AiErrors.Off;
         var body = Body(ask, _settings.Model).ToJsonString();
@@ -45,7 +52,7 @@ internal sealed class ClaudeClient : IClaude
         {
             var (status, text, wait) = await SendAsync(body, ct);
             if (status == HttpStatusCode.OK)
-                return Read(text);
+                return text;
             var busy = status is null or HttpStatusCode.TooManyRequests or (HttpStatusCode)529 || (int)status >= 500;
             if (busy && attempt == 1)
             {

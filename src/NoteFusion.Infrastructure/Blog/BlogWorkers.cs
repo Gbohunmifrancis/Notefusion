@@ -74,29 +74,31 @@ internal sealed class BlogSiteWorker : BackgroundService
 }
 
 /// <summary>
-/// Writes the queued batches of drafts one at a time and queues the twice-weekly batch
+/// Writes the queued batches of drafts one at a time and queues the scheduled batches (three a day)
 /// (<see cref="BlogGenerationRunner"/>). At start it closes a batch a restart interrupted.
 /// </summary>
 internal sealed class BlogDraftWorker : BackgroundService
 {
     /// <summary>
     /// How often the queue is read when nothing rang: a batch asked for in the console rings the worker as it is saved;
-    /// this sweep is for the Monday and Thursday batches and anything left by a restart.
+    /// this sweep is for the scheduled batches and anything left by a restart.
     /// </summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
 
     private readonly IServiceScopeFactory _scopes;
     private readonly IGeminiClient _gemini;
+    private readonly IBlogClaude _claude;
     private readonly ILogger<BlogDraftWorker> _logger;
     private readonly IWorkerHeartbeatTracker? _heartbeat;
     private readonly WorkSignals? _signals;
 
     public BlogDraftWorker(
-        IServiceScopeFactory scopes, IGeminiClient gemini, ILogger<BlogDraftWorker> logger,
+        IServiceScopeFactory scopes, IGeminiClient gemini, IBlogClaude claude, ILogger<BlogDraftWorker> logger,
         IWorkerHeartbeatTracker? heartbeat = null, WorkSignals? signals = null)
     {
         _scopes = scopes;
         _gemini = gemini;
+        _claude = claude;
         _logger = logger;
         _heartbeat = heartbeat;
         _signals = signals;
@@ -104,9 +106,11 @@ internal sealed class BlogDraftWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _logger.LogInformation(_gemini.IsConfigured
-            ? "Blog drafting is on."
-            : "Blog drafting is off: Gemini__ApiKey is not set.");
+        _logger.LogInformation(_claude.Ready
+            ? "Blog drafting is on: Claude writes the posts and plans the topics."
+            : _gemini.IsConfigured
+                ? "Blog drafting is on: Gemini writes the posts (set Anthropic__ApiKey for Claude)."
+                : "Blog drafting is off: neither Anthropic__ApiKey nor Gemini__ApiKey is set.");
 
         var first = true;
         while (!stoppingToken.IsCancellationRequested)
@@ -120,6 +124,7 @@ internal sealed class BlogDraftWorker : BackgroundService
                 {
                     await runner.CloseInterruptedAsync(stoppingToken);
                     await runner.PublishWaitingDraftsAsync(stoppingToken);
+                    await runner.AddMissingCoversAsync(stoppingToken);
                     first = false;
                 }
                 await runner.QueueScheduledIfDueAsync(stoppingToken);

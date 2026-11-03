@@ -420,9 +420,11 @@ without either, that half is off and the console says so:
 | `GH_DEPLOY_TOKEN` (secret, **new**) | `GitHub__Token` | — | A **fine-grained personal access token**: Resource owner = the repository's owner, Repository access = *Only select repositories* → this repository, Permissions → **Actions: Read and write** (Metadata: read is added automatically). Nothing else. Without it, published posts reach the site only at the next deploy of `web-site/`. |
 | — (the deploy passes `github.repository`) | `GitHub__Repo` | `Gbohunmifrancis/Notefusion` | `owner/name`. |
 | — | `GitHub__Workflow`, `GitHub__Ref` | `deploy-web.yml`, `main` | |
-| `BLOG_AUTODRAFT_ENABLED` (variable) | `Blog__AutoDraftEnabled` | `true` | The twice-weekly drafts. Set `false` to stop them. |
-| `BLOG_AUTODRAFT_DAYS` (variable) | `Blog__AutoDraftDays` | `Mon,Thu` | Day names, comma-separated; `none` for no days. |
-| `BLOG_AUTODRAFT_TIME_UTC` (variable) | `Blog__AutoDraftTimeUtc` | `05:30` | 06:30 in Lagos. |
+| `BLOG_AUTODRAFT_ENABLED` (variable) | `Blog__AutoDraftEnabled` | `true` | The scheduled drafts. Set `false` to stop them. |
+| `BLOG_AUTODRAFT_DAYS` (variable) | `Blog__AutoDraftDays` | every day | Day names, comma-separated; `none` for no days. Leave it unset for every day. |
+| `BLOG_AUTODRAFT_TIME_UTC` (variable) | `Blog__AutoDraftTimeUtc` | `05:30,12:30,18:30` | One or more times, comma-separated (06:30, 13:30 and 19:30 in Lagos). |
+| `ANTHROPIC_API_KEY` (secret, already used by the Social page) | `Anthropic__ApiKey` | — | While set, Claude writes the blog's drafts and plans its topics (Gemini otherwise). |
+| — | `Blog__ClaudeEffort`, `Blog__TopicsLowWater`, `Blog__CoversEnabled` | `medium`, `9`, `true` | How hard Claude thinks over a post; plan more topics under this many waiting (`0` never); draw covers (needs R2). |
 | `BLOG_AUTODRAFT_COUNT` (variable) | `Blog__AutoDraftCount` | `1` | Drafts per slot (1–10). |
 | — | `Blog__SiteUrl` | `https://notefusion.studio` | Where the API reads `/blog/catalogue.json` (the hymns and pages posts are checked against). |
 | `BLOG_API_URL` (variable, read by `deploy-web.yml`) | — | `https://api.notefusion.studio` | Where the website's build reads the posts. |

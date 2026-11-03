@@ -102,7 +102,7 @@ function SiteCard() {
               )}
               {!s.draftingEnabled && (
                 <p className="rounded-md bg-warning/10 px-3 py-2 text-warning-deep">
-                  Drafting is off: set <code>Gemini__ApiKey</code> on the API.
+                  Drafting is off: set <code>Anthropic__ApiKey</code> (Claude) or <code>Gemini__ApiKey</code> on the API.
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
@@ -140,7 +140,7 @@ function RecentRuns() {
   useEffect(() => followLiveFeed(() => void queryClient.invalidateQueries({ queryKey: ["blog-generations"] }), "blog"), [queryClient]);
   const offset = getReportingOffset();
   return (
-    <Card title="Recent drafting" hint="Gemini batches, newest first">
+    <Card title="Recent drafting" hint="Batches, newest first">
       <StateView state={runs} isEmpty={(d) => d.length === 0} emptyMessage="Nothing drafted yet" loadingLabel="Loading">
         {(d) => (
           <ul className="space-y-2 text-xs">
@@ -168,7 +168,7 @@ function Reads({ row, reads }: { row: BlogPostRow; reads: Record<string, number>
   return <span className="tabular-nums">{n === undefined ? "…" : n.toLocaleString("en-GB")}</span>;
 }
 
-/** The blog: every post with its state, the site's rebuilds, and "Generate with Gemini". */
+/** The blog: every post with its state, the site's rebuilds, and "Generate" (Claude, or Gemini without it). */
 export function BlogView() {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
@@ -194,14 +194,15 @@ export function BlogView() {
     staleTime: 5 * 60_000,
   });
 
+  const writer = site.data?.writer ?? "Gemini";
   return (
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Blog posts"
         subtitle={
           site.data?.autoPublishDrafts === false
-            ? "Write, check and publish the posts on notefusion.studio/blog. Gemini drafts wait here for you to publish."
-            : "Write, check and publish the posts on notefusion.studio/blog. A Gemini draft that passes every check goes live by itself; one with problems waits here."
+            ? `Write, check and publish the posts on notefusion.studio/blog. ${writer} drafts wait here for you to publish.`
+            : `Write, check and publish the posts on notefusion.studio/blog. A ${writer} draft that passes every check goes live by itself, with its cover; one with problems waits here.`
         }
         breadcrumb={["Dashboard", "Blog posts"]}
         actions={
@@ -212,7 +213,7 @@ export function BlogView() {
               </Link>
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => setGenerating(true)} disabled={site.data ? !site.data.draftingEnabled : false}>
-              <Sparkles aria-hidden="true" /> Generate with Gemini
+              <Sparkles aria-hidden="true" /> Generate with {writer}
             </Button>
             <Button asChild size="sm">
               <Link href="/blog/new">
@@ -276,7 +277,7 @@ export function BlogView() {
                         </td>
                         <td className="px-3 py-3 text-muted-foreground">
                           {row.source}
-                          {row.source === "Gemini" && <div className="text-[11px]">{tokens(row.totalTokens)} tokens</div>}
+                          {(row.source === "Gemini" || row.source === "Claude") && <div className="text-[11px]">{tokens(row.totalTokens)} tokens</div>}
                         </td>
                         <td className="px-3 py-3 text-right">
                           <Reads row={row} reads={reads.data} />

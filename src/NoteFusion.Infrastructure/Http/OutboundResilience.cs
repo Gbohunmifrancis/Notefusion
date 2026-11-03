@@ -170,6 +170,21 @@ internal static class OutboundResilience
         BusyCountsAsFailure = false,
     };
 
+    /// <summary>
+    /// Claude writing a blog post (about 2,000 words as JSON, thought through first) or a list of topics: one slow POST
+    /// that can take several minutes. The client tries a busy answer once more itself; busy answers do not count against
+    /// the breaker, and when it opens the batch stops and says so.
+    /// </summary>
+    public static readonly OutboundResilienceOptions AnthropicBlog = new()
+    {
+        Provider = OutboundProviders.AnthropicBlog,
+        AttemptTimeout = TimeSpan.FromSeconds(420),
+        TotalTimeout = TimeSpan.FromSeconds(900),
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(2),
+        BusyCountsAsFailure = false,
+    };
+
     /// <summary>GitHub's REST API: the deploy workflow's dispatch (a POST, not repeated) and its latest run (a GET).</summary>
     public static readonly OutboundResilienceOptions GitHub = new()
     {

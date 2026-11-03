@@ -605,23 +605,27 @@ public class BlogTests
     }
 
     [Fact]
-    public async Task The_schedule_queues_one_batch_per_slot_and_none_without_a_key()
+    public async Task The_schedule_queues_one_batch_per_slot_three_a_day_and_none_without_a_key()
     {
         using var f = new Fixture(); // Friday 16 October 2026, 09:00 UTC
         var runner = f.Runner();
-        Assert.Equal(new DateTime(2026, 10, 15, 5, 30, 0, DateTimeKind.Utc), runner.LatestSlot(Now)); // Thursday
+        Assert.Equal(new DateTime(2026, 10, 16, 5, 30, 0, DateTimeKind.Utc), runner.LatestSlot(Now));
 
-        Assert.Null(await runner.QueueScheduledIfDueAsync(default)); // Thursday's slot is 27 h ago: missed, skipped
-
-        f.H.Clock.UtcNow = new DateTime(2026, 10, 19, 5, 31, 0, DateTimeKind.Utc); // Monday
-        var run = await runner.QueueScheduledIfDueAsync(default);
+        var run = await runner.QueueScheduledIfDueAsync(default); // this morning's slot, 3.5 h ago: still in its grace
         Assert.NotNull(run);
         Assert.Equal(BlogGenerationTrigger.Schedule, run!.Trigger);
-        f.H.Clock.UtcNow = f.H.Clock.UtcNow.AddMinutes(20);
+        Assert.Null(await runner.QueueScheduledIfDueAsync(default)); // one per slot
+
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 12, 29, 0, DateTimeKind.Utc);
         Assert.Null(await runner.QueueScheduledIfDueAsync(default));
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 12, 31, 0, DateTimeKind.Utc);
+        Assert.NotNull(await runner.QueueScheduledIfDueAsync(default));
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 18, 45, 0, DateTimeKind.Utc);
+        Assert.NotNull(await runner.QueueScheduledIfDueAsync(default));
+        Assert.Equal(3, f.H.Db.BlogGenerationRuns.Count(r => r.Trigger == BlogGenerationTrigger.Schedule));
 
         f.Gemini.IsConfigured = false;
-        f.H.Clock.UtcNow = new DateTime(2026, 10, 22, 6, 0, 0, DateTimeKind.Utc); // Thursday
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 17, 5, 31, 0, DateTimeKind.Utc);
         Assert.Null(await runner.QueueScheduledIfDueAsync(default));
     }
 

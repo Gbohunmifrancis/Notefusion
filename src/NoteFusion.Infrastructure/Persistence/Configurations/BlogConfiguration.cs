@@ -57,6 +57,7 @@ public sealed class BlogPostConfiguration : IEntityTypeConfiguration<BlogPost>
         builder.Property(p => p.ReviewNotes).AsJson("review_notes_json");
 
         builder.Ignore(p => p.IsLive);
+        builder.Ignore(p => p.IsDrafted);
         builder.Ignore(p => p.SlugLocked);
         builder.Ignore(p => p.CanPublish);
         builder.Ignore(p => p.CanSchedule);

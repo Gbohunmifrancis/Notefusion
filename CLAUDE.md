@@ -817,10 +817,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (the committed `web-site/` is built from `content/` alone; the deploy fails rather than ship without the blog).
   `BlogChecks` mirror the build (links read as the browser reads them, character references decoded, in both `safeUrl` and
   `BlogChecks.AsBrowserReadsIt`; a cover address that could end its attribute is refused): blockers (what would break it, incl. ```solfa blocks checked against the site's
-  `/blog/catalogue.json`) stop publishing; advice is the old drafter's quality checks. Gemini (`Gemini__ApiKey`,
-  through `OutboundResilience`) drafts from the `BlogTopic` queue on demand (1–10, a `BlogGenerationRun` the
-  `BlogDraftWorker` writes) and Mon/Thu 05:30 UTC, one revision round, tokens recorded; a draft that passes every check publishes itself (`Blog__AutoPublishDrafts`,
-  default on; one with problems stays a Draft). A 429/5xx
+  `/blog/catalogue.json`) stop publishing; advice is the old drafter's quality checks. Claude (`IBlogClaude`, the
+  `Anthropic__*` key and model on `OutboundResilience.AnthropicBlog`, effort `Blog__ClaudeEffort` medium) writes the posts while it is
+  set up, Gemini (`Gemini__ApiKey`) otherwise: from the `BlogTopic` queue on demand (1–10, a `BlogGenerationRun` the
+  `BlogDraftWorker` writes) and three times a day (05:30, 12:30, 18:30 UTC every day; `Blog__AutoDraftTimeUtc` takes a list),
+  one revision round, tokens recorded; a draft that passes every check publishes itself (`Blog__AutoPublishDrafts`,
+  default on; one with problems stays a Draft, `BlogPostSource.Claude`/`Gemini`). Claude's drafts are also held to the search brief
+  (`BlogChecks.Search`: the queued topic's keyword in the title and the first 100 words, a question heading; the prompt asks for
+  a featured-snippet answer, specific hymns and steps, no generic openings), and `BlogTopicPlanner` keeps the queue stocked:
+  under `Blog__TopicsLowWater` (9) waiting, Claude plans 12 long-tail searches (secondary keywords in the angle, links only to
+  pages the site has, never a slug or keyword, its carrying words in any order, the blog already has), after the founder's own.
+  Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
+  slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
+  share image too), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,
+  `BlogPost.SetCover`, not a revision; `Blog__CoversEnabled`). With Gemini: a 429/5xx
   or dropped call is tried 5 times (15/30/60/60 s, `Retry-After` wins), then `Gemini__FallbackModels`
   (`gemini-flash-latest`, `gemini-flash-lite-latest`, 2 tries each; never on 401/403 or a block); the revision uses
   the model that wrote the draft. The prompt spells out bars only for hand-made hymns (catalogue `imported: false`)

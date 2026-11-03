@@ -124,7 +124,7 @@ export function RunProgress({ runId }: { runId: string }) {
 }
 
 /**
- * "Generate with Gemini": how many drafts, and on what — the next topics in the queue, one chosen topic, or a
+ * "Generate": how many drafts, and on what — the next topics in the queue, one chosen topic, or a
  * topic in the founder's own words. The API queues the batch and a worker writes it; this panel shows the
  * drafts arriving and their token use. With auto-publish on (the default) a draft that passes every check goes
  * live by itself; one with problems left stays a draft.
@@ -187,10 +187,10 @@ export function GenerateDialog({
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Sparkles className="size-4 text-brand" aria-hidden="true" /> Generate with Gemini
+            <Sparkles className="size-4 text-brand" aria-hidden="true" /> Generate drafts
           </SheetTitle>
           <SheetDescription>
-            Drafts are written with {model ?? "Gemini"} under the blog&apos;s rules (no invented facts, solfa only from the
+            Drafts are written with {model ?? "the drafter"} under the blog&apos;s rules (no invented facts, solfa only from the
             engine, links only to the site), checked and revised once if needed.{" "}
             {autoPublish
               ? "A draft that passes every check is published straight away; one with problems left is saved as a Draft for you to fix."

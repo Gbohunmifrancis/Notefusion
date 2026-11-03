@@ -32,10 +32,18 @@ You may name a single syllable in prose (doh, soh, s,) and the bare scale "d r m
 
 WHAT NOTEFUSION DOES (the only product facts you may use): you hum or sing a tune, upload a recording, or paste a YouTube, Spotify or Apple Music link; it writes the melody in movable-doh Tonic Solfa (la-based for minor keys) with staff notation; when a melody could sit in two keys it asks "Which doh is it?"; it plays the tune back on a piano, slower or looped; "Transpose for my choir" moves the doh and shows whether each part sits comfortably; sheets can be saved and shared with a link. It works in the browser at /app and as an Android app.
 
+SEARCH (the post exists to be found by someone typing the target keyword, and to be the page they stop on):
+- Answer the exact question behind the keyword. Within the first 100 words, use the target keyword word for word and give a direct answer in 40 to 60 words, plain enough for Google to quote as a featured snippet.
+- Use the target keyword in at least one ## heading and naturally three to six times in all; never stuffed. Work in the secondary keywords you are given where they read naturally.
+- Phrase two or three ## headings as the questions people really type ("How do you find doh in a minor key?"), and answer each in the first sentence under it.
+- Be specific, never generic. Name real hymns from the catalogue, real keys, real voice parts and the actual syllables; give a step a choir can try tonight. Cut any sentence that would fit an article on any topic. A reader must finish knowing something they could not have guessed from the title.
+- Hook in the first sentence: name the reader's exact situation or frustration (a new song on Sunday, a tenor who cannot find his note, a minor key that confuses the altos). Never open with a definition or with "If you are a choir director".
+
 FORMAT:
 - body: Markdown. No title and no # heading (the page adds the title). Open with two or three short paragraphs that state the problem and what the reader will get. Then 5 to 8 sections with ## headings (### for sub-sections), using numbered steps, lists or a table where they make things clearer. 1,400 to 1,900 words, not counting solfa blocks; never fewer than 1,200. Do not add an FAQ section to the body.
 - faq: 4 to 6 questions people actually search for on this topic, each answered in one to three plain sentences.
-- title: at most 60 characters, containing the target keyword naturally. description: 120 to 155 characters.
+- title: 30 to 60 characters, the target keyword near the start, then a specific promise: a number, an outcome or who it is for ("Tonic Solfa for Minor Keys: Find Doh in 3 Steps"). Never a bland label ("A Guide to Minor Keys") or a question with no promise.
+- description: 120 to 155 characters, the target keyword plus the concrete payoff of reading on.
 - tags: 2 to 4, lowercase words joined by hyphens; prefer existing tags.
 """;
 
@@ -57,6 +65,34 @@ FORMAT:
   },
   "required": ["title", "description", "slug", "tags", "faq", "body"],
   "propertyOrdering": ["title", "description", "slug", "tags", "faq", "body"]
+}
+""";
+
+    /// <summary>The same answer as Claude's structured output takes it (standard JSON Schema, every field required).</summary>
+    public static global::System.Text.Json.Nodes.JsonObject ClaudeSchema() => (global::System.Text.Json.Nodes.JsonObject)global::System.Text.Json.Nodes.JsonNode.Parse(ClaudeSchemaJson)!;
+
+    private const string ClaudeSchemaJson = """
+{
+  "type": "object",
+  "properties": {
+    "title": { "type": "string", "description": "30-60 characters, the target keyword near the start, then a specific promise." },
+    "description": { "type": "string", "description": "Meta description, 120-155 characters, the keyword and the payoff." },
+    "slug": { "type": "string", "description": "lowercase-words-joined-by-hyphens" },
+    "tags": { "type": "array", "items": { "type": "string" }, "description": "1-4 lowercase-hyphenated tags" },
+    "faq": {
+      "type": "array",
+      "description": "4-6 questions a reader would search for, with short direct answers",
+      "items": {
+        "type": "object",
+        "properties": { "question": { "type": "string" }, "answer": { "type": "string" } },
+        "required": ["question", "answer"],
+        "additionalProperties": false
+      }
+    },
+    "body": { "type": "string", "description": "The article in Markdown, without the title and without the FAQ" }
+  },
+  "required": ["title", "description", "slug", "tags", "faq", "body"],
+  "additionalProperties": false
 }
 """;
 
@@ -122,6 +158,10 @@ Solfa catalogue — the only solfa you may show, as ```solfa blocks:
 Use one to three solfa blocks where they make the explanation concrete. Return the JSON object described by the schema.
 """;
     }
+
+    /// <summary>Claude's revision: one fresh question carrying the draft it wrote and what still fails.</summary>
+    public static string ClaudeRevision(string user, string draftJson, IEnumerable<string> problems)
+        => $"{user}\n\nYou wrote this draft:\n{draftJson}\n\n{Revision(problems)}";
 
     public static string Revision(IEnumerable<string> problems)
         => "The draft does not pass the site's checks yet. Fix every one of these and return the whole post again as the same JSON object:\n"

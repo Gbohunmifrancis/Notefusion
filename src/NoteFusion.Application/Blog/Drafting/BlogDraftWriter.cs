@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
@@ -50,17 +51,32 @@ public sealed record DraftOutcome(DraftFields? Draft, IReadOnlyList<string> Prob
 public sealed class BlogDraftWriter
 {
     private readonly IGeminiClient _gemini;
+    private readonly IBlogClaude _claude;
     private readonly BlogSettings _settings;
     private readonly IProviderHealth _health;
     private readonly ILogger<BlogDraftWriter> _logger;
 
-    public BlogDraftWriter(IGeminiClient gemini, BlogSettings settings, ILogger<BlogDraftWriter> logger, IProviderHealth? health = null)
+    public BlogDraftWriter(IGeminiClient gemini, BlogSettings settings, ILogger<BlogDraftWriter> logger, IProviderHealth? health = null,
+        IBlogClaude? claude = null)
     {
         _gemini = gemini;
+        _claude = claude ?? NoBlogClaude.Instance;
         _settings = settings;
         _logger = logger;
         _health = health ?? ProviderHealth.AlwaysAvailable;
     }
+
+    /// <summary>Claude writes while it is set up (<c>Anthropic__ApiKey</c>); Gemini otherwise.</summary>
+    public bool UsesClaude => _claude.Ready;
+
+    /// <summary>Something can draft.</summary>
+    public bool IsConfigured => _claude.Ready || _gemini.IsConfigured;
+
+    /// <summary>The model a batch starts with.</summary>
+    public string Model => UsesClaude ? _claude.Model : _settings.GeminiModel;
+
+    /// <summary>The breaker the batch watches: the writer's own provider's.</summary>
+    public string Provider => UsesClaude ? OutboundProviders.AnthropicBlog : OutboundProviders.Gemini;
 
     /// <summary>How a pause is waited out; tests replace it to record the pauses instead.</summary>
     public Func<TimeSpan, CancellationToken, Task> Delay { get; set; } = Task.Delay;
@@ -79,6 +95,8 @@ public sealed class BlogDraftWriter
         var ctx = baseCtx with { RequiredLinks = required };
         var tags = livePosts.SelectMany(p => p.Tags).Distinct().Order(StringComparer.Ordinal).ToList();
         var user = BlogPrompt.User(topic with { Links = required }, livePosts, catalogue, tags);
+        if (UsesClaude)
+            return await WriteWithClaudeAsync(user, topic, ctx, takenSlugs, ct);
 
         var contents = new List<GeminiTurn> { GeminiTurn.User(user) };
         var usage = new List<BlogTokenUsage>();
@@ -103,13 +121,57 @@ public sealed class BlogDraftWriter
         return new DraftOutcome(draft, problems, usage, model, null);
     }
 
+    /// <summary>
+    /// Claude's draft: one question, and — if the checks find anything — one revision that carries the draft and the list
+    /// (the client tries a busy answer once more itself; a second busy answer, a refusal or no key stops the draft).
+    /// </summary>
+    private async Task<DraftOutcome> WriteWithClaudeAsync(
+        string user, DraftTopic topic, BlogCheckContext ctx, ISet<string> takenSlugs, CancellationToken ct)
+    {
+        var usage = new List<BlogTokenUsage>();
+        var model = _claude.Model;
+        // A queued topic's keyword is a search phrase; a founder's own brief is not, and is not held to it.
+        var keyword = topic.TopicId is null ? null : topic.Keyword;
+        var first = await AskClaudeAsync(user, "Draft", usage, ct);
+        if (first.IsFailure)
+            return new DraftOutcome(null, [], usage, model, first.Error);
+        var (draft, problems) = Assess(first.Value, topic, ctx, takenSlugs, keyword);
+        if (problems.Count > 0)
+        {
+            _logger.LogInformation("Blog draft {Slug} needs fixing ({Count} problems); asking Claude for one revision.", topic.Slug, problems.Count);
+            var second = await AskClaudeAsync(BlogPrompt.ClaudeRevision(user, first.Value, problems), "Revision", usage, ct);
+            if (second.IsFailure)
+                return new DraftOutcome(draft, problems, usage, model, second.Error);
+            (draft, problems) = Assess(second.Value, topic, ctx, takenSlugs, keyword);
+        }
+        return new DraftOutcome(draft, problems, usage, model, null);
+    }
+
+    private async Task<Result<string>> AskClaudeAsync(string text, string label, List<BlogTokenUsage> usage, CancellationToken ct)
+    {
+        var ask = new ClaudeAsk(BlogPrompt.System, text, BlogPrompt.ClaudeSchema(), _settings.ClaudeEffort, _settings.ClaudeMaxTokens);
+        var reply = await _claude.AskAsync(ask, ct);
+        if (reply.IsFailure)
+            return reply.Error;
+        var r = reply.Value;
+        usage.Add(new BlogTokenUsage(label, r.Input, r.Output, 0, r.CacheRead, r.Input + r.Output));
+        _logger.LogInformation("Claude usage ({Call}, {Model}): input {Input} (cache read {Cached}), output {Output}",
+            label, _claude.Model, r.Input, r.CacheRead, r.Output);
+        return r.Json;
+    }
+
     private (DraftFields? Draft, IReadOnlyList<string> Problems) Assess(
         GeminiReply reply, DraftTopic topic, BlogCheckContext ctx, ISet<string> takenSlugs)
+        => Assess(reply.Json, topic, ctx, takenSlugs);
+
+    /// <summary>The draft and what fails; <paramref name="searchKeyword"/> adds the search checks (Claude's brief).</summary>
+    private static (DraftFields? Draft, IReadOnlyList<string> Problems) Assess(
+        string json, DraftTopic topic, BlogCheckContext ctx, ISet<string> takenSlugs, string? searchKeyword = null)
     {
         DraftFields draft;
         try
         {
-            draft = DraftFields.Parse(reply.Json);
+            draft = DraftFields.Parse(json);
         }
         catch (JsonException ex)
         {
@@ -118,7 +180,7 @@ public sealed class BlogDraftWriter
         // The topic's slug is the URL, whatever the model suggests.
         var input = new BlogCheckInput(topic.Slug, draft.Title, draft.Description, null, draft.Tags, draft.Faq, draft.Body,
             BlogPost.DefaultAuthor, null, null, null, null);
-        return (draft, BlogChecks.CheckDraft(input, ctx, takenSlugs));
+        return (draft, BlogChecks.CheckDraft(input, ctx, takenSlugs, searchKeyword));
     }
 
     private sealed record Call(GeminiReply? Reply, GeminiFailure? Failure, string Model);

@@ -23,7 +23,10 @@ public enum BlogPostSource
     Gemini = 1,
 
     /// <summary>One of the posts that were Markdown files in the repository before the blog moved to the database.</summary>
-    Imported = 2
+    Imported = 2,
+
+    /// <summary>Drafted by Claude from a topic (published by itself when every check passes).</summary>
+    Claude = 3
 }
 
 /// <summary>A topic in the drafting queue.</summary>

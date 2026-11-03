@@ -10,7 +10,7 @@ namespace NoteFusion.Application.Blog.Drafting;
 
 /// <summary>
 /// Works through the queued batches of drafts, one at a time (the blog draft worker calls it), and queues the
-/// twice-weekly batch. Each draft is saved the moment it is written — so the console shows progress and a crash
+/// scheduled batches (three a day by default), asking Claude for more topics when the queue runs low. Each draft is saved the moment it is written — so the console shows progress and a crash
 /// loses at most the draft in hand — with its tokens and whatever the checks still found. With
 /// <see cref="BlogSettings.AutoPublishDrafts"/> a draft the checks passed goes live at once (and the site is
 /// rebuilt); one with problems left stays a <see cref="BlogPostStatus.Draft"/> for the founder.
@@ -18,13 +18,14 @@ namespace NoteFusion.Application.Blog.Drafting;
 public sealed class BlogGenerationRunner
 {
     private readonly IApplicationDbContext _db;
-    private readonly IGeminiClient _gemini;
     private readonly IBlogSiteCatalogue _catalogue;
     private readonly BlogDraftWriter _writer;
     private readonly BlogSettings _settings;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<BlogGenerationRunner> _logger;
     private readonly IProviderHealth _health;
+    private readonly IBlogCoverArt? _covers;
+    private readonly BlogTopicPlanner _planner;
 
     public BlogGenerationRunner(
         IApplicationDbContext db,
@@ -34,11 +35,14 @@ public sealed class BlogGenerationRunner
         BlogSettings settings,
         IDateTimeProvider clock,
         ILogger<BlogGenerationRunner> logger,
-        IProviderHealth? health = null)
+        IProviderHealth? health = null,
+        IBlogClaude? claude = null,
+        IBlogCoverArt? covers = null)
     {
         _health = health ?? ProviderHealth.AlwaysAvailable;
+        _covers = covers;
+        _planner = new BlogTopicPlanner(db, claude ?? NoBlogClaude.Instance, settings, clock, logger);
         _db = db;
-        _gemini = gemini;
         _catalogue = catalogue;
         _writer = writer;
         _settings = settings;
@@ -68,7 +72,7 @@ public sealed class BlogGenerationRunner
         if (!_settings.AutoPublishDrafts)
             return 0;
         var waiting = await _db.BlogPosts
-            .Where(p => p.Source == BlogPostSource.Gemini && p.Status == BlogPostStatus.Draft && p.Version == 1)
+            .Where(p => (p.Source == BlogPostSource.Gemini || p.Source == BlogPostSource.Claude) && p.Status == BlogPostStatus.Draft && p.Version == 1)
             .ToListAsync(ct);
         var published = 0;
         foreach (var post in waiting)
@@ -90,8 +94,8 @@ public sealed class BlogGenerationRunner
     private void PublishDraft(BlogPost post, DateTime now)
     {
         post.Publish(now);
-        BlogSiteChanges.RequestRebuild(_db, $"Gemini draft published: /blog/{post.Slug}", now);
-        _logger.LogInformation("Published the Gemini draft {Slug}.", post.Slug);
+        BlogSiteChanges.RequestRebuild(_db, $"{post.Source} draft published: /blog/{post.Slug}", now);
+        _logger.LogInformation("Published the {Source} draft {Slug}.", post.Source, post.Slug);
     }
 
     /// <summary>
@@ -101,7 +105,7 @@ public sealed class BlogGenerationRunner
     /// </summary>
     public async Task<BlogGenerationRun?> QueueScheduledIfDueAsync(CancellationToken ct)
     {
-        if (!_settings.AutoDraftEnabled || !_gemini.IsConfigured || _settings.AutoDraftDays.Count == 0)
+        if (!_settings.AutoDraftEnabled || !_writer.IsConfigured || _settings.AutoDraftDays.Count == 0 || _settings.AutoDraftTimesUtc.Count == 0)
             return null;
         var now = _clock.UtcNow;
         var slot = LatestSlot(now);
@@ -124,9 +128,14 @@ public sealed class BlogGenerationRunner
         for (var back = 0; back <= 7; back++)
         {
             var day = now.Date.AddDays(-back);
-            var at = day + _settings.AutoDraftTimeUtc.ToTimeSpan();
-            if (at <= now && _settings.AutoDraftDays.Contains(day.DayOfWeek))
-                return DateTime.SpecifyKind(at, DateTimeKind.Utc);
+            if (!_settings.AutoDraftDays.Contains(day.DayOfWeek))
+                continue;
+            foreach (var time in _settings.AutoDraftTimesUtc.OrderDescending())
+            {
+                var at = day + time.ToTimeSpan();
+                if (at <= now)
+                    return DateTime.SpecifyKind(at, DateTimeKind.Utc);
+            }
         }
         return null;
     }
@@ -155,10 +164,10 @@ public sealed class BlogGenerationRunner
 
     private async Task RunAsync(BlogGenerationRun run, CancellationToken ct)
     {
-        run.Start(_settings.GeminiModel, _clock.UtcNow);
+        run.Start(_writer.Model, _clock.UtcNow);
         await _db.SaveChangesAsync(ct);
 
-        if (!_gemini.IsConfigured)
+        if (!_writer.IsConfigured)
         {
             await FinishAsync(run, GeminiErrors.NotConfigured.Message, ct);
             return;
@@ -170,6 +179,10 @@ public sealed class BlogGenerationRunner
             await FinishAsync(run, $"Could not read the site's hymn catalogue ({catalogue.Error.Message}), so no solfa examples could be offered. Try again shortly.", ct);
             return;
         }
+
+        // Claude keeps the queue stocked with specific searches before the batch takes its topics.
+        if (run.TopicText is null && run.TopicId is null)
+            await _planner.TopUpAsync(catalogue.Value, ct);
 
         var live = await LivePosts.ReadAsync(_db, ct);
         var takenSlugs = (await _db.BlogPosts.Select(p => p.Slug).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
@@ -184,10 +197,12 @@ public sealed class BlogGenerationRunner
         foreach (var topic in topics)
         {
             ct.ThrowIfCancellationRequested();
-            if (_health.IsUnavailable(OutboundProviders.Gemini))
+            if (_health.IsUnavailable(_writer.Provider))
             {
                 // Our breaker opened after repeated failures: every call would be refused unsent.
-                stopped = GeminiErrors.BreakerOpen.Message;
+                stopped = _writer.UsesClaude
+                    ? "Claude has failed repeatedly in the last few minutes, so the API has stopped calling it for a short while. The batch stopped here; try again in a few minutes."
+                    : GeminiErrors.BreakerOpen.Message;
                 break;
             }
             var outcome = await _writer.WriteAsync(topic, catalogue.Value, live, takenSlugs, ct);
@@ -206,7 +221,9 @@ public sealed class BlogGenerationRunner
                 continue;
             }
 
-            var post = SaveDraft(topic, outcome);
+            var cover = await CoverAsync(topic.Slug, outcome.Draft.Title.Length > 0 ? outcome.Draft.Title : topic.Keyword, topic.Keyword,
+                outcome.Draft.Body, catalogue.Value, ct);
+            var post = SaveDraft(topic, outcome, cover);
             takenSlugs.Add(post.Slug);
             var passed = outcome.Problems.Count == 0 && outcome.Error is null;
             if (passed && _settings.AutoPublishDrafts)
@@ -221,7 +238,53 @@ public sealed class BlogGenerationRunner
         await FinishAsync(run, stopped, ct);
     }
 
-    private BlogPost SaveDraft(DraftTopic topic, DraftOutcome outcome)
+    /// <summary>The post's cover, drawn and stored; null when covers are off or it could not be stored (the post goes without).</summary>
+    private async Task<BlogCoverImage?> CoverAsync(string slug, string title, string? keyword, string body, BlogCatalogue? catalogue, CancellationToken ct)
+    {
+        if (_covers is not { Ready: true } || !_settings.CoversEnabled)
+            return null;
+        var drawn = await _covers.DrawAsync(BlogCovers.For(slug, Cap(title, BlogPost.TitleMaxLength), keyword, body, catalogue), ct);
+        return drawn.IsSuccess ? drawn.Value : null;
+    }
+
+    /// <summary>
+    /// At start-up: every post that is not archived and has no cover gets one drawn (at most <paramref name="max"/>), and the
+    /// site is rebuilt once if a live one changed. Returns how many were drawn.
+    /// </summary>
+    public async Task<int> AddMissingCoversAsync(CancellationToken ct, int max = 200)
+    {
+        if (_covers is not { Ready: true } || !_settings.CoversEnabled)
+            return 0;
+        var posts = await _db.BlogPosts
+            .Where(p => p.CoverUrl == null && p.Status != BlogPostStatus.Archived)
+            .OrderByDescending(p => p.PublishedAtUtc).ThenByDescending(p => p.CreatedAtUtc)
+            .Take(max)
+            .ToListAsync(ct);
+        if (posts.Count == 0)
+            return 0;
+        var catalogue = await _catalogue.GetAsync(ct);
+        var drawn = 0;
+        var live = false;
+        foreach (var post in posts)
+        {
+            var cover = await CoverAsync(post.Slug, post.Title, post.Keyword, post.Body, catalogue.IsSuccess ? catalogue.Value : null, ct);
+            if (cover is null)
+                break; // the store is refusing: the rest would fail alike; the next start tries again
+            post.SetCover(cover.Url, cover.Alt, cover.Width, cover.Height, _clock.UtcNow);
+            live |= post.IsLive;
+            drawn++;
+        }
+        if (live)
+            BlogSiteChanges.RequestRebuild(_db, $"Covers drawn for {drawn} post(s)", _clock.UtcNow);
+        if (drawn > 0)
+        {
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("Drew covers for {Count} blog posts.", drawn);
+        }
+        return drawn;
+    }
+
+    private BlogPost SaveDraft(DraftTopic topic, DraftOutcome outcome, BlogCoverImage? cover)
     {
         var d = outcome.Draft!;
         var now = _clock.UtcNow;
@@ -232,11 +295,11 @@ public sealed class BlogGenerationRunner
             Body: d.Body,
             Tags: d.Tags.Select(BlogPost.Slugify).Where(t => t.Length > 0 && t.Length <= BlogPost.TagMaxLength).Distinct().Take(BlogPost.MaxTags).ToList(),
             Keyword: Cap(topic.Keyword, BlogPost.KeywordMaxLength),
-            CoverUrl: null, CoverAlt: null, CoverWidth: null, CoverHeight: null,
+            CoverUrl: cover?.Url, CoverAlt: cover?.Alt, CoverWidth: cover?.Width, CoverHeight: cover?.Height,
             Faq: d.Faq.Take(BlogPost.MaxFaq).ToList(),
             SeoTitle: null, SeoDescription: null,
             Author: BlogPost.DefaultAuthor);
-        var post = BlogPost.Create(topic.Slug, content, BlogPostSource.Gemini, now);
+        var post = BlogPost.Create(topic.Slug, content, _writer.UsesClaude ? BlogPostSource.Claude : BlogPostSource.Gemini, now);
         var notes = outcome.Problems.ToList();
         if (outcome.Error is { } error)
             notes.Insert(0, $"The revision could not be fetched ({error.Message}); this is the first draft.");
