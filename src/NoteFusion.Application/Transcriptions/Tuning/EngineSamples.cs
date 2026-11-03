@@ -38,22 +38,30 @@ public static class EngineSamples
         => db.Users.AnyAsync(u => u.Id == userId && u.HelpImprove, ct);
 
     /// <summary>
-    /// Holds a just-sent recording for <see cref="EngineSampleRules.Pending"/>. Best effort: a store that is off or refuses
-    /// leaves the job exactly as it was, and nothing is kept.
+    /// Stores a recording as it is sent (beside the worker's submit, so it adds no wait). Best effort: a store that is off,
+    /// refuses or throws gives a failure, and the job goes on exactly as it would have.
     /// </summary>
-    public static async Task HoldAsync(IApplicationDbContext db, IBackingStorage storage, IDateTimeProvider clock, ILogger logger,
-        Guid userId, string jobId, Stream audio, string fileName, CancellationToken ct)
+    public static async Task<Result<string>> StoreAsync(IBackingStorage storage, ILogger logger, Guid userId, byte[] audio,
+        CancellationToken ct)
     {
         try
         {
-            using var buffer = new MemoryStream();
-            await audio.CopyToAsync(buffer, ct);
-            if (buffer.Length == 0)
-                return;
-            var saved = await storage.SaveAsync(userId, buffer.ToArray(), ct);
-            if (saved.IsFailure)
-                return;
-            db.EngineSamples.Add(EngineSample.Hold(userId, jobId, saved.Value, EngineSampleRules.ContentType(fileName), buffer.Length,
+            return await storage.SaveAsync(userId, audio, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "A recording for the engine's test set was not stored.");
+            return ProviderErrors.Unavailable;
+        }
+    }
+
+    /// <summary>Holds a stored recording for <see cref="EngineSampleRules.Pending"/> under its job. Best effort, like the store.</summary>
+    public static async Task HoldAsync(IApplicationDbContext db, IDateTimeProvider clock, ILogger logger,
+        Guid userId, string jobId, string storageKey, string fileName, long bytes, CancellationToken ct)
+    {
+        try
+        {
+            db.EngineSamples.Add(EngineSample.Hold(userId, jobId, storageKey, EngineSampleRules.ContentType(fileName), bytes,
                 clock.UtcNow, EngineSampleRules.Pending));
             await db.SaveChangesAsync(ct);
         }

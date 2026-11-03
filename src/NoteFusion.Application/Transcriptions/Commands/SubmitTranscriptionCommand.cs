@@ -321,23 +321,30 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             (score, scoreName, options) = page.Value;
         }
 
-        // "Help improve NoteFusion" on: the recording is copied aside as it goes, to be held for the engine's test set
-        // (EngineSamples) once the job is known. The submit itself reads the copy.
+        // "Help improve NoteFusion" on (the default): the recording is read once, sent to the worker and stored for the engine's
+        // test set at the same time (EngineSamples), so keeping it adds no wait; the row is written once the job is known.
         Stream audio = request.Audio;
-        await using var aside = !isScore && _samples is not null && _currentUser.UserId is { } giver
-                                && await Tuning.EngineSamples.WantedAsync(_db, giver, cancellationToken)
-            ? new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose)
-            : null;
-        if (aside is not null)
+        Task<Result<string>>? stored = null;
+        long storedBytes = 0;
+        if (!isScore && _samples is not null && _currentUser.UserId is { } giver
+            && await Tuning.EngineSamples.WantedAsync(_db, giver, cancellationToken))
         {
-            await request.Audio.CopyToAsync(aside, cancellationToken);
-            aside.Position = 0;
-            audio = aside;
+            using var copy = new MemoryStream();
+            await request.Audio.CopyToAsync(copy, cancellationToken);
+            var bytes = copy.ToArray();
+            storedBytes = bytes.Length;
+            audio = new MemoryStream(bytes, writable: false);
+            stored = bytes.Length == 0 ? null : Tuning.EngineSamples.StoreAsync(_samples, _logger, giver, bytes, cancellationToken);
         }
 
         var submitted = isScore
             ? await _api.SubmitScoreAsync(score, scoreName, options, cancellationToken)
             : await _api.SubmitAsync(audio, request.FileName, options, cancellationToken);
+        if (!ReferenceEquals(audio, request.Audio))
+            await audio.DisposeAsync();
+        // A job that never started keeps nothing: its stored copy goes at once.
+        if (stored is not null && submitted.IsFailure && await stored is { IsSuccess: true } orphan)
+            await _samples!.DeleteAsync([orphan.Value], cancellationToken);
         if (!ReferenceEquals(score, request.Audio))
             await score.DisposeAsync();
 
@@ -364,12 +371,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
 
             await _db.SaveChangesAsync(cancellationToken);
 
-            if (aside is not null)
-            {
-                aside.Position = 0;
-                await Tuning.EngineSamples.HoldAsync(_db, _samples!, _clock, _logger, owner, submitted.Value, aside, request.FileName,
-                    cancellationToken);
-            }
+            if (stored is not null && await stored is { IsSuccess: true } kept)
+                await Tuning.EngineSamples.HoldAsync(_db, _clock, _logger, owner, submitted.Value, kept.Value, request.FileName,
+                    storedBytes, cancellationToken);
         }
 
         return (submitted, false);
