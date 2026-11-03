@@ -127,6 +127,34 @@ public sealed class EmailSender : IEmailSender
         return Result.Success();
     }
 
+    public async Task<Result> SendAdvisorFollowUpAsync(
+        EmailRecipient to, NoteFusion.Application.Admin.Advisor.AdvisorFollowUpEmail email, CancellationToken ct = default)
+    {
+        // Held by the quota: nothing went, and the admin is told so to try later.
+        if (!await _quota.AllowsOptionalAsync(EmailKind.AdvisorFollowUp, ct))
+            return Result.Failure(EmailBudget.Held);
+
+        var message = _template.AdvisorFollowUp(to, email);
+        try
+        {
+            await _transport.SendAsync(message, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not send an Advisor follow-up \"{Subject}\" to {Recipient}.", message.Subject, message.ToEmail);
+            return Result.Failure(ex is EmailDeliveryException { ProviderUnavailable: true }
+                ? ProviderErrors.Unavailable
+                : Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
+        }
+
+        await _quota.RecordSentAsync(EmailKind.AdvisorFollowUp);
+        return Result.Success();
+    }
+
     public async Task<Result> SendOfferAsync(
         EmailRecipient to, OfferEmailContent email, bool test = false, CancellationToken ct = default)
     {

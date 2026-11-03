@@ -4,6 +4,7 @@ import {
   Activity,
   BookOpenText,
   ChartNoAxesCombined,
+  Lightbulb,
   ChevronDown,
   CreditCard,
   Flag,
@@ -94,6 +95,7 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
     key: "analytics",
     label: "Analytics",
     items: [
+      { to: "/advisor", label: "Advisor", icon: Lightbulb },
       { to: "/insights", label: "Insights", icon: ChartNoAxesCombined },
       { to: "/growth", label: "Growth", icon: TrendingUp },
       { to: "/traffic", label: "Traffic", icon: Footprints },

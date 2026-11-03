@@ -11,6 +11,7 @@ using NoteFusion.Core.Entities;
 using NoteFusion.Infrastructure.Common;
 using NoteFusion.Infrastructure.Persistence;
 using NoteFusion.Infrastructure.Security;
+using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Tests.Support;
 
@@ -329,6 +330,20 @@ public sealed class RecordingEmailSender : IEmailSender
         Sent.Add(("SupportFollowUp", to));
         SupportFollowUps.Add((to, email));
         return Task.CompletedTask;
+    }
+
+    public List<(EmailRecipient To, NoteFusion.Application.Admin.Advisor.AdvisorFollowUpEmail Email)> AdvisorFollowUps { get; } = [];
+
+    /// <summary>What the next Advisor follow-up answers: success, or a failure such as the quota's hold.</summary>
+    public Result AdvisorFollowUpResult { get; set; } = Result.Success();
+
+    public Task<Result> SendAdvisorFollowUpAsync(EmailRecipient to, NoteFusion.Application.Admin.Advisor.AdvisorFollowUpEmail email, CancellationToken ct = default)
+    {
+        if (AdvisorFollowUpResult.IsFailure)
+            return Task.FromResult(AdvisorFollowUpResult);
+        Sent.Add(("AdvisorFollowUp", to));
+        AdvisorFollowUps.Add((to, email));
+        return Task.FromResult(Result.Success());
     }
 
     public Task SendTranscriptionFailedAsync(EmailRecipient to, bool onPro, CancellationToken ct = default)

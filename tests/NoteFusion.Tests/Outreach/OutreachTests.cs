@@ -651,6 +651,7 @@ public class OutreachTests
         public Task SendWaitlistConfirmationAsync(EmailRecipient to, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendTranscriptionFailedAsync(EmailRecipient to, bool onPro, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendSupportFollowUpAsync(EmailRecipient to, NoteFusion.Application.Support.SupportFollowUpEmail email, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<Result> SendAdvisorFollowUpAsync(EmailRecipient to, NoteFusion.Application.Admin.Advisor.AdvisorFollowUpEmail email, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Result> SendOfferAsync(EmailRecipient to, NoteFusion.Application.Offers.OfferEmailContent email, bool test = false, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

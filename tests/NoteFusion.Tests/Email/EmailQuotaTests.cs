@@ -72,7 +72,7 @@ public class EmailQuotaTests
     {
         Assert.Equal(
             new[] { EmailKind.Welcome, EmailKind.WaitlistConfirmation, EmailKind.CheckoutReminder, EmailKind.TranscriptionTips, EmailKind.Outreach, EmailKind.Offer,
-                EmailKind.SupportFollowUp },
+                EmailKind.SupportFollowUp, EmailKind.AdvisorFollowUp },
             Enum.GetValues<EmailKind>().Where(EmailBudget.IsOptional));
     }
 
