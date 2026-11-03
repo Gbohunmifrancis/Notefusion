@@ -110,7 +110,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   day, holding under 30 results (`EngineTuner`, `engine_tunings`); every audio and link submit sends them as `tuning` JSON
   (`EngineTuningState`), which the worker clamps again (`app/pipeline/tuning.py`, a contextvar per job, journaled); the console's
   Engine feedback page (`/engine`, `GET /api/admin/engine/feedback`) shows the verdicts, corrections and settings with why. "Help improve
-  NoteFusion" (`users.HelpImprove`, off unless turned on; web Account › Your recordings, phone Settings; `GET/PUT /api/me/help-improve`)
+  NoteFusion" (`users.HelpImprove`, on by default: an account that turned it off keeps that, `HelpImproveChangedAtUtc`; web Account ›
+  Your recordings, phone Settings; `GET/PUT /api/me/help-improve`)
   keeps an opted-in account's upload and mic takes for the engine's private test set (`EngineSample`, `Tuning/EngineSamples`): copied
   aside as the submit goes (`SubmitTranscriptionCommand`, never a score or a link) into the backings' store under the owner's folder
   (so a closed account takes it), held 48 h, kept 30 days on an off/close verdict (with the issue), released on spot on, all deleted

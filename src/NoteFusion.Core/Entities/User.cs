@@ -256,9 +256,9 @@ public class User : BaseEntity
     /// <summary>
     /// "Help improve NoteFusion": while on, this account's recordings are held a short while after they are sent and kept a
     /// month when its owner says a result was off or close, for the engine's private test set (<see cref="EngineSample"/>).
-    /// Off unless its owner turns it on; turning it off deletes what was kept.
+    /// On unless its owner turns it off (<see cref="HelpImproveChangedAtUtc"/> says they chose); turning it off deletes what was kept.
     /// </summary>
-    public bool HelpImprove { get; private set; }
+    public bool HelpImprove { get; private set; } = true;
 
     public DateTime? HelpImproveChangedAtUtc { get; private set; }
 

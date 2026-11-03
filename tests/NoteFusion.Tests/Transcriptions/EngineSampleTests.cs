@@ -76,6 +76,27 @@ public class EngineSampleTests
     }
 
     [Fact]
+    public void It_is_on_for_a_new_account_until_its_owner_turns_it_off()
+    {
+        var fresh = User.Create("New", "new@example.com", "hash", Now);
+        Assert.True(fresh.HelpImprove);
+        Assert.Null(fresh.HelpImproveChangedAtUtc); // never chosen: the default
+        fresh.SetHelpImprove(false, Now);
+        Assert.Equal((false, (DateTime?)Now), (fresh.HelpImprove, fresh.HelpImproveChangedAtUtc));
+    }
+
+    [Fact]
+    public async Task A_submit_the_worker_refuses_keeps_no_copy()
+    {
+        using var rig = new Rig();
+        rig.Api.Refuse = true;
+        Assert.True((await rig.Submit()).IsFailure);
+        Assert.Empty(rig.H.Db.EngineSamples);
+        Assert.Empty(rig.Store.Files); // stored beside the submit, then deleted
+        Assert.Single(rig.Store.Deleted);
+    }
+
+    [Fact]
     public async Task Spot_on_lets_a_recording_go_and_one_never_judged_goes_after_two_days()
     {
         using var rig = new Rig();
@@ -149,13 +170,14 @@ public class EngineSampleTests
     {
         private int _next;
         public byte[]? Audio { get; private set; }
+        public bool Refuse { get; set; }
 
         public async Task<Result<string>> SubmitAsync(Stream audio, string fileName, TranscribeOptions options, CancellationToken ct = default)
         {
             using var copy = new MemoryStream();
             await audio.CopyToAsync(copy, ct);
             Audio = copy.ToArray();
-            return $"job-{++_next}";
+            return Refuse ? Error.Failure("WORKER_FULL", "The worker is full.") : $"job-{++_next}";
         }
 
         public Task<Result<string>> SubmitScoreAsync(Stream score, string fileName, TranscribeOptions options, CancellationToken ct = default)

@@ -1,8 +1,8 @@
 namespace NoteFusion.Core.Entities;
 
 /// <summary>
-/// A recording kept to improve the engine, only for an account that turned on "Help improve NoteFusion"
-/// (<see cref="User.HelpImprove"/>): every upload or mic take of theirs is held <c>EngineSampleRules.Pending</c> after it is
+/// A recording kept to improve the engine, only for an account with "Help improve NoteFusion" on (<see cref="User.HelpImprove"/>,
+/// on by default): every upload or mic take of theirs is held <c>EngineSampleRules.Pending</c> after it is
 /// sent, and kept <c>EngineSampleRules.Kept</c> once its owner says the result was off or close; anything else is deleted when
 /// its time is up, when they say "spot on", or when they turn the switch off. The audio sits in the backings' store under the
 /// owner's own folder (<see cref="StorageKey"/>), so a closed account takes it with it; the row goes with the account too.
