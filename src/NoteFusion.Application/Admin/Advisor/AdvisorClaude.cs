@@ -5,6 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.Attention;
+using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Application.Analytics;
 using NoteFusion.Application.Analytics.Dtos;
 using NoteFusion.Application.Analytics.Queries;
 using NoteFusion.Application.Billing;
@@ -26,14 +29,20 @@ public sealed record AdvisorSourceAdviceDto(string Source, string Advice);
 
 public sealed record AdvisorPredictionDto(string Title, string Detail, string Confidence);
 
-/// <summary>Claude's brief on the business (advisor-writer.md, "A brief").</summary>
+/// <summary>
+/// Claude's brief on the business (advisor-writer.md, "A brief"), and the follow-up list as it stood when it was written
+/// (<paramref name="FollowUpCount"/>, the first <see cref="AdvisorClaudeHandlers.NamesInDigest"/> first names), which the
+/// console's entry card and badge show without reading every account again.
+/// </summary>
 public sealed record AdvisorBriefDto(
     string Headline,
     string Summary,
     IReadOnlyList<AdvisorInsightDto> Insights,
     IReadOnlyList<AdvisorActionDto> Actions,
     IReadOnlyList<AdvisorSourceAdviceDto> Sources,
-    IReadOnlyList<AdvisorPredictionDto> Predictions);
+    IReadOnlyList<AdvisorPredictionDto> Predictions,
+    int? FollowUpCount = null,
+    IReadOnlyList<string>? FollowUpNames = null);
 
 /// <summary>The follow-up Claude drafted: subject, paragraphs (no greeting or sign-off) and the button ("upgrade", "app" or "none").</summary>
 public sealed record AdvisorEmailDto(bool Send, string Subject, IReadOnlyList<string> Paragraphs, string Cta);
@@ -81,6 +90,9 @@ public sealed class AdvisorClaudeHandlers :
     public const int SupportShown = 10;
     public const int TextClip = 240;
 
+    /// <summary>The first names the entry card and the push name from the follow-up list.</summary>
+    public const int NamesInDigest = 3;
+
     /// <summary>A reading is kept this long before the page offers a fresh one by itself.</summary>
     public static readonly TimeSpan ReadingKeep = TimeSpan.FromHours(24);
 
@@ -93,11 +105,15 @@ public sealed class AdvisorClaudeHandlers :
     private readonly AdvisorSettings _settings;
     private readonly AdvisorBacktestCache _backtest;
     private readonly ISender _sender;
+    private readonly IJobEvents _events;
+    private readonly IWebPushSender _push;
 
     public AdvisorClaudeHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, ICurrentUser currentUser,
-        AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender)
+        AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender, IJobEvents events, IWebPushSender push)
     {
+        _events = events;
+        _push = push;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -144,10 +160,21 @@ public sealed class AdvisorClaudeHandlers :
         }
         if (brief is not { Headline.Length: > 0 })
             return AiErrors.Failed("no brief came back.");
+        brief = brief with
+        {
+            FollowUpCount = advisor.Value.FollowUps.Count,
+            FollowUpNames = advisor.Value.FollowUps.Take(NamesInDigest).Select(p => AdvisorFactsReader.FirstName(p.Name)).ToList(),
+        };
 
         _db.AdvisorNotes.Add(AdvisorNote.Create(AdvisorNoteKind.Brief, null, request.Automatic ? null : _currentUser.UserId,
             JsonSerializer.Serialize(brief, Json), now));
         await _db.SaveChangesAsync(ct);
+
+        // Every open console shows it at once (the entry card and the Advisor's badge); the morning one also reaches the
+        // admins' consoles that are closed, as a notification.
+        AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
+        if (request.Automatic)
+            await AdminConsolePush.SendToAdminsAsync(_db, _push, AdvisorPushCopy.Brief(brief), ct);
         return brief;
     }
 
@@ -379,6 +406,30 @@ public sealed class AdvisorClaudeHandlers :
         ("when", Str()),
         ("email", Obj(("send", new JsonObject { ["type"] = "boolean" }), ("subject", Str()), ("paragraphs", Arr(Str())), ("cta", Enum("upgrade", "app", "none")))),
         ("notes", Str()));
+}
+
+/// <summary>The morning brief as a console notification: its headline, the first action and who is waiting.</summary>
+public static class AdvisorPushCopy
+{
+    public const int TitleMax = 60;
+    public const int BodyMax = 160;
+
+    public static WebPushNotification Brief(AdvisorBriefDto brief)
+    {
+        var waiting = brief.FollowUpCount is > 0 and var n
+            ? $"{n} to follow up" + (brief.FollowUpNames is { Count: > 0 } names ? $": {string.Join(", ", names)}{(n > names.Count ? "…" : "")}" : "")
+            : null;
+        var first = brief.Actions.Count > 0 ? brief.Actions[0].Title : brief.Summary;
+        var body = string.Join(" · ", new[] { first, waiting }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return new WebPushNotification(
+            Clip("Today's brief: " + brief.Headline, TitleMax),
+            Clip(body, BodyMax),
+            "nf-advisor-brief",
+            "/advisor",
+            "advisor");
+    }
+
+    private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)] + "…";
 }
 
 /// <summary>The Advisor's rules and product facts (advisor-writer.md), embedded: the same bytes every call, so Claude caches them.</summary>

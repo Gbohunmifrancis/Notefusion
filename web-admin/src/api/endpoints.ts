@@ -603,8 +603,8 @@ export const getSupportUnread = (signal?: AbortSignal) => request<number>("/api/
 /** C# `AdminAttentionDto`: the nav's unread badges beside Support's. */
 export const getAdminAttention = (signal?: AbortSignal) => request<AdminAttention>("/api/admin/attention", signal ? { signal } : {});
 
-/** The caller opened Feedback or Mail: its badge clears. */
-export const markAdminSeen = (area: "feedback" | "mail") =>
+/** The caller opened Feedback, Mail or the Advisor: its badge clears. */
+export const markAdminSeen = (area: "feedback" | "mail" | "advisor") =>
   request<void>(`/api/admin/attention/${area}/seen`, { method: "POST" });
 
 export const getSupportThread = (id: string, signal?: AbortSignal) =>

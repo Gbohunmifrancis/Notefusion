@@ -65,6 +65,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   email address, at most `Advisor__AsksPerDay` (60) a Lagos day, each kept as an `AdvisorNote`. `POST …/people/{id}/send`
   sends the admin's words as the founder's note (`EmailKind.AdvisorFollowUp`: optional, held by the quota, the founder-notes
   unsubscribe, refused for an opted-out account or a second tap in 10 minutes), audited, and the page says what came of it.
+  The brief comes to the admin: it keeps the follow-up list as it stood (`FollowUpCount`, three first names), a new one
+  tells open consoles (`attention`), the morning one is a console push ("Today's brief: …", `AdvisorPushCopy`, `/advisor`),
+  and `GET /api/admin/attention` carries it as `advisor` (+ `advisorNew` for the nav badge) until this admin opens the
+  Advisor (`AdminSeen` "advisor") or it is 2 days old; web-admin `components/AdvisorBriefCard` shows it on entering any
+  other page (headline, three actions, who waits; "Not now" hides it for the tab only).
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's
