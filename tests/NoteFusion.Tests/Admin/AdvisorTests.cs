@@ -12,6 +12,7 @@ using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.Email;
 using NoteFusion.Infrastructure.Outreach;
+using NoteFusion.Infrastructure.Transcriptions;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Ai;
 using NoteFusion.Tests.Support;
@@ -206,6 +207,55 @@ public class AdvisorTests
     }
 
     [Fact]
+    public async Task The_morning_brief_reaches_closed_consoles_and_waits_on_the_entry_card_until_the_advisor_is_opened()
+    {
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        var admin = User.CreateAdmin("Francis Admin", "admin@example.com", "hash", Now.AddDays(-400));
+        h.Db.Users.Add(admin);
+        h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(admin.Id, "https://fcm.googleapis.com/fcm/send/console-1",
+            "p", "a", null, Now, WebPushSubscription.ConsoleAudience));
+        var left = Seed(h, "left@example.com", "Bola Left", Now.AddDays(-20));
+        Active(h, left, 1);
+        Checkout(h, left, plan, Now.AddDays(-2));
+        h.Db.SaveChanges();
+        var claude = new FakeClaude(BriefJson);
+
+        var morning = await Claude(h, claude).Handle(new WriteAdvisorBriefCommand(Automatic: true), default);
+
+        Assert.Equal(1, morning.Value.FollowUpCount);
+        Assert.Equal(["Bola"], morning.Value.FollowUpNames!);
+        var push = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(admin.Id, push.UserId);
+        Assert.Equal(("Today's brief: Two checkouts left in a day", "Write to Bola · 1 to follow up: Bola", "/advisor", "advisor"),
+            (push.Notification.Title, push.Notification.Body, push.Notification.Url, push.Notification.Kind));
+
+        var card = await Attention(h, admin);
+        Assert.Equal(1, card.AdvisorNew);
+        Assert.Equal(("Two checkouts left in a day", 1, "Write to Bola"), (card.Advisor!.Headline, card.Advisor.FollowUpCount, card.Advisor.Actions[0].Title));
+
+        await new NoteFusion.Application.Admin.Attention.MarkAdminSeenCommandHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock)
+            .Handle(new NoteFusion.Application.Admin.Attention.MarkAdminSeenCommand(AdminSeen.Advisor), default);
+        var opened = await Attention(h, admin);
+        Assert.Equal((0, null), (opened.AdvisorNew, opened.Advisor));
+
+        // A brief asked for on the page is news to the other consoles' cards, but rings no one's phone or browser.
+        h.Clock.UtcNow = Now.AddMinutes(30);
+        await Claude(h, claude).Handle(new WriteAdvisorBriefCommand(), default);
+        Assert.Single(h.WebPush.SentToConsole);
+        Assert.NotNull((await Attention(h, admin)).Advisor);
+
+        // Two days on it is no longer news.
+        h.Clock.UtcNow = Now.AddDays(2).AddHours(1);
+        Assert.Null((await Attention(h, admin)).Advisor);
+    }
+
+    private static async Task<NoteFusion.Application.Admin.Attention.AdminAttentionDto> Attention(TestHarness h, User admin)
+        => (await new NoteFusion.Application.Admin.Attention.GetAdminAttentionQueryHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin),
+            h.Clock, new NoteFusion.Application.Admin.Attention.InMemoryAdminInboxNewest()).Handle(new NoteFusion.Application.Admin.Attention.GetAdminAttentionQuery(), default)).Value;
+
+    [Fact]
     public async Task A_reading_is_kept_for_the_day_asked_again_when_fresh_and_capped()
     {
         using var h = new TestHarness(Now);
@@ -346,7 +396,7 @@ public class AdvisorTests
 
     private static AdvisorClaudeHandlers Claude(TestHarness h, FakeClaude claude, AdvisorSettings? settings = null)
         => new(h.Db, h.Clock, claude, new StubCurrentUser(Guid.NewGuid(), UserRole.Admin), settings ?? new AdvisorSettings(),
-            new AdvisorBacktestCache(), new AdvisorSender(h, claude, settings));
+            new AdvisorBacktestCache(), new AdvisorSender(h, claude, settings), new InMemoryJobEvents(), h.WebPush);
 
     private static SendAdvisorFollowUpCommandHandler Send(TestHarness h, User admin)
         => new(h.Db, h.Clock, new StubCurrentUser(admin.Id, UserRole.Admin, admin.Email, admin.FullName), h.Email, h.AuditAs(admin),

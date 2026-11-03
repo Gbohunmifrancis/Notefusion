@@ -1876,6 +1876,20 @@ export interface AdminAttention {
   socialReady: number;
   feedbackNew: number;
   mailNew: number;
+  /** The people the unread brief listed to follow up (at least 1 while one is unread). Absent from an older API. */
+  advisorNew?: number;
+  /** The Advisor's newest brief, while this admin has not opened the Advisor since it was written (≤ 2 days old). */
+  advisor?: AdvisorDigest | null;
+}
+
+/** C# `AdvisorDigestDto`: what the console's entry card says of an unread brief. */
+export interface AdvisorDigest {
+  briefAtUtc: string;
+  headline: string;
+  summary: string;
+  actions: { title: string; why: string; impact: "high" | "medium" | "low"; area: string }[];
+  followUpCount: number;
+  followUpNames: string[];
 }
 
 export interface SupportRow {

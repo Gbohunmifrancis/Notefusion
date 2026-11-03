@@ -42,6 +42,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 
+import { AdvisorBriefCard } from "@/components/AdvisorBriefCard";
 import { Avatar } from "@/components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -176,7 +177,7 @@ function useSupportUnread(): number {
 
 /**
  * The nav's unread badges: Support's threads, videos ready to post (Social), feedback that wants an answer and mail since
- * this admin last opened Feedback or Mail. Kept live by the feed (`support`, `inbox`, `attention`) and read again every two
+ * this admin last opened Feedback or Mail, and the Advisor's brief (its follow-ups) until they open the Advisor. Kept live by the feed (`support`, `inbox`, `attention`) and read again every two
  * minutes (a TikTok draft reaching TikTok's inbox is not told live). Opening Feedback or Mail clears its badge, and keeps it
  * clear while the page is open.
  */
@@ -194,8 +195,21 @@ function useNavBadges(pathname: string): Record<string, number> {
     return () => stops.forEach((stop) => stop());
   }, [queryClient]);
 
-  const area = isActivePath(pathname, "/feedback") ? "feedback" : isActivePath(pathname, "/inbox") ? "mail" : null;
-  const here = area === "feedback" ? attention.data?.feedbackNew ?? 0 : area === "mail" ? attention.data?.mailNew ?? 0 : 0;
+  const area = isActivePath(pathname, "/feedback")
+    ? "feedback"
+    : isActivePath(pathname, "/inbox")
+      ? "mail"
+      : isActivePath(pathname, "/advisor")
+        ? "advisor"
+        : null;
+  const here =
+    area === "feedback"
+      ? attention.data?.feedbackNew ?? 0
+      : area === "mail"
+        ? attention.data?.mailNew ?? 0
+        : area === "advisor"
+          ? attention.data?.advisorNew ?? 0
+          : 0;
   const waitingHere = here > 0;
   useEffect(() => {
     if (!area) return;
@@ -211,6 +225,7 @@ function useNavBadges(pathname: string): Record<string, number> {
     "/social": attention.data?.socialReady ?? 0,
     "/feedback": attention.data?.feedbackNew ?? 0,
     "/inbox": attention.data?.mailNew ?? 0,
+    "/advisor": attention.data?.advisorNew ?? 0,
   };
 }
 
@@ -349,6 +364,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         </div>
       </SidebarInset>
 
+      <AdvisorBriefCard />
       <ConsoleLock />
     </SidebarProvider>
   );
