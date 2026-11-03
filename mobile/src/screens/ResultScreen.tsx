@@ -2442,6 +2442,7 @@ export function ResultScreen({ route, navigation }: Props) {
               {result.hymnMatch.settings?.length ? (
                 <HymnSettingSheet
                   match={result.hymnMatch}
+                  jobId={sourceJobId}
                   visible={pickingHymn}
                   onClose={() => setPickingHymn(false)}
                   onPick={(setting) => {

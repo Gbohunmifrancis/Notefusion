@@ -234,6 +234,15 @@ public sealed class TranscriptionsController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetTranscriptionJobQuery(jobId, backing), ct));
 
     /// <summary>
+    /// "Which hymn is it?" answered in the owner's words: the hymn among those the job's tune was offered that a typed
+    /// title or line names (Claude), or <c>slug: null</c>. Nothing is changed; the client picks it as if it were tapped.
+    /// </summary>
+    [HttpPost("jobs/{jobId}/hymn")]
+    [EnableRateLimiting(AuthRateLimiting.LinkInfo)]
+    public async Task<IActionResult> FindHymn(string jobId, FindHymnRequest body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Transcriptions.HymnFinder.FindHymnCommand(jobId, body.Text ?? ""), ct));
+
+    /// <summary>
     /// The finished job's backing, the song's instrumental, as <c>audio/mpeg</c>: for the job's owner, while it is
     /// held (kept with an upload's sheet; a link's only while the job is fresh). 404 <c>BACKING_NOT_FOUND</c> otherwise.
     /// </summary>
@@ -252,3 +261,5 @@ public sealed class TranscriptionsController : ApiControllerBase
         CancellationToken ct)
         => StreamJobAsync(_sender, events, json.Value.JsonSerializerOptions, new GetJobWatchQuery(jobId), away, ct);
 }
+
+public sealed record FindHymnRequest(string? Text);

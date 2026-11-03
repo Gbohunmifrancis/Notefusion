@@ -3571,15 +3571,42 @@
       : total > 1 ? "Which hymn is it? " + total + " we hold are sung to this tune." : "Which hymn is it?";
     var input = document.createElement("input");
     input.type = "search"; input.id = "hymn-pick"; input.setAttribute("list", id); input.autocomplete = "off";
-    input.placeholder = "Type the hymn's title";
+    // A job's own result can be asked about in any words (POST …/jobs/{id}/hymn: Claude chooses among these hymns only).
+    var canAsk = !!(current && current.jobId);
+    input.placeholder = canAsk ? "Its title, or a line you remember" : "Type the hymn's title";
     var list = document.createElement("datalist");
     list.id = id;
     sung.forEach(function (s) { var o = document.createElement("option"); o.value = s.title; list.appendChild(o); });
     var go = document.createElement("button");
     go.type = "button"; go.className = "btn btn-sm btn-primary"; go.textContent = "Use its words"; go.disabled = true;
-    input.addEventListener("input", function () { go.disabled = !H.findSetting(match, input.value); });
-    go.addEventListener("click", function () { var s = H.findSetting(match, input.value); if (s) pickHymn(match, s); });
-    wrap.appendChild(label); wrap.appendChild(input); wrap.appendChild(list); wrap.appendChild(go);
+    var said = document.createElement("span");
+    said.className = "hymn-pick-said"; said.setAttribute("role", "status");
+    function ready() {
+      var exact = H.findSetting(match, input.value);
+      go.textContent = exact || !canAsk ? "Use its words" : "Find it";
+      go.disabled = !(exact || (canAsk && input.value.trim().length >= 2));
+      said.textContent = "";
+    }
+    input.addEventListener("input", ready);
+    go.addEventListener("click", function () {
+      var s = H.findSetting(match, input.value);
+      if (s) { pickHymn(match, s); return; }
+      if (!canAsk) return;
+      var jobId = current.jobId, typed = input.value.trim();
+      go.disabled = true; go.textContent = "Finding…"; said.textContent = "";
+      request("/api/transcriptions/jobs/" + encodeURIComponent(jobId) + "/hymn", { method: "POST", body: { text: typed } }).then(function (found) {
+        if (!current || current.jobId !== jobId) return;
+        var hit = found && found.slug ? sung.filter(function (x) { return x.slug === found.slug; })[0] : null;
+        track(hit ? "Hymn found from words" : "Hymn not found from words", hit ? hit.slug : match.slug);
+        if (hit) { pickHymn(match, hit); return; }
+        ready();
+        said.textContent = "We couldn't tell which hymn that is. Try its title or another line.";
+      }).catch(function (e) {
+        ready();
+        said.textContent = (e && e.message) || "That didn't work. Try again.";
+      });
+    });
+    wrap.appendChild(label); wrap.appendChild(input); wrap.appendChild(list); wrap.appendChild(go); wrap.appendChild(said);
     if (total > sung.length && /\/hymns\/tunes\//.test(match.url || "")) {
       var more = document.createElement("a");
       more.href = match.url; more.target = "_blank"; more.rel = "noopener";
