@@ -78,6 +78,27 @@ export function SettingsScreen({ navigation }: Props) {
 
   const dataSaver = useDataSaver();
   const dohSuggestions = useDohSuggestions();
+  // "Help improve NoteFusion" (the account's, on the server); null until read.
+  const [helpImprove, setHelpImproveState] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    meApi.helpImprove().then((p) => live && setHelpImproveState(p.helpImprove), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function toggleHelpImprove(on: boolean) {
+    const before = helpImprove;
+    setHelpImproveState(on);
+    try {
+      const saved = await meApi.setHelpImprove(on);
+      setHelpImproveState(saved.helpImprove);
+      logAppEvent("setting_changed", { setting: "help_improve", on });
+    } catch {
+      setHelpImproveState(before);
+      showToast("That didn't save. Check your connection and try again.");
+    }
+  }
   const offline = useOfflineLibrary();
   const hymnPack = usePackState();
 
@@ -378,6 +399,20 @@ export function SettingsScreen({ navigation }: Props) {
           toggle={{ value: dohSuggestions, onChange: toggleDohSuggestions }}
         />
       </Group>
+
+      <Group title="Your recordings">
+        <Row
+          icon="mic"
+          label="Help improve NoteFusion"
+          hint="Keep recordings you say came out wrong"
+          toggle={helpImprove === null ? undefined : { value: helpImprove, onChange: (on) => void toggleHelpImprove(on) }}
+        />
+      </Group>
+      <GroupNote>
+        When a transcription comes out wrong and you say so, we keep that recording for 30 days to test the engine against, and
+        may listen to it to find what went wrong. Others are deleted within two days. Never shared, never sold. Turn it off to
+        delete everything kept.
+      </GroupNote>
 
       {/* Android only (the native module is null elsewhere): the floating button over other apps, the quiet notification
           with Listen, the Listen tile beside Find the key, and what a take hears. Each take is a Record-screen take. */}

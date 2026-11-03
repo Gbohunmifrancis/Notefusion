@@ -60,6 +60,8 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
     private readonly ActivityRecorder _activity;
     private readonly IQuotaGate _gate;
     private readonly ISolfaPageReader? _solfaPages;
+    private readonly IBackingStorage? _samples;
+    private readonly Microsoft.Extensions.Logging.ILogger _logger;
 
     public SubmitTranscriptionCommandHandler(
         ITranscriptionApi api,
@@ -70,9 +72,13 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         ITrialDeviceRecorder devices,
         ActivityRecorder activity,
         IQuotaGate gate,
-        ISolfaPageReader? solfaPages = null)
+        ISolfaPageReader? solfaPages = null,
+        IBackingStorage? samples = null,
+        Microsoft.Extensions.Logging.ILogger<SubmitTranscriptionCommandHandler>? logger = null)
     {
         _solfaPages = solfaPages;
+        _samples = samples;
+        _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SubmitTranscriptionCommandHandler>.Instance;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -315,9 +321,23 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             (score, scoreName, options) = page.Value;
         }
 
+        // "Help improve NoteFusion" on: the recording is copied aside as it goes, to be held for the engine's test set
+        // (EngineSamples) once the job is known. The submit itself reads the copy.
+        Stream audio = request.Audio;
+        await using var aside = !isScore && _samples is not null && _currentUser.UserId is { } giver
+                                && await Tuning.EngineSamples.WantedAsync(_db, giver, cancellationToken)
+            ? new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose)
+            : null;
+        if (aside is not null)
+        {
+            await request.Audio.CopyToAsync(aside, cancellationToken);
+            aside.Position = 0;
+            audio = aside;
+        }
+
         var submitted = isScore
             ? await _api.SubmitScoreAsync(score, scoreName, options, cancellationToken)
-            : await _api.SubmitAsync(request.Audio, request.FileName, options, cancellationToken);
+            : await _api.SubmitAsync(audio, request.FileName, options, cancellationToken);
         if (!ReferenceEquals(score, request.Audio))
             await score.DisposeAsync();
 
@@ -343,6 +363,13 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             _db.TranscriptionJobs.Add(row);
 
             await _db.SaveChangesAsync(cancellationToken);
+
+            if (aside is not null)
+            {
+                aside.Position = 0;
+                await Tuning.EngineSamples.HoldAsync(_db, _samples!, _clock, _logger, owner, submitted.Value, aside, request.FileName,
+                    cancellationToken);
+            }
         }
 
         return (submitted, false);

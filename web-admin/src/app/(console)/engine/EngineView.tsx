@@ -3,8 +3,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { getEngineFeedback } from "@/api/endpoints";
-import type { EngineFeedback, EngineSetting } from "@/api/types";
+import { getEngineFeedback, getEngineSampleAudio, getEngineSamples } from "@/api/endpoints";
+import type { EngineFeedback, EngineSample, EngineSetting } from "@/api/types";
 import { Section, Takeaway } from "@/components/analytics/Section";
 import { MetricRow, RankedBars } from "@/components/insights/Charts";
 import { PageHeader } from "@/components/PageHeader";
@@ -116,7 +116,65 @@ function Body({ d }: { d: EngineFeedback }) {
       </Section>
 
       <SettingsSection settings={d.settings} />
+      <SamplesSection />
     </div>
+  );
+}
+
+/** The recordings people gave (Help improve NoteFusion) and called off or close: heard here, never named. */
+function SamplesSection() {
+  const samples = useQuery({ queryKey: ["engine-samples"], queryFn: ({ signal }) => getEngineSamples(signal) });
+  return (
+    <Section
+      id="samples"
+      title="Recordings people gave"
+      description="From accounts that turned on Help improve NoteFusion, kept 30 days after the result was called off or close. No names. Play one to hear what went wrong; the bench runs the engine on all of them."
+    >
+      <StateView state={samples} loadingLabel="Loading recordings" isEmpty={(d) => d.length === 0} emptyMessage="None kept right now">
+        {(d) => (
+          <ul className="divide-y divide-border nf-panel">
+            {d.map((s) => (
+              <SampleRow key={s.id} sample={s} />
+            ))}
+          </ul>
+        )}
+      </StateView>
+    </Section>
+  );
+}
+
+function SampleRow({ sample }: { sample: EngineSample }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const heard = sample.heard;
+  const kept = sample.kept;
+  const changed = heard && kept ? [heard.key !== kept.key ? `doh ${heard.key} → ${kept.key}` : null, heard.timeSignature !== kept.timeSignature ? `meter ${heard.timeSignature} → ${kept.timeSignature}` : null].filter(Boolean).join(", ") : null;
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3 text-xs">
+      <span className="font-medium">{sample.verdict === 1 ? "Off" : "Close"}</span>
+      <span className="text-muted-foreground">{ISSUE_LABELS[sample.issue ?? ""] ?? "No reason given"}</span>
+      <span className="text-muted-foreground">{new Date(sample.createdAtUtc).toLocaleDateString()}</span>
+      {heard && <span className="text-muted-foreground">heard {heard.key}, {heard.notes.length} notes</span>}
+      {changed && <span>{changed}</span>}
+      <span className="ml-auto">
+        {url ? (
+          <audio controls src={url} className="h-9" />
+        ) : (
+          <button
+            type="button"
+            className="min-h-9 rounded-md border border-border px-3 hover:bg-muted"
+            onClick={() =>
+              getEngineSampleAudio(sample.id).then(
+                (blob) => setUrl(URL.createObjectURL(blob)),
+                () => setFailed(true),
+              )
+            }
+          >
+            {failed ? "Not available" : "Play"}
+          </button>
+        )}
+      </span>
+    </li>
   );
 }
 

@@ -253,6 +253,23 @@ public class User : BaseEntity
     /// </summary>
     public bool LearnPartFromRange { get; private set; }
 
+    /// <summary>
+    /// "Help improve NoteFusion": while on, this account's recordings are held a short while after they are sent and kept a
+    /// month when its owner says a result was off or close, for the engine's private test set (<see cref="EngineSample"/>).
+    /// Off unless its owner turns it on; turning it off deletes what was kept.
+    /// </summary>
+    public bool HelpImprove { get; private set; }
+
+    public DateTime? HelpImproveChangedAtUtc { get; private set; }
+
+    public void SetHelpImprove(bool on, DateTime utcNow)
+    {
+        if (HelpImprove == on)
+            return;
+        HelpImprove = on;
+        HelpImproveChangedAtUtc = utcNow;
+    }
+
     /// <summary>The range card's two switches; a null leaves that one as it is.</summary>
     public void SetRangeSettings(bool? practiceInRange, bool? learnPartFromRange)
     {

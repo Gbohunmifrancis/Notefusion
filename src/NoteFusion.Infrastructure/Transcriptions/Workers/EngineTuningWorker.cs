@@ -11,7 +11,8 @@ namespace NoteFusion.Infrastructure.Transcriptions.Workers;
 /// <summary>
 /// Loads the engine's tuned settings at start (so every submit carries them) and tunes them once a day from what users
 /// corrected and said (<see cref="TuneEngineCommand"/>). <c>EngineTuning__Enabled=false</c> sends none: the worker's own
-/// constants stand.
+/// constants stand. Every hour it also deletes the recordings kept for the test set whose time is up
+/// (<see cref="PurgeEngineSamplesCommand"/>), tuning on or off.
 /// </summary>
 internal sealed class EngineTuningWorker : BackgroundService
 {
@@ -43,7 +44,6 @@ internal sealed class EngineTuningWorker : BackgroundService
         {
             _state.Clear();
             _logger.LogInformation("Engine tuning is off (EngineTuning__Enabled=false): the worker's own settings stand.");
-            return;
         }
         DateTime? lastTuned = null;
         var delay = FirstLook;
@@ -54,8 +54,11 @@ internal sealed class EngineTuningWorker : BackgroundService
             {
                 using var scope = _scopes.CreateScope();
                 var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-                lastTuned ??= await mediator.Send(new LoadEngineTuningCommand(), stoppingToken) ?? DateTime.MinValue;
-                if (_clock.UtcNow - lastTuned >= Every)
+                // Recordings kept for the test set whose time is up go, whether or not tuning is on.
+                await mediator.Send(new PurgeEngineSamplesCommand(), stoppingToken);
+                if (_enabled)
+                    lastTuned ??= await mediator.Send(new LoadEngineTuningCommand(), stoppingToken) ?? DateTime.MinValue;
+                if (_enabled && _clock.UtcNow - lastTuned >= Every)
                 {
                     var settings = await mediator.Send(new TuneEngineCommand(), stoppingToken);
                     lastTuned = _clock.UtcNow;

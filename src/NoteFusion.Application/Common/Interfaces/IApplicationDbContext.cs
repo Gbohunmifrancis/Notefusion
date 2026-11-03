@@ -141,6 +141,7 @@ public interface IApplicationDbContext
     /// <summary>Posts scheduled from the Social page, with one target per platform.</summary>
     DbSet<SocialPost> SocialPosts { get; }
     DbSet<EngineTuning> EngineTunings { get; }
+    DbSet<EngineSample> EngineSamples { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

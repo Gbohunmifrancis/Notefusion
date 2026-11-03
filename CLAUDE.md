@@ -109,7 +109,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   sure of costing 3 and a right one asked about 1) and `triple_lift` (1.05–1.4, from 4/4↔3/4 changes on sung uploads) one step a
   day, holding under 30 results (`EngineTuner`, `engine_tunings`); every audio and link submit sends them as `tuning` JSON
   (`EngineTuningState`), which the worker clamps again (`app/pipeline/tuning.py`, a contextvar per job, journaled); the console's
-  Engine feedback page (`/engine`, `GET /api/admin/engine/feedback`) shows the verdicts, corrections and settings with why. A key given at submit (`key_override`) re-writes the
+  Engine feedback page (`/engine`, `GET /api/admin/engine/feedback`) shows the verdicts, corrections and settings with why. "Help improve
+  NoteFusion" (`users.HelpImprove`, off unless turned on; web Account › Your recordings, phone Settings; `GET/PUT /api/me/help-improve`)
+  keeps an opted-in account's upload and mic takes for the engine's private test set (`EngineSample`, `Tuning/EngineSamples`): copied
+  aside as the submit goes (`SubmitTranscriptionCommand`, never a score or a link) into the backings' store under the owner's folder
+  (so a closed account takes it), held 48 h, kept 30 days on an off/close verdict (with the issue), released on spot on, all deleted
+  when the switch goes off; the hourly sweep is `EngineTuningWorker`'s. The console's Engine page lists and plays them (no names), and
+  `engine-samples-bench.yml` (`ENGINE_SAMPLES_KEY` = `EngineSamples__Key`, the keyed `GET /api/engine/samples[/{id}/audio]`) runs this
+  commit's engine on them, then and now against the kept sheet (`tests/accuracy/feedback_samples.py`); the privacy policy says all this. A key given at submit (`key_override`) re-writes the
   sung pitches in its scale (`vocal.write_in_root`; a key the voice fits worse than 1.5x its
   best only relabels, and a note sung within 25 cents of its own scale's pitch is never moved,
   so a wrong key can only relabel what was heard clearly); a song's backing chords never override a sure voice (taking

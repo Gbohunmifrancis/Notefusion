@@ -33,6 +33,7 @@ import type {
   ChoirLeague,
   Drill,
   EmailPreferences,
+  HelpImprove,
   ChoirMember,
   ChoirSheet,
   ChordSymbol,
@@ -176,6 +177,11 @@ export const meApi = {
     api.get<EmailPreferences>("/api/me/email-preferences").then((r) => r.data),
   setEmailPreferences: (prefs: EmailPreferences) =>
     api.put<EmailPreferences>("/api/me/email-preferences", prefs).then((r) => r.data),
+
+  /** "Help improve NoteFusion": off unless turned on; off deletes every recording kept. */
+  helpImprove: () => api.get<HelpImprove>("/api/me/help-improve").then((r) => r.data),
+  setHelpImprove: (helpImprove: boolean) =>
+    api.put<HelpImprove>("/api/me/help-improve", { helpImprove }).then((r) => r.data),
 };
 
 /** The answers to "where did you hear about us?" the API accepts (UserFeedback.HeardAboutSources). */

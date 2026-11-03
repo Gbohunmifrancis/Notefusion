@@ -428,7 +428,7 @@
   /** Signed out here or in another tab, or the session ran out: nothing of the account stays on screen. */
   function forgetAccount() {
     me = null; sub = null; libraryCache = null; libFolder = null; choir = null; pendingDelete = null; dropToast();
-    founderNotes = null; renderFounder(); closeDialog(); resetChoirPanel(); forgetOffer();
+    founderNotes = null; renderFounder(); helpImprove = null; renderImprove(); closeDialog(); resetChoirPanel(); forgetOffer();
     stopPaymentWatch(); hide($("top-nav")); showTabbar(false); document.body.classList.remove("is-pro");
     $("recents-list").innerHTML = "";
     hide($("practice-chip")); hide($("practice-slot")); hide($("season-carols")); if (window.NfPracticeView) window.NfPracticeView.reset();
@@ -1653,6 +1653,7 @@
     google ? hide($("acct-password-row")) : show($("acct-password-row"));
     google ? show($("acct-password-google")) : hide($("acct-password-google"));
     loadEmailPrefs();
+    loadHelpImprove();
   }
 
   // ── Account: the name, the password, the founder's notes (board m-ux-medium W3d) ──
@@ -1756,6 +1757,29 @@
       founderNotes = !!p.founderNotes; renderFounder();
     }, function () { /* the switch keeps what it showed */ });
   }
+  /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): null until Account has read it. */
+  var helpImprove = null;
+  function renderImprove() {
+    var s = $("acct-improve");
+    s.disabled = helpImprove === null;
+    s.setAttribute("aria-checked", String(!!helpImprove));
+  }
+  function loadHelpImprove() {
+    var at = epoch;
+    request("/api/me/help-improve").then(function (p) {
+      if (at !== epoch || !p) return;
+      helpImprove = !!p.helpImprove; renderImprove();
+    }, function () { /* the switch keeps what it showed */ });
+  }
+  $("acct-improve").addEventListener("click", function () {
+    if (helpImprove === null) return;
+    var want = !helpImprove, before = helpImprove;
+    helpImprove = want; renderImprove(); $("acct-improve").disabled = true;
+    request("/api/me/help-improve", { method: "PUT", body: { helpImprove: want } })
+      .then(function (p) { helpImprove = p ? !!p.helpImprove : want; track(want ? "Help improve on" : "Help improve off"); })
+      .catch(function () { helpImprove = before; showToast("That didn't save. Check your connection and try again."); })
+      .finally(renderImprove);
+  });
   $("acct-founder").addEventListener("click", function () {
     if (founderNotes === null) return;
     var want = !founderNotes, before = founderNotes;
