@@ -33,6 +33,7 @@ import { HymnSettingSheet } from "../components/result/HymnSettingSheet";
 import { PracticeView } from "../components/result/PracticeView";
 import { Segmented } from "../components/result/Segmented";
 import { DohPicker } from "../components/result/DohPicker";
+import { VerdictCard } from "../components/result/VerdictCard";
 import { LayoutMenu, type LayoutSamples } from "../components/result/LayoutMenu";
 import { ProPriceTag, ProTag } from "../components/result/ProTag";
 import { usePractice, type SongBacking } from "../components/result/usePractice";
@@ -2864,6 +2865,9 @@ export function ResultScreen({ route, navigation }: Props) {
               </View>
             </View>
           ) : null}
+
+          {/* "How did this transcription come out?": the engine tunes itself from the answers (lib/verdict). */}
+          {sourceJobId && !guest && !example ? <VerdictCard jobId={sourceJobId} /> : null}
         </ScrollView>
       </KeyboardAvoider>
 

@@ -1948,3 +1948,33 @@ export interface RecognisedHymns {
   hymns: RecognisedHymnRow[];
   recent: HymnRecognition[];
 }
+
+/** GET /api/admin/engine/feedback: what owners said and corrected, and the engine's tuned settings (EngineTuner.cs). */
+export interface EngineSetting {
+  name: string;
+  label: string;
+  value: number;
+  previous: number;
+  default: number;
+  min: number;
+  max: number;
+  samples: number;
+  reason: string | null;
+  updatedAtUtc: string | null;
+}
+
+export interface EngineFeedback {
+  days: number;
+  verdicts: { total: number; spotOn: number; close: number; off: number; issues: Record<string, number> };
+  corrections: {
+    looked: number;
+    dohChanged: number;
+    dohChangedToOffered: number;
+    dohAsked: number;
+    meterChanged: number;
+    tempoChanged: number;
+    notesEdited: number;
+    hymnTaken: number;
+  };
+  settings: EngineSetting[];
+}

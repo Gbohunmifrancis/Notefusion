@@ -70,6 +70,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<OfferEmail> OfferEmails => Set<OfferEmail>();
     public DbSet<SocialConnection> SocialConnections => Set<SocialConnection>();
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
+    public DbSet<EngineTuning> EngineTunings => Set<EngineTuning>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

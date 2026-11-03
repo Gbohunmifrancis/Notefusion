@@ -20,7 +20,8 @@ namespace NoteFusion.Infrastructure.Api;
 internal sealed partial class TranscriptionApiClient(
     HttpClient http,
     Microsoft.Extensions.Configuration.IConfiguration config,
-    ILogger<TranscriptionApiClient> logger) : ITranscriptionApi
+    ILogger<TranscriptionApiClient> logger,
+    Application.Transcriptions.Tuning.EngineTuningState? tuning = null) : ITranscriptionApi
 {
     public async Task<Result<string>> SubmitAsync(
         Stream audio,
@@ -433,6 +434,9 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent(options.KeyboardTranspose.ToString(System.Globalization.CultureInfo.InvariantCulture)), "keyboard_transpose");
         if (withMode && options.NoVoiceAsChords && options.Mode == TranscriptionMode.Melody)
             form.Add(new StringContent("true"), "no_voice_as_chords");
+        // The settings tuned from what users correct (EngineTuner); none until the first tuning, and the worker clamps them.
+        if (withMode && tuning?.Current is { Count: > 0 } tuned)
+            form.Add(new StringContent(System.Text.Json.JsonSerializer.Serialize(tuned)), "tuning");
         // A score read off a page by Claude (a photo of tonic solfa): the worker checks and offers it as a page it read.
         if (!withMode && options.FromPage)
         {

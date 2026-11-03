@@ -187,9 +187,12 @@ export type HeardAboutSource =
 export type FeedbackCategory = "bug" | "idea" | "accuracy" | "payments" | "other";
 
 export interface FeedbackSubmission {
-  kind: "feedback" | "rating" | "rating_dismissed" | "heard_about";
+  kind: "feedback" | "rating" | "rating_dismissed" | "heard_about" | "transcription";
   rating?: number;
-  category?: FeedbackCategory;
+  /** A feedback message's category, or what was off about a transcription (`lib/verdict` VerdictIssue). */
+  category?: FeedbackCategory | "notes" | "key" | "rhythm" | "missing";
+  /** The job a transcription verdict is about. */
+  jobId?: string;
   message?: string;
   source?: HeardAboutSource;
   client?: "app";

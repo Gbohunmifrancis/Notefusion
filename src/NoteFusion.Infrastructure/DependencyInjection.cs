@@ -306,6 +306,9 @@ public static class DependencyInjection
         // Watches jobs through to completion so a recording finishes whether or not the app is open.
         services.AddHostedService<TranscriptionCompletionWorker>();
 
+        // Tunes the engine's settings once a day from what users correct, and loads them at start.
+        services.AddHostedService<EngineTuningWorker>();
+
         // Deletes web events and the transcription activity log after 180 days.
         services.AddHostedService<Activity.ActivityRetentionWorker>();
 
