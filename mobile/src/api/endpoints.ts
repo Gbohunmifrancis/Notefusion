@@ -418,6 +418,15 @@ export const transcriptionsApi = {
   backing: (jobId: string) => getAudio(`/api/transcriptions/jobs/${encodeURIComponent(jobId)}/backing`),
 
   /**
+   * "Which hymn is it?" in the owner's own words: the slug of the hymn, among those the job's tune was offered, that a
+   * typed title or remembered line names (Claude chooses), or null. Nothing is changed on the server.
+   */
+  findHymn: (jobId: string, text: string) =>
+    api
+      .post<{ slug: string | null }>(`/api/transcriptions/jobs/${encodeURIComponent(jobId)}/hymn`, { text })
+      .then((r) => r.data.slug),
+
+  /**
    * What a pasted link points at — title, artist, artwork, length — and how much of
    * the song this account may transcribe in one go. Costs nothing; asked as soon as a
    * pasted value is a song link, so the section picker can be drawn before submitting.

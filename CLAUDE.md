@@ -325,7 +325,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   melodies first) and `settings_total`, so a page whose words homr does not read is asked "Which hymn is it?" (web
   `app.js` `hymnPicker`, type to find; phone `components/result/HymnSettingSheet`, searchable): the notes stay the match's,
   the words and credit become the one picked, and a save naming its slug keeps that credit (`SaveTranscriptionCommand`
-  reads it from the job's own `Settings`). A photo or PDF picks the hymn itself when its words are printed: Tesseract
+  reads it from the job's own `Settings`). On a job's own result anything typed that is no listed title ("Its title, or a
+  line you remember", a title in Yoruba) is found by `POST /api/transcriptions/jobs/{jobId}/hymn` (`HymnFinder/FindHymnCommand`,
+  the owner's settled job only, the `link-info` limit): Claude, low effort (`hymn-finder.md`), chooses among that job's
+  offered `settings` and any other answer is none; web `hymnPicker` "Find it", phone `HymnSettingSheet` (`jobId`). A photo or PDF picks the hymn itself when its words are printed: Tesseract
   (`tesseract-ocr`, Apache-2.0, `NF_OCR_BIN`; psm 11, sparse text, as a page's words sit in short runs between staves)
   reads the first 2 pages beside homr (`sheet_reader` leaves them as `PAGE_WORDS`), and `page_words.pick_hymn` takes the
   tune's hymn with half its title's and first verse's words on the page (syllables joined, short and common words out) and
