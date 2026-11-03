@@ -267,6 +267,19 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> EngineFeedback([FromQuery] int days = 30, CancellationToken ct = default)
         => HandleResult(await _sender.Send(new Application.Transcriptions.Tuning.GetEngineFeedbackQuery(days), ct));
 
+    /// <summary>The recordings people gave and called off or close, with what the engine wrote and what they kept; no names.</summary>
+    [HttpGet("engine/samples")]
+    public async Task<IActionResult> EngineSamples([FromQuery] int limit = 200, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new Application.Transcriptions.Tuning.ListEngineSamplesQuery(limit), ct));
+
+    /// <summary>One kept recording's audio, to hear what went wrong.</summary>
+    [HttpGet("engine/samples/{id:guid}/audio")]
+    public async Task<IActionResult> EngineSampleAudio(Guid id, CancellationToken ct)
+    {
+        var audio = await _sender.Send(new Application.Transcriptions.Tuning.GetEngineSampleAudioQuery(id), ct);
+        return audio.IsSuccess ? File(audio.Value.Bytes, audio.Value.ContentType) : HandleResult(audio);
+    }
+
     // ------------------------------------------------ payments & reconciliation
 
     /// <summary>

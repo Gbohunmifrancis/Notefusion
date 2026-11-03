@@ -1107,6 +1107,15 @@
             </div>
           </section>
 
+          <!-- "Help improve NoteFusion" (GET/PUT /api/me/help-improve): off unless turned on; off deletes what was kept. -->
+          <section aria-labelledby="acct-improve-title">
+            <h2 class="group-title" id="acct-improve-title">Your recordings</h2>
+            <div class="list-card">
+              <div class="lrow"><span class="k" id="acct-improve-label"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-mic"/></svg>Help improve NoteFusion</span><span class="v"><button class="switch" id="acct-improve" type="button" role="switch" aria-checked="false" aria-labelledby="acct-improve-label" aria-describedby="acct-improve-note" disabled></button></span></div>
+              <div class="lrow lrow-block"><p class="lrow-note" id="acct-improve-note">When a transcription comes out wrong and you say so, we keep that recording for 30 days to test the engine against, and may listen to it to find what went wrong. Others are deleted within two days. Never shared, never sold. Turn it off to delete everything kept.</p></div>
+            </div>
+          </section>
+
           <!-- Sign out alone, well apart from Delete my account (board n-ux-low V2e). -->
           <section aria-label="Sign out">
             <div class="list-card">
@@ -1182,7 +1191,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=1" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=94" defer></script>
+<script src="/assets/app.js?v=95" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=2" defer></script>

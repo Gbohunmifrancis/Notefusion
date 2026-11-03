@@ -71,6 +71,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<SocialConnection> SocialConnections => Set<SocialConnection>();
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
     public DbSet<EngineTuning> EngineTunings => Set<EngineTuning>();
+    public DbSet<EngineSample> EngineSamples => Set<EngineSample>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,6 +1,7 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
   EngineFeedback,
+  EngineSample,
   AdminAttention,
   AdminLedgerRow,
   ConsoleTrust,
@@ -226,6 +227,12 @@ export const getAdminTranscriptions = (
 /** Saved sheets' dohs against the engine's: the doh correction rate behind the transcription quality. */
 export const getEngineFeedback = (days = 30, signal?: AbortSignal) =>
   request<EngineFeedback>(`/api/admin/engine/feedback${query({ days })}`, signal ? { signal } : {});
+
+export const getEngineSamples = (signal?: AbortSignal) =>
+  request<EngineSample[]>("/api/admin/engine/samples", signal ? { signal } : {});
+
+export const getEngineSampleAudio = (id: string, signal?: AbortSignal) =>
+  requestBlob(`/api/admin/engine/samples/${encodeURIComponent(id)}/audio`, signal ? { signal } : {});
 
 export const getKeyCorrections = (days = 30, signal?: AbortSignal) =>
   request<KeyCorrections>(`/api/admin/key-corrections${query({ days })}`, signal ? { signal } : {});

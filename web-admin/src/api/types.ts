@@ -1978,3 +1978,22 @@ export interface EngineFeedback {
   };
   settings: EngineSetting[];
 }
+
+/** GET /api/admin/engine/samples: recordings people gave (Help improve NoteFusion) and called off or close; no names. */
+export interface EngineSampleSheet {
+  key: string;
+  timeSignature: string;
+  tempo: number;
+  notes: { pitch: number; startBeat: number; beats: number }[];
+}
+
+export interface EngineSample {
+  id: string;
+  createdAtUtc: string;
+  verdict: number | null;
+  issue: string | null;
+  contentType: string;
+  bytes: number;
+  heard: EngineSampleSheet | null;
+  kept: EngineSampleSheet | null;
+}

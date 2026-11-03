@@ -54,6 +54,12 @@ export interface EmailPreferences {
   founderNotes: boolean;
 }
 
+/** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): the switch, and how many recordings are kept now. */
+export interface HelpImprove {
+  helpImprove: boolean;
+  kept: number;
+}
+
 // --- Transcriptions -----------------------------------------------------
 
 export type TranscriptionStatus = "pending" | "processing" | "done" | "failed";

@@ -102,6 +102,9 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
             _ => UserFeedback.Feedback(userId, request.Category, request.Message!, client, request.AppVersion, request.Screen, now)
         }).From(_clientApp.Platform);
         _db.UserFeedback.Add(row);
+        // A recording kept for the engine (Help improve NoteFusion): off or close keeps it a month, spot on lets it go.
+        if (request.Kind == UserFeedback.TranscriptionKind)
+            await Transcriptions.Tuning.EngineSamples.OnVerdictAsync(_db, userId, request.JobId!, request.Rating!.Value, row.Category, now, ct);
         await _db.SaveChangesAsync(ct);
         // The console's Feedback badge counts what wants an answer: told live (the alert worker pushes it within a minute).
         if (_events is not null && AdminAttentionRules.WantsAnswer(row))

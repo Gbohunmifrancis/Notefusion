@@ -96,6 +96,19 @@ public sealed class MeController : ApiControllerBase
         => HandleResult(await _sender.Send(command, ct));
 
     /// <summary>
+    /// "Help improve NoteFusion": <c>{helpImprove, kept}</c>, whether this account's recordings are kept for the engine's
+    /// test set, and how many are kept now.
+    /// </summary>
+    [HttpGet("help-improve")]
+    public async Task<IActionResult> HelpImprove(CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Transcriptions.Tuning.GetHelpImproveQuery(), ct));
+
+    /// <summary>Turns it on or off; off deletes every recording kept for the account at once.</summary>
+    [HttpPut("help-improve")]
+    public async Task<IActionResult> SetHelpImprove(Application.Transcriptions.Tuning.SetHelpImproveCommand command, CancellationToken ct)
+        => HandleResult(await _sender.Send(command, ct));
+
+    /// <summary>
     /// Closes the authenticated user's account, taking their library with it. Irreversible;
     /// the current password is re-checked in the handler before anything is removed.
     /// </summary>
