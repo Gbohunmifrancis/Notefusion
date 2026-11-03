@@ -45,9 +45,9 @@ public static class AdminAttentionRules
     public static Task<int> SocialReadyAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
     {
         var since = now - InboxDraftFor;
-        return db.SocialPosts.CountAsync(p =>
+        return db.SocialPosts.CountAsync(p => p.RemovedAtUtc == null && (
             (p.CancelledAtUtc == null && p.MediaDeletedAtUtc == null && !p.Targets.Any())
-            || p.Targets.Any(t => t.Platform == SocialPlatform.TikTok && t.Status == SocialTargetStatus.InInbox && t.DoneAtUtc > since), ct);
+            || p.Targets.Any(t => t.Platform == SocialPlatform.TikTok && t.Status == SocialTargetStatus.InInbox && t.DoneAtUtc > since)), ct);
     }
 }
 

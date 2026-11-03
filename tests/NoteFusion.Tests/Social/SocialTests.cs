@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Social;
 using NoteFusion.Application.Social.Commands;
@@ -303,7 +304,7 @@ public sealed class SocialTests
         foreach (var p in h.Db.SocialPosts.Include(p => p.Targets).ToList())
             foreach (var t in p.Targets)
             {
-                // A failed copy is not posted, nor one still in the TikTok inbox: their posts keep their files, to the 30 days.
+                // A failed copy is not posted, nor one still in the TikTok inbox: their posts keep their files until they sit idle.
                 if (p.Id == refused.Id)
                     t.Failed("Instagram refused: the image is too small.", Now);
                 else if (t.Platform == SocialPlatform.TikTok)
@@ -316,6 +317,53 @@ public sealed class SocialTests
         await Run(h, new FakeInstagram(h.Clock), new FakeTikTok(), store);
 
         Assert.Equal(posted.Media.Select(m => m.Key), store.Deleted);
+    }
+
+    [Fact]
+    public async Task Posted_posts_and_idle_ones_are_cleared_off_the_page_with_their_files_and_deleted_later()
+    {
+        using var h = new TestHarness(Now);
+        var store = new FakeStore();
+        var posted = AddPost(h, store, [SocialPlatform.TikTok], ["video"], Now);
+        var inbox = AddPost(h, store, [SocialPlatform.TikTok], ["video"], Now);
+        var failed = AddPost(h, store, [SocialPlatform.Instagram], ["image"], Now);
+        var later = AddPost(h, store, [SocialPlatform.Instagram], ["image"], Now.AddDays(5)); // scheduled ahead: never cleared
+        var ready = SocialPost.Ready("Ready one", [store.Find(store.Add("video"))!], Guid.NewGuid(), Now);
+        h.Db.SocialPosts.Add(ready);
+        foreach (var p in h.Db.SocialPosts.Include(p => p.Targets).ToList())
+            foreach (var t in p.Targets)
+            {
+                if (p.Id == posted.Id)
+                    t.Published("7001", "https://www.tiktok.com/@NoteFusion/video/7001", Now);
+                else if (p.Id == inbox.Id)
+                    t.SentToInbox(Now, Now.AddHours(1));
+                else if (p.Id == failed.Id)
+                    t.Failed("Instagram refused it.", Now);
+            }
+        h.Db.SaveChanges();
+        IReadOnlyList<Guid> OnPage() => new GetSocialOverviewQueryHandler(h.Db, Settings).Handle(new GetSocialOverviewQuery(), default)
+            .Result.Value.Posts.Select(p => p.Id).ToList();
+
+        // Posted: off the page three hours after TikTok confirmed it, its file deleted.
+        h.Clock.UtcNow = Now + PublishDueSocialPostsCommandHandler.KeepAfterPosted + TimeSpan.FromMinutes(1);
+        await Run(h, new FakeInstagram(h.Clock), new FakeTikTok { Status = "SEND_TO_USER_INBOX" }, store);
+        Assert.DoesNotContain(posted.Id, OnPage());
+        Assert.Equal(posted.Media.Select(m => m.Key), store.Deleted);
+        Assert.Contains(inbox.Id, OnPage());
+
+        // Idle for 48 hours: the inbox draft, the failed post and the ready video nobody sent; the scheduled one stays.
+        h.Clock.UtcNow = Now.AddHours(Settings.IdlePostHours).AddMinutes(1);
+        await Run(h, new FakeInstagram(h.Clock), new FakeTikTok { Status = "SEND_TO_USER_INBOX" }, store);
+        Assert.Equal([later.Id], OnPage());
+        Assert.Equal(4, store.Deleted.Count);
+        Assert.Equal(0, await AdminAttentionRules.SocialReadyAsync(h.Db, h.Clock.UtcNow, default));
+
+        // Their rows still count for the scheduled videos' caps and caption memory, then go for good.
+        Assert.Equal(5, h.Db.SocialPosts.Count());
+        h.Clock.UtcNow += PublishDueSocialPostsCommandHandler.KeepRemoved + TimeSpan.FromHours(1);
+        await Run(h, new FakeInstagram(h.Clock), new FakeTikTok(), store);
+        h.Db.ChangeTracker.Clear();
+        Assert.Equal([later.Id], h.Db.SocialPosts.Select(p => p.Id).ToList());
     }
 
     [Fact]

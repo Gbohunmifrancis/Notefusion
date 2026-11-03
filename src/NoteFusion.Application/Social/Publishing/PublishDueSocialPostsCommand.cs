@@ -15,8 +15,10 @@ public sealed record SocialRunResult(int Steps, int Done, int Failed);
 /// The publishing worker's run (<c>SocialPublishWorker</c>, every 30 s and rung when a post is saved): refreshes the
 /// accounts' tokens before they lapse, then takes every due platform copy one step on (<see cref="InstagramSteps"/>,
 /// <see cref="TikTokSteps"/>), claiming each step (committed) before it calls the platform, and asks after the drafts
-/// waiting in the TikTok inbox. A post's files are deleted from the store <see cref="KeepAfterPosted"/> after every
-/// platform has confirmed it posted, and any other settled post's <see cref="KeepMedia"/> after its time.
+/// waiting in the TikTok inbox. A post is cleared off the Social page with its files <see cref="KeepAfterPosted"/> after
+/// every platform has confirmed it posted, or once it has sat idle <see cref="SocialSettings.IdlePostHours"/> (a ready video
+/// nobody sent, a draft left in TikTok's inbox, a failed, cancelled or dismissed post); its row is deleted for good
+/// <see cref="KeepRemoved"/> later. Any other settled post's files go <see cref="KeepMedia"/> after its time.
 /// </summary>
 public sealed record PublishDueSocialPostsCommand : IRequest<SocialRunResult>;
 
@@ -35,6 +37,12 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
 
     /// <summary>How long a post's files are kept once every platform has confirmed it posted.</summary>
     public static readonly TimeSpan KeepAfterPosted = TimeSpan.FromHours(3);
+
+    /// <summary>
+    /// A cleared post's row is kept this long (the scheduled videos' 24-hour caps and their memory of recent captions read
+    /// it), then deleted.
+    /// </summary>
+    public static readonly TimeSpan KeepRemoved = TimeSpan.FromDays(14);
 
     private readonly IApplicationDbContext _db;
     private readonly SocialSettings _settings;
@@ -72,7 +80,7 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
         var now = _clock.UtcNow;
         var inboxSince = now - KeepMedia;
         var open = await _db.SocialPosts.Include(p => p.Targets)
-            .Where(p => p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing
+            .Where(p => p.RemovedAtUtc == null && p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing
                 || (t.Status == SocialTargetStatus.InInbox && t.DoneAtUtc > inboxSince)))
             .ToListAsync(ct);
         // Posting first; the drafts waiting in the TikTok inbox are only asked after.
@@ -127,6 +135,7 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
             await _db.SaveChangesAsync(ct);
         }
 
+        await ClearDoneWithAsync(ct);
         await DeleteOldMediaAsync(ct);
         return new SocialRunResult(steps, done, failed);
     }
@@ -173,6 +182,39 @@ public sealed class PublishDueSocialPostsCommandHandler : IRequestHandler<Publis
         var g = grant.Value;
         connection.Refreshed(_cipher.Protect(g.AccessToken), g.AccessExpiresAtUtc,
             g.RefreshToken is null ? null : _cipher.Protect(g.RefreshToken), g.RefreshExpiresAtUtc, now);
+    }
+
+    /// <summary>
+    /// Clears what is done with off the Social page, its files first (<see cref="SocialPost.DoneWith"/>), and deletes the
+    /// rows cleared <see cref="KeepRemoved"/> ago. A file the store would not delete leaves the post for the next run.
+    /// </summary>
+    private async Task ClearDoneWithAsync(CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var idleFor = TimeSpan.FromHours(Math.Max(1, _settings.IdlePostHours));
+        var oldest = now - KeepAfterPosted;
+        var candidates = await _db.SocialPosts.Include(p => p.Targets)
+            .Where(p => p.RemovedAtUtc == null && p.CreatedAtUtc <= oldest
+                && !p.Targets.Any(t => t.Status == SocialTargetStatus.Pending || t.Status == SocialTargetStatus.Processing))
+            .OrderBy(p => p.CreatedAtUtc)
+            .Take(Batch * 5)
+            .ToListAsync(ct);
+        var cleared = 0;
+        foreach (var post in candidates.Where(p => p.DoneWith(now, KeepAfterPosted, idleFor)).Take(Batch))
+        {
+            if (post.MediaDeletedAtUtc is null)
+                await _store.DeleteAsync(post.Media.Select(m => m.Key).ToList(), ct);
+            post.Remove(now);
+            cleared++;
+        }
+        if (cleared > 0)
+        {
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("Cleared {Count} social post(s) off the Social page.", cleared);
+        }
+
+        var gone = now - KeepRemoved;
+        await _db.SocialPosts.Where(p => p.RemovedAtUtc != null && p.RemovedAtUtc < gone).ExecuteDeleteAsync(ct);
     }
 
     private async Task DeleteOldMediaAsync(CancellationToken ct)

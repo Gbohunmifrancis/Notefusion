@@ -36,6 +36,7 @@ public sealed class GetSocialOverviewQueryHandler : IRequestHandler<GetSocialOve
         }
 
         var posts = await _db.SocialPosts.AsNoTracking().Include(p => p.Targets)
+            .Where(p => p.RemovedAtUtc == null)
             .OrderByDescending(p => p.ScheduledAtUtc).Take(100).ToListAsync(ct);
         return new SocialOverviewDto(rows, posts.Select(SocialPostDto.From).ToList());
     }
