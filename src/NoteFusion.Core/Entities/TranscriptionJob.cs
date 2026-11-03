@@ -178,6 +178,20 @@ public class TranscriptionJob : BaseEntity
     /// </summary>
     public string? FailureCode { get; private set; }
 
+    public const int TitleHintMaxLength = 120;
+
+    /// <summary>
+    /// The title printed on a page Claude read (or its first words), for naming the filed sheet when no hymn names it.
+    /// Null for a recording, a link (its song names it) or a page with nothing printed.
+    /// </summary>
+    public string? TitleHint { get; private set; }
+
+    public void NameFromPage(string? title)
+    {
+        var t = title?.Trim();
+        TitleHint = string.IsNullOrEmpty(t) ? null : t.Length <= TitleHintMaxLength ? t : t[..TitleHintMaxLength];
+    }
+
     /// <summary>The <see cref="FailureCode"/> of a job the service lost or never answered: sending it again is free.</summary>
     public const string LostCode = "JOB_LOST";
 

@@ -269,6 +269,33 @@ def test_a_photographed_hymn_page_is_offered_its_hymnbook_version(tmp_path, monk
     assert len(offer["notes"]) == len(hymn)
 
 
+def test_a_photo_sent_with_the_words_claude_read_names_its_hymn_with_them(tmp_path, monkeypatch):
+    import io
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.pipeline import hymn_match
+
+    _fake_homr(tmp_path, monkeypatch, EVENTIDE)
+    # The worker's own reading of the photo's words, as Tesseract would leave it.
+    monkeypatch.setattr("app.pipeline.page_words.read_words", lambda pages, also=(): "ABIDE WITH ME")
+    asked = []
+    monkeypatch.setattr(hymn_match, "offer", lambda result, page_words="": asked.append(page_words) or None)
+    with TestClient(app) as client:
+        r = client.post("/v1/transcribe/score", files={"score": ("hymn.jpg", io.BytesIO(b"\xff\xd8 jpeg"), "image/jpeg")},
+                        data={"from_page": "true", "page_words": "Abide with Me\nAbide with me, fast falls the eventide"})
+        job_id = r.json()["jobId"]
+        for _ in range(100):
+            job = client.get(f"/v1/jobs/{job_id}").json()
+            if job["status"] in ("done", "failed"):
+                break
+            time.sleep(0.1)
+    assert job["status"] == "done", job
+    assert asked == ["Abide with Me\nAbide with me, fast falls the eventide\nABIDE WITH ME"]
+
+
 def _abc(midis):
     """A plain ABC tune, a quarter note each, every note with its own accidental (as the API writes a solfa page)."""
     names = ["=C", "^C", "=D", "^D", "=E", "=F", "^F", "=G", "^G", "=A", "^A", "=B"]

@@ -118,9 +118,11 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
     /// </summary>
     /// <summary>
     /// The page read: its tune as an ABC score with the page's doh as the key (unless one was chosen) and its words for
-    /// the hymn it is, or, for a page of staff notation, the picture itself for the worker's own reader.
+    /// the hymn it is, or, for a page of staff notation, the picture itself for the worker's own reader with the title
+    /// and verse Claude read off it (the worker's own reading of a photo's words is poorer). Either way, the name the
+    /// filed sheet takes when no hymn names it (<see cref="Library.LibraryFiling.PageTitle"/>).
     /// </summary>
-    private async Task<Result<(Stream Score, string Name, TranscribeOptions Options)>> ReadSolfaPageAsync(
+    private async Task<Result<(Stream Score, string Name, TranscribeOptions Options, string? Title)>> ReadSolfaPageAsync(
         SubmitTranscriptionCommand request, MemoryStream buffer, TranscribeOptions options, CancellationToken ct)
     {
         if (_solfaPages is null)
@@ -129,8 +131,14 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         var read = await _solfaPages.ReadAsync(buffer.ToArray(), request.FileName, ct);
         if (read.IsFailure)
             return read.Error;
+        var title = Library.LibraryFiling.PageTitle(read.Value.Title, read.Value.Words);
         if (read.Value.IsStaff)
-            return (new MemoryStream(buffer.ToArray()), request.FileName, options);
+        {
+            var printed = $"{read.Value.Title}\n{read.Value.Words}".Trim();
+            return (new MemoryStream(buffer.ToArray()), request.FileName, printed.Length == 0
+                ? options
+                : options with { FromPage = true, PageWords = printed.Length > PageWordsMax ? printed[..PageWordsMax] : printed }, title);
+        }
         var file = SolfaScore.Write(read.Value);
         if (file.IsFailure)
             return file.Error;
@@ -142,7 +150,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             TimeSignature = options.TimeSignature ?? file.Value.TimeSignature,
             FromPage = true,
             PageWords = words.Length > PageWordsMax ? words[..PageWordsMax] : words,
-        });
+        }, title);
     }
 
     /// <summary>The most of a page's words the worker is sent: a title and a verse are a few hundred characters.</summary>
@@ -312,13 +320,14 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         // A page of tonic solfa: read by Claude now, past every check, so only a submit that may go costs a reading.
         Stream score = request.Audio;
         var scoreName = request.FileName;
+        string? pageTitle = null;
         using var read = isScore && request.SolfaPage && IsPageFile(ext) ? new MemoryStream() : null;
         if (read is not null)
         {
             var page = await ReadSolfaPageAsync(request, read, options, cancellationToken);
             if (page.IsFailure)
                 return (Result.Failure<string>(page.Error), false);
-            (score, scoreName, options) = page.Value;
+            (score, scoreName, options, pageTitle) = page.Value;
         }
 
         // "Help improve NoteFusion" on (the default): the recording is read once, sent to the worker and stored for the engine's
@@ -367,6 +376,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 ? TranscriptionJob.RecordSong(submitted.Value, owner, _clock.UtcNow, fingerprint, choirPool)
                 : TranscriptionJob.Record(submitted.Value, owner, _clock.UtcNow, fingerprint, paidByCredit);
             row.KeyBy(idempotencyKey);
+            row.NameFromPage(pageTitle);
             _db.TranscriptionJobs.Add(row);
 
             await _db.SaveChangesAsync(cancellationToken);

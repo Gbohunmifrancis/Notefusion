@@ -269,7 +269,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   what was written). `SolfaScore.Write` places each
   syllable on the doh and writes an ABC score (every note its own accidental, a pickup as a rest before it), sent to the
   worker's score path with the doh as the key and `from_page`/`page_words`, so the job is checked (`READ_CONFIDENCE`) and
-  offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before; refusals
+  offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before, with the
+  title and verse Claude read sent as `page_words` (the worker joins them to Tesseract's reading for the hymn pick);
+  either way the job keeps the printed title, else the verse's opening, as `TranscriptionJob.TitleHint`
+  (`LibraryFiling.PageTitle`), which names the filed sheet when no hymn or song does; refusals
   `TRANS_NOT_SOLFA`, `TRANS_SOLFA_NO_DOH`, `TRANS_SOLFA_TOO_FEW`, `AI_OFF`. Bench: `python -m tests.accuracy.solfa_pages`
   (the published tunes drawn as Curwen pages, scans and phone photos, sent as the API sends them, scored on doh, bar,
   pickup, title, syllables with and without octave marks, lengths; `--dry` draws only), run by `solfa-bench.yml` (by hand,
@@ -326,7 +329,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`tesseract-ocr`, Apache-2.0, `NF_OCR_BIN`; psm 11, sparse text, as a page's words sit in short runs between staves)
   reads the first 2 pages beside homr (`sheet_reader` leaves them as `PAGE_WORDS`), and `page_words.pick_hymn` takes the
   tune's hymn with half its title's and first verse's words on the page (syllables joined, short and common words out) and
-  0.2 ahead of the next (`PICK_SHARE`, `PICK_LEAD`); the offer says `chosen`, the clients open with it ("This page is …,
+  0.2 ahead of the next (`PICK_SHARE`, `PICK_LEAD`), or, failing that, the one hymn whose whole title (two words or more,
+  more than any other's that fits) stands in the text (`page_words.pick_by_title`); a linked song's title and artist are
+  such words too (`queue._link_words`, never a store preview's); the offer says `chosen`, the clients open with it ("This page is …,
   sung to …") and the picker stays for a change. No words, or words we do not hold, and nothing is chosen. Measured on 40
   photographed words pages: 40 right, none wrong, and none picked with the right hymn taken out (closest other 0.33).
   The evened copy of a page read poorly is read too (a title in shadow comes back on it), and a printed title is a second

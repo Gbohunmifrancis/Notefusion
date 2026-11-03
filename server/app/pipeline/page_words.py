@@ -93,3 +93,27 @@ def pick_hymn(text: str, hymns) -> Pick | None:
     if best < PICK_SHARE or best - runner < PICK_LEAD:
         return None
     return Pick(slug=slug, share=round(best, 3), lead=round(best - runner, 3))
+
+
+#: A title named by fewer of its own words than this is too short to tell hymns apart ("Lead", "Holy").
+TITLE_PICK_MIN_WORDS = 2
+
+
+def pick_by_title(text: str, hymns) -> Pick | None:
+    """Which of ``hymns`` a title names (a link's "Hymn 34 | Great Is Thy Faithfulness – CAC Choir", or a page's printed
+    title above words that were not read): the one hymn whose title's words, at least ``TITLE_PICK_MIN_WORDS`` of them,
+    all stand in ``text``, and more of them than any other's that do. None when no title, or two alike, fit."""
+    page = words_of(text)
+    if not page or not hymns:
+        return None
+    fits = []
+    for h in hymns:
+        own = words_of(h.title)
+        if len(own) >= TITLE_PICK_MIN_WORDS and own <= page:
+            fits.append((len(own), h.slug))
+    if not fits:
+        return None
+    fits.sort(reverse=True)
+    if len(fits) > 1 and fits[1][0] == fits[0][0]:
+        return None
+    return Pick(slug=fits[0][1], share=1.0, lead=1.0)

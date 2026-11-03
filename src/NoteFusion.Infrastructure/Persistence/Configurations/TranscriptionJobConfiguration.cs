@@ -46,6 +46,7 @@ public sealed class TranscriptionJobConfiguration : IEntityTypeConfiguration<Tra
 
         // "JOB_LOST" today (TranscriptionJob.LostCode); room for a few more codes.
         builder.Property(j => j.FailureCode).HasMaxLength(32);
+        builder.Property(j => j.TitleHint).HasMaxLength(TranscriptionJob.TitleHintMaxLength);
 
         // A repeated submit with the same key from the same account is handed the same job. Unique per account
         // (two accounts may send the same key and never collide), and filtered: most rows have none.
