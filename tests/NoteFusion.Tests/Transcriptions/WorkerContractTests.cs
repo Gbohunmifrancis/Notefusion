@@ -184,6 +184,24 @@ public class WorkerContractTests
     }
 
     [Fact]
+    public async Task The_tuned_settings_go_with_audio_and_link_jobs_once_there_are_any_and_never_with_a_score()
+    {
+        var handler = new CapturingHandler();
+        var state = new NoteFusion.Application.Transcriptions.Tuning.EngineTuningState();
+        var client = new TranscriptionApiClient(new HttpClient(handler) { BaseAddress = new Uri("http://worker/") },
+            new ConfigurationBuilder().Build(), NullLogger<TranscriptionApiClient>.Instance, state);
+
+        await client.SubmitAsync(new MemoryStream([1, 2, 3]), "hum.wav", new TranscribeOptions());
+        Assert.DoesNotContain("name=tuning", handler.Body);
+
+        state.Set([NoteFusion.Core.Entities.EngineTuning.Start("key_ask_below", 0.55, DateTime.UtcNow)]);
+        await client.SubmitAsync(new MemoryStream([1, 2, 3]), "hum.wav", new TranscribeOptions());
+        Assert.Equal("{\"key_ask_below\":0.55}", FormField(handler.Body, "tuning"));
+        await client.SubmitLinkAsync("https://youtu.be/dQw4w9WgXcQ", new TranscribeOptions());
+        Assert.Equal("{\"key_ask_below\":0.55}", FormField(handler.Body, "tuning"));
+    }
+
+    [Fact]
     public async Task Chords_mode_and_the_keyboards_transpose_reach_the_worker()
     {
         var handler = new CapturingHandler();

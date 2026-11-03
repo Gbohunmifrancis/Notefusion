@@ -43,6 +43,7 @@ from app.config import settings
 from app.jobs.journal import JobJournal
 from app.jobs.progress import ProgressReporter
 from app.pipeline.transcriber import LowConfidenceError, TranscriptionResult, transcribe
+from app.pipeline.tuning import bound as tuned
 
 logger = logging.getLogger(__name__)
 
@@ -196,20 +197,22 @@ class JobQueue:
                audio_preview: bool = True,
                harmony: bool = False,
                keyboard_transpose: int = 0,
-               no_voice_as_chords: bool = False) -> str:
+               no_voice_as_chords: bool = False,
+               tuning: dict[str, float] | None = None) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
         if self._journal is not None:
             audio_path = self._journal.keep(job.id, audio_path)
         self._journal_write(job, kind="upload", audio=str(audio_path), mode=mode, key=key, tempo=tempo,
                             time_signature=time_signature, song_seconds=song_seconds, separate=separate,
                             audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
-                            no_voice_as_chords=no_voice_as_chords)
+                            no_voice_as_chords=no_voice_as_chords, tuning=tuning or None)
         logger.info("Job %s queued: mode=%s key=%s tempo=%s meter=%s priority=%s separate=%s harmony=%s transpose=%d%s%s",
                     job.id[:8], mode, key or "auto", tempo or "auto", time_signature or "auto",
                     job.priority, separate, harmony, keyboard_transpose,
                     " no-voice-as-chords" if no_voice_as_chords else "", self._trail(job))
-        self._enqueue(job, lambda: self._run(job, audio_path, mode, key, tempo, time_signature, song_seconds, separate,
-                                             audio_preview, harmony, keyboard_transpose, no_voice_as_chords))
+        self._enqueue(job, tuned(tuning, lambda: self._run(job, audio_path, mode, key, tempo, time_signature, song_seconds,
+                                                           separate, audio_preview, harmony, keyboard_transpose,
+                                                           no_voice_as_chords)))
         return job.id
 
     def submit_link(self, url: str, mode: str,
@@ -223,17 +226,20 @@ class JobQueue:
                     harmony: bool = False,
                     keyboard_transpose: int = 0,
                     start_seconds: float = 0.0,
-                    end_seconds: float | None = None) -> str:
+                    end_seconds: float | None = None,
+                    tuning: dict[str, float] | None = None) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
         cap = float(max_seconds or settings.link_max_seconds)
         self._journal_write(job, kind="link", url=url, mode=mode, key=key, tempo=tempo, time_signature=time_signature,
                             max_seconds=cap, audio_preview=audio_preview, harmony=harmony,
-                            keyboard_transpose=keyboard_transpose, start_seconds=start_seconds, end_seconds=end_seconds)
+                            keyboard_transpose=keyboard_transpose, start_seconds=start_seconds, end_seconds=end_seconds,
+                            tuning=tuning or None)
         logger.info("Link job %s queued: mode=%s cap=%.0fs section=%.0f-%s priority=%s harmony=%s%s",
                     job.id[:8], mode, cap, start_seconds, "end" if end_seconds is None else f"{end_seconds:.0f}",
                     job.priority, harmony, self._trail(job))
-        self._enqueue(job, lambda: self._run_link(job, url, mode, key, tempo, time_signature, cap, audio_preview, harmony,
-                                                  keyboard_transpose, start_seconds, end_seconds))
+        self._enqueue(job, tuned(tuning, lambda: self._run_link(job, url, mode, key, tempo, time_signature, cap,
+                                                                audio_preview, harmony, keyboard_transpose,
+                                                                start_seconds, end_seconds)))
         return job.id
 
     def submit_score(self, score_path: Path,
@@ -327,6 +333,8 @@ class JobQueue:
                                 record.get("priority") or PRIORITY_NORMAL, job_id=str(record["id"]), recovered=True)
             attempts = int(record.get("attempts") or 0)
             fn = self._replay(job, record)
+            if fn is not None:
+                fn = tuned(record.get("tuning"), fn)
             if fn is None or attempts >= settings.job_max_attempts:
                 reason = f"started {attempts} times without finishing" if fn is not None else "its audio is gone"
                 logger.warning("Job %s from the journal failed: %s%s", job.id[:8], reason, self._trail(job))

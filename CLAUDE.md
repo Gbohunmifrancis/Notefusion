@@ -102,7 +102,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `key_alternatives`: the fit's other roots within `SCALE_FIT_CROWD_RATIO`, each with the notes written in its scale
   (as a typed key is) and engraved; the clients ask "which doh is it?" and a choice swaps pitches and key together.
   The admin `GET /api/admin/key-corrections` reads saved sheets against their jobs' `ResultJson` (anonymised) for
-  the doh correction rate and training rows. A key given at submit (`key_override`) re-writes the
+  the doh correction rate and training rows. The engine tunes itself from what owners say and correct (`Application/Transcriptions/Tuning`):
+  `EngineFeedbackRows` reads opened sheets against their jobs' `ResultJson` and the result screen's verdicts ("How did this
+  transcription come out?", web `#r-verdict` and phone `components/result/VerdictCard` + pure `lib/verdict`), and
+  `EngineTuningWorker` (daily, `EngineTuning__Enabled`) moves `key_ask_below` (the doh question, 0.35–0.75, a wrong doh it was
+  sure of costing 3 and a right one asked about 1) and `triple_lift` (1.05–1.4, from 4/4↔3/4 changes on sung uploads) one step a
+  day, holding under 30 results (`EngineTuner`, `engine_tunings`); every audio and link submit sends them as `tuning` JSON
+  (`EngineTuningState`), which the worker clamps again (`app/pipeline/tuning.py`, a contextvar per job, journaled); the console's
+  Engine feedback page (`/engine`, `GET /api/admin/engine/feedback`) shows the verdicts, corrections and settings with why. A key given at submit (`key_override`) re-writes the
   sung pitches in its scale (`vocal.write_in_root`; a key the voice fits worse than 1.5x its
   best only relabels, and a note sung within 25 cents of its own scale's pitch is never moved,
   so a wrong key can only relabel what was heard clearly); a song's backing chords never override a sure voice (taking

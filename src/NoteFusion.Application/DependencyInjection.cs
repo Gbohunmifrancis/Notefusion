@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<Practice.Reminders.PracticeReminderService>();
         services.AddScoped<Blog.Drafting.BlogDraftWriter>();
         services.AddScoped<Blog.Drafting.BlogGenerationRunner>();
+        services.AddSingleton<Transcriptions.Tuning.EngineTuningState>();
         services.AddScoped<Blog.Publishing.BlogSitePublisher>();
         services.AddScoped<Billing.GooglePlay.GooglePlaySync>();
 

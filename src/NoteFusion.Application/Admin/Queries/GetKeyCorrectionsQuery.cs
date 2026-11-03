@@ -100,7 +100,7 @@ public sealed class GetKeyCorrectionsQueryHandler : IRequestHandler<GetKeyCorrec
     /// The semitones "Transpose for my choir" moved the sheet by: the shift most of the notes share, when
     /// the note lists still line up. Zero when they do not, or when nothing moved.
     /// </summary>
-    private static int Transposition(IReadOnlyList<int> heard, IReadOnlyList<int> kept)
+    internal static int Transposition(IReadOnlyList<int> heard, IReadOnlyList<int> kept)
     {
         if (heard.Count == 0 || heard.Count != kept.Count)
             return 0;

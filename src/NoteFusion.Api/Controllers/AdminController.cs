@@ -259,6 +259,14 @@ public sealed class AdminController : ApiControllerBase
         CancellationToken ct = default)
         => HandleResult(await _sender.Send(new GetKeyCorrectionsQuery(days, limit, includeRows), ct));
 
+    /// <summary>
+    /// What owners said of their results and corrected on them over the last <paramref name="days"/> days, and where the
+    /// engine's tuned settings stand and why (the engine tunes itself from these once a day).
+    /// </summary>
+    [HttpGet("engine/feedback")]
+    public async Task<IActionResult> EngineFeedback([FromQuery] int days = 30, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new Application.Transcriptions.Tuning.GetEngineFeedbackQuery(days), ct));
+
     // ------------------------------------------------ payments & reconciliation
 
     /// <summary>

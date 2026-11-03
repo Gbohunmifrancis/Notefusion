@@ -47,6 +47,7 @@ from app.pipeline import chords
 from app.pipeline import downbeats
 from app.pipeline import solfa
 from app.pipeline import solfa_render
+from app.pipeline import tuning
 from app.pipeline import vocal
 
 # ── Audio preview synthesis ───────────────────────────────────────────────────
@@ -3270,7 +3271,7 @@ DOH_MAX_COST_RATIO = 1.5
 # as well (``vocal.ScaleFit.alternatives``), at most this many, each with the notes written in
 # its own scale, so the user can say which it is in one tap.  Measured on Vocadito's real
 # singers over five recording conditions: offered on 77 of 170 takes, it held the true doh on
-# 16 of the 23 the fit got wrong.
+# 16 of the 23 the fit got wrong.  The API tunes it per job from the dohs users correct (``tuning``).
 KEY_ALTERNATIVES_BELOW = 0.5
 KEY_ALTERNATIVES_MAX = 2
 # A choir's parts pin the scale with four voices at once and its key usually comes from the
@@ -3353,7 +3354,7 @@ def _doh_from_band(
     had right; this leaves both alone.  ``shift`` is the keyboard transpose the events already
     carry (step 6c).
     """
-    if fit.confidence >= KEY_ALTERNATIVES_BELOW:
+    if fit.confidence >= tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW):
         return None
     doh = solfa.doh_pitch_class(*band_key)
     if doh == fit.root or doh not in fit.alternatives:
@@ -5302,6 +5303,7 @@ PICKUP_PRIOR = 0.05
 # take at least 1.08; 1.2 leaves the 4/4s a margin and still finds 29 of 38 3/4 takes (1.1
 # found 34).  A take read at a dotted tempo level can measure 1.7-2.8 whatever its meter,
 # which is why the level is settled first (``_PLAIN_NOTE_BEATS``).
+# The API tunes it per job from the meters users change (``tuning``).
 TRIPLE_LIFT = 1.2
 
 # Fewer notes than this and the bar is not ours to move.
@@ -5400,7 +5402,7 @@ def _meter_and_pickup(
     elif chosen is None:
         triple = 3.0 * _downbeat_share(starts, iois, 3)
         quadruple = 4.0 * _downbeat_share(starts, iois, 4)
-        chosen = "3/4" if triple > TRIPLE_LIFT * quadruple else "4/4"
+        chosen = "3/4" if triple > tuning.value("triple_lift", TRIPLE_LIFT) * quadruple else "4/4"
     try:
         num, den = (int(x) for x in chosen.split("/"))
     except ValueError:
@@ -5870,7 +5872,7 @@ def _transcribe_wav(
     # See ``_doh_from_band``.  The chords the sheet shows need a clear backing; which of two or
     # three dohs the band rests on does not, so an unclear backing is read again for its key.
     if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override \
-            and vocal_fit.confidence < KEY_ALTERNATIVES_BELOW and vocal_fit.alternatives:
+            and vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives:
         band_key = chord_key
         if band_key is None and chord_source is not None:
             try:
@@ -6154,7 +6156,7 @@ def _transcribe_wav(
     )
 
     key_alternatives = None
-    if alternative_roots and key_confidence < KEY_ALTERNATIVES_BELOW:
+    if alternative_roots and key_confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW):
         try:
             key_alternatives = _offered_keys(alternative_roots, shift, detected.mode, doh_pc, notes, alt_steps)
             for alt in key_alternatives or []:

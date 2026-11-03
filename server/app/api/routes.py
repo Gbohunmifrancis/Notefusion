@@ -24,6 +24,7 @@ from app.api.schemas import (
 from app.config import TEMP_PREFIX, settings
 from app.pipeline.ffmpeg_input import INPUT_GUARD
 from app.jobs.queue import JobQueue, QueueFull
+from app.pipeline import tuning as engine_tuning
 
 router = APIRouter(prefix="/v1")
 logger = logging.getLogger(__name__)
@@ -134,6 +135,7 @@ async def submit_transcription(
     harmony: bool = Form(False, description="Also write alto, tenor and bass under the tune (off: one voice is transcribed as one voice)"),
     keyboard_transpose: int = Form(0, description="The transpose setting on the player's keyboard, -11..11; the sheet is written in the key they play in"),
     no_voice_as_chords: bool = Form(False, description="A melody take that turns out to hold no voice is read as chords (Listen from anywhere: music caught with no idea what it is)"),
+    tuning: str | None = Form(None, description="The API's tuned settings as JSON (app.pipeline.tuning.LIMITS); unknown names dropped, values clamped"),
 ) -> SubmitResponse:
     mode = _mode(mode)
     keyboard_transpose = _keyboard_transpose(keyboard_transpose)
@@ -192,7 +194,8 @@ async def submit_transcription(
                               callback_url=callback_url, priority=priority,
                               song_seconds=song_seconds, separate=separate, audio_preview=audio_preview,
                               harmony=harmony, keyboard_transpose=keyboard_transpose,
-                              no_voice_as_chords=no_voice_as_chords and mode == "melody")
+                              no_voice_as_chords=no_voice_as_chords and mode == "melody",
+                              tuning=engine_tuning.clean(tuning))
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
@@ -354,6 +357,7 @@ async def submit_link_transcription(
     keyboard_transpose: int = Form(0),
     start_seconds: float = Form(0.0, description="Transcribe from this point in the song (seconds)"),
     end_seconds: float | None = Form(None, description="...up to this point (seconds); the song's end when absent"),
+    tuning: str | None = Form(None, description="The API's tuned settings as JSON (app.pipeline.tuning.LIMITS)"),
 ) -> SubmitResponse:
     """Transcribe the lead vocal of a song behind a YouTube, Spotify or Apple Music link.
 
@@ -400,7 +404,8 @@ async def submit_link_transcription(
                                    callback_url=callback_url, priority=priority,
                                    max_seconds=cap, audio_preview=audio_preview, harmony=harmony,
                                    keyboard_transpose=keyboard_transpose,
-                                   start_seconds=start_seconds, end_seconds=end_seconds)
+                                   start_seconds=start_seconds, end_seconds=end_seconds,
+                                   tuning=engine_tuning.clean(tuning))
     except QueueFull:
         raise _queue_full()
     return SubmitResponse(job_id=job_id)

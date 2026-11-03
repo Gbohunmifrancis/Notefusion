@@ -1202,6 +1202,34 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("email_sends", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.EngineTuning", b =>
+                {
+                    b.Property<string>("Name")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<double>("Previous")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("Samples")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double>("Value")
+                        .HasColumnType("double precision");
+
+                    b.HasKey("Name");
+
+                    b.ToTable("engine_tunings", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.FeatureFlag", b =>
                 {
                     b.Property<Guid>("Id")
