@@ -127,8 +127,9 @@ export function LibraryScreen() {
     }
     loadLibraryList()
       .then(({ items: data, offline: fromCopy }) => {
-        // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions).
-        setItems(withoutHeldDeletes(data));
+        // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions), and so does a result the
+        // server filed that its owner has not saved (Home lists it among recent results for a day).
+        setItems(withoutHeldDeletes(data).filter((i) => !isUnopened(i)));
         setOffline(fromCopy);
         setLoadError(null);
       })
@@ -247,12 +248,6 @@ export function LibraryScreen() {
   async function openItem(item: SavedTranscription) {
     // A second tap while the sheet loads would push a second Result.
     if (!opening.begin(item.id)) return;
-    // Opened: a sheet the server filed stops being marked unopened, here and on the server.
-    if (isUnopened(item)) {
-      const openedAtUtc = new Date().toISOString();
-      setItems((list) => list.map((i) => (i.id === item.id ? { ...i, openedAtUtc } : i)));
-      void libraryApi.markOpened(item.id).catch(() => undefined);
-    }
     try {
       // A sheet not on the phone yet comes over the network: the card says so after 250 ms, as Home's does.
       const { sheet } = await withBusy("Opening…", () => loadSheet(item));

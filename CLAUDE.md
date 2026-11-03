@@ -146,9 +146,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`_stillness`). A sung note's confidence is how near its tuned pitch
   sits to the note written (`_pitch_confidence`), never loudness, and the sheet's overall
   confidence weighs the notes by length and by the doh confidence (the uncapped margin,
-  `headline_confidence`, until the capped one is calibrated); users never see that number — the
-  clients show a plain note only below "clear" (`web-site/assets/confidence.js`, mobile
-  `lib/confidence.ts`), the admin console keeps it. Tempo level: every candidate
+  `headline_confidence`, until the capped one is calibrated); the phone's Result shows it on every sheet as
+  "Accuracy: High · 92%" (level + percent, `lib/confidence.ts` `accuracyLabel`, green/amber/grey) beside the plain
+  note below "clear"; the web shows only the note (`web-site/assets/confidence.js`); the admin console keeps it. Tempo level: every candidate
   is measured at its best nearby tempo and phase before the grid filter (`_level_residual`), and
   a tracked beat anchors beat 0 only within a quarter of a beat of the first note
   (`_beat_origin`); of readings that fit alike the one nearest 100 BPM wins, unless it writes the
@@ -796,8 +796,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   save lock, one sheet per job, a deleted one stays deleted; `AutoSaveFinishedTranscriptionsCommand` is the fallback):
   named after the hymn it recognised, else "Recording · Sun 17:10" in `users.TimeZone`, gated by `ProGate.ForFree` for
   a free owner, `SavedAutomatically` and unopened until `POST /api/library/{id}/opened` or a rename (only then
-  counted as kept: `KeptSheets`); the job DTO carries `savedId`/`savedTitle`, so the phone's Result opens it saved
-  (Rename for Save, "Saved to your Library" toast, edits saved as made) and the Library marks it with a blue dot.
+  counted as kept: `KeptSheets`); the job DTO carries `savedId`/`savedTitle`. On the phone saving is the owner's tap:
+  the Result opens it with edits saved to that copy as made and a Save to Library button (`keep`: a typed name, then
+  `opened`; never on arrival), the Library leaves unsaved ones out, and Home lists them among recent results for a day
+  ("Not saved · 18:42", `lib/savedSheet` `unsavedStillShown`), opening them with `unsaved` so Save shows.
   A job closed as lost keeps `FailureCode = "JOB_LOST"` on its row, so the code is answered for as long as anyone asks;
   `POST /api/transcriptions` takes an `Idempotency-Key`, unique per account on `TranscriptionJob`, and a repeat is
   handed the first job (never a second job or charge). The web app's Save still replaces the filed copy.

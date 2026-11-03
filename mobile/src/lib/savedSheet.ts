@@ -15,39 +15,39 @@ export function takeKind(result: {
   return "Hummed";
 }
 
-/** The first-open toast's second line: what the sheet was filed as, and why when a hymn named it. */
-export function savedToastBody(title: string, hymnTitle?: string | null): string {
-  return hymnTitle && hymnTitle.trim() === title.trim() ? `As "${title}", the hymn it matched` : `As "${title}"`;
-}
-
-/**
- * The first-open toast's second line on a filed sheet with doubtful notes (board m-ux-medium P1f): "2 notes worth a
- * listen", beside its one action, Check.
- */
-export function worthAListenLine(count: number): string {
-  return count === 1 ? "1 note worth a listen" : `${count} notes worth a listen`;
-}
-
 /** Over Home's or the Library's rows when reading the list again failed: they are what was read before. */
 export const REFRESH_FAILED = "Couldn't refresh your sheets just now. Pull down to try again.";
 
-/** A sheet the server filed that its owner has not opened yet: the Library's blue dot. */
+/**
+ * A sheet the server filed as its job finished that its owner has not saved yet (Save to Library on the Result screen
+ * marks it opened, as a rename does). It stays out of the Library; Home lists it among recent results for
+ * `UNSAVED_KEPT_HOURS`, then it leaves the phone.
+ */
 export function isUnopened(sheet: { savedAutomatically?: boolean; openedAtUtc?: string | null }): boolean {
   return !!sheet.savedAutomatically && !sheet.openedAtUtc;
 }
 
+/** How long an unsaved result stays among Home's recent ones. */
+export const UNSAVED_KEPT_HOURS = 24;
+
+/** An unsaved result still young enough for Home's recent rows. */
+export function unsavedStillShown(sheet: { createdAtUtc: string }, now: number = Date.now()): boolean {
+  const at = Date.parse(/(Z|[+-]\d\d:?\d\d)$/i.test(sheet.createdAtUtc) ? sheet.createdAtUtc : `${sheet.createdAtUtc}Z`);
+  return Number.isFinite(at) && now - at < UNSAVED_KEPT_HOURS * 3_600_000;
+}
+
 /**
- * "Saved automatically · 18:42", on the phone's clock. A date with no zone is the API's UTC (`sheetMeta.parseUtc`'s
+ * "Not saved · 18:42", on the phone's clock. A date with no zone is the API's UTC (`sheetMeta.parseUtc`'s
  * rule, repeated here so this file keeps no imports), never the phone's local time.
  */
 export function autoSavedLine(createdAtUtc: string): string {
   const d = new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(createdAtUtc) ? createdAtUtc : `${createdAtUtc}Z`);
-  return `Saved automatically · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `Not saved · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
 /**
- * A filed, unopened sheet's line in a Library row, under its opening (board n-ux-low Q4g): "Saved automatically ·
- * 17:10", and on "All" its folder too ("… · Choir"), as the day line names it on every other row.
+ * An unsaved result's line in a recent row, under its opening (board n-ux-low Q4g): "Not saved · 17:10", and on
+ * "All" its folder too ("… · Choir"), as the day line names it on every other row.
  */
 export function autoSavedRowLine(sheet: { createdAtUtc: string; folder?: string | null }, withFolder: boolean): string {
   return [autoSavedLine(sheet.createdAtUtc), withFolder ? sheet.folder : null].filter(Boolean).join(" · ");

@@ -52,6 +52,11 @@ export type ResultParams = {
    */
   fresh?: boolean;
   /**
+   * A sheet the server filed as its job finished that its owner has not saved yet, opened from Home's recent results:
+   * Save to Library keeps it, as on a fresh result.
+   */
+  unsaved?: boolean;
+  /**
    * Where it was opened from when the other params cannot say (a hymn from the book, a choir's shared sheet, a ready
    * push): only for the `result_opened` event in the console's activity feed.
    */

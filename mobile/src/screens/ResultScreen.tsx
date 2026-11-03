@@ -93,7 +93,7 @@ import { isNetworkCode } from "../lib/reachability";
 import { useOfflineLibrary } from "../lib/offlineLibrary";
 import { takeOpened } from "../lib/outbox";
 import { linkJobStore } from "../lib/linkJobStore";
-import { savedToastBody, SHARING_STOPPED, takeKind, worthAListenLine } from "../lib/savedSheet";
+import { SHARING_STOPPED, takeKind } from "../lib/savedSheet";
 import { askToDelete, deleteSheets, keepSheetOffline, renameSheet, shareSheetLinks } from "../lib/sheetActions";
 import { transposeLocally } from "../lib/localTranspose";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -113,7 +113,7 @@ import {
   type Palette,
 } from "../design/theme";
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
-import { confidenceLevel, confidenceNote } from "../lib/confidence";
+import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
 import * as haptics from "../lib/haptics";
 import type { RootStackParams } from "../navigation/types";
 
@@ -275,6 +275,7 @@ export function ResultScreen({ route, navigation }: Props) {
     savedId: initialSavedId,
     title: initialTitle,
     fresh,
+    unsaved,
     practise,
     guest,
     example,
@@ -328,10 +329,15 @@ export function ResultScreen({ route, navigation }: Props) {
   const [committedTitle, setCommittedTitle] = useState(initialTitle);
   const [savedId, setSavedId] = useState<string | undefined>(initialSavedId);
   /**
-   * Opened straight from its finished job, which the server filed in the Library as it finished (option A,
-   * board 12): the sheet is already theirs, so Save is Rename and every choice made here is saved as it is made.
+   * Opened straight from its finished job, which the server filed as it finished (option A, board 12): every choice
+   * made here is saved to that copy as it is made, and Save to Library is what puts it in the Library (`keep`).
    */
   const autoSaved = !!fresh && !!initialSavedId;
+  /**
+   * Filed by the server but not saved by its owner yet (a fresh result, or one reopened from Home's recent results):
+   * it stays out of the Library until Save to Library keeps it (`keep`, which marks it opened, as a rename does).
+   */
+  const [awaitingSave, setAwaitingSave] = useState(!!initialSavedId && (!!fresh || !!unsaved));
   /**
    * Set when a saved sheet was transposed, or given another doh, on the phone while offline: the screen then shows
    * notes the server does not have, so note corrections and parts are not saved from it (they would store moved
@@ -915,6 +921,37 @@ export function ResultScreen({ route, navigation }: Props) {
   }
   // Leaving the screen sends it: an Undo can only put back a sheet that is still open.
   useEffect(() => () => settleHeld(), []);
+
+  /**
+   * Keeps a sheet the server filed (Save to Library on a fresh result): marks it opened, so it joins the Library, under
+   * the name typed if there is one. Its changes were saved as they were made. Resolves to its id, or null.
+   */
+  async function keep(): Promise<string | null> {
+    const id = savedId;
+    if (!id) return null;
+    settleHeld();
+    setSaving(true);
+    try {
+      const named = title.trim();
+      if (named && named !== committedTitle) {
+        const kept = await renameSheet(id, named);
+        if (kept) setCommittedTitle(kept);
+      }
+      await libraryApi.markOpened(id);
+      setAwaitingSave(false);
+      haptics.play("success");
+      logAppEvent("sheet_saved", { sheet: id, filed: true, parts: Boolean(parts) });
+      // The third save may bring Google's review card, a moment after this toast.
+      void rating.recordSave();
+      showToast("Saved to your Library", { action: { label: "Rename", onPress: () => setNaming(true) } });
+      return id;
+    } catch (e) {
+      failedWithRetry("Could not save", e, () => void keep());
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }
 
   /**
    * Saves the sheet to the Library. Resolves to its id, or null when it could not be saved (and the dialog said why).
@@ -1598,6 +1635,8 @@ export function ResultScreen({ route, navigation }: Props) {
     setCommittedTitle(title.trim());
     const kept = await renameSheet(savedId, title);
     setCommittedTitle(kept ?? before);
+    // A name given is a sheet kept: the server counts a rename as opened.
+    if (kept) setAwaitingSave(false);
     renamingRef.current = false;
     setRenaming(false);
   }
@@ -1611,7 +1650,8 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Return on the name: a saved sheet keeps it, an unsaved one is saved under it, as its Save to Library does. */
   function submitTitle() {
-    if (savedId) commitTitle();
+    if (savedId && awaitingSave) void keep();
+    else if (savedId) commitTitle();
     else if (title.trim() && !saving) void save();
   }
 
@@ -1628,7 +1668,7 @@ export function ResultScreen({ route, navigation }: Props) {
   // so Back asks before it takes corrections, words, a new key or tempo, a transposition or parts away with it.
   const firstTitle = useRef(title);
   const unsavedChanges =
-    !savedId &&
+    (!savedId || awaitingSave) &&
     !guest &&
     !example &&
     (edited ||
@@ -1648,7 +1688,7 @@ export function ResultScreen({ route, navigation }: Props) {
         {
           label: "Save to Library",
           onPress: () =>
-            void save().then((id) => {
+            void (awaitingSave ? keep() : save()).then((id) => {
               if (id) navigation.dispatch(data.action);
             }),
         },
@@ -1841,7 +1881,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
   const hasScore = scoreXml.length > 0;
   /** A sheet not in the Library (deleted and opened again, or from before option A): one tap saves it as titled. */
-  const offerSave = !guest && !example && !savedId;
+  const offerSave = !guest && !example && (!savedId || awaitingSave);
 
   const insets = useSafeAreaInsets();
   /**
@@ -1910,11 +1950,8 @@ export function ResultScreen({ route, navigation }: Props) {
   // Only on a sheet opened straight from its finished job, once per job: Doh cheers with the headline numbers and
   // offers to practise it — or, when some notes are worth a listen, says so and offers to check them. Leaves after
   // 5 s or on any touch, and takes the player dock's place, so it never covers the solfa.
-  /**
-   * Doh's cheer (or note check), or — on a sheet filed as it finished — "Saved to your Library" with Rename, or with
-   * Check when it has notes worth a listen.
-   */
-  const [celebrate, setCelebrate] = useState<{ doubtful: boolean; saved?: boolean } | null>(null);
+  /** Doh's cheer, or his note check when some notes are worth a listen. */
+  const [celebrate, setCelebrate] = useState<{ doubtful: boolean } | null>(null);
   const [celebrating, setCelebrating] = useState(false);
   // Opened from its job (the record screen, a push, the Library): its take in the send queue is finished with.
   useEffect(() => {
@@ -1922,8 +1959,6 @@ export function ResultScreen({ route, navigation }: Props) {
       takeOpened(sourceJobId);
       void linkJobStore.forget(sourceJobId);
     }
-    // Opened: a sheet the server filed stops showing as unopened in the Library.
-    if (autoSaved && initialSavedId) void libraryApi.markOpened(initialSavedId).catch(() => undefined);
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1932,15 +1967,8 @@ export function ResultScreen({ route, navigation }: Props) {
     let live = true;
     void firstCelebration(sourceJobId).then((first) => {
       if (!live || !first) return;
-      if (autoSaved) {
-        // A sheet the person has now opened counts toward the rating ask (as a Save did).
-        void rating.recordSave();
-        // Notes under the check line turn the toast's one action into Check (board m-ux-medium P1f), unless the
-        // hymnbook or the doh is asked first.
-        setCelebrate({ doubtful: !asking && result.notes.some((n) => n.conf < 0.5), saved: true });
-      } else {
-        setCelebrate({ doubtful: !asking && result.notes.some((n) => n.conf < 0.5) });
-      }
+      // Saving is the owner's own tap (Save to Library), so the toast celebrates the result, never a save.
+      setCelebrate({ doubtful: !asking && result.notes.some((n) => n.conf < 0.5) });
       setCelebrating(true);
     });
     return () => {
@@ -2211,7 +2239,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
           {naming ? (
             <View style={styles.panel}>
-              {savedId ? null : <Text style={styles.panelHint}>Give this sheet a name so you can find it later.</Text>}
+              {savedId && !awaitingSave ? null : <Text style={styles.panelHint}>Give this sheet a name so you can find it later.</Text>}
               <TextField
                 label="Title"
                 value={title}
@@ -2222,7 +2250,9 @@ export function ResultScreen({ route, navigation }: Props) {
                 autoCapitalize="sentences"
                 placeholder="Name this sheet…"
               />
-              {savedId ? (
+              {savedId && awaitingSave ? (
+                <Button label="Save to Library" icon="save" onPress={() => void keep()} loading={saving} disabled={!title.trim()} />
+              ) : savedId ? (
                 <Button
                   label="Rename"
                   variant="secondary"
@@ -2337,8 +2367,11 @@ export function ResultScreen({ route, navigation }: Props) {
             />
           </View>
 
-          {/* No percentage: a plain note, and only when there is something to do. The
-              doubtful notes are tinted on the sheet, so a middling one points at them. */}
+          {/* Every result says how sure it is: the level and the number (lib/confidence `accuracyLabel`). */}
+          <AccuracyBadge conf={overallConfidence} />
+
+          {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
+              a middling one points at them. */}
           {shownConfNote ? <ProblemNote sentence={15} style={styles.problem}>{shownConfNote}</ProblemNote> : null}
 
           {hymnAsk && result.hymnMatch && !guest ? (
@@ -2891,7 +2924,12 @@ export function ResultScreen({ route, navigation }: Props) {
           pointerEvents="box-none"
           style={[styles.savePill, { bottom: insets.bottom + 10 + (preview ? dockHeight + SAVE_PILL_GAP : 0) }]}
         >
-          <Button label="Save to Library" icon="save" onPress={() => void save({ offerRename: true })} loading={saving} />
+          <Button
+            label="Save to Library"
+            icon="save"
+            onPress={() => void (awaitingSave ? keep() : save({ offerRename: true }))}
+            loading={saving}
+          />
         </View>
       ) : null}
 
@@ -2994,47 +3032,7 @@ export function ResultScreen({ route, navigation }: Props) {
       />
 
       {/* ── Doh's first-open toast, where the player docks ─────────────────── */}
-      {celebrate?.saved && celebrate.doubtful && lowCount > 0 ? (
-        // Filed as it finished, with notes worth a listen: the good news with its tick, and Check (Rename stays one
-        // tap away on the title's pencil).
-        <DohToast
-          visible={celebrating}
-          icon="done"
-          iconColor={colors.success}
-          title="Saved to your Library"
-          body={worthAListenLine(lowCount)}
-          action="Check"
-          bottom={insets.bottom + 10}
-          onTouched={() => {
-            touchOnToast.current = true;
-          }}
-          onAction={() => {
-            endCelebration();
-            startReview();
-          }}
-          onHide={endCelebration}
-          onGone={() => setCelebrate(null)}
-        />
-      ) : celebrate?.saved ? (
-        <DohToast
-          visible={celebrating}
-          icon="library"
-          iconColor={colors.success}
-          title="Saved to your Library"
-          body={savedToastBody(shownTitle, result.hymnMatch?.title)}
-          action="Rename"
-          bottom={insets.bottom + 10}
-          onTouched={() => {
-            touchOnToast.current = true;
-          }}
-          onAction={() => {
-            endCelebration();
-            setNaming(true);
-          }}
-          onHide={endCelebration}
-          onGone={() => setCelebrate(null)}
-        />
-      ) : celebrate ? (
+      {celebrate ? (
         <DohToast
           visible={celebrating}
           pose={celebrate.doubtful ? "encourage" : "cheer-notes"}
@@ -3106,6 +3104,27 @@ function IconButton({
 }
 
 /** One figure in the stats row: big value, tiny uppercase caption. */
+/** The result's accuracy: a tinted dot, the level in words and the percent, e.g. "Accuracy: High · 92%". */
+function AccuracyBadge({ conf }: { conf: number }) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  const { level, words, percent } = accuracyLabel(conf);
+  const tint = level === "clear" ? colors.success : level === "check" ? colors.warning : colors.textMuted;
+  return (
+    <View
+      style={styles.accuracy}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`Accuracy ${percent} percent, ${words.toLowerCase()}.`}
+    >
+      <View style={[styles.accuracyDot, { backgroundColor: tint }]} />
+      <Text style={styles.accuracyText}>
+        Accuracy: <Text style={[styles.accuracyWords, { color: tint }]}>{words}</Text> · {percent}%
+      </Text>
+    </View>
+  );
+}
+
 function Stat({
   value,
   caption,
@@ -3358,6 +3377,21 @@ const makeStyles = (c: Palette) =>
     },
     /** A problem under the title or the figures: ProblemNote at the sentence size (board n-ux-low Q1d). */
     problem: { marginTop: spacing.lg },
+    accuracy: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      marginTop: spacing.md,
+      paddingVertical: 6,
+      paddingHorizontal: 12,
+      borderRadius: 999,
+      backgroundColor: c.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+    },
+    accuracyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
+    accuracyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.textMuted },
+    accuracyWords: { fontFamily: fonts.semibold },
     /** Its one way on, a text button under the words: their 15 + 8 px in, less the button's own 12. */
     problemAction: { alignSelf: "flex-start", marginLeft: 11 },
 

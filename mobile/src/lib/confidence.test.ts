@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONFIDENCE, confidenceA11y, confidenceLevel, confidenceNote, doubtfulBeats, isDoubtfulNote } from "./confidence.ts";
+import { CONFIDENCE, accuracyLabel, confidenceA11y, confidenceLevel, confidenceNote, doubtfulBeats, isDoubtfulNote } from "./confidence.ts";
 
 test("a note under the check line is doubtful; the line itself is not", () => {
   assert.equal(isDoubtfulNote(0.49), true);
@@ -41,4 +41,13 @@ test("a low sheet says it was hard to hear, and nothing is ever a percentage", (
     assert.doesNotMatch(confidenceA11y(conf), /\d|%/);
   }
   assert.equal(confidenceLevel(Number.NaN), "hard");
+});
+
+test("every result says its accuracy: the level in words and the whole percent", () => {
+  assert.deepEqual(accuracyLabel(0.923), { level: "clear", words: "High", percent: 92 });
+  assert.deepEqual(accuracyLabel(0.71), { level: "check", words: "Check a few notes", percent: 71 });
+  assert.deepEqual(accuracyLabel(0.48), { level: "hard", words: "Hard to hear", percent: 48 });
+  assert.deepEqual(accuracyLabel(CONFIDENCE.clear), { level: "clear", words: "High", percent: 75 });
+  assert.equal(accuracyLabel(1.3).percent, 100);
+  assert.deepEqual(accuracyLabel(Number.NaN), { level: "hard", words: "Hard to hear", percent: 0 });
 });
