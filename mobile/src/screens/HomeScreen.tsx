@@ -31,7 +31,7 @@ import { LibraryRow, LibraryRowSkeleton } from '../components/library/LibraryRow
 import { OnItsWay } from '../components/library/OnItsWay';
 import { onTakeChange, useOutbox, useSendProgress } from '../lib/outbox';
 import { useSongOnItsWay } from '../lib/useSongOnItsWay';
-import { libraryApi, practiceApi } from '../api/endpoints';
+import { practiceApi } from '../api/endpoints';
 import { toApiError } from '../api/client';
 import { loadLibraryList, loadSheet } from '../lib/offlineLibrary';
 import { withoutHeldDeletes } from '../lib/sheetActions';
@@ -61,7 +61,7 @@ import {
 } from '../lib/dohSuggestion';
 import { loadDohMemory, saveDohMemory, useDohSuggestions } from '../lib/dohPrefs';
 import { parseUtc } from '../lib/sheetMeta';
-import { REFRESH_FAILED, isUnopened } from '../lib/savedSheet';
+import { REFRESH_FAILED, isUnopened, unsavedStillShown } from '../lib/savedSheet';
 import { PROGRESS_WAIT_MS, recentReveal, type RecentReveal } from '../lib/homeReveal';
 import { useSeason } from '../lib/seasonStore';
 import { activeSeason, costumeOf, homeTitle, seasonTint, seasonWords } from '../lib/season';
@@ -227,8 +227,9 @@ export function HomeScreen({ navigation }: Props) {
 
   /** The list as read: kept whole, and Doh's card may now be chosen. */
   const listRead = useCallback((items: SavedTranscription[]) => {
-    // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions).
-    setAll(withoutHeldDeletes(items));
+    // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions); a result its owner has not
+    // saved stays among the recent ones for a day, then leaves the phone (lib/savedSheet).
+    setAll(withoutHeldDeletes(items).filter((i) => !isUnopened(i) || unsavedStillShown(i)));
     setLoadError(null);
     setListReady(true);
     setListIn(true);
@@ -443,18 +444,13 @@ export function HomeScreen({ navigation }: Props) {
 
   async function openRecent(item: SavedTranscription, opts: { practise?: boolean } = {}) {
     if (!opening.begin(item.id)) return;
-    // Opened: a sheet the server filed loses its blue dot here and on the server, as it does from the Library.
-    if (isUnopened(item)) {
-      const openedAtUtc = new Date().toISOString();
-      setAll((list) => list.map((i) => (i.id === item.id ? { ...i, openedAtUtc } : i)));
-      void libraryApi.markOpened(item.id).catch(() => undefined);
-    }
     try {
       // The phone's copy when it is current or the API is out of reach (lib/offlineLibrary).
       // A row says "Opening…" itself; a sheet opened from Doh's card may have no row on Home, and gets the card.
       const onHome = recent.some((r) => r.id === item.id);
       const { sheet } = await (onHome ? loadSheet(item) : withBusy('Opening…', () => loadSheet(item)));
-      rootNav.navigate('Result', { ...savedSheetParams(sheet), practise: opts.practise });
+      // An unsaved result opens with Save to Library, which keeps it.
+      rootNav.navigate('Result', { ...savedSheetParams(sheet), practise: opts.practise, unsaved: isUnopened(item) });
     } catch (e) {
       showDialog({
         title: 'Could not open',

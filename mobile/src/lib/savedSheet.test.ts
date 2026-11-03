@@ -8,16 +8,9 @@ import {
   folderNamed,
   isUnopened,
   offlineToast,
-  savedToastBody,
   takeKind,
-  worthAListenLine,
+  unsavedStillShown,
 } from "./savedSheet.ts";
-
-test("a filed sheet with doubtful notes says how many are worth a listen", () => {
-  assert.equal(worthAListenLine(1), "1 note worth a listen");
-  assert.equal(worthAListenLine(2), "2 notes worth a listen");
-  assert.equal(worthAListenLine(12), "12 notes worth a listen");
-});
 
 test("a move to a folder says where the sheets went, or that they left their folder", () => {
   assert.equal(filedToast(1, "Sunday choir"), "Moved to Sunday choir");
@@ -46,12 +39,6 @@ test("the line under a fresh sheet's title names the kind of take", () => {
   assert.equal(takeKind({ separated: true, chordsSource: "heard" }), "Song", "a song's chords are its backing");
 });
 
-test("the first-open toast says what the sheet was filed as, and why when a hymn named it", () => {
-  assert.equal(savedToastBody("Abide with Me", "Abide with Me"), 'As "Abide with Me", the hymn it matched');
-  assert.equal(savedToastBody("Recording · Sun 17:10", null), 'As "Recording · Sun 17:10"');
-  assert.equal(savedToastBody("My own name", "Abide with Me"), 'As "My own name"', "renamed since: not the hymn's name");
-});
-
 test("a sheet is unopened only while the server filed it and its owner has not opened it", () => {
   assert.equal(isUnopened({ savedAutomatically: true, openedAtUtc: null }), true);
   assert.equal(isUnopened({ savedAutomatically: true, openedAtUtc: "2026-10-18T17:42:00Z" }), false);
@@ -61,16 +48,24 @@ test("a sheet is unopened only while the server filed it and its owner has not o
 
 test("the row's line is the time it was filed on the phone's clock", () => {
   const d = new Date(2026, 9, 18, 18, 42);
-  assert.equal(autoSavedLine(d.toISOString()), "Saved automatically · 18:42");
+  assert.equal(autoSavedLine(d.toISOString()), "Not saved · 18:42");
   // The API's date without its zone is still UTC.
-  assert.equal(autoSavedLine(d.toISOString().replace(/Z$/, "")), "Saved automatically · 18:42");
+  assert.equal(autoSavedLine(d.toISOString().replace(/Z$/, "")), "Not saved · 18:42");
 });
 
 test("under the opening, a filed sheet's line names its folder on All, never inside the folder", () => {
   const createdAtUtc = new Date(2026, 9, 18, 17, 10).toISOString();
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, true), "Saved automatically · 17:10 · Choir");
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, false), "Saved automatically · 17:10");
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: null }, true), "Saved automatically · 17:10");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, true), "Not saved · 17:10 · Choir");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, false), "Not saved · 17:10");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: null }, true), "Not saved · 17:10");
+});
+
+test("an unsaved result stays among Home's recent ones for a day, then leaves the phone", () => {
+  const now = Date.parse("2026-11-03T16:00:00Z");
+  assert.equal(unsavedStillShown({ createdAtUtc: "2026-11-03T09:00:00Z" }, now), true);
+  assert.equal(unsavedStillShown({ createdAtUtc: "2026-11-02T16:30:00" }, now), true, "the API's zoneless UTC");
+  assert.equal(unsavedStillShown({ createdAtUtc: "2026-11-02T15:59:00Z" }, now), false);
+  assert.equal(unsavedStillShown({ createdAtUtc: "not a date" }, now), false);
 });
 
 test("a new folder's name finds an existing folder in any case, in that folder's spelling", () => {

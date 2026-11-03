@@ -54,6 +54,14 @@ export function confidenceNote(conf: number, highlighted: boolean): string | nul
   }
 }
 
+/** The result's accuracy badge: its level in words and the number, rounded to a whole percent (0–100). */
+export function accuracyLabel(conf: number): { level: ConfidenceLevel; words: string; percent: number } {
+  const level = confidenceLevel(conf);
+  const percent = Math.round(Math.min(1, Math.max(0, Number.isFinite(conf) ? conf : 0)) * 100);
+  const words = level === "clear" ? "High" : level === "check" ? "Check a few notes" : "Hard to hear";
+  return { level, words, percent };
+}
+
 /** A short spoken description for a list row's tone dot (screen readers), never a number. */
 export function confidenceA11y(conf: number): string {
   switch (confidenceLevel(conf)) {
