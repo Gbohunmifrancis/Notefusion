@@ -1,3 +1,4 @@
+using NoteFusion.Application.Library;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
@@ -161,12 +162,15 @@ public sealed class SolfaPageTests
         Assert.StartsWith("X:1\nT:Amazing Grace", api.Score);
         Assert.Equal(("G", "3/4", true), (api.Options!.Key, api.Options.TimeSignature, api.Options.FromPage));
         Assert.Equal("Amazing Grace\nAmazing grace, how sweet the sound", api.Options.PageWords);
-        Assert.Single(h.Db.TranscriptionJobs);   // a job like any other, counted and charged as one
+        var job = Assert.Single(h.Db.TranscriptionJobs);   // a job like any other, counted and charged as one
+        Assert.Equal("Amazing Grace", job.TitleHint);       // the sheet is named after the printed title
 
-        // A page that turns out to be staff notation goes to the worker's own reader, as any photo.
+        // A page that turns out to be staff notation goes to the worker's own reader, as any photo, with the title and
+        // verse Claude read off it, which name its hymn better than the worker's own reading of a photo's words.
         var staff = new RecordingApi();
         await Submit(h, user, staff, new FakeReader(Grace("staff")));
-        Assert.Equal(("hymn.jpg", false), (staff.FileName, staff.Options!.FromPage));
+        Assert.Equal(("hymn.jpg", true), (staff.FileName, staff.Options!.FromPage));
+        Assert.Equal("Amazing Grace\nAmazing grace, how sweet the sound", staff.Options.PageWords);
         Assert.Equal([1, 2, 3], staff.Bytes);
 
         // Without the reader set up, or for a page that is no solfa, nothing is sent.
@@ -174,6 +178,35 @@ public sealed class SolfaPageTests
         Assert.Equal("AI_OFF", (await Submit(h, user, none, null)).Error.Code);
         Assert.Equal("TRANS_NOT_SOLFA", (await Submit(h, user, none, new FakeReader(Grace("none")))).Error.Code);
         Assert.Null(none.FileName);
+
+        // A staff page with nothing printed beside its music is the photo as before.
+        var bare = new RecordingApi();
+        await Submit(h, user, bare, new FakeReader(Grace("staff") with { Title = "", Words = "" }));
+        Assert.Equal((false, null), (bare.Options!.FromPage, bare.Options.PageWords));
+    }
+
+    [Fact]
+    public void A_page_names_its_sheet_by_its_title_else_its_opening_words()
+    {
+        Assert.Equal("Abide with Me", LibraryFiling.PageTitle(" Abide with Me ", "Abide with me"));
+        Assert.Equal("Abide with me, fast falls the…", LibraryFiling.PageTitle("", "Abide with me, fast falls the eventide"));
+        Assert.Equal("Jesus loves me", LibraryFiling.PageTitle(null, "Jesus loves me"));
+        Assert.Null(LibraryFiling.PageTitle(" ", "  "));
+    }
+
+    [Fact]
+    public void A_filed_sheet_takes_the_page_title_when_no_hymn_or_song_names_it()
+    {
+        var job = TranscriptionJob.Record("job-1", Guid.NewGuid(), Now);
+        var plain = new TranscriptionResultDto("G major", 0.8, 84, "3/4", "<s/>", "", [], ["Doh is G"], 0.7);
+        Assert.StartsWith("Recording · ", LibraryFiling.TitleFor(job, plain, TimeZoneInfo.Utc));
+
+        job.NameFromPage("  Ise Oluwa  ");
+        Assert.Equal("Ise Oluwa", LibraryFiling.TitleFor(job, plain, TimeZoneInfo.Utc));
+        job.NameFromPage(new string('x', 300));
+        Assert.Equal(TranscriptionJob.TitleHintMaxLength, job.TitleHint!.Length);
+        job.NameFromPage("  ");
+        Assert.Null(job.TitleHint);
     }
 
     private static Task<Result<string>> Submit(TestHarness h, User user, RecordingApi api, ISolfaPageReader? reader)

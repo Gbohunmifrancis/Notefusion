@@ -2483,6 +2483,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("SongCreditConsumedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("TitleHint")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<DateTime?>("TrialConsumedAtUtc")
                         .HasColumnType("timestamp with time zone");
 

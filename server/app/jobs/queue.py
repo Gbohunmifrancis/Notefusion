@@ -646,7 +646,9 @@ class JobQueue:
                 job.result.source = job.source
                 job.result.song_duration_sec = round(song_seconds, 1)
                 job.result.truncated = fetched.truncated
-                _offer_hymn(job, mode)
+                # The song's own title and artist name its hymn, as a page's printed words do ("Hymn 34 | Great Is Thy
+                # Faithfulness – CAC Choir Lagos"): the notes must still follow the tune they name.
+                _offer_hymn(job, mode, _link_words(job.source))
             finally:
                 # The fetched audio goes before the job reports done, not after: a client that
                 # sees "done" and looks must find nothing of the song left on disk.
@@ -689,9 +691,12 @@ class JobQueue:
                     job.result.overall_confidence = READ_CONFIDENCE
                     # A photographed hymn page is offered its hymnbook version, as a sung one is: homr writes no
                     # ties and misreads lengths on old scans, which the published score has right. The words
-                    # printed on it name which hymn sung to that tune it is.
+                    # printed on it name which hymn sung to that tune it is: the title and verse the API read off it
+                    # (Claude, when the page was sent as "Tonic solfa" and turned out to be staff) beside this
+                    # worker's own reading of them.
                     words = work / PAGE_WORDS
-                    _offer_hymn(job, "melody", words.read_text(encoding="utf-8") if words.exists() else "")
+                    own = words.read_text(encoding="utf-8") if words.exists() else ""
+                    _offer_hymn(job, "melody", "\n".join(w for w in (page_words.strip(), own.strip()) if w))
                 elif from_page:
                     # A page of tonic solfa the API read (with Claude) and sent as a score: a page reading all the same.
                     job.result.overall_confidence = READ_CONFIDENCE
@@ -865,6 +870,14 @@ class JobQueue:
 # room on both sides; under it the mixture is read as well and the fuller sheet kept.
 _STEM_MIN_NOTES = 4
 _STEM_SECONDS_PER_NOTE = 3.0
+
+
+def _link_words(source: dict | None) -> str:
+    """A linked song's title and artist, as words that may name its hymn ("" for a store's preview: its title is the
+    store's song, and only 30 seconds of it were heard)."""
+    if not source or source.get("preview"):
+        return ""
+    return "\n".join(str(source.get(k) or "").strip() for k in ("title", "artist") if source.get(k))
 
 
 def _offer_hymn(job: Job, mode: str, page_words: str = "") -> None:

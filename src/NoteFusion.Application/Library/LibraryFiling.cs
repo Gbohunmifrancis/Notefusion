@@ -184,9 +184,27 @@ public static class LibraryFiling
             .DefaultIfEmpty(0)
             .Max();
 
+    /// <summary>The words a sheet's opening is quoted by when a page has no title.</summary>
+    public const int OpeningWords = 6;
+
     /// <summary>
-    /// The hymn the job recognised; else "Song — Artist" for a linked song; else when it was sent in the owner's
-    /// time zone, e.g. "Recording · Sun 17:10", which tells an afternoon's takes apart in the list.
+    /// A page's name for its filed sheet: its printed title, else its first verse's opening ("Abide with me, fast falls
+    /// the…"), else null.
+    /// </summary>
+    public static string? PageTitle(string? title, string? words)
+    {
+        if (!string.IsNullOrWhiteSpace(title))
+            return title.Trim();
+        var opening = (words ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (opening.Length == 0)
+            return null;
+        return string.Join(' ', opening.Take(OpeningWords)) + (opening.Length > OpeningWords ? "…" : "");
+    }
+
+    /// <summary>
+    /// The hymn the job recognised; else "Song — Artist" for a linked song; else the title printed on a page Claude read
+    /// (<see cref="TranscriptionJob.TitleHint"/>); else when it was sent in the owner's time zone, e.g. "Recording · Sun
+    /// 17:10", which tells an afternoon's takes apart in the list.
     /// </summary>
     public static string TitleFor(TranscriptionJob job, TranscriptionResultDto result, TimeZoneInfo zone)
     {
@@ -195,7 +213,9 @@ public static class LibraryFiling
             ? hymn.ShownTitle().Trim()
             : src is not null && !string.IsNullOrWhiteSpace(src.Title)
                 ? src.Title.Trim() + (string.IsNullOrWhiteSpace(src.Artist) ? "" : " — " + src.Artist.Trim())
-                : "Recording · " + TimeZoneInfo
+                : !string.IsNullOrWhiteSpace(job.TitleHint)
+                    ? job.TitleHint.Trim()
+                    : "Recording · " + TimeZoneInfo
                     .ConvertTimeFromUtc(DateTime.SpecifyKind(job.CreatedAtUtc, DateTimeKind.Utc), zone)
                     .ToString("ddd HH:mm", CultureInfo.InvariantCulture);
         return title.Length <= 120 ? title : title[..120];

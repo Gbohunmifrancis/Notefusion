@@ -5,7 +5,7 @@ import shutil
 import pytest
 
 from app.pipeline import hymn_match as hm
-from app.pipeline.page_words import pick_hymn, read_words, words_of
+from app.pipeline.page_words import pick_by_title, pick_hymn, read_words, words_of
 
 
 def test_a_word_split_into_syllables_under_the_notes_is_one_word_again():
@@ -42,6 +42,42 @@ def test_an_offer_for_a_photographed_page_names_the_hymn_its_words_print():
     assert found["chosen"] == "o-for-a-closer-walk-with-god"
     assert found["settings"][0]["slug"] == "o-for-a-closer-walk-with-god"
     assert "chosen" not in hm.offer(SimpleNamespace(notes=notes, tempo=90, key=None))
+
+
+def test_a_title_alone_names_the_hymn_when_one_and_only_one_fits():
+    every = hm.default_index().settings["caithness"]
+    # A linked song's messy title, with no verse: the title's own words are all there, in any order and dressing.
+    pick = pick_by_title("Hymn 112 | O For A Closer Walk With God – St Paul's Choir Lagos\nSt Paul's Choir", every)
+    assert pick is not None and pick.slug == "o-for-a-closer-walk-with-god"
+    # Nothing that names one of them, or a word too few to tell them apart.
+    assert pick_by_title("Sunday service live stream", every) is None
+    assert pick_by_title("", every) is None
+
+
+def test_two_titles_that_fit_alike_name_neither():
+    from types import SimpleNamespace as H
+
+    hymns = [H(slug="a", title="Holy Ground", lyrics=""), H(slug="b", title="Ground Holy", lyrics=""),
+             H(slug="c", title="Holy", lyrics="")]
+    assert pick_by_title("Holy Ground (live)", hymns) is None
+    # The longer title wins over one it contains.
+    hymns = [H(slug="a", title="Rock of Ages, Cleft for Me", lyrics=""), H(slug="b", title="Rock of Ages", lyrics="")]
+    assert pick_by_title("Rock of Ages, Cleft for Me - Hymn", hymns).slug == "a"
+
+
+def test_an_offer_for_a_linked_song_names_the_hymn_its_title_names():
+    from types import SimpleNamespace
+
+    from app.jobs.queue import _link_words
+
+    tune = hm.default_index().entries[[e.slug for e in hm.default_index().entries].index("tune-caithness")]
+    notes = [SimpleNamespace(pitch_midi=p, start_beat=s, dur_beats=d) for p, s, d in tune.notes]
+    words = _link_words({"title": "O For A Closer Walk With God (Hymn)", "artist": "St Paul's Choir"})
+    found = hm.offer(SimpleNamespace(notes=notes, tempo=90, key=None), page_words=words)
+    assert found["chosen"] == "o-for-a-closer-walk-with-god"
+    # A store's 30-second preview stood in for the song: its title is no witness for what was heard.
+    assert _link_words({"title": "O For A Closer Walk With God", "preview": True}) == ""
+    assert _link_words(None) == ""
 
 
 def test_no_reader_on_the_machine_reads_nothing(tmp_path, monkeypatch):
