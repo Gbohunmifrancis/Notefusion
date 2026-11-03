@@ -25,7 +25,7 @@ jobs:
   build:
     name: eas build --local (${{ inputs.profile }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: mobile
@@ -37,7 +37,20 @@ jobs:
         working-directory: .
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force > /dev/null
           df -h /
+
+      # Twice (3 Nov) the runner vanished 80-100 minutes into the build with no log kept, as one does when the machine
+      # runs out of memory: the Gradle daemon (4 GB heap), a Kotlin daemon that takes the same again, Metro/Hermes and a
+      # C++ compile per ABI. Swap on the spare disk and a smaller Kotlin daemon keep that from killing the runner; the
+      # user-level gradle.properties is read beside the project's, so nothing in the app (or its fingerprint) changes.
+      - name: Memory headroom
+        working-directory: .
+        run: |
+          sudo fallocate -l 8G /mnt/swap-build && sudo chmod 600 /mnt/swap-build
+          sudo mkswap /mnt/swap-build > /dev/null && sudo swapon /mnt/swap-build
+          mkdir -p ~/.gradle && echo "kotlin.daemon.jvmargs=-Xmx2g" >> ~/.gradle/gradle.properties
+          free -m
 
       # The React Native Gradle plugin asks for a Java 17 toolchain, as EAS's own images run.
       - name: Java 17
@@ -60,6 +73,8 @@ jobs:
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the repository secret EXPO_TOKEN (expo.dev › Account settings › Access tokens)."; exit 1; fi
           ext=apk; [ "$PROFILE" = production ] && ext=aab
           mkdir -p "$RUNNER_TEMP/out"
+          # Memory and disk once a minute, so a build that dies says what it was short of.
+          ( while sleep 60; do echo "[resources] $(free -m | awk '/Mem/{print "memory used " $3 " of " $2 " MB"}'), $(free -m | awk '/Swap/{print "swap used " $3 " MB"}'), $(df -h / | awk 'NR==2{print "disk free " $4}')"; done ) &
           npx --yes eas-cli@25.3.0 build --local --platform android --profile "$PROFILE" --non-interactive \
             --output "$RUNNER_TEMP/out/notefusion-$PROFILE-${{ github.run_number }}.$ext"
 
