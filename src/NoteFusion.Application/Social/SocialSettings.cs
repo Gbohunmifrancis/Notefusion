@@ -50,6 +50,13 @@ public sealed class SocialSettings
     /// </summary>
     public int VideoEveryHours { get; init; } = 2;
 
+    /// <summary>
+    /// <c>Social__IdlePostHours</c> (48 unless set, at least 1): a post nothing has happened to for this long — a ready video
+    /// nobody sent, a draft left in TikTok's inbox, a failed, cancelled or dismissed one — is cleared off the Social page with
+    /// its files. A posted one goes 3 hours after the platform confirms it.
+    /// </summary>
+    public int IdlePostHours { get; init; } = 48;
+
     /// <summary>The automation door opens only for a long random key (32+ characters); a short one leaves it shut.</summary>
     public bool AutomationReady => AutomationKey.Length >= 32;
 

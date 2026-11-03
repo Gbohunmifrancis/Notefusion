@@ -87,6 +87,7 @@ public static class SocialDependencyInjection
             TikTokDirectPost = bool.TryParse(s["TikTokDirectPost"], out var direct) && direct,
             AutomationKey = Text(s["AutomationKey"]),
             VideoEveryHours = int.TryParse(s["VideoEveryHours"], out var every) ? Math.Clamp(every, 0, 24) : defaults.VideoEveryHours,
+            IdlePostHours = int.TryParse(s["IdlePostHours"], out var idle) && idle >= 1 ? Math.Min(idle, 24 * 30) : defaults.IdlePostHours,
             ApiBaseUrl = api.Length > 0 ? api : OutreachDependencyInjection.ResolveSettings(configuration).ApiBaseUrl,
             ConsoleUrl = Text(s["ConsoleUrl"]) is { Length: > 0 } console ? console : defaults.ConsoleUrl,
         };

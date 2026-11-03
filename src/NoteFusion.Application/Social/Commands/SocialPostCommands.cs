@@ -180,7 +180,7 @@ public sealed class CancelSocialPostCommandHandler : IRequestHandler<CancelSocia
     public async Task<Result<SocialPostDto>> Handle(CancelSocialPostCommand request, CancellationToken ct)
     {
         var post = await _db.SocialPosts.Include(p => p.Targets).FirstOrDefaultAsync(p => p.Id == request.Id, ct);
-        if (post is null)
+        if (post is null || post.RemovedAtUtc is not null)
             return SocialErrors.PostNotFound;
         var now = _clock.UtcNow;
         if (post.IsReady)
@@ -231,7 +231,7 @@ public sealed class SendReadySocialPostCommandHandler : IRequestHandler<SendRead
     public async Task<Result<SocialPostDto>> Handle(SendReadySocialPostCommand request, CancellationToken ct)
     {
         var post = await _db.SocialPosts.Include(p => p.Targets).FirstOrDefaultAsync(p => p.Id == request.Id, ct);
-        if (post is null)
+        if (post is null || post.RemovedAtUtc is not null)
             return SocialErrors.PostNotFound;
         if (!post.IsReady)
             return SocialErrors.NotReady;
@@ -282,7 +282,7 @@ public sealed class RetrySocialPostCommandHandler : IRequestHandler<RetrySocialP
     public async Task<Result<SocialPostDto>> Handle(RetrySocialPostCommand request, CancellationToken ct)
     {
         var post = await _db.SocialPosts.Include(p => p.Targets).FirstOrDefaultAsync(p => p.Id == request.Id, ct);
-        if (post is null)
+        if (post is null || post.RemovedAtUtc is not null)
             return SocialErrors.PostNotFound;
         if (post.MediaDeletedAtUtc is not null)
             return SocialErrors.MediaUnknown;

@@ -868,8 +868,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Social__TikTokDirectPost` (TikTok's refusal of an unaudited app's direct post, `UnauditedRefusal`, sends it to the inbox
   instead), looked at until it settles; a draft in the inbox is asked after hourly, `InboxLook`, until TikTok says it was
   posted). Only an unreached platform before anything was made is retried (3 tries); refusals fail in the platform's words
-  for a person's Retry. Files go 3 hours after every platform confirms the post (`KeepAfterPosted`), else 30 days after a
-  settled post. Admin routes
+  for a person's Retry. A post is cleared off the page with its files 3 hours after every platform confirms it (`KeepAfterPosted`),
+  or once idle `Social__IdlePostHours` (48: a Ready video nobody sent, a draft left in TikTok's inbox, which stays in the app's
+  inbox as TikTok's API cannot delete one, a failed, cancelled or dismissed post; `SocialPost.DoneWith`, `RemovedAtUtc`); its row
+  is kept 14 days for the scheduled videos' caps and caption memory (`KeepRemoved`), then deleted. Admin routes
   behind a fresh unlock and in the audit log (`ConnectSocialAccount`…`RetrySocialPost`); the console uploads with
   `FormData` (`api/client.ts`). Draft with Claude (`Application/Social/Drafting`, `POST /api/admin/social/drafts|slides`,
   no fresh unlock as neither posts): `ClaudeSocialWriter` (raw Messages API over `OutboundResilience.Anthropic`,

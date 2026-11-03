@@ -42,6 +42,12 @@ public class SocialPost : BaseEntity
     /// <summary>When its files were deleted from the file store (cancelled, or kept long enough after posting).</summary>
     public DateTime? MediaDeletedAtUtc { get; private set; }
 
+    /// <summary>
+    /// When it was cleared off the Social page (posted, or idle too long; its files go with it). The row stays a while so
+    /// the scheduled videos' daily caps and caption memory still see it, then is deleted for good.
+    /// </summary>
+    public DateTime? RemovedAtUtc { get; private set; }
+
     public IReadOnlyCollection<SocialPostTarget> Targets => _targets;
 
     public IReadOnlyList<SocialMediaItem> Media =>
@@ -89,7 +95,7 @@ public class SocialPost : BaseEntity
     }
 
     /// <summary>Waiting for a person: no platform chosen yet, not dismissed, its files still kept.</summary>
-    public bool IsReady => _targets.Count == 0 && CancelledAtUtc is null && MediaDeletedAtUtc is null;
+    public bool IsReady => _targets.Count == 0 && CancelledAtUtc is null && MediaDeletedAtUtc is null && RemovedAtUtc is null;
 
     /// <summary>Sends a ready video to the platforms now. Returns false when it is not ready.</summary>
     public bool Send(IReadOnlyCollection<SocialPlatform> platforms, Guid adminId, DateTime utcNow)
@@ -130,6 +136,30 @@ public class SocialPost : BaseEntity
     public bool Settled => _targets.All(t => t.Status is not (SocialTargetStatus.Pending or SocialTargetStatus.Processing));
 
     public void MediaDeleted(DateTime utcNow) => MediaDeletedAtUtc = utcNow;
+
+    /// <summary>Clears it off the Social page (the caller deletes its files first).</summary>
+    public void Remove(DateTime utcNow)
+    {
+        MediaDeletedAtUtc ??= utcNow;
+        RemovedAtUtc = utcNow;
+    }
+
+    /// <summary>
+    /// Whether it is done with and can leave the Social page: confirmed posted everywhere it went at least
+    /// <paramref name="keepAfterPosted"/> ago, or nothing has happened to it for <paramref name="idleFor"/> — a ready video nobody
+    /// sent, a draft left in TikTok's inbox, a failed, cancelled or dismissed post. A post still to go or on its way never is.
+    /// </summary>
+    public bool DoneWith(DateTime utcNow, TimeSpan keepAfterPosted, TimeSpan idleFor)
+    {
+        if (RemovedAtUtc is not null || !Settled)
+            return false;
+        if (_targets.Count > 0 && _targets.All(t => t.Status == SocialTargetStatus.Published))
+            return _targets.Max(t => t.DoneAtUtc ?? t.LastAttemptAtUtc ?? ScheduledAtUtc) <= utcNow - keepAfterPosted;
+        var last = new[] { CreatedAtUtc, ScheduledAtUtc, CancelledAtUtc ?? DateTime.MinValue }
+            .Concat(_targets.Select(t => t.DoneAtUtc ?? t.LastAttemptAtUtc ?? DateTime.MinValue))
+            .Max();
+        return last <= utcNow - idleFor;
+    }
 }
 
 /// <summary>
