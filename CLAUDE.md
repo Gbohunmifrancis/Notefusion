@@ -884,7 +884,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   planning first from what Google already shows the site for (`ISearchConsole` = `Infrastructure/Seo/GoogleSearchConsole`: the
   last 28 days' searches by query and page over `OutboundResilience.SearchConsole`, read with the Google Play service account
   added as a Restricted user of `SearchConsole__SiteUrl`, `sc-domain:notefusion.studio`; the brand's own name left out; none
-  without access, and it plans as before).
+  without access, and it plans as before). The console's Blog › Topics shows them ("What Google shows us for": connected or the
+  refusal, `GET /api/admin/blog/searches`) with "Plan topics from these now" (`POST /api/admin/blog/topics/plan`, whatever the
+  queue holds).
   Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
   slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
   share image too), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,

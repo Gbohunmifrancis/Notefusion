@@ -81,6 +81,44 @@ public class SearchConsoleTopicsTests
         Assert.Empty(GoogleSearchConsole.Read("{}", 10));
     }
 
+    [Fact]
+    public async Task The_console_is_told_whether_search_console_answers_and_why_not()
+    {
+        var off = await new GetBlogSearchesQueryHandler().Handle(new GetBlogSearchesQuery(), default);
+        Assert.False(off.Value.Connected);
+        Assert.Contains("not set up", off.Value.Problem);
+
+        var refused = await new GetBlogSearchesQueryHandler(new FakeSearchConsole { Refuses = true }).Handle(new GetBlogSearchesQuery(), default);
+        Assert.False(refused.Value.Connected);
+        Assert.Equal("Search Console answered 403.", refused.Value.Problem);
+
+        var row = new SearchQueryRow("descant", "https://notefusion.studio/blog/how-to-sing-a-descant", 0, 3, 6.8);
+        var on = await new GetBlogSearchesQueryHandler(new FakeSearchConsole(row)).Handle(new GetBlogSearchesQuery(), default);
+        Assert.True(on.Value.Connected);
+        Assert.Equal([row], on.Value.Searches);
+    }
+
+    [Fact]
+    public async Task Plan_now_plans_from_the_searches_whatever_the_queue_holds()
+    {
+        using var h = new TestHarness(Now);
+        for (var i = 0; i < 20; i++)
+            h.Db.BlogTopics.Add(Core.Entities.BlogTopic.Create($"waiting-{i}", $"waiting topic number {i}", "i", "a", [], i * 10, Now));
+        await h.Db.SaveChangesAsync();
+        var claude = new FakeBlogClaude().Plan(
+            new { keyword = "what is a descant in music", secondaryKeywords = new[] { "descant" }, intent = "i", angle = "a", slug = "what-is-a-descant", links = Array.Empty<string>() });
+        var search = new FakeSearchConsole(new SearchQueryRow("descant", "https://notefusion.studio/blog/how-to-sing-a-descant", 0, 3, 6.8));
+
+        var added = await new PlanBlogTopicsCommandHandler(h.Db, new FakeCatalogue(), new BlogSettings(), h.Clock,
+            NullLogger<PlanBlogTopicsCommandHandler>.Instance, claude, search).Handle(new PlanBlogTopicsCommand(), default);
+
+        Assert.Equal(1, added.Value);
+        Assert.Contains("\"descant\"", Assert.Single(claude.Asks).Text);
+        var off = await new PlanBlogTopicsCommandHandler(h.Db, new FakeCatalogue(), new BlogSettings(), h.Clock,
+            NullLogger<PlanBlogTopicsCommandHandler>.Instance, new FakeBlogClaude { Ready = false }).Handle(new PlanBlogTopicsCommand(), default);
+        Assert.Equal("AI_OFF", off.Error.Code);
+    }
+
     private sealed class FakeSearchConsole(params SearchQueryRow[] rows) : ISearchConsole
     {
         public bool IsReady { get; init; } = true;

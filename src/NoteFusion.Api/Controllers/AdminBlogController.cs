@@ -88,6 +88,16 @@ public sealed class AdminBlogController : ApiControllerBase
     public async Task<IActionResult> CreateTopic([FromBody] BlogTopicInput input, CancellationToken ct)
         => HandleResult(await _sender.Send(new CreateBlogTopicCommand(input), ct));
 
+    /// <summary>What Google shows the site for (Search Console, 28 days), or why it cannot be read.</summary>
+    [HttpGet("searches")]
+    public async Task<IActionResult> Searches(CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Blog.Drafting.GetBlogSearchesQuery(), ct));
+
+    /// <summary>Has Claude plan topics now, from those searches when Search Console answers.</summary>
+    [HttpPost("topics/plan")]
+    public async Task<IActionResult> PlanTopics(CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Blog.Drafting.PlanBlogTopicsCommand(), ct));
+
     [HttpPut("topics/{id:guid}")]
     public async Task<IActionResult> UpdateTopic(Guid id, [FromBody] BlogTopicInput input, CancellationToken ct)
         => HandleResult(await _sender.Send(new UpdateBlogTopicCommand(id, input), ct));
