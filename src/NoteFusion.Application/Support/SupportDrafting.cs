@@ -138,6 +138,9 @@ public static class SupportAccountFacts
         {
             lines.Add(sub is null ? "Free account, never Pro." : $"Free account; Pro ({sub.Plan}) ended {sub.CurrentPeriodEndUtc:d MMM yyyy}.");
             var trial = await TrialUsage.ReadAsync(db, userId, null, user.Country, now, ct);
+            // The trial (FreeTrial), counted on the account and its inbox here (no device in a support thread).
+            var trialUsed = await FreeTrial.CountUsedAsync(db, await TrialUsage.MailboxAccountsAsync(db, userId, ct), null, now, ct);
+            lines.Add($"Trial transcriptions (everything Pro has) used: {Math.Min(trialUsed, FreeTrial.Transcriptions)} of {FreeTrial.Transcriptions}.");
             lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Bought transcriptions left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
         }
 

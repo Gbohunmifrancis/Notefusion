@@ -43,7 +43,7 @@ public sealed class ConcurrentQuotaTests : IDisposable
     }
 
     [Fact]
-    public async Task Eight_free_submits_at_once_get_exactly_the_three()
+    public async Task Eight_free_submits_at_once_get_exactly_the_weeks_one()
     {
         var user = SeedUser();
 
@@ -59,13 +59,13 @@ public sealed class ConcurrentQuotaTests : IDisposable
         Assert.Equal(FreeTier.TrialGenerationsFor("NG"), results.Count(r => r.IsSuccess));
         Assert.All(results.Where(r => r.IsFailure), r => Assert.Equal("BILLING_FREE_TIER_LIMIT", r.Error.Code));
         await using var check = Open();
-        Assert.Equal(3, await check.TranscriptionJobs.CountAsync());
+        Assert.Equal(FreeTier.TrialGenerationsFor("NG"), await check.TranscriptionJobs.CountAsync(j => !j.IsTrial));
         Assert.Equal(1, await check.TrialDevices.CountAsync());
         Assert.Equal(0, _gate.ActiveKeys); // nothing is kept per key once the requests are done
     }
 
     [Fact]
-    public async Task Aliases_of_one_inbox_submitting_at_once_from_different_devices_get_the_three_between_them()
+    public async Task Aliases_of_one_inbox_submitting_at_once_from_different_devices_get_the_weeks_one_between_them()
     {
         // Each request is its own alias of one Gmail inbox on its own device, so neither the account key nor
         // the device key serialises them: only the inbox's does.
@@ -82,10 +82,10 @@ public sealed class ConcurrentQuotaTests : IDisposable
                 .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "clip.m4a", TranscriptionMode.Melody, null, null), default);
         });
 
-        Assert.Equal(3, results.Count(r => r.IsSuccess));
+        Assert.Equal(FreeTier.TrialGenerations, results.Count(r => r.IsSuccess));
         Assert.All(results.Where(r => r.IsFailure), r => Assert.Equal("BILLING_FREE_TIER_LIMIT", r.Error.Code));
         await using var check = Open();
-        Assert.Equal(3, await check.TranscriptionJobs.CountAsync());
+        Assert.Equal(FreeTier.TrialGenerations, await check.TranscriptionJobs.CountAsync(j => !j.IsTrial));
         Assert.Equal(0, _gate.ActiveKeys);
     }
 
@@ -224,12 +224,24 @@ public sealed class ConcurrentQuotaTests : IDisposable
     private ActivityRecorder Activity(ApplicationDbContext db, Guid? user)
         => new(db, _clock, new StubDeviceFingerprint(null), new StubClientApp(), new StubCurrentUser(user));
 
+    /// <summary>
+    /// An account past its trial (<see cref="FreeTrial"/>), as <see cref="TrialFixtures.SpendTrial"/> leaves one: these
+    /// are about the week's free one and the rest that comes after it.
+    /// </summary>
     private Guid SeedUser(bool pro = false, string? email = null)
     {
         using var db = Open();
         var user = User.Create("Free User", email ?? $"u-{Guid.NewGuid():N}@example.com", "hash", Now.AddDays(-30));
         user.RecordCountry("NG");
         db.Users.Add(user);
+        var spent = Now.AddDays(-60);
+        for (var i = 0; i < FreeTrial.Transcriptions; i++)
+        {
+            var trial = TranscriptionJob.Record($"trial-{user.Id:N}-{i}", user.Id, spent, StubDeviceFingerprint.OwnPhone(user.Id));
+            trial.StartTrial(null);
+            trial.ConsumeTrial(spent.AddMinutes(1));
+            db.TranscriptionJobs.Add(trial);
+        }
         if (pro)
         {
             var plan = Plan.Create(Guid.NewGuid(), "pro_monthly", "NoteFusion Pro", 499, "USD", BillingInterval.Monthly);

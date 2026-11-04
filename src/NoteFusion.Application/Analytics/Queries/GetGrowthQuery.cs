@@ -171,7 +171,7 @@ public sealed class GetGrowthQueryHandler : IRequestHandler<GetGrowthQuery, Resu
         var devices = _db.RealJobs().Where(j => cohortIds.Contains(j.UserId) && j.DeviceFingerprint != null).Select(j => j.DeviceFingerprint);
         var jobs = await _db.RealJobs().AsNoTracking()
             .Where(j => cohortIds.Contains(j.UserId) || (j.DeviceFingerprint != null && devices.Contains(j.DeviceFingerprint)))
-            .Select(j => new { j.UserId, j.CreatedAtUtc, Done = j.ResultJson != null, Charged = j.TrialConsumedAtUtc != null, j.DeviceFingerprint })
+            .Select(j => new { j.UserId, j.CreatedAtUtc, Done = j.ResultJson != null, Charged = j.TrialConsumedAtUtc != null && !j.IsTrial, j.DeviceFingerprint })
             .ToListAsync(ct);
         var reached = FreeLimitReach.Over(
             [.. jobs.Select(j => new FreeLimitReach.JobTrace(j.UserId, j.CreatedAtUtc, j.Charged, j.DeviceFingerprint))]);

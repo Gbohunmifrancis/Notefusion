@@ -1,5 +1,6 @@
 using NoteFusion.Application.Analytics.Dtos;
 using NoteFusion.Application.Analytics.Queries;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
@@ -116,17 +117,17 @@ public class GrowthAnalyticsTests
         var unknown = Seed(h, "unknown@example.com", at: Utc(11, 6));
         var old = Seed(h, "old@example.com", country: "NG", at: Utc(10, 1));
 
-        // The payer spent the week's three free ones (2–5 Nov, one free week), started a checkout and paid on the 5th.
-        Job(h, payer, Utc(11, 2), done: true, charged: true, device: "phone-a");
-        Job(h, payer, Utc(11, 3), done: true, charged: true, device: "phone-a");
-        Job(h, payer, Utc(11, 4), done: true, charged: true, device: "phone-a");
+        // The payer spent the week's free ones (2–5 Nov, one free week), started a checkout and paid on the 5th.
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
+            Job(h, payer, Utc(11, 2 + i), done: true, charged: true, device: "phone-a");
         Pay(h, payer, monthly, Utc(11, 5));
         // The sharer's phone was spent by an older account that week: the free limit is per handset too.
-        Job(h, old, Utc(11, 7, 9), done: true, charged: true, device: "phone-b");
-        Job(h, old, Utc(11, 8, 9), done: true, charged: true, device: "phone-b");
-        Job(h, old, Utc(11, 9, 9), done: true, charged: true, device: "phone-b");
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
+            Job(h, old, Utc(11, 7 + i, 9), done: true, charged: true, device: "phone-b");
         Job(h, sharer, Utc(11, 9, 12), done: false, charged: false, device: "phone-b");
-        Job(h, ghana, Utc(11, 4, 12), done: true, charged: true, device: "phone-c");
+        // Ghana transcribed without reaching the limit: with one a week that is a finished job that cost nothing
+        // (one too unsure of itself to count).
+        Job(h, ghana, Utc(11, 4, 12), done: true, charged: false, device: "phone-c");
         Checkout(h, ghana, monthly, Utc(11, 6));
         Pay(h, us, single, Utc(11, 6));
         h.Db.SaveChanges();

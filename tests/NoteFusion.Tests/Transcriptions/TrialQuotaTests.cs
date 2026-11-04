@@ -14,8 +14,9 @@ using NoteFusion.Tests.Support;
 namespace NoteFusion.Tests.Transcriptions;
 
 /// <summary>
-/// The free transcriptions: what spends one, what does not, who is metered at all, and how many they get —
-/// three a week (back every Friday at 18:00 West Africa Time), everywhere.
+/// The free transcriptions after the trial (<see cref="FreeTrial"/>; every account here has spent it): what spends one,
+/// what does not, who is metered at all, and how many they get — <see cref="FreeTier.TrialGenerations"/> a week (back
+/// every Friday at 18:00 West Africa Time), everywhere.
 /// <para>
 /// The count is kept on <c>TranscriptionJobs</c> rather than on saved <c>Transcriptions</c>, and that is
 /// the regression these tests exist to pin. Counting saved rows meant deleting a transcription handed the
@@ -35,11 +36,11 @@ public class TrialQuotaTests
     // ---------------------------------------------------------------- the gate on submit
 
     [Fact]
-    public async Task A_free_account_is_blocked_once_all_three_are_spent()
+    public async Task A_free_account_is_blocked_once_the_weeks_one_is_spent()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
 
         var result = await Submit(h, user);
 
@@ -52,7 +53,7 @@ public class TrialQuotaTests
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 2);
+        Spend(h, user, FreeTier.TrialGenerations - 1);
 
         var result = await Submit(h, user);
 
@@ -65,9 +66,9 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var user = Seed(h);
 
-        // Three successful generations, nothing left in the Library: exactly the state a user reaches by
-        // transcribing three times and then deleting all three. Under the old saved-row count this was 0 used.
-        Spend(h, user, 3);
+        // The week's successful generations, nothing left in the Library: exactly the state a user reaches by
+        // transcribing and then deleting every sheet. Under the old saved-row count this was 0 used.
+        Spend(h, user, FreeTier.TrialGenerations);
         Assert.Empty(h.Db.Transcriptions);
 
         var result = await Submit(h, user);
@@ -97,7 +98,7 @@ public class TrialQuotaTests
 
         var result = await Submit(h, user);
 
-        var job = Assert.Single(h.Db.TranscriptionJobs);
+        var job = Assert.Single(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
         Assert.Equal(result.Value, job.JobId);
         Assert.Equal(user.Id, job.UserId);
         Assert.Null(job.TrialConsumedAtUtc); // the audio has not been transcribed yet
@@ -109,36 +110,36 @@ public class TrialQuotaTests
     [InlineData("NG")]
     [InlineData("GB")]
     [InlineData(null)]
-    public async Task Every_country_gets_the_same_three(string? country)
+    public async Task Every_country_gets_the_same_one(string? country)
     {
         using var h = new TestHarness(Now);
         var user = SeedAbroad(h, country: country);
-        Assert.Equal(3, await Total(h, user));
-        Spend(h, user, 3);
+        Assert.Equal(FreeTier.TrialGenerations, await Total(h, user));
+        Spend(h, user, FreeTier.TrialGenerations);
 
         var result = await Submit(h, user);
 
         // The refusal names the number the pill had been showing: a different one would read as a billing bug.
         Assert.Equal("BILLING_FREE_TIER_LIMIT", result.Error.Code);
-        Assert.Contains("3", result.Error.Message);
+        Assert.Contains("You've used this week's free transcription.", result.Error.Message);
         Assert.Equal(0, await Remaining(h, user));
     }
 
     // ---------------------------------------------------------------- a running job holds its place
 
     [Fact]
-    public async Task Starting_several_at_once_cannot_get_past_the_three()
+    public async Task Starting_several_at_once_cannot_get_past_the_weeks_one()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
         var api = new FakeTranscriptionApi(); // shared, so each submission gets its own job id
 
         // None has finished, so none is charged yet. Counting finished jobs alone let all of these through.
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
             Assert.True((await Submit(h, user, api)).IsSuccess);
-        var fourth = await Submit(h, user, api);
+        var oneMore = await Submit(h, user, api);
 
-        Assert.Equal("BILLING_FREE_TIER_LIMIT", fourth.Error.Code);
+        Assert.Equal("BILLING_FREE_TIER_LIMIT", oneMore.Error.Code);
         Assert.Equal(0, await Remaining(h, user)); // and the pill says so while they run
     }
 
@@ -147,10 +148,10 @@ public class TrialQuotaTests
     {
         // The worker runs one job at a time and queues up to fifty, so on a busy evening a free account's
         // last transcription can wait well past thirty minutes. It used to stop holding its place then:
-        // the account started another, both finished, both were charged: four of three.
+        // the account started another, both finished, both were charged: one more than the week's.
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 2);
+        Spend(h, user, FreeTier.TrialGenerations - 1);
         var api = new FakeTranscriptionApi();
         Assert.True((await Submit(h, user, api)).IsSuccess);
 
@@ -166,11 +167,11 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var user = Seed(h);
         var api = new FakeTranscriptionApi();
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
             await Submit(h, user, api);
 
         // The sweep closes a failed job with no result; that costs nothing and gives the place back.
-        h.Db.TranscriptionJobs.First().Settle(null, Now.AddMinutes(1));
+        h.Db.TranscriptionJobs.First(j => !j.IsTrial).Settle(null, Now.AddMinutes(1));
         h.Db.SaveChanges();
 
         Assert.Equal(1, await Remaining(h, user));
@@ -185,7 +186,7 @@ public class TrialQuotaTests
         h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("lost", user.Id, Now - TrialUsage.HeldFor - TimeSpan.FromMinutes(1)));
         h.Db.SaveChanges();
 
-        Assert.Equal(3, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, user));
     }
 
     [Fact]
@@ -195,12 +196,12 @@ public class TrialQuotaTests
         var user = Seed(h);
         var api = new FakeTranscriptionApi();
         var jobId = (await Submit(h, user, api)).Value;
-        Assert.Equal(2, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations - 1, await Remaining(h, user));
 
         api.Status = TranscriptionStatus.Done;
         await Poll(h, user, jobId, api);
 
-        Assert.Equal(2, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations - 1, await Remaining(h, user));
     }
 
     // ---------------------------------------------------------------- the charge on poll
@@ -215,13 +216,13 @@ public class TrialQuotaTests
 
         api.Status = TranscriptionStatus.Done;
         await Poll(h, user, jobId, api);
-        var firstStamp = h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc;
+        var firstStamp = h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc;
 
         h.Clock.UtcNow = Now.AddMinutes(5);
         await Poll(h, user, jobId, api);
         await Poll(h, user, jobId, api);
 
-        var job = h.Db.TranscriptionJobs.Single();
+        var job = h.Db.TranscriptionJobs.Single(j => j.JobId == jobId);
         Assert.NotNull(job.TrialConsumedAtUtc);
         Assert.Equal(firstStamp, job.TrialConsumedAtUtc); // the later polls did not re-stamp it
     }
@@ -237,7 +238,7 @@ public class TrialQuotaTests
         api.Status = TranscriptionStatus.Failed;
         await Poll(h, user, jobId, api);
 
-        Assert.Null(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc);
     }
 
     [Fact]
@@ -251,7 +252,7 @@ public class TrialQuotaTests
         api.Status = TranscriptionStatus.Processing;
         await Poll(h, user, jobId, api);
 
-        Assert.Null(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc);
     }
 
     [Fact]
@@ -267,8 +268,8 @@ public class TrialQuotaTests
         await Poll(h, user, jobId, api);
 
         // Left unspent on purpose: if this subscription lapses next year, these jobs must not already
-        // have eaten the three free ones.
-        Assert.Null(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        // have eaten the week's free one.
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc);
     }
 
     [Fact]
@@ -286,7 +287,7 @@ public class TrialQuotaTests
         Assert.True(result.IsFailure);
         Assert.Equal("TRANS_JOB_NOT_FOUND", result.Error.Code);
         Assert.Equal(0, api.PollCount); // and the ML service was never asked
-        Assert.Null(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc);
     }
 
     [Fact]
@@ -313,12 +314,12 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var second = Seed(h, "second@example.com");
-        Spend(h, first, 3, "phone-a");
+        Spend(h, first, FreeTier.TrialGenerations, "phone-a");
 
         var result = await Submit(h, second, device: "phone-a");
 
         // Adding a second Google account to an Android phone is four taps, and used to be worth a fresh
-        // trial. The three are shared by every account on the handset.
+        // trial. The week's free one is shared by every account on the handset.
         Assert.True(result.IsFailure);
         Assert.Equal("BILLING_FREE_TIER_LIMIT", result.Error.Code);
     }
@@ -326,13 +327,13 @@ public class TrialQuotaTests
     [Fact]
     public async Task A_second_account_on_the_handset_waits_for_the_first_accounts_running_job()
     {
-        // The handset's third free one is still running under the first account. The count shared charged
+        // The handset's last free one is still running under the first account. The count shared charged
         // jobs across the handset but held running ones per account only, so switching account while it ran
-        // was a fourth free transcription on the same phone.
+        // was one free transcription more on the same phone.
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var second = Seed(h, "second@example.com");
-        Spend(h, first, 2, "phone-a");
+        Spend(h, first, FreeTier.TrialGenerations - 1, "phone-a");
         var api = new FakeTranscriptionApi();
         Assert.True((await Submit(h, first, api, device: "phone-a")).IsSuccess);
 
@@ -346,12 +347,12 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var second = Seed(h, "second@example.com");
-        Spend(h, first, 1, "phone-a");
+        Spend(h, first, FreeTier.TrialGenerations, "phone-a");
 
         // FreeTier's doc forbids these two from disagreeing, and the device half is where they would: a
-        // pill reading "3 free left" above a paywall that refuses on the second is the bug this pins.
-        Assert.Equal(2, await Remaining(h, second, "phone-a"));
-        Assert.True((await Submit(h, second, device: "phone-a")).IsSuccess);
+        // pill reading "1 free left" above a paywall that refuses it is the bug this pins.
+        Assert.Equal(0, await Remaining(h, second, "phone-a"));
+        Assert.Equal("BILLING_FREE_TIER_LIMIT", (await Submit(h, second, device: "phone-a")).Error.Code);
     }
 
     [Fact]
@@ -360,16 +361,16 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var second = Seed(h, "second@example.com");
-        Spend(h, first, 3, "phone-a");
+        Spend(h, first, FreeTier.TrialGenerations, "phone-a");
         var api = new FakeTranscriptionApi();
 
         // Leaving the header out used to count the account and its inbox only, so every new account on the
-        // phone had a fresh three. The count shown is still the account's own, but the gate gives no free one.
-        Assert.Equal(3, await Remaining(h, second));
+        // phone had a fresh week. The count shown is still the account's own, but the gate gives no free one.
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, second));
         var refused = await Submit(h, second, api, noDevice: true);
 
         Assert.Equal("TRANS_DEVICE_REQUIRED", refused.Error.Code);
-        Assert.Empty(h.Db.TranscriptionJobs.Where(j => j.UserId == second.Id));
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => j.UserId == second.Id && !j.IsTrial));
     }
 
     [Fact]
@@ -377,7 +378,7 @@ public class TrialQuotaTests
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 3, "phone-a");
+        Spend(h, user, FreeTier.TrialGenerations, "phone-a");
 
         var result = await Submit(h, user, device: "phone-b");
 
@@ -393,46 +394,50 @@ public class TrialQuotaTests
         var free = Seed(h);
         var paid = Seed(h, "paid@example.com");
         GoPro(h, paid);
-        Spend(h, free, 3, "phone-a");
+        Spend(h, free, FreeTier.TrialGenerations, "phone-a");
 
         // Someone who pays does not inherit a flatmate's exhausted trial.
         Assert.True((await Submit(h, paid, device: "phone-a")).IsSuccess);
     }
 
-    // ---------------------------------------------------------------- three a week, back Friday 18:00 WAT
+    // ---------------------------------------------------------------- one a week, back Friday 18:00 WAT
 
     /// <summary>The week <see cref="Now"/> (Wed 19 Aug 2026) falls in ends on Fri 21 Aug at 18:00 WAT, 17:00 UTC.</summary>
     private static readonly DateTime Reset = new(2026, 8, 21, 17, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public async Task The_free_three_come_back_on_friday_at_six_west_africa_time()
+    public async Task The_free_one_comes_back_on_friday_at_six_west_africa_time()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
 
         h.Clock.UtcNow = Reset.AddMinutes(-1); // 17:59 WAT
         Assert.Equal(0, await Remaining(h, user));
         Assert.Equal("BILLING_FREE_TIER_LIMIT", (await Submit(h, user)).Error.Code);
 
         h.Clock.UtcNow = Reset; // 18:00 WAT
-        Assert.Equal(3, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, user));
         Assert.True((await Submit(h, user)).IsSuccess);
     }
 
     [Fact]
     public async Task Last_weeks_transcriptions_do_not_count_this_week()
     {
-        // An account that used its three before the change, or last week, simply has three this week.
+        // An account that used its free ones before the change, or last week, simply has this week's.
         using var h = new TestHarness(Now);
         var user = Seed(h);
         var lastWeek = Reset.AddDays(-7).AddMinutes(-1); // Fri 14 Aug, 17:59 WAT
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
             SpendAt(h, user, lastWeek, $"old-{i}");
+
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations, (await Shown(h, user)).FreeTranscriptionsRemaining);
+
         SpendAt(h, user, Reset.AddDays(-7), "this-week"); // Fri 14 Aug, 18:00 WAT: this week's first
 
-        Assert.Equal(2, await Remaining(h, user));
-        Assert.Equal(2, (await Shown(h, user)).FreeTranscriptionsRemaining);
+        Assert.Equal(FreeTier.TrialGenerations - 1, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations - 1, (await Shown(h, user)).FreeTranscriptionsRemaining);
     }
 
     [Fact]
@@ -442,35 +447,35 @@ public class TrialQuotaTests
         // the new week, and charged after six it is still last week's.
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 2);
+        Spend(h, user, FreeTier.TrialGenerations - 1);
         var api = new FakeTranscriptionApi();
         h.Clock.UtcNow = Reset.AddMinutes(-30);
         var jobId = (await Submit(h, user, api)).Value;
         Assert.Equal(0, await Remaining(h, user));
 
         h.Clock.UtcNow = Reset.AddMinutes(5);
-        Assert.Equal(3, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, user));
         api.Status = TranscriptionStatus.Done;
         await Poll(h, user, jobId, api);
 
         Assert.NotNull(h.Db.TranscriptionJobs.Single(j => j.JobId == jobId).TrialConsumedAtUtc);
-        Assert.Equal(3, await Remaining(h, user));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, user));
     }
 
     [Fact]
-    public async Task The_inbox_and_the_handset_share_this_weeks_three_but_not_last_weeks()
+    public async Task The_inbox_and_the_handset_share_this_weeks_one_but_not_last_weeks()
     {
         using var h = new TestHarness(Now);
         var first = Seed(h);
         var alias = Seed(h, "free+choir@example.com");
         var flatmate = Seed(h, "flatmate@example.com");
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
             SpendAt(h, first, Reset.AddDays(-7).AddHours(-1), $"old-{i}", "phone-a");
 
-        Assert.Equal(3, await Remaining(h, alias, "phone-b"));
-        Assert.Equal(3, await Remaining(h, flatmate, "phone-a"));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, alias, "phone-b"));
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, flatmate, "phone-a"));
 
-        Spend(h, first, 3, "phone-a");
+        Spend(h, first, FreeTier.TrialGenerations, "phone-a");
 
         Assert.Equal(0, await Remaining(h, alias, "phone-b")); // same inbox, another phone
         Assert.Equal(0, await Remaining(h, flatmate, "phone-a")); // another inbox, same phone
@@ -489,8 +494,8 @@ public class TrialQuotaTests
 
         Assert.True((await Submit(h, user, mode: mode)).IsSuccess);
 
-        Assert.False(h.Db.TranscriptionJobs.Single().PaidByCredit);
-        Assert.Equal(2, (await Shown(h, user)).FreeTranscriptionsRemaining);
+        Assert.False(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).PaidByCredit);
+        Assert.Equal(FreeTier.TrialGenerations - 1, (await Shown(h, user)).FreeTranscriptionsRemaining);
     }
 
     [Fact]
@@ -498,16 +503,16 @@ public class TrialQuotaTests
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 1);
+        Spend(h, user, FreeTier.TrialGenerations);
 
         var shown = await Shown(h, user);
 
-        Assert.Equal(2, shown.FreeTranscriptionsRemaining);
-        Assert.Equal(3, shown.FreeTranscriptionsPerWeek);
+        Assert.Equal(0, shown.FreeTranscriptionsRemaining);
+        Assert.Equal(FreeTier.TrialGenerations, shown.FreeTranscriptionsPerWeek);
         Assert.Equal(Reset, shown.FreeResetsAtUtc);
-        // The fields older apps read keep their meaning: free ones left plus bought ones, out of three plus bought.
-        Assert.Equal(2, shown.TrialGenerationsRemaining);
-        Assert.Equal(3, shown.TrialGenerationsTotal);
+        // The fields older apps read keep their meaning: free ones left plus bought ones, out of the week's plus bought.
+        Assert.Equal(0, shown.TrialGenerationsRemaining);
+        Assert.Equal(FreeTier.TrialGenerations, shown.TrialGenerationsTotal);
     }
 
     [Fact]
@@ -515,13 +520,13 @@ public class TrialQuotaTests
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
 
         var refused = await Submit(h, user);
 
         Assert.Equal("BILLING_FREE_TIER_LIMIT", refused.Error.Code);
-        Assert.Contains("this week's 3 free transcriptions", refused.Error.Message);
-        Assert.Contains("They come back on Friday at 17:00 UTC.", refused.Error.Message);
+        Assert.Contains("this week's free transcription.", refused.Error.Message);
+        Assert.Contains("It comes back on Friday at 17:00 UTC.", refused.Error.Message);
         Assert.DoesNotContain("West Africa", refused.Error.Message);
     }
 
@@ -534,12 +539,12 @@ public class TrialQuotaTests
         using var h = new TestHarness(Now);
         var user = SeedAbroad(h);
         await h.Db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s.SetProperty(u => u.TimeZone, zone));
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
 
         var refused = await Submit(h, user);
 
         Assert.Equal("BILLING_FREE_TIER_LIMIT", refused.Error.Code);
-        Assert.Equal($"You've used this week's 3 free transcriptions. They come back on {back}. " +
+        Assert.Equal($"You've used this week's free transcription. It comes back on {back}. " +
                      "Buy just this song, or upgrade to Pro for unlimited transcriptions.", refused.Error.Message);
     }
 
@@ -548,8 +553,9 @@ public class TrialQuotaTests
     [Fact]
     public async Task The_first_submission_from_a_handset_records_where_it_is()
     {
+        // A new account, so its trial covers both submissions: this is about the handset, not the allowance.
         using var h = new TestHarness(Now);
-        var user = Seed(h);
+        var user = Seed(h, trialSpent: false);
         var api = new FakeTranscriptionApi(); // one instance, so the two submissions get distinct job ids
         h.Country.Country = "NG";
         h.ClientIp.Current = "102.89.1.1";
@@ -575,9 +581,10 @@ public class TrialQuotaTests
     [Fact]
     public async Task A_new_account_on_a_known_handset_is_located_again()
     {
+        // New accounts, so the handset's trial covers both submissions: this is about the handset, not the allowance.
         using var h = new TestHarness(Now);
-        var first = Seed(h);
-        var second = Seed(h, "second@example.com");
+        var first = Seed(h, trialSpent: false);
+        var second = Seed(h, "second@example.com", trialSpent: false);
         var api = new FakeTranscriptionApi(); // shared, so the two submissions get distinct job ids
         h.Country.Country = "NG";
         await Submit(h, first, api, "phone-a");
@@ -593,13 +600,16 @@ public class TrialQuotaTests
 
     // ---------------------------------------------------------------- fixtures
 
-    private static User Seed(TestHarness h, string email = "free@example.com")
+    /// <param name="trialSpent">Past its trial (<see cref="TrialFixtures.SpendTrial"/>), as every test about the week is.</param>
+    private static User Seed(TestHarness h, string email = "free@example.com", bool trialSpent = true)
     {
         var user = User.Create("Free User", email, h.Hasher.Hash("password123"), Now.AddDays(-30));
 
         user.RecordCountry("NG");
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        if (trialSpent)
+            TrialFixtures.SpendTrial(h, user.Id);
         return user;
     }
 
@@ -611,6 +621,7 @@ public class TrialQuotaTests
             user.RecordCountry(country);
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, user.Id);
         return user;
     }
 

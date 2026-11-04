@@ -126,6 +126,7 @@ public class NeverLoseATakeTests
     {
         using var h = new TestHarness(Now);
         var ada = Seed(h);
+        TrialFixtures.SpendTrial(h, ada.Id); // past the trial, so it is charged as the week's free one
         var api = new Worker();
 
         var first = await Submit(h, ada, api, "take-7a.0");
@@ -134,7 +135,7 @@ public class NeverLoseATakeTests
         Assert.True(first.IsSuccess);
         Assert.Equal(first.Value, again.Value);
         Assert.Equal(1, api.Submits);
-        var row = Assert.Single(h.Db.TranscriptionJobs);
+        var row = Assert.Single(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
         Assert.Equal("take-7a.0", row.IdempotencyKey);
         Assert.Single(h.Db.TranscriptionLogs);
 
@@ -142,7 +143,7 @@ public class NeverLoseATakeTests
         api.Status = TranscriptionStatus.Done;
         await Poll(h, ada, api, first.Value);
         await Poll(h, ada, api, first.Value);
-        Assert.NotNull(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        Assert.NotNull(h.Db.TranscriptionJobs.Single(j => j.JobId == first.Value).TrialConsumedAtUtc);
         var allowance = await TrialUsage.ReadAsync(h.Db, ada.Id, null, null, Now, CancellationToken.None);
         Assert.Equal(1, allowance.FreeUsed);
     }
@@ -152,15 +153,16 @@ public class NeverLoseATakeTests
     {
         using var h = new TestHarness(Now);
         var ada = Seed(h);
+        TrialFixtures.SpendTrial(h, ada.Id); // past the trial: the week's free one is all there is
         var api = new Worker();
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
             Assert.True((await Submit(h, ada, api, $"take-{i}")).IsSuccess);
 
-        // The last answer was lost; the phone sends the third again: it is the third, not a fourth.
-        var repeat = await Submit(h, ada, api, "take-2");
+        // The last answer was lost; the phone sends the last one again: it is the last, not one more.
+        var repeat = await Submit(h, ada, api, $"take-{FreeTier.TrialGenerations - 1}");
         Assert.True(repeat.IsSuccess);
-        Assert.Equal(3, h.Db.TranscriptionJobs.Count());
-        Assert.False((await Submit(h, ada, api, "take-3")).IsSuccess); // a genuinely new one is refused
+        Assert.Equal(FreeTier.TrialGenerations, h.Db.TranscriptionJobs.Count(j => !j.IsTrial));
+        Assert.False((await Submit(h, ada, api, $"take-{FreeTier.TrialGenerations}")).IsSuccess); // a genuinely new one is refused
     }
 
     [Fact]

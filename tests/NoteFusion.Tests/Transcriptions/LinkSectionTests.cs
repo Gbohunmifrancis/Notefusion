@@ -217,7 +217,7 @@ public class LinkSectionTests
         Assert.Equal("Pick a section within the song.", pastTheEnd.Error.Message);
         Assert.Equal("Pick a section within the song.", nowhere.Error.Message);
         Assert.Null(api.LastOptions);
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public class LinkSectionTests
         Assert.True(result.IsFailure);
         Assert.Equal(TranscriptionErrors.LinkLive, result.Error);
         Assert.Null(live.LastOptions); // nothing reached the worker
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
     }
 
     [Fact]
@@ -335,11 +335,13 @@ public class LinkSectionTests
 
     // ---------------------------------------------------------------- fixtures
 
+    /// <summary>A free account past its trial (<see cref="TrialFixtures.SpendTrial"/>), so a link is its one-minute preview.</summary>
     private static User Seed(TestHarness h, string email = "free@example.com")
     {
         var user = User.Create("Free User", email, h.Hasher.Hash("password123"), Now.AddDays(-30));
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, user.Id);
         return user;
     }
 

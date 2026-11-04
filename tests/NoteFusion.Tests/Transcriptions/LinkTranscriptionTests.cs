@@ -18,7 +18,8 @@ namespace NoteFusion.Tests.Transcriptions;
 /// Linked songs: who may submit one, how much of it they get, which lane it runs in, and what it costs.
 /// A song is metered apart from the free transcription trial — twenty full songs a month on Pro, one
 /// short preview ever on free — and charged only when it finishes, so a link the platform refuses costs
-/// nothing. Downloads are Pro, so a free account's finished job comes back without its MIDI.
+/// nothing. Downloads are Pro, so a free account's finished job comes back without its MIDI. Every free account here is
+/// past its trial (<see cref="FreeTrial"/>, whose songs are whole and charged to the trial), so these are about after it.
 /// </summary>
 public class LinkTranscriptionTests
 {
@@ -39,7 +40,7 @@ public class LinkTranscriptionTests
         Assert.True(result.IsSuccess);
         Assert.Equal(SongCredits.FreePreviewSeconds, api.LastOptions!.MaxSeconds);
         Assert.Equal(TranscribePriority.Normal, api.LastOptions.Priority);
-        var job = Assert.Single(h.Db.TranscriptionJobs);
+        var job = Assert.Single(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
         Assert.Equal(TranscriptionJobKind.Link, job.Kind);
         Assert.False(job.WasPro);
         Assert.Null(job.SongCreditConsumedAtUtc); // nothing has finished yet
@@ -57,7 +58,7 @@ public class LinkTranscriptionTests
         await Poll(h, user, jobId, api);
         await Poll(h, user, jobId, api);
 
-        var job = h.Db.TranscriptionJobs.Single();
+        var job = h.Db.TranscriptionJobs.Single(j => !j.IsTrial);
         Assert.Equal(Now, job.SongCreditConsumedAtUtc);
         // A song is its own allowance, never one of the free recordings.
         Assert.Null(job.TrialConsumedAtUtc);
@@ -80,7 +81,7 @@ public class LinkTranscriptionTests
     [Fact]
     public async Task The_free_preview_is_once_ever_not_once_a_week()
     {
-        // The free weekly three are hums and recordings; the one song-link preview does not come back on Friday.
+        // The free weekly one is a hum or a recording; the one song-link preview does not come back on Friday.
         using var h = new TestHarness(Now);
         var user = Seed(h);
         SpendSongs(h, user, 1, pro: false, at: Now.AddDays(-60));
@@ -90,7 +91,7 @@ public class LinkTranscriptionTests
         Assert.Equal("BILLING_SONG_PREVIEW_USED", result.Error.Code);
         var shown = await Shown(h, user);
         Assert.Equal(0, shown.SongCreditsRemaining);
-        Assert.Equal(3, shown.FreeTranscriptionsRemaining); // a preview never spends a free one
+        Assert.Equal(FreeTier.TrialGenerations, shown.FreeTranscriptionsRemaining); // a preview never spends a free one
     }
 
     [Fact]
@@ -106,7 +107,7 @@ public class LinkTranscriptionTests
             .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, null), CancellationToken.None);
 
         Assert.Equal("TRANS_DEVICE_REQUIRED", result.Error.Code);
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
     }
 
     [Fact]
@@ -150,7 +151,7 @@ public class LinkTranscriptionTests
         api.Status = TranscriptionStatus.Failed;
         await Poll(h, user, jobId, api);
 
-        Assert.Null(h.Db.TranscriptionJobs.Single().SongCreditConsumedAtUtc);
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).SongCreditConsumedAtUtc);
         Assert.Equal(1, (await Shown(h, user)).SongCreditsRemaining);
     }
 
@@ -184,7 +185,7 @@ public class LinkTranscriptionTests
         Assert.True(result.IsSuccess);
         Assert.Equal(SongCredits.ProMaxSeconds, api.LastOptions!.MaxSeconds);
         Assert.Equal(TranscribePriority.High, api.LastOptions.Priority);
-        Assert.True(h.Db.TranscriptionJobs.Single().WasPro);
+        Assert.True(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).WasPro);
     }
 
     [Fact]
@@ -295,7 +296,7 @@ public class LinkTranscriptionTests
         Assert.Equal("TVRoZA==", result.Value.Result!.MidiBase64);
         Assert.NotNull(result.Value.Result.Parts);
         Assert.Equal("<satb/>", result.Value.Result.PartsMusicXml);
-        var job = h.Db.TranscriptionJobs.Single();
+        var job = h.Db.TranscriptionJobs.Single(j => !j.IsTrial);
         Assert.Equal(Now, job.SongCreditConsumedAtUtc);
         Assert.Null(job.TrialConsumedAtUtc);
     }
@@ -348,7 +349,7 @@ public class LinkTranscriptionTests
         var submitted = await SubmitUpload(h, user, api, separate: true);
 
         Assert.True(submitted.IsSuccess);
-        var job = Assert.Single(h.Db.TranscriptionJobs);
+        var job = Assert.Single(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
         Assert.Equal(TranscriptionJobKind.Song, job.Kind);
         Assert.True(job.WasPro);
         Assert.Null(job.SongCreditConsumedAtUtc);
@@ -359,8 +360,8 @@ public class LinkTranscriptionTests
         await Poll(h, user, submitted.Value, api);
         await Poll(h, user, submitted.Value, api);
 
-        Assert.Equal(Now, h.Db.TranscriptionJobs.Single().SongCreditConsumedAtUtc);
-        Assert.Null(h.Db.TranscriptionJobs.Single().TrialConsumedAtUtc);
+        Assert.Equal(Now, h.Db.TranscriptionJobs.Single(j => !j.IsTrial).SongCreditConsumedAtUtc);
+        Assert.Null(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).TrialConsumedAtUtc);
         Assert.Equal(19, (await Shown(h, user)).SongCreditsRemaining);
     }
 
@@ -408,7 +409,7 @@ public class LinkTranscriptionTests
         api.Status = TranscriptionStatus.Done;
         await Poll(h, user, submitted.Value, api);
 
-        var job = h.Db.TranscriptionJobs.Single();
+        var job = h.Db.TranscriptionJobs.Single(j => !j.IsTrial);
         Assert.Equal(TranscriptionJobKind.Upload, job.Kind);
         Assert.Null(job.SongCreditConsumedAtUtc);
         Assert.Equal(20, (await Shown(h, user)).SongCreditsRemaining);
@@ -417,7 +418,7 @@ public class LinkTranscriptionTests
     [Fact]
     public async Task A_free_accounts_song_upload_is_not_one_of_the_free_weekly_ones()
     {
-        // The free weekly three are hums and recordings. A song with the voice isolated takes a bought
+        // The free weekly one is a hum or a recording. A song with the voice isolated takes a bought
         // transcription or Pro, like a whole linked song; with neither it is refused before the worker is asked.
         using var h = new TestHarness(Now);
         var user = Seed(h);
@@ -426,9 +427,9 @@ public class LinkTranscriptionTests
         var submitted = await SubmitUpload(h, user, api, separate: true);
 
         Assert.Equal("BILLING_SONG_NOT_FREE", submitted.Error.Code);
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
         var shown = await Shown(h, user);
-        Assert.Equal(3, shown.FreeTranscriptionsRemaining); // the week's free ones are untouched
+        Assert.Equal(FreeTier.TrialGenerations, shown.FreeTranscriptionsRemaining); // the week's free one is untouched
         Assert.Equal(1, shown.SongCreditsRemaining); // and so is the one link preview
         Assert.True((await SubmitUpload(h, user, api, separate: false)).IsSuccess); // a hum still goes
     }
@@ -527,7 +528,7 @@ public class LinkTranscriptionTests
         Assert.Equal("TRANS_INVALID_KEYBOARD_TRANSPOSE", link.Error.Code);
         Assert.Equal("Keyboard transpose must be a whole number of semitones from -11 to 11.", upload.Error.Message);
         Assert.Null(api.LastOptions);
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
     }
 
     // ---------------------------------------------------------------- beats in a bar and tempo
@@ -595,7 +596,7 @@ public class LinkTranscriptionTests
         Assert.Equal(ErrorType.Validation, upload.Error.Type);
         Assert.Equal("Beats in a bar must be 2/4, 3/4, 4/4 or 6/8, or left as Not sure.", upload.Error.Message);
         Assert.Null(api.LastOptions);
-        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.TranscriptionJobs.Where(j => !j.IsTrial));
     }
 
     [Theory]
@@ -665,7 +666,7 @@ public class LinkTranscriptionTests
                 CancellationToken.None);
 
         Assert.Equal(TranscriptionMode.Chords, api.LastOptions!.Mode);
-        Assert.Equal(kind, h.Db.TranscriptionJobs.Single().Kind);
+        Assert.Equal(kind, h.Db.TranscriptionJobs.Single(j => !j.IsTrial).Kind);
     }
 
     [Fact]
@@ -682,7 +683,7 @@ public class LinkTranscriptionTests
         Assert.Equal(["F", "Dm"], result.Value.Result.Chords!.Select(c => c.Symbol)); // chords are not a Pro extra
 
         // The cached copy keeps them for a poll after the worker has forgotten the job.
-        var cached = TranscriptionResultCache.Deserialize(h.Db.TranscriptionJobs.Single().ResultJson!)!;
+        var cached = TranscriptionResultCache.Deserialize(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).ResultJson!)!;
         Assert.Equal(result.Value.Result.Chords, cached.Chords);
         Assert.Equal("heard", cached.ChordsSource);
     }
@@ -695,6 +696,7 @@ public class LinkTranscriptionTests
         user.RecordCountry("GB");
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, user.Id); // past its trial: the preview, the cap and the lane are what comes after
         return user;
     }
 
