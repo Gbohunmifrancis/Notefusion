@@ -47,6 +47,12 @@ export type ResultParams = {
    */
   transposedBy?: number;
   /**
+   * Playback and Learn my part on this sheet for a free owner, as the server said: the job's `proFeatures` for a fresh
+   * result, the saved sheet's for a reopen. False locks them for a free account (`lib/playbackLock`); absent never
+   * does (an older server, a hymn, a choir's sheet).
+   */
+  proFeatures?: boolean;
+  /**
    * Opened straight from its finished job (the record or link flow, or the job's notification): Doh's toast
    * celebrates it, once per job. Never set on a reopen from the Library or Home.
    */

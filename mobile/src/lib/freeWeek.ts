@@ -1,13 +1,21 @@
 /**
- * A free account's weekly transcriptions: how many are left and when they come back.
+ * A free account's trial and weekly transcriptions: how many are left and when the weekly ones come back.
  *
- * Free accounts get 3 hummed or recorded transcriptions a week; the week turns every Friday
- * at 17:00 UTC for everyone (`FreeTier` in the API). The API sends the moment as
+ * A free account's first transcriptions are its trial (`FreeTrial` in the API, 2): each has everything Pro has —
+ * whole songs from a link, the voice separated, playback, Learn my part, parts — and only those that came out well
+ * count. After it, a free account gets the week's free hummed or recorded transcription (`FreeTier`, 1), the sheet
+ * alone; the week turns every Friday at 17:00 UTC for everyone. The API sends the moment as
  * `freeResetsAtUtc`; this shows it in the phone's own time ("Friday 1pm" in New York), never in
  * another zone's. The web app keeps its own copy in `web-site/assets/freeweek.js`.
  */
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * The trial's size, only for words said before the server has: a signed-out screen, an older server. Anything shown
+ * to an account takes the number from its subscription (`freeTrialTotal`).
+ */
+export const FREE_TRIAL_TRANSCRIPTIONS = 2;
 
 /** What to say when the API did not send the moment (an older API): the rule itself, in UTC. */
 export const FREE_RESET_FALLBACK = "Friday 17:00 UTC";
@@ -35,6 +43,8 @@ export interface FreeWeekSource {
   freeTranscriptionsRemaining?: number;
   freeTranscriptionsPerWeek?: number;
   freeResetsAtUtc?: string | null;
+  freeTrialRemaining?: number;
+  freeTrialTotal?: number;
 }
 
 export interface FreeWeek {
@@ -59,4 +69,23 @@ export function freeWeek(sub: FreeWeekSource | null | undefined): FreeWeek | nul
     left = Math.max(0, (sub.trialGenerationsRemaining ?? 0) - (sub.boughtTranscriptionsRemaining ?? 0));
   }
   return { left: Math.max(0, left ?? 0), total, back: freeResetLabel(sub.freeResetsAtUtc) };
+}
+
+export interface FreeTrial {
+  /** Trial transcriptions left (0 once spent, and from an older server that has no trial). */
+  left: number;
+  /** The trial's size. */
+  total: number;
+}
+
+/** The trial from the subscription the API returned; null without one. */
+export function freeTrial(sub: FreeWeekSource | null | undefined): FreeTrial | null {
+  if (!sub) return null;
+  const total = typeof sub.freeTrialTotal === "number" && sub.freeTrialTotal > 0 ? sub.freeTrialTotal : FREE_TRIAL_TRANSCRIPTIONS;
+  return { left: Math.max(0, Math.min(total, sub.freeTrialRemaining ?? 0)), total };
+}
+
+/** The trial while some is left: "Trial: 2 of 2 left · everything Pro has". */
+export function trialLine(left: number, total: number): string {
+  return `Trial: ${left} of ${total} left · everything Pro has`;
 }

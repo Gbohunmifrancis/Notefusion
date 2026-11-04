@@ -5,8 +5,9 @@ import { recordKindChoices, type KindBilling } from "./recordKind.ts";
 const free = (over: Partial<KindBilling> = {}): KindBilling => ({
   known: true,
   isPro: false,
-  freeRemaining: 2,
+  freeRemaining: 1,
   boughtRemaining: 0,
+  trialRemaining: 0,
   ...over,
 });
 
@@ -26,17 +27,29 @@ test("the remembered answer comes first and wears the Last time chip", () => {
 
 test("free with none bought: the song row says so up front (board 03, Night)", () => {
   assert.deepEqual(costs("voice", free()), [
-    "voice*: Uses 1 of 2 free this week",
+    "voice*: Uses your last free one this week",
     "song: Needs Pro or a bought song",
   ]);
 });
 
 test("free with bought songs: the song uses a bought one", () => {
-  assert.deepEqual(costs("song", free({ boughtRemaining: 2, freeRemaining: 3 })), [
+  assert.deepEqual(costs("song", free({ boughtRemaining: 2 })), [
     "song*: Uses 1 of your 2 bought songs",
-    "voice: Uses 1 of 3 free this week",
+    "voice: Uses your last free one this week",
   ]);
+  // The count is the server's: more than one free left reads as a count.
+  assert.equal(recordKindChoices("voice", free({ freeRemaining: 3 }))[0]!.cost, "Uses 1 of 3 free this week");
   assert.equal(recordKindChoices("song", free({ boughtRemaining: 1 }))[0]!.cost, "Uses your last bought song");
+});
+
+test("the trial is spent first, by a song or a tune, and a song can be sent on it", () => {
+  assert.deepEqual(costs("voice", free({ trialRemaining: 2, boughtRemaining: 1 })), [
+    "voice*: Uses 1 of the 2 left in your trial",
+    "song: Uses 1 of the 2 left in your trial",
+  ]);
+  assert.equal(recordKindChoices("song", free({ trialRemaining: 1 }))[0]!.cost, "Uses the last of your trial");
+  // A file offers the song first while the trial lasts.
+  assert.deepEqual(recordKindChoices("voice", free({ trialRemaining: 2 }), { answered: false, fromMic: false }).map((c) => c.kind), ["song", "voice"]);
 });
 
 test("free with the week's free ones gone: a tune is paid from the bought ones", () => {

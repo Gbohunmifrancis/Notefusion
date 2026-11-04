@@ -43,6 +43,7 @@ export function savedSheetParams(full: SavedTranscription): {
   title: string;
   fromLink: boolean;
   transposedBy: number;
+  proFeatures?: boolean;
 } {
   return {
     result: resultFromSaved(full),
@@ -50,6 +51,8 @@ export function savedSheetParams(full: SavedTranscription): {
     title: full.title,
     fromLink: !!full.fromLink,
     transposedBy: full.transposedBy ?? 0,
+    // Playback and Learn my part for a free owner (lib/playbackLock); absent from an older server.
+    proFeatures: full.proFeatures,
   };
 }
 

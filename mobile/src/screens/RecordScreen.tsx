@@ -45,6 +45,7 @@ import { audioRefused, canImport, isPageFile, isScoreFile } from "../lib/importF
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
+import { FREE_TRIAL_TRANSCRIPTIONS, trialLine } from "../lib/freeWeek";
 import { billingApi, previewApi } from "../api/endpoints";
 import type { Plan } from "../api/types";
 import {
@@ -339,14 +340,17 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     freeRemaining,
     freePerWeek,
     freeBack,
+    freeTrialRemaining,
+    freeTrialTotal,
     refresh,
     subscription,
   } = useSubscription();
   /**
    * A song with instruments (the voice isolated first) is not one of the free weekly ones: it
-   * takes Pro or a bought song. Known-and-free only, so a dropped billing request fails open.
+   * takes Pro, the trial (everything Pro has) or a bought song. Known-and-free only, so a dropped
+   * billing request fails open; the server decides anyway.
    */
-  const songNeedsCredit = known && !isPro && boughtRemaining <= 0;
+  const songNeedsCredit = known && !isPro && freeTrialRemaining <= 0 && boughtRemaining <= 0;
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -537,9 +541,10 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       refresh();
       // Practised today, so today's reminder has nothing to nag about. Fire-and-forget.
       void markPractisedToday();
-      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle });
+      const proFeatures = state.proFeatures ?? undefined;
+      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures });
     }
-  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, nav, reset, refresh, rememberSubmit, guest, guestNav]);
+  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh, rememberSubmit, guest, guestNav]);
 
   /**
    * Explains an exhausted trial and offers the way out.
@@ -597,7 +602,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         title: "Songs need Pro or a bought song",
         message:
           `A song's voice is lifted out of the band first, which takes Pro or a bought song. ` +
-          `Your ${freePerWeek} free ones a week are for hums and a voice on its own.` +
+          (freePerWeek === 1
+            ? "Your free one a week is for hums and a voice on its own."
+            : `Your ${freePerWeek} free ones a week are for hums and a voice on its own.`) +
           (kept ? KEPT_LINE : ""),
         choices: [
           ...(sendAsTune
@@ -868,6 +875,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         songCreditsRemaining: subscription?.songCreditsRemaining,
         freeRemaining,
         boughtRemaining,
+        trialRemaining: freeTrialRemaining,
       }, { answered: importKindAnswered(), fromMic });
       showDialog({
         title: "What is this recording?",
@@ -1437,17 +1445,23 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                   // A one-line pill about 27 px tall: the slop makes it 44 to a thumb.
                   hitSlop={{ top: 9, bottom: 9, left: 8, right: 8 }}
                   accessibilityLabel={
-                    trialRemaining > 0 ? "See Pro plans" : `Free ones back ${freeBack}. See Pro plans`
+                    freeTrialRemaining > 0
+                      ? `${trialLine(freeTrialRemaining, freeTrialTotal)}. See Pro plans`
+                      : trialRemaining > 0
+                        ? "See Pro plans"
+                        : `Free ones back ${freeBack}. See Pro plans`
                   }
                   accessibilityRole="button"
                 >
                   {/* Spent is said plainly, in the quiet pill: no lock, no red. */}
                   <Text style={[styles.trialPillText, trialRemaining <= 0 && styles.trialPillTextSpent]}>
-                    {freeRemaining > 0
-                      ? `${freeRemaining} of ${freePerWeek} free this week · back ${freeBack}`
-                      : boughtRemaining > 0
-                        ? `${boughtRemaining} bought left · free back ${freeBack}`
-                        : `Free ones back ${freeBack}`}
+                    {freeTrialRemaining > 0
+                      ? trialLine(freeTrialRemaining, freeTrialTotal)
+                      : freeRemaining > 0
+                        ? `${freeRemaining} of ${freePerWeek} free this week · back ${freeBack}`
+                        : boughtRemaining > 0
+                          ? `${boughtRemaining} bought left · free back ${freeBack}`
+                          : `Free ones back ${freeBack}`}
                   </Text>
                   {/* It opens the plans, so it says so (board n-ux-low Q5d). */}
                   <Icon name="chevron" size={14} color={colors.textMuted} />
@@ -1528,7 +1542,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
             or our fault — the take is kept, with Send it again; anything else in the API's words. */}
         {guest && guestRefused?.refusal === "used" ? (
           <GuestAccountCard
-            message="This phone has had its free preview. Create a free account for 3 a week."
+            message={`This phone has had its free preview. Create a free account: your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has.`}
             primary="Create a free account"
             style={styles.errCard}
           />

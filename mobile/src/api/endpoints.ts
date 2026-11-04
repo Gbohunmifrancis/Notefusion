@@ -994,7 +994,7 @@ export const adminApi = {
       .post(`/api/admin/users/${id}/send-password-reset`, { note })
       .then(() => undefined),
 
-  /** Gives an account this week's free three back. */
+  /** Gives an account this week's free ones back. */
   resetTrialQuota: (id: string, note?: string) =>
     api
       .post<number>(`/api/admin/users/${id}/reset-trial`, { note })

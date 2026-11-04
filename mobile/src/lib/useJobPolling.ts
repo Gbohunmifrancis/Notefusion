@@ -51,6 +51,8 @@ export interface JobState {
    */
   savedId: string | null;
   savedTitle: string | null;
+  /** The finished job's `proFeatures` (playback and Learn my part, lib/playbackLock); null when the server did not say. */
+  proFeatures: boolean | null;
 }
 
 const IDLE: JobState = {
@@ -68,6 +70,7 @@ const IDLE: JobState = {
   canRetry: false,
   savedId: null,
   savedTitle: null,
+  proFeatures: null,
 };
 
 const TERMINAL: TranscriptionStatus[] = ["done", "failed"];
@@ -170,6 +173,7 @@ export function useJobPolling() {
       source: job.source ?? job.result?.source ?? null,
       savedId: typeof job.savedId === "string" ? job.savedId : null,
       savedTitle: typeof job.savedTitle === "string" ? job.savedTitle : null,
+      proFeatures: typeof job.proFeatures === "boolean" ? job.proFeatures : null,
     });
   }, [stopFollowing, stopSuperseded]);
 

@@ -18,7 +18,7 @@ import { navigationRef } from './notificationLink';
 import { welcomeStep } from './proWelcome';
 import { PRO_FEATURES } from './proFeatures';
 import type { Subscription } from '../api/types';
-import { FREE_RESET_FALLBACK, freeWeek } from './freeWeek';
+import { FREE_RESET_FALLBACK, FREE_TRIAL_TRANSCRIPTIONS, freeTrial, freeWeek } from './freeWeek';
 import { listenAllowance } from './listenAnywhere';
 import { syncListenAllowance } from './listenAnywhereBridge';
 import type { PaymentCheckResult } from './checkoutExit';
@@ -75,17 +75,25 @@ interface SubscriptionState {
   known: boolean;
   loading: boolean;
   /**
-   * Transcriptions left for a hum or recording: this week's free ones plus the bought ones,
+   * Transcriptions left for a hum or recording: the trial left, this week's free ones and the bought ones,
    * from the server. Falls back to the full allowance while unknown, for the same fail-open
    * reason as `known`: a dropped billing request must not read as "0 left" and block the
    * microphone. Gates pair it with `known`.
    */
   trialRemaining: number;
-  /** The week's free allowance plus any bought, so copy can say "2 of 5" without repeating the 5. */
+  /** The trial left, the week's free allowance and any bought, so copy can say "2 of 5" without repeating the 5. */
   trialTotal: number;
-  /** This week's free hums and recordings left, bought ones apart (fails open like `trialRemaining`). */
+  /**
+   * The free trial left (`freeTrialRemaining`): a free account's first transcriptions, each with everything Pro has
+   * (songs from links, the voice separated, playback, Learn my part). 0 on Pro, once spent, and until the server has
+   * answered — copy that shows it pairs it with `known`.
+   */
+  freeTrialRemaining: number;
+  /** The trial's size (2), from the server once it has answered. */
+  freeTrialTotal: number;
+  /** This week's free hums and recordings left, the trial and bought ones apart (fails open like `trialRemaining`). */
   freeRemaining: number;
-  /** Free hums and recordings a week (3). */
+  /** Free hums and recordings a week after the trial (1). */
   freePerWeek: number;
   /** When this week's free ones come back, in the phone's time ("Friday 6pm"). */
   freeBack: string;
@@ -125,12 +133,13 @@ interface SubscriptionState {
 const SubscriptionContext = createContext<SubscriptionState | undefined>(undefined);
 
 /**
- * Only used before the server has answered. The real number always comes from the
- * server (`FreeTier.TrialGenerationsFor`, three a week everywhere); this matches it so the
- * pill does not change under the user when the answer lands, and keeps a dropped
- * request from looking like an exhausted trial.
+ * Only used before the server has answered. The real numbers always come from the
+ * server (`FreeTier.TrialGenerationsFor`, one a week everywhere, after the trial's two); these match a new account's
+ * so the pill does not change under the user when the answer lands, and keep a dropped
+ * request from looking like an exhausted allowance.
  */
-const DEFAULT_TRIAL_TOTAL = 3;
+const DEFAULT_TRIAL_TOTAL = FREE_TRIAL_TRANSCRIPTIONS + 1;
+const DEFAULT_FREE_PER_WEEK = 1;
 
 /**
  * Where the last successful answer is kept, per account, so a cold start can paint Pro before the
@@ -610,18 +619,23 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   }, [userId, load]);
 
   const week = useMemo(() => freeWeek(subscription), [subscription]);
+  const trial = useMemo(() => freeTrial(subscription), [subscription]);
 
   // "Listen from anywhere" (Android) shows the allowance with no JS running — the pill's line, the "none left"
   // card — so the native side is handed it whenever it changes (lib/listenAnywhereBridge).
   const isPro = subscription?.isActive ?? false;
-  const freeRemaining = week?.left ?? DEFAULT_TRIAL_TOTAL;
-  const freePerWeek = week?.total ?? DEFAULT_TRIAL_TOTAL;
+  const freeRemaining = week?.left ?? DEFAULT_FREE_PER_WEEK;
+  const freePerWeek = week?.total ?? DEFAULT_FREE_PER_WEEK;
+  const trialLeft = isPro ? 0 : (trial?.left ?? 0);
+  const trialSize = trial?.total ?? FREE_TRIAL_TRANSCRIPTIONS;
   const freeBack = week?.back ?? FREE_RESET_FALLBACK;
   const boughtRemaining = isPro ? 0 : (subscription?.boughtTranscriptionsRemaining ?? 0);
   useEffect(() => {
     if (!userId) return;
-    syncListenAllowance(listenAllowance({ isPro, known, freeRemaining, freePerWeek, freeBack, boughtRemaining }));
-  }, [userId, isPro, known, freeRemaining, freePerWeek, freeBack, boughtRemaining]);
+    syncListenAllowance(
+      listenAllowance({ isPro, known, freeRemaining, freePerWeek, freeBack, boughtRemaining, freeTrialRemaining: trialLeft, freeTrialTotal: trialSize }),
+    );
+  }, [userId, isPro, known, freeRemaining, freePerWeek, freeBack, boughtRemaining, trialLeft, trialSize]);
 
   const value = useMemo<SubscriptionState>(
     () => ({
@@ -632,8 +646,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       loading,
       trialRemaining: subscription?.trialGenerationsRemaining ?? DEFAULT_TRIAL_TOTAL,
       trialTotal: subscription?.trialGenerationsTotal ?? DEFAULT_TRIAL_TOTAL,
-      freeRemaining: week?.left ?? DEFAULT_TRIAL_TOTAL,
-      freePerWeek: week?.total ?? DEFAULT_TRIAL_TOTAL,
+      freeTrialRemaining: subscription?.isActive ? 0 : (trial?.left ?? 0),
+      freeTrialTotal: trial?.total ?? FREE_TRIAL_TRANSCRIPTIONS,
+      freeRemaining: week?.left ?? DEFAULT_FREE_PER_WEEK,
+      freePerWeek: week?.total ?? DEFAULT_FREE_PER_WEEK,
       freeBack: week?.back ?? FREE_RESET_FALLBACK,
       boughtRemaining: subscription?.isActive ? 0 : subscription?.boughtTranscriptionsRemaining ?? 0,
       boughtTotal: subscription?.boughtTranscriptionsTotal ?? 0,
@@ -647,6 +663,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     [
       subscription,
       week,
+      trial,
       known,
       loading,
       load,

@@ -96,6 +96,15 @@ test("no plans loaded: no prices, the rows go without them", () => {
 });
 
 test("the limit says when the free ones come back, and mentions bought ones when they are spent too", () => {
+  assert.deepEqual(limitCopy(1, 0, "Friday 6pm"), {
+    title: "This week's free one is used",
+    message: "It comes back Friday 6pm. Everything you've transcribed stays in your library.",
+  });
+  assert.equal(
+    limitCopy(1, 2, "Friday 6pm").message,
+    "You've used this week's free one and the 2 you bought. The free one comes back Friday 6pm.",
+  );
+  // The number is the server's: more than one a week still reads as a count.
   assert.deepEqual(limitCopy(3, 0, "Friday 6pm"), {
     title: "This week's 3 free ones are used",
     message: "They come back Friday 6pm. Everything you've transcribed stays in your library.",

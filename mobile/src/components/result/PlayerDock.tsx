@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { Icon } from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +27,10 @@ const ENTER_RISE = 8;
  * the piano rendering of the notes; on a sheet with the song's backing (boards o-backing O1, O3) the dock grows a
  * hairline and "Song backing" with its switch and the Solfa · Backing balance, and play, pause and the scrubber drive
  * both on one clock. Every other sheet's dock is exactly as it was.
+ *
+ * `locked` (lib/playbackLock: a free account's weekly sheet, made after its trial) keeps the dock's place but plays
+ * nothing: the play button wears a lock, the line says "Playback and Learn my part are Pro." and a tap anywhere on it
+ * opens the plans. No scrubber, no Practise and no backing, as each of them is playback.
  */
 export function PlayerDock({
   practice,
@@ -34,6 +38,7 @@ export function PlayerDock({
   lift = 0,
   onHeight,
   backing,
+  locked,
 }: {
   practice: Practice;
   /** Learn my part, or Rehearse for a sheet without parts (ResultScreen `practiseNow`). */
@@ -44,6 +49,8 @@ export function PlayerDock({
   onHeight?: (height: number) => void;
   /** The song's backing rows; absent (or `none`) on every sheet without a backing to speak of. */
   backing?: BackingControlProps;
+  /** Playback is Pro on this sheet: the line to show and where a tap goes (the plans). */
+  locked?: { line: string; onUnlock: () => void };
 }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -67,11 +74,34 @@ export function PlayerDock({
     void practice.seekTo(clamp(position + seconds, 0, duration));
   };
 
+  const dockStyle = [styles.dock, { bottom: insets.bottom + 10 + lift, opacity: enter, transform: [{ translateY: rise }] }];
+  const onLayout = onHeight ? (e: LayoutChangeEvent) => onHeight(Math.round(e.nativeEvent.layout.height)) : undefined;
+
+  if (locked) {
+    return (
+      <Animated.View style={dockStyle} onLayout={onLayout}>
+        <Touchable
+          onPress={locked.onUnlock}
+          style={styles.row}
+          radius={radii.lg}
+          accessibilityRole="button"
+          accessibilityLabel={`${locked.line} See Pro plans`}
+        >
+          <View style={[styles.play, styles.playIdle]}>
+            <Icon name="lock" size={18} color={colors.text} />
+          </View>
+          <View style={styles.progress}>
+            <Text style={styles.lockedLine}>{locked.line}</Text>
+            <Text style={styles.lockedHint}>See Pro plans</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.textFaint} />
+        </Touchable>
+      </Animated.View>
+    );
+  }
+
   return (
-    <Animated.View
-      style={[styles.dock, { bottom: insets.bottom + 10 + lift, opacity: enter, transform: [{ translateY: rise }] }]}
-      onLayout={onHeight ? (e) => onHeight(Math.round(e.nativeEvent.layout.height)) : undefined}
-    >
+    <Animated.View style={dockStyle} onLayout={onLayout}>
       <View style={styles.row}>
         <Touchable
           onPress={() => void practice.togglePlay()}
@@ -202,4 +232,6 @@ const makeStyles = (c: Palette) =>
       borderColor: c.border,
     },
     practiseLabel: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
+    lockedLine: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
+    lockedHint: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted, marginTop: 2 },
   });

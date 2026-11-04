@@ -65,6 +65,7 @@ import { REFRESH_FAILED, isUnopened, unsavedStillShown } from '../lib/savedSheet
 import { PROGRESS_WAIT_MS, recentReveal, type RecentReveal } from '../lib/homeReveal';
 import { useSeason } from '../lib/seasonStore';
 import { activeSeason, costumeOf, homeTitle, seasonTint, seasonWords } from '../lib/season';
+import { playbackLocked } from '../lib/playbackLock';
 import { Snowfall } from '../components/season/Snowfall';
 import { Bats } from '../components/season/Bats';
 
@@ -101,7 +102,7 @@ export function HomeScreen({ navigation }: Props) {
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   useWhatsNew();
   const { user } = useAuth();
-  const { isPro, known, freeRemaining, boughtRemaining, refresh: refreshSubscription } = useSubscription();
+  const { isPro, known, freeRemaining, boughtRemaining, freeTrialRemaining, refresh: refreshSubscription } = useSubscription();
   const focused = useIsFocused();
   /** The whole library as last read: Recent shows its newest, and the folder choices come from all of it. */
   const [all, setAll] = useState<SavedTranscription[]>([]);
@@ -324,7 +325,8 @@ export function HomeScreen({ navigation }: Props) {
   const dohOn = useDohSuggestions();
   const joinedAt = useAccountJoinedAt(user?.id);
   const freeLeft = known && !isPro ? freeRemaining : null;
-  const canTranscribe = !known || isPro || freeRemaining > 0 || boughtRemaining > 0;
+  const trialLeft = known && !isPro ? freeTrialRemaining : null;
+  const canTranscribe = !known || isPro || freeTrialRemaining > 0 || freeRemaining > 0 || boughtRemaining > 0;
   const [card, setCard] = useState<DohSuggestion | null>(null);
   const [cardGoing, setCardGoing] = useState(false);
   const dohMemory = useRef<DohMemory>(EMPTY_DOH_MEMORY);
@@ -393,10 +395,16 @@ export function HomeScreen({ navigation }: Props) {
         now: now.getTime(),
         hour: now.getHours(),
         day: localDay(now),
-        sheets: all.map((s) => ({ id: s.id, title: s.title, savedAt: parseUtc(s.createdAtUtc) })),
+        sheets: all.map((s) => ({
+          id: s.id,
+          title: s.title,
+          savedAt: parseUtc(s.createdAtUtc),
+          locked: playbackLocked({ known, isPro, proFeatures: s.proFeatures }),
+        })),
         streak: practice.streak,
         joinedAt,
         freeLeft,
+        trialLeft,
         canTranscribe,
       },
       dohMemory.current,
@@ -405,7 +413,7 @@ export function HomeScreen({ navigation }: Props) {
     void saveDohMemory(user.id, memory);
     setCard(next);
     // Read when `revealed` or `visit` changes: every return to Home chooses again, once.
-  }, [revealed, visit, dohOn, user, memoryFor, listReady, practice, all, joinedAt, freeLeft, canTranscribe]);
+  }, [revealed, visit, dohOn, user, memoryFor, listReady, practice, all, joinedAt, freeLeft, trialLeft, canTranscribe, known, isPro]);
 
   /** × or the card's action: it leaves Home, and does not come back for this context. */
   function putCardAway(c: DohSuggestion) {

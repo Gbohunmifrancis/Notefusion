@@ -194,14 +194,18 @@ export function monthPrice(monthly: Pick<Plan, "amountMinor" | "currency"> | und
 
 /**
  * The limit sheet's words: when the free ones come back, and that nothing already made is lost.
- * With bought ones also spent, the line says so.
+ * With bought ones also spent, the line says so. The number is the server's (`freeTranscriptionsPerWeek`): one a
+ * week reads "this week's free one", more "this week's 3 free ones".
  */
 export function limitCopy(freePerWeek: number, boughtTotal: number, freeBack: string): { title: string; message: string } {
+  const one = freePerWeek === 1;
+  const week = one ? "this week's free one" : `this week's ${freePerWeek} free ones`;
+  const back = one ? "The free one comes back" : "The free ones come back";
   return {
-    title: `This week's ${freePerWeek} free ones are used`,
+    title: one ? "This week's free one is used" : `This week's ${freePerWeek} free ones are used`,
     message:
       boughtTotal > 0
-        ? `You've used this week's ${freePerWeek} free ones and the ${boughtTotal} you bought. The free ones come back ${freeBack}.`
-        : `They come back ${freeBack}. Everything you've transcribed stays in your library.`,
+        ? `You've used ${week} and the ${boughtTotal} you bought. ${back} ${freeBack}.`
+        : `${one ? "It comes back" : "They come back"} ${freeBack}. Everything you've transcribed stays in your library.`,
   };
 }

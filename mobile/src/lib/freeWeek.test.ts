@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FREE_RESET_FALLBACK, freeResetLabel, freeWeek } from "./freeWeek.ts";
+import { FREE_RESET_FALLBACK, FREE_TRIAL_TRANSCRIPTIONS, freeResetLabel, freeTrial, freeWeek, trialLine } from "./freeWeek.ts";
 
 /** Runs `fn` with the process in time zone `tz` (Node re-reads TZ when it changes). */
 function inZone<T>(tz: string, fn: () => T): T {
@@ -35,19 +35,32 @@ test("without a moment from the API, the rule itself, in UTC and never another z
   assert.equal(FREE_RESET_FALLBACK, "Friday 17:00 UTC");
 });
 
-test("this week's free ones come from the weekly fields, bought ones apart", () => {
-  const week = inZone("Africa/Lagos", () =>
-    freeWeek({
-      trialGenerationsRemaining: 3,
-      trialGenerationsTotal: 4,
-      boughtTranscriptionsRemaining: 1,
-      boughtTranscriptionsTotal: 1,
-      freeTranscriptionsRemaining: 2,
-      freeTranscriptionsPerWeek: 3,
-      freeResetsAtUtc: RESET,
-    }),
-  );
-  assert.deepEqual(week, { left: 2, total: 3, back: "Friday 6pm" });
+test("this week's free ones come from the weekly fields, the trial and bought ones apart", () => {
+  const sub = {
+    trialGenerationsRemaining: 4,
+    trialGenerationsTotal: 4,
+    boughtTranscriptionsRemaining: 1,
+    boughtTranscriptionsTotal: 1,
+    freeTranscriptionsRemaining: 1,
+    freeTranscriptionsPerWeek: 1,
+    freeResetsAtUtc: RESET,
+    freeTrialRemaining: 2,
+    freeTrialTotal: 2,
+  };
+  assert.deepEqual(inZone("Africa/Lagos", () => freeWeek(sub)), { left: 1, total: 1, back: "Friday 6pm" });
+  assert.deepEqual(freeTrial(sub), { left: 2, total: 2 });
+});
+
+test("the trial reads off the subscription, and an older server has none left", () => {
+  assert.deepEqual(freeTrial({ freeTrialRemaining: 1, freeTrialTotal: 2 }), { left: 1, total: 2 });
+  assert.deepEqual(freeTrial({ freeTrialRemaining: 0, freeTrialTotal: 2 }), { left: 0, total: 2 });
+  assert.deepEqual(freeTrial({ freeTranscriptionsRemaining: 3, freeTranscriptionsPerWeek: 3 }), { left: 0, total: FREE_TRIAL_TRANSCRIPTIONS });
+  assert.equal(freeTrial(null), null);
+});
+
+test("the trial's line says what it is and how much is left", () => {
+  assert.equal(trialLine(2, 2), "Trial: 2 of 2 left · everything Pro has");
+  assert.equal(trialLine(1, 2), "Trial: 1 of 2 left · everything Pro has");
 });
 
 test("an older API's totals are taken apart into the free ones", () => {

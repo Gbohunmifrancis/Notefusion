@@ -8,7 +8,10 @@
 /** "Listen for": the Record screen's mode a Listen take is sent as (mirrors the native `ListenKind`). */
 export type ListenKind = "melody" | "poly" | "chords";
 
-/** A free account's take is cut at three minutes, Pro's at six: `FreeTier.UploadSeconds` and the Pro cap on the API. */
+/**
+ * A free account's take is cut at three minutes, Pro's at six: `FreeTier.UploadSeconds` and the Pro cap on the API. A
+ * trial transcription has everything Pro has, its six minutes included.
+ */
 export const FREE_TAKE_SECONDS = 180;
 export const PRO_TAKE_SECONDS = 360;
 
@@ -22,6 +25,9 @@ export interface AllowanceSource {
   /** "Friday 6pm", in the phone's time (lib/freeWeek). */
   freeBack: string;
   boughtRemaining: number;
+  /** The free trial left (spent before the week's free one) and its size; absent from an older server. */
+  freeTrialRemaining?: number;
+  freeTrialTotal?: number;
 }
 
 /** The JSON handed to the native side: the pill's line and the "none left" card come from it. */
@@ -29,6 +35,9 @@ export interface ListenAllowance {
   freeLeft: number;
   freePerWeek: number;
   boughtLeft: number;
+  /** The trial left and its size (a take spends the trial first, with Pro's six minutes). */
+  trialLeft: number;
+  trialTotal: number;
   capSeconds: number;
   back: string;
   isPro: boolean;
@@ -36,20 +45,36 @@ export interface ListenAllowance {
 }
 
 export function listenAllowance(s: AllowanceSource): ListenAllowance {
+  const trialLeft = s.isPro ? 0 : Math.max(0, Math.round(s.freeTrialRemaining || 0));
   return {
     freeLeft: Math.max(0, Math.round(s.freeRemaining || 0)),
-    freePerWeek: Math.max(1, Math.round(s.freePerWeek || 3)),
+    freePerWeek: Math.max(1, Math.round(s.freePerWeek || 1)),
     boughtLeft: s.isPro ? 0 : Math.max(0, Math.round(s.boughtRemaining || 0)),
-    capSeconds: s.isPro ? PRO_TAKE_SECONDS : FREE_TAKE_SECONDS,
+    trialLeft,
+    trialTotal: Math.max(1, Math.round(s.freeTrialTotal || 2)),
+    capSeconds: s.isPro || trialLeft > 0 ? PRO_TAKE_SECONDS : FREE_TAKE_SECONDS,
     back: s.freeBack,
     isPro: s.isPro,
     known: s.known,
   };
 }
 
-/** A take may start: Pro, a free one left, a bought one left, or the server not heard from yet (fail open, as the gates do). */
+/**
+ * A take may start: Pro, a trial one left, a free one left, a bought one left, or the server not heard from yet (fail
+ * open, as the gates do).
+ */
 export function canStartTake(a: ListenAllowance): boolean {
-  return !a.known || a.isPro || a.freeLeft > 0 || a.boughtLeft > 0;
+  return !a.known || a.isPro || a.trialLeft > 0 || a.freeLeft > 0 || a.boughtLeft > 0;
+}
+
+/**
+ * The allowance as the installed native side reads it (ListenPrefs: `freeLeft`, `freePerWeek`, `boughtLeft`,
+ * `capSeconds`), which knows nothing of the trial: while some is left it rides in the free fields, so the pill counts
+ * it ("2 of 2 left") and a take is not refused. `trialLeft`/`trialTotal` go along for a native side that knows them.
+ */
+export function nativeAllowance(a: ListenAllowance): ListenAllowance {
+  if (a.isPro || a.trialLeft <= 0) return a;
+  return { ...a, freeLeft: a.trialLeft, freePerWeek: a.trialTotal };
 }
 
 /** "3:00", "6:00". */
@@ -62,6 +87,7 @@ export function formatTakeCap(seconds: number): string {
 export function pillLine(a: ListenAllowance): string {
   const cap = formatTakeCap(a.capSeconds);
   if (a.isPro || !a.known) return `Up to ${cap} · sends when you stop`;
+  if (a.trialLeft > 0) return `Trial: ${a.trialLeft} of ${a.trialTotal} left · up to ${cap}`;
   if (a.freeLeft > 0) return `Free: ${a.freeLeft} of ${a.freePerWeek} left this week · up to ${cap}`;
   return `${a.boughtLeft} bought left · up to ${cap}`;
 }
@@ -74,9 +100,13 @@ export function noneLeftLine(a: ListenAllowance): string {
 /** The note under the Settings group. */
 export function groupNote(a: ListenAllowance): string {
   const head = "Each take is a transcription, like one from the Record screen.";
-  return a.isPro
-    ? `${head} Pro: up to ${formatTakeCap(PRO_TAKE_SECONDS)} each, no weekly limit. It stops by itself when the music does.`
-    : `${head} Free: ${a.freePerWeek} a week, up to ${formatTakeCap(FREE_TAKE_SECONDS)} each, from the tile. The floating button and the notification are part of Pro.`;
+  if (a.isPro) return `${head} Pro: up to ${formatTakeCap(PRO_TAKE_SECONDS)} each, no weekly limit. It stops by itself when the music does.`;
+  const week = `${a.freePerWeek} a week, up to ${formatTakeCap(FREE_TAKE_SECONDS)} each, from the tile`;
+  const free =
+    a.trialLeft > 0
+      ? `Trial: ${a.trialLeft} of ${a.trialTotal} left, up to ${formatTakeCap(PRO_TAKE_SECONDS)} each; then free: ${week}.`
+      : `Free: ${week}.`;
+  return `${head} ${free} The floating button and the notification are part of Pro.`;
 }
 
 /** The floating button and Listen in notifications are Pro's; this is what a free account's row says instead. */

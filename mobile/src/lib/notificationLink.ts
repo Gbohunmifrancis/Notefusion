@@ -97,6 +97,7 @@ export async function openTranscriptionFromNotification(jobId: string): Promise<
       // Filed in the Library as it finished (option A): opened as the saved sheet.
       savedId: job.savedId ?? undefined,
       title: job.savedTitle ?? undefined,
+      proFeatures: job.proFeatures,
     });
     return true;
   } catch (e) {
