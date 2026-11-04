@@ -136,6 +136,11 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         // backing knows it no longer matches the notes; a client that does not say keeps what the filed copy knew.
         if (request.TransposedBy is int moved)
             transcription.RecordTransposedBy(moved);
+        // A trial's or a bought transcription keeps Pro's features on the sheet saved from it, as on the filed copy.
+        if (!string.IsNullOrWhiteSpace(request.SourceJobId)
+            && await _db.TranscriptionJobs.AnyAsync(
+                j => j.JobId == request.SourceJobId && j.UserId == userId && (j.IsTrial || j.PaidByCredit), cancellationToken))
+            transcription.Unlock();
 
         _db.Transcriptions.Add(transcription);
         await _db.SaveChangesAsync(cancellationToken);

@@ -150,6 +150,7 @@ public static class SongCredits
             j => j.Kind == TranscriptionJobKind.Link
                  && !j.WasPro
                  && !j.PaidByCredit // a bought song holds a bought transcription, not the preview
+                 && !j.IsTrial // and a trial's song holds the trial
                  && j.SettledAtUtc == null
                  && j.SongCreditConsumedAtUtc == null
                  && j.CreatedAtUtc >= since);

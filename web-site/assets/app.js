@@ -488,7 +488,7 @@
   }
   var AUTH_COPY = {
     login: ["Welcome back", "Sign in to open your sheets on any device."],
-    register: ["Create your account", "Free to start: 3 hummed or recorded transcriptions every week. We'll email you a code to confirm your address."],
+    register: ["Create your account", "Free to start: your first 2 transcriptions have everything Pro has, then 1 a week. We'll email you a code to confirm your address."],
     verify: ["Check your email", "One code and you're in."]
   };
   function showAuthForm(name) {
@@ -1607,7 +1607,7 @@
         hasBacking: t.hasBacking === true, beatOriginSec: t.beatOriginSec || 0, beatTimesSec: t.beatTimesSec || null
       };
       current = { jobId: null, kind: "library", source: null, result: result, startedAt: Date.now(), savedId: t.id, title: t.title, shareToken: t.shareToken || null, lyrics: t.lyrics || "", semitones: 0,
-        transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true };
+        transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true, proFeatures: t.proFeatures };
       resultReturnView = viewNow;
       track("Opened saved sheet");
       setView("transcribe");
@@ -1996,7 +1996,7 @@
     track("Opened plans");
     track("Plans viewed", "app"); // the checkout funnel's top step (CheckoutSteps in the API)
     // A refusal's own sentence ("back Friday at 6pm…") heads the dialog; the sales line steps aside for it.
-    var said = reason === "limit" && why;
+    var said = (reason === "limit" || reason === "locked") && why;
     $("upgrade-reason-text").textContent = said ? why : "";
     said ? show($("upgrade-reason")) : hide($("upgrade-reason"));
     said ? hide($("upgrade-lead")) : show($("upgrade-lead"));
@@ -2155,6 +2155,21 @@
 
   // ── App view ─────────────────────────────────────────────────────────────
   function isPro() { return !!(sub && sub.isActive); }
+  /**
+   * Playback and Learn my part are Pro's (and the piano's play-along). A free account's trial transcriptions and the
+   * ones it bought keep them: the API says so per sheet (proFeatures). A visitor's 30-second preview is never locked,
+   * and a sheet the API said nothing about (a choir's, an older answer) is not either.
+   */
+  function playLocked() { return !guest && !isPro() && !!current && current.proFeatures === false; }
+  /** A locked play or tool: the plans, headed by why. */
+  function pitchLocked() {
+    closeTool(); closeFull();
+    track("Tapped locked playback");
+    openUpgrade("locked", "Playback and Learn my part are Pro. Your first " + trialTotal() + " transcriptions have them, and so does a song you buy.");
+  }
+  /** The trial: a free account's first transcriptions, each with everything Pro has (FreeTrial in the API). */
+  function trialLeft() { return !isPro() && sub ? (sub.freeTrialRemaining || 0) : 0; }
+  function trialTotal() { return sub && sub.freeTrialTotal ? sub.freeTrialTotal : 2; }
   /** A free account's one four-part harmony, until it is used. The API decides; this mirrors it. */
   function freeHarmonyLeft() { return !isPro() && !!(sub && sub.freeHarmonyAvailable); }
 
@@ -2166,11 +2181,13 @@
   function usage() {
     if (!sub) return null;
     if (isPro()) return { label: "Songs this month", left: sub.songCreditsRemaining, total: sub.songCreditsTotal, unit: "left" };
+    if (trialLeft() > 0) return { label: "Your trial", left: trialLeft(), total: trialTotal(), unit: "left", trial: true };
     var f = window.NfFreeWeek.free(sub);
     return { label: "Free this week", left: f.left, total: f.total, unit: "left", back: f.back };
   }
   /** The free meter's second line: when they come back, and any bought songs beside them. */
   function freeNote(u) {
+    if (u.trial) return "Everything Pro has, songs included · then " + window.NfFreeWeek.free(sub).total + " free a week";
     var bought = boughtLeft();
     return "Resets " + u.back + (bought > 0 ? " · " + bought + " bought song" + (bought === 1 ? "" : "s") + " left" : "");
   }
@@ -2343,6 +2360,7 @@
   function allowanceLine(maxSeconds) {
     var fmt = window.NfRangePicker.formatTime;
     if (guest) return maxSeconds + " s preview — sign up for a minute, Pro for six";
+    if (!isPro() && maxSeconds > 60 && trialLeft() > 0) return "up to " + fmt(maxSeconds) + " — one of your trial songs";
     if (!isPro() && maxSeconds > 60 && boughtLeft() > 0) return "up to " + fmt(maxSeconds) + " — uses the song you bought";
     return isPro() || maxSeconds > 60 ? "up to " + fmt(maxSeconds) + " on Pro" : "up to " + fmt(maxSeconds) + " on a free account — Pro gets six minutes";
   }
@@ -2469,7 +2487,7 @@
    * Whether a recording with instruments is open to this account: Pro, or a free account with a bought song
    * left (the free weekly ones are hums and recordings). A guest's preview is as before.
    */
-  function songsOpen() { return guest || !sub || isPro() || boughtLeft() > 0; }
+  function songsOpen() { return guest || !sub || isPro() || trialLeft() > 0 || boughtLeft() > 0; }
   /** "Beats in a bar" (assets/meter.js): the meter to send, or null for Not sure. Not kept between songs. */
   function chosenMeter() { return window.NfMeter ? window.NfMeter.chosen($("meter")) : null; }
   function resetMeter() { if (window.NfMeter) window.NfMeter.reset($("meter")); }
@@ -3293,6 +3311,7 @@
       if (status === "done" && job.result) {
         stopFollowing();
         current.result = job.result;
+        current.proFeatures = job.proFeatures;
         // Filed in the Library the moment it finished (LibraryFiling): the page says so, and Save keeps the edits made
         // here by replacing that copy. Seeing it counts as opening it, as on the phone.
         if (!guest && job.savedId) {
@@ -3725,15 +3744,15 @@
   function setupRehearsal(result) {
     if (!player) {
       player = C.createPlayer();
-      $("play").addEventListener("click", function () { player.toggle(); });
-      $("rehearse-play").addEventListener("click", function () { player.toggle(); });
-      $("restart").addEventListener("click", function () { player.stop(); player.play(); });
+      $("play").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } player.toggle(); });
+      $("rehearse-play").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } player.toggle(); });
+      $("restart").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } player.stop(); player.play(); });
       $("rate").addEventListener("change", function () { player.setRate(parseFloat($("rate").value)); });
       ["loop-on", "loop-from", "loop-to"].forEach(function (id) { $(id).addEventListener("change", applyLoop); });
       player.onTick(function (t) {
         if (t.playing && !wasPlaying) track("Played sheet");
         wasPlaying = !!t.playing;
-        [$("play"), $("rehearse-play")].forEach(function (b) { label(b, t.playing ? "pause" : "play", t.playing ? "Pause" : "Play"); });
+        [$("play"), $("rehearse-play")].forEach(function (b) { label(b, t.playing ? "pause" : playLocked() ? "lock" : "play", t.playing ? "Pause" : "Play"); });
         var now = -1;
         for (var i = 0; i < hymnCells.length; i++) if (hymnCells[i].beat <= t.beat + 1e-6) now = i;
         hymnCells.forEach(function (c, i) { c.el.className = t.playing && i === now ? "now" : ""; });
@@ -4203,7 +4222,7 @@
     if (practice.open) player.setLoopBars(1, practice.bars);
     renderPractice();
   });
-  $("pr-play").addEventListener("click", function () { if (player && !prTake.recorder) player.toggle(); });
+  $("pr-play").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } if (player && !prTake.recorder) player.toggle(); });
 
   /**
    * Sing it back: the starting note and a bar of clicks, then the singer alone while the bars go by.
@@ -4506,12 +4525,14 @@
       var id = b.getAttribute("data-tool");
       // "Four parts" on a sheet that has them goes to the parts; the pop-up is only for writing them.
       if (id === "harmony" && current && P.action(current.result) === "show") { revealParts(); return; }
+      if ((id === "practice" || id === "rehearse") && playLocked()) { pitchLocked(); return; }
       openTool(id, b);
     });
   });
   $("tool-close").addEventListener("click", closeTool);
   $("tool-modal").addEventListener("click", function (e) { if (e.target === $("tool-modal")) closeTool(); });
   $("tool-unlock").addEventListener("click", function () { closeTool(); openUpgrade(); });
+  $("r-play-locked-go").addEventListener("click", pitchLocked);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     if (openToolId) { closeTool(); return; }
@@ -4558,7 +4579,17 @@
       b.hidden = !showsParts && (!panel || panel.classList.contains("hidden"));
       // Named by what it does: it writes the parts, or opens the ones the sheet has.
       if (id === "harmony") b.querySelector("span").textContent = showsParts ? "See parts" : "Add parts";
+      // Learn my part and Slow & loop play the sheet: locked with it (playLocked).
+      if (id === "practice" || id === "rehearse") {
+        var locked = playLocked();
+        b.classList.toggle("act-pro", locked);
+        var lock = b.querySelector(".act-lock");
+        if (lock) lock.classList.toggle("hidden", !locked);
+      }
     });
+    label($("play"), playLocked() ? "lock" : "play", "Play");
+    $("play").setAttribute("aria-label", playLocked() ? "Play (Pro)" : "Play");
+    playLocked() ? show($("r-play-locked")) : hide($("r-play-locked"));
   }
   /** A Pro-only action, from anywhere: close the pop-up and open the plans (a guest is asked to sign up first). */
   function pitchPro() {
@@ -4756,7 +4787,7 @@
         // A tapped key sounds through the player's piano; a tap on the falling notes plays or pauses.
         roll = window.NfPianoRoll.create($("roll-canvas"), $("roll-scroll"), {
           key: function (midi) { if (player) player.tap(midi); if (along) alongKey(midi); else track("Played a piano key"); },
-          roll: function () { if (player && !along) player.toggle(); }
+          roll: function () { if (playLocked()) { pitchLocked(); return; } if (player && !along) player.toggle(); }
         });
         if (window.ResizeObserver) new ResizeObserver(function () { if (rollShown()) roll.resize(); }).observe($("roll-scroll"));
         if (window.IntersectionObserver) {
@@ -4789,7 +4820,7 @@
     var rate = $("rate").value;
     document.querySelectorAll(".roll-speed [data-rate]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.rate === rate)); });
   }
-  $("roll-play").addEventListener("click", function () { if (player) player.toggle(); });
+  $("roll-play").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } if (player) player.toggle(); });
   document.querySelectorAll(".roll-speed [data-rate]").forEach(function (b) {
     b.addEventListener("click", function () {
       // The same speed as Slow & loop's: one player, one setting.
@@ -4921,7 +4952,7 @@
     roll.light(d[1], false);
     if (along) alongKey(d[1]);
   }
-  $("roll-along").addEventListener("click", function () { along ? endAlong() : startAlong(); });
+  $("roll-along").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } along ? endAlong() : startAlong(); });
   $("roll-again").addEventListener("click", function () { endAlong(); startAlong(); });
 
   /**

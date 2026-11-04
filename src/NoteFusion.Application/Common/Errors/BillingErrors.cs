@@ -111,9 +111,13 @@ public static class BillingErrors
     {
         var back = FreeTier.ResetWhen(resetsAtUtc, timeZone);
         return Error.Forbidden("BILLING_FREE_TIER_LIMIT",
-            (bought > 0
-                ? $"You've used this week's {free} free transcriptions and the {bought} you bought. The free ones come back on {back}. "
-                : $"You've used this week's {free} free transcriptions. They come back on {back}. ")
+            (free == 1
+                ? bought > 0
+                    ? $"You've used this week's free transcription and the {bought} you bought. The free one comes back on {back}. "
+                    : $"You've used this week's free transcription. It comes back on {back}. "
+                : bought > 0
+                    ? $"You've used this week's {free} free transcriptions and the {bought} you bought. The free ones come back on {back}. "
+                    : $"You've used this week's {free} free transcriptions. They come back on {back}. ")
             + "Buy just this song, or upgrade to Pro for unlimited transcriptions.");
     }
 

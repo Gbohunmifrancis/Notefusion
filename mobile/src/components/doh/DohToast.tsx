@@ -45,12 +45,13 @@ export function DohToast({
   iconColor?: string;
   title: string;
   body: string;
-  action: string;
+  /** The one thing to do from it; absent, the toast only tells. */
+  action?: string;
   /** Where the player docks. */
   bottom: number;
   /** A touch began on the toast (before it reaches the screen, which sends the toast away on any other). */
   onTouched?: () => void;
-  onAction: () => void;
+  onAction?: () => void;
   /** It asks to leave: its time is up, or it was tapped. */
   onHide: () => void;
   onGone: () => void;
@@ -100,7 +101,7 @@ export function DohToast({
             {body}
           </Text>
         </View>
-        <Button label={action} variant="text" size="sm" onPress={onAction} />
+        {action && onAction ? <Button label={action} variant="text" size="sm" onPress={onAction} /> : null}
       </Pressable>
     </Animated.View>
   );

@@ -185,7 +185,7 @@ const TOOLS = [
 <p>Links work for many songs, not all. YouTube sometimes refuses our downloads, and private, live, age-restricted and very long videos can't be read. If a link fails it costs you nothing: upload the audio file instead, or try a different upload of the same song.</p>
 
 <h2>What it costs</h2>
-<p>The 30-second preview on this page is free, with no account, once per device. A whole song from a link (up to six minutes, with the singer separated from the band) needs Pro, which includes 20 songs a month, or you can buy just that one song with no subscription. Anything you hum, sing or upload yourself is covered by a free account's 3 a week.</p>`,
+<p>The 30-second preview on this page is free, with no account, once per device. A whole song from a link (up to six minutes, with the singer separated from the band) needs Pro, which includes 20 songs a month, or you can buy just that one song with no subscription. Anything you hum, sing or upload yourself is covered by a free account: its first 2 transcriptions have everything Pro has, songs included, then 1 a week.</p>`,
     faq: [
       { q: "Does it work with Spotify and Apple Music links?", a: "Yes. NoteFusion reads the song's name from the link and finds a recording of it to transcribe, so a Spotify or Apple Music link works as a YouTube one does." },
       { q: "Why did my YouTube link fail?", a: "YouTube sometimes blocks downloads, and private, live, age-restricted and over-long videos can't be read. A failed link costs nothing. Upload the audio file instead, or paste a different upload of the same song." },
@@ -267,7 +267,7 @@ const TOOLS = [
   <li><strong>Pick the part you need</strong>: the verse, the chorus or the bridge.</li>
   <li><strong>Get the solfa</strong> with the staff notation, in the key of the recording. Move it to your choir's key in a tap; the solfa stays the same, only doh moves.</li>
 </ol>
-<p>A song with a band needs the singer separated from the instruments first: that is Pro, or buy just that one song. Anything you sing or record yourself is covered by a free account's 3 transcriptions a week.</p>
+<p>A song with a band needs the singer separated from the instruments first: that is Pro, or buy just that one song. Anything you sing or record yourself is covered by a free account: its first 2 transcriptions have everything Pro has, then 1 a week.</p>
 
 <h2>Hymns, already written out</h2>
 <p>For the great hymns, the solfa is ready: the full tune with the words of every verse, the staff notation, a piano to sing along with and a printable PDF.</p>
@@ -349,7 +349,7 @@ const COMPARISONS = [
       ["A song with a band", "The singer is separated, then written out", "Not supported, per its listing"],
       ["Tonic Solfa (movable doh)", "Yes, the hymn-book way", "Not in its listing"],
       ["Choir parts (soprano, alto, tenor, bass)", "Written under a tune, or heard from a choir", "Not in its listing"],
-      ["Upload your own file", "Free, 3 a week", "Premium, per its listing"],
+      ["Upload your own file", "Free: the first 2, then 1 a week", "Premium, per its listing"],
       ["Free to try", "3 full transcriptions a week, no card", "Microphone and YouTube, up to 40 bars"],
       ["Guitar tab", "No", "Yes"],
     ],

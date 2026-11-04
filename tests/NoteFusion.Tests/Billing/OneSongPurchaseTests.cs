@@ -17,7 +17,7 @@ using NoteFusion.Tests.Support;
 namespace NoteFusion.Tests.Billing;
 
 /// <summary>
-/// The one-song purchase: a free account that has spent its three buys exactly one more transcription,
+/// The one-song purchase: a free account that has spent its trial and the week's free one buys exactly one more transcription,
 /// with no membership. What it must do — raise that account's allowance by one, forever, once per payment,
 /// spent like a free one (on success only) and good for a whole linked song — and what it must not: start
 /// or extend Pro, count as recurring revenue, or be sold to someone who already has Pro.
@@ -71,14 +71,14 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         Assert.Equal("BILLING_FREE_TIER_LIMIT", (await SubmitUpload(h, user, new FakeApi())).Error.Code);
 
         Buy(h, user);
         var api = new FakeApi();
         var shown = await Shown(h, user);
         Assert.Equal(1, shown.TrialGenerationsRemaining);
-        Assert.Equal(4, shown.TrialGenerationsTotal);
+        Assert.Equal(FreeTier.TrialGenerations + 1, shown.TrialGenerationsTotal);
         Assert.Equal(1, shown.BoughtTranscriptionsRemaining);
         Assert.Equal(1, shown.BoughtTranscriptionsTotal);
 
@@ -97,8 +97,8 @@ public class OneSongPurchaseTests
     [Fact]
     public async Task Without_a_device_header_only_a_bought_one_pays_and_the_free_ones_wait()
     {
-        // An install that names no handset cannot be counted with the other accounts on its phone, so the free
-        // three are not offered to it. A bought one is the account's own: it pays, and the free ones stay put.
+        // An install that names no handset cannot be counted with the other accounts on its phone, so the week's
+        // free one is not offered to it. A bought one is the account's own: it pays, and the free ones stay put.
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
         Buy(h, user);
@@ -107,8 +107,8 @@ public class OneSongPurchaseTests
         var paid = await SubmitUpload(h, user, api, noDevice: true);
 
         Assert.True(paid.IsSuccess);
-        Assert.True(h.Db.TranscriptionJobs.Single().PaidByCredit);
-        Assert.Equal(3, (await Shown(h, user)).FreeTranscriptionsRemaining);
+        Assert.True(h.Db.TranscriptionJobs.Single(j => j.JobId == paid.Value).PaidByCredit);
+        Assert.Equal(FreeTier.TrialGenerations, (await Shown(h, user)).FreeTranscriptionsRemaining);
         Assert.Equal("TRANS_DEVICE_REQUIRED", (await SubmitUpload(h, user, api, noDevice: true)).Error.Code);
     }
 
@@ -119,7 +119,7 @@ public class OneSongPurchaseTests
         // spent on it: counted as bought less refunds, the second purchase came up "0 left".
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         var first = Buy(h, user, Now.AddHours(-2));
         var api = new FakeApi();
         var jobId = (await SubmitUpload(h, user, api)).Value;
@@ -141,7 +141,7 @@ public class OneSongPurchaseTests
         // Two bought, one used, one refunded: the one left is the refunded one, so none remains.
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         var first = Buy(h, user, Now.AddHours(-2));
         Buy(h, user, Now.AddHours(-2));
         var api = new FakeApi();
@@ -167,7 +167,7 @@ public class OneSongPurchaseTests
         var api = new FakeApi();
 
         var jobId = (await SubmitUpload(h, user, api, separate: true)).Value;
-        var job = h.Db.TranscriptionJobs.Single();
+        var job = h.Db.TranscriptionJobs.Single(j => j.JobId == jobId);
         Assert.True(job.PaidByCredit);
         Assert.Equal(TranscriptionJobKind.Upload, job.Kind);
         Assert.True(api.LastOptions!.Separate);
@@ -177,7 +177,7 @@ public class OneSongPurchaseTests
 
         var shown = await Shown(h, user);
         Assert.Equal(0, shown.BoughtTranscriptionsRemaining);
-        Assert.Equal(3, shown.FreeTranscriptionsRemaining);
+        Assert.Equal(FreeTier.TrialGenerations, shown.FreeTranscriptionsRemaining);
         Assert.Equal("BILLING_SONG_NOT_FREE", (await SubmitUpload(h, user, api, separate: true)).Error.Code);
     }
 
@@ -186,7 +186,7 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 2);
+        Spend(h, user, FreeTier.TrialGenerations - 1);
         Buy(h, user);
         var api = new FakeApi();
 
@@ -202,7 +202,7 @@ public class OneSongPurchaseTests
     [Fact]
     public async Task A_purchase_is_never_used_up_by_another_account_on_the_same_phone()
     {
-        // Two accounts on one handset share the free three (that is the device rule), but each one's
+        // Two accounts on one handset share the week's free one (that is the device rule), but each one's
         // purchases are its own: the second account buying and using a song must not spend the first's.
         using var h = new TestHarness(Now);
         var first = SeedUser(h);
@@ -210,8 +210,9 @@ public class OneSongPurchaseTests
         second.RecordCountry("NG");
         h.Db.Users.Add(second);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, second.Id);
         const string phone = "shared-phone";
-        for (var i = 0; i < 3; i++)
+        for (var i = 0; i < FreeTier.TrialGenerations; i++)
         {
             var job = TranscriptionJob.Record($"first-{i}", first.Id, Now.AddDays(-1), phone); // earlier this free week
             job.ConsumeTrial(Now.AddDays(-1));
@@ -237,7 +238,7 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         Buy(h, user);
         var api = new FakeApi();
 
@@ -254,7 +255,7 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         Buy(h, user);
         var api = new FakeApi();
 
@@ -270,7 +271,7 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         Buy(h, user, at: Now.AddYears(-2));
 
         Assert.Equal(1, (await Shown(h, user)).BoughtTranscriptionsRemaining);
@@ -284,7 +285,7 @@ public class OneSongPurchaseTests
     {
         using var h = new TestHarness(Now);
         var user = SeedUser(h);
-        Spend(h, user, 3);
+        Spend(h, user, FreeTier.TrialGenerations);
         SpendPreview(h, user);
         var api = new FakeApi();
         Assert.Equal("BILLING_SONG_PREVIEW_USED", (await SubmitLink(h, user, api)).Error.Code);
@@ -326,7 +327,7 @@ public class OneSongPurchaseTests
         // The bought one is gone; the free ones and the preview are not.
         var shown = await Shown(h, user);
         Assert.Equal(0, shown.BoughtTranscriptionsRemaining);
-        Assert.Equal(3, shown.TrialGenerationsRemaining);
+        Assert.Equal(FreeTier.TrialGenerations, shown.TrialGenerationsRemaining);
         Assert.Equal(SongCredits.FreePreviews, shown.SongCreditsRemaining);
 
         api.Status = TranscriptionStatus.Pending;
@@ -345,7 +346,7 @@ public class OneSongPurchaseTests
         await SubmitLink(h, user, api);
 
         Assert.Equal(SongCredits.FreePreviewSeconds, api.LastOptions!.MaxSeconds);
-        Assert.False(h.Db.TranscriptionJobs.Single().PaidByCredit);
+        Assert.False(h.Db.TranscriptionJobs.Single(j => !j.IsTrial).PaidByCredit);
     }
 
     // ---------------------------------------------------------------- not for Pro
@@ -441,12 +442,14 @@ public class OneSongPurchaseTests
 
     // ---------------------------------------------------------------- fixtures
 
+    /// <summary>A free account past its trial (<see cref="TrialFixtures.SpendTrial"/>): purchases come after it.</summary>
     private static User SeedUser(TestHarness h, string country = "NG")
     {
         var user = User.Create("Ada Singer", "ada@example.com", h.Hasher.Hash("password123"), Now.AddDays(-30));
         user.RecordCountry(country);
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, user.Id);
         return user;
     }
 

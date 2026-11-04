@@ -46,13 +46,18 @@ export interface DohInput {
   hour: number;
   /** The phone's local date, yyyy-mm-dd: the day the "once" rules count. */
   day: string;
-  /** Saved sheets, any order, each with when it was saved (ms; `lib/sheetMeta` `parseUtc` reads the API's date). */
-  sheets: readonly { id: string; title: string; savedAt: number }[];
+  /**
+   * Saved sheets, any order, each with when it was saved (ms; `lib/sheetMeta` `parseUtc` reads the API's date). `locked`:
+   * its playback and Learn my part are Pro (lib/playbackLock), so it is never offered to practise.
+   */
+  sheets: readonly { id: string; title: string; savedAt: number; locked?: boolean }[];
   streak: DohStreak | null;
   /** When the account was made (ms), or null when not known: then there is no first-week card. */
   joinedAt: number | null;
   /** A free account's free transcriptions left this week; null for Pro or while billing is unknown. */
   freeLeft: number | null;
+  /** A free account's trial left (everything Pro has, spent first); null or absent for Pro or while billing is unknown. */
+  trialLeft?: number | null;
   /** Something can be transcribed now (Pro, a free or bought one left, or billing unknown). */
   canTranscribe: boolean;
 }
@@ -87,6 +92,7 @@ export function dohCandidates(input: DohInput): DohCard[] {
   const out: DohCard[] = [];
 
   const ready = input.sheets
+    .filter((s) => !s.locked)
     .map((s) => ({ s, at: s.savedAt }))
     .filter(({ at }) => Number.isFinite(at) && input.now - at >= 0 && input.now - at < READY_WINDOW_MS)
     .sort((a, b) => b.at - a.at)[0];
@@ -115,7 +121,13 @@ export function dohCandidates(input: DohInput): DohCard[] {
   }
 
   if (input.joinedAt !== null && input.now - input.joinedAt < FIRST_WEEK_MS && input.canTranscribe) {
-    const free = input.freeLeft !== null && input.freeLeft > 0 ? ` You have ${input.freeLeft} free this week.` : "";
+    const trial = input.trialLeft ?? 0;
+    const free =
+      trial > 0
+        ? ` Your trial has ${trial} left, with everything Pro has.`
+        : input.freeLeft !== null && input.freeLeft > 0
+          ? ` You have ${input.freeLeft} free this week.`
+          : "";
     out.push({
       kind: "welcome",
       key: "welcome",

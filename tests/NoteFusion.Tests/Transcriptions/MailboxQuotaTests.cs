@@ -1,6 +1,7 @@
 using NoteFusion.Application.Admin.Queries;
 using NoteFusion.Application.Auth.Commands;
 using NoteFusion.Application.Billing.Queries;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
@@ -15,9 +16,10 @@ namespace NoteFusion.Tests.Transcriptions;
 /// <summary>
 /// One free allowance per inbox. <c>you+1@gmail.com</c>, <c>y.o.u@gmail.com</c> and <c>you@googlemail.com</c>
 /// all deliver to <c>you@gmail.com</c>, so each passes email verification through the same mailbox; with a
-/// private window for a new device id, each used to be three more free transcriptions. The three are now
-/// shared by every account on the inbox, as they already were by every account on a handset. Nobody is
-/// refused an account: an alias signs up and signs in, and finds the free ones gone.
+/// private window for a new device id, each used to be three more free transcriptions. The week's free one is
+/// now shared by every account on the inbox, as it already was by every account on a handset. Nobody is
+/// refused an account: an alias signs up and signs in, and finds the free ones gone. Every account here is past
+/// its trial (<see cref="FreeTrial"/>, shared the same way), so these are about the week's free one.
 /// </summary>
 public class MailboxQuotaTests
 {
@@ -30,24 +32,24 @@ public class MailboxQuotaTests
     [InlineData("you@gmail.com", "you@googlemail.com")]
     [InlineData("you+1@example.com", "you+2@example.com")]
     [InlineData("you@example.com", "YOU+free@example.com")]
-    public async Task An_alias_shares_the_inbox_s_three_even_on_another_device(string first, string alias)
+    public async Task An_alias_shares_the_inbox_s_one_even_on_another_device(string first, string alias)
     {
         using var h = new TestHarness(Now);
         var a = Seed(h, first);
         var b = Seed(h, alias);
-        Spend(h, a, 3, "phone-a");
+        Spend(h, a, FreeTier.TrialGenerations, "phone-a");
 
         var result = await Submit(h, b, device: "private-window");
 
         Assert.True(result.IsFailure);
         Assert.Equal("BILLING_FREE_TIER_LIMIT", result.Error.Code);
-        Assert.Equal("You've used this week's 3 free transcriptions. They come back on Friday at 17:00 UTC. Buy just this song, or upgrade to Pro for unlimited transcriptions.",
+        Assert.Equal("You've used this week's free transcription. It comes back on Friday at 17:00 UTC. Buy just this song, or upgrade to Pro for unlimited transcriptions.",
             result.Error.Message);
         Assert.Equal(0, await Remaining(h, b, "private-window"));
     }
 
     [Fact]
-    public async Task The_three_are_shared_not_tripled_one_each_across_three_aliases()
+    public async Task The_weeks_one_is_shared_not_one_each_across_three_aliases()
     {
         using var h = new TestHarness(Now);
         var api = new FakeTranscriptionApi();
@@ -57,7 +59,7 @@ public class MailboxQuotaTests
         for (var i = 0; i < accounts.Length; i++)
             results.Add(await Submit(h, accounts[i], api, device: $"window-{i}"));
 
-        Assert.Equal(3, results.Count(r => r.IsSuccess));
+        Assert.Equal(FreeTier.TrialGenerations, results.Count(r => r.IsSuccess));
         Assert.Equal("BILLING_FREE_TIER_LIMIT", results[^1].Error.Code);
     }
 
@@ -70,7 +72,8 @@ public class MailboxQuotaTests
         Spend(h, a, 1, "phone-a");
 
         // The job is the inbox's and the handset's: one transcription, not two.
-        Assert.Equal(2, await Remaining(h, b, "phone-a"));
+        Assert.Equal(1, await TrialUsage.CountUsedAsync(h.Db, b.Id, "phone-a", Now));
+        Assert.Equal(FreeTier.TrialGenerations - 1, await Remaining(h, b, "phone-a"));
     }
 
     [Fact]
@@ -79,10 +82,10 @@ public class MailboxQuotaTests
         using var h = new TestHarness(Now);
         var a = Seed(h, "you@example.com");
         var b = Seed(h, "y.ou@example.com");
-        Spend(h, a, 3, "phone-a");
+        Spend(h, a, FreeTier.TrialGenerations, "phone-a");
 
-        // Off Gmail a dot can be a different person, so this is somebody else's three.
-        Assert.Equal(3, await Remaining(h, b, "phone-b"));
+        // Off Gmail a dot can be a different person, so this is somebody else's free one.
+        Assert.Equal(FreeTier.TrialGenerations, await Remaining(h, b, "phone-b"));
         Assert.True((await Submit(h, b, device: "phone-b")).IsSuccess);
     }
 
@@ -92,7 +95,7 @@ public class MailboxQuotaTests
         using var h = new TestHarness(Now);
         var a = Seed(h, "you@gmail.com");
         var b = Seed(h, "you+2@gmail.com");
-        Spend(h, a, 2, "phone-a");
+        Spend(h, a, FreeTier.TrialGenerations - 1, "phone-a");
         var api = new FakeTranscriptionApi();
         Assert.True((await Submit(h, a, api, device: "phone-a")).IsSuccess); // still running, not yet charged
 
@@ -105,7 +108,7 @@ public class MailboxQuotaTests
         using var h = new TestHarness(Now);
         var buyer = Seed(h, "you@gmail.com");
         var alias = Seed(h, "you+2@gmail.com");
-        Spend(h, buyer, 3, "phone-a");
+        Spend(h, buyer, FreeTier.TrialGenerations, "phone-a");
         Buy(h, buyer);
 
         Assert.True((await Submit(h, buyer, device: "phone-a")).IsSuccess);
@@ -120,7 +123,7 @@ public class MailboxQuotaTests
         using var h = new TestHarness(Now);
         var a = Seed(h, "you@gmail.com");
         var b = Seed(h, "you+pro@gmail.com");
-        Spend(h, a, 3, "phone-a");
+        Spend(h, a, FreeTier.TrialGenerations, "phone-a");
         GoPro(h, b);
 
         Assert.True((await Submit(h, b, device: "phone-b")).IsSuccess);
@@ -181,12 +184,14 @@ public class MailboxQuotaTests
 
     // ---------------------------------------------------------------- fixtures
 
+    /// <summary>A free account past its trial (<see cref="TrialFixtures.SpendTrial"/>).</summary>
     private static User Seed(TestHarness h, string email)
     {
         var user = User.Create("Free User", email, h.Hasher.Hash("password123"), Now.AddDays(-30));
         user.RecordCountry("NG");
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
+        TrialFixtures.SpendTrial(h, user.Id);
         return user;
     }
 

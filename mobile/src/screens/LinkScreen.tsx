@@ -118,7 +118,7 @@ export function LinkScreen() {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { state, startLink, resumeLink, retry, reset } = useJobPolling();
-  const { isPro, known, subscription, refresh, boughtRemaining } = useSubscription();
+  const { isPro, known, subscription, refresh, boughtRemaining, freeTrialRemaining } = useSubscription();
   const { user } = useAuth();
 
   const [url, setUrl] = useState("");
@@ -197,8 +197,8 @@ export function LinkScreen() {
       clearTimeout(timer);
       clearTimeout(slow);
     };
-    // Looked up again when a bought song arrives or is spent: it decides how much of the song is allowed.
-  }, [foundUrl, boughtRemaining]);
+    // Looked up again when a bought song or the trial arrives or is spent: it decides how much of the song is allowed.
+  }, [foundUrl, boughtRemaining, freeTrialRemaining]);
 
   const song = info && info.url === foundUrl ? info.data : null;
   // The service the server read the link as, or until it answers the one its host belongs to (for the mark only).
@@ -222,7 +222,7 @@ export function LinkScreen() {
   // What the pinned bar says and offers (board l-ux-high 02c): with nothing left for a song it offers the ways on
   // instead of a Transcribe that could only end in a refusal card. Unknown until the subscription is read.
   const entitlement = known
-    ? linkEntitlement({ isPro, credits, creditsTotal, boughtRemaining })
+    ? linkEntitlement({ isPro, credits, creditsTotal, boughtRemaining, trialRemaining: freeTrialRemaining })
     : null;
 
   /**
@@ -262,9 +262,10 @@ export function LinkScreen() {
         title: savedTitle ?? (result.source ? result.source.title : undefined),
         fresh: true,
         savedId,
+        proFeatures: state.proFeatures ?? undefined,
       });
     }
-  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, nav, reset, refresh]);
+  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh]);
 
   // A failed job costs nothing (a song YouTube refused, a link that broke): the credit or preview it held
   // comes back, so the count is read again rather than left showing it spent. Once per job: `refresh` is a

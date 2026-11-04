@@ -28,7 +28,7 @@ const input = (over: Partial<DohInput> = {}): DohInput => ({
 });
 const sheet = (id: string, title: string, ago: number) => ({ id, title, savedAt: NOW - ago });
 const atRisk = { current: 6, todayDone: false, freezeAvailable: false };
-const everything = input({ sheets: [sheet("s1", "Abide with Me", 2 * HOUR)], streak: atRisk, joinedAt: NOW - 2 * DAY, freeLeft: 3 });
+const everything = input({ sheets: [sheet("s1", "Abide with Me", 2 * HOUR)], streak: atRisk, joinedAt: NOW - 2 * DAY, freeLeft: 1 });
 
 test("priority: a sheet from the last 24 h, then the streak at risk, then the first week", () => {
   assert.deepEqual(dohCandidates(everything).map((c) => c.kind), ["ready", "streak", "welcome"]);
@@ -51,6 +51,13 @@ test("the ready card names the newest sheet saved in the last 24 hours, and offe
   assert.equal(chooseDohCard(input({ sheets: [sheet("old", "Old", 25 * HOUR)] }), EMPTY_DOH_MEMORY).card, null);
 });
 
+test("a sheet whose playback and Learn my part are Pro is never offered to practise", () => {
+  const locked = { ...sheet("b", "Great Is Thy Faithfulness", HOUR), locked: true };
+  assert.equal(chooseDohCard(input({ sheets: [locked] }), EMPTY_DOH_MEMORY).card, null);
+  // An older sheet that keeps them is offered in its place.
+  assert.equal(chooseDohCard(input({ sheets: [locked, sheet("a", "Abide with Me", 3 * HOUR)] }), EMPTY_DOH_MEMORY).card?.key, "ready:a");
+});
+
 test("the streak card: after 18:00, today not sung, a streak of two days or more", () => {
   const card = chooseDohCard(input({ streak: atRisk }), EMPTY_DOH_MEMORY).card!;
   assert.equal(card.title, "Your 6-day streak ends at midnight");
@@ -67,9 +74,14 @@ test("the streak card never says it ends at midnight while this week's freeze wo
 });
 
 test("the first week: Doh says hello while the account can transcribe, with the free ones left", () => {
-  const card = chooseDohCard(input({ joinedAt: NOW - 6 * DAY, freeLeft: 3 }), EMPTY_DOH_MEMORY).card!;
+  const card = chooseDohCard(input({ joinedAt: NOW - 6 * DAY, freeLeft: 1, trialLeft: 0 }), EMPTY_DOH_MEMORY).card!;
   assert.equal(card.title, "Hi, I'm Doh! Hum a hymn you love");
-  assert.equal(card.body, "Just the first line. I'll write it in solfa. You have 3 free this week.");
+  assert.equal(card.body, "Just the first line. I'll write it in solfa. You have 1 free this week.");
+  // The trial comes first: its count, and what it has.
+  assert.equal(
+    chooseDohCard(input({ joinedAt: NOW - DAY, freeLeft: 1, trialLeft: 2 }), EMPTY_DOH_MEMORY).card!.body,
+    "Just the first line. I'll write it in solfa. Your trial has 2 left, with everything Pro has.",
+  );
   assert.equal(card.action, "Hum one now");
   // Pro (or billing unknown): no count.
   assert.equal(chooseDohCard(input({ joinedAt: NOW - DAY }), EMPTY_DOH_MEMORY).card!.body, "Just the first line. I'll write it in solfa.");

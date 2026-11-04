@@ -67,6 +67,7 @@ public static class TrialUsage
             j => j.Kind == TranscriptionJobKind.Upload
                  && j.TrialConsumedAtUtc != null
                  && !j.PaidByCredit
+                 && !j.IsTrial // the trial is its own pool (FreeTrial)
                  && j.CreatedAtUtc >= week);
         var accounts = await MailboxAccountsAsync(db, userId, ct);
         var charged = deviceFingerprint is null
@@ -77,6 +78,7 @@ public static class TrialUsage
         var open = db.TranscriptionJobs.Where(
             j => j.Kind == TranscriptionJobKind.Upload
                  && !j.PaidByCredit
+                 && !j.IsTrial
                  && j.SettledAtUtc == null
                  && j.TrialConsumedAtUtc == null
                  && j.CreatedAtUtc >= since);
@@ -217,15 +219,23 @@ public static class TrialUsage
     /// and the bought ones (per account), each with what is spent or held. One read for the submit gates,
     /// the link lookup and the app's count, so none of them can disagree about what is left.
     /// </summary>
+    /// <param name="addressHash">
+    /// The caller's network address as <see cref="FreeTrial.HashAddress"/> keeps it, so the trial shown is the trial the
+    /// submit would give (none from an address other accounts have spent it from); null skips that check.
+    /// </param>
     public static async Task<TrialAllowance> ReadAsync(
         IApplicationDbContext db, Guid userId, string? deviceFingerprint, string? country, DateTime utcNow,
-        CancellationToken ct = default)
+        CancellationToken ct = default, string? addressHash = null)
     {
         var used = await CountUsedAsync(db, userId, deviceFingerprint, utcNow, ct);
         var bought = await CountBoughtAsync(db, userId, utcNow, ct);
         var boughtSpent = bought == 0 ? 0 : await CountBoughtSpentAsync(db, userId, utcNow, ct);
+        // The trial needs a device named, as a free one does: without one only the inbox could be counted.
+        var trial = deviceFingerprint is null
+            ? 0
+            : await FreeTrial.RemainingAsync(db, await MailboxAccountsAsync(db, userId, ct), deviceFingerprint, addressHash, utcNow, ct);
 
-        return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow));
+        return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow), trial);
     }
 }
 
@@ -240,10 +250,13 @@ public static class TrialUsage
 /// <param name="FreeUsed">Free ones charged or running this week (<see cref="TrialUsage.CountUsedAsync"/>).</param>
 /// <param name="BoughtUsed">Bought ones charged or running (<see cref="TrialUsage.CountBoughtSpentAsync"/>).</param>
 /// <param name="FreeResetsAtUtc">When this week's free ones come back (<see cref="FreeTier.NextReset"/>).</param>
-public sealed record TrialAllowance(int Free, int FreeUsed, int Bought, int BoughtUsed, DateTime FreeResetsAtUtc)
+/// <param name="TrialRemaining">
+/// Trial transcriptions left (<see cref="FreeTrial"/>): spent before the week's free one, each with everything Pro has.
+/// </param>
+public sealed record TrialAllowance(int Free, int FreeUsed, int Bought, int BoughtUsed, DateTime FreeResetsAtUtc, int TrialRemaining = 0)
 {
-    /// <summary>Everything this account may transcribe on the free tier, bought ones included.</summary>
-    public int Total => Free + Bought;
+    /// <summary>Everything this account may transcribe on the free tier: the trial left, the week's and the bought ones.</summary>
+    public int Total => TrialRemaining + Free + Bought;
 
     /// <summary>Free ones left, floored at zero.</summary>
     public int FreeRemaining => Math.Max(0, Free - FreeUsed);
@@ -251,6 +264,6 @@ public sealed record TrialAllowance(int Free, int FreeUsed, int Bought, int Boug
     /// <summary>Bought ones left, floored at zero. What pays for a whole linked song on a free account.</summary>
     public int BoughtRemaining => Math.Max(0, Bought - BoughtUsed);
 
-    /// <summary>What is left of <see cref="Total"/>: both pools.</summary>
-    public int Remaining => FreeRemaining + BoughtRemaining;
+    /// <summary>Everything left: the trial, this week's free ones and the bought ones.</summary>
+    public int Remaining => TrialRemaining + FreeRemaining + BoughtRemaining;
 }

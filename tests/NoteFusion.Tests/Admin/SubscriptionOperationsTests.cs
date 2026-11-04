@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Admin.Commands;
 using NoteFusion.Application.Admin.Queries;
+using NoteFusion.Application.Common;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
@@ -486,29 +487,29 @@ public class SubscriptionOperationsTests
         using var h = new TestHarness(Now);
         var (_, target) = Seed(h);
 
-        // Three jobs, two of which spent a generation, and one saved transcription deleted since. The
+        // The week's jobs that spent a generation and one more that did not, and no saved transcription kept. The
         // paywall counts consumed jobs, so the console must count the same thing — a number taken from
         // saved transcriptions would hand the allowance back every time a user tidied up.
-        foreach (var i in Enumerable.Range(0, 3))
+        foreach (var i in Enumerable.Range(0, FreeTier.TrialGenerations + 1))
         {
             var job = TranscriptionJob.Record($"job-{i}", target.Id, Now.AddDays(-i));
-            if (i < 2) job.ConsumeTrial(Now.AddDays(-i));
+            if (i < FreeTier.TrialGenerations) job.ConsumeTrial(Now.AddDays(-i));
             h.Db.TranscriptionJobs.Add(job);
         }
         await h.Db.SaveChangesAsync();
 
         var detail = await Detail(h, target.Id);
 
-        Assert.Equal(2, detail.TrialGenerationsUsed);
-        Assert.Equal(3, detail.TrialGenerationsTotal); // the same three everywhere
+        Assert.Equal(FreeTier.TrialGenerations, detail.TrialGenerationsUsed);
+        Assert.Equal(FreeTier.TrialGenerations, detail.TrialGenerationsTotal); // the same number everywhere
         Assert.Equal(0, detail.TranscriptionCount);
     }
 
     [Fact]
     public async Task The_detail_page_tells_free_bought_and_charged_transcriptions_apart()
     {
-        // A free account that used its three, bought two songs and spent both, and ran the free link
-        // preview. "Free generations used" read 5 of 3 (the bought ones counted as free), which looks
+        // A free account that used the week's free one, bought two songs and spent both, and ran the free link
+        // preview. "Free generations used" read 3 of 1 (the bought ones counted as free), which looks
         // exactly like the quota leaking.
         using var h = new TestHarness(Now);
         var (_, target) = Seed(h);
@@ -519,9 +520,9 @@ public class SubscriptionOperationsTests
             h.Db.LedgerEntries.Add(LedgerEntry.Create(
                 target.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 150_000, "NGN", "One song", Now.AddDays(-5)));
         }
-        foreach (var i in Enumerable.Range(0, 5))
+        foreach (var i in Enumerable.Range(0, FreeTier.TrialGenerations + 2))
         {
-            var job = TranscriptionJob.Record($"job-{i}", target.Id, Now.AddDays(-4), paidByCredit: i >= 3);
+            var job = TranscriptionJob.Record($"job-{i}", target.Id, Now.AddDays(-4), paidByCredit: i >= FreeTier.TrialGenerations);
             job.ConsumeTrial(Now.AddDays(-4));
             h.Db.TranscriptionJobs.Add(job);
         }
@@ -533,11 +534,11 @@ public class SubscriptionOperationsTests
 
         var detail = await Detail(h, target.Id);
 
-        Assert.Equal(3, detail.TrialGenerationsUsed);
-        Assert.Equal(3, detail.TrialGenerationsTotal);
+        Assert.Equal(FreeTier.TrialGenerations, detail.TrialGenerationsUsed);
+        Assert.Equal(FreeTier.TrialGenerations, detail.TrialGenerationsTotal);
         Assert.Equal((2, 2), (detail.BoughtTranscriptionsUsed, detail.BoughtTranscriptionsTotal));
         Assert.Equal(1, detail.SongPreviewsUsed);
-        Assert.Equal(6, detail.ChargedTranscriptionCount);
+        Assert.Equal(FreeTier.TrialGenerations + 2 + 1, detail.ChargedTranscriptionCount); // the week's, the bought two, the preview
     }
 
     [Fact]

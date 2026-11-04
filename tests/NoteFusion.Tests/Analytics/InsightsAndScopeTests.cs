@@ -1,4 +1,5 @@
 using NoteFusion.Application.Analytics.Queries;
+using NoteFusion.Application.Common;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
@@ -115,20 +116,20 @@ public class InsightsAndScopeTests
             h.Db.TranscriptionJobs.Add(job);
         }
 
-        // Three charged on the account: the paywall.
-        for (var i = 0; i < 3; i++) Job(used, "phone-a", charged: true);
-        // Two of their own, and a third spent on the same handset under another account: refused all the same.
-        Job(shared, "phone-b", charged: true);
-        Job(shared, "phone-b", charged: true);
+        // The week's free ones charged on the account: the paywall.
+        for (var i = 0; i < FreeTier.TrialGenerations; i++) Job(used, "phone-a", charged: true);
+        // All but one of their own, and the last spent on the same handset under another account: refused all the same.
+        // (A failure of their own, which costs nothing, is what ties the account to the handset when, with one a week,
+        // "all but one" is none.)
+        for (var i = 0; i < FreeTier.TrialGenerations - 1; i++) Job(shared, "phone-b", charged: true);
+        Job(shared, "phone-b", charged: false, finished: false);
         Job(other, "phone-b", charged: true);
-        // Two charged and a failure, which costs nothing: one left.
-        Job(short1, "phone-c", charged: true);
-        Job(short1, "phone-c", charged: true);
+        // All but one charged and a failure, which costs nothing: one left.
+        for (var i = 0; i < FreeTier.TrialGenerations - 1; i++) Job(short1, "phone-c", charged: true);
         Job(short1, "phone-c", charged: false, finished: false);
-        // Three charged, but one in each of three free weeks: never more than the week's three, so never refused.
-        Job(weekly, "phone-d", charged: true, daysAgo: 2);
-        Job(weekly, "phone-d", charged: true, daysAgo: 9);
-        Job(weekly, "phone-d", charged: true, daysAgo: 16);
+        // All but one charged in each of three free weeks: never the week's whole allowance, so never refused.
+        foreach (var daysAgo in new[] { 2, 9, 16 })
+            for (var i = 0; i < FreeTier.TrialGenerations - 1; i++) Job(weekly, "phone-d", charged: true, daysAgo: daysAgo);
         h.Db.SaveChanges();
 
         var step = Assert.Single((await Insights(h)).Funnel, f => f.Step == GetInsightsQueryHandler.ReachedFreeLimitStep);

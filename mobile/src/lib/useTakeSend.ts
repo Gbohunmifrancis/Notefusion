@@ -48,6 +48,7 @@ const IDLE: TakeState = {
   canRetry: false,
   savedId: null,
   savedTitle: null,
+  proFeatures: null,
   takeId: null,
   kept: false,
   resending: null,
@@ -65,6 +66,7 @@ interface Finished {
   result: TranscriptionResult;
   savedId: string | null;
   savedTitle: string | null;
+  proFeatures: boolean | null;
 }
 
 /**
@@ -162,6 +164,7 @@ export function useTakeSend() {
         jobId: done.jobId,
         savedId: done.savedId,
         savedTitle: done.savedTitle,
+        proFeatures: done.proFeatures,
         takeId: id,
       });
     },
@@ -193,7 +196,7 @@ export function useTakeSend() {
           failedPolls.current = 0;
           const status = normalizeStatus(job.status);
           if (status === "done" && job.result) {
-            result.current = { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null };
+            result.current = { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null };
             if (take.status === "done") finish(id, result.current);
             else settleTake(id, job); // → done → finish
             return;
@@ -259,7 +262,7 @@ export function useTakeSend() {
           superseded.current.delete(jobId);
           const id = watched.current;
           if (!id || status !== "done" || !job.result) return;
-          finish(id, { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null });
+          finish(id, { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null });
         },
       });
       superseded.current.set(jobId, stop);

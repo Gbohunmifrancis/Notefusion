@@ -1173,3 +1173,7 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .nf-moment.out { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
 @keyframes nf-moment-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 @media (min-width: 641px) { .nf-moment { width: min(calc(var(--mw, 360px) * 0.9), 420px); } }
+
+/* A free account's sheet outside its trial: why Play opens the plans (app.js playLocked). */
+.r-play-locked { margin: 8px 0 0; }
+.r-play-locked .btn-link { min-height: 44px; padding: 0 4px; }

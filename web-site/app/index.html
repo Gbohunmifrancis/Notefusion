@@ -24,7 +24,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=46">
+<link rel="stylesheet" href="/assets/app.css?v=47">
 <link rel="stylesheet" href="/assets/night.css?v=17">
 </head>
 <body class="guest">
@@ -164,7 +164,7 @@
         <button class="btn-link auth-back hidden" id="auth-back" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-back"/></svg>Back to your preview</button>
         <!-- Both openings until app.js writes the one it shows: /app?signup=1 paints Create account (app.js AUTH_COPY). -->
         <h1 class="auth-title" id="auth-title"><span class="boot-login">Welcome back</span><span class="boot-signup">Create your account</span></h1>
-        <p class="auth-sub" id="auth-sub"><span class="boot-login">Sign in to open your sheets on any device.</span><span class="boot-signup">Free to start: 3 hummed or recorded transcriptions every week. We'll email you a code to confirm your address.</span></p>
+        <p class="auth-sub" id="auth-sub"><span class="boot-login">Sign in to open your sheets on any device.</span><span class="boot-signup">Free to start: your first 2 transcriptions have everything Pro has, then 1 a week. We'll email you a code to confirm your address.</span></p>
         <div class="tabs fill auth-tabs" id="auth-tabs" role="tablist" aria-label="Sign in or create an account">
           <button class="tab" type="button" role="tab" data-tab="login" aria-selected="true">Sign in</button>
           <button class="tab" type="button" role="tab" data-tab="register" aria-selected="false">Create account</button>
@@ -662,8 +662,8 @@
            the parts tile reads "See parts" once the sheet has them (app.js syncActions). -->
       <div class="result-actions" role="toolbar" aria-label="What to do with this sheet">
         <button class="btn btn-primary" id="play" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Play</button>
-        <button class="act" type="button" data-tool="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Learn my part</span></button>
-        <button class="act" type="button" data-tool="rehearse"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-restart"/></svg><span>Slow &amp; loop</span></button>
+        <button class="act" type="button" data-tool="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Learn my part</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
+        <button class="act" type="button" data-tool="rehearse"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-restart"/></svg><span>Slow &amp; loop</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="save-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-save"/></svg><span>Save &amp; share</span></button>
         <button class="act" type="button" data-tool="downloads-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg><span>Download</span></button>
         <button class="act" type="button" data-tool="transpose-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span>Transpose</span></button>
@@ -673,6 +673,8 @@
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act act-pro" type="button" data-tool="sing" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg><span>Mark my singing</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
       </div>
+      <!-- A free account's sheet outside its trial: playback and Learn my part are Pro (app.js playLocked). -->
+      <p class="small muted r-play-locked hidden" id="r-play-locked">Playback and Learn my part are Pro. <button class="btn-link" id="r-play-locked-go" type="button">See Pro</button></p>
 
       <!-- ── Guest: what an account unlocks ───────────────────────────── -->
       <div class="section guest-cta hidden" id="guest-cta">
@@ -1180,7 +1182,7 @@
 <script src="/assets/back.js?v=1" defer></script>
 <script src="/assets/recorder.js?v=9" defer></script>
 <script src="/assets/meter.js?v=1" defer></script>
-<script src="/assets/preview.js?v=17" defer></script>
+<script src="/assets/preview.js?v=18" defer></script>
 <script src="/assets/confidence.js?v=1" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
@@ -1191,7 +1193,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=1" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=96" defer></script>
+<script src="/assets/app.js?v=97" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=2" defer></script>

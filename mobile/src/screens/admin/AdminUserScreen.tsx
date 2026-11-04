@@ -264,7 +264,7 @@ export function AdminUserScreen() {
         </View>
         {u.sharedMailboxAccounts > 0 ? (
           <WarnNote style={s.gap10}>
-            {`Inbox shared with ${u.sharedMailboxAccounts} other account${u.sharedMailboxAccounts === 1 ? "" : "s"}: they share the free three.`}
+            {`Inbox shared with ${u.sharedMailboxAccounts} other account${u.sharedMailboxAccounts === 1 ? "" : "s"}: they share the free ones.`}
           </WarnNote>
         ) : null}
       </Panel>
@@ -344,18 +344,18 @@ export function AdminUserScreen() {
         {used > 0 ? (
           <ActionRow
             icon="retry"
-            label="Reset this week's free three"
+            label="Reset this week's free ones"
             onPress={() =>
               act(
                 {
-                  title: "Reset this week's free three?",
+                  title: "Reset this week's free ones?",
                   message: `Gives ${u.email} this week's free transcriptions back.`,
                   confirmLabel: "Reset",
                   note: {},
                   secondAsk: true,
                 },
                 (note) => adminApi.resetTrialQuota(u.id, note),
-                "Free three reset",
+                "Free ones reset",
               )
             }
           />

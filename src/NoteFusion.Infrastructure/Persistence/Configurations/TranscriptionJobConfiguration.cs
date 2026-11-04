@@ -33,6 +33,11 @@ public sealed class TranscriptionJobConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(j => j.WasPro).HasDefaultValue(false);
         // A free-tier job run on a bought transcription (TrialUsage counts those per account, apart from free ones).
         builder.Property(j => j.PaidByCredit).HasDefaultValue(false);
+
+        // The trial (FreeTrial): counted ever per account, inbox, device and address, so the address is indexed.
+        builder.Property(j => j.IsTrial).HasDefaultValue(false);
+        builder.Property(j => j.TrialAddress).HasMaxLength(TranscriptionJob.TrialAddressMaxLength);
+        builder.HasIndex(j => j.TrialAddress).HasFilter("\"TrialAddress\" IS NOT NULL");
         builder.HasIndex(j => new { j.UserId, j.Kind, j.SongCreditConsumedAtUtc });
 
         // The choir song pool is counted per choir per month. No foreign key: a job is a ledger row and keeps

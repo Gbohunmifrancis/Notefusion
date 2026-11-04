@@ -50,6 +50,8 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
     private readonly Activity.ActivityRecorder _activity;
     private readonly IQuotaGate _gate;
 
+    private readonly IClientIpAddress? _ip;
+
     public SubmitLinkTranscriptionCommandHandler(
         ITranscriptionApi api,
         IApplicationDbContext db,
@@ -57,8 +59,10 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         IDateTimeProvider clock,
         IDeviceFingerprint device,
         Activity.ActivityRecorder activity,
-        IQuotaGate gate)
+        IQuotaGate gate,
+        IClientIpAddress? ip = null)
     {
+        _ip = ip;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -119,6 +123,10 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
                 : [QuotaGateExtensions.DeviceKey(fingerprint), QuotaGateExtensions.MailboxKey(mailbox)]), ct);
 
         var paidByCredit = false;
+        // A trial's linked song (FreeTrial): the whole song, as Pro has it, counted only when it comes out over the link
+        // floor (a refused or failed link, or the store's preview standing in, costs nothing).
+        var trial = false;
+        var trialAddress = FreeTrial.HashAddress(_ip?.Current);
         Guid? choirPool = null;
         if (isPro)
         {
@@ -129,10 +137,12 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         }
         else
         {
-            // A bought transcription pays for the whole song — the reason most people buy one — and is used
-            // ahead of the free preview, which stays for later. Without one, the preview as before.
-            paidByCredit = await HasBoughtTranscriptionAsync(userId, fingerprint, ct);
-            if (!paidByCredit)
+            // The trial first, then a bought transcription, which pays for the whole song — the reason most people buy
+            // one — and is used ahead of the free preview, which stays for later. Without either, the preview as before.
+            var allowance = await AllowanceAsync(userId, fingerprint, trialAddress, ct);
+            trial = allowance.TrialRemaining > 0;
+            paidByCredit = !trial && allowance.BoughtRemaining > 0;
+            if (!trial && !paidByCredit)
             {
                 // The one preview is shared by every account on the handset; with none named, only the inbox could
                 // be counted and each new account would get another (as for the free three, SubmitTranscriptionCommand).
@@ -144,7 +154,7 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             }
         }
 
-        var maxSeconds = isPro || paidByCredit ? SongCredits.ProMaxSeconds : SongCredits.FreePreviewSeconds;
+        var maxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : SongCredits.FreePreviewSeconds;
         var section = await SongSections.ChooseAsync(_api, url, request.StartSeconds, request.EndSeconds, maxSeconds, ct);
         if (section.IsFailure)
             return Result.Failure<string>(section.Error);
@@ -155,7 +165,7 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             Key = key,
             Tempo = request.Tempo,
             TimeSignature = meter,
-            Priority = isPro ? TranscribePriority.High : TranscribePriority.Normal,
+            Priority = isPro || trial ? TranscribePriority.High : TranscribePriority.Normal,
             MaxSeconds = maxSeconds,
             StartSeconds = section.Value.StartSeconds,
             EndSeconds = section.Value.EndSeconds,
@@ -171,17 +181,18 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         // stamped with whether it was a Pro job: the free preview count must not include songs a
         // subscriber ran before their plan lapsed, and a lapsed subscriber's past songs must not be
         // re-read as previews.
-        _db.TranscriptionJobs.Add(
-            TranscriptionJob.RecordLink(submitted.Value, userId, _clock.UtcNow, fingerprint, isPro, paidByCredit, choirPool));
+        var row = TranscriptionJob.RecordLink(submitted.Value, userId, _clock.UtcNow, fingerprint, isPro, paidByCredit, choirPool);
+        if (trial)
+            row.StartTrial(trialAddress);
+        _db.TranscriptionJobs.Add(row);
         await _db.SaveChangesAsync(ct);
 
         return submitted;
     }
 
-    private async Task<bool> HasBoughtTranscriptionAsync(Guid userId, string? fingerprint, CancellationToken ct)
+    private async Task<TrialAllowance> AllowanceAsync(Guid userId, string? fingerprint, string? trialAddress, CancellationToken ct)
     {
         var country = await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
-        var allowance = await TrialUsage.ReadAsync(_db, userId, fingerprint, country, _clock.UtcNow, ct);
-        return allowance.BoughtRemaining > 0;
+        return await TrialUsage.ReadAsync(_db, userId, fingerprint, country, _clock.UtcNow, ct, trialAddress);
     }
 }

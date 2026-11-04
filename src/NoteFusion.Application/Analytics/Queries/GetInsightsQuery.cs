@@ -114,7 +114,7 @@ public sealed class GetInsightsQueryHandler : IRequestHandler<GetInsightsQuery, 
             .Select(j => new
             {
                 j.UserId, j.Kind, j.CreatedAtUtc, j.SettledAtUtc, Done = j.ResultJson != null,
-                Charged = j.TrialConsumedAtUtc != null, j.DeviceFingerprint
+                Charged = j.TrialConsumedAtUtc != null && !j.IsTrial, j.DeviceFingerprint
             })
             .ToListAsync(ct);
         var jobs = allJobs.Where(j => ids.Contains(j.UserId)).ToList();

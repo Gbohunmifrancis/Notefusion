@@ -281,6 +281,14 @@ public class Transcription : BaseEntity
     /// rather than one the person saved. Until it is opened (<see cref="OpenedAtUtc"/>) the clients mark it
     /// "Saved automatically", and analytics do not count it as kept.
     /// </summary>
+    /// <summary>
+    /// Pro's features (playback, Learn my part, parts) stay on this sheet for a free owner: it was one of their trial
+    /// transcriptions or paid for with a bought one. A Pro owner has them on every sheet while Pro runs.
+    /// </summary>
+    public bool Unlocked { get; private set; }
+
+    public void Unlock() => Unlocked = true;
+
     public bool SavedAutomatically { get; private set; }
 
     /// <summary>When the person first opened (or renamed) a sheet saved automatically; null until then.</summary>

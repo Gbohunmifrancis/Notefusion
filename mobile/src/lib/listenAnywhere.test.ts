@@ -11,6 +11,7 @@ import {
   kindLabel,
   takeSubmitOptions,
   listenAllowance,
+  nativeAllowance,
   nextSetupStep,
   noneLeftLine,
   pillLine,
@@ -19,13 +20,34 @@ import {
   type AllowanceSource,
 } from "./listenAnywhere.ts";
 
-const FREE: AllowanceSource = { isPro: false, known: true, freeRemaining: 2, freePerWeek: 3, freeBack: "Friday 6pm", boughtRemaining: 0 };
+// After the trial: the week's one free transcription.
+const FREE: AllowanceSource = {
+  isPro: false,
+  known: true,
+  freeRemaining: 1,
+  freePerWeek: 1,
+  freeBack: "Friday 6pm",
+  boughtRemaining: 0,
+  freeTrialRemaining: 0,
+  freeTrialTotal: 2,
+};
 
 test("the allowance the overlay reads: free, bought, Pro and not yet known", () => {
   const free = listenAllowance(FREE);
-  assert.deepEqual(free, { freeLeft: 2, freePerWeek: 3, boughtLeft: 0, capSeconds: FREE_TAKE_SECONDS, back: "Friday 6pm", isPro: false, known: true });
+  assert.deepEqual(free, {
+    freeLeft: 1,
+    freePerWeek: 1,
+    boughtLeft: 0,
+    trialLeft: 0,
+    trialTotal: 2,
+    capSeconds: FREE_TAKE_SECONDS,
+    back: "Friday 6pm",
+    isPro: false,
+    known: true,
+  });
   assert.equal(canStartTake(free), true);
-  assert.equal(pillLine(free), "Free: 2 of 3 left this week · up to 3:00");
+  assert.equal(pillLine(free), "Free: 1 of 1 left this week · up to 3:00");
+  assert.deepEqual(nativeAllowance(free), free, "after the trial the native side reads the week as it is");
 
   const none = listenAllowance({ ...FREE, freeRemaining: 0 });
   assert.equal(canStartTake(none), false, "no free one and no bought one: the take does not start");
@@ -40,16 +62,35 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
   assert.equal(pro.boughtLeft, 0, "Pro spends no bought ones");
   assert.equal(pillLine(pro), "Up to 6:00 · sends when you stop");
 
+  const pro2 = listenAllowance({ ...FREE, isPro: true, freeTrialRemaining: 2 });
+  assert.equal(pro2.trialLeft, 0, "Pro has no trial to spend");
+
   const unknown = listenAllowance({ ...FREE, known: false, freeRemaining: 0 });
   assert.equal(canStartTake(unknown), true, "the server not heard from: nothing is refused on a guess (the gates fail open too)");
   assert.equal(pillLine(unknown), "Up to 3:00 · sends when you stop");
+});
+
+test("the trial is spent first, with Pro's six minutes, and the shipped native side counts it as free", () => {
+  const trial = listenAllowance({ ...FREE, freeTrialRemaining: 2, freeRemaining: 0 });
+  assert.equal(trial.capSeconds, PRO_TAKE_SECONDS);
+  assert.equal(canStartTake(trial), true, "the trial left: the take starts though the week's free one is gone");
+  assert.equal(pillLine(trial), "Trial: 2 of 2 left · up to 6:00");
+  const native = nativeAllowance(trial);
+  assert.equal(native.freeLeft, 2);
+  assert.equal(native.freePerWeek, 2);
+  assert.equal(native.capSeconds, PRO_TAKE_SECONDS);
+  assert.equal(native.trialLeft, 2);
 });
 
 test("the caps and the Settings note", () => {
   assert.equal(formatTakeCap(180), "3:00");
   assert.equal(formatTakeCap(360), "6:00");
   assert.equal(formatTakeCap(65), "1:05");
-  assert.equal(groupNote(listenAllowance(FREE)), "Each take is a transcription, like one from the Record screen. Free: 3 a week, up to 3:00 each, from the tile. The floating button and the notification are part of Pro.");
+  assert.equal(groupNote(listenAllowance(FREE)), "Each take is a transcription, like one from the Record screen. Free: 1 a week, up to 3:00 each, from the tile. The floating button and the notification are part of Pro.");
+  assert.equal(
+    groupNote(listenAllowance({ ...FREE, freeTrialRemaining: 2 })),
+    "Each take is a transcription, like one from the Record screen. Trial: 2 of 2 left, up to 6:00 each; then free: 1 a week, up to 3:00 each, from the tile. The floating button and the notification are part of Pro.",
+  );
   assert.equal(groupNote(listenAllowance({ ...FREE, isPro: true })), "Each take is a transcription, like one from the Record screen. Pro: up to 6:00 each, no weekly limit. It stops by itself when the music does.");
 });
 

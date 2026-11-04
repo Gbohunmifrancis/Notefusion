@@ -948,6 +948,11 @@ export interface TranscriptionJob {
   savedId?: string | null;
   /** That sheet's title: the hymn it recognised, else "Recording · Sun 17:10". */
   savedTitle?: string | null;
+  /**
+   * Playback, Learn my part and the parts on this job's sheet for its owner: Pro, or a free account's trial or bought
+   * one (`ProGate.For`). The clients lock playback and Learn my part when false; absent from an older server.
+   */
+  proFeatures?: boolean;
 }
 
 // --- Library ------------------------------------------------------------
@@ -1006,6 +1011,11 @@ export interface SavedTranscription {
    * plays only at 0; "Back to <key>" transposes by −transposedBy.
    */
   transposedBy?: number;
+  /**
+   * Playback and Learn my part on this sheet for a free owner: it was a trial transcription or a bought one. A Pro
+   * owner has them on every sheet; the clients lock them when neither holds. Absent from an older server.
+   */
+  proFeatures?: boolean;
 }
 
 // --- Choirs -------------------------------------------------------------
@@ -1193,12 +1203,12 @@ export interface Subscription {
   status: SubscriptionStatus | null;
   currentPeriodEndUtc: string | null;
   /**
-   * Free-tier transcriptions left: this week's free ones plus the bought ones. Server-
+   * Free-tier transcriptions left: the trial left, this week's free ones and the bought ones. Server-
    * authoritative and counted from successful generations, so it does not go back up when a
    * transcription is deleted. Meaningless while `isActive` — Pro is unmetered.
    */
   trialGenerationsRemaining: number;
-  /** The week's free allowance plus every transcription bought, so the UI can say "2 of 4". */
+  /** The trial's, the week's free allowance and every transcription bought, so the UI can say "2 of 4". */
   trialGenerationsTotal: number;
   /**
    * Bought outright — there is no renewal date to show and nothing to cancel.
@@ -1238,7 +1248,7 @@ export interface Subscription {
    * not included. Already counted in `trialGenerationsRemaining`.
    */
   freeTranscriptionsRemaining?: number;
-  /** Free hummed or recorded transcriptions a week (3). */
+  /** Free hummed or recorded transcriptions a week after the trial (1). */
   freeTranscriptionsPerWeek?: number;
   /** When this week's free ones come back: the next Friday 18:00 West Africa Time, UTC. */
   freeResetsAtUtc?: string | null;
@@ -1253,6 +1263,13 @@ export interface Subscription {
   paymentIssue?: "grace" | "hold" | null;
   /** The Google Play product a Play membership is ("pro" or "choir"), for the link to it in Google Play. */
   storeProductId?: string | null;
+  /**
+   * Trial transcriptions left: a free account's first ones, each with everything Pro has, spent before the week's
+   * free one; only those that came out well count. Already counted in `trialGenerationsRemaining`. Zero on Pro.
+   */
+  freeTrialRemaining?: number;
+  /** The trial's size (2). */
+  freeTrialTotal?: number;
 }
 
 // --- App release --------------------------------------------------------
@@ -2021,7 +2038,7 @@ export interface AdminUserDetail {
   songPreviewsUsed: number;
   /** Jobs that spent an allowance: a free one, a bought one, a Pro song or the link preview. */
   chargedTranscriptionCount: number;
-  /** The inbox the address delivers to (dots and +tags folded); accounts on one inbox share the free three. */
+  /** The inbox the address delivers to (dots and +tags folded); accounts on one inbox share the free ones and the trial. */
   canonicalEmail: string | null;
   /** Other accounts on the same inbox. */
   sharedMailboxAccounts: number;

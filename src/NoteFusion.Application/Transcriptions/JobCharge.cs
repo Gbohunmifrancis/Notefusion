@@ -1,3 +1,5 @@
+using NoteFusion.Application.Common;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 
@@ -8,9 +10,41 @@ namespace NoteFusion.Application.Transcriptions;
 /// a song credit for a song (a Pro song or a free account's link preview), a free or bought transcription otherwise,
 /// nothing for Pro — and nothing at all for a link whose song YouTube refused, where the store's 30-second preview stood
 /// in (<see cref="StoodIn"/>). That is not the song that was asked for, so it is handed over free, as a failed job is.
+/// A trial's or the free week's transcription that came out too unsure of itself is free too, a few times
+/// (<see cref="ApplyAsync"/>).
 /// </summary>
 public static class JobCharge
 {
+    /// <summary>
+    /// <see cref="Apply"/>, and the trial's floor (<see cref="FreeTrial"/>): a trial's transcription or the free week's
+    /// one that finished too unsure of itself (<see cref="FreeTrial.TooUnsure"/>) is handed over free while the account,
+    /// its inbox and its device have a low-accuracy pass left. Idempotent, as both finish paths may see the same job.
+    /// </summary>
+    public static async Task ApplyAsync(
+        IApplicationDbContext db, TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow,
+        CancellationToken ct = default)
+    {
+        if (result is not null && StoodIn(result))
+            return;
+        var free = job.IsTrial || (!isPro && !job.IsSong && !job.PaidByCredit);
+        if (!free)
+        {
+            Apply(job, result, isPro, utcNow);
+            return;
+        }
+
+        // Already settled one way or the other on an earlier look.
+        if (job.LowAccuracyWaivedAtUtc is not null || job.TrialConsumedAtUtc is not null)
+            return;
+        if (result is not null && FreeTrial.TooUnsure(job, result)
+            && await FreeTrial.CountPassesUsedAsync(db, job, ct) < FreeTrial.LowAccuracyPasses)
+        {
+            job.WaiveLowAccuracy(utcNow);
+            return;
+        }
+        job.ConsumeTrial(utcNow);
+    }
+
     public static void Apply(TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow)
     {
         if (result is not null && StoodIn(result))

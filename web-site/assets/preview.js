@@ -166,7 +166,7 @@
     if (localStorage.getItem("nf.web.previewUsed")) {
       say("You've had the free preview on this browser. ", "info");
       status.appendChild(signupLink());
-      status.appendChild(document.createTextNode(" for 3 hummed or recorded transcriptions a week."));
+      status.appendChild(document.createTextNode(": your first 2 transcriptions have everything Pro has."));
     }
   } catch (e) { /* storage off: the API says so when asked */ }
 

@@ -24,17 +24,20 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly IDeviceFingerprint _device;
+    private readonly IClientIpAddress? _ip;
 
     public GetMySubscriptionQueryHandler(
         IApplicationDbContext db,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
-        IDeviceFingerprint device)
+        IDeviceFingerprint device,
+        IClientIpAddress? ip = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _device = device;
+        _ip = ip;
     }
 
     public async Task<Result<SubscriptionDto>> Handle(GetMySubscriptionQuery request, CancellationToken ct)
@@ -53,7 +56,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         // app shows and the number that triggers the paywall cannot drift apart. That includes the
         // device half (a second account on a spent handset sees 0 left, not 3 followed by a refusal), the
         // transcriptions still running, which hold their place until they settle, and the ones bought.
-        var allowance = await TrialUsage.ReadAsync(_db, userId, _device.Current, country, _clock.UtcNow, ct);
+        // The trial shown is the one the submit would give: none from an address other accounts have spent it from.
+        var allowance = await TrialUsage.ReadAsync(_db, userId, _device.Current, country, _clock.UtcNow, ct,
+            FreeTrial.HashAddress(_ip?.Current));
         var total = allowance.Total;
         var remaining = allowance.Remaining;
 
@@ -133,6 +138,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 FreeTranscriptionsRemaining: allowance.FreeRemaining,
                 FreeTranscriptionsPerWeek: allowance.Free,
                 FreeResetsAtUtc: allowance.FreeResetsAtUtc,
+                FreeTrialRemaining: allowance.TrialRemaining,
+                FreeTrialTotal: FreeTrial.Transcriptions,
                 // A director whose Google Play choir plan is on hold is told so, though nothing is running.
                 PaymentIssue: choirBilling.PaymentIssue,
                 StoreProductId: choirBilling.PaymentIssue is null ? null : choirBilling.StoreProductId,
@@ -154,6 +161,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             FreeTranscriptionsRemaining: allowance.FreeRemaining,
             FreeTranscriptionsPerWeek: allowance.Free,
             FreeResetsAtUtc: allowance.FreeResetsAtUtc,
+            FreeTrialRemaining: isPro ? 0 : allowance.TrialRemaining,
+            FreeTrialTotal: FreeTrial.Transcriptions,
             BilledThrough: billing.BilledThrough,
             AutoRenews: billing.AutoRenews,
             PaymentIssue: billing.PaymentIssue,

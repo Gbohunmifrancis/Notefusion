@@ -115,7 +115,15 @@ public sealed record SubscriptionDto(
     /// </summary>
     string? PaymentIssue = null,
     /// <summary>The Google Play product a Play membership is (<c>pro</c> or <c>choir</c>), for the app's link to it in Google Play.</summary>
-    string? StoreProductId = null);
+    string? StoreProductId = null,
+    /// <summary>
+    /// Trial transcriptions left (<c>FreeTrial</c>): a free account's first ones, each with everything Pro has, spent
+    /// before the week's free one; only those that came out well count. Already counted in
+    /// <c>TrialGenerationsRemaining</c>. Zero on Pro.
+    /// </summary>
+    int FreeTrialRemaining = 0,
+    /// <summary>The trial's size (<c>FreeTrial.Transcriptions</c>).</summary>
+    int FreeTrialTotal = 0);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

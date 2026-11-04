@@ -151,7 +151,7 @@ public static class AdvisorFactsReader
             {
                 j.UserId, j.CreatedAtUtc, j.FailureCode, j.DeviceFingerprint,
                 Done = j.ResultJson != null && (j.SettledAtUtc == null || j.SettledAtUtc < asOf),
-                Charged = j.TrialConsumedAtUtc != null && j.TrialConsumedAtUtc < asOf,
+                Charged = j.TrialConsumedAtUtc != null && j.TrialConsumedAtUtc < asOf && !j.IsTrial, // the trial is not the free week (FreeLimitReach)
             })
             .ToListAsync(ct);
 

@@ -4,8 +4,8 @@ import type { Subscription } from "../api/types";
 import { logAnalyticsEvent } from "./analytics";
 import { flushAppEvents, logAppEvent } from "./appEvents";
 import { removeUri } from "./blobStore";
-import { freeWeek } from "./freeWeek";
-import { listenAllowance, takeSubmitOptions, type AllowanceSource, type ListenAllowance } from "./listenAnywhere";
+import { freeTrial, freeWeek } from "./freeWeek";
+import { listenAllowance, nativeAllowance, takeSubmitOptions, type AllowanceSource, type ListenAllowance } from "./listenAnywhere";
 import { bindOutbox, enqueueTake, pump, sendTakeNow, takeById } from "./outbox";
 import { tokenStore } from "./tokenStore";
 
@@ -107,20 +107,23 @@ export function microphoneOnly(): void {
 /** Hands the overlay what the account may send; `syncListenAllowance(null)` forgets it (sign-out). */
 export function syncListenAllowance(a: ListenAllowance | null): void {
   if (!Listen.available) return;
-  Listen.setAllowance(a ? JSON.stringify(a) : null);
+  Listen.setAllowance(a ? JSON.stringify(nativeAllowance(a)) : null);
 }
 
 /** The allowance as read straight off the subscription DTO (the task, after a send). */
 export function allowanceOfSubscription(sub: Subscription | null, known: boolean): ListenAllowance {
   const week = freeWeek(sub);
+  const trial = freeTrial(sub);
   const isPro = sub?.isActive ?? false;
   const source: AllowanceSource = {
     isPro,
     known,
-    freeRemaining: week?.left ?? 3,
-    freePerWeek: week?.total ?? 3,
+    freeRemaining: week?.left ?? 1,
+    freePerWeek: week?.total ?? 1,
     freeBack: week?.back ?? "Friday",
     boughtRemaining: isPro ? 0 : (sub?.boughtTranscriptionsRemaining ?? 0),
+    freeTrialRemaining: isPro ? 0 : (trial?.left ?? 0),
+    freeTrialTotal: trial?.total,
   };
   return listenAllowance(source);
 }

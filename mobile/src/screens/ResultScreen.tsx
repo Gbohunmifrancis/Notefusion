@@ -115,6 +115,8 @@ import {
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
 import * as haptics from "../lib/haptics";
+import { PLAYBACK_LOCK_LINE, playbackLocked } from "../lib/playbackLock";
+import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
 import type { RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
@@ -282,6 +284,7 @@ export function ResultScreen({ route, navigation }: Props) {
     fromLink: savedFromLink,
     transposedBy: savedTransposedBy,
     openedFrom,
+    proFeatures,
   } = route.params;
 
   // Once per screen, for the console's activity feed: how this sheet was reached, by its ids and counts only.
@@ -322,6 +325,13 @@ export function ResultScreen({ route, navigation }: Props) {
     };
   }, [known, isPro, guest]);
   const proPrice = monthPrice(offer.monthly);
+
+  /**
+   * A free account's weekly sheet made after its trial is the sheet alone (lib/playbackLock): the dock's play,
+   * Rehearse and Learn my part open the plans instead. The solfa, staff, key, save, share and fixes stay.
+   */
+  const locked = playbackLocked({ guest, example, known, isPro, proFeatures });
+  const openPlans = () => navigation.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined);
 
   const [title, setTitle] = useState(
     initialTitle ?? `${result.key} · ${new Date().toLocaleDateString()}`,
@@ -806,6 +816,16 @@ export function ResultScreen({ route, navigation }: Props) {
     practice.setRate(rateBeforePractice.current);
     setPractising(false);
   }
+
+  // The lock can land after the sheet opened (billing answered late, fail-open until then): what plays stops.
+  useEffect(() => {
+    if (!locked) return;
+    if (practising) closePractice();
+    else practice.pause();
+    setRehearsing(false);
+    // Only when the lock turns on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locked]);
 
   function choosePracticePart(v: VoiceName) {
     setPracticePart(v);
@@ -1926,6 +1946,10 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Practise this tune: Learn my part when the sheet has parts, else Rehearse's loop for the tune alone. */
   function practiseNow() {
+    if (locked) {
+      openPlans();
+      return;
+    }
     if (parts) void openPractice();
     else setRehearsing(true);
   }
@@ -1941,7 +1965,8 @@ export function ResultScreen({ route, navigation }: Props) {
 
   // Home's "Practise this tune" opens the sheet straight on its practice.
   useEffect(() => {
-    if (practise) practiseNow();
+    // A locked sheet does not throw the plans at someone who only opened it: its dock says what is Pro.
+    if (practise && !locked) practiseNow();
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -2308,7 +2333,8 @@ export function ResultScreen({ route, navigation }: Props) {
             // A problem is the amber sign and plain words; blue is kept for information (board n-ux-low Q1d).
             <ProblemNote sentence={15} style={styles.problem}>{result.source.notice}</ProblemNote>
           ) : result.truncated ? (
-            section || isPro ? (
+            // A trial or bought one (`proFeatures`) was read for Pro's six minutes, as Pro's is.
+            section || isPro || proFeatures === true ? (
               <ProblemNote sentence={15} style={styles.problem}>
                 {section
                   ? "Only the first part of the section you chose fit; the rest was left out."
@@ -2604,7 +2630,19 @@ export function ResultScreen({ route, navigation }: Props) {
                 </Text>
                 {!isPro && !partsView && !freeHarmony ? <ProPriceTag price={proPrice} /> : null}
               </View>
-              {partsView ? (
+              {partsView && locked ? (
+                <>
+                  <Button
+                    label="Learn my part"
+                    variant="secondary"
+                    icon="lock"
+                    onPress={openPlans}
+                    style={styles.panelButton}
+                    accessibilityLabel={`Learn my part. ${PLAYBACK_LOCK_LINE} See Pro plans`}
+                  />
+                  <Text style={styles.panelHint}>{PLAYBACK_LOCK_LINE}</Text>
+                </>
+              ) : partsView ? (
                 <Button
                   label="Learn my part"
                   icon="learn-part"
@@ -2914,6 +2952,7 @@ export function ResultScreen({ route, navigation }: Props) {
           lift={guest ? keepHeight + KEEP_GAP : 0}
           onHeight={setDockHeight}
           backing={backingControl}
+          locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: openPlans } : undefined}
         />
       ) : null}
       {/* The band's own player, only on a sheet whose backing is on the phone. */}
@@ -2938,7 +2977,7 @@ export function ResultScreen({ route, navigation }: Props) {
       {guest ? (
         <GuestAccountCard
           title="Keep this sheet"
-          message="Save it to your Library, hear it in four parts and share it with your choir. Free: 3 transcriptions a week."
+          message={`Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has.`}
           primary="Create a free account to keep it"
           style={[styles.keepCard, { bottom: insets.bottom + 10 }]}
           onLayout={(e) => setKeepHeight(Math.round(e.nativeEvent.layout.height))}
@@ -2946,7 +2985,7 @@ export function ResultScreen({ route, navigation }: Props) {
       ) : null}
 
       <RehearseView
-        visible={rehearsing}
+        visible={rehearsing && !locked}
         onClose={() => setRehearsing(false)}
         practice={practice}
         notes={view.notes}
@@ -2963,7 +3002,7 @@ export function ResultScreen({ route, navigation }: Props) {
       />
 
       {/* ── Learn my part: my part loud, a few bars looped and slowed, sung back and marked ── */}
-      {practising && parts && practiceParts ? (
+      {practising && !locked && parts && practiceParts ? (
         <PracticeView
           onClose={closePractice}
           onRehearse={rehearseFromPractice}
@@ -3038,8 +3077,15 @@ export function ResultScreen({ route, navigation }: Props) {
           visible={celebrating}
           pose={celebrate.doubtful ? "encourage" : "cheer-notes"}
           title={celebrate.doubtful ? "Done. A few notes are worth a listen." : `Here it is! Doh is ${doh}.`}
-          body={celebrate.doubtful ? "They're outlined." : `${view.notes.length} notes. Sing it back once?`}
-          action={celebrate.doubtful ? "Check" : "Practise"}
+          body={
+            celebrate.doubtful
+              ? "They're outlined."
+              : locked
+                ? `${view.notes.length} notes, in solfa and on the staff.`
+                : `${view.notes.length} notes. Sing it back once?`
+          }
+          // On a locked sheet Practise would be the plans, and Doh never sells: he only cheers.
+          action={celebrate.doubtful ? "Check" : locked ? undefined : "Practise"}
           bottom={insets.bottom + 10}
           onTouched={() => {
             touchOnToast.current = true;
