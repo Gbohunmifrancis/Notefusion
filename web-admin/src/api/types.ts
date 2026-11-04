@@ -1710,6 +1710,31 @@ export interface Growth {
   appVersions: AppVersions;
   /** Why checkouts end unpaid, by provider. */
   checkoutExits: CheckoutExits;
+  /** The trial's funnel: accounts whose first trial transcription started in the window. */
+  trial: TrialFunnel;
+}
+
+/** GrowthDtos.TrialFunnelDto: each step after `started` is a subset of it, ever since. */
+export interface TrialFunnel {
+  trialTranscriptions: number;
+  lowAccuracyPasses: number;
+  signedUp: number;
+  signedUpStartedTrial: number;
+  started: number;
+  countedOne: number;
+  usedBoth: number;
+  cameBack: number;
+  tappedLocked: number;
+  openedCheckout: number;
+  paid: number;
+  paidMembership: number;
+  paidSong: number;
+  paidRate: number | null;
+  medianDaysToPay: number | null;
+  waivedJobs: number;
+  waivedAccounts: number;
+  waivedAtCap: number;
+  failedTrialJobs: number;
 }
 
 /* ── Sessions (board k-sessions) ─────────────────────────────────────────── */

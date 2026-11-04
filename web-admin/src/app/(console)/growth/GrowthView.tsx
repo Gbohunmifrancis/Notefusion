@@ -24,6 +24,7 @@ import { addDays, formatCount, formatInstantDate, formatPercent, reportingToday,
  * phones run. What the Overview and Insights already show is linked from here, not repeated. */
 
 const SECTIONS = [
+  { id: "trial", label: "Trial" },
   { id: "renewals", label: "Renewals" },
   { id: "free-to-paid", label: "Free to paid" },
   { id: "transcriptions", label: "Transcription health" },
@@ -68,7 +69,7 @@ export function GrowthView() {
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Growth"
-        subtitle="Renewals, free to paid by price set, where transcriptions fail, and which app builds phones run."
+        subtitle="The trial, renewals, free to paid by price set, where transcriptions fail, and which app builds phones run."
         breadcrumb={["Dashboard", "Growth"]}
       />
       <div className="flex flex-wrap items-center gap-3 nf-panel p-3">
@@ -87,11 +88,93 @@ export function GrowthView() {
 function GrowthBody({ d, offset }: { d: Growth; offset: number }) {
   return (
     <div className="space-y-8">
+      <TrialSection d={d} />
       <RenewalsSection d={d} offset={offset} />
       <FreeToPaidSection d={d} offset={offset} />
       <TranscriptionHealthSection d={d} />
       <AppVersionsSection d={d} />
     </div>
+  );
+}
+
+// ── Trial ───────────────────────────────────────────────────────────────────
+
+/**
+ * The trial (FreeTrial in the API): a free account's first transcriptions with everything Pro has. One funnel from the
+ * first trial transcription to paying, the window's sign-ups beside it, and what the low-accuracy pass handed back.
+ */
+function TrialSection({ d }: { d: Growth }) {
+  const t = d.trial;
+  const n = t.trialTranscriptions;
+  return (
+    <Section
+      id="trial"
+      title="Trial"
+      description={`Accounts whose first trial transcription started in these dates (the first ${n} with everything Pro has), and how far each got, ever.`}
+    >
+      <MetricRow
+        items={[
+          {
+            label: "Signed up",
+            value: formatCount(t.signedUp),
+            info: "Accounts created in these dates.",
+          },
+          {
+            label: "Started the trial",
+            value: formatCount(t.signedUpStartedTrial),
+            share: pct(rate(t.signedUpStartedTrial, t.signedUp)),
+            info: "Of the accounts created in these dates, the ones that have started a trial transcription. A low share means sign-ups never try one.",
+          },
+          {
+            label: "Paid after the trial",
+            value: formatCount(t.paid),
+            share: pct(t.paidRate),
+            note: t.medianDaysToPay == null ? null : `median ${t.medianDaysToPay.toFixed(1)} days`,
+            info: "Of the accounts below, those that paid for Pro, a choir or a song after their first trial transcription. Median days: from the first trial transcription to the first payment.",
+          },
+        ]}
+      />
+      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <Card
+          title="From the first trial transcription to paying"
+          info="The top row is every account whose first trial transcription started in these dates; each row below counts those of them that have reached it since, at any time. Checkouts and payments count only after the trial began."
+        >
+          <FunnelBars
+            steps={[
+              { step: "Started a trial transcription", count: t.started },
+              { step: "One counted", count: t.countedOne, hint: "A trial transcription came out well enough to count" },
+              { step: `All ${n} counted`, count: t.usedBoth, hint: "The trial is spent" },
+              { step: "Transcribed again after it", count: t.cameBack, hint: "The free week's one, or a bought song" },
+              { step: "Tapped locked playback", count: t.tappedLocked, hint: "Tapped Play or Learn my part on a sheet made after the trial, on the web or the phone" },
+              { step: "Opened a checkout", count: t.openedCheckout },
+              { step: "Paid", count: t.paid, hint: "Pro, a choir or a song" },
+            ]}
+          />
+          <p className="mt-3 text-[11px] text-muted-foreground">
+            Paid: {plural(t.paidMembership, "membership")} (Pro or a choir), {plural(t.paidSong, "song")} bought. The steps
+            are not one path: someone can open a checkout without tapping a lock.
+          </p>
+        </Card>
+        <Card
+          title="Under the accuracy floor"
+          info={`A trial or weekly transcription under 30% accuracy (a link: 60% or under) is handed back free, at most ${t.lowAccuracyPasses} times per account, inbox and phone, ever. Failed transcriptions cost nothing either.`}
+        >
+          <MetricRow
+            className="rounded-none border-0 shadow-none"
+            items={[
+              { label: "Handed back free", value: formatCount(t.waivedJobs), note: plural(t.waivedAccounts, "account") },
+              {
+                label: `Used all ${t.lowAccuracyPasses}`,
+                value: formatCount(t.waivedAtCap),
+                share: pct(rate(t.waivedAtCap, t.waivedAccounts)),
+                info: "Accounts that used every pass: many here means people lean on it, or the engine misses for them.",
+              },
+              { label: "Trial transcriptions failed", value: formatCount(t.failedTrialJobs), info: "They cost nothing and are not counted." },
+            ]}
+          />
+        </Card>
+      </div>
+    </Section>
   );
 }
 

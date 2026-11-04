@@ -129,6 +129,51 @@ public sealed record CheckoutExitsDto(
     IReadOnlyList<CheckoutExitSliceDto> Providers,
     IReadOnlyList<CheckoutExitNoteDto> Notes);
 
+/// <summary>
+/// The trial (<c>FreeTrial</c>): the accounts whose first trial transcription started in the window, and how far each got
+/// since, ever. Each step after <see cref="Started"/> is a subset of it; checkouts and payments count only from the trial's
+/// start. Beside it, the window's sign-ups and how many have started one, and what the low-accuracy pass gave back.
+/// </summary>
+/// <param name="TrialTranscriptions">The trial's size (2).</param>
+/// <param name="LowAccuracyPasses">Transcriptions under the accuracy floor handed back free, ever (3).</param>
+/// <param name="SignedUp">Accounts created in the window.</param>
+/// <param name="SignedUpStartedTrial">Of those, the ones that have started a trial transcription.</param>
+/// <param name="Started">Accounts whose first trial transcription started in the window: the funnel's top.</param>
+/// <param name="CountedOne">A trial transcription that came out well enough to count.</param>
+/// <param name="UsedBoth">Every trial transcription counted: the trial is spent.</param>
+/// <param name="CameBack">Spent the trial, then transcribed again (the free week or a bought one).</param>
+/// <param name="TappedLocked">Tapped locked playback or Learn my part, on the web or the phone.</param>
+/// <param name="OpenedCheckout">Opened a checkout after the trial began.</param>
+/// <param name="Paid">Paid after the trial began: Pro, a choir or a song.</param>
+/// <param name="PaidMembership">Paid for Pro or a choir.</param>
+/// <param name="PaidSong">Bought a song.</param>
+/// <param name="PaidRate">Paid over Started; null with none started.</param>
+/// <param name="MedianDaysToPay">From the first trial transcription to the first payment, among those who paid.</param>
+/// <param name="WaivedJobs">Transcriptions under the floor the cohort was handed free.</param>
+/// <param name="WaivedAccounts">Accounts given at least one.</param>
+/// <param name="WaivedAtCap">Accounts that used every pass.</param>
+/// <param name="FailedTrialJobs">Trial transcriptions that failed (they cost nothing).</param>
+public sealed record TrialFunnelDto(
+    int TrialTranscriptions,
+    int LowAccuracyPasses,
+    int SignedUp,
+    int SignedUpStartedTrial,
+    int Started,
+    int CountedOne,
+    int UsedBoth,
+    int CameBack,
+    int TappedLocked,
+    int OpenedCheckout,
+    int Paid,
+    int PaidMembership,
+    int PaidSong,
+    double? PaidRate,
+    double? MedianDaysToPay,
+    int WaivedJobs,
+    int WaivedAccounts,
+    int WaivedAtCap,
+    int FailedTrialJobs);
+
 public sealed record GrowthDto(
     DateTime FromUtc,
     DateTime ToUtc,
@@ -137,4 +182,5 @@ public sealed record GrowthDto(
     IReadOnlyList<PriceSetFunnelDto> FreeToPaid,
     TranscriptionHealthDto Transcriptions,
     AppVersionsDto AppVersions,
-    CheckoutExitsDto CheckoutExits);
+    CheckoutExitsDto CheckoutExits,
+    TrialFunnelDto Trial);

@@ -723,7 +723,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   cheer 520, tap 300 ms; idle stops after 30 s; Reduce Motion: a 150 ms fade, still poses).
   Console: `GET /api/admin/analytics/practice` (`GetPracticeAnalyticsQuery`, web-admin `/practice`; takes and reminders on the singer's
   day, paths replayed through `PracticePath.Read`'s observer, streak breaks from `PracticeMath.StreakBreaks`) and `…/analytics/growth`
-  (`GetGrowthQuery`, `/growth`: renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
+  (`GetGrowthQuery`, `/growth`: the trial's funnel (`TrialFunnelReport`: first trial transcription → counted → spent → again →
+  locked-playback tap, web "Tapped locked playback" / phone `locked_playback_tap` → checkout → paid, and the low-accuracy passes), renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
 - The season flag (`Core/Entities/FeatureFlag`, `Application/Flags`): a `feature_flags` row per key (`christmas`, `halloween`), off until an
   admin turns it on in the console (System › Feature flags, `GET/PUT /api/admin/features[/{key}]`, every change in the audit
   log as `SetFeatureFlag`). On for everyone while enabled and before its switch-off (the midnight WAT after its last day, the
