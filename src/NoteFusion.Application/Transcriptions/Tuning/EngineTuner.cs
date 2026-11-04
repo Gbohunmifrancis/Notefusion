@@ -128,9 +128,11 @@ public static class EngineFeedbackRows
                 where t.CreatedAtUtc >= since && j.UserId == t.UserId && j.ResultJson != null
                       && (!t.SavedAutomatically || t.OpenedAtUtc != null)
                 orderby t.CreatedAtUtc descending
-                select new { Sheet = t, j.JobId, j.ResultJson })
+                select new { t.Id, t.Key, t.TimeSignature, t.TempoBpm, t.HymnSlug, j.JobId, j.ResultJson })
             .Take(EngineSettings.MaxRows)
             .ToListAsync(ct);
+        // The notes in a query of their own (SheetNotes): with the sheets, every note row repeated the job's whole result.
+        var keptNotes = await Library.SheetNotes.ReadAsync(db, sheets.Select(s => s.Id).ToList(), ct);
         var verdicts = await db.UserFeedback.AsNoTracking()
             .Where(f => f.Kind == UserFeedback.TranscriptionKind && f.CreatedAtUtc >= since && f.JobId != null)
             .OrderByDescending(f => f.CreatedAtUtc)
@@ -162,13 +164,13 @@ public static class EngineFeedbackRows
             logs.TryGetValue(s.JobId, out var log);
             verdictByJob.TryGetValue(s.JobId, out var verdict);
             var heardPitches = heard.Notes.Select(n => n.PitchMidi).ToList();
-            var keptPitches = s.Sheet.Notes.Select(n => n.PitchMidi).ToList();
+            var keptPitches = keptNotes.TryGetValue(s.Id, out var kept) ? kept.Select(n => n.PitchMidi).ToList() : [];
             var shift = GetKeyCorrectionsQueryHandler.Transposition(heardPitches, keptPitches);
             bool? dohChanged = null;
             var toOffered = false;
             if (KeyParser.Parse(heard.Key) is { IsSuccess: true } detected)
             {
-                var keptDoh = Mod12(s.Sheet.Key.DohPitchClass - shift);
+                var keptDoh = Mod12(s.Key.DohPitchClass - shift);
                 dohChanged = keptDoh != detected.Value.DohPitchClass;
                 toOffered = dohChanged == true && (heard.KeyAlternatives ?? [])
                     .Select(a => KeyParser.Parse(a.Key)).Any(k => k.IsSuccess && k.Value.DohPitchClass == keptDoh);
@@ -177,8 +179,8 @@ public static class EngineFeedbackRows
                               || heardPitches.Zip(keptPitches).Any(p => p.Second - p.First != shift);
             rows.Add(new EngineFeedbackRow(
                 log?.Kind ?? "upload", log?.Mode ?? "melody", heard.KeyConfidence, heard.KeyAlternatives is { Count: > 0 },
-                Requested(log?.KeyRequested), dohChanged, toOffered, heard.TimeSignature, s.Sheet.TimeSignature,
-                Requested(log?.TimeSignatureRequested), notesEdited, s.Sheet.TempoBpm != heard.Tempo, s.Sheet.HymnSlug is not null,
+                Requested(log?.KeyRequested), dohChanged, toOffered, heard.TimeSignature, s.TimeSignature,
+                Requested(log?.TimeSignatureRequested), notesEdited, s.TempoBpm != heard.Tempo, s.HymnSlug is not null,
                 verdict?.Rating, verdict?.Category));
         }
         foreach (var j in verdictJobs)
