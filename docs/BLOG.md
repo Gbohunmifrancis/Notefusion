@@ -51,6 +51,14 @@ web-admin/src/app/(console)/blog   the console: posts, editor, topics, "Generate
    to. One the blog already covers (the same slug, or the same carrying words in any order) is dropped. Your own topics
    stay at the top of the queue.
 
+   **From what Google already shows us.** When the API can read Google Search Console, Claude plans from the last 28
+   days' searches first: each search, how often the site was shown for it, its position and the page shown (the
+   brand's own name left out), and a search no post answers yet becomes a topic in its own words. It reads with the
+   Google Play service account (`GooglePlay__ServiceAccountJson`, or `SearchConsole__ServiceAccountJson`): add that
+   account's email (`client_email`, shown in Play Console › Setup › API access) as a **Restricted** user of the
+   property in Search Console › Settings › Users and permissions. The property is `SearchConsole__SiteUrl`
+   (`sc-domain:notefusion.studio`); `SearchConsole__Enabled=false` stops it. Without access the planner plans as before.
+
    **Covers.** Every draft gets a 1200×630 cover in the brand's colours: its keyword, its title and the opening of the
    hymn it quotes in Tonic Solfa (or the scale), stored in the R2 bucket and used as the page's share image too. At
    start-up the API draws one for every post that has none (archived posts aside). `Blog__CoversEnabled=false` stops it.

@@ -185,6 +185,18 @@ internal static class OutboundResilience
         BusyCountsAsFailure = false,
     };
 
+    /// <summary>
+    /// Google Search Console's search analytics and Google's token endpoint for it: a few calls when the blog plans topics
+    /// (POSTs, so not tried again; the planner plans without them that time), never in a request path.
+    /// </summary>
+    public static readonly OutboundResilienceOptions SearchConsole = new()
+    {
+        Provider = OutboundProviders.SearchConsole,
+        AttemptTimeout = TimeSpan.FromSeconds(20),
+        TotalTimeout = TimeSpan.FromSeconds(45),
+        MaxRetryAttempts = 1,
+    };
+
     /// <summary>GitHub's REST API: the deploy workflow's dispatch (a POST, not repeated) and its latest run (a GET).</summary>
     public static readonly OutboundResilienceOptions GitHub = new()
     {

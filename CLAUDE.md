@@ -880,7 +880,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`BlogChecks.Search`: the queued topic's keyword in the title and the first 100 words, a question heading; the prompt asks for
   a featured-snippet answer, specific hymns and steps, no generic openings), and `BlogTopicPlanner` keeps the queue stocked:
   under `Blog__TopicsLowWater` (9) waiting, Claude plans 12 long-tail searches (secondary keywords in the angle, links only to
-  pages the site has, never a slug or keyword, its carrying words in any order, the blog already has), after the founder's own.
+  pages the site has, never a slug or keyword, its carrying words in any order, the blog already has), after the founder's own,
+  planning first from what Google already shows the site for (`ISearchConsole` = `Infrastructure/Seo/GoogleSearchConsole`: the
+  last 28 days' searches by query and page over `OutboundResilience.SearchConsole`, read with the Google Play service account
+  added as a Restricted user of `SearchConsole__SiteUrl`, `sc-domain:notefusion.studio`; the brand's own name left out; none
+  without access, and it plans as before).
   Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
   slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
   share image too), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,

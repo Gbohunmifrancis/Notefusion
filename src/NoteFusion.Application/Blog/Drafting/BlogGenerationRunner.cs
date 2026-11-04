@@ -37,11 +37,12 @@ public sealed class BlogGenerationRunner
         ILogger<BlogGenerationRunner> logger,
         IProviderHealth? health = null,
         IBlogClaude? claude = null,
-        IBlogCoverArt? covers = null)
+        IBlogCoverArt? covers = null,
+        ISearchConsole? search = null)
     {
         _health = health ?? ProviderHealth.AlwaysAvailable;
         _covers = covers;
-        _planner = new BlogTopicPlanner(db, claude ?? NoBlogClaude.Instance, settings, clock, logger);
+        _planner = new BlogTopicPlanner(db, claude ?? NoBlogClaude.Instance, settings, clock, logger, search);
         _db = db;
         _catalogue = catalogue;
         _writer = writer;

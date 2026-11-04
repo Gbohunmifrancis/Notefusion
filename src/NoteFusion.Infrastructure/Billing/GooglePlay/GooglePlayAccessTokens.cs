@@ -95,7 +95,7 @@ internal sealed class GooglePlayAccessTokens
     }
 
     /// <summary>The signed request for a token: issued by the service account, for the androidpublisher scope.</summary>
-    internal static string Assertion(ServiceAccountKey key, DateTime nowUtc)
+    internal static string Assertion(ServiceAccountKey key, DateTime nowUtc, string scope = Scope)
     {
         using var rsa = RSA.Create();
         rsa.ImportFromPem(key.PrivateKey);
@@ -107,7 +107,7 @@ internal sealed class GooglePlayAccessTokens
             audience: key.TokenUri,
             claims:
             [
-                new Claim("scope", Scope),
+                new Claim("scope", scope),
                 new Claim(JwtRegisteredClaimNames.Iat, issuedAt.ToString(), ClaimValueTypes.Integer64),
             ],
             expires: nowUtc.AddMinutes(60),

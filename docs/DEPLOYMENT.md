@@ -425,6 +425,7 @@ without either, that half is off and the console says so:
 | `BLOG_AUTODRAFT_TIME_UTC` (variable) | `Blog__AutoDraftTimeUtc` | `05:30,12:30,18:30` | One or more times, comma-separated (06:30, 13:30 and 19:30 in Lagos). |
 | `ANTHROPIC_API_KEY` (secret, already used by the Social page) | `Anthropic__ApiKey` | — | While set, Claude writes the blog's drafts and plans its topics (Gemini otherwise). |
 | — | `Blog__ClaudeEffort`, `Blog__TopicsLowWater`, `Blog__CoversEnabled` | `medium`, `9`, `true` | How hard Claude thinks over a post; plan more topics under this many waiting (`0` never); draw covers (needs R2). |
+| — | `SearchConsole__SiteUrl`, `SearchConsole__ServiceAccountJson`, `SearchConsole__Enabled` | `sc-domain:notefusion.studio`, the Google Play key, `true` | The Search Console property the blog's topic planner reads searches from, with the service account added there as a Restricted user (docs/BLOG.md). |
 | `BLOG_AUTODRAFT_COUNT` (variable) | `Blog__AutoDraftCount` | `1` | Drafts per slot (1–10). |
 | — | `Blog__SiteUrl` | `https://notefusion.studio` | Where the API reads `/blog/catalogue.json` (the hymns and pages posts are checked against). |
 | `BLOG_API_URL` (variable, read by `deploy-web.yml`) | — | `https://api.notefusion.studio` | Where the website's build reads the posts. |

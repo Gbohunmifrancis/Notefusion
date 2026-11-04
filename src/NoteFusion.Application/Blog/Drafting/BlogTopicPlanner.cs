@@ -31,9 +31,18 @@ public sealed class BlogTopicPlanner
     private readonly BlogSettings _settings;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger _logger;
+    private readonly ISearchConsole? _search;
 
-    public BlogTopicPlanner(IApplicationDbContext db, IBlogClaude claude, BlogSettings settings, IDateTimeProvider clock, ILogger logger)
+    /// <summary>The searches handed to Claude, at most: most impressions first.</summary>
+    public const int SearchesOffered = 60;
+
+    /// <summary>The days of Search Console the planner reads.</summary>
+    public const int SearchDays = 28;
+
+    public BlogTopicPlanner(IApplicationDbContext db, IBlogClaude claude, BlogSettings settings, IDateTimeProvider clock, ILogger logger,
+        ISearchConsole? search = null)
     {
+        _search = search;
         _db = db;
         _claude = claude;
         _settings = settings;
@@ -69,7 +78,9 @@ public sealed class BlogTopicPlanner
         var takenKeywords = posts.Select(p => p.Keyword ?? p.Title).Concat(topics.Select(t => t.Keyword))
             .Select(KeywordKey).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
 
-        var text = Question(count, posts.Select(p => (p.Title, p.Keyword)).ToList(), topics.Select(t => t.Keyword).ToList(), catalogue, live);
+        var searches = await SearchesAsync(ct);
+        var text = Question(count, posts.Select(p => (p.Title, p.Keyword)).ToList(), topics.Select(t => t.Keyword).ToList(), catalogue, live,
+            searches);
         var reply = await _claude.AskAsync(new ClaudeAsk(System, text, Schema(), _settings.ClaudeEffort, 16000), ct);
         if (reply.IsFailure)
             return reply.Error;
@@ -97,6 +108,38 @@ public sealed class BlogTopicPlanner
             await _db.SaveChangesAsync(ct);
         _logger.LogInformation("Planned {Added} blog topics with Claude ({Offered} offered).", added, planned.Count);
         return added;
+    }
+
+    /// <summary>
+    /// What people searched and saw the site for over <see cref="SearchDays"/> days, without the brand's own name; none when
+    /// Search Console is not set up or does not answer (the planner plans as before).
+    /// </summary>
+    private async Task<IReadOnlyList<SearchQueryRow>> SearchesAsync(CancellationToken ct)
+    {
+        if (_search is not { Ready: true })
+            return [];
+        var read = await _search.TopQueriesAsync(SearchDays, SearchesOffered * 2, ct);
+        if (read.IsFailure)
+        {
+            _logger.LogWarning("Search Console was not read for the blog's topics: {Error}", read.Error.Message);
+            return [];
+        }
+        return Searches(read.Value);
+    }
+
+    /// <summary>The searches worth planning from: not the brand's own name, most impressions first, at most <see cref="SearchesOffered"/>.</summary>
+    public static IReadOnlyList<SearchQueryRow> Searches(IEnumerable<SearchQueryRow> rows)
+        => rows
+            .Where(r => !IsBrand(r.Query))
+            .OrderByDescending(r => r.Impressions)
+            .ThenBy(r => r.Position)
+            .Take(SearchesOffered)
+            .ToList();
+
+    private static bool IsBrand(string query)
+    {
+        var q = query.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant();
+        return q.Contains("notefusion", StringComparison.Ordinal);
     }
 
     /// <summary>The planned topics worth queuing: new slug, new keyword, links the site has.</summary>
@@ -195,8 +238,17 @@ WHAT MAKES A GOOD TOPIC:
 """)!;
 
     private string Question(int count, IReadOnlyList<(string Title, string? Keyword)> posts, IReadOnlyList<string> topics,
-        BlogCatalogue catalogue, IReadOnlyList<LivePost> live)
+        BlogCatalogue catalogue, IReadOnlyList<LivePost> live, IReadOnlyList<SearchQueryRow> searches)
     {
+        var searched = searches.Count == 0
+            ? ""
+            : $"""
+
+What people searched on Google and saw notefusion.studio for, the last {SearchDays} days (Google Search Console: the search, how many times the site was shown, its average position, the page shown):
+{string.Join("\n", searches.Select(r => $"- \"{r.Query}\" — shown {r.Impressions}x, position {r.Position:0.#}, {r.Clicks} clicks, page {PathOf(r.Page)}"))}
+
+Plan from these first: a search here that no post answers is the best topic there is (people already type it and Google already shows the site for it). Use the search's own words as the keyword or a close, natural form of it. A search a post already answers (the page shown is that post, or a post's keyword matches it) is never planned again; one that only a hymn or tune page answers can get a post when it asks something that page does not (how to sing, teach or harmonise it, its story, its tune).
+""";
         var hymns = catalogue.Hymns.Take(HymnPagesOffered).Select(h => $"- /hymns/{h.Slug} — {h.Title} ({h.Key})");
         var pages = live.Select(p => $"- /blog/{p.Slug} — {p.Title}");
         var written = posts.Select(p => $"- {p.Title}{(string.IsNullOrWhiteSpace(p.Keyword) ? "" : $" [keyword: {p.Keyword}]")}");
@@ -209,6 +261,7 @@ Posts the blog already has (never plan these again, in any wording):
 Topics already queued (never plan these again either):
 {(topics.Count > 0 ? string.Join("\n", topics.Select(t => $"- {t}")) : "(none)")}
 
+{searched}
 Pages you may link to:
 - /hymns — Hymns in Tonic Solfa (index)
 {string.Join("\n", pages)}
@@ -217,6 +270,10 @@ Pages you may link to:
 Return the JSON object described by the schema, with {count} topics, most valuable first.
 """;
     }
+
+    /// <summary>A page as its path on the site ("/hymns/angelus"), the full address when it is elsewhere.</summary>
+    private static string PathOf(string page)
+        => Uri.TryCreate(page, UriKind.Absolute, out var u) ? u.AbsolutePath.TrimEnd('/') is { Length: > 0 } p ? p : "/" : page;
 
     private static string Cap(string s, int max) => s.Length > max ? s[..max].TrimEnd() : s;
 }
