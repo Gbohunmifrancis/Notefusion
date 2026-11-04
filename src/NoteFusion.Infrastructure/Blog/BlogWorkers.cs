@@ -74,7 +74,7 @@ internal sealed class BlogSiteWorker : BackgroundService
 }
 
 /// <summary>
-/// Writes the queued batches of drafts one at a time and queues the scheduled batches (three a day)
+/// Writes the queued batches of drafts one at a time and queues the scheduled batches (five a day)
 /// (<see cref="BlogGenerationRunner"/>). At start it closes a batch a restart interrupted.
 /// </summary>
 internal sealed class BlogDraftWorker : BackgroundService

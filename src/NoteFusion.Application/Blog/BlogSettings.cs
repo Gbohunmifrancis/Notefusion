@@ -52,11 +52,11 @@ public sealed class BlogSettings
 
     /// <summary>
     /// While Claude is set up and fewer topics than this wait in the queue, it plans <see cref="TopicsPerPlan"/> more
-    /// before the next batch (<see cref="BlogTopicPlanner"/>): about three days at three posts a day. 0 never plans.
+    /// before the next batch (<see cref="BlogTopicPlanner"/>): about three days at five posts a day. 0 never plans.
     /// </summary>
-    public int TopicsLowWater { get; init; } = 9;
+    public int TopicsLowWater { get; init; } = 15;
 
-    public int TopicsPerPlan { get; init; } = 12;
+    public int TopicsPerPlan { get; init; } = 15;
 
     /// <summary>Every draft (and every live post without one) gets a cover drawn in the brand's colours.</summary>
     public bool CoversEnabled { get; init; } = true;
@@ -66,8 +66,11 @@ public sealed class BlogSettings
 
     public IReadOnlyList<DayOfWeek> AutoDraftDays { get; init; } = Enum.GetValues<DayOfWeek>();
 
-    /// <summary>Three a day: 06:30, 13:30 and 19:30 in Lagos (morning, lunch and evening readers in Europe and Africa).</summary>
-    public IReadOnlyList<TimeOnly> AutoDraftTimesUtc { get; init; } = [new(5, 30), new(12, 30), new(18, 30)];
+    /// <summary>
+    /// Five a day, four hours apart: 05:30, 09:30, 13:30, 17:30 and 21:30 in Lagos (early morning to late evening for
+    /// readers in Europe and Africa, the afternoon and evening in the Americas).
+    /// </summary>
+    public IReadOnlyList<TimeOnly> AutoDraftTimesUtc { get; init; } = [new(4, 30), new(8, 30), new(12, 30), new(16, 30), new(20, 30)];
 
     public int AutoDraftCount { get; init; } = 1;
 

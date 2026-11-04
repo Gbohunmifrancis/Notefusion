@@ -10,7 +10,7 @@ namespace NoteFusion.Application.Blog.Drafting;
 
 /// <summary>
 /// Works through the queued batches of drafts, one at a time (the blog draft worker calls it), and queues the
-/// scheduled batches (three a day by default), asking Claude for more topics when the queue runs low. Each draft is saved the moment it is written — so the console shows progress and a crash
+/// scheduled batches (five a day by default), asking Claude for more topics when the queue runs low. Each draft is saved the moment it is written — so the console shows progress and a crash
 /// loses at most the draft in hand — with its tokens and whatever the checks still found. With
 /// <see cref="BlogSettings.AutoPublishDrafts"/> a draft the checks passed goes live at once (and the site is
 /// rebuilt); one with problems left stays a <see cref="BlogPostStatus.Draft"/> for the founder.
