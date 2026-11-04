@@ -527,7 +527,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 60%)
   is free (`LowAccuracyWaivedAtUtc`) 3 times per account, inbox and device, ever; failed ones and a store preview standing
   in never count. Playback and Learn my part are Pro's: a job's and a saved sheet's `proFeatures` (Pro, or `Unlocked`: a
-  trial's or bought one, for good, `Transcription.Unlocked`) tell the clients (web `playLocked`, phone `lib/playbackLock`) to
+  trial's or bought one, for good, `Transcription.Unlocked`; every sheet made before the trial began, 4 Nov 2026, was unlocked by its migration) tell the clients (web `playLocked`, phone `lib/playbackLock`) to
   lock them, and `ProGate.For` strips MIDI and parts otherwise; a website visitor's preview is never locked.
   `SubscriptionDto.freeTrialRemaining`/`freeTrialTotal`.
 - After it, a free account gets 1 hummed or recorded transcription a week (`FreeTier`), the sheet alone: plain uploads and mic takes, any mode

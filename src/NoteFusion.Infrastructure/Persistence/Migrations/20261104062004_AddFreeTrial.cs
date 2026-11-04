@@ -18,6 +18,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                 nullable: false,
                 defaultValue: false);
 
+            // Every sheet made before the trial keeps playback and Learn my part (the owner's choice): only sheets made
+            // from now on follow the rule (a trial's or a bought one unlocked, the week's one not).
+            migrationBuilder.Sql("UPDATE transcriptions SET \"Unlocked\" = TRUE;");
+
             migrationBuilder.AddColumn<bool>(
                 name: "IsTrial",
                 table: "transcription_jobs",
