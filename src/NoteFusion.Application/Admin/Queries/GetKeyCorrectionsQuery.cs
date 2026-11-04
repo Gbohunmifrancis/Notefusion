@@ -49,9 +49,11 @@ public sealed class GetKeyCorrectionsQueryHandler : IRequestHandler<GetKeyCorrec
                 join j in _db.TranscriptionJobs.AsNoTracking() on t.SourceJobId equals j.JobId
                 where t.CreatedAtUtc >= since && j.UserId == t.UserId && j.ResultJson != null
                 orderby t.CreatedAtUtc descending
-                select new { Sheet = t, j.ResultJson, j.Kind })
+                select new { t.Id, t.Key, t.CreatedAtUtc, j.ResultJson, j.Kind })
             .Take(limit)
             .ToListAsync(ct);
+        // The notes in a query of their own (SheetNotes): with the sheets, every note row repeated the job's whole result.
+        var keptNotes = await Library.SheetNotes.ReadAsync(_db, pairs.Select(p => p.Id).ToList(), ct);
 
         var rows = new List<KeyCorrectionRowDto>(pairs.Count);
         foreach (var pair in pairs)
@@ -61,9 +63,10 @@ public sealed class GetKeyCorrectionsQueryHandler : IRequestHandler<GetKeyCorrec
                 continue;
 
             var heardPitches = heard.Notes.Select(n => n.PitchMidi).ToList();
-            var keptPitches = pair.Sheet.Notes.Select(n => n.PitchMidi).ToList();
+            var keptSheet = keptNotes.TryGetValue(pair.Id, out var notes) ? notes : [];
+            var keptPitches = keptSheet.Select(n => n.PitchMidi).ToList();
             var transposed = Transposition(heardPitches, keptPitches);
-            var kept = pair.Sheet.Key;
+            var kept = pair.Key;
             var detectedDoh = detected.Value.DohPitchClass;
             var keptDoh = Mod12(kept.DohPitchClass - transposed);
 
@@ -74,7 +77,7 @@ public sealed class GetKeyCorrectionsQueryHandler : IRequestHandler<GetKeyCorrec
                 .ToList();
 
             rows.Add(new KeyCorrectionRowDto(
-                pair.Sheet.CreatedAtUtc.Date,
+                pair.CreatedAtUtc.Date,
                 pair.Kind.ToString(),
                 heard.Key,
                 heard.KeyConfidence,
@@ -84,7 +87,7 @@ public sealed class GetKeyCorrectionsQueryHandler : IRequestHandler<GetKeyCorrec
                 keptDoh != detectedDoh,
                 offered.Contains(keptDoh),
                 heard.Notes.Select(n => new KeyCorrectionNoteDto(n.PitchMidi, n.DurBeats)).ToList(),
-                pair.Sheet.Notes.Select(n => new KeyCorrectionNoteDto(n.PitchMidi, n.DurationBeats)).ToList()));
+                keptSheet.Select(n => new KeyCorrectionNoteDto(n.PitchMidi, n.DurationBeats)).ToList()));
         }
 
         return new KeyCorrectionsDto(
