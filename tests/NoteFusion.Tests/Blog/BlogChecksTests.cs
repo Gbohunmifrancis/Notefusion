@@ -267,13 +267,13 @@ Visit https://example.com for more.
         Assert.Equal([new TimeOnly(7, 15), new TimeOnly(19, 0)], s.AutoDraftTimesUtc);
         Assert.Equal("medium", s.ClaudeEffort);
 
-        // Unset: three a day, every day.
+        // Unset: five a day, every day.
         var d = BlogDependencyInjection.ResolveSettings(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Blog:AutoDraftDays"] = "", ["Blog:AutoDraftTimeUtc"] = "",
         }).Build());
         Assert.Equal(7, d.AutoDraftDays.Count);
-        Assert.Equal([new TimeOnly(5, 30), new TimeOnly(12, 30), new TimeOnly(18, 30)], d.AutoDraftTimesUtc);
+        Assert.Equal([new TimeOnly(4, 30), new TimeOnly(8, 30), new TimeOnly(12, 30), new TimeOnly(16, 30), new TimeOnly(20, 30)], d.AutoDraftTimesUtc);
         Assert.Equal(1, s.AutoDraftCount);
         Assert.Equal(BlogSettings.DefaultModel, s.GeminiModel);
         Assert.False(BlogDependencyInjection.ResolveGitHub(config).IsConfigured);

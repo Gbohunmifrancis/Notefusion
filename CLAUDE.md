@@ -874,12 +874,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `/blog/catalogue.json`) stop publishing; advice is the old drafter's quality checks. Claude (`IBlogClaude`, the
   `Anthropic__*` key and model on `OutboundResilience.AnthropicBlog`, effort `Blog__ClaudeEffort` medium) writes the posts while it is
   set up, Gemini (`Gemini__ApiKey`) otherwise: from the `BlogTopic` queue on demand (1–10, a `BlogGenerationRun` the
-  `BlogDraftWorker` writes) and three times a day (05:30, 12:30, 18:30 UTC every day; `Blog__AutoDraftTimeUtc` takes a list),
+  `BlogDraftWorker` writes) and five times a day (04:30, 08:30, 12:30, 16:30, 20:30 UTC every day; `Blog__AutoDraftTimeUtc` takes a list),
   one revision round, tokens recorded; a draft that passes every check publishes itself (`Blog__AutoPublishDrafts`,
   default on; one with problems stays a Draft, `BlogPostSource.Claude`/`Gemini`). Claude's drafts are also held to the search brief
   (`BlogChecks.Search`: the queued topic's keyword in the title and the first 100 words, a question heading; the prompt asks for
   a featured-snippet answer, specific hymns and steps, no generic openings), and `BlogTopicPlanner` keeps the queue stocked:
-  under `Blog__TopicsLowWater` (9) waiting, Claude plans 12 long-tail searches (secondary keywords in the angle, links only to
+  under `Blog__TopicsLowWater` (15) waiting, Claude plans 15 long-tail searches (secondary keywords in the angle, links only to
   pages the site has, never a slug or keyword, its carrying words in any order, the blog already has), after the founder's own,
   planning first from what Google already shows the site for (`ISearchConsole` = `Infrastructure/Seo/GoogleSearchConsole`: the
   last 28 days' searches by query and page over `OutboundResilience.SearchConsole`, read with the Google Play service account

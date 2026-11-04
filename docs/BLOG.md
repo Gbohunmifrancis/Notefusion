@@ -35,8 +35,9 @@ web-admin/src/app/(console)/blog   the console: posts, editor, topics, "Generate
 ## How a post goes from "Generate" to live
 
 1. **Draft.** In the console, *Blog → Generate with Claude* (or Gemini, when `Anthropic__ApiKey` is not set): the
-   next 1–10 topics in the queue, one chosen topic, or a topic in your own words. (Also automatic: three times a day,
-   at 05:30, 12:30 and 18:30 UTC — 06:30, 13:30 and 19:30 in Lagos — the API drafts the next topic in the queue.)
+   next 1–10 topics in the queue, one chosen topic, or a topic in your own words. (Also automatic: five times a day,
+   at 04:30, 08:30, 12:30, 16:30 and 20:30 UTC — 05:30, 09:30, 13:30, 17:30 and 21:30 in Lagos — the API drafts the
+   next topic in the queue.)
    The API's draft worker asks Claude for each post, runs the checks, sends the problems back for **one** revision,
    draws the post's cover, and saves the result as a **Draft** with its token use. The panel shows each draft arrive.
 
@@ -45,7 +46,7 @@ web-admin/src/app/(console)/blog   the console: posts, editor, topics, "Generate
    search engine can quote, at least one section heading phrased as the question people type, specific hymns, keys and
    steps rather than general advice. A draft that misses any of these is sent back once like any other problem.
 
-   **Topics plan themselves.** When fewer than nine topics wait (`Blog__TopicsLowWater`), Claude plans twelve more
+   **Topics plan themselves.** When fewer than fifteen topics wait (`Blog__TopicsLowWater`), Claude plans fifteen more
    before the next batch: long-tail searches choir members and teachers really type (questions, tasks, specific hymns,
    the coming season), each with its secondary keywords, intent, a specific angle and the site's pages it should link
    to. One the blog already covers (the same slug, or the same carrying words in any order) is dropped. Your own topics
@@ -138,7 +139,7 @@ hand-written solfa in the prose fails the checks.
 | `Gemini__Model` | the API's environment; the deploy passes the `GEMINI_MODEL` repository variable | `gemini-3.8-flash` |
 | `Gemini__FallbackModels` | the API's environment; the deploy passes the `GEMINI_FALLBACK_MODELS` repository variable | `gemini-flash-latest,gemini-flash-lite-latest` |
 | `Gemini__MaxOutputTokens` | the API's environment | `16384` |
-| `Blog__AutoDraftEnabled`, `…Days`, `…TimeUtc`, `…Count` | the API's environment (`BLOG_AUTODRAFT_*` variables) | on, every day, `05:30,12:30,18:30`, `1` |
+| `Blog__AutoDraftEnabled`, `…Days`, `…TimeUtc`, `…Count` | the API's environment (`BLOG_AUTODRAFT_*` variables) | on, every day, `04:30,08:30,12:30,16:30,20:30`, `1` |
 
 `gemini-3.8-flash` is Google's current stable Flash model: cheap and a good writer. For higher
 quality set `GEMINI_MODEL` to a Pro model — at the time of writing `gemini-3.1-pro-preview`. Check the

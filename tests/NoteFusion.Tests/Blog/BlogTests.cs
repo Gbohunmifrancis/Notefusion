@@ -605,13 +605,13 @@ public class BlogTests
     }
 
     [Fact]
-    public async Task The_schedule_queues_one_batch_per_slot_three_a_day_and_none_without_a_key()
+    public async Task The_schedule_queues_one_batch_per_slot_five_a_day_and_none_without_a_key()
     {
         using var f = new Fixture(); // Friday 16 October 2026, 09:00 UTC
         var runner = f.Runner();
-        Assert.Equal(new DateTime(2026, 10, 16, 5, 30, 0, DateTimeKind.Utc), runner.LatestSlot(Now));
+        Assert.Equal(new DateTime(2026, 10, 16, 8, 30, 0, DateTimeKind.Utc), runner.LatestSlot(Now));
 
-        var run = await runner.QueueScheduledIfDueAsync(default); // this morning's slot, 3.5 h ago: still in its grace
+        var run = await runner.QueueScheduledIfDueAsync(default); // this morning's slot, half an hour ago
         Assert.NotNull(run);
         Assert.Equal(BlogGenerationTrigger.Schedule, run!.Trigger);
         Assert.Null(await runner.QueueScheduledIfDueAsync(default)); // one per slot
@@ -620,12 +620,15 @@ public class BlogTests
         Assert.Null(await runner.QueueScheduledIfDueAsync(default));
         f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 12, 31, 0, DateTimeKind.Utc);
         Assert.NotNull(await runner.QueueScheduledIfDueAsync(default));
-        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 18, 45, 0, DateTimeKind.Utc);
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 16, 45, 0, DateTimeKind.Utc);
         Assert.NotNull(await runner.QueueScheduledIfDueAsync(default));
-        Assert.Equal(3, f.H.Db.BlogGenerationRuns.Count(r => r.Trigger == BlogGenerationTrigger.Schedule));
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 16, 20, 45, 0, DateTimeKind.Utc);
+        Assert.NotNull(await runner.QueueScheduledIfDueAsync(default));
+        Assert.Null(await runner.QueueScheduledIfDueAsync(default));
+        Assert.Equal(4, f.H.Db.BlogGenerationRuns.Count(r => r.Trigger == BlogGenerationTrigger.Schedule));
 
         f.Gemini.IsConfigured = false;
-        f.H.Clock.UtcNow = new DateTime(2026, 10, 17, 5, 31, 0, DateTimeKind.Utc);
+        f.H.Clock.UtcNow = new DateTime(2026, 10, 17, 4, 31, 0, DateTimeKind.Utc);
         Assert.Null(await runner.QueueScheduledIfDueAsync(default));
     }
 

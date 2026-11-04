@@ -129,7 +129,7 @@ export function TopicsView() {
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Blog topics"
-        subtitle="The queue the drafts are written from, top first. Three times a day the API drafts the next one (Claude plans more when fewer than nine wait); a draft that passes every check goes live with its cover."
+        subtitle="The queue the drafts are written from, top first. Five times a day the API drafts the next one (Claude plans more when fewer than fifteen wait); a draft that passes every check goes live with its cover."
         breadcrumb={["Dashboard", "Blog", "Topics"]}
         actions={
           <>
