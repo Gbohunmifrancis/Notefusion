@@ -28,6 +28,18 @@ type = "video"
 video_url = ""                                   # https://… the promo video's MP4
 thumbnail_url = ""                               # optional: its poster
 title = "Hum it. Get the tonic solfa."
-text = """"""
+text = """Hum a hymn, sing your part or paste a song link, and NoteFusion writes it out in tonic solfa, with the staff notation beside it. Your first 2 transcriptions come with everything Pro has. No card needed."""
+cta = "SIGN_UP"
+link = "https://notefusion.studio/tools/tonic-solfa-converter"
+
+# The same video for readers of staff notation (the US, UK, Canada, Australia): Meta shows each version where it works.
+[[ad]]
+name = "V2 · hum a tune, get the sheet music"
+adset = "Prospecting · Intl"
+type = "video"
+video_url = ""                                   # the same promo video, or one that opens on the staff
+thumbnail_url = ""
+title = "Hum it. Get the sheet music."
+text = """Hum a melody, sing a line or paste a YouTube link, and NoteFusion writes it out as sheet music you can play back, with the tonic solfa beside it. Your first 2 transcriptions come with everything Pro has. No card needed."""
 cta = "SIGN_UP"
 link = "https://notefusion.studio/tools/hum-to-sheet-music"
