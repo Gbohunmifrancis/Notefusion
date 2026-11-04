@@ -247,6 +247,28 @@ export const archiveBlogPost = (id: string) =>
 
 export const getBlogTopics = (signal?: AbortSignal) => request<BlogTopic[]>("/api/admin/blog/topics", opts(signal));
 
+/** One search Google showed the site for (Search Console), as `SearchQueryRow` in the API. */
+export interface BlogSearch {
+  query: string;
+  page: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+
+/** GET /api/admin/blog/searches: what Google shows the site for, or why it cannot be read (`BlogSearchesDto`). */
+export interface BlogSearches {
+  connected: boolean;
+  problem: string | null;
+  days: number;
+  searches: BlogSearch[];
+}
+
+export const getBlogSearches = (signal?: AbortSignal) => request<BlogSearches>("/api/admin/blog/searches", opts(signal));
+
+/** Claude plans topics now, from the searches when Search Console answers; the number added. */
+export const planBlogTopics = () => request<number>("/api/admin/blog/topics/plan", { method: "POST" });
+
 export const createBlogTopic = (topic: BlogTopicInput) =>
   request<BlogTopic>("/api/admin/blog/topics", { method: "POST", body: topic });
 

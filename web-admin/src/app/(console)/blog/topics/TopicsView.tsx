@@ -10,7 +10,9 @@ import {
   createBlogTopic,
   deleteBlogTopic,
   generateBlogDrafts,
+  getBlogSearches,
   getBlogTopics,
+  planBlogTopics,
   updateBlogTopic,
   type BlogTopic,
   type BlogTopicInput,
@@ -142,6 +144,8 @@ export function TopicsView() {
           </>
         }
       />
+
+      <SearchesCard />
 
       <Card title="Queue" hint="Unused topics are drafted in this order. Used ones already have a post; skipped ones are never drafted." bleed>
         <StateView state={topics} isEmpty={(d) => d.length === 0} emptyMessage="No topics yet" loadingLabel="Loading topics">
@@ -286,4 +290,92 @@ export function TopicsView() {
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
   );
+}
+
+/**
+ * What Google shows the site for (Search Console, the last 28 days), which Claude plans topics from: connected or why not,
+ * the searches with how often the site was shown, its position and the page shown, and a button to plan topics now.
+ */
+function SearchesCard() {
+  const queryClient = useQueryClient();
+  const state = useQuery({ queryKey: ["blog-searches"], queryFn: ({ signal }) => getBlogSearches(signal), staleTime: 5 * 60_000 });
+  const [planning, setPlanning] = useState(false);
+  const plan = async () => {
+    setPlanning(true);
+    try {
+      const added = await planBlogTopics();
+      toast.success(added === 1 ? "1 topic added to the queue." : `${added} topics added to the queue.`);
+      await queryClient.invalidateQueries({ queryKey: ["blog-topics"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Topics could not be planned.");
+    } finally {
+      setPlanning(false);
+    }
+  };
+  return (
+    <Card
+      title="What Google shows us for"
+      hint="Searches from Google Search Console, the last 28 days. Claude plans new topics from these first, so posts answer what people already search."
+    >
+      <StateView state={state} loadingLabel="Reading Search Console">
+        {(d) => (
+          <div className="space-y-3 text-xs">
+            {d.connected ? (
+              <p className="text-muted-foreground">
+                <Badge tone="success">Connected</Badge> <span className="ml-1">{d.searches.length} searches in the last {d.days} days.</span>
+              </p>
+            ) : (
+              <div className="space-y-1">
+                <p>
+                  <Badge tone="warning">Not connected</Badge> <span className="ml-1 text-muted-foreground">{d.problem}</span>
+                </p>
+                <p className="text-muted-foreground">
+                  Add the Google Play service account (its email ends in iam.gserviceaccount.com) as a Restricted user in Search
+                  Console › Settings › Users and permissions. It can take a few minutes to work.
+                </p>
+              </div>
+            )}
+            {d.searches.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[480px] text-left">
+                  <thead className="text-muted-foreground">
+                    <tr>
+                      <th className="py-1 pr-3 font-medium">Search</th>
+                      <th className="py-1 pr-3 text-right font-medium">Shown</th>
+                      <th className="py-1 pr-3 text-right font-medium">Clicks</th>
+                      <th className="py-1 pr-3 text-right font-medium">Position</th>
+                      <th className="py-1 font-medium">Page</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {d.searches.slice(0, 25).map((s) => (
+                      <tr key={s.query}>
+                        <td className="py-1.5 pr-3 font-medium text-foreground">{s.query}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{s.impressions}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{s.clicks}</td>
+                        <td className="py-1.5 pr-3 text-right tabular-nums">{s.position.toFixed(1)}</td>
+                        <td className="max-w-[220px] truncate py-1.5 font-mono text-[11px] text-muted-foreground">{pagePath(s.page)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <Button type="button" size="sm" variant="secondary" disabled={planning} onClick={() => void plan()}>
+              {planning ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Sparkles aria-hidden="true" />}
+              {d.connected ? "Plan topics from these now" : "Plan topics now"}
+            </Button>
+          </div>
+        )}
+      </StateView>
+    </Card>
+  );
+}
+
+function pagePath(page: string): string {
+  try {
+    return new URL(page).pathname;
+  } catch {
+    return page;
+  }
 }
