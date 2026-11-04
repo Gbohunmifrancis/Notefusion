@@ -29,6 +29,18 @@ public static class BlogDependencyInjection
         services.AddHttpClient<IGitHubActions, GitHubActionsClient>().AddOutboundResilience(OutboundResilience.GitHub);
         services.AddHttpClient<IBlogSiteCatalogue, SiteCatalogueClient>().AddOutboundResilience(OutboundResilience.Website);
 
+        // What Google shows the site for, which the topic planner plans from (the Google Play service account, once it is a
+        // user of the Search Console property).
+        var searchConsole = configuration.GetSection("SearchConsole");
+        services.AddSingleton(new Seo.SearchConsoleOptions
+        {
+            SiteUrl = Text(searchConsole["SiteUrl"]) ?? new Seo.SearchConsoleOptions().SiteUrl,
+            ServiceAccountJson = Text(searchConsole["ServiceAccountJson"]),
+            Enabled = !bool.TryParse(searchConsole["Enabled"], out var scOn) || scOn,
+        });
+        services.AddHttpClient(Seo.GoogleSearchConsole.HttpClientName).AddOutboundResilience(OutboundResilience.SearchConsole);
+        services.AddSingleton<Application.Common.Interfaces.ISearchConsole, Seo.GoogleSearchConsole>();
+
         services.AddHostedService<BlogSiteWorker>();
         services.AddHostedService<BlogDraftWorker>();
         return services;

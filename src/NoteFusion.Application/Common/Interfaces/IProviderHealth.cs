@@ -63,6 +63,9 @@ public static class OutboundProviders
     /// <summary>Meta's Conversions API: the sign-ups and purchases of people who came from a Meta ad.</summary>
     public const string MetaConversions = "meta-conversions";
 
+    /// <summary>Google Search Console's search analytics (the blog's topic planner).</summary>
+    public const string SearchConsole = "search-console";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }
