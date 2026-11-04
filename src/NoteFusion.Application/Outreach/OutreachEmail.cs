@@ -10,9 +10,14 @@ namespace NoteFusion.Application.Outreach;
 /// <param name="ReplyTo">The founder's address; replies land there.</param>
 /// <param name="UnsubscribeUrl">The account's one-click unsubscribe link.</param>
 /// <param name="TriedOnUtc">For <see cref="OutreachSegment.TriedOnce"/>: when they transcribed.</param>
+/// <param name="ProMonthlyPrice">For <see cref="OutreachSegment.TrialSpent"/>: Pro's monthly price in the account's own
+/// prices ("₦4,500", "$4.99"); null when none is on sale to it.</param>
+/// <param name="SongPrice">For <see cref="OutreachSegment.TrialSpent"/>: one song's price, the same way.</param>
 public sealed record OutreachEmail(
     OutreachSegment Segment,
     string FounderName,
     string ReplyTo,
     string UnsubscribeUrl,
-    DateTime? TriedOnUtc = null);
+    DateTime? TriedOnUtc = null,
+    string? ProMonthlyPrice = null,
+    string? SongPrice = null);

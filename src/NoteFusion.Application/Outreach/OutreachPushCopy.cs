@@ -1,3 +1,4 @@
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
 
@@ -19,6 +20,10 @@ public static class OutreachPushCopy
         OutreachSegment.ActiveUser => new PushMessage(
             "Got 2 minutes?",
             "We'd love to hear how NoteFusion is going for you. Check your email."),
+        OutreachSegment.TrialSpent => new PushMessage(
+            $"Your {FreeTrial.Transcriptions} Pro transcriptions are done",
+            "Those sheets keep playback for good. See what Pro adds.",
+            new Dictionary<string, string> { ["screen"] = "Upgrade" }),
         OutreachSegment.TriedOnce => new PushMessage(
             "Did your sheet come out right?",
             "Tell us — it helps a lot. Check your email."),

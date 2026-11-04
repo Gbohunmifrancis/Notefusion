@@ -1,3 +1,5 @@
+using NoteFusion.Application.Admin.PaymentAlerts;
+using NoteFusion.Application.Billing;
 using NoteFusion.Application.Choirs;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
@@ -17,7 +19,7 @@ public sealed record OutreachCandidate(Guid UserId, OutreachSegment Segment);
 /// </summary>
 /// <remarks>
 /// <para>
-/// Who: active, non-admin, non-internal accounts at least two days old. Email needs a verified address and
+/// Who: active, non-admin, non-internal accounts at least two days old (the trial's note: any age). Email needs a verified address and
 /// no unsubscribe (<see cref="EmailOptOut"/>); push needs a registered device, which is the app's own push
 /// switch (turning notifications off unregisters the device). An account reachable on neither is skipped.
 /// </para>
@@ -28,6 +30,9 @@ public sealed record OutreachCandidate(Guid UserId, OutreachSegment Segment);
 /// ago, never paid, not Pro, and the abandoned-checkout reminder (if any) at least two days back. Until
 /// then such an account gets no other outreach message either, so the higher priority one is not lost
 /// to the seven-day spacing.</item>
+/// <item><see cref="OutreachSegment.TrialSpent"/>: not Pro and never paid, both trial transcriptions counted
+/// (<see cref="FreeTrial"/>), the last within <see cref="OutreachRules.TrialSpentWithin"/>: what the trial's sheets keep
+/// and what Pro and one song cost in the account's own prices. The one message an account younger than two days may get.</item>
 /// <item><see cref="OutreachSegment.ActiveUser"/>: not Pro, account a week old, and active on three or more
 /// days (WAT; a transcription, a saved sheet, a web-app event or a sign-in) or four finished transcriptions.</item>
 /// <item><see cref="OutreachSegment.TriedOnce"/>: not Pro, exactly one finished transcription, nothing for
@@ -95,7 +100,7 @@ public sealed class OutreachService
         var bornBy = now - OutreachRules.NeverTranscribedAccountAge;
 
         var users = await _db.Users.AsNoTracking()
-            .Where(u => u.IsActive && u.Role != UserRole.Admin && !u.IsInternal && u.CreatedAt <= bornBy)
+            .Where(u => u.IsActive && u.Role != UserRole.Admin && !u.IsInternal)
             .Select(u => new
             {
                 u.Id,
@@ -137,7 +142,7 @@ public sealed class OutreachService
             .Select(g => new { UserId = g.Key, Last = g.Max(t => t.CreatedAtUtc) })
             .ToDictionaryAsync(x => x.UserId, x => x.Last, ct);
         var jobs = (await _db.TranscriptionJobs.AsNoTracking()
-                .Select(j => new { j.UserId, j.CreatedAtUtc, Done = j.ResultJson != null })
+                .Select(j => new { j.UserId, j.CreatedAtUtc, Done = j.ResultJson != null, TrialCounted = j.IsTrial ? j.TrialConsumedAtUtc : null })
                 .ToListAsync(ct))
             .ToLookup(j => j.UserId);
         var saves = (await _db.Transcriptions.AsNoTracking()
@@ -175,8 +180,16 @@ public sealed class OutreachService
                 .Concat(web[u.Id])
                 .Concat(u.Seen is { } seen ? new[] { seen } : Array.Empty<DateTime>());
 
-            bool Fits(OutreachSegment segment) => !alreadySent.Contains((u.Id, segment)) && segment switch
+            var trialCounted = userJobs.Where(j => j.TrialCounted != null).Select(j => j.TrialCounted!.Value).ToList();
+            var young = u.CreatedAt > bornBy;
+
+            bool Fits(OutreachSegment segment) => !alreadySent.Contains((u.Id, segment))
+                && (!young || segment == OutreachSegment.TrialSpent) && segment switch
             {
+                OutreachSegment.TrialSpent =>
+                    !isPro && !paid.Contains(u.Id)
+                    && trialCounted.Count >= FreeTrial.Transcriptions
+                    && trialCounted.Max() >= now - OutreachRules.TrialSpentWithin,
                 OutreachSegment.CheckoutAbandoned =>
                     !isPro && !paid.Contains(u.Id)
                     && lastCheckout.TryGetValue(u.Id, out var last) && last <= now - OutreachRules.CheckoutAge
@@ -195,21 +208,21 @@ public sealed class OutreachService
             // Someone with an unpaid checkout is kept for "what stopped you?" until it is due (the checkout
             // or its reminder is still recent), rather than spending their seven days on a lesser message.
             var checkoutDue = Fits(OutreachSegment.CheckoutAbandoned);
-            var heldForCheckout = !checkoutDue && !isPro && !paid.Contains(u.Id) && lastCheckout.ContainsKey(u.Id)
+            var heldForCheckout = !checkoutDue && !young && !isPro && !paid.Contains(u.Id) && lastCheckout.ContainsKey(u.Id)
                                   && !alreadySent.Contains((u.Id, OutreachSegment.CheckoutAbandoned));
             if (heldForCheckout)
                 continue;
 
             var segment = checkoutDue
                 ? OutreachSegment.CheckoutAbandoned
-                : Enum.GetValues<OutreachSegment>().Where(s => s != OutreachSegment.CheckoutAbandoned)
+                : OutreachRules.Priority.Where(s => s != OutreachSegment.CheckoutAbandoned)
                     .Select(s => (OutreachSegment?)s).FirstOrDefault(s => Fits(s!.Value));
             if (segment is { } chosen)
                 due.Add((new OutreachCandidate(u.Id, chosen), u.CreatedAt));
         }
 
         return [.. due
-            .OrderBy(d => d.Candidate.Segment)
+            .OrderBy(d => OutreachRules.Rank(d.Candidate.Segment))
             .ThenBy(d => d.CreatedAt)
             .Take(limit)
             .Select(d => d.Candidate)];
@@ -347,6 +360,25 @@ public sealed class OutreachService
         return user is not null && channels.Contains(message.Channel) && !notAttempted;
     }
 
+    /// <summary>
+    /// Pro's monthly price and one song's, as the account is offered them (<see cref="PlanEligibility"/>: its country's
+    /// set, the standard dollar set when unknown), the cheapest of each on sale; null for one that is not.
+    /// </summary>
+    private async Task<(string? Pro, string? Song)> PricesAsync(Guid userId, CancellationToken ct)
+    {
+        var country = await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
+        var plans = (await _db.Plans.AsNoTracking()
+                .Where(p => p.IsActive && p.ChoirSeats == null
+                            && (p.Interval == BillingInterval.Monthly || p.Interval == BillingInterval.Single))
+                .Select(p => new { p.Code, p.Currency, p.AmountMinor, p.Interval })
+                .ToListAsync(ct))
+            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
+            .ToList();
+        string? Cheapest(BillingInterval interval) => plans.Where(p => p.Interval == interval)
+            .OrderBy(p => p.AmountMinor).Select(p => PaymentPushCopy.Money(p.AmountMinor, p.Currency)).FirstOrDefault();
+        return (Cheapest(BillingInterval.Monthly), Cheapest(BillingInterval.Single));
+    }
+
     /// <summary>Whether the email quota is holding optional mail; once it has said so, for the rest of the run.</summary>
     private async Task<bool> EmailHeldAsync(CancellationToken ct)
         => _emailHeld = _emailHeld || !await _quota.AllowsOptionalAsync(EmailKind.Outreach, ct);
@@ -381,10 +413,11 @@ public sealed class OutreachService
                     .Select(j => (DateTime?)j.CreatedAtUtc)
                     .FirstOrDefaultAsync(ct)
                 : null;
+            var (pro, song) = segment == OutreachSegment.TrialSpent ? await PricesAsync(userId, ct) : (null, null);
             var unsubscribeUrl = $"{_settings.ApiBaseUrl.TrimEnd('/')}/api/email/unsubscribe?token={_tokens.Create(userId)}";
             var result = await _email.SendOutreachAsync(
                 new EmailRecipient(email, fullName),
-                new OutreachEmail(segment, _settings.FounderName, _settings.ReplyTo, unsubscribeUrl, triedOn),
+                new OutreachEmail(segment, _settings.FounderName, _settings.ReplyTo, unsubscribeUrl, triedOn, pro, song),
                 ct);
             // Refused unsent by the breaker, or held by the quota after the claim: neither is a spent try.
             return result.IsSuccess

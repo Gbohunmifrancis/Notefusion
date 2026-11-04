@@ -215,7 +215,66 @@ public class GrowthAnalyticsTests
             v.Builds);
     }
 
+    [Fact]
+    public async Task The_trial_funnel_follows_accounts_from_their_first_trial_transcription_to_paying()
+    {
+        using var h = new TestHarness(Now);
+        var monthly = Plan.Create(Guid.NewGuid(), "pro_monthly_usd", "NoteFusion Pro (Monthly)", 999, "USD", BillingInterval.Monthly);
+        var single = Plan.Create(Guid.NewGuid(), "single_usd", "One song", 199, "USD", BillingInterval.Single);
+        h.Db.Plans.AddRange(monthly, single);
+
+        // A spent trial, a weekly one after it, a locked tap on the phone, a checkout and Pro.
+        var pro = Seed(h, "pro@example.com", at: Utc(11, 2));
+        Trial(h, pro, Utc(11, 2), counted: true);
+        Trial(h, pro, Utc(11, 3), counted: true);
+        Job(h, pro, Utc(11, 10), done: true, charged: true);
+        h.Db.AppEvents.Add(AppEvent.TryCreate(pro.Id, TrialFunnelReport.LockedTapAppEvent, null, Utc(11, 11), null, 72, Utc(11, 11))!);
+        Pay(h, pro, monthly, Utc(11, 12));
+
+        // A spent trial, a locked tap on the web and a song bought; a checkout from before the trial is not counted.
+        var song = Seed(h, "song@example.com", at: Utc(10, 1));
+        Checkout(h, song, monthly, Utc(10, 20));
+        Trial(h, song, Utc(11, 5), counted: true);
+        Trial(h, song, Utc(11, 6), counted: true);
+        h.Db.WebEvents.Add(WebEvent.TryCreate(WebEvent.Action, TrialFunnelReport.LockedTapWebAction, "/app", null, null,
+            "v1", "s1", song.Id, null, Utc(11, 7))!);
+        Pay(h, song, single, Utc(11, 8));
+
+        // One counted, one under the floor handed back, one failed: still mid-trial.
+        var half = Seed(h, "half@example.com", at: Utc(11, 4));
+        Trial(h, half, Utc(11, 4), counted: true);
+        Trial(h, half, Utc(11, 5), waived: true);
+        Trial(h, half, Utc(11, 6), failed: true);
+
+        // A sign-up that never tried; an account whose trial began before the window is not in this funnel.
+        Seed(h, "idle@example.com", at: Utc(11, 9));
+        var earlier = Seed(h, "earlier@example.com", at: Utc(10, 1));
+        Trial(h, earlier, Utc(10, 25), counted: true);
+        h.Db.SaveChanges();
+
+        var t = (await Read(h)).Trial;
+
+        Assert.Equal((3, 2), (t.SignedUp, t.SignedUpStartedTrial)); // pro, half and idle signed up in the window
+        Assert.Equal((3, 3, 2, 1), (t.Started, t.CountedOne, t.UsedBoth, t.CameBack));
+        Assert.Equal((2, 2, 2, 1, 1), (t.TappedLocked, t.OpenedCheckout, t.Paid, t.PaidMembership, t.PaidSong));
+        Assert.Equal(0.6667, t.PaidRate);
+        Assert.Equal(6.5, t.MedianDaysToPay); // 10 days (2→12 Nov) and 3 days (5→8 Nov)
+        Assert.Equal((1, 1, 0, 1), (t.WaivedJobs, t.WaivedAccounts, t.WaivedAtCap, t.FailedTrialJobs));
+    }
+
     // ── Seeding ─────────────────────────────────────────────────────────────
+
+    private static void Trial(TestHarness h, User user, DateTime at, bool counted = false, bool waived = false, bool failed = false)
+    {
+        var job = TranscriptionJob.Record($"job-{Guid.NewGuid():N}", user.Id, at, null);
+        job.StartTrial(null);
+        job.Settle(failed ? null : "{}", at.AddMinutes(1));
+        if (counted)
+            job.ConsumeTrial(at.AddMinutes(1));
+        if (waived)
+            job.WaiveLowAccuracy(at.AddMinutes(1));
+        h.Db.TranscriptionJobs.Add(job);
+    }
 
     private static User Seed(TestHarness h, string email, string name = "Member", string? country = null, DateTime? at = null)
     {

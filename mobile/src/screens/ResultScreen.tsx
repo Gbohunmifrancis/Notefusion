@@ -332,6 +332,11 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   const locked = playbackLocked({ guest, example, known, isPro, proFeatures });
   const openPlans = () => navigation.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined);
+  /** A tap on locked playback or Learn my part: counted for the console's trial funnel, then the plans. */
+  const unlockPlayback = () => {
+    void logAnalyticsEvent("locked_playback_tap");
+    openPlans();
+  };
 
   const [title, setTitle] = useState(
     initialTitle ?? `${result.key} · ${new Date().toLocaleDateString()}`,
@@ -1947,7 +1952,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** Practise this tune: Learn my part when the sheet has parts, else Rehearse's loop for the tune alone. */
   function practiseNow() {
     if (locked) {
-      openPlans();
+      unlockPlayback();
       return;
     }
     if (parts) void openPractice();
@@ -2636,7 +2641,7 @@ export function ResultScreen({ route, navigation }: Props) {
                     label="Learn my part"
                     variant="secondary"
                     icon="lock"
-                    onPress={openPlans}
+                    onPress={unlockPlayback}
                     style={styles.panelButton}
                     accessibilityLabel={`Learn my part. ${PLAYBACK_LOCK_LINE} See Pro plans`}
                   />
@@ -2952,7 +2957,7 @@ export function ResultScreen({ route, navigation }: Props) {
           lift={guest ? keepHeight + KEEP_GAP : 0}
           onHeight={setDockHeight}
           backing={backingControl}
-          locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: openPlans } : undefined}
+          locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: unlockPlayback } : undefined}
         />
       ) : null}
       {/* The band's own player, only on a sheet whose backing is on the phone. */}

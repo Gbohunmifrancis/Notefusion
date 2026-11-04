@@ -504,6 +504,84 @@ public class OutreachTests
         Assert.Single(h.Email.Sent, s => s.Kind == "checkout-abandoned");
     }
 
+    // ── The trial's note ─────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_spent_trial_gets_its_note_the_same_day_with_the_accounts_own_prices_and_a_push_to_the_plans()
+    {
+        using var h = new TestHarness(Now);
+        AddPlan(h); // ₦7,500 a month
+        h.Db.Plans.AddRange(
+            Plan.Create(Guid.NewGuid(), "single_ngn", "One song", 300_000, "NGN", BillingInterval.Single),
+            Plan.Create(Guid.NewGuid(), "pro_monthly_usd", "NoteFusion Pro (Monthly)", 999, "USD", BillingInterval.Monthly));
+        // Signed up this morning: too young for any other note, not for this one.
+        var ada = Account(h, "ada@example.com", "Ada Lovelace", Now.AddHours(-3), device: true);
+        h.Db.Users.Single(u => u.Id == ada).RecordCountry("NG");
+        TrialJob(h, ada, Now.AddHours(-2), counted: true);
+        TrialJob(h, ada, Now.AddHours(-1), counted: true);
+
+        Assert.Equal(1, await Run(h));
+
+        var (_, email) = Assert.Single(h.Email.Outreach);
+        Assert.Equal(OutreachSegment.TrialSpent, email.Segment);
+        Assert.Equal(("₦7,500", "₦3,000"), (email.ProMonthlyPrice, email.SongPrice));
+        var push = Assert.Single(h.Push.Sent);
+        Assert.Equal("Your 2 Pro transcriptions are done", push.Message.Title);
+        Assert.Equal("Upgrade", push.Message.Data!["screen"]);
+
+        // Once, ever.
+        h.Clock.UtcNow = Now.AddDays(8);
+        await Run(h);
+        Assert.Single(h.Email.Outreach, o => o.Email.Segment == OutreachSegment.TrialSpent);
+    }
+
+    [Fact]
+    public async Task No_trial_note_for_a_trial_half_spent_long_ago_spent_by_a_payer_or_a_member()
+    {
+        using var h = new TestHarness(Now);
+        var plan = AddPlan(h);
+        var half = Account(h, "half@example.com", "Half", Now.AddHours(-3));
+        TrialJob(h, half, Now.AddHours(-2), counted: true);
+        TrialJob(h, half, Now.AddHours(-1), counted: false); // under the floor, handed back
+        var old = Account(h, "old@example.com", "Old", Now.AddDays(-40));
+        TrialJob(h, old, Now.AddDays(-30), counted: true);
+        TrialJob(h, old, Now.AddDays(-20), counted: true);
+        var payer = Account(h, "payer@example.com", "Payer", Now.AddHours(-3));
+        TrialJob(h, payer, Now.AddHours(-2), counted: true);
+        TrialJob(h, payer, Now.AddHours(-1), counted: true);
+        Checkout(h, payer, Now.AddHours(-1), plan, completed: true);
+        var member = Account(h, "member@example.com", "Member", Now.AddHours(-3));
+        TrialJob(h, member, Now.AddHours(-2), counted: true);
+        TrialJob(h, member, Now.AddHours(-1), counted: true);
+        MakePro(h, member);
+        await h.Db.SaveChangesAsync();
+
+        await Run(h);
+
+        Assert.DoesNotContain(h.Email.Outreach, o => o.Email.Segment == OutreachSegment.TrialSpent);
+        Assert.DoesNotContain(h.Email.Outreach, o => o.To.Email is "half@example.com" or "payer@example.com" or "member@example.com");
+    }
+
+    [Fact]
+    public void The_trial_note_says_what_the_sheets_keep_and_what_Pro_and_a_song_cost()
+    {
+        var unsubscribe = "https://api.notefusion.studio/api/email/unsubscribe?token=abc";
+        var priced = Template().Outreach(new EmailRecipient("ada@example.com", "Ada Lovelace"),
+            new OutreachEmail(OutreachSegment.TrialSpent, "Francis", "hello@notefusion.studio", unsubscribe,
+                ProMonthlyPrice: "$4.99", SongPrice: "$1.99"));
+        Assert.Equal("Your 2 Pro transcriptions are done", priced.Subject);
+        Assert.Contains("keep playback and Learn my part for good", priced.TextBody);
+        Assert.Contains("1 free transcription a week", priced.TextBody);
+        Assert.Contains("Pro is $4.99 a month:", priced.TextBody);
+        Assert.Contains("one song for $1.99", priced.TextBody);
+        Assert.Contains("https://notefusion.studio/app?upgrade=1", priced.HtmlBody);
+
+        var unpriced = Template().Outreach(new EmailRecipient("ada@example.com", "Ada Lovelace"),
+            new OutreachEmail(OutreachSegment.TrialSpent, "Francis", "hello@notefusion.studio", unsubscribe));
+        Assert.Contains("Pro gives you songs from", unpriced.TextBody);
+        Assert.Contains("Or buy just one song when you need it.", unpriced.TextBody);
+    }
+
     // ── Rendering and admin ──────────────────────────────────────────────────
 
     [Fact]
@@ -589,6 +667,19 @@ public class OutreachTests
     {
         var job = TranscriptionJob.Record($"job-{Guid.NewGuid():N}", userId, at);
         if (finished) job.Settle("{}", at.AddMinutes(1));
+        h.Db.TranscriptionJobs.Add(job);
+        h.Db.SaveChanges();
+    }
+
+    private static void TrialJob(TestHarness h, Guid userId, DateTime at, bool counted)
+    {
+        var job = TranscriptionJob.Record($"job-{Guid.NewGuid():N}", userId, at, $"device-{userId:N}");
+        job.StartTrial(null);
+        job.Settle("{}", at.AddMinutes(1));
+        if (counted)
+            job.ConsumeTrial(at.AddMinutes(1));
+        else
+            job.WaiveLowAccuracy(at.AddMinutes(1));
         h.Db.TranscriptionJobs.Add(job);
         h.Db.SaveChanges();
     }

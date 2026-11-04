@@ -723,7 +723,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   cheer 520, tap 300 ms; idle stops after 30 s; Reduce Motion: a 150 ms fade, still poses).
   Console: `GET /api/admin/analytics/practice` (`GetPracticeAnalyticsQuery`, web-admin `/practice`; takes and reminders on the singer's
   day, paths replayed through `PracticePath.Read`'s observer, streak breaks from `PracticeMath.StreakBreaks`) and `…/analytics/growth`
-  (`GetGrowthQuery`, `/growth`: renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
+  (`GetGrowthQuery`, `/growth`: the trial's funnel (`TrialFunnelReport`: first trial transcription → counted → spent → again →
+  locked-playback tap, web "Tapped locked playback" / phone `locked_playback_tap` → checkout → paid, and the low-accuracy passes), renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
 - The season flag (`Core/Entities/FeatureFlag`, `Application/Flags`): a `feature_flags` row per key (`christmas`, `halloween`), off until an
   admin turns it on in the console (System › Feature flags, `GET/PUT /api/admin/features[/{key}]`, every change in the audit
   log as `SetFeatureFlag`). On for everyone while enabled and before its switch-off (the midnight WAT after its last day, the
@@ -982,9 +983,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   row each with the account, what the page saw, the answer and whether they paid later). A same-currency Bachs charge above
   the session's price (the processing fee passed to the payer) verifies at the session's price; one below it is escalated.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
-  notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to four
+  notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in
-  turn holds off a day after any outreach), active free user, tried once then quiet 5 days, never transcribed after
+  turn holds off a day after any outreach), the trial spent (`TrialSpent`: both trial transcriptions counted in the last 14
+  days, never paid, not Pro, any account age: what the trial's sheets keep, the free week, and Pro's and one song's price in
+  the account's own set, "See Pro" → `/app?upgrade=1`, the push opens Upgrade), active free user, tried once then quiet 5 days, never transcribed after
   2 days — once per segment per account ever, at most one a week, 09:00–19:00 in the account's own `users.TimeZone` (WAT when unknown), `Outreach__BatchSize` (5) per run.
   `OutreachMessage` rows are the claim (unique user+segment+channel) and the audit trail (`GET /api/admin/outreach`);
   a failed send is retried once. Email respects `EmailOptOut` (signed one-click `GET/POST /api/email/unsubscribe`, or the
