@@ -520,7 +520,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   tests. The Python worker, mobile `lib/solfa.ts` and web `assets/choir.js` mirror this engine —
   keep them in lock-step (see `server/app/pipeline` and its `_parse_key_override`; the shared
   table is `HymnBookSolfaTests` and its copies in each language's tests).
-- A free account gets 3 hummed or recorded transcriptions a week (`FreeTier`): plain uploads and mic takes, any mode
+- A free account's first 2 transcriptions are a trial (`Common/FreeTrial`): everything Pro has (a link's whole song, an upload
+  with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
+  spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`), and per
+  network address (hashed, `TrialAddress`: a 4th account starting one from an address in 30 days starts on the week). Only
+  ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 60%)
+  is free (`LowAccuracyWaivedAtUtc`) 3 times per account, inbox and device, ever; failed ones and a store preview standing
+  in never count. Playback and Learn my part are Pro's: a job's and a saved sheet's `proFeatures` (Pro, or `Unlocked`: a
+  trial's or bought one, for good, `Transcription.Unlocked`) tell the clients (web `playLocked`, phone `lib/playbackLock`) to
+  lock them, and `ProGate.For` strips MIDI and parts otherwise; a website visitor's preview is never locked.
+  `SubscriptionDto.freeTrialRemaining`/`freeTrialTotal`.
+- After it, a free account gets 1 hummed or recorded transcription a week (`FreeTier`), the sheet alone: plain uploads and mic takes, any mode
   (melody, chords, choir), never a link or an upload with vocal isolation; a file is read for its first three minutes
   (`FreeTier.UploadSeconds`), Pro's (and a bought song's) for six, as a linked song. The week turns every Friday 18:00 West Africa
   Time (17:00 UTC, for everyone; `FreeTier.WeekStart`/`NextReset`, the one place for the maths), and a job counts in
@@ -528,7 +538,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`TrialUsage`); old rows simply fall out of the window, nothing to migrate. A free one (or the link preview) wants a
   device: a submit with no `X-Device-Id` is refused `TRANS_DEVICE_REQUIRED` unless a bought one pays. The inbox is `users.CanonicalEmail` (`Core/ValueObjects/Mailbox`:
   lowercase, `+tag` dropped, and for gmail/googlemail dots dropped too; non-unique, filled at startup for old
-  rows): every account on one inbox, like every account on one phone, shares the week's free three and the one
+  rows): every account on one inbox, like every account on one phone, shares the trial, the week's free one and the one
   link preview (still once ever) — never bought ones. Aliases still sign up and sign in; they just find the free ones gone. Password
   sign-up refuses throwaway-inbox domains (`AUTH_DISPOSABLE_EMAIL`, list in
   `Application/Auth/Services/disposable_email_domains.txt`); Google sign-in and existing accounts are untouched.
@@ -545,7 +555,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   bought one at a time (the one-song purchase, a `BillingInterval.Single` plan): fulfilment writes a
   `LedgerEntryReason.TranscriptionPurchase` ledger credit and nothing else (no subscription), the unique
   (transaction, reason) index makes it once per payment, and `TrialUsage.ReadAsync` counts those rows into the
-  allowance (`TrialAllowance`: two pools, the week's free three per account, inbox and device, the bought ones per account
+  allowance (`TrialAllowance`: two pools, the trial and the week's free one per account, inbox and device, the bought ones per account
   only, so another account on the same phone never uses up a purchase; never expires, spent like a free one, a
   failed job costs nothing). A submit spends a free one while any is left, then a bought one, and marks the job
   `TranscriptionJob.PaidByCredit`. A bought transcription covers anything a free one does and is the only thing that

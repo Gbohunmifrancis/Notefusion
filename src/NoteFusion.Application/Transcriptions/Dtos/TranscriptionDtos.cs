@@ -383,4 +383,7 @@ public sealed record TranscriptionJobDto(
     string? SavedTitle = null,
     // Where a failed job stopped and why in one word (the worker's), for the activity log: never sent to a client.
     [property: System.Text.Json.Serialization.JsonIgnore] string? FailureStage = null,
-    [property: System.Text.Json.Serialization.JsonIgnore] string? FailureCode = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] string? FailureCode = null,
+    // Playback, Learn my part, the parts and MIDI on this job's sheet: Pro's, or a free account's trial or bought one
+    // (ProGate.For). The clients lock playback and Learn my part when false.
+    bool ProFeatures = false);

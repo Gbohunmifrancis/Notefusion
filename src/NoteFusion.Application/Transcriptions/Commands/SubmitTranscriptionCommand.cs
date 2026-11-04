@@ -63,6 +63,8 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
     private readonly IBackingStorage? _samples;
     private readonly Microsoft.Extensions.Logging.ILogger _logger;
 
+    private readonly IClientIpAddress? _ip;
+
     public SubmitTranscriptionCommandHandler(
         ITranscriptionApi api,
         IApplicationDbContext db,
@@ -74,8 +76,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         IQuotaGate gate,
         ISolfaPageReader? solfaPages = null,
         IBackingStorage? samples = null,
-        Microsoft.Extensions.Logging.ILogger<SubmitTranscriptionCommandHandler>? logger = null)
+        Microsoft.Extensions.Logging.ILogger<SubmitTranscriptionCommandHandler>? logger = null,
+        IClientIpAddress? ip = null)
     {
+        _ip = ip;
         _solfaPages = solfaPages;
         _samples = samples;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SubmitTranscriptionCommandHandler>.Instance;
@@ -183,6 +187,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         var isScore = IsScoreFile(ext);
         var isPro = false;
         var paidByCredit = false;
+        // One of the account's first transcriptions (FreeTrial): run with everything Pro has, and counted only if it
+        // came out well. Its address is kept hashed, so a farm of accounts on one address gets no more trials.
+        var trial = false;
+        var trialAddress = FreeTrial.HashAddress(_ip?.Current);
         Guid? choirPool = null;
 
         // Where this account's Pro comes from, read before the lease because it names the choir whose song
@@ -241,10 +249,17 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                     .Select(u => new { u.Country, u.TimeZone })
                     .FirstOrDefaultAsync(cancellationToken);
 
-                var allowance = await TrialUsage.ReadAsync(_db, userId, fingerprint, account?.Country, _clock.UtcNow, cancellationToken);
+                var allowance = await TrialUsage.ReadAsync(_db, userId, fingerprint, account?.Country, _clock.UtcNow,
+                    cancellationToken, trialAddress);
                 var song = request.Separate && !isScore;
 
-                if (song)
+                if (allowance.TrialRemaining > 0)
+                {
+                    // The trial first, before the week's free one or a bought one: everything Pro has, songs included.
+                    // Never without a device named (TrialUsage.ReadAsync gives none then), so it is counted per phone.
+                    trial = true;
+                }
+                else if (song)
                 {
                     if (allowance.BoughtRemaining <= 0)
                         return (BillingErrors.SongNotFree, false);
@@ -312,9 +327,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             NoVoiceAsChords = request.NoVoiceAsChords && request.Mode == TranscriptionMode.Melody,
             // Pro reads the whole file up to six minutes, as it does a linked song, and so does a song paid for with a
             // bought transcription; anything else its first three minutes.
-            MaxSeconds = isPro || (request.Separate && !isScore && paidByCredit) ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
-            // Pro work goes to the front of the worker's queue and takes its fast lane.
-            Priority = isPro ? TranscribePriority.High : TranscribePriority.Normal
+            // A trial reads it as Pro does.
+            MaxSeconds = isPro || trial || (request.Separate && !isScore && paidByCredit) ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
+            // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's.
+            Priority = isPro || trial ? TranscribePriority.High : TranscribePriority.Normal
         };
 
         // A page of tonic solfa: read by Claude now, past every check, so only a submit that may go costs a reading.
@@ -372,9 +388,11 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 await _devices.RecordAsync(fingerprint, owner, cancellationToken);
             }
 
-            var row = isPro && request.Separate && !isScore
-                ? TranscriptionJob.RecordSong(submitted.Value, owner, _clock.UtcNow, fingerprint, choirPool)
+            var row = (isPro || trial) && request.Separate && !isScore
+                ? TranscriptionJob.RecordSong(submitted.Value, owner, _clock.UtcNow, fingerprint, choirPool, wasPro: isPro)
                 : TranscriptionJob.Record(submitted.Value, owner, _clock.UtcNow, fingerprint, paidByCredit);
+            if (trial)
+                row.StartTrial(trialAddress);
             row.KeyBy(idempotencyKey);
             row.NameFromPage(pageTitle);
             _db.TranscriptionJobs.Add(row);

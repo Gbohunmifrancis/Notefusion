@@ -2416,6 +2416,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("transposed_by");
 
+                    b.Property<bool>("Unlocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -2459,6 +2464,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<bool>("IsTrial")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("JobId")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -2468,6 +2478,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("LowAccuracyWaivedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("PaidByCredit")
                         .ValueGeneratedOnAdd()
@@ -2487,6 +2500,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("TrialAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime?>("TrialConsumedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2505,6 +2522,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("JobId")
                         .IsUnique();
+
+                    b.HasIndex("TrialAddress")
+                        .HasFilter("\"TrialAddress\" IS NOT NULL");
 
                     b.HasIndex("ChoirId", "SongCreditConsumedAtUtc");
 

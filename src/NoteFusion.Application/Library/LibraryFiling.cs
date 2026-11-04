@@ -62,10 +62,13 @@ public static class LibraryFiling
         Transcription? sheet = null;
         if (owner is not null)
         {
-            var kept = await ProStatus.IsProAsync(db, clock, job.UserId, ct) ? result : ProGate.ForFree(result);
+            var kept = ProGate.Full(job, await ProStatus.IsProAsync(db, clock, job.UserId, ct)) ? result : ProGate.ForFree(result);
             sheet = ToSheet(job, kept, PracticeTime.Resolve(owner.TimeZone));
             if (sheet is not null)
             {
+                // A trial's or a bought transcription keeps Pro's features on its sheet for good.
+                if (job.Unlocked)
+                    sheet.Unlock();
                 await KeepBackingAsync(backing, sheet, result, ct);
                 db.Transcriptions.Add(sheet);
             }

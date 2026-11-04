@@ -84,7 +84,37 @@ public class TranscriptionJob : BaseEntity
     /// free account ran on a transcription it bought (<see cref="PaidByCredit"/>) is not one: it is charged
     /// on the trial ledger like any other free-tier transcription, against the bought one.
     /// </summary>
-    public bool IsSong => (Kind is TranscriptionJobKind.Link or TranscriptionJobKind.Song) && !PaidByCredit;
+    public bool IsSong => (Kind is TranscriptionJobKind.Link or TranscriptionJobKind.Song) && !PaidByCredit && !IsTrial;
+
+    /// <summary>
+    /// A free account's trial: one of its first transcriptions, run with everything Pro has (a linked song, the voice
+    /// isolated, six minutes, the fast lane, playback, Learn my part, parts). Stamped at submit, like
+    /// <see cref="PaidByCredit"/>, because it decides the pool the job holds while it runs: the trial's, counted per
+    /// account, inbox, device and network address, ever. Charged on the trial ledger (<see cref="TrialConsumedAtUtc"/>),
+    /// never as a song credit or the free link preview.
+    /// </summary>
+    public bool IsTrial { get; private set; }
+
+    public const int TrialAddressMaxLength = 64;
+
+    /// <summary>
+    /// The network address a trial was started from, hashed (never the address itself): a few accounts on one address
+    /// may each have a trial, a farm of them may not. Null for every job that is not a trial.
+    /// </summary>
+    public string? TrialAddress { get; private set; }
+
+    /// <summary>
+    /// When this job finished too unsure of itself to cost anything (its accuracy under the trial's floor), so it was
+    /// handed over free, as a failed job is. Null otherwise. Counted, ever, per account, inbox and device: only a few
+    /// are forgiven, so a noisy recording cannot be leaned on for free sheets.
+    /// </summary>
+    public DateTime? LowAccuracyWaivedAtUtc { get; private set; }
+
+    /// <summary>
+    /// The sheet this job made has Pro's features on a free account: a trial's, or one paid for with a bought
+    /// transcription. A free week's one is the sheet alone.
+    /// </summary>
+    public bool Unlocked => IsTrial || PaidByCredit;
 
     /// <summary>
     /// True when a free account ran this job on a transcription it bought (a one-song purchase) rather than
@@ -156,8 +186,9 @@ public class TranscriptionJob : BaseEntity
     /// upload is a plain upload paid for with a bought transcription (<see cref="PaidByCredit"/>): the free
     /// weekly ones cover hums and recordings only.
     /// </summary>
+    /// <param name="wasPro">False for a free account's trial song (marked with <see cref="StartTrial"/> next).</param>
     public static TranscriptionJob RecordSong(
-        string jobId, Guid userId, DateTime utcNow, string? deviceFingerprint, Guid? choirId = null)
+        string jobId, Guid userId, DateTime utcNow, string? deviceFingerprint, Guid? choirId = null, bool wasPro = true)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -166,8 +197,8 @@ public class TranscriptionJob : BaseEntity
             CreatedAtUtc = utcNow,
             DeviceFingerprint = deviceFingerprint,
             Kind = TranscriptionJobKind.Song,
-            WasPro = true,
-            ChoirId = choirId
+            WasPro = wasPro,
+            ChoirId = wasPro ? choirId : null
         };
 
     /// <summary>
@@ -207,6 +238,31 @@ public class TranscriptionJob : BaseEntity
     /// <summary>Stamps the submit's <c>Idempotency-Key</c> (see <see cref="IdempotencyKey"/>).</summary>
     public void KeyBy(string? idempotencyKey)
         => IdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+
+    /// <summary>
+    /// Marks this job as one of its account's trial transcriptions (see <see cref="IsTrial"/>), started from the network
+    /// address whose hash is <paramref name="addressHash"/>. A Pro song or a bought one is never a trial.
+    /// </summary>
+    public void StartTrial(string? addressHash)
+    {
+        if (WasPro || PaidByCredit)
+            throw new InvalidOperationException("A Pro song or a bought transcription is not a trial.");
+        IsTrial = true;
+        var hash = addressHash?.Trim();
+        TrialAddress = string.IsNullOrEmpty(hash) ? null : hash.Length <= TrialAddressMaxLength ? hash : hash[..TrialAddressMaxLength];
+    }
+
+    /// <summary>
+    /// Hands this finished job over free because it was too unsure of itself to cost anything (see
+    /// <see cref="LowAccuracyWaivedAtUtc"/>). Returns false when it was already charged or already waived.
+    /// </summary>
+    public bool WaiveLowAccuracy(DateTime utcNow)
+    {
+        if (TrialConsumedAtUtc is not null || SongCreditConsumedAtUtc is not null || LowAccuracyWaivedAtUtc is not null)
+            return false;
+        LowAccuracyWaivedAtUtc = utcNow;
+        return true;
+    }
 
     /// <summary>Records that the library sweep has dealt with this job. Idempotent.</summary>
     public void MarkAutoSaved(DateTime utcNow) => AutoSavedAtUtc ??= utcNow;

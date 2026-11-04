@@ -61,7 +61,12 @@ public sealed record SavedTranscriptionDto(
     bool FromLink = false,
     double? BeatOriginSec = null,
     IReadOnlyList<double>? BeatTimesSec = null,
-    int TransposedBy = 0);
+    int TransposedBy = 0,
+    /// <summary>
+    /// Playback and Learn my part on this sheet for a free owner: it was a trial transcription or a bought one. A Pro
+    /// owner has them on every sheet; the clients lock them when neither holds.
+    /// </summary>
+    bool ProFeatures = false);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows
@@ -132,7 +137,8 @@ public static class SavedTranscriptionMapper
             t.FromLink,
             t.BeatOriginSec,
             includeNotes ? t.BeatTimesSec : null,
-            t.TransposedBy);
+            t.TransposedBy,
+            t.Unlocked);
 
     public static SharedSheetDto ToShared(Transcription t, string sharedBy)
         => new(

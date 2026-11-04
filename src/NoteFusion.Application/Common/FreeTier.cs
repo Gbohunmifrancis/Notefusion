@@ -16,12 +16,13 @@ namespace NoteFusion.Application.Common;
 public static class FreeTier
 {
     /// <summary>
-    /// Free hummed or recorded transcriptions a free account may generate per week, everywhere (counted per
-    /// account, inbox and device by <see cref="TrialUsage"/>). One number worldwide, so the trial pill, the
+    /// Free hummed or recorded transcriptions a free account may generate per week once its trial is spent
+    /// (<see cref="FreeTrial"/>), everywhere (counted per account, inbox and device by <see cref="TrialUsage"/>): the
+    /// sheet alone, without playback, Learn my part or parts. One number worldwide, so the trial pill, the
     /// refusal and the plans page all say the same thing. Song links and songs with the voice isolated are
-    /// not covered: those need Pro, a choir seat or a bought song (the one free link preview aside).
+    /// not covered: those need Pro, a choir seat, the trial or a bought song (the one free link preview aside).
     /// </summary>
-    public const int TrialGenerations = 3;
+    public const int TrialGenerations = 1;
 
     /// <summary>
     /// The allowance for an account in <paramref name="country"/>. The same everywhere now; kept as a

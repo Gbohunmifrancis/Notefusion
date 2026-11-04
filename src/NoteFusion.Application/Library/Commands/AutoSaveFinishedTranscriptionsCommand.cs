@@ -100,10 +100,12 @@ public sealed class AutoSaveFinishedTranscriptionsCommandHandler
                 continue;
             if (TranscriptionResultCache.Deserialize(job.ResultJson!) is not { } result)
                 continue;
-            if (!proUsers.Contains(job.UserId))
+            if (!ProGate.Full(job, proUsers.Contains(job.UserId)))
                 result = ProGate.ForFree(result);
             if (LibraryFiling.ToSheet(job, result, zones[job.UserId]) is not { } sheet)
                 continue;
+            if (job.Unlocked)
+                sheet.Unlock();
 
             _db.Transcriptions.Add(sheet);
             kept++;

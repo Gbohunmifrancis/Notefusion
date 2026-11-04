@@ -149,9 +149,8 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         {
             return result.Value.Result is null
                 ? result
-                : await FiledAsync(job, result.Value.Result, await IsProAsync(job.UserId, cancellationToken)
-                    ? result.Value
-                    : result.Value with { Result = ProGate.ForFree(result.Value.Result) }, request.IncludeBacking, cancellationToken);
+                : await FiledAsync(job, result.Value.Result,
+                    ProGate.For(result.Value, job, await IsProAsync(job.UserId, cancellationToken)), request.IncludeBacking, cancellationToken);
         }
 
         // Pro at the moment of success, so nothing to charge. Asked here rather than recorded at submit
@@ -161,7 +160,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         // for it does spend a trial — one credit, in the minutes a transcription takes, so not worth a
         // column to avoid.
         var isPro = await IsProAsync(job.UserId, cancellationToken);
-        JobCharge.Apply(job, result.Value.Result, isPro, _clock.UtcNow);
+        await JobCharge.ApplyAsync(_db, job, result.Value.Result, isPro, _clock.UtcNow, cancellationToken);
 
         // No-ops when neither method changed anything, which is the common case for a client that
         // polls a finished job more than once.
@@ -169,9 +168,8 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
 
         // Downloads are Pro: the MIDI is the one export the client cannot rebuild from the notes, so a
         // free account does not receive it. The notes, the staff and the solfa text are theirs to read.
-        var shown = isPro || result.Value.Result is null
-            ? result.Value
-            : result.Value with { Result = ProGate.ForFree(result.Value.Result) };
+        // A trial's or a bought transcription is handed over whole (ProGate.For).
+        var shown = ProGate.For(result.Value, job, isPro);
         return result.Value.Result is null ? shown : await FiledAsync(job, result.Value.Result, shown, request.IncludeBacking, cancellationToken);
     }
 
@@ -208,9 +206,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
     /// <summary>A settled job's answer from our own copy, as its owner may see it, with the sheet it is filed as.</summary>
     private async Task<TranscriptionJobDto> FromRowAsync(
         TranscriptionJob job, TranscriptionJobDto settled, bool includeBacking, CancellationToken ct)
-        => await FiledAsync(job, settled.Result!, await IsProAsync(job.UserId, ct)
-            ? settled
-            : settled with { Result = ProGate.ForFree(settled.Result!) }, includeBacking, ct);
+        => await FiledAsync(job, settled.Result!, ProGate.For(settled, job, await IsProAsync(job.UserId, ct)), includeBacking, ct);
 
     private static TranscriptionJobDto Lost(string jobId)
         => new(jobId, TranscriptionStatus.Failed, 0, null, LostSentence, ErrorCode: TranscriptionJob.LostCode);

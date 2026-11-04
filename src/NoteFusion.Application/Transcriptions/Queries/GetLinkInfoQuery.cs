@@ -25,10 +25,13 @@ public sealed class GetLinkInfoQueryHandler : IRequestHandler<GetLinkInfoQuery, 
     private readonly IDateTimeProvider _clock;
     private readonly IDeviceFingerprint _device;
 
+    private readonly IClientIpAddress? _ip;
+
     public GetLinkInfoQueryHandler(
         ITranscriptionApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IDeviceFingerprint device)
+        IDeviceFingerprint device, IClientIpAddress? ip = null)
     {
+        _ip = ip;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -49,7 +52,10 @@ public sealed class GetLinkInfoQueryHandler : IRequestHandler<GetLinkInfoQuery, 
         if (!wholeSong)
         {
             var country = await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
-            wholeSong = (await TrialUsage.ReadAsync(_db, userId, _device.Current, country, _clock.UtcNow, ct)).BoughtRemaining > 0;
+            // A trial (FreeTrial) or a bought transcription takes the whole song, as Pro does.
+            var allowance = await TrialUsage.ReadAsync(_db, userId, _device.Current, country, _clock.UtcNow, ct,
+                FreeTrial.HashAddress(_ip?.Current));
+            wholeSong = allowance.TrialRemaining > 0 || allowance.BoughtRemaining > 0;
         }
 
         var resolved = await _api.ResolveLinkAsync(url, ct);
