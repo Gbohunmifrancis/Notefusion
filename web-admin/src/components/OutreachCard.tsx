@@ -17,7 +17,7 @@ import { getReportingOffset } from "@/lib/reporting";
  * nothing else in the console reads this endpoint.
  */
 
-type OutreachSegment = "checkoutAbandoned" | "activeUser" | "triedOnce" | "neverTranscribed";
+type OutreachSegment = "checkoutAbandoned" | "trialSpent" | "activeUser" | "triedOnce" | "neverTranscribed";
 type OutreachStatus = "pending" | "sent" | "failed";
 
 interface OutreachMessage {
@@ -54,6 +54,7 @@ const getOutreach = (signal?: AbortSignal) =>
 
 const SEGMENTS: Record<OutreachSegment, string> = {
   checkoutAbandoned: "Unfinished checkout",
+  trialSpent: "Trial spent",
   activeUser: "Active free user",
   triedOnce: "Tried once",
   neverTranscribed: "Never transcribed",

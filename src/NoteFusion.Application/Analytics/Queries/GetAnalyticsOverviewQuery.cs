@@ -646,6 +646,7 @@ public sealed class GetAnalyticsOverviewQueryHandler
             o.Segment switch
             {
                 OutreachSegment.CheckoutAbandoned => "was asked what stopped them getting Pro",
+                OutreachSegment.TrialSpent => "was told what their spent trial keeps and what Pro costs",
                 OutreachSegment.ActiveUser => "was invited to a 10-minute chat",
                 OutreachSegment.TriedOnce => "was asked whether their sheet came out right",
                 _ => "was asked what's in the way of a first song",

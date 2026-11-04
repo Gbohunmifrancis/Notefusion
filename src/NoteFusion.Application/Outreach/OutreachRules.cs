@@ -1,4 +1,5 @@
 using NoteFusion.Application.Practice;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Outreach;
 
@@ -37,6 +38,32 @@ public static class OutreachRules
     public static readonly TimeSpan TriedOnceQuietFor = TimeSpan.FromDays(5);
 
     public static readonly TimeSpan NeverTranscribedAccountAge = TimeSpan.FromDays(2);
+
+    /// <summary>
+    /// The trial's note goes while the trial is fresh: the last of its transcriptions counted within this long. It is the
+    /// one message an account younger than <see cref="NeverTranscribedAccountAge"/> may get, as the trial is often spent
+    /// on the first day.
+    /// </summary>
+    public static readonly TimeSpan TrialSpentWithin = TimeSpan.FromDays(14);
+
+    /// <summary>The segments, highest priority first: an account hears about the first it fits and has not had.</summary>
+    public static readonly IReadOnlyList<OutreachSegment> Priority =
+    [
+        OutreachSegment.CheckoutAbandoned,
+        OutreachSegment.TrialSpent,
+        OutreachSegment.ActiveUser,
+        OutreachSegment.TriedOnce,
+        OutreachSegment.NeverTranscribed,
+    ];
+
+    /// <summary>A segment's place in <see cref="Priority"/>, 0 first.</summary>
+    public static int Rank(OutreachSegment segment)
+    {
+        for (var i = 0; i < Priority.Count; i++)
+            if (Priority[i] == segment)
+                return i;
+        return Priority.Count;
+    }
 
     /// <summary>A failed send is retried once, and only while it is this fresh.</summary>
     public static readonly TimeSpan RetryWithin = TimeSpan.FromDays(2);

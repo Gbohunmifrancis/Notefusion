@@ -1,4 +1,5 @@
 using System.Globalization;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Outreach;
 using NoteFusion.Core.Enums;
@@ -46,6 +47,18 @@ public sealed partial class BrandedEmailTemplate
                     "Just reply with a time that suits you this week.",
                 },
                 null),
+            OutreachSegment.TrialSpent => (
+                $"Your {FreeTrial.Transcriptions} Pro transcriptions are done",
+                "Your trial is done: here's what you keep",
+                "Those sheets keep playback and Learn my part for good.",
+                new[]
+                {
+                    $"{founder} here, I built NoteFusion. You've used your {FreeTrial.Transcriptions} free transcriptions with everything Pro has. I hope they came out well.",
+                    $"Those sheets keep playback and Learn my part for good. From now on you get {FreeTier.TrialGenerations} free transcription a week: the sheet itself, without playback.",
+                    TrialOffer(email),
+                    "And if something didn't come out right, just reply. I read every email.",
+                },
+                new CallToAction("See Pro", appUrl + "?upgrade=1")),
             OutreachSegment.TriedOnce => (
                 "Did your sheet come out right?",
                 "Did your sheet come out right?",
@@ -93,6 +106,14 @@ public sealed partial class BrandedEmailTemplate
                 ["List-Unsubscribe"] = $"<{email.UnsubscribeUrl}>",
                 ["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click",
             });
+    }
+
+    /// <summary>What Pro adds and what it and one song cost, in the account's own prices when known.</summary>
+    private static string TrialOffer(OutreachEmail email)
+    {
+        var lead = email.ProMonthlyPrice is { } p ? $"Pro is {p} a month:" : "Pro gives you";
+        var song = email.SongPrice is { } s ? $" Or buy just one song for {s} when you need it." : " Or buy just one song when you need it.";
+        return $"{lead} songs from YouTube and Spotify links, the voice taken out of a recording, six minutes, and playback and Learn my part on every sheet.{song}";
     }
 
     private static string TriedOn(DateTime? utc)
