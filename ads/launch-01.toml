@@ -1,4 +1,6 @@
-# Launch 01: sign-ups from Nigeria, optimised for the Conversions API's CompleteRegistration.
+# Launch 01: sign-ups outside Nigeria (the standard-price countries and Africa's tonic solfa markets) in one ad set,
+# optimised for the Conversions API's CompleteRegistration. Meta spends where sign-ups come cheapest; the console's
+# Growth page (by price set) and Advisor (sign-ups by source) show which markets go on to pay.
 # Check it (creates nothing):      Actions › Meta ads › check-plan, target ads/launch-01.toml
 # Create it, everything PAUSED:     … launch-paused, with the owner's words in "approved"
 # Switch on:                        … activate <campaign, ad set and ad ids>, again with the owner's words
@@ -6,20 +8,22 @@
 # docs/marketing/brand-brief.md's voice (the ad-creative / primary-text / headlines skills).
 
 [campaign]
-name = "NoteFusion | Sign-ups | NG | 2026-11"   # don't rename after launch: it is how the tool finds it again
+name = "NoteFusion | Sign-ups | Intl | 2026-11"   # don't rename after launch: it is how the tool finds it again
 objective = "OUTCOME_LEADS"                     # a website sign-up; OUTCOME_SALES with optimise_for = "Purchase" later
 special_category = []
 
 [[adset]]
-name = "Prospecting · NG"
-daily_budget_usd = 10                            # the account's total stays under META_ADS_MAX_DAILY_USD
-countries = ["NG"]
+name = "Prospecting · Intl"
+daily_budget_usd = 5                             # a 7-day test; the account's total stays under META_ADS_MAX_DAILY_USD
+# Standard prices: US, UK, Canada, Australia (their African churches included). Regional prices, tonic solfa
+# choirs: Ghana, Kenya, South Africa, Uganda, Zimbabwe, Zambia, Tanzania, Malawi, Cameroon. Never Nigeria here.
+countries = ["US", "GB", "CA", "AU", "GH", "KE", "ZA", "UG", "ZW", "ZM", "TZ", "MW", "CM"]
 optimise_for = "CompleteRegistration"            # CompleteRegistration | InitiateCheckout | Purchase
 age_min = 18
 
 [[ad]]
 name = "V1 · hum a hymn, get the solfa"
-adset = "Prospecting · NG"
+adset = "Prospecting · Intl"
 type = "video"
 video_url = ""                                   # https://… the promo video's MP4
 thumbnail_url = ""                               # optional: its poster
