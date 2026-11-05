@@ -362,12 +362,19 @@ export function UpgradeScreen({ navigation, route }: Props) {
     [],
   );
 
-  /** A plan chosen from an older read of what Google Play sells: said, rather than Pay doing nothing. */
+  /**
+   * A plan chosen from an older read of what Google Play sells: said, rather than Pay doing nothing. The way out is a
+   * button, the same read pull-to-refresh makes: a gesture named in a sentence is one few find.
+   */
   function notOnPlay() {
     showDialog({
       title: "Not on sale in Google Play",
-      message: "Google Play isn't selling this plan right now. Pull down to refresh, or choose another plan.",
+      message: "Google Play isn't selling this plan right now. Check again, or choose another plan.",
       icon: "problem",
+      actions: [
+        { label: "Choose another", style: "cancel" },
+        { label: "Check again", onPress: () => void onRefresh() },
+      ],
     });
   }
 
@@ -777,11 +784,22 @@ export function UpgradeScreen({ navigation, route }: Props) {
         {!loading && paymentCheck === "delayed" && (
           <View style={styles.confirmNote}>
             <Icon name="clock" size={18} color={colors.icon} />
-            <Text style={styles.confirmNoteText}>
-              {pendingCheckout?.single
-                ? "Your payment is still being confirmed. Your song unlocks automatically the moment it lands."
-                : "Your payment is still being confirmed. Pro unlocks automatically the moment it lands."}
-            </Text>
+            <View style={styles.confirmNoteBody}>
+              <Text style={styles.confirmNoteText}>
+                {pendingCheckout?.single
+                  ? "Your payment is still being confirmed. Your song unlocks automatically the moment it lands."
+                  : "Your payment is still being confirmed. Pro unlocks automatically the moment it lands."}
+              </Text>
+              {/* Asks the provider now, as pull-to-refresh does, for someone who will not wait or does not know the gesture. */}
+              <Button
+                label="Check again"
+                variant="text"
+                size="sm"
+                onPress={() => void onRefresh()}
+                loading={refreshing}
+                style={styles.confirmNoteAction}
+              />
+            </View>
           </View>
         )}
 
@@ -1728,9 +1746,18 @@ const makeStyles = (c: Palette, s: Shadows) =>
       padding: spacing.md,
       marginBottom: spacing.xl,
     },
+    confirmNoteBody: {
+      flex: 1,
+      alignItems: "flex-start",
+    },
+    /** The text button's word on the note's own left edge (its pad, 12). */
+    confirmNoteAction: {
+      marginLeft: -12,
+      marginTop: spacing.xs,
+    },
     confirmNoteText: {
       ...typography.body,
-      flex: 1,
+      alignSelf: "stretch",
       fontSize: 13,
       lineHeight: 19,
       color: c.text,
