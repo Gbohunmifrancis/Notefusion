@@ -29,8 +29,9 @@ const ENTER_RISE = 8;
  * both on one clock. Every other sheet's dock is exactly as it was.
  *
  * `locked` (lib/playbackLock: a free account's weekly sheet, made after its trial) keeps the dock's place but plays
- * nothing: the play button wears a lock, the line says "Playback and Learn my part are Pro." and a tap anywhere on it
- * opens the plans. No scrubber, no Practise and no backing, as each of them is playback.
+ * nothing: the play button wears a lock, the line says why ("Without Pro, this sheet is to read."), the one under it
+ * what opens it, and a tap anywhere on it opens the plans. No scrubber, no Practise and no backing, as each of them is
+ * playback.
  */
 export function PlayerDock({
   practice,
@@ -50,8 +51,11 @@ export function PlayerDock({
   onHeight?: (height: number) => void;
   /** The song's backing rows; absent (or `none`) on every sheet without a backing to speak of. */
   backing?: BackingControlProps;
-  /** Playback is Pro on this sheet: the line to show and where a tap goes (the plans). */
-  locked?: { line: string; onUnlock: () => void };
+  /**
+   * Playback is Pro on this sheet: the line to show (why), the one under it (what opens it; "See Pro plans" when
+   * absent), what a screen reader hears, and where a tap goes (the plans).
+   */
+  locked?: { line: string; hint?: string; accessibilityLabel?: string; onUnlock: () => void };
   /**
    * Save to Library floats over the dock (an unsaved sheet): Play steps back to the quiet circle, still playing, so
    * Save is the screen's one filled button (audit M26).
@@ -91,14 +95,14 @@ export function PlayerDock({
           style={styles.row}
           radius={radii.lg}
           accessibilityRole="button"
-          accessibilityLabel={`${locked.line} See Pro plans`}
+          accessibilityLabel={locked.accessibilityLabel ?? `${locked.line} See Pro plans`}
         >
           <View style={[styles.play, styles.playIdle]}>
             <Icon name="lock" size={18} color={colors.text} />
           </View>
           <View style={styles.progress}>
             <Text style={styles.lockedLine}>{locked.line}</Text>
-            <Text style={styles.lockedHint}>See Pro plans</Text>
+            <Text style={styles.lockedHint}>{locked.hint ?? "See Pro plans"}</Text>
           </View>
           <Icon name="chevron" size={16} color={colors.textFaint} />
         </Touchable>
@@ -152,10 +156,18 @@ export function PlayerDock({
             </View>
             <View style={[styles.thumb, { left: `${played * 100}%` }]} pointerEvents="none" />
           </View>
-          <View style={styles.times}>
-            <Text style={styles.time}>{formatTime(position)}</Text>
-            <Text style={styles.time}>{formatTime(duration)}</Text>
-          </View>
+          {/* While the piano is made (a long sheet's takes a few seconds, in slices: lib/melodyAudio), the line under
+              the scrubber says so in place of two 0:00s (audit L67): a spinner on a grey Play alone read as stuck. */}
+          {!ready && !error ? (
+            <Text style={styles.getting} accessibilityLiveRegion="polite" numberOfLines={1}>
+              Getting the piano ready…
+            </Text>
+          ) : (
+            <View style={styles.times}>
+              <Text style={styles.time}>{formatTime(position)}</Text>
+              <Text style={styles.time}>{formatTime(duration)}</Text>
+            </View>
+          )}
         </View>
 
         {/* Button's secondary look at 44 px, in the dock's glass; the scrubber gives up the room and keeps its drag. */}
@@ -226,6 +238,8 @@ const makeStyles = (c: Palette) =>
     },
     times: { flexDirection: "row", justifyContent: "space-between", marginTop: 2 },
     time: { fontFamily: typography.mono.fontFamily, fontSize: 12, color: c.textMuted },
+    /** The words in place of the times: the same line, in the reading face. */
+    getting: { fontFamily: fonts.regular, fontSize: 12, color: c.textMuted, marginTop: 2 },
     practise: {
       height: 44,
       flexDirection: "row",

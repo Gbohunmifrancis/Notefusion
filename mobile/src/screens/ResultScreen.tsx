@@ -11,7 +11,7 @@ import {
 import { Icon, type IconName } from "../components/Icon";
 import { useFocusEffect, usePreventRemove } from "@react-navigation/native";
 import { setToastLift } from "../components/Toast";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Ellipse } from "react-native-svg";
 import { Screen } from "../components/Screen";
@@ -116,9 +116,9 @@ import {
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
 import * as haptics from "../lib/haptics";
-import { PLAYBACK_LOCK_LINE, playbackLocked } from "../lib/playbackLock";
+import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
-import type { RootStackParams } from "../navigation/types";
+import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
 
@@ -249,6 +249,15 @@ const PRACTICE_PART_KEY = "nf.practice.part";
 type SolfaStyle = SolfaLayout;
 /** The way of reading a sheet chosen last on this device; every sheet opens on it. */
 const NOTATION_VIEW_KEY = "nf.result.view";
+
+/** Fix a note's phrasings, as chips that fill its box: the ones lib/sheetEdit reads. */
+const FIX_EXAMPLES = [
+  "make the second m an f",
+  "change note 5 to s",
+  "move the last d up an octave",
+  "change every t to ta",
+  "delete note 6",
+] as const;
 const NOTATION_VIEWS: readonly string[] = ["bars", "grid", "curwen", "hymn", "staff"];
 
 /**
@@ -570,6 +579,11 @@ export function ResultScreen({ route, navigation }: Props) {
   const [choosingLayout, setChoosingLayout] = useState(false);
   /** A reading chosen on this visit, which the remembered one arriving late must not undo. */
   const viewChosen = useRef(false);
+  /**
+   * The remembered reading has been looked up (audit L66). Until then the notation holds its place blank: drawn as
+   * Solfa first, a Staff reader's sheet flipped to the stave a moment later. The read takes milliseconds.
+   */
+  const [viewRead, setViewRead] = useState(false);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(NOTATION_VIEW_KEY)
@@ -578,7 +592,10 @@ export function ResultScreen({ route, navigation }: Props) {
         if (v === "staff") setNotationView("staff");
         else setSolfaStyle(v as SolfaStyle);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setViewRead(true);
+      });
     return () => {
       live = false;
     };
@@ -848,6 +865,30 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Marking a take is Pro, as Sing is; practising is free. */
   function practiceUpsell() {
+    // A guest's preview is in the signed-out stack, which has no Upgrade (audit L75: the tap went nowhere): the way on
+    // is an account, as the card pinned under the sheet offers, once Learn my part has gone.
+    if (guest) {
+      showDialog({
+        title: "Marking your singing is Pro",
+        message: "Keep practising here. Create a free account to keep this sheet; with Pro, sing your part back and see every note marked.",
+        icon: "pro",
+        tone: "premium",
+        actions: [
+          { label: "Not now", style: "cancel" },
+          {
+            label: "Create a free account",
+            onPress: () => {
+              closePractice();
+              setTimeout(
+                () => (navigation as unknown as NativeStackNavigationProp<AuthStackParams>).navigate("Register"),
+                MODAL_HANDOVER_MS,
+              );
+            },
+          },
+        ],
+      });
+      return;
+    }
     showDialog({
       title: "Marking your singing is Pro",
       message: "Keep practising free. With Pro, sing your part back and see every note marked: in tune, close, or off.",
@@ -976,7 +1017,7 @@ export function ResultScreen({ route, navigation }: Props) {
       logAppEvent("sheet_saved", { sheet: id, filed: true, parts: Boolean(parts) });
       // The third save may bring Google's review card, a moment after this toast.
       void rating.recordSave();
-      showToast("Saved to your Library", { action: { label: "Rename", onPress: () => setNaming(true) } });
+      showToast("Saved to your Library", savedNext());
       return id;
     } catch (e) {
       failedWithRetry("Could not save", e, () => void keep());
@@ -987,10 +1028,19 @@ export function ResultScreen({ route, navigation }: Props) {
   }
 
   /**
-   * Saves the sheet to the Library. Resolves to its id, or null when it could not be saved (and the dialog said why).
-   * `offerRename`: saved by the one tap on Save to Library, under the title shown, so the toast offers Rename.
+   * The saved toast's one action, a step on rather than back (audit L70): Practise, as the dock's opens it, wherever the
+   * dock would play it. Renaming stays a tap on the title.
    */
-  async function save({ offerRename = false }: { offerRename?: boolean } = {}): Promise<string | null> {
+  function savedNext() {
+    return preview && !locked ? { action: { label: "Practise", onPress: practiseNow } } : undefined;
+  }
+
+  /**
+   * Saves the sheet to the Library. Resolves to its id, or null when it could not be saved (and the dialog said why).
+   * `offerNext`: saved by the one tap on Save to Library, under the title shown, so the toast offers the next step
+   * (Practise).
+   */
+  async function save({ offerNext = false }: { offerNext?: boolean } = {}): Promise<string | null> {
     settleHeld();
     setSaving(true);
     try {
@@ -1024,11 +1074,11 @@ export function ResultScreen({ route, navigation }: Props) {
       void rating.recordSave();
       showToast(
         "Saved to your Library",
-        offerRename ? { action: { label: "Rename", onPress: () => setNaming(true) } } : undefined,
+        offerNext ? savedNext() : undefined,
       );
       return saved.id;
     } catch (e) {
-      failedWithRetry("Could not save", e, () => void save({ offerRename }));
+      failedWithRetry("Could not save", e, () => void save({ offerNext }));
       return null;
     } finally {
       setSaving(false);
@@ -1714,6 +1764,27 @@ export function ResultScreen({ route, navigation }: Props) {
       parts !== (result.parts ?? null) ||
       title !== firstTitle.current);
   usePreventRemove(unsavedChanges, ({ data }) => {
+    // A filed sheet not yet kept (`awaitingSave`) has every change saved to it as made (audit L71: it was told they
+    // went when it left): leaving loses nothing, the sheet just stays out of the Library, on Home for a day.
+    if (awaitingSave) {
+      showDialog({
+        title: "Save it to your Library?",
+        message: "Your changes are kept on this sheet, but it isn't in your Library yet. Until you save it, it waits on Home for a day.",
+        icon: "save",
+        actions: [
+          {
+            label: "Save to Library",
+            onPress: () =>
+              void keep().then((id) => {
+                if (id) navigation.dispatch(data.action);
+              }),
+          },
+          { label: "Leave for now", onPress: () => navigation.dispatch(data.action) },
+          { label: "Keep editing", style: "cancel" },
+        ],
+      });
+      return;
+    }
     showDialog({
       title: "Keep your changes?",
       message: "This sheet isn't in your Library yet, so what you changed here goes when you leave.",
@@ -1722,7 +1793,7 @@ export function ResultScreen({ route, navigation }: Props) {
         {
           label: "Save to Library",
           onPress: () =>
-            void (awaitingSave ? keep() : save()).then((id) => {
+            void save().then((id) => {
               if (id) navigation.dispatch(data.action);
             }),
         },
@@ -1824,6 +1895,19 @@ export function ResultScreen({ route, navigation }: Props) {
   const [staffDraws, setStaffDraws] = useState(0);
   const pdfWhenDrawn = useRef(false);
   const pdfWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * The PDF row says "Drawing the staff…" while the stave it needs is drawn (audit L66: a spinner alone, for up to
+   * 20 s), and the reader is put back on Solfa when it is done: Staff was opened for the PDF, not chosen.
+   */
+  const [drawingForPdf, setDrawingForPdf] = useState(false);
+  const pdfFromSolfa = useRef(false);
+  function backFromPdf() {
+    setDrawingForPdf(false);
+    if (!pdfFromSolfa.current) return;
+    pdfFromSolfa.current = false;
+    // Not chooseView: the reading the reader keeps on this device stays the one they chose.
+    setNotationView("solfa");
+  }
   useEffect(() => () => {
     if (pdfWait.current) clearTimeout(pdfWait.current);
   }, []);
@@ -1838,6 +1922,8 @@ export function ResultScreen({ route, navigation }: Props) {
 
   function pdfAfterStaffDraws() {
     pdfWhenDrawn.current = true;
+    pdfFromSolfa.current = notationView === "solfa";
+    setDrawingForPdf(true);
     setExportingType("pdf");
     setNotationView("staff");
     if (pdfWait.current) clearTimeout(pdfWait.current);
@@ -1845,6 +1931,7 @@ export function ResultScreen({ route, navigation }: Props) {
       if (!pdfWhenDrawn.current) return;
       pdfWhenDrawn.current = false;
       setExportingType(null);
+      backFromPdf();
       showDialog({ title: "Not ready yet", message: "The staff is still drawing. Try again in a moment.", icon: "clock" });
     }, 20_000);
   }
@@ -1890,6 +1977,7 @@ export function ResultScreen({ route, navigation }: Props) {
       else showDialog({ title: "Could not export PDF", message: outcome.message, icon: "problem", tone: "danger" });
     } finally {
       setExportingType(null);
+      backFromPdf();
     }
   }
 
@@ -2081,6 +2169,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** Solfa | Staff and the Layout menu: the way of reading chosen is the one every sheet opens on, on this device. */
   function chooseView(next: SolfaStyle | "staff") {
     viewChosen.current = true;
+    setViewRead(true);
     AsyncStorage.setItem(NOTATION_VIEW_KEY, next).catch(() => undefined);
     if (next === "staff") {
       setNotationView("staff");
@@ -2150,11 +2239,12 @@ export function ResultScreen({ route, navigation }: Props) {
       {
         // Straight to the notes that need it when the model flagged some,
         // otherwise to the first note — the sheet itself is the other way in.
+        // Their own glyphs (audit L65): the pencil is the title's Rename, the lyrics glyph is Lyrics.
         label: "Edit notes",
-        icon: "rename",
+        icon: "music",
         onPress: () => (lowCount > 0 ? startReview() : openNote(0)),
       },
-      { label: "Fix a note in words", icon: "lyrics", onPress: () => setPanel("fix") },
+      { label: "Fix a note in words", icon: "chat", onPress: () => setPanel("fix") },
     ];
     if (edited) {
       actions.push({
@@ -2284,7 +2374,7 @@ export function ResultScreen({ route, navigation }: Props) {
         </View>
       ))}
       <Button
-        label={semitones === 0 ? "Choose a shift" : `Transpose to ${shiftKeyName(key, semitones)}`}
+        label={semitones === 0 ? "Transpose" : `Transpose to ${shiftKeyName(key, semitones)}`}
         icon="transpose"
         onPress={() => void applyTranspose()}
         loading={transposing}
@@ -2374,8 +2464,11 @@ export function ResultScreen({ route, navigation }: Props) {
               scaleTo={motion.scale.row}
               haptic="none"
               style={styles.titleRow}
-              accessibilityRole="button"
-              accessibilityLabel={`${shownTitle}. ${savedId ? "Rename" : "Name and save"}`}
+              // The sheet's heading, as a guest's title is (audit L63): a screen reader's heading jump lands here, and
+              // a double tap still names it (the hint says so; the top bar's pencil is the plain Rename button).
+              accessibilityRole="header"
+              accessibilityLabel={shownTitle}
+              accessibilityHint={savedId ? "Rename" : "Name and save"}
               // Save and Play sit after every note in reading order (they float over the dock): the title, read first,
               // offers them as actions so a screen reader need not swipe past the whole sheet (audit M33).
               accessibilityActions={[
@@ -2383,7 +2476,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 ...(preview && !locked ? [{ name: "play", label: "Play the tune" }] : []),
               ]}
               onAccessibilityAction={(e) => {
-                if (e.nativeEvent.actionName === "save") void (awaitingSave ? keep() : save({ offerRename: true }));
+                if (e.nativeEvent.actionName === "save") void (awaitingSave ? keep() : save({ offerNext: true }));
                 else if (e.nativeEvent.actionName === "play") void practice.togglePlay();
               }}
             >
@@ -2408,6 +2501,8 @@ export function ResultScreen({ route, navigation }: Props) {
               {savedId && !awaitingSave ? null : <Text style={styles.panelHint}>Give this sheet a name so you can find it later.</Text>}
               <TextField
                 label="Title"
+                // Opened by the pencil or the title to type a name (audit L72): the keyboard comes with it.
+                autoFocus
                 value={title}
                 onChangeText={setTitle}
                 onBlur={commitTitle}
@@ -2454,20 +2549,27 @@ export function ResultScreen({ route, navigation }: Props) {
               </View>
             </View>
           ) : null}
+          {/* The link is its own small button under the sentence (audit L62): a link inside a line of text is a
+              target a few letters wide, and a screen reader reads it as part of the sentence. */}
           {hymnSource ? (
-            <Text style={styles.notice}>
-              {hymnCreditLine(hymnSource)}{" "}
+            <View>
+              <Text style={styles.notice}>{hymnCreditLine(hymnSource)}</Text>
               {hymnSource.url ? (
-                <Text style={styles.hymnName} onPress={() => Linking.openURL(hymnSource.url).catch(() => undefined)}>
-                  {isPiece(hymnSource) ? "Read about it" : "See the hymn"}
-                </Text>
+                <Button
+                  label={isPiece(hymnSource) ? "Read about it" : "See the hymn"}
+                  variant="text"
+                  size="sm"
+                  icon="chevron"
+                  iconPosition="right"
+                  onPress={() => Linking.openURL(hymnSource.url).catch(() => undefined)}
+                  style={styles.problemAction}
+                />
               ) : null}
-            </Text>
+            </View>
           ) : null}
+          {/* What the preview is; the way to keep it is the card pinned at the bottom alone (audit L74). */}
           {guest ? (
-            <Text style={styles.notice}>
-              Free preview: the first {GUEST_MAX_SECONDS} seconds. Create a free account to keep the sheet.
-            </Text>
+            <Text style={styles.notice}>Free preview: the first {GUEST_MAX_SECONDS} seconds.</Text>
           ) : example ? (
             <Text style={styles.notice}>{EXAMPLE_NOTICE}</Text>
           ) : result.source?.preview && result.source.notice ? (
@@ -2560,26 +2662,45 @@ export function ResultScreen({ route, navigation }: Props) {
               <Text style={styles.panelEyebrow} accessibilityRole="header">{isPiece(result.hymnMatch) ? "Is this the piece?" : "Is this a hymn?"}</Text>
               {hymnAsk === "version" && chosenSetting(result.hymnMatch) ? (
                 // The page's printed words named the hymn: offered as itself, sung to the matched tune.
-                <Text style={styles.panelHint}>
-                  This page is{" "}
-                  <Text style={styles.hymnName} onPress={() => Linking.openURL(chosenSetting(result.hymnMatch)!.url).catch(() => undefined)}>
-                    {chosenSetting(result.hymnMatch)!.title}
+                <View>
+                  <Text style={styles.panelHint}>
+                    This page is <Text style={styles.hymnName}>{chosenSetting(result.hymnMatch)!.title}</Text>, sung
+                    to {result.hymnMatch.title}. Use the hymnbook version, with its words? Its notes and bar lines come
+                    from the published score.
                   </Text>
-                  , sung to {result.hymnMatch.title}. Use the hymnbook version, with its words? Its notes and bar lines come from the published score.
-                </Text>
+                  <Button
+                    label="See the hymn"
+                    variant="text"
+                    size="sm"
+                    icon="chevron"
+                    iconPosition="right"
+                    onPress={() => Linking.openURL(chosenSetting(result.hymnMatch)!.url).catch(() => undefined)}
+                    style={styles.panelLink}
+                  />
+                </View>
               ) : (
-                <Text style={styles.panelHint}>
-                  This sounds like{" "}
-                  <Text
-                    style={result.hymnMatch.url ? styles.hymnName : undefined}
-                    onPress={result.hymnMatch.url ? () => Linking.openURL(result.hymnMatch!.url).catch(() => undefined) : undefined}
-                  >
-                    {hymnAsk === "version" ? hymnLabel(result.hymnMatch) : result.hymnMatch.title}
+                <View>
+                  <Text style={styles.panelHint}>
+                    This sounds like{" "}
+                    <Text style={styles.hymnName}>
+                      {hymnAsk === "version" ? hymnLabel(result.hymnMatch) : result.hymnMatch.title}
+                    </Text>
+                    {hymnAsk === "version"
+                      ? `. Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version? Its notes, rhythm and bar lines come from the published score, in the key you sang.`
+                      : "."}
                   </Text>
-                  {hymnAsk === "version"
-                    ? `. Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version? Its notes, rhythm and bar lines come from the published score, in the key you sang.`
-                    : "."}
-                </Text>
+                  {result.hymnMatch.url ? (
+                    <Button
+                      label={isPiece(result.hymnMatch) ? "Read about it" : "See the hymn"}
+                      variant="text"
+                      size="sm"
+                      icon="chevron"
+                      iconPosition="right"
+                      onPress={() => Linking.openURL(result.hymnMatch!.url).catch(() => undefined)}
+                      style={styles.panelLink}
+                    />
+                  ) : null}
+                </View>
               )}
               {/* Both openings, bar lines and meter as each writes them, so the swap is seen before it is made. */}
               {hymnPreview ? (
@@ -2601,15 +2722,15 @@ export function ResultScreen({ route, navigation }: Props) {
                     <Text style={styles.chipText}>{chosenSetting(result.hymnMatch) ? "Not this hymn?" : "Which hymn is it?"}</Text>
                   </Touchable>
                 ) : null}
+                {/* An action, so a button (audit L65): the selected chip's wash said "already chosen". */}
                 {hymnAsk === "version" ? (
-                  <Touchable
-                    style={[styles.chip, styles.chipOn]}
-                    radius={radii.pill}
+                  <Button
+                    label={isPiece(result.hymnMatch) ? "Use the published" : "Use the hymnbook"}
+                    size="sm"
+                    style={styles.chipRowButton}
                     onPress={() => chooseHymnbook(true, chosenSetting(result.hymnMatch) ?? undefined)}
                     accessibilityLabel={`Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version of ${chosenSetting(result.hymnMatch)?.title ?? result.hymnMatch.title}`}
-                  >
-                    <Text style={[styles.chipText, styles.chipTextOn]}>{isPiece(result.hymnMatch) ? "Use the published" : "Use the hymnbook"}</Text>
-                  </Touchable>
+                  />
                 ) : null}
                 <Touchable
                   style={styles.chip}
@@ -2673,7 +2794,7 @@ export function ResultScreen({ route, navigation }: Props) {
           {pickingTempo ? (
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
-                Adjust playback tempo (20–300 BPM). Notes and beats realign in real time.
+                How fast it plays, and the tempo written on the sheet: 20 to 300 beats a minute.{savedId ? " Saved with the sheet." : ""}
               </Text>
               <View style={styles.stepperRow}>
                 {[-5, -1].map((d) => (
@@ -2707,7 +2828,7 @@ export function ResultScreen({ route, navigation }: Props) {
           {pickingMeter ? (
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
-                Select time signature. Re-groups bars for Curwen solfa and staff notation.
+                How many beats in a bar. The bar lines move in the solfa and on the staff; the notes stay as they are.
               </Text>
               <View style={styles.meterRow}>
                 {(["4/4", "3/4", "2/4", "6/8", "12/8"] as const).map((m) => (
@@ -2901,9 +3022,22 @@ export function ResultScreen({ route, navigation }: Props) {
                 returnKeyType="done"
                 maxLength={120}
               />
-              <Text style={styles.panelHint}>
-                Or “change note 5 to s”, “move the last d up an octave”, “change every t to ta”, “delete note 6”. Bars are counted as the staff numbers them.
-              </Text>
+              {/* The ways it can be said, as chips that fill the box (audit L72: quoted in a sentence, none could be
+                  tapped): one is changed to the note meant rather than typed out. */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+                {FIX_EXAMPLES.map((phrase) => (
+                  <Touchable
+                    key={phrase}
+                    style={styles.chip}
+                    radius={radii.pill}
+                    onPress={() => setFixText(phrase)}
+                    accessibilityLabel={`Start from “${phrase}”`}
+                  >
+                    <Text style={styles.chipText}>{phrase}</Text>
+                  </Touchable>
+                ))}
+              </ScrollView>
+              <Text style={styles.panelHint}>Tap one to start from it. Bars are counted as the staff numbers them.</Text>
               {fixSaid ? <Text style={[styles.panelHint, styles.panelHintStrong]} accessibilityLiveRegion="polite">{fixSaid}</Text> : null}
               <View style={styles.fixActions}>
                 <Button label="Change it" size="sm" onPress={fixNote} disabled={!fixText.trim()} />
@@ -2939,7 +3073,7 @@ export function ResultScreen({ route, navigation }: Props) {
               />
               <ExportRow
                 icon="pdf"
-                label={isPro ? "Download PDF" : "Download PDF (free, marked)"}
+                label={drawingForPdf ? "Drawing the staff…" : isPro ? "Download PDF" : "Download PDF (free, marked)"}
                 onPress={() => void handleExportPdf()}
                 busy={exportingType === "pdf"}
                 disabled={!hasScore}
@@ -2989,13 +3123,17 @@ export function ResultScreen({ route, navigation }: Props) {
 
           {/* ── The notation, from the same note data whichever way it is read ── */}
           <View style={styles.notation}>
-            {notationView === "solfa" ? (
+            {!viewRead ? (
+              // The remembered reading is still being looked up: its place, held blank, so the sheet never flips.
+              <View style={styles.notationHold} />
+            ) : null}
+            {viewRead && notationView === "solfa" ? (
               // The mark, faint behind the solfa — the board's watermark.
               <View pointerEvents="none" style={styles.watermark}>
                 <Mark height={200} color={colors.text} />
               </View>
             ) : null}
-            {notationView === "solfa" ? (
+            {!viewRead ? null : notationView === "solfa" ? (
               nothingToShow ? (
                 emptySheet
               ) : solfaStyle === "bars" ? (
@@ -3079,9 +3217,9 @@ export function ResultScreen({ route, navigation }: Props) {
                     </Text>
                   </View>
                 ) : null}
-                {/* A free account reads the sheet on screen with the preview mark; the
-                    download is the Pro half. */}
-                {!isPro ? (
+                {/* A free account reads its weekly sheet on screen with the preview mark; the download is the Pro half.
+                    A trial's or a bought one is handed over whole (`proFeatures`), so it carries no mark (audit L71). */}
+                {!isPro && (guest || proFeatures === false) ? (
                   <View pointerEvents="none" style={styles.previewMark}>
                     <Text style={styles.previewMarkText}>NoteFusion preview</Text>
                   </View>
@@ -3122,7 +3260,19 @@ export function ResultScreen({ route, navigation }: Props) {
           lift={guest ? keepHeight + KEEP_GAP : 0}
           onHeight={setDockHeight}
           backing={backingControl}
-          locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: unlockPlayback } : undefined}
+          // Why, then what opens it, at Pro's price once known (audit L69). Pro, not the one-song purchase: a bought
+          // song is handed over whole only to the transcription it pays for, so it would not open this sheet; the
+          // plans the tap opens list it beside Pro for the next one.
+          locked={
+            locked
+              ? {
+                  line: PLAYBACK_LOCK_WHY,
+                  hint: proPrice ? `Play it with Pro, ${proPrice}` : "Play it with Pro",
+                  accessibilityLabel: `${PLAYBACK_LOCK_WHY} ${PLAYBACK_LOCK_LINE} See Pro plans`,
+                  onUnlock: unlockPlayback,
+                }
+              : undefined
+          }
           quiet={offerSave && !naming}
         />
       ) : null}
@@ -3139,18 +3289,25 @@ export function ResultScreen({ route, navigation }: Props) {
           <Button
             label="Save to Library"
             icon="save"
-            onPress={() => void (awaitingSave ? keep() : save({ offerRename: true }))}
+            onPress={() => void (awaitingSave ? keep() : save({ offerNext: true }))}
             loading={saving}
           />
         </View>
       ) : null}
 
       {/* ── A guest's preview: what an account adds, and the two ways to one (board l-ux-high/07) ── */}
+      {/* A preview with no notes heard has nothing to keep (audit L74: the guest was left with no way on). This phone's
+          one preview is spent by it (the server counts a finished one, notes or none), so the way to another take is
+          the account, said as such, never a recorder that would refuse it. What follows the trial is said too. */}
       {guest ? (
         <GuestAccountCard
-          title="Keep this sheet"
-          message={`Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has.`}
-          primary="Create a free account to keep it"
+          title={view.notes.length === 0 ? "Record it again" : "Keep this sheet"}
+          message={
+            view.notes.length === 0
+              ? `Create a free account to record it again. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
+              : `Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
+          }
+          primary={view.notes.length === 0 ? "Create a free account" : "Create a free account to keep it"}
           style={[styles.keepCard, { bottom: insets.bottom + 10 }]}
           onLayout={(e) => setKeepHeight(Math.round(e.nativeEvent.layout.height))}
         />
@@ -3251,7 +3408,7 @@ export function ResultScreen({ route, navigation }: Props) {
           title={celebrate.doubtful ? "Done. A few notes are worth a listen." : `Here it is! Doh is ${doh}.`}
           body={
             celebrate.doubtful
-              ? "They're outlined."
+              ? "They're marked in amber."
               : locked
                 ? `${view.notes.length} notes, in solfa and on the staff.`
                 : `${view.notes.length} notes. Sing it back once?`
@@ -3387,13 +3544,17 @@ function Stat({
   const styles = useThemedStyles(makeStyles);
   const body = (
     <>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[styles.statValue, !!onPress && styles.statValueTappable, active && styles.statValueActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
       <View style={styles.statCaptionRow}>
         <Text style={[styles.statCaption, active && styles.statCaptionActive]}>{caption}</Text>
-        {/* A small chevron says the figure opens something (up while it is open); a pill would box the sheet's
-            three biggest figures. */}
+        {/* A small chevron says the figure opens something (up while it is open), with the line under the figure;
+            a pill would box the sheet's three biggest figures. */}
         {onPress ? (
           <Icon
             name="chevron"
@@ -3607,7 +3768,10 @@ const makeStyles = (c: Palette) =>
     creditBody: { flex: 1, minWidth: 0 },
     creditTitle: { fontFamily: fonts.medium, fontSize: 13.5, color: c.text },
     creditLine: { fontFamily: fonts.regular, fontSize: 12, color: c.textFaint, marginTop: 2 },
-    hymnName: { fontFamily: fonts.medium, fontStyle: "italic", color: c.accent, textDecorationLine: "underline" },
+    /** A name in a sentence, no longer a link (its link is the button under it, audit L62): italic, in ink. */
+    hymnName: { fontFamily: fonts.medium, fontStyle: "italic", color: c.text },
+    /** A panel's link, a text button under its sentence: flush with the words, less the button's own 12 px. */
+    panelLink: { alignSelf: "flex-start", marginLeft: -12 },
     notice: {
       fontFamily: fonts.regular,
       fontSize: 15,
@@ -3622,17 +3786,13 @@ const makeStyles = (c: Palette) =>
     },
     /** A problem under the title or the figures: ProblemNote at the sentence size (board n-ux-low Q1d). */
     problem: { marginTop: spacing.lg },
+    /** A line of text, not a pill (audit L64): bordered and filled it looked like the chips that can be tapped. */
     accuracy: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
       marginTop: spacing.md,
       paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
     },
     accuracyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
     accuracyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.textMuted },
@@ -3658,6 +3818,10 @@ const makeStyles = (c: Palette) =>
       letterSpacing: -1.2,
       color: c.text,
     },
+    /** A figure that opens a picker is underlined in the control edge (audit L64: the 12 px chevron alone was too
+     *  quiet a sign), accent while its picker is open. */
+    statValueTappable: { alignSelf: "flex-start", borderBottomWidth: 2, borderColor: c.controlEdge },
+    statValueActive: { borderColor: c.accent },
     statCaptionRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 6 },
     statCaption: {
       fontFamily: fonts.medium,
@@ -3716,6 +3880,8 @@ const makeStyles = (c: Palette) =>
 
     /** Chips are 44 px tall and 8 px apart: big enough to hit (board l-ux-high 05a). */
     chipScroll: { gap: spacing.sm, paddingRight: spacing.md },
+    /** A 40 px button among the 44 px chips, centred on their row. */
+    chipRowButton: { alignSelf: "center" },
     chip: {
       minHeight: 44,
       justifyContent: "center",
@@ -3792,7 +3958,7 @@ const makeStyles = (c: Palette) =>
     rangeSpan: { fontFamily: typography.mono.fontFamily, color: c.text, fontSize: 13, width: 84 },
     rangeStatus: { ...typography.caption, flex: 1, fontFamily: fonts.semibold },
 
-    stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+    stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
     stepPill: {
       minWidth: 48,
       height: 48,
@@ -3824,6 +3990,8 @@ const makeStyles = (c: Palette) =>
     layoutPillText: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
 
     notation: { marginTop: 10, minHeight: 120, position: "relative" },
+    /** The notation's place while the remembered reading is looked up: about a short sheet's height. */
+    notationHold: { minHeight: 240 },
     watermark: { position: "absolute", right: -30, top: 30, opacity: 0.05 },
     gridHint: { fontFamily: fonts.regular, fontSize: 13, color: c.textFaint, marginTop: spacing.sm },
 
