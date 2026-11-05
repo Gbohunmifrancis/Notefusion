@@ -284,7 +284,13 @@ public sealed record TranscriptionResultDto(
     /// from <c>GET /api/transcriptions/jobs/{id}/backing</c> when the job was read with <c>?backing=false</c> or the
     /// backing was kept with the sheet the job was filed as.
     /// </summary>
-    bool HasBacking = false);
+    bool HasBacking = false,
+    /// <summary>
+    /// The job was too unsure of itself to cost anything (<c>TranscriptionJob.LowAccuracyWaivedAtUtc</c>,
+    /// <c>JobCharge</c>): the trial's, the week's or a bought transcription was handed back, and the sheet says so.
+    /// Set on the way out (<see cref="ProGate.For"/>), never by the worker.
+    /// </summary>
+    bool NotCounted = false);
 
 /// <summary>
 /// A hymn in the library the transcribed tune clearly matches (the worker's <c>hymn_match</c>). <c>Kind</c>

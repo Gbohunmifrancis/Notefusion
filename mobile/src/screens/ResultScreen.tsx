@@ -2540,6 +2540,10 @@ export function ResultScreen({ route, navigation }: Props) {
           {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
               a middling one points at them. */}
           {shownConfNote ? <ProblemNote sentence={15} style={styles.problem}>{shownConfNote}</ProblemNote> : null}
+          {/* A sheet too unsure to cost anything says so (audit M36): the free one, or a bought one, was handed back. */}
+          {result.notCounted && !guest ? (
+            <Text style={styles.notice}>This one didn't count: it was too hard to hear, so your transcription was handed back.</Text>
+          ) : null}
 
           {/* The two questions start as one row each (board: audit H10): opened, they show their previews and choices.
               Fully drawn, they pushed the sheet itself below the fold on a 360 × 640 phone. */}

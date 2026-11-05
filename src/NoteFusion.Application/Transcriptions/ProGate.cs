@@ -20,11 +20,10 @@ public static class ProGate
     public static TranscriptionJobDto For(TranscriptionJobDto dto, TranscriptionJob job, bool isPro)
     {
         var full = Full(job, isPro);
-        return dto with
-        {
-            Result = dto.Result is null || full ? dto.Result : ForFree(dto.Result),
-            ProFeatures = full,
-        };
+        var result = dto.Result is null || full ? dto.Result : ForFree(dto.Result);
+        // A low-accuracy pass is said on the sheet itself (audit M36): "this one didn't count".
+        if (result is not null && job.LowAccuracyWaivedAtUtc is not null) result = result with { NotCounted = true };
+        return dto with { Result = result, ProFeatures = full };
     }
 
     public static TranscriptionResultDto ForFree(TranscriptionResultDto result)
