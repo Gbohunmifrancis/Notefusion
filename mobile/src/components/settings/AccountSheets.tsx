@@ -15,7 +15,6 @@ import { useAuth } from "../../lib/auth";
 import { useSubscription } from "../../lib/subscription";
 import { deleteAccountPlayNote, playMemberState } from "../../lib/playBilling";
 import { showToast } from "../../lib/toast";
-import { siteUrls } from "../../lib/env";
 import { fonts, spacing, type Palette } from "../../design/theme";
 import { useThemedStyles } from "../../lib/theme";
 
@@ -158,7 +157,7 @@ export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose:
   );
 }
 
-/** The app's version, the legal pages and the piano's credit. */
+/** The app's version and the piano's credit. The legal pages are rows of Settings' own About group, once. */
 export function AboutSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -174,8 +173,6 @@ export function AboutSheet({ visible, onClose }: { visible: boolean; onClose: ()
           {`${Application.nativeApplicationVersion ?? "—"} (build ${Application.nativeBuildVersion ?? "—"})`}
         </Text>
       </View>
-      <OptionRow label="Privacy policy" icon="privacy" onPress={() => void WebBrowser.openBrowserAsync(siteUrls.privacy)} />
-      <OptionRow label="Terms of service" icon="terms" onPress={() => void WebBrowser.openBrowserAsync(siteUrls.terms)} />
       {/* CC BY 3.0 asks for this credit wherever the recording is used: every word of it, as a row of its own with the
           licence a tap away (board n-ux-low Q5i). */}
       <OptionRow

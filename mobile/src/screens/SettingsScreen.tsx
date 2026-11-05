@@ -514,8 +514,8 @@ export function SettingsScreen({ navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Help & support and Send feedback are Profile's, in one place (board n-ux-low Q5i); About stays here too, as
-          the version is what support asks for. */}
+      {/* Help & support and Send feedback are Profile's, in one place (board n-ux-low Q5i); About (with the version
+          support asks for) and the legal pages are here alone. */}
       <Group title="About">
         <Row
           icon="privacy"
