@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Linking, Platform, RefreshControl, StyleSheet, Text, View, type ScrollView } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, Linking, Platform, RefreshControl, StyleSheet, Text, View, type ScrollView } from "react-native";
 import { Icon } from "../components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -586,6 +586,24 @@ export function PracticeScreen() {
     ? pathStops(drill).filter((s) => s.kind !== "done" || s.index >= (drill.drillIndex ?? 0) - 1)
     : [];
   const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it";
+
+  // Android back (audit L56): mid-take it stops the take, which the singer sees end, rather than leaving the tab and
+  // throwing it away unseen; with the style picker open over a chosen track it closes the picker. Otherwise it leaves.
+  const takeLive = phase === "leadin" || phase === "singing";
+  const pickerClosable = picking && !!track;
+  useFocusEffect(
+    useCallback(() => {
+      if (!takeLive && !pickerClosable) return undefined;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (takeLive) stop();
+        else setPicking(false);
+        return true;
+      });
+      return () => sub.remove();
+      // `stop` only touches refs and setters.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [takeLive, pickerClosable]),
+  );
 
   /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
   function mainAction() {
