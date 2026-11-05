@@ -3736,10 +3736,11 @@ const makeStyles = (c: Palette) =>
     compareBook: { color: c.accent },
 
     transposeRow: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginVertical: spacing.xs },
+    // 48 dp, Android's target (audit M32: transpose's −/+ were 40 with no slop, tempo's steps 40 tall).
     roundStep: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: c.surfaceAlt,
@@ -3757,7 +3758,7 @@ const makeStyles = (c: Palette) =>
     stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
     stepPill: {
       minWidth: 48,
-      height: 40,
+      height: 48,
       borderRadius: radii.pill,
       alignItems: "center",
       justifyContent: "center",

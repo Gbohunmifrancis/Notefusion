@@ -455,7 +455,8 @@ const makeStyles = (c: Palette) =>
       borderColor: c.border,
       backgroundColor: c.surface,
     },
-    speedStep: { width: 28, height: "100%", alignItems: "center", justifyContent: "center" },
+    // 40 wide + the 6 px slop each side: 52 × 48 (audit M32; it was 28 wide, 40 with its slop).
+    speedStep: { width: 40, height: "100%", alignItems: "center", justifyContent: "center" },
     speedStepPressed: { opacity: 0.55 },
     speedText: {
       fontFamily: typography.mono.fontFamily,
