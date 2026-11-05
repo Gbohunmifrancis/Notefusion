@@ -570,6 +570,11 @@ export function ResultScreen({ route, navigation }: Props) {
   const [choosingLayout, setChoosingLayout] = useState(false);
   /** A reading chosen on this visit, which the remembered one arriving late must not undo. */
   const viewChosen = useRef(false);
+  /**
+   * The remembered reading has been looked up (audit L66). Until then the notation holds its place blank: drawn as
+   * Solfa first, a Staff reader's sheet flipped to the stave a moment later. The read takes milliseconds.
+   */
+  const [viewRead, setViewRead] = useState(false);
   useEffect(() => {
     let live = true;
     AsyncStorage.getItem(NOTATION_VIEW_KEY)
@@ -578,7 +583,10 @@ export function ResultScreen({ route, navigation }: Props) {
         if (v === "staff") setNotationView("staff");
         else setSolfaStyle(v as SolfaStyle);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setViewRead(true);
+      });
     return () => {
       live = false;
     };
@@ -1824,6 +1832,19 @@ export function ResultScreen({ route, navigation }: Props) {
   const [staffDraws, setStaffDraws] = useState(0);
   const pdfWhenDrawn = useRef(false);
   const pdfWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * The PDF row says "Drawing the staff…" while the stave it needs is drawn (audit L66: a spinner alone, for up to
+   * 20 s), and the reader is put back on Solfa when it is done: Staff was opened for the PDF, not chosen.
+   */
+  const [drawingForPdf, setDrawingForPdf] = useState(false);
+  const pdfFromSolfa = useRef(false);
+  function backFromPdf() {
+    setDrawingForPdf(false);
+    if (!pdfFromSolfa.current) return;
+    pdfFromSolfa.current = false;
+    // Not chooseView: the reading the reader keeps on this device stays the one they chose.
+    setNotationView("solfa");
+  }
   useEffect(() => () => {
     if (pdfWait.current) clearTimeout(pdfWait.current);
   }, []);
@@ -1838,6 +1859,8 @@ export function ResultScreen({ route, navigation }: Props) {
 
   function pdfAfterStaffDraws() {
     pdfWhenDrawn.current = true;
+    pdfFromSolfa.current = notationView === "solfa";
+    setDrawingForPdf(true);
     setExportingType("pdf");
     setNotationView("staff");
     if (pdfWait.current) clearTimeout(pdfWait.current);
@@ -1845,6 +1868,7 @@ export function ResultScreen({ route, navigation }: Props) {
       if (!pdfWhenDrawn.current) return;
       pdfWhenDrawn.current = false;
       setExportingType(null);
+      backFromPdf();
       showDialog({ title: "Not ready yet", message: "The staff is still drawing. Try again in a moment.", icon: "clock" });
     }, 20_000);
   }
@@ -1890,6 +1914,7 @@ export function ResultScreen({ route, navigation }: Props) {
       else showDialog({ title: "Could not export PDF", message: outcome.message, icon: "problem", tone: "danger" });
     } finally {
       setExportingType(null);
+      backFromPdf();
     }
   }
 
@@ -2081,6 +2106,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** Solfa | Staff and the Layout menu: the way of reading chosen is the one every sheet opens on, on this device. */
   function chooseView(next: SolfaStyle | "staff") {
     viewChosen.current = true;
+    setViewRead(true);
     AsyncStorage.setItem(NOTATION_VIEW_KEY, next).catch(() => undefined);
     if (next === "staff") {
       setNotationView("staff");
@@ -2970,7 +2996,7 @@ export function ResultScreen({ route, navigation }: Props) {
               />
               <ExportRow
                 icon="pdf"
-                label={isPro ? "Download PDF" : "Download PDF (free, marked)"}
+                label={drawingForPdf ? "Drawing the staff…" : isPro ? "Download PDF" : "Download PDF (free, marked)"}
                 onPress={() => void handleExportPdf()}
                 busy={exportingType === "pdf"}
                 disabled={!hasScore}
@@ -3020,13 +3046,17 @@ export function ResultScreen({ route, navigation }: Props) {
 
           {/* ── The notation, from the same note data whichever way it is read ── */}
           <View style={styles.notation}>
-            {notationView === "solfa" ? (
+            {!viewRead ? (
+              // The remembered reading is still being looked up: its place, held blank, so the sheet never flips.
+              <View style={styles.notationHold} />
+            ) : null}
+            {viewRead && notationView === "solfa" ? (
               // The mark, faint behind the solfa — the board's watermark.
               <View pointerEvents="none" style={styles.watermark}>
                 <Mark height={200} color={colors.text} />
               </View>
             ) : null}
-            {notationView === "solfa" ? (
+            {!viewRead ? null : notationView === "solfa" ? (
               nothingToShow ? (
                 emptySheet
               ) : solfaStyle === "bars" ? (
@@ -3864,6 +3894,8 @@ const makeStyles = (c: Palette) =>
     layoutPillText: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
 
     notation: { marginTop: 10, minHeight: 120, position: "relative" },
+    /** The notation's place while the remembered reading is looked up: about a short sheet's height. */
+    notationHold: { minHeight: 240 },
     watermark: { position: "absolute", right: -30, top: 30, opacity: 0.05 },
     gridHint: { fontFamily: fonts.regular, fontSize: 13, color: c.textFaint, marginTop: spacing.sm },
 
