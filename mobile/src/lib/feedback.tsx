@@ -226,11 +226,10 @@ function FeedbackSheet({ visible, screen, onDone }: { visible: boolean; screen: 
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
 
+  // What was typed stays until it is sent (audit M42): a swipe or a tap on the scrim closed the sheet and the
+  // words were gone when it opened again. Only a sent message is cleared.
   useEffect(() => {
-    if (visible) {
-      setMessage("");
-      setState("idle");
-    }
+    if (visible) setState("idle");
   }, [visible]);
 
   const submit = () => {
@@ -240,6 +239,7 @@ function FeedbackSheet({ visible, screen, onDone }: { visible: boolean; screen: 
       .submit({ kind: "feedback", category, message: message.trim(), client: "app", appVersion, screen })
       .then(() => {
         setState("sent");
+        setMessage("");
         void logEvent("feedback_sent", { category });
       })
       .catch(() => setState("failed"));
@@ -262,14 +262,17 @@ function FeedbackSheet({ visible, screen, onDone }: { visible: boolean; screen: 
           <Chip key={cat.value} label={cat.label} on={category === cat.value} onPress={() => setCategory(cat.value)} />
         ))}
       </View>
+      {/* A label that stays once typing starts, as a placeholder does not (audit M42). */}
+      <Text style={styles.fieldLabel}>Your message</Text>
       <TextInput
         value={message}
         onChangeText={setMessage}
-        placeholder="Your message"
+        accessibilityLabel="Your message"
+        placeholder="What happened, or what would help?"
         placeholderTextColor={c.textFaint}
         multiline
         maxLength={2000}
-        style={[styles.input, styles.multiline]}
+        style={[styles.input, styles.multiline, styles.inputUnderLabel]}
         autoFocus
       />
       {state === "failed" ? <ProblemNote>That didn't send. Check your connection and try again.</ProblemNote> : null}
@@ -304,6 +307,9 @@ const makeStyles = (c: Palette) =>
     chipPressed: { opacity: 0.8 },
     chipText: { fontFamily: fonts.medium, fontSize: 13.5, color: c.text },
     chipTextOn: { color: c.link },
+    fieldLabel: { ...typography.label, color: c.text, marginTop: spacing.lg },
+    /** Under its label, closer to it than to the chips above. */
+    inputUnderLabel: { marginTop: spacing.sm },
     input: {
       ...typography.body,
       fontSize: 16,
