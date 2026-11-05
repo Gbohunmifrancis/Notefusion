@@ -177,7 +177,11 @@ export function Row({
   );
 }
 
-/** Two or three choices you can see at once (Theme: Night | Day). Each segment takes a 44 px tap. */
+/**
+ * Two or three choices you can see at once (Theme: Night | Day). Each segment is 32 tall and takes a 48 px tap
+ * (Android's target) through its slop above and below; across, every segment is already wider than 48, and a slop
+ * there would reach into its neighbour.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -202,7 +206,7 @@ export function Segmented<T extends string>({
             onPress={() => {
               if (!on) onChange(o.value);
             }}
-            hitSlop={6}
+            hitSlop={SEG_SLOP}
             scaleTo={0.97}
             radius={8}
             ripple={false}
@@ -255,6 +259,8 @@ export function PageTitle({ children }: { children: string }) {
 }
 
 const TILE = 30;
+/** 32 + 8 + 8 = 48; it stays inside a 54 px row, whose middle the control sits in. */
+const SEG_SLOP = { top: 8, bottom: 8 } as const;
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({

@@ -6,7 +6,7 @@ import { useThemedStyles } from "../lib/theme";
 
 /**
  * The one chip (board n-ux-low Q5e): a choice among a few, tapped once — Record's key, beats in a bar and keyboard
- * transpose, Song link's section and beats. 44 tall (never narrower), 16 either side, 14 px words. Selected is the
+ * transpose, Song link's section and beats. 48 tall (Android's touch target; never narrower), 16 either side, 14 px words. Selected is the
  * app's selected look, the tab bar's: the wash under the accent line with link words (8.94:1), never a fill under
  * white words, which reads as a button.
  */
@@ -47,8 +47,8 @@ export function Chip({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     chip: {
-      height: 44,
-      minWidth: 44,
+      height: 48,
+      minWidth: 48,
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       backgroundColor: c.surfaceAlt,

@@ -32,7 +32,7 @@ export function setToastLift(px: number): void {
 /**
  * One toast (board 7c): a mint tick and a few words, centred above the tab bar. It arrives, waits
  * and leaves on its own. A plain toast never takes a tap — the screen under it stays usable; one with an
- * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 44 px tall after a hairline.
+ * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 48 px tall (Android's target) after a hairline.
  */
 export function Toast({
   message,
@@ -165,7 +165,7 @@ const makeStyles = (c: Palette) =>
       borderLeftColor: c.border,
     },
     action: {
-      height: 44,
+      height: 48,
       paddingHorizontal: 14,
       alignItems: "center",
       justifyContent: "center",
