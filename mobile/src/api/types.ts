@@ -1270,6 +1270,13 @@ export interface Subscription {
   freeTrialRemaining?: number;
   /** The trial's size (2). */
   freeTrialTotal?: number;
+  /**
+   * Show banner ads (server's Ads/AppAds): a free account after its trial that has never paid, in the test group, while
+   * ads are on. Absent or false: no ads, which is what an older server and every paying account say.
+   */
+  showAds?: boolean;
+  /** The AdMob banner ad unit to show beside `showAds`; null when it is false. */
+  adBannerUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------

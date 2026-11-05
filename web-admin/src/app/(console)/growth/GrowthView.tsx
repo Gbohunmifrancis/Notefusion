@@ -25,6 +25,7 @@ import { addDays, formatCount, formatInstantDate, formatPercent, reportingToday,
 
 const SECTIONS = [
   { id: "trial", label: "Trial" },
+  { id: "ads", label: "Ads test" },
   { id: "renewals", label: "Renewals" },
   { id: "free-to-paid", label: "Free to paid" },
   { id: "transcriptions", label: "Transcription health" },
@@ -89,6 +90,7 @@ function GrowthBody({ d, offset }: { d: Growth; offset: number }) {
   return (
     <div className="space-y-8">
       <TrialSection d={d} />
+      <AdsTestSection d={d} />
       <RenewalsSection d={d} offset={offset} />
       <FreeToPaidSection d={d} offset={offset} />
       <TranscriptionHealthSection d={d} />
@@ -174,6 +176,66 @@ function TrialSection({ d }: { d: Growth }) {
           />
         </Card>
       </div>
+    </Section>
+  );
+}
+
+// ── Ads test ────────────────────────────────────────────────────────────────
+
+/**
+ * The ads test (Ads/AppAds in the API): the dates' sign-ups split by the server's fixed hash into the group shown banner
+ * ads and the comparison group, which never sees one. The row that matters is "Paid": ads that cost Pro sales lose money.
+ */
+function AdsTestSection({ d }: { d: Growth }) {
+  const a = d.ads;
+  const rows: { label: string; hint?: string; value: (g: Growth["ads"]["shown"]) => number | null; pct?: boolean }[] = [
+    { label: "Signed up", value: (g) => g.signedUp },
+    { label: "Trial spent", hint: "From here on the test group is shown ads", value: (g) => g.spentTrial },
+    { label: "Active in the last 7 days", value: (g) => g.activeLast7Days },
+    { label: "Paid (Pro, a choir or a song)", value: (g) => g.paid },
+    { label: "Paid for Pro or a choir", value: (g) => g.paidMembership },
+    { label: "Paid rate", value: (g) => g.paidRate, pct: true },
+    { label: "Saw at least one ad", value: (g) => g.sawAds },
+    { label: "Banners shown", value: (g) => g.impressions },
+  ];
+  return (
+    <Section
+      id="ads"
+      title="Ads test"
+      description={`Banner ads go to ${a.sharePercent}% of free accounts after their trial; the rest never see one. Ads are ${a.enabled ? "on" : "off"}.`}
+    >
+      <Card
+        title="Shown ads vs not"
+        info="The sign-ups in these dates on each side, and how many have since done each thing. The sides are fixed by the account, so they should match while ads are off; a gap in paying after they go on is what ads cost or earn."
+        bleed
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[28rem] text-left text-xs">
+            <thead className="border-b border-border bg-muted/40 text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 font-medium" />
+                <th className="px-4 py-2.5 text-right font-medium">Shown ads</th>
+                <th className="px-4 py-2.5 text-right font-medium">Not shown</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((r) => {
+                const cell = (g: Growth["ads"]["shown"]) => {
+                  const v = r.value(g);
+                  return r.pct ? pct(v, 1) : v == null ? UNKNOWN : formatCount(v);
+                };
+                return (
+                  <tr key={r.label}>
+                    <td className="px-4 py-2.5 text-foreground" title={r.hint}>{r.label}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-foreground">{cell(a.shown)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-foreground">{cell(a.notShown)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </Section>
   );
 }

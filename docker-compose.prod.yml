@@ -274,6 +274,10 @@ services:
       Blog__AutoDraftDays: ${Blog__AutoDraftDays:-}
       Blog__AutoDraftTimeUtc: ${Blog__AutoDraftTimeUtc:-}
       Blog__AutoDraftCount: ${Blog__AutoDraftCount:-}
+      # The phone's banner ads (Ads/AppAds): off until enabled; half of eligible free accounts by default.
+      Ads__Enabled: ${Ads__Enabled:-false}
+      Ads__SharePercent: ${Ads__SharePercent:-50}
+      Ads__AndroidBannerUnitId: ${Ads__AndroidBannerUnitId:-}
       # A planned move (docs/BACKUP_AND_MIGRATION.md): true answers every write with a 503. The deploy wrote it to
       # .env from MAINTENANCE_READ_ONLY all along, but nothing here passed it in, so the switch did nothing.
       Maintenance__ReadOnly: ${Maintenance__ReadOnly:-false}

@@ -1,3 +1,4 @@
+using NoteFusion.Application.Ads;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing.Dtos;
@@ -25,19 +26,22 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
     private readonly IDateTimeProvider _clock;
     private readonly IDeviceFingerprint _device;
     private readonly IClientIpAddress? _ip;
+    private readonly AdsSettings _ads;
 
     public GetMySubscriptionQueryHandler(
         IApplicationDbContext db,
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         IDeviceFingerprint device,
-        IClientIpAddress? ip = null)
+        IClientIpAddress? ip = null,
+        AdsSettings? ads = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _device = device;
         _ip = ip;
+        _ads = ads ?? new AdsSettings();
     }
 
     public async Task<Result<SubscriptionDto>> Handle(GetMySubscriptionQuery request, CancellationToken ct)
@@ -48,7 +52,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         // The ceiling is resolved once and fed to both halves of what the app displays.
         var account = await _db.Users
             .Where(u => u.Id == userId)
-            .Select(u => new { u.Country, u.FreeHarmonyUsedAtUtc })
+            .Select(u => new { u.Country, u.FreeHarmonyUsedAtUtc, u.Role, u.IsInternal })
             .FirstOrDefaultAsync(ct);
         var country = account?.Country;
 
@@ -125,7 +129,13 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 StoreProductId: choirBilling.StoreProductId);
         }
 
+        // Banner ads for a free account (Ads/AppAds): decided here, where Pro, the trial and purchases are already known.
+        bool AdsFor(bool pro) => account is not null
+            && AppAds.Show(_ads, userId, pro, allowance.TrialRemaining, allowance.Bought, account.Role, account.IsInternal);
+
         if (sub is null)
+        {
+            var showAds = AdsFor(pro: false);
             return new SubscriptionDto(
                 IsActive: false, PlanCode: null, Status: null, CurrentPeriodEndUtc: null,
                 TrialGenerationsRemaining: remaining, TrialGenerationsTotal: total,
@@ -143,10 +153,15 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 // A director whose Google Play choir plan is on hold is told so, though nothing is running.
                 PaymentIssue: choirBilling.PaymentIssue,
                 StoreProductId: choirBilling.PaymentIssue is null ? null : choirBilling.StoreProductId,
-                BilledThrough: choirBilling.PaymentIssue is null ? null : choirBilling.BilledThrough);
+                BilledThrough: choirBilling.PaymentIssue is null ? null : choirBilling.BilledThrough,
+                ShowAds: showAds,
+                AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null);
+        }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
         var billing = await BillingOfAsync(userId, sub.Provider, GooglePlaySync.ProProduct, now, ct);
+        // A lapsed member who paid (a provider on the row) is never shown ads; a lapsed gift is a free account.
+        var memberAds = !isPro && sub.Provider is null && AdsFor(pro: false);
 
         return new SubscriptionDto(
             isPro, plan?.Code, sub.Status, sub.CurrentPeriodEndUtc,
@@ -166,7 +181,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             BilledThrough: billing.BilledThrough,
             AutoRenews: billing.AutoRenews,
             PaymentIssue: billing.PaymentIssue,
-            StoreProductId: billing.StoreProductId);
+            StoreProductId: billing.StoreProductId,
+            ShowAds: memberAds,
+            AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null);
     }
 
     /// <summary>
