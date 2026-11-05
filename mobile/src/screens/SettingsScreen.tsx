@@ -42,8 +42,8 @@ import { signOutWarning } from "../lib/sendQueue";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
 import type { MyProfile } from "../api/types";
-import { fonts, spacing, type Palette, type ThemeMode } from "../design/theme";
-import { useTheme, useThemedStyles } from "../lib/theme";
+import { fonts, spacing, type Palette } from "../design/theme";
+import { useTheme, useThemedStyles, type ThemePreference } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Settings">;
@@ -61,7 +61,7 @@ let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean 
  *
  *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it; the row opens the chat, where we do) and wears
  *     Google's G for an account that signs in with Google, which has no Password row.
- *   • Look & feel — Theme as a Night | Day switch you can see, haptic feedback, and Doh's suggestions (Home's card):
+ *   • Look & feel — Theme as a System | Night | Day switch you can see, haptic feedback, and Doh's suggestions (Home's card):
  *     not all of it is how the app looks, so the group is not called Appearance.
  *   • Data & offline — data saver, keeping every saved sheet offline, the offline hymns (the Hymns tab), and
  *     "Clear offline copies".
@@ -73,7 +73,7 @@ let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean 
  * Notifications are their own screen (Profile › Notifications).
  */
 export function SettingsScreen({ navigation }: Props) {
-  const { mode, setMode } = useTheme();
+  const { preference, setPreference } = useTheme();
   const { user, signOut } = useAuth();
   const styles = useThemedStyles(makeStyles);
   const [cached] = useState(() => (user && lastRead?.userId === user.id ? lastRead : null));
@@ -296,8 +296,8 @@ export function SettingsScreen({ navigation }: Props) {
     logAppEvent("setting_changed", { setting: "data_saver", on });
   }
 
-  function chooseTheme(next: ThemeMode) {
-    setMode(next);
+  function chooseTheme(next: ThemePreference) {
+    setPreference(next);
     logAppEvent("setting_changed", { setting: "theme", value: next });
   }
 
@@ -397,21 +397,21 @@ export function SettingsScreen({ navigation }: Props) {
       </Group>
 
       <Group title="Look & feel">
-        <Row
-          icon="theme"
-          label="Theme"
-          trailing={
-            <Segmented<ThemeMode>
-              label="Theme"
-              value={mode}
-              onChange={chooseTheme}
-              options={[
-                { value: "dark", label: "Night", icon: "night" },
-                { value: "light", label: "Day", icon: "day" },
-              ]}
-            />
-          }
-        />
+        {/* Three choices do not fit beside the label at 360 px, so they sit on a line of their own under it. "System"
+            follows the phone's own light/dark setting; Night stays the default. */}
+        <Row icon="theme" label="Theme" />
+        <View style={styles.themeChoice}>
+          <Segmented<ThemePreference>
+            label="Theme"
+            value={preference}
+            onChange={chooseTheme}
+            options={[
+              { value: "system", label: "System", icon: "phone" },
+              { value: "dark", label: "Night", icon: "night" },
+              { value: "light", label: "Day", icon: "day" },
+            ]}
+          />
+        </View>
         {/* Every button, row and chip buzzes on press, so this has to be switchable: an unstoppable vibration
             is an accessibility problem, not a flourish. */}
         <Row
@@ -628,5 +628,12 @@ const makeStyles = (c: Palette) =>
     },
     apart: {
       marginTop: 28,
+    },
+    /** Theme's choices under its label, on the row's own side padding (Rows' 14). */
+    themeChoice: {
+      flexDirection: "row",
+      paddingHorizontal: 14,
+      paddingBottom: 12,
+      marginTop: -6,
     },
   });
