@@ -664,7 +664,10 @@ export function PracticeScreen() {
 
             {/* ── Today's drill (its stand-in while a new track's drill comes) ── */}
             {savingTrack && !showPicker ? (
-              <DrillSkeleton styles={styles} />
+              <>
+                <PathSkeleton styles={styles} />
+                <DrillSkeleton styles={styles} />
+              </>
             ) : drill && !showPicker ? (
               // A fragment, not a view: the card's layout is then its place in the scroll, where START scrolls to.
               <>
@@ -966,11 +969,29 @@ function SeasonPathCard({
 function PracticeSkeleton({ styles }: { styles: Styles }) {
   return (
     <View accessible accessibilityLabel="Loading your practice" accessibilityState={{ busy: true }}>
-      <View style={styles.progLine}>
-        <Skeleton width={20} height={20} radius={10} />
-        <Skeleton width="55%" height={13} radius={radii.sm} />
+      {/* The page as it comes (audit M16): the top bar's chips, the unit's path, then the card, so nothing jumps
+          down by a path's height when it lands. */}
+      <View style={styles.skeletonTopBar}>
+        {[56, 64, 72, 88].map((w, i) => (
+          <Skeleton key={i} width={w} height={32} radius={radii.pill} />
+        ))}
       </View>
+      <PathSkeleton styles={styles} />
       <DrillSkeleton styles={styles} />
+    </View>
+  );
+}
+
+/** The unit's path while it comes: its banner and three stops, START's the largest, as PathMap draws them. */
+function PathSkeleton({ styles }: { styles: Styles }) {
+  return (
+    <View style={styles.skeletonPath}>
+      <Skeleton height={72} radius={radii.lg} />
+      <View style={styles.skeletonRoad}>
+        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: -44 }] }} />
+        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: 36 }] }} />
+        <Skeleton width={78} height={110} radius={39} />
+      </View>
     </View>
   );
 }
@@ -1010,6 +1031,9 @@ function EmptyState({ art, title, body, onRetry, styles }: { art: ArtName; title
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
+    skeletonTopBar: { flexDirection: "row", gap: 6, paddingBottom: spacing.sm, marginBottom: spacing.md },
+    skeletonPath: { marginBottom: spacing.md },
+    skeletonRoad: { alignItems: "center", gap: 14, paddingTop: spacing.md, paddingBottom: spacing.xs },
     flex: { flex: 1, backgroundColor: c.bg },
     /** Clears the floating tab bar. */
     screen: { paddingBottom: 120 },
@@ -1088,7 +1112,6 @@ const makeStyles = (c: Palette) =>
 
 
     /** The first read's stand-in for the top bar. */
-    progLine: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.md },
 
     carols: {
       marginBottom: spacing.md,
