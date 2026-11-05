@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { BackHandler, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { BackHandler, Clipboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "../components/Icon";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
-import { BackButton, ErrorNote, Glow, NightScreen, StepBar, nightText, pressedLink } from "../components/night/NightUI";
+import { BackButton, ErrorNote, Glow, NightLink, NightScreen, StepBar, nightText, pressedLink } from "../components/night/NightUI";
 import { useAuth } from "../lib/auth";
 import { authApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
@@ -67,6 +67,15 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (code.length === CODE_LENGTH) void submit(code);
   }, [code]);
+
+  const [pasteMiss, setPasteMiss] = useState(false);
+  async function pasteCode() {
+    const digits = (await Clipboard.getString().catch(() => "")).replace(/[^0-9]/g, "").slice(0, CODE_LENGTH);
+    setPasteMiss(digits.length < CODE_LENGTH);
+    if (digits.length === 0) return;
+    setError(null);
+    setCode(digits);
+  }
 
   async function submit(entered: string) {
     // The only guard against a double submit — the input is left editable on purpose, so
@@ -197,9 +206,13 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
           accessibilityValue={{ text: code ? code.split("").join(" ") : "empty" }}
         />
       </View>
-      {/* Said as it works: there is no paste button (that needs a clipboard module, so a store build), but a
-          long-press on the boxes offers Paste, and the keyboard's suggestion strip often shows the code. */}
-      <Text style={styles.paste}>Copied it? Long-press the boxes and tap Paste.</Text>
+      {/* The one tap the line promised (audit H2): React Native's own Clipboard (still in core, as the Song link's
+          Paste pill uses), read on this tap only. Its digits go in the boxes, and the sixth sends the code. */}
+      <View style={styles.pasteRow}>
+        <Text style={styles.pasteLead}>Copied it?</Text>
+        <NightLink label="Paste code" onPress={() => void pasteCode()} />
+      </View>
+      {pasteMiss ? <Text style={styles.paste}>{`No code on the clipboard. Copy the ${CODE_LENGTH} digits from the email, then tap Paste code.`}</Text> : null}
 
       {error ? (
         <View style={styles.note}>
@@ -319,6 +332,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   paste: { marginTop: 16, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   resent: { color: night.mint },
   note: { marginTop: 16 },
   submit: { marginTop: 28 },
