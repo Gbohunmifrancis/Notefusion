@@ -57,7 +57,7 @@ import { Chip } from "../components/Chip";
 import { useJobPolling } from "../lib/useJobPolling";
 import { useSubscription } from "../lib/subscription";
 import { useAuth } from "../lib/auth";
-import { linkJobStore } from "../lib/linkJobStore";
+import { linkJobStore, type KeptSection } from "../lib/linkJobStore";
 import type { LinkJobOptions, LinkSong } from "../lib/linkJob";
 import { markPractisedToday } from "../lib/practiceReminder";
 import {
@@ -283,11 +283,17 @@ export function LinkScreen() {
   // A song takes minutes, and leaving the screen meanwhile used to lose its card. The link sent is kept until its
   // job ends, and on coming back the screen follows it again while it still runs.
   /** The link and options last sent, for "Try again" to keep the job it sends instead. */
-  const sent = useRef<{ url: string; opts: LinkJobOptions; song?: LinkSong } | null>(null);
+  const sent = useRef<{ url: string; opts: LinkJobOptions; song?: LinkSong; section?: KeptSection | null } | null>(null);
+  /**
+   * The part of the song the job is for, as the job card says it: kept with the job, so it is still said when the
+   * screen comes back to a song on its way (the looked-up song, which the live picker reads, is not).
+   */
+  const [sentSection, setSentSection] = useState<KeptSection | null>(null);
   /** Kept with the song it is, so the Library's "On its way" names it from the start (board m-ux-medium P2e). */
-  function remember(jobId: string | null, link: string, opts: LinkJobOptions, kept?: LinkSong) {
-    sent.current = { url: link, opts, song: kept };
-    if (jobId && user) linkJobStore.save({ jobId, url: link, userId: user.id, sentAt: Date.now(), opts, song: kept });
+  function remember(jobId: string | null, link: string, opts: LinkJobOptions, kept?: LinkSong, part?: KeptSection | null) {
+    sent.current = { url: link, opts, song: kept, section: part };
+    setSentSection(part ?? null);
+    if (jobId && user) linkJobStore.save({ jobId, url: link, userId: user.id, sentAt: Date.now(), opts, song: kept }, part);
   }
   useEffect(() => {
     if (!user) return;
@@ -296,7 +302,10 @@ export function LinkScreen() {
       if (!live || !kept) return;
       const outcome = await resumeLink(kept.jobId, kept.url, kept.opts);
       if (!live) return;
-      if (outcome === "running") sent.current = { url: kept.url, opts: kept.opts, song: kept.song };
+      if (outcome === "running") {
+        sent.current = { url: kept.url, opts: kept.opts, song: kept.song, section: kept.section };
+        setSentSection(kept.section ?? null);
+      }
       else if (outcome === "ended") linkJobStore.clear();
     });
     return () => {
@@ -316,7 +325,7 @@ export function LinkScreen() {
   /** "Try again": the same link sent afresh, and kept as the job to come back to. */
   async function sendAgain() {
     const jobId = await retry();
-    if (sent.current) remember(jobId, sent.current.url, sent.current.opts, sent.current.song);
+    if (sent.current) remember(jobId, sent.current.url, sent.current.opts, sent.current.song, sent.current.section);
   }
 
   const stageIndex = STAGES.findIndex((s) => s.key === state.stage);
@@ -353,12 +362,16 @@ export function LinkScreen() {
       startSeconds: section?.start,
       endSeconds: section?.end,
     };
+    const part = section && duration != null ? { start: section.start, end: section.end, duration } : null;
+    // Said on the job card from the moment it shows, not only once the API has answered.
+    setSentSection(part);
     const jobId = await startLink(found.url, opts);
     remember(
       jobId,
       found.url,
       opts,
       song ? { title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl ?? null } : undefined,
+      part,
     );
     if (jobId) {
       setMeter(null);
@@ -704,8 +717,10 @@ export function LinkScreen() {
                   {state.source?.title ?? "Reading the link…"}
                 </Text>
                 {state.source?.artist ? <Text style={styles.songArtist} numberOfLines={1}>{state.source.artist}</Text> : null}
-                {section && duration != null && !isWholeSong(section, duration) ? (
-                  <Text style={styles.songSection}>{sectionLabel(section.start, section.end, duration)}</Text>
+                {sentSection && !isWholeSong(sentSection, sentSection.duration) ? (
+                  <Text style={styles.songSection}>
+                    {sectionLabel(sentSection.start, sentSection.end, sentSection.duration)}
+                  </Text>
                 ) : null}
               </View>
             </View>
