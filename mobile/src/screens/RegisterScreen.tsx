@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
 import { NightField } from "../components/night/NightField";
@@ -45,6 +45,15 @@ export function RegisterScreen({ navigation, route }: Props) {
   const canSubmit = nameOk && emailOk && pwOk;
   const strength = passwordStrength(password);
 
+  // The meter's sentence is said when its bars change, not as a live region: while the password is short the hint
+  // counts down ("7 more characters", "6 more…"), and a live region read it out over every keystroke.
+  const spokenScore = useRef(strength.score);
+  useEffect(() => {
+    if (strength.score === spokenScore.current) return;
+    spokenScore.current = strength.score;
+    if (strength.score > 0) AccessibilityInfo.announceForAccessibility(strength.hint);
+  }, [strength.score, strength.hint]);
+
   async function submit() {
     if (!canSubmit) {
       // Never a grey button that says nothing: each field with a problem says so, and the first one takes the cursor.
@@ -81,9 +90,9 @@ export function RegisterScreen({ navigation, route }: Props) {
       <Text style={[nightText.h1, styles.title]} accessibilityRole="header">
         Create your{"\n"}account
       </Text>
-      {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then a free tune every week. */}
+      {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then one hummed or recorded tune a week, the sheet alone. */}
       <Text style={[nightText.lead, styles.lead]}>
-        Your first {FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has. After that, hum or record free every week.
+        Your first {FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has. After that, one hummed or recorded tune free every week.
       </Text>
 
       <View style={styles.form}>
@@ -95,6 +104,9 @@ export function RegisterScreen({ navigation, route }: Props) {
           onChangeText={setFullName}
           onBlur={() => setNameTouched(true)}
           autoCapitalize="words"
+          // The server's caps (100 for a name, an address's 254): a longer one would come back as a refusal that
+          // cannot say which field, so the field stops there instead.
+          maxLength={100}
           autoComplete="name"
           textContentType="name"
           returnKeyType="next"
@@ -115,6 +127,7 @@ export function RegisterScreen({ navigation, route }: Props) {
           onBlur={() => setEmailTouched(true)}
           keyboardType="email-address"
           autoCapitalize="none"
+          maxLength={254}
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
@@ -146,7 +159,7 @@ export function RegisterScreen({ navigation, route }: Props) {
         />
       </View>
 
-      <View style={styles.meter} accessibilityLabel={strength.hint} accessibilityLiveRegion="polite">
+      <View style={styles.meter} accessible accessibilityLabel={strength.hint}>
         <View style={styles.bars}>
           {[0, 1, 2, 3].map((i) => (
             <View key={i} style={[styles.bar, i < strength.score && { backgroundColor: night[strength.tone] }]} />
@@ -184,7 +197,7 @@ const styles = StyleSheet.create({
   meter: { marginTop: 12 },
   bars: { flexDirection: "row", gap: 5 },
   bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "rgba(255, 255, 255, 0.12)" },
-  hint: { marginTop: 8, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  hint: { marginTop: 8, fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   error: { marginTop: 18 },
   submit: { marginTop: 24 },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },

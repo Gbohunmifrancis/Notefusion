@@ -9,6 +9,7 @@ import {
   View,
   type TextInputProps,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { Icon } from "../Icon";
 import { pressedLink } from "./NightUI";
 import { night, nightFonts } from "../../design/theme";
@@ -37,15 +38,21 @@ export const NightField = forwardRef<TextInput, Props>(function NightField(
   const [shown, setShown] = useState(false);
   const raised = focused || value.length > 0;
   const lift = useRef(new Animated.Value(raised ? 1 : 0)).current;
+  const reduceMotion = useReducedMotion();
 
   useEffect(() => {
+    // Reduce Motion: the label is simply in its new place, never slid and shrunk there.
+    if (reduceMotion) {
+      lift.setValue(raised ? 1 : 0);
+      return;
+    }
     Animated.timing(lift, {
       toValue: raised ? 1 : 0,
       duration: 160,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
-  }, [raised, lift]);
+  }, [raised, lift, reduceMotion]);
 
   const labelStyle = {
     transform: [
