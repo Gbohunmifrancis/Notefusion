@@ -422,6 +422,12 @@ export function LinkScreen() {
   // A link we can send: Transcribe and its entitlement line sit in a bar pinned to the bottom edge, where the
   // thumb is (Song link opens over the tabs, so there is no tab bar under it).
   const docked = !busy && found !== null && !refusal;
+  /**
+   * Before a link is found the first thing to do is paste one, and the field's Paste pill is at the top, out of the
+   * thumb's reach: the bar where Transcribe docks holds "Paste link" until then (the same `paste`). Not while the
+   * field is being typed in, when the keyboard is up and has its own paste.
+   */
+  const pasteDocked = !busy && ready && !focused;
   // A link pasted into the field with the keyboard up: once it is found, the keyboard goes, so the docked
   // "Transcribe" under it is in sight (audit M24; the keyboard's Go does the same, but the button is what is read).
   useEffect(() => {
@@ -874,6 +880,10 @@ export function LinkScreen() {
               block
             />
           )}
+        </View>
+      ) : pasteDocked ? (
+        <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          <Button label="Paste link" icon="link" variant="primary" onPress={() => void paste()} block accessibilityLabel="Paste a song link" />
         </View>
       ) : null}
     </View>
