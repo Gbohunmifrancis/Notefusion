@@ -11,7 +11,7 @@ import {
 import { Icon, type IconName } from "../components/Icon";
 import { useFocusEffect, usePreventRemove } from "@react-navigation/native";
 import { setToastLift } from "../components/Toast";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import type { NativeStackNavigationProp, NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Ellipse } from "react-native-svg";
 import { Screen } from "../components/Screen";
@@ -118,7 +118,7 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
-import type { RootStackParams } from "../navigation/types";
+import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
 
@@ -865,6 +865,30 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Marking a take is Pro, as Sing is; practising is free. */
   function practiceUpsell() {
+    // A guest's preview is in the signed-out stack, which has no Upgrade (audit L75: the tap went nowhere): the way on
+    // is an account, as the card pinned under the sheet offers, once Learn my part has gone.
+    if (guest) {
+      showDialog({
+        title: "Marking your singing is Pro",
+        message: "Keep practising here. Create a free account to keep this sheet; with Pro, sing your part back and see every note marked.",
+        icon: "pro",
+        tone: "premium",
+        actions: [
+          { label: "Not now", style: "cancel" },
+          {
+            label: "Create a free account",
+            onPress: () => {
+              closePractice();
+              setTimeout(
+                () => (navigation as unknown as NativeStackNavigationProp<AuthStackParams>).navigate("Register"),
+                MODAL_HANDOVER_MS,
+              );
+            },
+          },
+        ],
+      });
+      return;
+    }
     showDialog({
       title: "Marking your singing is Pro",
       message: "Keep practising free. With Pro, sing your part back and see every note marked: in tune, close, or off.",
