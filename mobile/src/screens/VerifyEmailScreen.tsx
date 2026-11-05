@@ -183,7 +183,7 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
             // Drawing only: the field below is what a screen reader reads, once, as one code.
             <View
               key={i}
-              style={[styles.cell, active && styles.cellActive]}
+              style={[styles.cell, i === CODE_LENGTH / 2 - 1 && styles.cellHalf, active && styles.cellActive]}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
@@ -308,6 +308,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  /** Three and three, with a wider gap between: six digits are read and checked as two halves. */
+  cellHalf: { marginRight: 10 },
   cellActive: { borderColor: night.blueRing },
   cellRing: {
     position: "absolute",
