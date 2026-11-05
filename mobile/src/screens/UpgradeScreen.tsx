@@ -862,31 +862,34 @@ export function UpgradeScreen({ navigation, route }: Props) {
               <Text style={styles.sectionTitle} accessibilityRole="header">Choose a plan</Text>
             </View>
 
-            {singlePlan ? (
-              <PlanOption
-                plan={singlePlan}
-                priceLabel={offerFor(singlePlan, playOffers)?.price}
-                viaPlay={play}
-                title={planTitle(singlePlan)}
-                note="One more transcription, any recording or song link. No subscription."
-                selected={singlePlan.id === selectedId}
-                onSelect={() => choosePlan(singlePlan)}
-              />
-            ) : null}
+            {/* One radio group: a screen reader hears the plans as one choice, not loose radios. */}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Choose a plan">
+              {singlePlan ? (
+                <PlanOption
+                  plan={singlePlan}
+                  priceLabel={offerFor(singlePlan, playOffers)?.price}
+                  viaPlay={play}
+                  title={planTitle(singlePlan)}
+                  note="One more transcription, any recording or song link. No subscription."
+                  selected={singlePlan.id === selectedId}
+                  onSelect={() => choosePlan(singlePlan)}
+                />
+              ) : null}
 
-            {plansInOrder(proPlans).map((plan) => (
-              <PlanOption
-                key={plan.id}
-                plan={plan}
-                priceLabel={offerFor(plan, playOffers)?.price}
-                viaPlay={play}
-                selected={plan.id === selectedId}
-                bestValue={plan.id === bestValueId}
-                // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
-                note={noteForYear(plan) ?? undefined}
-                onSelect={() => choosePlan(plan)}
-              />
-            ))}
+              {plansInOrder(proPlans).map((plan) => (
+                <PlanOption
+                  key={plan.id}
+                  plan={plan}
+                  priceLabel={offerFor(plan, playOffers)?.price}
+                  viaPlay={play}
+                  selected={plan.id === selectedId}
+                  bestValue={plan.id === bestValueId}
+                  // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
+                  note={noteForYear(plan) ?? undefined}
+                  onSelect={() => choosePlan(plan)}
+                />
+              ))}
+            </View>
 
             {/* ── The choir plan: one director pays, the whole choir is Pro ───── */}
             {choirFrom && foldChoir ? (
@@ -920,16 +923,18 @@ export function UpgradeScreen({ navigation, route }: Props) {
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle} accessibilityRole="header">For choir directors</Text>
                 </View>
-                {choirSorted.map((plan) => (
-                  <ChoirPlanOption
-                    key={plan.id}
-                    plan={plan}
-                    priceLabel={offerFor(plan, playOffers)?.price}
-                    viaPlay={play}
-                    selected={plan.id === selectedId}
-                    onSelect={() => choosePlan(plan)}
-                  />
-                ))}
+                <View accessibilityRole="radiogroup" accessibilityLabel="Choir plans">
+                  {choirSorted.map((plan) => (
+                    <ChoirPlanOption
+                      key={plan.id}
+                      plan={plan}
+                      priceLabel={offerFor(plan, playOffers)?.price}
+                      viaPlay={play}
+                      selected={plan.id === selectedId}
+                      onSelect={() => choosePlan(plan)}
+                    />
+                  ))}
+                </View>
               </>
             ) : null}
 
@@ -1022,19 +1027,21 @@ export function UpgradeScreen({ navigation, route }: Props) {
         <Sheet visible={choirOpen} onClose={() => setChoirOpen(false)}>
           <SheetTitle>For choir directors</SheetTitle>
           <SheetMessage>One director pays and the whole choir is Pro, with one shared library.</SheetMessage>
-          {choirSorted.map((plan) => (
-            <ChoirPlanOption
-              key={plan.id}
-              plan={plan}
-              priceLabel={offerFor(plan, playOffers)?.price}
-              viaPlay={play}
-              selected={plan.id === selectedId}
-              onSelect={() => {
-                choosePlan(plan);
-                setChoirOpen(false);
-              }}
-            />
-          ))}
+          <View accessibilityRole="radiogroup" accessibilityLabel="Choir plans">
+            {choirSorted.map((plan) => (
+              <ChoirPlanOption
+                key={plan.id}
+                plan={plan}
+                priceLabel={offerFor(plan, playOffers)?.price}
+                viaPlay={play}
+                selected={plan.id === selectedId}
+                onSelect={() => {
+                  choosePlan(plan);
+                  setChoirOpen(false);
+                }}
+              />
+            ))}
+          </View>
         </Sheet>
       </Screen>
 
@@ -1618,14 +1625,17 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.text,
       fontSize: 15,
     },
-    /** "Best value", in the selected blue, on the card's top edge (board m-ux-medium P4a). */
+    /**
+     * "Best value" on the card's top edge (board m-ux-medium P4a), in a neutral tile: in the selected blue it made a
+     * second blue card beside the chosen one when the one-song purchase was preselected.
+     */
     bestTab: {
       position: "absolute",
       top: -11,
       right: spacing.lg,
-      backgroundColor: c.accentSoftOpaque,
+      backgroundColor: c.surfaceAlt,
       borderWidth: 1,
-      borderColor: c.accent,
+      borderColor: c.controlEdge,
       borderRadius: radii.pill,
       paddingHorizontal: 10,
       paddingVertical: 3,
@@ -1633,7 +1643,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
     bestTabText: {
       fontFamily: fonts.bold,
       fontSize: 12,
-      color: c.link,
+      color: c.text,
     },
     planPrice: {
       ...typography.heading,
