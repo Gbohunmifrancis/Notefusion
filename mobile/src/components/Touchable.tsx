@@ -1,7 +1,8 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
+  View,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
   type AccessibilityRole,
@@ -131,6 +132,8 @@ export function Touchable({
 }: Props) {
   const colors = useColors();
   const scale = useSharedValue(1);
+  /** Focus from a keyboard or a D-pad (never a finger): the ring that shows which control it is on. */
+  const [focused, setFocused] = useState(false);
   const reduceMotion = useReducedMotion();
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -173,6 +176,8 @@ export function Touchable({
       onLongPress={disabled ? undefined : onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       hitSlop={hitSlop}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
@@ -202,13 +207,21 @@ export function Touchable({
       ]}
     >
       {children}
+      {/* Inside the box and out of its layout, on the control's own corners: nothing moves when it shows. */}
+      {focused ? (
+        <View
+          pointerEvents="none"
+          style={[styles.focusRing, { borderColor: colors.link }, radius !== undefined && { borderRadius: radius }]}
+        />
+      ) : null}
     </AnimatedPressable>
   );
 }
 
-// Nothing here is palette-dependent — the one colour this component needs is the
-// ripple, which is a prop rather than a style — so this stays a plain StyleSheet
+// Nothing here is palette-dependent — the colours this component needs are the
+// ripple, which is a prop rather than a style, and the focus ring's, set inline — so this stays a plain StyleSheet
 // instead of the `makeStyles(palette)` factory the themed components use.
 const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
+  focusRing: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
 });

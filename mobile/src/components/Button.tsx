@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -82,6 +82,9 @@ const PRESS_MS = 120;
  *
  * It hugs its word: the parent decides the width, except `block`, which fills it. At `sm` the
  * 40 px pill keeps a 48 px touch target through `hitSlop`.
+ *
+ * Reached by a keyboard or a D-pad, it wears a 2 px ring in the link blue just outside the pill, so the one in focus
+ * can be seen; a finger never gives it focus, so a tap looks as it always has.
  */
 export function Button({
   label,
@@ -104,6 +107,7 @@ export function Button({
   const styles = useThemedStyles(makeStyles);
   const pressed = useRef(new Animated.Value(0)).current;
   const reduceMotion = useReducedMotion();
+  const [focused, setFocused] = useState(false);
   const inactive = disabled || loading;
 
   const animate = (to: number) =>
@@ -149,6 +153,8 @@ export function Button({
           haptics.play(variant === "destructive" ? "warning" : "light");
         }}
         onPressOut={() => animate(0)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         hitSlop={size === "sm" ? { top: 4, bottom: 4 } : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
@@ -193,6 +199,7 @@ export function Button({
           </View>
         ) : null}
       </Pressable>
+      {focused ? <View pointerEvents="none" style={[styles.focusRing, { borderColor: c.link }]} /> : null}
     </Animated.View>
   );
 }
@@ -230,6 +237,16 @@ const makeStyles = (c: Palette) =>
     },
     block: {
       alignSelf: "stretch",
+    },
+    /** Outside the pill, with a 2 px gap, so it never covers the pill's own edge or moves the row. */
+    focusRing: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      bottom: -4,
+      left: -4,
+      borderRadius: radii.pill,
+      borderWidth: 2,
     },
     disabled: {
       opacity: 0.4,
