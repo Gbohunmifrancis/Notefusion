@@ -673,6 +673,8 @@ export function PracticeScreen() {
                     drill={drill}
                     stops={stops}
                     startLabel={resendable ? "Send it again" : mainLabel}
+                    bubble={doneForToday ? "DONE" : resendable ? "SEND AGAIN" : onward && !onward.same ? "NEXT" : "START"}
+                    done={doneForToday && !resendable}
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
@@ -750,6 +752,9 @@ export function PracticeScreen() {
                             onPress={mainAction}
                             loading={starting === "main"}
                             disabled={doneForToday || starting === "again"}
+                            // START on the path above is the primary while it is drawn (audit M14): two primaries that
+                            // do one thing made the screen ask which to press.
+                            variant={stops.length > 0 ? "secondary" : "primary"}
                             style={styles.actionMain}
                           />
                         )}

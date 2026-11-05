@@ -31,6 +31,8 @@ export function PathMap({
   stops,
   doh,
   startLabel,
+  bubble = "START",
+  done: dayDone = false,
   onStart,
 }: {
   drill: Drill;
@@ -39,6 +41,13 @@ export function PathMap({
   doh: React.ReactNode | null;
   /** What START does, read out: "Sing it", "Continue", "Done for today". */
   startLabel: string;
+  /**
+   * The word over the stop, saying what a tap does (audit M15): START, NEXT, SEND AGAIN, DONE. It said START and
+   * pulsed even with the day done, when a tap only scrolled.
+   */
+  bubble?: string;
+  /** The day's marked drills are sung: the stop rests (no pulse, no bob) and shows a tick. */
+  done?: boolean;
   onStart: () => void;
 }) {
   const { mode, palette: c } = useTheme();
@@ -51,7 +60,7 @@ export function PathMap({
   const pulse = useRef(new Animated.Value(0)).current;
   const bob = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (reduceMotion) {
+    if (reduceMotion || dayDone) {
       pulse.setValue(0);
       bob.setValue(0);
       return;
@@ -67,7 +76,7 @@ export function PathMap({
     ];
     loops.forEach((l) => l.start());
     return () => loops.forEach((l) => l.stop());
-  }, [bob, pulse, reduceMotion]);
+  }, [bob, pulse, reduceMotion, dayDone]);
 
   return (
     <View style={styles.wrap}>
@@ -106,7 +115,7 @@ export function PathMap({
                   importantForAccessibility="no-hide-descendants"
                   accessibilityElementsHidden
                 >
-                  <Text style={[styles.startText, { color: mode === "dark" ? tone.fill : tone.lip }]}>START</Text>
+                  <Text style={[styles.startText, { color: mode === "dark" ? tone.fill : tone.lip }]}>{bubble}</Text>
                 </Animated.View>
                 <View style={{ width: outer.w, height: outer.h, alignItems: "center", justifyContent: "center" }}>
                   <Animated.View
@@ -118,7 +127,7 @@ export function PathMap({
                         height: outer.h,
                         borderRadius: outer.w / 2,
                         borderColor: tone.fill,
-                        opacity: reduceMotion ? 1 : pulse.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0.35, 1] }),
+                        opacity: reduceMotion || dayDone ? 1 : pulse.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0.35, 1] }),
                       },
                     ]}
                   />
@@ -131,7 +140,7 @@ export function PathMap({
                     accessibilityLabel={`${startLabel}: drill ${drill.drillIndex} of ${drill.drillCount}, ${drill.title}`}
                   >
                     <View style={[styles.stop, { width: NOW.w, height: NOW.h + LIP, borderRadius: NOW.w / 2, backgroundColor: tone.fill, borderBottomColor: tone.lip }]}>
-                      <Icon name="mic" size={30} strokeWidth={2.4} color={tone.ink} />
+                      <Icon name={dayDone ? "check" : "mic"} size={30} strokeWidth={2.4} color={tone.ink} />
                     </View>
                   </Touchable>
                 </View>
