@@ -56,6 +56,7 @@ import {
   plansInOrder,
   webFinePrint,
   yearNote,
+  playYearNote,
 } from "../lib/price";
 import {
   parseAsked,
@@ -591,7 +592,17 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // One badge on the paywall (board m-ux-medium P4a): "Best value" on the plan it opens on, Pro's year, when the year
   // does save on paying by the month.
   const bestValue = bestValuePlan(plans);
-  const bestValueId = bestValue && yearNote(bestValue, plans) ? bestValue.id : undefined;
+  /**
+   * The year's "₦5,000 a month · save ₦30,000": from the server's prices on the website's checkout, from Google
+   * Play's own on Android (audit M37), where it had none and "Best value" stood on the server's prices instead.
+   */
+  const noteForYear = (plan: Plan): string | null => {
+    if (!play) return yearNote(plan, plans);
+    if (plan.interval !== "yearly") return null;
+    const monthly = plans.find((p) => p.interval === "monthly" && Boolean(p.choirSeats) === Boolean(plan.choirSeats));
+    return playYearNote(offerFor(plan, playOffers), monthly ? offerFor(monthly, playOffers) : undefined);
+  };
+  const bestValueId = bestValue && noteForYear(bestValue) ? bestValue.id : undefined;
   const selected = plans.find((p) => p.id === selectedId) ?? choirPlans.find((p) => p.id === selectedId);
   const buyingChoir = choirPlans.some((p) => p.id === selectedId);
   // A member who chose "Add more Pro time" sees the plans: each payment covers one period, and a
@@ -804,7 +815,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
                 selected={plan.id === selectedId}
                 bestValue={plan.id === bestValueId}
                 // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
-                note={play ? undefined : yearNote(plan, plans) ?? undefined}
+                note={noteForYear(plan) ?? undefined}
                 onSelect={() => choosePlan(plan)}
               />
             ))}

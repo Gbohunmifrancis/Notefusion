@@ -14,6 +14,7 @@ import {
   plansInOrder,
   webFinePrint,
   DOLLAR_NOTE,
+  playYearNote,
   yearNote,
 } from "./price.ts";
 
@@ -192,4 +193,14 @@ test("the pay bar says how long the plan lasts, from the day a member's own time
   assert.equal(paidUntilLine(choirYear, free, now), "Choir until 20 Oct 2027");
   const director = { ...free, choirRole: "director" as const, choirPeriodEndUtc: "2027-01-10T12:00:00Z" };
   assert.equal(paidUntilLine(choirYear, director, now), "Choir until 10 Jan 2028");
+});
+
+test("Google Play's year note is worked out from Play's own prices, or not said", () => {
+  assert.equal(
+    playYearNote({ amountMinor: 6_000_000, currency: "NGN" }, { amountMinor: 750_000, currency: "NGN" }),
+    "₦5,000 a month · save ₦30,000",
+  );
+  assert.equal(playYearNote({ amountMinor: 6_000_000, currency: "NGN" }, { amountMinor: 999, currency: "USD" }), null);
+  assert.equal(playYearNote({ currency: "NGN" }, { amountMinor: 750_000, currency: "NGN" }), null);
+  assert.equal(playYearNote(undefined, undefined), null);
 });

@@ -116,3 +116,28 @@ test("the member hub says a Google Play membership's state and date in one line"
   assert.equal(playStateLine("hold", "20 Oct 2027"), "Paused, payment needed", "on hold Pro is off: no date");
   assert.equal(playStateLine("renewing", null), "Renews automatically");
 });
+
+test("a base plan's price is also kept as a number from Play's micros, for the year's saving", () => {
+  const offers = offersFrom([
+    {
+      id: "pro",
+      type: "subs",
+      displayPrice: "₦60,000.00",
+      subscriptionOffers: [
+        {
+          id: "",
+          basePlanIdAndroid: "yearly",
+          offerTokenAndroid: "tok-y",
+          displayPrice: "₦60,000.00",
+          pricingPhasesAndroid: {
+            pricingPhaseList: [{ formattedPrice: "₦60,000.00", priceAmountMicros: "60000000000", priceCurrencyCode: "NGN" }],
+          },
+        },
+      ],
+    },
+  ]);
+  const year = offers.get("pro:yearly")!;
+  assert.equal(year.amountMinor, 6_000_000);
+  assert.equal(year.currency, "NGN");
+  assert.equal(offersFrom(products).get("pro:monthly")!.amountMinor, undefined);
+});

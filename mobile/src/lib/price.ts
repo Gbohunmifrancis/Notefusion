@@ -124,6 +124,22 @@ export function yearNote(
   return `${formatPrice(perMonth, plan.currency)} a month · save ${formatPrice(saves, plan.currency)}`;
 }
 
+/**
+ * The year's note on Google Play (audit M37): its monthly share and what it saves on twelve months, worked out from
+ * Play's own prices (`PlayOffer.amountMinor`), as `yearNote` does from the server's for the website's checkout. Null
+ * when either price is unknown, they are in different currencies, or the year saves nothing.
+ */
+export function playYearNote(
+  year: { amountMinor?: number; currency?: string } | undefined,
+  month: { amountMinor?: number; currency?: string } | undefined,
+): string | null {
+  if (!year?.amountMinor || !month?.amountMinor || !year.currency || year.currency !== month.currency) return null;
+  return yearNote(
+    { interval: "yearly", currency: year.currency, amountMinor: year.amountMinor },
+    [{ interval: "monthly", currency: month.currency, amountMinor: month.amountMinor }],
+  );
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "20 Oct 2027": a day as the pay bar says it, on the phone's own calendar (by hand, as `formatPrice` is). */

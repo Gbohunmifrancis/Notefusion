@@ -53,6 +53,13 @@ export interface PlayOffer {
   offerToken: string | null;
   /** The price as Google Play writes it ("₦7,500.00", "$9.99"), the recurring price for a subscription. */
   price: string;
+  /**
+   * The same price as a number in the currency's minor units (kobo, cents) and its ISO code, from Play's own
+   * micros, so the year's monthly share and saving are worked out from what Play charges (audit M37). Absent when
+   * Play did not say.
+   */
+  amountMinor?: number;
+  currency?: string;
 }
 
 /** The parts of expo-iap's product this reads, so the mapping stays pure. */
@@ -66,7 +73,9 @@ export interface PlayProductLike {
         basePlanIdAndroid?: string | null;
         offerTokenAndroid?: string | null;
         displayPrice: string;
-        pricingPhasesAndroid?: { pricingPhaseList: { formattedPrice: string }[] } | null;
+        pricingPhasesAndroid?: {
+          pricingPhaseList: { formattedPrice: string; priceAmountMicros?: string; priceCurrencyCode?: string }[];
+        } | null;
       }[]
     | null;
 }
@@ -89,12 +98,17 @@ export function offersFrom(products: PlayProductLike[]): Map<string, PlayOffer> 
       const plain = !o.id || o.id === basePlan;
       if (offers.has(key) && !plain) continue;
       const phases = o.pricingPhasesAndroid?.pricingPhaseList ?? [];
+      const recurring = phases.length > 0 ? phases[phases.length - 1] : undefined;
+      const micros = Number(recurring?.priceAmountMicros);
       offers.set(key, {
         key,
         productId: p.id,
         basePlanId: basePlan,
         offerToken: o.offerTokenAndroid,
-        price: phases.length > 0 ? phases[phases.length - 1].formattedPrice : o.displayPrice,
+        price: recurring ? recurring.formattedPrice : o.displayPrice,
+        ...(Number.isFinite(micros) && micros > 0 && recurring?.priceCurrencyCode
+          ? { amountMinor: Math.round(micros / 10_000), currency: recurring.priceCurrencyCode }
+          : {}),
       });
     }
   }
