@@ -47,6 +47,7 @@ export function WelcomeScreen({ navigation }: Props) {
   const choices = welcomeChoices(googleAuthConfigured, emailLast);
   // The buttons wait, unseen, for that answer (a moment): a "Last used" chip never pops into a label already showing.
   const methodKnown = lastAuthMethod !== undefined;
+  // While Google's sheet is open every other way in is held, so a second tap cannot start a second way in under it.
 
   useEffect(() => {
     tokenStore.getLastAuthMethod().then(setLastAuthMethod, () => setLastAuthMethod(null));
@@ -116,6 +117,7 @@ export function WelcomeScreen({ navigation }: Props) {
                 badge="Last used"
                 variant={i > 0 ? "ghost" : "white"}
                 onPress={() => navigation.navigate("Login")}
+                disabled={googleBusy}
                 style={i > 0 && styles.next}
               />
             ) : block === "email" ? (
@@ -124,6 +126,7 @@ export function WelcomeScreen({ navigation }: Props) {
                 label="Create an account with email"
                 variant={i > 0 ? "ghost" : "white"}
                 onPress={() => navigation.navigate("Register")}
+                disabled={googleBusy}
                 style={i > 0 && styles.next}
               />
             ) : (
@@ -133,6 +136,7 @@ export function WelcomeScreen({ navigation }: Props) {
                 icon={<Icon name="mic" size={18} color={night.text} />}
                 variant="ghost"
                 onPress={() => void tryFirst()}
+                disabled={googleBusy}
                 style={i > 0 && styles.next}
               />
             ),
@@ -152,6 +156,7 @@ export function WelcomeScreen({ navigation }: Props) {
                         ? () => navigation.navigate("Login")
                         : () => void tryFirst()
                   }
+                  disabled={googleBusy}
                 />
               </React.Fragment>
             ))}

@@ -257,14 +257,32 @@ export const pressedLink = { opacity: 0.55 } as const;
 /**
  * A link as its own text button (board m-ux-medium P5d): the one link look (`nightText.link`), but 44 px tall with
  * 10 px either side, so a thumb can hit it. Its lead-in ("New here?") stays plain text beside it. `legal` is the legal
- * line's: the same ice at 13 px, no underline, as it is a button of its own (board n-ux-low Q3a).
+ * line's: the same ice at 13 px, no underline, as it is a button of its own (board n-ux-low Q3a). `disabled` holds it
+ * (dimmed as a held Button is) while another way in is already under way.
  */
-export function NightLink({ label, onPress, legal = false }: { label: string; onPress: () => void; legal?: boolean }) {
+export function NightLink({
+  label,
+  onPress,
+  legal = false,
+  disabled = false,
+}: {
+  label: string;
+  onPress: () => void;
+  legal?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="link"
-      style={({ pressed }) => [styles.textButton, legal && styles.textButtonLegal, pressed && pressedLink]}
+      accessibilityState={{ disabled }}
+      style={({ pressed }) => [
+        styles.textButton,
+        legal && styles.textButtonLegal,
+        pressed && pressedLink,
+        disabled && styles.textButtonHeld,
+      ]}
     >
       <Text style={legal ? styles.legalLink : nightText.link}>{label}</Text>
     </Pressable>
@@ -315,6 +333,8 @@ const styles = StyleSheet.create({
   orText: { fontSize: 13, fontFamily: nightFonts.regular, color: night.faint },
   textButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: "center" },
   textButtonLegal: { paddingHorizontal: 8 },
+  /** Button's own disabled dim. */
+  textButtonHeld: { opacity: 0.4 },
   legalLink: { fontSize: 13, fontFamily: nightFonts.semibold, color: night.ice },
   stepBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 2, marginBottom: 10 },
   stepSegments: { flexDirection: "row", gap: 4, width: 52 },

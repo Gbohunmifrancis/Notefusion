@@ -49,9 +49,11 @@ export function LoginScreen({ navigation, route }: Props) {
   const [emailTouched, setEmailTouched] = useState(false);
   const emailOk = looksLikeEmail(email);
   const canSubmit = emailOk && password.length > 0;
+  /** One way in at a time: while Google's sheet is open or the form is sending, the other ways and the links are held. */
+  const anyBusy = busy || googleBusy;
 
   async function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit || anyBusy) return;
     setError(null);
     setBusy(true);
     try {
@@ -98,6 +100,7 @@ export function LoginScreen({ navigation, route }: Props) {
       badge={lastAuthMethod === "google" ? "Last used" : undefined}
       onPress={google}
       loading={googleBusy}
+      disabled={busy}
     />
   ) : null;
 
@@ -163,7 +166,9 @@ export function LoginScreen({ navigation, route }: Props) {
 
         <Pressable
           onPress={forgot}
-          style={({ pressed }) => [styles.forgot, pressed && pressedLink]}
+          disabled={anyBusy}
+          accessibilityState={{ disabled: anyBusy }}
+          style={({ pressed }) => [styles.forgot, pressed && pressedLink, anyBusy && styles.held]}
           // 44 pt tall without moving the link: up to the field above, and down into the gap below.
           hitSlop={{ top: 12, bottom: 14, left: 12, right: 12 }}
           accessibilityRole="button"
@@ -192,7 +197,7 @@ export function LoginScreen({ navigation, route }: Props) {
           variant={googleFirst ? "ghost" : "blue"}
           onPress={submit}
           loading={busy}
-          disabled={!canSubmit}
+          disabled={!canSubmit || googleBusy}
           style={styles.submit}
         />
 
@@ -207,7 +212,11 @@ export function LoginScreen({ navigation, route }: Props) {
       {/* The link its own 44 px text button (board m-ux-medium P5d); "New here?" stays plain text. */}
       <View style={styles.footer}>
         <Text style={nightText.muted}>New here?</Text>
-        <NightLink label="Create an account" onPress={() => navigation.navigate("Register", { email: email.trim() })} />
+        <NightLink
+          label="Create an account"
+          onPress={() => navigation.navigate("Register", { email: email.trim() })}
+          disabled={anyBusy}
+        />
       </View>
     </NightScreen>
   );
@@ -220,6 +229,8 @@ const styles = StyleSheet.create({
   ways: { marginTop: 30 },
   form: { gap: 12 },
   forgot: { alignSelf: "flex-end", marginTop: 12 },
+  /** Button's own disabled dim, for the bare link while another way in is under way. */
+  held: { opacity: 0.4 },
   error: { marginTop: 18 },
   submit: { marginTop: 22 },
   /** Laid out but unseen while the last way in is read. */
