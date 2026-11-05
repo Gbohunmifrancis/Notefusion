@@ -1107,7 +1107,8 @@ function ActiveState({
     setShowCancelModal(false);
     try {
       await billingApi.cancel();
-      logAppEvent("membership_cancelled", { plan: subscription.planCode });
+      // The survey's answer rides on the event (none when skipped): the server takes no reason of its own.
+      logAppEvent("membership_cancelled", { plan: subscription.planCode, reason: cancelReason });
       // Re-read rather than patch the local copy: the server decides how long access runs,
       // and this screen's whole job is to report that date accurately.
       onChanged();
@@ -1259,8 +1260,8 @@ const CANCEL_REASONS = [
 /**
  * The survey shown before the membership is cancelled, as a bottom sheet: the reasons are rows
  * you tap once, then "Cancel membership" confirms. A quiet pill, not a red one: nothing is lost,
- * Pro runs to its date. A reason is optional — the server takes none yet, so cancelling never
- * waits on one; it is held client-side (available for future analytics or a server endpoint).
+ * Pro runs to its date. A reason is optional — the server takes none, so cancelling never
+ * waits on one; it is sent with the "membership_cancelled" app event.
  */
 function CancelReasonModal({
   visible,
