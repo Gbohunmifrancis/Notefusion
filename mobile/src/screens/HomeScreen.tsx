@@ -616,13 +616,17 @@ export function HomeScreen({ navigation }: Props) {
                   </Touchable>
                 </View>
 
-                <Touchable
-                  onPress={() => navigation.navigate('Record', { autoRecord: true })}
-                  ripple={false}
-                  accessibilityLabel="Start recording"
-                >
-                  <Text style={styles.tapText}>Tap to record · hum, sing or play</Text>
-                </Touchable>
+                {/* The caption is a bigger target for the same tap, not a second control: a screen reader hears the
+                    circle's "Start recording" once, not twice in a row. */}
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Touchable
+                    onPress={() => navigation.navigate('Record', { autoRecord: true })}
+                    ripple={false}
+                    accessibilityLabel="Start recording"
+                  >
+                    <Text style={styles.tapText}>Tap to record · hum, sing or play</Text>
+                  </Touchable>
+                </View>
               </View>
 
               {/* ── The other ways in ─────────────────────────────────── */}
