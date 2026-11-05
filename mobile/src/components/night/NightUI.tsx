@@ -26,7 +26,7 @@ const MARK = require("../../../assets/brand/mark.png");
 export const MARK_ASPECT = 331 / 438;
 
 /**
- * The Notefusion mark, white by default, at a given height. `costume` lays the season's over it (Christmas's cap,
+ * The NoteFusion mark, white by default, at a given height. `costume` lays the season's over it (Christmas's cap,
  * Halloween's witch hat) while a season is on: on the brand mark only — never a control's — and one a screen.
  */
 export function Mark({ height, color = "#FFFFFF", costume = null }: { height: number; color?: string; costume?: Costume | null }) {
@@ -49,7 +49,8 @@ export function Mark({ height, color = "#FFFFFF", costume = null }: { height: nu
 }
 
 /**
- * "Notefusion" in the wordmark face. Nunito Black, and nowhere else.
+ * "Notefusion" in the wordmark face. Nunito Black, and nowhere else. The drawn word is the logo's own spelling; a screen
+ * reader is given the name as everything else writes it, NoteFusion.
  *
  * One line always (a logo does not wrap), grown at most 1.2x with large system text, and 2 px clear either side
  * so Android's negative letter spacing cannot shave the last glyph.
@@ -64,6 +65,7 @@ export function Wordmark({ size, style }: { size: number; style?: StyleProp<Text
       numberOfLines={1}
       maxFontSizeMultiplier={1.2}
       accessibilityRole="header"
+      accessibilityLabel="NoteFusion"
     >
       Notefusion
     </Text>
@@ -73,7 +75,7 @@ export function Wordmark({ size, style }: { size: number; style?: StyleProp<Text
 /** Mark and wordmark side by side, the small lock-up in screen headers; `costume` while a season is on. */
 export function Lockup({ size = 16, costume = null }: { size?: number; costume?: Costume | null }) {
   return (
-    <View style={styles.lockup} accessible accessibilityLabel="Notefusion">
+    <View style={styles.lockup} accessible accessibilityLabel="NoteFusion">
       <Mark height={size * 1.25} costume={costume} />
       <Wordmark size={size} />
     </View>

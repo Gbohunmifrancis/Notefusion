@@ -41,7 +41,7 @@ const SLIDES: Slide[] = [
     key: "sing",
     eyebrow: "01 · Sing",
     title: "Hum a tune.\nSee it as solfa.",
-    body: "A few bars is enough. Notefusion finds the doh, the beat and every note while you sing.",
+    body: "A few bars is enough. NoteFusion finds the doh, the beat and every note while you sing.",
     glow: night.blue,
     Art: PitchLineArt,
   },
