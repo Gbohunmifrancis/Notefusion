@@ -3746,7 +3746,9 @@ const makeStyles = (c: Palette) =>
     hymnBar: { flexDirection: "row", borderLeftWidth: 1, borderLeftColor: c.border, paddingHorizontal: 4 },
     hymnCell: { minWidth: 34, alignItems: "center", marginRight: 2 },
     hymnSolfa: { fontFamily: typography.mono.fontFamily, color: c.text, fontSize: 15 },
-    hymnLyric: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 10, minHeight: 14 },
+    // The words people sing from: 14 at least, as anything read in the hand (was 10). The bar scrolls sideways, so a
+    // longer word widens its cell rather than being cut.
+    hymnLyric: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 14, lineHeight: 20, minHeight: 20 },
     previewMark: {
       position: "absolute",
       right: spacing.sm,
