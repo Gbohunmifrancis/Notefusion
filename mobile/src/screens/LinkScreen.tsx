@@ -32,6 +32,7 @@ import {
   Animated,
   Clipboard,
   Image,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -408,6 +409,11 @@ export function LinkScreen() {
   // A link we can send: Transcribe and its entitlement line sit in a bar pinned to the bottom edge, where the
   // thumb is (Song link opens over the tabs, so there is no tab bar under it).
   const docked = !busy && found !== null && !refusal;
+  // A link pasted into the field with the keyboard up: once it is found, the keyboard goes, so the docked
+  // "Transcribe" under it is in sight (audit M24; the keyboard's Go does the same, but the button is what is read).
+  useEffect(() => {
+    if (docked && pasted) Keyboard.dismiss();
+  }, [docked, pasted]);
 
   // Which preset the section matches, for the chips. A song that fits whole starts as the whole song.
   const first = duration != null && maxSeconds != null ? defaultRange(duration, maxSeconds) : null;
