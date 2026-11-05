@@ -703,7 +703,7 @@ const makeStyles = (c: Palette) =>
     },
     tabCount: {
       fontFamily: typography.mono.fontFamily,
-      fontSize: 11,
+      fontSize: 12,
       color: c.textFaint,
       marginTop: 1,
     },

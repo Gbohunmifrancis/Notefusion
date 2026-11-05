@@ -44,7 +44,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 8,
       paddingVertical: 2,
     },
-    shortText: { ...typography.caption, color: c.premiumText, fontFamily: fonts.semibold, fontSize: 10 },
+    shortText: { ...typography.caption, color: c.premiumText, fontFamily: fonts.semibold, fontSize: 12 },
     priced: {
       flexDirection: "row",
       alignItems: "center",

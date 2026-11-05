@@ -384,7 +384,7 @@ const makeStyles = (c: Palette) =>
     cover: { width: 64, height: 64, borderRadius: 16, backgroundColor: c.surfaceAlt },
     dohTile: { borderWidth: 1, borderColor: c.border, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
     dohLetter: { fontFamily: typography.mono.fontFamily, fontSize: 22, color: c.text },
-    dohCaption: { fontFamily: fonts.medium, fontSize: 9, letterSpacing: 1, color: c.textMuted, marginTop: 2 },
+    dohCaption: { fontFamily: fonts.medium, fontSize: 12, letterSpacing: 0.4, color: c.textMuted, marginTop: 2 },
     songText: { flex: 1, minWidth: 0 },
     songTitle: { fontFamily: fonts.semibold, fontSize: 20, letterSpacing: -0.4, color: c.text },
     songSub: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted, marginTop: 3 },
@@ -443,7 +443,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.text,
     },
     trackLabels: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-    trackLabel: { fontFamily: typography.mono.fontFamily, fontSize: 11, color: c.textMuted },
+    trackLabel: { fontFamily: typography.mono.fontFamily, fontSize: 12, color: c.textMuted },
     trackLabelOn: { color: c.accentAlt },
     transport: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 26 },
     speed: {
@@ -502,7 +502,7 @@ const makeStyles = (c: Palette) =>
     voiceLetter: { fontFamily: fonts.semibold, fontSize: 18, color: c.text },
     voiceLetterTune: { color: c.onInk },
     voiceLetterOff: { color: c.textFaint, textDecorationLine: "line-through" },
-    voiceCaption: { fontFamily: fonts.medium, fontSize: 8.5, letterSpacing: 0.7, color: c.onInk, opacity: 0.8 },
+    voiceCaption: { fontFamily: fonts.medium, fontSize: 12, letterSpacing: 0.4, color: c.onInk, opacity: 0.8 },
     voicesHint: { fontFamily: fonts.regular, fontSize: 12, color: c.textFaint, textAlign: "center", marginTop: 10 },
     error: { marginTop: 16 },
   });

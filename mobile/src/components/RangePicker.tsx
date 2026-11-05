@@ -241,7 +241,7 @@ const makeStyles = (c: Palette) =>
     },
     grip: { width: 12, height: 30, borderRadius: 5, backgroundColor: c.text },
     footer: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.xs, paddingHorizontal: THUMB / 2 },
-    edge: { fontFamily: nightFonts.mono, fontSize: 11, color: c.textFaint },
+    edge: { fontFamily: nightFonts.mono, fontSize: 12, color: c.textFaint },
 
     /** The Starts and Ends rows: a grouped card of 56 px rows, the time in mono, the steps on the quiet fill. */
     steps: {

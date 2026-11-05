@@ -744,7 +744,7 @@ const makeStyles = (c: Palette) =>
     gridRow: { justifyContent: "space-between", marginBottom: spacing.sm },
     /** The All Saints tunes' small tag: moon cream on Night (pumpkin on Day), on a faint wash. */
     saints: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: c.pumpkinSoft },
-    saintsText: { fontFamily: fonts.medium, fontSize: 11, color: c.moon },
+    saintsText: { fontFamily: fonts.medium, fontSize: 12, color: c.moon },
     filters: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.md },
     filter: {
       minHeight: 44,

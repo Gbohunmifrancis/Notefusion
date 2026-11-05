@@ -1099,7 +1099,7 @@ const makeStyles = (c: Palette) =>
     cardPair: { width: 48 + 14, height: 52 },
     cardBoo: { position: "absolute", right: 0, top: -4 },
     carolsText: { flex: 1, minWidth: 0, gap: 2 },
-    carolsEyebrow: { ...typography.caption, textTransform: "uppercase", letterSpacing: 1, fontSize: 11, fontFamily: fonts.semibold },
+    carolsEyebrow: { ...typography.caption, textTransform: "uppercase", letterSpacing: 1, fontSize: 12, fontFamily: fonts.semibold },
     carolsTitle: { ...typography.label, color: c.text, fontSize: 17, fontFamily: fonts.semibold },
     carolsBar: { flexDirection: "row", gap: 6 },
     carolsSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt },

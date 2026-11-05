@@ -247,8 +247,8 @@ const makeStyles = (c: Palette) =>
     },
     dohCaption: {
       fontFamily: fonts.medium,
-      fontSize: 8.5,
-      letterSpacing: 0.9,
+      fontSize: 12,
+      letterSpacing: 0.4,
       color: c.textMuted,
       marginTop: 2,
     },

@@ -228,7 +228,7 @@ const makeStyles = (c: Palette) =>
     bubbleThem: { backgroundColor: c.surfaceAlt, borderBottomLeftRadius: 4 },
     textMe: { ...typography.body, color: "#fff" },
     textThem: { ...typography.body, color: c.text },
-    meta: { fontFamily: fonts.regular, fontSize: 11, color: c.textMuted, marginHorizontal: 4 },
+    meta: { fontFamily: fonts.regular, fontSize: 12, color: c.textMuted, marginHorizontal: 4 },
     error: { ...typography.caption, color: c.warningText, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
     composer: { flexDirection: "row", alignItems: "flex-end", gap: spacing.sm, padding: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
     input: { flex: 1, minHeight: 44, maxHeight: 140, paddingHorizontal: spacing.md, paddingVertical: 10, borderRadius: radii.md, borderWidth: 1, borderColor: c.border, color: c.text, fontFamily: fonts.regular, fontSize: 16 },
