@@ -84,7 +84,10 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
     if (known && freeTrialRemaining > 0) {
       left = freeTrialRemaining;
       total = freeTrialTotal;
-      caption = "trial left · everything Pro has" + (boughtRemaining > 0 ? ` · ${boughtRemaining} bought` : "");
+      // What follows the trial too, so its end is no surprise; short enough for two lines beside the ring at 360 px.
+      caption =
+        `trial left · all of Pro, then ${freePerWeek} free a week` +
+        (boughtRemaining > 0 ? ` · ${boughtRemaining} bought` : "");
     } else if (known) {
       left = Math.max(0, freeRemaining);
       total = freePerWeek;
@@ -105,7 +108,7 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
         left === null
           ? ""
           : freeTrialRemaining > 0
-            ? `. ${left} of ${total} trial transcriptions left, with everything Pro has`
+            ? `. ${left} of ${total} trial transcriptions left, with everything Pro has, then ${freePerWeek} free a week`
             : `. ${left} of ${total} free transcriptions left this week, back ${freeBack}`
       }`;
 
