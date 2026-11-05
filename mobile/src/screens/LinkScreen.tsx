@@ -777,7 +777,17 @@ export function LinkScreen() {
         {state.status === "failed" && state.error ? (
           <NoticeCard
             icon={wantsUpgrade ? "pro" : linkOffline ? "offline" : "problem"}
-            title={wantsUpgrade ? "Your free songs are used" : linkOffline ? "You're offline" : "Couldn't transcribe that"}
+            // A link is refused for the one free preview (BILLING_SONG_PREVIEW_USED), the state the pinned bar names
+            // in the same words (`linkEntitlement`); "free songs" named an allowance a free account never had.
+            title={
+              wantsUpgrade
+                ? state.errorCode === "BILLING_SONG_PREVIEW_USED"
+                  ? "Your free preview is used"
+                  : "This week's free ones are used"
+                : linkOffline
+                  ? "You're offline"
+                  : "Couldn't transcribe that"
+            }
             message={linkOffline ? LINK_OFFLINE : state.error}
           >
             {/* The same ways on as the pinned bar, priced and with their verbs (lib/price `limitOffer`). */}
