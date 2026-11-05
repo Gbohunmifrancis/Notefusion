@@ -1114,10 +1114,11 @@ function ActiveState({
       onChanged();
       showDialog({
         title: "Membership cancelled",
-        // Nothing bought on the website renews, so this never says "won't renew": only that nothing more is charged.
+        // Nothing bought on the website renews, so cancelling stops no charge (CancelSubscriptionCommand): it only marks
+        // the membership as ending. Said as that, not as "nothing more is charged", which was true before the tap too.
         message: renews
-          ? `Pro stays active until ${renews}, and nothing more is charged. Add time again whenever you like.`
-          : "Pro stays active until the end of your paid period, and nothing more is charged.",
+          ? `Your membership is marked as ending. Pro stays active until ${renews}. Add time again whenever you like.`
+          : "Your membership is marked as ending. Pro stays active until the end of your paid period.",
         icon: "done",
       });
     } catch (e) {
@@ -1283,10 +1284,11 @@ function CancelReasonModal({
   return (
     <Sheet visible={visible} onClose={onDismiss}>
       <SheetTitle>Before you go…</SheetTitle>
+      {/* What the tap changes, and only that: nothing renews by itself, so there is no charge for it to stop. */}
       <SheetMessage>
         {renews
-          ? `Pro stays active until ${renews}: no refund, and no charge today. Why are you cancelling? (optional)`
-          : "Help us improve: why are you cancelling? (optional)"}
+          ? `Nothing renews by itself, so there is no charge to stop: Pro stays active until ${renews} either way, with no refund. Cancelling marks it as ending. Why are you cancelling? (optional)`
+          : "Nothing renews by itself, so there is no charge to stop. Cancelling marks your membership as ending. Why are you cancelling? (optional)"}
       </SheetMessage>
       {CANCEL_REASONS.map((reason) => (
         <ChoiceRow
