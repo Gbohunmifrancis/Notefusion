@@ -2454,15 +2454,23 @@ export function ResultScreen({ route, navigation }: Props) {
               </View>
             </View>
           ) : null}
+          {/* The link is its own small button under the sentence (audit L62): a link inside a line of text is a
+              target a few letters wide, and a screen reader reads it as part of the sentence. */}
           {hymnSource ? (
-            <Text style={styles.notice}>
-              {hymnCreditLine(hymnSource)}{" "}
+            <View>
+              <Text style={styles.notice}>{hymnCreditLine(hymnSource)}</Text>
               {hymnSource.url ? (
-                <Text style={styles.hymnName} onPress={() => Linking.openURL(hymnSource.url).catch(() => undefined)}>
-                  {isPiece(hymnSource) ? "Read about it" : "See the hymn"}
-                </Text>
+                <Button
+                  label={isPiece(hymnSource) ? "Read about it" : "See the hymn"}
+                  variant="text"
+                  size="sm"
+                  icon="chevron"
+                  iconPosition="right"
+                  onPress={() => Linking.openURL(hymnSource.url).catch(() => undefined)}
+                  style={styles.problemAction}
+                />
               ) : null}
-            </Text>
+            </View>
           ) : null}
           {guest ? (
             <Text style={styles.notice}>
@@ -2560,26 +2568,45 @@ export function ResultScreen({ route, navigation }: Props) {
               <Text style={styles.panelEyebrow} accessibilityRole="header">{isPiece(result.hymnMatch) ? "Is this the piece?" : "Is this a hymn?"}</Text>
               {hymnAsk === "version" && chosenSetting(result.hymnMatch) ? (
                 // The page's printed words named the hymn: offered as itself, sung to the matched tune.
-                <Text style={styles.panelHint}>
-                  This page is{" "}
-                  <Text style={styles.hymnName} onPress={() => Linking.openURL(chosenSetting(result.hymnMatch)!.url).catch(() => undefined)}>
-                    {chosenSetting(result.hymnMatch)!.title}
+                <View>
+                  <Text style={styles.panelHint}>
+                    This page is <Text style={styles.hymnName}>{chosenSetting(result.hymnMatch)!.title}</Text>, sung
+                    to {result.hymnMatch.title}. Use the hymnbook version, with its words? Its notes and bar lines come
+                    from the published score.
                   </Text>
-                  , sung to {result.hymnMatch.title}. Use the hymnbook version, with its words? Its notes and bar lines come from the published score.
-                </Text>
+                  <Button
+                    label="See the hymn"
+                    variant="text"
+                    size="sm"
+                    icon="chevron"
+                    iconPosition="right"
+                    onPress={() => Linking.openURL(chosenSetting(result.hymnMatch)!.url).catch(() => undefined)}
+                    style={styles.panelLink}
+                  />
+                </View>
               ) : (
-                <Text style={styles.panelHint}>
-                  This sounds like{" "}
-                  <Text
-                    style={result.hymnMatch.url ? styles.hymnName : undefined}
-                    onPress={result.hymnMatch.url ? () => Linking.openURL(result.hymnMatch!.url).catch(() => undefined) : undefined}
-                  >
-                    {hymnAsk === "version" ? hymnLabel(result.hymnMatch) : result.hymnMatch.title}
+                <View>
+                  <Text style={styles.panelHint}>
+                    This sounds like{" "}
+                    <Text style={styles.hymnName}>
+                      {hymnAsk === "version" ? hymnLabel(result.hymnMatch) : result.hymnMatch.title}
+                    </Text>
+                    {hymnAsk === "version"
+                      ? `. Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version? Its notes, rhythm and bar lines come from the published score, in the key you sang.`
+                      : "."}
                   </Text>
-                  {hymnAsk === "version"
-                    ? `. Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version? Its notes, rhythm and bar lines come from the published score, in the key you sang.`
-                    : "."}
-                </Text>
+                  {result.hymnMatch.url ? (
+                    <Button
+                      label={isPiece(result.hymnMatch) ? "Read about it" : "See the hymn"}
+                      variant="text"
+                      size="sm"
+                      icon="chevron"
+                      iconPosition="right"
+                      onPress={() => Linking.openURL(result.hymnMatch!.url).catch(() => undefined)}
+                      style={styles.panelLink}
+                    />
+                  ) : null}
+                </View>
               )}
               {/* Both openings, bar lines and meter as each writes them, so the swap is seen before it is made. */}
               {hymnPreview ? (
@@ -3607,7 +3634,10 @@ const makeStyles = (c: Palette) =>
     creditBody: { flex: 1, minWidth: 0 },
     creditTitle: { fontFamily: fonts.medium, fontSize: 13.5, color: c.text },
     creditLine: { fontFamily: fonts.regular, fontSize: 12, color: c.textFaint, marginTop: 2 },
-    hymnName: { fontFamily: fonts.medium, fontStyle: "italic", color: c.accent, textDecorationLine: "underline" },
+    /** A name in a sentence, no longer a link (its link is the button under it, audit L62): italic, in ink. */
+    hymnName: { fontFamily: fonts.medium, fontStyle: "italic", color: c.text },
+    /** A panel's link, a text button under its sentence: flush with the words, less the button's own 12 px. */
+    panelLink: { alignSelf: "flex-start", marginLeft: -12 },
     notice: {
       fontFamily: fonts.regular,
       fontSize: 15,
