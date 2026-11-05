@@ -1,6 +1,6 @@
 /**
  * One saved sheet's actions, from Home's recent rows (board a-core/11): the sheet by its doh, name and "72 BPM · 4/4 ·
- * saved Sunday", then grouped rows — Share a link · Share with the choir (only in one) | Rename · Move to folder ·
+ * saved Sunday", then grouped rows — Share link · Share with the choir (only in one) | Rename · Move to folder ·
  * Keep offline · Select several (the Library only, board m-ux-medium P2c) | Delete, last and apart, a red word. Edit notes, Transpose and Export need the sheet open, so they stay
  * on the Result screen. Presentational: `useSheetActions` owns what each row does.
  */
@@ -78,7 +78,7 @@ export function SheetActionsSheet({
           </View>
 
           <Group cardStyle={styles.group}>
-            <Row icon="link" label="Share a link" onPress={handlers.onShareLink} />
+            <Row icon="link" label="Share link" onPress={handlers.onShareLink} />
             {choirName ? (
               <Row
                 icon="choir"

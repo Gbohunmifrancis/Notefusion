@@ -110,7 +110,8 @@ export function useSheetActions({ items, setItems, reload, onDone, onSelectSever
         allShared
           ? { label: "Take out of choir library", icon: "choir", onPress: () => void shareWithChoir(targets, false) }
           : { label: `Share with ${choirName}`, icon: "choir", onPress: () => void shareWithChoir(targets, true) },
-        { label: "Send links", icon: "link", onPress: () => void shareLinks(targets) },
+        // The selection bar's and the actions sheet's words (audit L43): one action, one name.
+        { label: targets.length === 1 ? "Share link" : "Share links", icon: "link", onPress: () => void shareLinks(targets) },
         { label: "Cancel", style: "cancel" },
       ],
     });
