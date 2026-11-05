@@ -9,6 +9,7 @@ import { authApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { codeFailure } from "../lib/authErrors";
 import { pendingVerifyStore } from "../lib/pendingVerifyStore";
+import { showToast } from "../lib/toast";
 import { night, nightFonts } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
@@ -87,6 +88,9 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
       // On success the session lands and RootNavigator swaps to the app stack, so there
       // is nothing to navigate to from here.
       await verifyEmail(email, entered);
+      // The end of sign-up gets its moment. An address is confirmed once, so this is said once; the toast host sits
+      // above the navigator (App.tsx), so it is still on screen after the swap to Home.
+      showToast(fromSignUp ? "You're in. Welcome to NoteFusion." : "Email confirmed. You're in.");
     } catch (e) {
       // While Resend still counts down, a new code cannot be asked for yet: the digits are checked first.
       setError(codeFailure(toApiError(e), !counting));
