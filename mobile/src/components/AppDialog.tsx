@@ -125,13 +125,14 @@ export function AppDialog({ visible, options, onResolve, onClosed }: Props) {
       <Icon
         name={o.icon}
         size={21}
+        // Mint and amber in their deep shades: the bright ones are under 3:1 on Day's sheet. Night's are one hue.
         color={
           iconTone === "premium"
             ? c.premium
             : iconTone === "success"
-              ? c.success
+              ? c.successText
               : iconTone === "warning"
-                ? c.warning
+                ? c.warningText
                 : c.icon
         }
       />

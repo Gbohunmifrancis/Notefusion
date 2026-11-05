@@ -115,7 +115,8 @@ export const colors = {
   warning: "#D97706",
   danger: "#DC2626",
   /** The signals as words (board l-ux-high 01b): the bright hues above read under 3.3:1 as Day text, so a word in a
-   *  signal colour takes the deep shade (≥4.68:1 on the canvas). Dots, underlines, borders and icons keep the bright hue. */
+   *  signal colour takes the deep shade (≥4.68:1 on the canvas). So does an icon: the bright mint and amber are under
+   *  3:1 on Day's canvas (2.96, 2.97), the floor for a glyph. Dots, underlines and borders keep the bright hue. */
   warningText: "#B45309",
   successText: "#15803D",
   /** A blue notice's words on its `accentSoft` tint. */

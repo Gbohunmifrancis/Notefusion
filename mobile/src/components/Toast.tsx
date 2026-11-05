@@ -108,7 +108,8 @@ export function Toast({
       // TalkBack say every toast twice.
       style={[styles.toast, action ? styles.toastAction : null, { bottom, opacity: t, transform: [{ translateY }] }]}
     >
-      <Icon name={icon} size={20} color={icon === "done" ? c.success : c.icon} />
+      {/* The deep mint: the bright one is 2.96:1 on Day's toast, under the 3:1 an icon needs. Night's are one hue. */}
+      <Icon name={icon} size={20} color={icon === "done" ? c.successText : c.icon} />
       {/* Three lines: two cut a sentence short at a large system text size. */}
       <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={3}>
         {message}
