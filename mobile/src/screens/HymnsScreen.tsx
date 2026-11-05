@@ -409,7 +409,8 @@ export function HymnsScreen() {
             autoCorrect={false}
           />
           {query ? (
-            <Touchable onPress={() => setQuery("")} hitSlop={8} ripple="borderless" accessibilityLabel="Clear search">
+            // A real 44 px button, as the Library's (it was an 18 px icon with 8 px of slop, about 34).
+            <Touchable onPress={() => setQuery("")} style={styles.searchClear} ripple="borderless" accessibilityLabel="Clear search">
               <Icon name="clear" size={18} color={colors.textFaint} />
             </Touchable>
           ) : null}
@@ -707,6 +708,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 14,
       marginBottom: spacing.md,
     },
+    searchClear: { width: 44, height: 44, marginRight: -11, alignItems: "center", justifyContent: "center" },
     searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, height: "100%", paddingVertical: 0 },
     searchSkeleton: { marginBottom: spacing.md },
     skeletonGap: { marginTop: 7 },
