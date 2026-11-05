@@ -1106,10 +1106,12 @@ const makeStyles = (c: Palette) =>
       borderColor: c.playBorder,
       backgroundColor: c.playSoft,
     },
-    solfaChipOn: { borderColor: c.accent, backgroundColor: c.accentSoft },
+    // The note being sung is more than a colour (audit L55): it grows a little and its syllable is underlined, so it
+    // reads to a colour-blind singer and at a glance. A transform, not a wider border, so the row never reflows.
+    solfaChipOn: { borderColor: c.accent, backgroundColor: c.accentSoft, transform: [{ scale: 1.12 }] },
     solfa: { ...typography.mono, color: c.text, fontSize: 20 },
     solfaPlayful: { fontSize: 24 },
-    solfaOn: { color: c.accent },
+    solfaOn: { color: c.accent, textDecorationLine: "underline" },
     actions: { flexDirection: "row", gap: spacing.sm },
     action: { flex: 1 },
     actionMain: { flex: 2 },
