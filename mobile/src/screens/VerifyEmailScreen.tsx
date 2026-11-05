@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { BackHandler, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "../components/Icon";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
@@ -124,6 +124,17 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
       routes: [{ name: "Welcome" }, fromSignUp ? { name: "Register", params: { email } } : { name: "Login", params: { email } }],
     });
   }
+
+  // Android's back button does what the on-screen one does. Reopened at start there is nothing behind this screen,
+  // and the system back closed the app instead of going back to the form.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (navigation.canGoBack()) return false;
+      changeEmail();
+      return true;
+    });
+    return () => sub.remove();
+  });
 
   const activeIndex = Math.min(code.length, CODE_LENGTH - 1);
   const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
