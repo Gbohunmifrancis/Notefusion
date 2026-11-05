@@ -461,10 +461,12 @@ export function SettingsScreen({ navigation }: Props) {
                 />
               </>
             )}
+            {/* "Add" wears the chevron the other rows that do something wear, so it reads as a tap, not a status. */}
             <Row
               icon="qs-tile"
               label="Quick Settings tile"
               value={anywhere.tileAdded ? "Added" : "Add"}
+              chevron={!anywhere.tileAdded}
               onPress={anywhere.tileAdded ? undefined : () => void addListenTile()}
             />
             <Row icon="instrument" label="Listen for" value={kindLabel(anywhere.kind)} chevron onPress={chooseListenKind} />
