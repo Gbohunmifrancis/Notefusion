@@ -2150,11 +2150,12 @@ export function ResultScreen({ route, navigation }: Props) {
       {
         // Straight to the notes that need it when the model flagged some,
         // otherwise to the first note — the sheet itself is the other way in.
+        // Their own glyphs (audit L65): the pencil is the title's Rename, the lyrics glyph is Lyrics.
         label: "Edit notes",
-        icon: "rename",
+        icon: "music",
         onPress: () => (lowCount > 0 ? startReview() : openNote(0)),
       },
-      { label: "Fix a note in words", icon: "lyrics", onPress: () => setPanel("fix") },
+      { label: "Fix a note in words", icon: "chat", onPress: () => setPanel("fix") },
     ];
     if (edited) {
       actions.push({
@@ -2631,15 +2632,15 @@ export function ResultScreen({ route, navigation }: Props) {
                     <Text style={styles.chipText}>{chosenSetting(result.hymnMatch) ? "Not this hymn?" : "Which hymn is it?"}</Text>
                   </Touchable>
                 ) : null}
+                {/* An action, so a button (audit L65): the selected chip's wash said "already chosen". */}
                 {hymnAsk === "version" ? (
-                  <Touchable
-                    style={[styles.chip, styles.chipOn]}
-                    radius={radii.pill}
+                  <Button
+                    label={isPiece(result.hymnMatch) ? "Use the published" : "Use the hymnbook"}
+                    size="sm"
+                    style={styles.chipRowButton}
                     onPress={() => chooseHymnbook(true, chosenSetting(result.hymnMatch) ?? undefined)}
                     accessibilityLabel={`Use the ${isPiece(result.hymnMatch) ? "published" : "hymnbook"} version of ${chosenSetting(result.hymnMatch)?.title ?? result.hymnMatch.title}`}
-                  >
-                    <Text style={[styles.chipText, styles.chipTextOn]}>{isPiece(result.hymnMatch) ? "Use the published" : "Use the hymnbook"}</Text>
-                  </Touchable>
+                  />
                 ) : null}
                 <Touchable
                   style={styles.chip}
@@ -3753,6 +3754,8 @@ const makeStyles = (c: Palette) =>
 
     /** Chips are 44 px tall and 8 px apart: big enough to hit (board l-ux-high 05a). */
     chipScroll: { gap: spacing.sm, paddingRight: spacing.md },
+    /** A 40 px button among the 44 px chips, centred on their row. */
+    chipRowButton: { alignSelf: "center" },
     chip: {
       minHeight: 44,
       justifyContent: "center",
