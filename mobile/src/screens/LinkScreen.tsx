@@ -879,8 +879,9 @@ const makeStyles = (c: Palette) =>
     pasteText: { fontFamily: fonts.semibold, fontSize: 15, color: c.link },
     fieldFocused: { borderColor: c.ink },
     fieldRefused: { borderColor: c.warning + "66" },
-    input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: c.text, paddingVertical: 0 },
-    inputFilled: { fontFamily: nightFonts.mono, fontSize: 13.5 },
+    // Inputs at 16 or more, the link too once it is in (it was 13.5 in mono).
+    input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, paddingVertical: 0 },
+    inputFilled: { fontFamily: nightFonts.mono, fontSize: 16 },
 
     note: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: spacing.md, paddingHorizontal: spacing.xs },
     noteText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.textMuted },

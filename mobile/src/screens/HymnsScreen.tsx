@@ -707,7 +707,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 14,
       marginBottom: spacing.md,
     },
-    searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: c.text, height: "100%", paddingVertical: 0 },
+    searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, height: "100%", paddingVertical: 0 },
     searchSkeleton: { marginBottom: spacing.md },
     skeletonGap: { marginTop: 7 },
 
