@@ -42,8 +42,8 @@ import { signOutWarning } from "../lib/sendQueue";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
 import type { MyProfile } from "../api/types";
-import { fonts, spacing, type Palette, type ThemeMode } from "../design/theme";
-import { useTheme, useThemedStyles } from "../lib/theme";
+import { fonts, spacing, type Palette } from "../design/theme";
+import { useTheme, useThemedStyles, type ThemePreference } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Settings">;
@@ -51,15 +51,21 @@ type Props = NativeStackScreenProps<RootStackParams, "Settings">;
 type Sheet = "name" | "password" | "about" | "delete" | null;
 
 /**
+ * What Settings last read from the server on this run of the app, for one account: the next opening starts from it,
+ * so the Password row and the Help improve switch are there from the first frame (each is read again behind it).
+ */
+let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean | null } | null = null;
+
+/**
  * Settings (board b-system/12a): the account and this phone, in five quiet groups.
  *
- *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it) and wears
+ *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it; the row opens the chat, where we do) and wears
  *     Google's G for an account that signs in with Google, which has no Password row.
- *   • Look & feel — Theme as a Night | Day switch you can see, haptic feedback, and Doh's suggestions (Home's card):
+ *   • Look & feel — Theme as a System | Night | Day switch you can see, haptic feedback, and Doh's suggestions (Home's card):
  *     not all of it is how the app looks, so the group is not called Appearance.
  *   • Data & offline — data saver, keeping every saved sheet offline, the offline hymns (the Hymns tab), and
  *     "Clear offline copies".
- *   • About — the legal pages and About Notefusion. Help & support and Send feedback are Profile's alone (board
+ *   • About — the legal pages and About NoteFusion. Help & support and Send feedback are Profile's alone (board
  *     n-ux-low Q5i).
  *   • Sign out (it asks first only when recordings are still waiting to send: they go with it), then Delete
  *     account last: the one red word, opening a sheet where the password (or Google) is the confirmation.
@@ -67,11 +73,16 @@ type Sheet = "name" | "password" | "about" | "delete" | null;
  * Notifications are their own screen (Profile › Notifications).
  */
 export function SettingsScreen({ navigation }: Props) {
-  const { mode, setMode } = useTheme();
+  const { preference, setPreference } = useTheme();
   const { user, signOut } = useAuth();
   const styles = useThemedStyles(makeStyles);
+  const [cached] = useState(() => (user && lastRead?.userId === user.id ? lastRead : null));
 
-  const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [profile, setProfileState] = useState<MyProfile | null>(cached?.profile ?? null);
+  const setProfile = (p: MyProfile) => {
+    setProfileState(p);
+    if (user) lastRead = { userId: user.id, profile: p, helpImprove: lastRead?.userId === user.id ? lastRead.helpImprove : null };
+  };
   const [hapticsOn, setHapticsOn] = useState(haptics.hapticsEnabled());
   const [sheet, setSheet] = useState<Sheet>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -79,13 +90,20 @@ export function SettingsScreen({ navigation }: Props) {
   const dataSaver = useDataSaver();
   const dohSuggestions = useDohSuggestions();
   // "Help improve NoteFusion" (the account's, on the server); null until read.
-  const [helpImprove, setHelpImproveState] = useState<boolean | null>(null);
+  const [helpImprove, setHelpImproveValue] = useState<boolean | null>(cached?.helpImprove ?? null);
+  const setHelpImproveState = (on: boolean | null) => {
+    setHelpImproveValue(on);
+    if (user && on !== null)
+      lastRead = { userId: user.id, profile: lastRead?.userId === user.id ? lastRead.profile : null, helpImprove: on };
+  };
   useEffect(() => {
     let live = true;
     meApi.helpImprove().then((p) => live && setHelpImproveState(p.helpImprove), () => undefined);
     return () => {
       live = false;
     };
+    // Once per opening; the setter only writes state and the run's copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function toggleHelpImprove(on: boolean) {
     const before = helpImprove;
@@ -278,8 +296,8 @@ export function SettingsScreen({ navigation }: Props) {
     logAppEvent("setting_changed", { setting: "data_saver", on });
   }
 
-  function chooseTheme(next: ThemeMode) {
-    setMode(next);
+  function chooseTheme(next: ThemePreference) {
+    setPreference(next);
     logAppEvent("setting_changed", { setting: "theme", value: next });
   }
 
@@ -337,8 +355,8 @@ export function SettingsScreen({ navigation }: Props) {
     });
   }
 
-  // Until the profile is read the account kind is unknown: no Password row and a plain envelope, rather than a
-  // guess that changes under the finger.
+  // Until the profile is read the account kind is unknown: a plain envelope, and the Password row held dimmed in its
+  // place (nothing to tap yet) so the rows under it do not jump down when it arrives; a Google account's goes.
   const google = profile !== null && !profile.hasPassword;
   const usage = offline.usage;
   const hymns = hymnPack.version ? `${hymnPack.count} · ${formatBytes(hymnPack.bytes)}` : "Not downloaded";
@@ -356,34 +374,44 @@ export function SettingsScreen({ navigation }: Props) {
           chevron
           onPress={() => setSheet("name")}
         />
+        {/* No route changes an address, so the row says who does: a person, a tap away in the chat. */}
         <Row
           icon={google ? undefined : "mail"}
           iconNode={google ? <GoogleG size={16} /> : undefined}
           label="Email"
           value={user?.email}
-          accessibilityLabel={google ? `Email, ${user?.email}, signs in with Google` : undefined}
+          hint="To change it, chat with us"
+          chevron
+          onPress={() => navigation.navigate("SupportChat")}
+          accessibilityLabel={
+            google
+              ? `Email, ${user?.email}, signs in with Google. To change it, chat with us`
+              : `Email, ${user?.email}. To change it, chat with us`
+          }
         />
-        {profile?.hasPassword ? (
+        {profile === null ? (
+          <Row icon="password" label="Password" dim />
+        ) : profile.hasPassword ? (
           <Row icon="password" label="Password" value="Change" chevron onPress={() => setSheet("password")} />
         ) : null}
       </Group>
 
       <Group title="Look & feel">
-        <Row
-          icon="theme"
-          label="Theme"
-          trailing={
-            <Segmented<ThemeMode>
-              label="Theme"
-              value={mode}
-              onChange={chooseTheme}
-              options={[
-                { value: "dark", label: "Night", icon: "night" },
-                { value: "light", label: "Day", icon: "day" },
-              ]}
-            />
-          }
-        />
+        {/* Three choices do not fit beside the label at 360 px, so they sit on a line of their own under it. "System"
+            follows the phone's own light/dark setting; Night stays the default. */}
+        <Row icon="theme" label="Theme" />
+        <View style={styles.themeChoice}>
+          <Segmented<ThemePreference>
+            label="Theme"
+            value={preference}
+            onChange={chooseTheme}
+            options={[
+              { value: "system", label: "System", icon: "phone" },
+              { value: "dark", label: "Night", icon: "night" },
+              { value: "light", label: "Day", icon: "day" },
+            ]}
+          />
+        </View>
         {/* Every button, row and chip buzzes on press, so this has to be switchable: an unstoppable vibration
             is an accessibility problem, not a flourish. */}
         <Row
@@ -405,7 +433,13 @@ export function SettingsScreen({ navigation }: Props) {
           icon="mic"
           label="Help improve NoteFusion"
           hint="Keep recordings you say came out wrong"
-          toggle={helpImprove === null ? undefined : { value: helpImprove, onChange: (on) => void toggleHelpImprove(on) }}
+          // Held in place, dimmed and still, until the server says: a switch popping in moved the note under it.
+          dim={helpImprove === null}
+          toggle={{
+            value: helpImprove ?? false,
+            onChange: (on) => void toggleHelpImprove(on),
+            disabled: helpImprove === null,
+          }}
         />
       </Group>
       <GroupNote>
@@ -461,10 +495,12 @@ export function SettingsScreen({ navigation }: Props) {
                 />
               </>
             )}
+            {/* "Add" wears the chevron the other rows that do something wear, so it reads as a tap, not a status. */}
             <Row
               icon="qs-tile"
               label="Quick Settings tile"
               value={anywhere.tileAdded ? "Added" : "Add"}
+              chevron={!anywhere.tileAdded}
               onPress={anywhere.tileAdded ? undefined : () => void addListenTile()}
             />
             <Row icon="instrument" label="Listen for" value={kindLabel(anywhere.kind)} chevron onPress={chooseListenKind} />
@@ -514,8 +550,8 @@ export function SettingsScreen({ navigation }: Props) {
         </View>
       ) : null}
 
-      {/* Help & support and Send feedback are Profile's, in one place (board n-ux-low Q5i); About stays here too, as
-          the version is what support asks for. */}
+      {/* Help & support and Send feedback are Profile's, in one place (board n-ux-low Q5i); About (with the version
+          support asks for) and the legal pages are here alone. */}
       <Group title="About">
         <Row
           icon="privacy"
@@ -531,7 +567,7 @@ export function SettingsScreen({ navigation }: Props) {
         />
         <Row
           icon="about"
-          label="About Notefusion"
+          label="About NoteFusion"
           value={Application.nativeApplicationVersion ?? undefined}
           chevron
           onPress={() => setSheet("about")}
@@ -592,5 +628,12 @@ const makeStyles = (c: Palette) =>
     },
     apart: {
       marginTop: 28,
+    },
+    /** Theme's choices under its label, on the row's own side padding (Rows' 14). */
+    themeChoice: {
+      flexDirection: "row",
+      paddingHorizontal: 14,
+      paddingBottom: 12,
+      marginTop: -6,
     },
   });

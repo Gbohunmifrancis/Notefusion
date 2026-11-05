@@ -1,14 +1,12 @@
 import React, { useCallback, useState } from "react";
 import { Platform, RefreshControl, StyleSheet, Text, View } from "react-native";
-import * as Application from "expo-application";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Screen } from "../components/Screen";
 import { Avatar } from "../components/Avatar";
 import { Skeleton } from "../components/Skeleton";
 import { MembershipCard } from "../components/profile/MembershipCard";
-import { BackButton, Group, Row } from "../components/settings/Rows";
-import { AboutSheet } from "../components/settings/AccountSheets";
+import { BackButton, Group, PageTitle, Row } from "../components/settings/Rows";
 import { useAuth } from "../lib/auth";
 import { showDialog } from "../lib/dialog";
 import { rating } from "../lib/rating";
@@ -35,11 +33,12 @@ import type { RootStackParams } from "../navigation/types";
  * 2. MembershipCard: Pro sees the membership (songs left, the date Pro runs to); a free account the free week
  *    and the way to the plans
  * 3. My choir
- * 4. Notifications (On/Off) and Settings (its own pages), Help & support, Send feedback, Rate (Android), and
- *    About Notefusion with the version (board n-ux-low Q5h); then Admin for admins
+ * 4. Notifications (On/Off) and Settings (its own pages), Help & support, Send feedback and Rate (Android); then
+ *    Admin for admins
  *
- * Help and feedback live here only (Settings has the legal pages and About). Name, email, password, appearance,
- * data, sign out and delete live in Settings; Library, Practice and Hymns are tabs, so none of them repeats here.
+ * Help and feedback live here only; About (with the version) and the legal pages are Settings' alone, each in one
+ * place. Name, email, password, appearance, data, sign out and delete live in Settings; Library, Practice and Hymns
+ * are tabs, so none of them repeats here. The header is Settings' own: the back button, the big title under it.
  */
 export function ProfileScreen() {
   const { user, isAdmin } = useAuth();
@@ -53,7 +52,6 @@ export function ProfileScreen() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState<"On" | "Off" | null>(null);
-  const [about, setAbout] = useState(false);
 
   // Re-read on focus: the push switch and the phone's permission change on Notifications and in the phone's settings.
   useFocusEffect(
@@ -163,8 +161,6 @@ export function ProfileScreen() {
     });
   }
 
-  const version = Application.nativeApplicationVersion ?? "";
-
   return (
     <Screen
       scroll
@@ -173,13 +169,8 @@ export function ProfileScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />
       }
     >
-      <View style={styles.topbar}>
-        <BackButton />
-        <Text style={styles.topTitle} accessibilityRole="header">
-          Profile
-        </Text>
-        <View style={styles.topSpacer} />
-      </View>
+      <BackButton />
+      <PageTitle>Profile</PageTitle>
 
       {/* ── 1. Who ─────────────────────────────────────────────────────────── */}
       {!user ? (
@@ -253,16 +244,8 @@ export function ProfileScreen() {
         />
         {/* Android only, like the rating ask: there is no App Store listing to open yet. */}
         {Platform.OS === "android" ? (
-          <Row icon="rate" label="Rate Notefusion" chevron onPress={() => void rating.rate()} />
+          <Row icon="rate" label="Rate NoteFusion" chevron onPress={() => void rating.rate()} />
         ) : null}
-        {/* A row like the ones above it, as it opens About (board n-ux-low Q5h); the version is what support asks for. */}
-        <Row
-          icon="about"
-          label="About Notefusion"
-          value={version || undefined}
-          chevron
-          onPress={() => setAbout(true)}
-        />
       </Group>
 
       {/* Admin in a group of its own (board f-admin/10), only for an admin: a customer's Profile has no row, no
@@ -279,8 +262,6 @@ export function ProfileScreen() {
           />
         </Group>
       ) : null}
-
-      <AboutSheet visible={about} onClose={() => setAbout(false)} />
     </Screen>
   );
 }
@@ -303,20 +284,6 @@ const makeStyles = (c: Palette) =>
     screen: {
       paddingTop: spacing.xs,
       paddingBottom: spacing.xxxl,
-    },
-    topbar: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      height: 50,
-    },
-    topTitle: {
-      fontFamily: fonts.semibold,
-      fontSize: 17,
-      color: c.text,
-    },
-    topSpacer: {
-      width: 40,
     },
     who: {
       flexDirection: "row",

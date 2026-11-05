@@ -9,6 +9,7 @@
  */
 import { Platform } from "react-native";
 import {
+  ErrorCode,
   fetchProducts,
   finishTransaction,
   getAvailablePurchases,
@@ -72,14 +73,39 @@ export type PlayOutcome =
   /** Google is waiting for the money (cash, a delayed card); the server grants it when Google says. */
   | { kind: "pending" }
   | { kind: "cancelled" }
+  /** Google Play could not be reached or its sheet could not open: nothing was asked of the buyer. */
+  | { kind: "unavailable" }
+  /** The sheet opened and the purchase did not go through (a declined card, say); nothing was charged. */
   | { kind: "failed" };
+
+/** The errors that mean Google Play itself could not be reached or opened, not that a purchase was refused. */
+const UNREACHABLE: ReadonlySet<string> = new Set([
+  ErrorCode.ActivityUnavailable,
+  ErrorCode.BillingUnavailable,
+  ErrorCode.ConnectionClosed,
+  ErrorCode.FeatureNotSupported,
+  ErrorCode.IapNotAvailable,
+  ErrorCode.InitConnection,
+  ErrorCode.NetworkError,
+  ErrorCode.NotPrepared,
+  ErrorCode.ServiceDisconnected,
+  ErrorCode.ServiceError,
+  ErrorCode.ServiceTimeout,
+]);
+
+/** A purchase error as the outcome the paywall words: the buyer's cancel, Play out of reach, or a refusal. */
+function outcomeOf(error: unknown): PlayOutcome {
+  if (isUserCancelledError(error)) return { kind: "cancelled" };
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && UNREACHABLE.has(code) ? { kind: "unavailable" } : { kind: "failed" };
+}
 
 /**
  * Opens Google's purchase sheet for an offer and waits for its answer. `accountId` (our user id) goes to Google with
  * the purchase, which is how the server knows whose it is even if this phone never reports it.
  */
 export async function buyOnPlay(offer: PlayOffer, accountId: string): Promise<PlayOutcome> {
-  if (!(await connect())) return { kind: "failed" };
+  if (!(await connect())) return { kind: "unavailable" };
   return new Promise<PlayOutcome>((resolve) => {
     let settled = false;
     const settle = (outcome: PlayOutcome) => {
@@ -93,9 +119,7 @@ export async function buyOnPlay(offer: PlayOffer, accountId: string): Promise<Pl
       if (purchase.productId !== offer.productId) return;
       settle(purchase.purchaseState === "purchased" ? { kind: "purchased", purchase } : { kind: "pending" });
     });
-    const failed = purchaseErrorListener((error) =>
-      settle(isUserCancelledError(error) ? { kind: "cancelled" } : { kind: "failed" }),
-    );
+    const failed = purchaseErrorListener((error) => settle(outcomeOf(error)));
     const request = offer.offerToken
       ? requestPurchase({
           type: "subs",
@@ -111,9 +135,7 @@ export async function buyOnPlay(offer: PlayOffer, accountId: string): Promise<Pl
           type: "in-app",
           request: { google: { skus: [offer.productId], obfuscatedAccountId: accountId } },
         });
-    Promise.resolve(request).catch((error: unknown) =>
-      settle(isUserCancelledError(error) ? { kind: "cancelled" } : { kind: "failed" }),
-    );
+    Promise.resolve(request).catch((error: unknown) => settle(outcomeOf(error)));
   });
 }
 

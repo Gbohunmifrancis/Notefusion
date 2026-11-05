@@ -11,6 +11,10 @@
  * not a credential, and it has to be readable on the very first frame — which is
  * why AppRoot waits for `loading` before rendering rather than flashing light
  * and then correcting itself.
+ *
+ * The preference is Night, Day or "system" (the phone's own light/dark setting, read live
+ * with `useColorScheme`); `mode` is always the one it resolves to, so every screen that
+ * reads it is unchanged. Night stays the default: nothing stored means Night, as before.
  */
 
 import React, {
@@ -21,7 +25,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   adminPaletteFor,
@@ -35,12 +39,19 @@ import {
 
 const STORAGE_KEY = "nf.themeMode";
 
+/** What the person chose: Night, Day, or whatever the phone is set to. */
+export type ThemePreference = ThemeMode | "system";
+
 interface ThemeState {
+  /** The look on screen now: the preference, with "system" resolved. */
   mode: ThemeMode;
+  /** What was chosen in Settings (Theme: System | Night | Day). */
+  preference: ThemePreference;
   palette: Palette;
   shadows: Shadows;
   /** True until the stored preference has been read; AppRoot holds the splash for it. */
   loading: boolean;
+  setPreference: (preference: ThemePreference) => void;
   setMode: (mode: ThemeMode) => void;
   toggle: () => void;
 }
@@ -48,16 +59,20 @@ interface ThemeState {
 const ThemeContext = createContext<ThemeState | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // Night is the default look; a stored "light" (Day) choice still wins below.
-  const [mode, setModeState] = useState<ThemeMode>("dark");
+  // Night is the default look; a stored "light" (Day) or "system" choice still wins below.
+  const [preference, setPreferenceState] = useState<ThemePreference>("dark");
   const [loading, setLoading] = useState(true);
+  // The phone's setting, live: a phone that turns dark at sunset takes the app with it. One that says
+  // nothing ("unspecified", null) gets Night, the default.
+  const system = useColorScheme();
+  const mode: ThemeMode = preference === "system" ? (system === "light" ? "light" : "dark") : preference;
 
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(STORAGE_KEY)
       .then((stored) => {
-        if (!cancelled && (stored === "light" || stored === "dark")) {
-          setModeState(stored);
+        if (!cancelled && (stored === "light" || stored === "dark" || stored === "system")) {
+          setPreferenceState(stored);
         }
       })
       .catch(() => undefined) // an unreadable preference just means the default
@@ -69,23 +84,26 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const setMode = useCallback((next: ThemeMode) => {
+  const setPreference = useCallback((next: ThemePreference) => {
     // Applied immediately; the write is best-effort so a storage failure costs
     // the user the preference next launch, not the tap they just made.
-    setModeState(next);
+    setPreferenceState(next);
     AsyncStorage.setItem(STORAGE_KEY, next).catch(() => undefined);
   }, []);
 
   const value = useMemo<ThemeState>(
     () => ({
       mode,
+      preference,
       palette: paletteFor(mode),
       shadows: shadowsFor(mode),
       loading,
-      setMode,
-      toggle: () => setMode(mode === "dark" ? "light" : "dark"),
+      setPreference,
+      setMode: setPreference,
+      // A flip is a choice of its own: away from "system" to the other look.
+      toggle: () => setPreference(mode === "dark" ? "light" : "dark"),
     }),
-    [mode, loading, setMode],
+    [mode, preference, loading, setPreference],
   );
 
   return (
