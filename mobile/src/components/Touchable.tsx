@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
@@ -28,7 +29,8 @@ import type { HapticKind } from "../lib/haptics";
  * ripple, and a haptic tick. All three fire on **press-in, not press**: on press is
  * too late to feel connected to the finger, and feedback should still land when the
  * gesture is later cancelled by a scroll — the point is confirming the touch
- * registered, which is true either way.
+ * registered, which is true either way. With Reduce Motion the scale stays put; the
+ * ripple and the haptic still say the touch landed.
  *
  * ── Why Reanimated here and RN `Animated` in `Button.tsx` ─────────────────────
  * Reanimated runs the spring on the UI thread, so it holds up while the JS thread is
@@ -125,6 +127,7 @@ export function Touchable({
 }: Props) {
   const colors = useColors();
   const scale = useSharedValue(1);
+  const reduceMotion = useReducedMotion();
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -132,7 +135,7 @@ export function Touchable({
 
   const handlePressIn = () => {
     if (disabled) return;
-    scale.value = withSpring(scaleTo, motion.press);
+    if (!reduceMotion) scale.value = withSpring(scaleTo, motion.press);
     haptics.play(haptic);
     onPressIn?.();
   };

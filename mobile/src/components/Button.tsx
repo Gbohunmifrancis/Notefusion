@@ -10,6 +10,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { Icon, type IconName } from "./Icon";
 import { fonts, radii, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
@@ -73,7 +74,7 @@ const PRESS_MS = 120;
  * The app's one button.
  *
  * Pressed is a 0.97 scale and a 10 % darker face over 120 ms with no overshoot, and a light
- * haptic tick (a warning tick on `destructive`). Disabled is 40 %. Loading swaps the word for a
+ * haptic tick (a warning tick on `destructive`); with Reduce Motion only the face darkens. Disabled is 40 %. Loading swaps the word for a
  * spinner while the word still holds the width, so the row around it does not jump.
  *
  * It hugs its word: the parent decides the width, except `block`, which fills it. At `sm` the
@@ -99,6 +100,7 @@ export function Button({
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
   const pressed = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
   const inactive = disabled || loading;
 
   const animate = (to: number) =>
@@ -123,7 +125,7 @@ export function Button({
     <Icon name={icon} size={size === "sm" ? 16 : 18} color={variant === "destructive" ? c.textMuted : textColor} />
   ) : null;
 
-  const scale = pressed.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] });
+  const scale = pressed.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion ? 1 : 0.97] });
   const shade = pressed.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] });
 
   return (
