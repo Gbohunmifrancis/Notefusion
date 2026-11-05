@@ -984,7 +984,7 @@ export function ResultScreen({ route, navigation }: Props) {
       logAppEvent("sheet_saved", { sheet: id, filed: true, parts: Boolean(parts) });
       // The third save may bring Google's review card, a moment after this toast.
       void rating.recordSave();
-      showToast("Saved to your Library", { action: { label: "Rename", onPress: () => setNaming(true) } });
+      showToast("Saved to your Library", savedNext());
       return id;
     } catch (e) {
       failedWithRetry("Could not save", e, () => void keep());
@@ -995,10 +995,19 @@ export function ResultScreen({ route, navigation }: Props) {
   }
 
   /**
-   * Saves the sheet to the Library. Resolves to its id, or null when it could not be saved (and the dialog said why).
-   * `offerRename`: saved by the one tap on Save to Library, under the title shown, so the toast offers Rename.
+   * The saved toast's one action, a step on rather than back (audit L70): Practise, as the dock's opens it, wherever the
+   * dock would play it. Renaming stays a tap on the title.
    */
-  async function save({ offerRename = false }: { offerRename?: boolean } = {}): Promise<string | null> {
+  function savedNext() {
+    return preview && !locked ? { action: { label: "Practise", onPress: practiseNow } } : undefined;
+  }
+
+  /**
+   * Saves the sheet to the Library. Resolves to its id, or null when it could not be saved (and the dialog said why).
+   * `offerNext`: saved by the one tap on Save to Library, under the title shown, so the toast offers the next step
+   * (Practise).
+   */
+  async function save({ offerNext = false }: { offerNext?: boolean } = {}): Promise<string | null> {
     settleHeld();
     setSaving(true);
     try {
@@ -1032,11 +1041,11 @@ export function ResultScreen({ route, navigation }: Props) {
       void rating.recordSave();
       showToast(
         "Saved to your Library",
-        offerRename ? { action: { label: "Rename", onPress: () => setNaming(true) } } : undefined,
+        offerNext ? savedNext() : undefined,
       );
       return saved.id;
     } catch (e) {
-      failedWithRetry("Could not save", e, () => void save({ offerRename }));
+      failedWithRetry("Could not save", e, () => void save({ offerNext }));
       return null;
     } finally {
       setSaving(false);
@@ -2413,7 +2422,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 ...(preview && !locked ? [{ name: "play", label: "Play the tune" }] : []),
               ]}
               onAccessibilityAction={(e) => {
-                if (e.nativeEvent.actionName === "save") void (awaitingSave ? keep() : save({ offerRename: true }));
+                if (e.nativeEvent.actionName === "save") void (awaitingSave ? keep() : save({ offerNext: true }));
                 else if (e.nativeEvent.actionName === "play") void practice.togglePlay();
               }}
             >
@@ -3212,7 +3221,7 @@ export function ResultScreen({ route, navigation }: Props) {
           <Button
             label="Save to Library"
             icon="save"
-            onPress={() => void (awaitingSave ? keep() : save({ offerRename: true }))}
+            onPress={() => void (awaitingSave ? keep() : save({ offerNext: true }))}
             loading={saving}
           />
         </View>
