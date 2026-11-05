@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Analytics;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
@@ -86,6 +87,7 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case AdminPaymentAlert: // written with a payment's ledger credit: a payment went through
                     staged.Work.Add(Work.PaymentAlerts);
                     staged.Live = true;
+                    staged.Attention = true;   // the Payments badge and the bell
                     break;
                 case BlogGenerationRun:
                     staged.Work.Add(Work.BlogDrafts);
@@ -98,7 +100,7 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                     break;
             }
         }
-        if (staged.Work.Count > 0 || staged.Live || staged.Blog)
+        if (staged.Work.Count > 0 || staged.Live || staged.Blog || staged.Attention)
             Pending.AddOrUpdate(context, staged);
         else
             Pending.Remove(context);
@@ -115,6 +117,8 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
             AdminLiveFeed.Tell(_events);
         if (staged.Blog)
             AdminLiveFeed.Tell(_events, AdminLiveFeed.Blog);
+        if (staged.Attention)
+            AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
     }
 
     private sealed class Staged
@@ -122,5 +126,6 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
         public HashSet<Work> Work { get; } = [];
         public bool Live { get; set; }
         public bool Blog { get; set; }
+        public bool Attention { get; set; }
     }
 }

@@ -44,11 +44,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   notes the place), feedback that wants an answer (`AdminAttentionRules.NeedsAnswer`: a message, or a rating of 3 stars or fewer or a
   transcription called off or close that came with words; up to 3 a notification each) and a video waiting for a person (made Ready
   on the Social page, or a TikTok draft that reached TikTok's inbox). The nav wears unread badges for them (`GET /api/admin/attention`,
-  `Admin/Attention`; Support's own `…/support/unread` beside): Social counts the videos waiting, Feedback and Mail what came since this
-  admin last opened the page (`AdminSeen` rows, `POST /api/admin/attention/{feedback|mail}/seen` on opening; a first look reaches back
+  `Admin/Attention`; Support's own `…/support/unread` beside): Social counts the videos waiting, Feedback, Mail and Payments what came since this
+  admin last opened the page (Payments also the payments that need a look, Webhooks the failed ones, both until put right; a
+  payment rings `attention`) (`AdminSeen` rows, `POST /api/admin/attention/{feedback|mail}/seen` on opening; a first look reaches back
   7 days; mail counted from the inbox watch's memory, `IAdminInboxNewest`, never a call to Resend), kept live by the feed's
   `attention`/`inbox`/`support` notices and every 2 min; a folded group shows its total, a folded sidebar a dot on the icon, the tab
-  "(n)". Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
+  "(n)"; the header's bell (`components/NotificationBell`) lists the same (the newest 5 payments in the payment push's words,
+  `AttentionPaymentDto`) and, first and only while it is so, what is down (`AdminHealthProblems`, also System Health's badge:
+  the transcriber failing two looks in a row, payment notices unapplied over 5 min, backups down, a worker's failed run in
+  the last 2 h; read once a minute for every console, `AdminHealthMemory`) and nothing else, its Mark read clearing the news as opening those pages does. Its test answers what became of it (`WebPushReport`: delivered, gone, refused, unanswered, push off), and
   `lib/consolePush` subscribes afresh on a stale key and re-registers a browser the server dropped
   (`GET /api/admin/push/subscriptions/status`), so "on" is never a guess.
   The console's Advisor (`/advisor`, phone first; `Application/Admin/Advisor`, `GET /api/admin/advisor[/people/{id}]`): the

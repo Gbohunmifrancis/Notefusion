@@ -66,6 +66,11 @@ export function WebhooksView() {
 
   useEffect(() => setPage(1), [status, provider, debouncedSearch]);
 
+  // The bell's "failed" opens the failed ones.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("show") === "failed") setStatus("Failed");
+  }, []);
+
   const term = debouncedSearch.trim();
   const filters = {
     ...(status === ALL ? {} : { status }),

@@ -255,6 +255,7 @@ public static class DependencyInjection
             .AddOutboundResilience(OutboundResilience.EmailInbox);
         // The newest inbound emails the inbox watch has seen: the console's Mail badge counts from memory.
         services.AddSingleton<NoteFusion.Application.Admin.Attention.IAdminInboxNewest, NoteFusion.Application.Admin.Attention.InMemoryAdminInboxNewest>();
+        services.AddSingleton<NoteFusion.Application.Admin.Attention.AdminHealthMemory>();
         // The sent mail's log, for the console's Sent mail: the same reads-only pipeline.
         services.AddHttpClient<ISentMailService, ResendSentMailService>()
             .AddOutboundResilience(OutboundResilience.EmailInbox);

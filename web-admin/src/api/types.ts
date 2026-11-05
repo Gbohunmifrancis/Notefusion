@@ -1923,15 +1923,43 @@ export interface SupportMessage {
   automatic?: boolean;
 }
 
-/** C# `AdminAttentionDto`: videos waiting to be posted, feedback to answer and mail since the caller last looked. */
+/**
+ * C# `AdminAttentionDto`: videos waiting to be posted, feedback to answer, mail and payments since the caller last looked,
+ * payments that need a look and webhooks that failed.
+ */
 export interface AdminAttention {
   socialReady: number;
   feedbackNew: number;
   mailNew: number;
+  /** Payments that went through since this admin last opened Payments. Absent from an older API. */
+  paymentsNew?: number;
+  /** Paid with no Pro, and checkouts stuck: counted until put right. */
+  paymentsNeedLook?: number;
+  /** Payment webhooks that failed for good. */
+  webhooksFailed?: number;
+  /** The newest of `paymentsNew` (at most 5), in the admin push's words. */
+  payments?: AttentionPayment[];
+  /** What is down right now (the transcriber, payments not applied, backups, a worker's failed run); empty while all is well. */
+  health?: HealthProblem[];
   /** The people the unread brief listed to follow up (at least 1 while one is unread). Absent from an older API. */
   advisorNew?: number;
   /** The Advisor's newest brief, while this admin has not opened the Advisor since it was written (≤ 2 days old). */
   advisor?: AdvisorDigest | null;
+}
+
+/** C# `HealthProblemDto`: one thing down, as the bell says it. */
+export interface HealthProblem {
+  key: string;
+  title: string;
+  detail: string;
+}
+
+/** C# `AttentionPaymentDto`: one payment as the bell says it ("₦7,500 · Pro Monthly" / "Ada Obi just paid. …"). */
+export interface AttentionPayment {
+  id: string;
+  title: string;
+  body: string;
+  paidAtUtc: string;
 }
 
 /** C# `AdvisorDigestDto`: what the console's entry card says of an unread brief. */

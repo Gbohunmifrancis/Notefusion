@@ -3,8 +3,11 @@ using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.PaymentAlerts;
+using NoteFusion.Application.Admin.Queries;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -12,11 +15,27 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Admin.Attention;
 
 /// <summary>
-/// What waits for an admin, as the console's nav badges show it: videos ready for someone to post (on the Social page, or
-/// a TikTok draft in TikTok's inbox), feedback that needs an answer since they last opened Feedback, and mail since they
-/// last opened Mail. (Support's own badge is <c>GET /api/admin/support/unread</c>.)
+/// What waits for an admin, as the console's nav badges and bell show it: videos ready for someone to post (on the Social
+/// page, or a TikTok draft in TikTok's inbox), feedback that needs an answer since they last opened Feedback, mail since
+/// they last opened Mail, payments since they last opened Payments (the newest <see cref="AdminAttentionRules.BellPayments"/>
+/// as the bell says them), payments that need a look (paid with no Pro, or a checkout stuck), webhooks that failed, and
+/// what is down (<see cref="AdminHealthProblems"/>; empty while all is well).
+/// (Support's own badge is <c>GET /api/admin/support/unread</c>.)
 /// </summary>
-public sealed record AdminAttentionDto(int SocialReady, int FeedbackNew, int MailNew, int AdvisorNew = 0, AdvisorDigestDto? Advisor = null);
+public sealed record AdminAttentionDto(
+    int SocialReady,
+    int FeedbackNew,
+    int MailNew,
+    int AdvisorNew = 0,
+    AdvisorDigestDto? Advisor = null,
+    int PaymentsNew = 0,
+    int PaymentsNeedLook = 0,
+    int WebhooksFailed = 0,
+    IReadOnlyList<AttentionPaymentDto>? Payments = null,
+    IReadOnlyList<HealthProblemDto>? Health = null);
+
+/// <summary>A payment as the bell says it: the admin push's own words ("₦7,500 · Pro Monthly" / "Ada Obi just paid. …").</summary>
+public sealed record AttentionPaymentDto(Guid Id, string Title, string Body, DateTime PaidAtUtc);
 
 /// <summary>
 /// The Advisor's latest brief while this admin has not opened the Advisor since it was written (and it is under
@@ -59,6 +78,9 @@ public static class AdminAttentionRules
 
     /// <summary>The actions the entry card lists.</summary>
     public const int DigestActions = 3;
+
+    /// <summary>The newest payments the bell names one by one (the badge counts them all).</summary>
+    public const int BellPayments = 5;
 
     /// <summary>Videos waiting for a person: made ready on the Social page, or a TikTok draft sent to TikTok's inbox lately.</summary>
     public static Task<int> SocialReadyAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
@@ -111,13 +133,23 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
     private readonly ICurrentUser _caller;
     private readonly IDateTimeProvider _clock;
     private readonly IAdminInboxNewest _mail;
+    private readonly BillingSettings _billing;
+    private readonly ITranscriptionApi? _transcriber;
+    private readonly IWorkerHeartbeatTracker? _heartbeats;
+    private readonly AdminHealthMemory _health;
 
-    public GetAdminAttentionQueryHandler(IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IAdminInboxNewest mail)
+    public GetAdminAttentionQueryHandler(IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IAdminInboxNewest mail,
+        BillingSettings? billing = null, ITranscriptionApi? transcriber = null, IWorkerHeartbeatTracker? heartbeats = null,
+        AdminHealthMemory? health = null)
     {
+        _transcriber = transcriber;
+        _heartbeats = heartbeats;
+        _health = health ?? new AdminHealthMemory();
         _db = db;
         _caller = caller;
         _clock = clock;
         _mail = mail;
+        _billing = billing ?? new BillingSettings();
     }
 
     public async Task<Result<AdminAttentionDto>> Handle(GetAdminAttentionQuery request, CancellationToken ct)
@@ -158,12 +190,37 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
             }
         }
 
+        // Payments that went through since this admin last opened Payments (each has its alert claim, written with its
+        // ledger credit), the newest said as the admin push says them.
+        var paymentsSince = seen.TryGetValue(AdminSeen.Payments, out var p) ? p : firstLook;
+        var paid = _db.AdminPaymentAlerts.AsNoTracking().Where(x => x.CreatedAtUtc > paymentsSince);
+        var paymentsNew = await paid.CountAsync(ct);
+        var payments = new List<AttentionPaymentDto>();
+        if (paymentsNew > 0)
+        {
+            var newest = await paid.OrderByDescending(x => x.CreatedAtUtc).Take(AdminAttentionRules.BellPayments)
+                .Select(x => x.PaymentTransactionId).ToListAsync(ct);
+            foreach (var facts in await PaymentAlertFactsReader.ReadAsync(_db, newest, ct))
+            {
+                var words = PaymentPushCopy.Single(facts, hideNames: false);
+                payments.Add(new AttentionPaymentDto(facts.PaymentId, words.Title, words.Body, facts.PaidAtUtc));
+            }
+        }
+
+        // The Payments page's "Needs a look": paid with no Pro, and checkouts stuck past the grace window. Work, not news:
+        // they count until put right.
+        var stuck = PaymentOps.StuckCutoff(now, _billing);
+        var needLook = await _db.PaymentTransactions.AsNoTracking().CountAsync(t => t.Status == PaymentStatus.Verified
+            || (t.Status == PaymentStatus.Processing && t.UpdatedAtUtc < stuck), ct);
+        var webhooksFailed = await _db.WebhookEvents.AsNoTracking().CountAsync(e => e.Status == WebhookStatus.Failed, ct);
+
         return new AdminAttentionDto(await AdminAttentionRules.SocialReadyAsync(_db, now, ct), feedback, _mail.CountAfter(mailSince),
-            digest is null ? 0 : Math.Max(1, digest.FollowUpCount), digest);
+            digest is null ? 0 : Math.Max(1, digest.FollowUpCount), digest, paymentsNew, needLook, webhooksFailed, payments,
+            await AdminHealthProblems.ReadAsync(_db, _transcriber, _heartbeats, _health, now, ct));
     }
 }
 
-/// <summary><c>POST /api/admin/attention/{area}/seen</c>: the caller opened Feedback, Mail or the Advisor, so its badge clears.</summary>
+/// <summary><c>POST /api/admin/attention/{area}/seen</c>: the caller opened Feedback, Mail, Payments or the Advisor, so its badge clears.</summary>
 public sealed record MarkAdminSeenCommand(string Area) : IRequest<Result>;
 
 public sealed class MarkAdminSeenCommandHandler : IRequestHandler<MarkAdminSeenCommand, Result>

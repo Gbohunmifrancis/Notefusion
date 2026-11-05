@@ -1,7 +1,12 @@
+using NSubstitute;
 using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
+using NoteFusion.Infrastructure.Common;
+using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
 
 namespace NoteFusion.Tests.Admin;
@@ -111,16 +116,148 @@ public class AdminAttentionTests
     }
 
     [Fact]
-    public async Task Only_feedback_and_mail_have_a_seen_mark()
+    public async Task Only_the_pages_with_news_have_a_seen_mark()
     {
         using var h = new TestHarness(Now);
         var admin = Admin(h);
         var result = await new MarkAdminSeenCommandHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock)
-            .Handle(new MarkAdminSeenCommand("payments"), default);
+            .Handle(new MarkAdminSeenCommand("social"), default);
         Assert.True(result.IsFailure);
         await Seen(h, admin, "FEEDBACK");
         await Seen(h, admin, "feedback");   // the same row, moved on
         Assert.Single(h.Db.AdminSeen);
+    }
+
+    private static PaymentTransaction Paid(TestHarness h, User who, Plan plan, DateTime at)
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var tx = PaymentTransaction.Create(who.Id, plan.Id, PaymentProvider.Paystack, "idem-" + id, "ref-" + id, plan.AmountMinor, plan.Currency, at);
+        tx.AttachCheckout("ps_" + id, "https://checkout.paystack.com/" + id, null, at);
+        tx.MarkVerified("ps_" + id, null, at);
+        tx.MarkCompleted(at);
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.AdminPaymentAlerts.Add(AdminPaymentAlert.Claim(tx.Id, at));
+        h.Db.SaveChanges();
+        return tx;
+    }
+
+    [Fact]
+    public async Task Payments_count_until_the_admin_opens_payments_and_the_bell_says_them_as_the_push_does()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        h.Db.SaveChanges();
+        var ada = Person(h, "Ada Obi");
+        Paid(h, Person(h, "Old Payer"), plan, Now.AddDays(-8));   // before a first look reaches
+        var first = Paid(h, Person(h, "Bola Ade"), plan, Now.AddHours(-2));
+        var newest = Paid(h, ada, plan, Now.AddMinutes(-5));
+
+        var badges = await Badges(h, admin);
+        Assert.Equal(2, badges.PaymentsNew);
+        Assert.Equal([newest.Id, first.Id], badges.Payments!.Select(p => p.Id));
+        Assert.StartsWith("₦7,500 · Pro Monthly", badges.Payments![0].Title);
+        Assert.Contains("Ada Obi", badges.Payments![0].Body);
+
+        await Seen(h, admin, AdminSeen.Payments);
+        badges = await Badges(h, admin);
+        Assert.Equal(0, badges.PaymentsNew);
+        Assert.Empty(badges.Payments!);
+    }
+
+    [Fact]
+    public async Task Payments_that_need_a_look_and_failed_webhooks_count_until_they_are_put_right()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_usd", "NoteFusion Pro (Monthly)", 999, "USD", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        var ada = Person(h, "Ada Obi");
+        var stranded = PaymentTransaction.Create(ada.Id, plan.Id, PaymentProvider.Paystack, "i1", "r1", 999, "USD", Now.AddHours(-3));
+        stranded.AttachCheckout("ps_1", "https://checkout.paystack.com/1", null, Now.AddHours(-3));
+        stranded.MarkVerified("ps_1", null, Now.AddHours(-3));             // paid, no Pro
+        var stuck = PaymentTransaction.Create(ada.Id, plan.Id, PaymentProvider.Paystack, "i2", "r2", 999, "USD", Now.AddHours(-3));
+        stuck.AttachCheckout("ps_2", "https://checkout.paystack.com/2", null, Now.AddHours(-3));   // stuck past the grace window
+        var open = PaymentTransaction.Create(ada.Id, plan.Id, PaymentProvider.Paystack, "i3", "r3", 999, "USD", Now.AddMinutes(-1));
+        open.AttachCheckout("ps_3", "https://checkout.paystack.com/3", null, Now.AddMinutes(-1));   // still being paid
+        h.Db.PaymentTransactions.AddRange(stranded, stuck, open);
+        var failed = WebhookEvent.Receive(PaymentProvider.Paystack, "evt-1", "charge.success", "r1", "{}", Now.AddHours(-1));
+        failed.RecordFailure("boom", 1, Now.AddHours(-1));
+        h.Db.WebhookEvents.AddRange(failed, WebhookEvent.Receive(PaymentProvider.Paystack, "evt-2", "charge.success", "r3", "{}", Now));
+        h.Db.SaveChanges();
+
+        await Seen(h, admin, AdminSeen.Payments);   // opening the page does not clear work
+        var badges = await Badges(h, admin);
+        Assert.Equal(2, badges.PaymentsNeedLook);
+        Assert.Equal(1, badges.WebhooksFailed);
+        Assert.Equal(0, badges.PaymentsNew);
+    }
+
+    private static async Task<IReadOnlyList<HealthProblemDto>> Health(TestHarness h, User admin, ITranscriptionApi transcriber,
+        IWorkerHeartbeatTracker? heartbeats, AdminHealthMemory memory)
+        => (await new GetAdminAttentionQueryHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock, new InMemoryAdminInboxNewest(),
+                null, transcriber, heartbeats, memory)
+            .Handle(new GetAdminAttentionQuery(), default)).Value.Health!;
+
+    [Fact]
+    public async Task All_well_says_nothing_about_health()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
+        var tracker = new WorkerHeartbeatTracker(h.Clock);
+        tracker.RecordHeartbeat("Outreach", 10);
+
+        Assert.Empty(await Health(h, admin, transcriber, tracker, new AdminHealthMemory()));
+    }
+
+    [Fact]
+    public async Task The_transcriber_is_down_only_after_two_looks_in_a_row_and_is_read_once_a_minute()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<int>(Error.Network("Api.Ping", "Transcription service returned 502.")));
+        var memory = new AdminHealthMemory();
+
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));   // one dropped ping is not an outage
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));   // and within the minute it is not asked again
+        await transcriber.Received(1).PingAsync(Arg.Any<CancellationToken>());
+
+        h.Clock.UtcNow = Now.AddMinutes(2);
+        var down = Assert.Single(await Health(h, admin, transcriber, null, memory));
+        Assert.Equal("transcriber", down.Key);
+        Assert.Contains("Since 12:00 UTC", down.Detail);
+
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(9));
+        h.Clock.UtcNow = Now.AddMinutes(4);
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));
+    }
+
+    [Fact]
+    public async Task Payments_waiting_to_be_applied_and_a_worker_that_failed_are_down()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
+        h.Db.WebhookEvents.AddRange(
+            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-1", "charge.success", "r1", "{}", Now.AddMinutes(-20)),
+            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-2", "charge.success", "r2", "{}", Now.AddMinutes(-1)));   // still on its way
+        h.Db.SaveChanges();
+        var tracker = new WorkerHeartbeatTracker(h.Clock);
+        tracker.RecordHeartbeat("Outreach", 10, "Failed", "Resend refused the key.");
+        tracker.RecordHeartbeat("SocialPosts", 10, "Healthy");
+
+        var problems = await Health(h, admin, transcriber, tracker, new AdminHealthMemory());
+        Assert.Equal(["webhook-backlog", "worker-Outreach"], problems.Select(p => p.Key));
+        Assert.StartsWith("1 payment notice waiting", problems[0].Detail);
+        Assert.Equal("Resend refused the key.", problems[1].Detail);
+
+        h.Clock.UtcNow = Now + AdminHealthProblems.FailedRunFor + TimeSpan.FromMinutes(1);   // an old failure is no news
+        Assert.DoesNotContain(await Health(h, admin, transcriber, tracker, new AdminHealthMemory()), p => p.Key == "worker-Outreach");
     }
 
     private static Task<NoteFusion.Shared.Results.Result<AdminConsoleAlertRun>> Alerts(TestHarness h)

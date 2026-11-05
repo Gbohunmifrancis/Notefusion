@@ -74,6 +74,11 @@ export function PaymentsView() {
 
   useEffect(() => setPage(1), [status, provider, debouncedSearch]);
 
+  // The bell's "need a look" opens the work list.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("show") === NEEDS_LOOK) setStatus(NEEDS_LOOK);
+  }, []);
+
   const term = debouncedSearch.trim();
   const filters = {
     ...(status === NEEDS_LOOK ? { needsLook: true } : status === ALL ? {} : { status }),

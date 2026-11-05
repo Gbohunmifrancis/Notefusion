@@ -176,10 +176,11 @@ function useSupportUnread(): number {
 }
 
 /**
- * The nav's unread badges: Support's threads, videos ready to post (Social), feedback that wants an answer and mail since
- * this admin last opened Feedback or Mail, and the Advisor's brief (its follow-ups) until they open the Advisor. Kept live by the feed (`support`, `inbox`, `attention`) and read again every two
- * minutes (a TikTok draft reaching TikTok's inbox is not told live). Opening Feedback or Mail clears its badge, and keeps it
- * clear while the page is open.
+ * The nav's unread badges: Support's threads, videos ready to post (Social), feedback that wants an answer, mail and
+ * payments since this admin last opened Feedback, Mail or Payments, payments that need a look (Payments, until put right),
+ * failed webhooks (Webhooks), what is down (System Health, only while it is), and the Advisor's brief (its follow-ups) until they open the Advisor. Kept live by the feed
+ * (`support`, `inbox`, `attention`; a payment rings `attention`) and read again every two minutes (a TikTok draft reaching
+ * TikTok's inbox is not told live). Opening Feedback, Mail or Payments clears its news, and keeps it clear while the page is open.
  */
 function useNavBadges(pathname: string): Record<string, number> {
   const queryClient = useQueryClient();
@@ -201,7 +202,9 @@ function useNavBadges(pathname: string): Record<string, number> {
       ? "mail"
       : isActivePath(pathname, "/advisor")
         ? "advisor"
-        : null;
+        : isActivePath(pathname, "/payments")
+          ? "payments"
+          : null;
   const here =
     area === "feedback"
       ? attention.data?.feedbackNew ?? 0
@@ -209,7 +212,9 @@ function useNavBadges(pathname: string): Record<string, number> {
         ? attention.data?.mailNew ?? 0
         : area === "advisor"
           ? attention.data?.advisorNew ?? 0
-          : 0;
+          : area === "payments"
+            ? attention.data?.paymentsNew ?? 0
+            : 0;
   const waitingHere = here > 0;
   useEffect(() => {
     if (!area) return;
@@ -226,6 +231,9 @@ function useNavBadges(pathname: string): Record<string, number> {
     "/feedback": attention.data?.feedbackNew ?? 0,
     "/inbox": attention.data?.mailNew ?? 0,
     "/advisor": attention.data?.advisorNew ?? 0,
+    "/payments": (attention.data?.paymentsNew ?? 0) + (attention.data?.paymentsNeedLook ?? 0),
+    "/webhooks": attention.data?.webhooksFailed ?? 0,
+    "/health": attention.data?.health?.length ?? 0,
   };
 }
 
