@@ -21,6 +21,15 @@ const RISE = 16;
 const TAB_BAR = 64;
 
 /**
+ * More room under the toast on a screen with something floating where it would sit (the Result's Save to Library
+ * over its dock, audit M34): set by that screen while it is in front, 0 everywhere else.
+ */
+let lift = 0;
+export function setToastLift(px: number): void {
+  lift = Math.max(0, px);
+}
+
+/**
  * One toast (board 7c): a mint tick and a few words, centred above the tab bar. It arrives, waits
  * and leaves on its own. A plain toast never takes a tap — the screen under it stays usable; one with an
  * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 44 px tall after a hairline.
@@ -89,7 +98,7 @@ export function Toast({
     leave();
   }
 
-  const bottom = Math.max(insets.bottom, spacing.sm) + spacing.xs + TAB_BAR + 16;
+  const bottom = Math.max(insets.bottom, spacing.sm) + spacing.xs + TAB_BAR + 16 + lift;
   const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [reduceMotion ? 0 : RISE, 0] });
 
   return (

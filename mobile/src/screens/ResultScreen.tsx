@@ -9,7 +9,8 @@ import {
   View,
 } from "react-native";
 import { Icon, type IconName } from "../components/Icon";
-import { usePreventRemove } from "@react-navigation/native";
+import { useFocusEffect, usePreventRemove } from "@react-navigation/native";
+import { setToastLift } from "../components/Toast";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Ellipse } from "react-native-svg";
@@ -235,6 +236,11 @@ const DOCK_HEIGHT_GUESS = 70;
 /** Save to Library floats this far over the dock, and the sheet's end leaves room for it (48 + 12). */
 const SAVE_PILL_GAP = 12;
 const SAVE_PILL_ROOM = 48 + SAVE_PILL_GAP;
+
+/** Save to Library floats over the dock: an account's sheet not in the Library yet (never a guest's or the example). */
+function offerSaveFor(s: { guest?: boolean; example?: boolean; savedId?: string | null; awaitingSave: boolean }): boolean {
+  return !s.guest && !s.example && (!s.savedId || s.awaitingSave);
+}
 
 type Panel = "transpose" | "lyrics" | "parts" | "sing" | "export" | "fix";
 
@@ -1726,6 +1732,17 @@ export function ResultScreen({ route, navigation }: Props) {
     });
   });
 
+  // A toast (an Undo after a doh or hymnbook change) rose where the floating Save to Library sits, over it (audit M34):
+  // while the pill shows, toasts sit above it. The toast's own place is 84 px over the safe area (the tab bar's).
+  const pillShown = offerSaveFor({ guest, example, savedId, awaitingSave }) && !naming;
+  const toastLift = pillShown ? 10 + (preview ? dockHeight + SAVE_PILL_GAP : 0) + SAVE_PILL_ROOM - 84 : 0;
+  useFocusEffect(
+    React.useCallback(() => {
+      setToastLift(toastLift);
+      return () => setToastLift(0);
+    }, [toastLift]),
+  );
+
   // Leaving a fresh sheet untouched used to say nothing: it was never in the Library and left Home after a day. Now
   // the toast (drawn above the navigator, so it outlives this screen) says where it is and saves it with one tap.
   const leavingUnsaved = useRef({ id: null as string | null, quiet: false });
@@ -1735,6 +1752,7 @@ export function ResultScreen({ route, navigation }: Props) {
       navigation.addListener("beforeRemove", () => {
         const { id, quiet } = leavingUnsaved.current;
         if (!id || quiet) return;
+        setToastLift(0); // shown on the screen underneath, which has no pill to clear
         showToast("Not saved. It stays on Home for a day.", {
           action: {
             label: "Save",
@@ -1935,7 +1953,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
   const hasScore = scoreXml.length > 0;
   /** A sheet not in the Library (deleted and opened again, or from before option A): one tap saves it as titled. */
-  const offerSave = !guest && !example && (!savedId || awaitingSave);
+  const offerSave = offerSaveFor({ guest, example, savedId, awaitingSave });
 
   const insets = useSafeAreaInsets();
   /**
