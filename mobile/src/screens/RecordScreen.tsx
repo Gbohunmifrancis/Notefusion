@@ -102,6 +102,9 @@ import { guestPreviewStore } from "../lib/guestPreviewStore";
 
 type Mode = "melody" | "poly" | "choir" | "chords";
 
+/** The modes the worker reads as the whole mixture, never isolating a voice (server queue._MIXTURE_MODES). */
+const readsWhole = (mode: Mode) => mode === "poly" || mode === "chords";
+
 /**
  * The modes as the picker lists them; the first `title` is what the top bar's pill says.
  * "Choir" is a whole choir singing in parts: each part comes back as it was sung. "Chords" is a
@@ -866,7 +869,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   function askIfSong(cancelable: boolean, fromMic: boolean): Promise<boolean | null> {
     return new Promise<boolean | null>((resolve) => {
       const choose = (kind: "song" | "voice") => {
-        void setImportKind(kind);
+        // Remembered for files only: a song imported once must not make the next take from the mic a song.
+        if (!fromMic) void setImportKind(kind);
         resolve(kind === "song");
       };
       const choices = recordKindChoices(importKind(), {
@@ -876,7 +880,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         freeRemaining,
         boughtRemaining,
         trialRemaining: freeTrialRemaining,
-      }, { answered: importKindAnswered(), fromMic });
+      }, { answered: fromMic ? false : importKindAnswered(), fromMic });
       showDialog({
         title: "What is this recording?",
         message: "A song's lead vocal is lifted out of the band first, so the notes come from the voice.",
@@ -976,7 +980,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // A page is staff notation (the worker reads it) or tonic solfa (the server reads it with Claude): asked.
       const notation = isPageFile(asset.name) ? await askPageNotation() : "staff";
       if (notation === null) return;
-      const separate = isScore || mode === "chords" ? false : await askIfSong(true, false);
+      // Polyphonic and Chords are read whole by the worker (queue._MIXTURE_MODES): there is no voice to lift out, so
+      // asking would only make it a song and spend a song credit for nothing.
+      const separate = isScore || readsWhole(mode) ? false : await askIfSong(true, false);
       if (separate === null) return;
       const send = async (isolate: boolean) => {
         setPhase("uploading");
@@ -1054,13 +1060,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       const heldId = enqueueTake({
         fileUri: uri,
         fileName: name,
-        opts: { ...base, separate: mode !== "chords" && importKindAnswered() && importKind() === "song" && !songNeedsCredit },
+        opts: { ...base, separate: false },
         held: true,
       });
-      // A phone held up to a speaker records a song as surely as a file import does, and a song
-      // transcribed whole comes back as a scatter of wrong notes — so the same question, with the
-      // same remembered answer, and no cancel because the take is already made.
-      const separate = mode === "chords" ? false : ((await askIfSong(false, true)) ?? false);
+      // A hummed or sung take goes straight off as a tune: the worker listens for a band behind a melody take and
+      // lifts the voice out itself, without charging a song (queue._sounds_like_a_song), so asking cost every hum a
+      // tap. Polyphonic and Chords are read whole. Only a choir take is asked whether a band is behind it, with a mic
+      // take's own default (voice), never the answer last given for a file.
+      const separate = mode === "choir" ? ((await askIfSong(false, true)) ?? false) : false;
       const send = async (isolate: boolean) => {
         setPhase("uploading");
         const opts = { ...base, separate: isolate };
