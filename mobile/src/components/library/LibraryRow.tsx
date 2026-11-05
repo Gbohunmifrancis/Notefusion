@@ -69,7 +69,9 @@ export function LibraryRow({
   const dayLine = libraryRowLine(item, withFolder, new Date());
   // Under the opening, the day line; on a filed, unopened sheet the "Saved automatically" line, naming the folder
   // when the line above does not (it does when there is no opening and the day line takes its place).
-  const third = brief ? null : unopened ? "saved" : solfa ? "day" : null;
+  // Brief (Home's recent rows) keeps only the "Not saved" line (audit M25): a 7 px blue dot alone said an unsaved
+  // result would leave the phone in a day.
+  const third = unopened ? "saved" : brief ? null : solfa ? "day" : null;
 
   return (
     <Touchable
