@@ -619,12 +619,31 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // A member who chose "Add more Pro time" sees the plans: each payment covers one period, and a
   // new one starts when the current time ends.
   const [extending, setExtending] = useState(false);
+  // "Start a choir" opens the same plans: its heading says so rather than "Add time".
+  const [startingChoir, setStartingChoir] = useState(false);
   // Until this screen's own read lands, the app's copy of the membership says which screen this is, so a member's
   // title does not flip from "NoteFusion Pro" to "Membership" and the paywall's hero does not pop in once it does.
   const membership = subscription ?? liveSubscription ?? null;
   // Pro paused on Google Play's account hold shows the member screen with its fix, not the plans.
   const onHold = play && isOnHold(membership);
   const isActive = ((membership?.isActive ?? false) || onHold) && !extending;
+  // A member looking at the plans: Back (the header's, Android's button or gesture) returns to the member view, not
+  // out of the screen, which read as the time-adding having been the whole page.
+  const backToMember = useRef(false);
+  backToMember.current = extending && ((membership?.isActive ?? false) || onHold);
+  useEffect(
+    () =>
+      navigation.addListener("beforeRemove", (e: any) => {
+        // Only a step back: the screen replaced by the choir after a purchase still goes.
+        const type = e.data?.action?.type;
+        if (!backToMember.current || (type !== "GO_BACK" && type !== "POP")) return;
+        e.preventDefault();
+        backToMember.current = false;
+        setExtending(false);
+        setStartingChoir(false);
+      }),
+    [navigation],
+  );
   // The one-song purchase, for a free account only (the server hides it from members too); listed
   // first, beside Pro, as the smallest thing to buy.
   const singlePlan =
@@ -659,7 +678,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
     } else if (hadPending.current) {
       const was = hadPending.current;
       hadPending.current = null;
+      backToMember.current = false;
       setExtending(false);
+      setStartingChoir(false);
       if (was.single && (liveSubscription?.boughtTranscriptionsTotal ?? 0) > was.bought && navigation.canGoBack()) {
         navigation.goBack();
         return;
@@ -708,10 +729,10 @@ export function UpgradeScreen({ navigation, route }: Props) {
       >
         {/* ── Header: the app's shared back button (board n-ux-low Q2b g). A member's page opens as Settings and
             Notifications do, with its title under it; the paywall keeps its title beside it. ── */}
-        {isActive ? (
-          <View style={styles.memberHead}>
+        {isActive || backToMember.current ? (
+          <View style={[styles.memberHead, !isActive && styles.extendHead]}>
             <BackButton />
-            <PageTitle>Membership</PageTitle>
+            <PageTitle>{isActive ? "Membership" : startingChoir ? "Start a choir" : "Add time"}</PageTitle>
           </View>
         ) : (
           <View style={styles.headerRow}>
@@ -726,7 +747,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
         )}
 
         {/* ── Hero badge (only on paywall when not active), there from the first frame ── */}
-        {!isActive && (
+        {!isActive && !backToMember.current && (
           <View style={styles.hero}>
             <LinearGradient
               colors={gradients.brand}
@@ -785,6 +806,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
             // preselected, the choir folded into one row, so one tap on Pay bought Pro time instead.
             onStartChoir={() => {
               setExtending(true);
+              setStartingChoir(true);
               const first = plansInOrder(choirPlans)[0];
               if (first) setSelectedId(first.id);
               setChoirOpen(true);
@@ -1710,6 +1732,10 @@ const makeStyles = (c: Palette, s: Shadows) =>
     /** Settings' spacing: the back button a step under the safe area, the title under it. */
     memberHead: {
       marginTop: spacing.xs,
+    },
+    /** A member adding time: the plans start where the member hub's first group does. */
+    extendHead: {
+      marginBottom: 20,
     },
     hubFirst: {
       marginTop: 20,
