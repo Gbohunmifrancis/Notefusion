@@ -2189,6 +2189,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
+                    b.Property<DateTime?>("NeedsPersonSinceUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Path")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

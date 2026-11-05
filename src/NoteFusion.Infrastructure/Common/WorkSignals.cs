@@ -17,6 +17,12 @@ public enum Work
 
     /// <summary>A post was scheduled from the Social page (<see cref="SocialPost"/>): <c>SocialPublishWorker</c>.</summary>
     SocialPosts,
+
+    /// <summary>
+    /// A support message (<see cref="SupportMessage"/>) or feedback (<see cref="UserFeedback"/>) was saved:
+    /// <c>SupportAssistantWorker</c>, which answers it within a minute.
+    /// </summary>
+    SupportReplies,
 }
 
 /// <summary>

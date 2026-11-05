@@ -95,6 +95,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case SocialPost: // "post now" goes out at once; a later time is the sweep's
                     staged.Work.Add(Work.SocialPosts);
                     break;
+                case SupportMessage or UserFeedback: // the assistant answers within a minute
+                    staged.Work.Add(Work.SupportReplies);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;

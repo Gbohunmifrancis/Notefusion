@@ -17,7 +17,7 @@ public sealed class SupportAssistantTests
     private static readonly DateTime Now = new(2026, 11, 2, 9, 0, 0, DateTimeKind.Utc);
     private const string VisitorKey = "vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv";
     private const string CanAnswer = """{"canResolve":true,"reply":" Your free ones come back on Friday at 6pm. Someone from the team will see this too. ","notes":""}""";
-    private const string CannotAnswer = """{"canResolve":false,"reply":"","notes":"Refund request."}""";
+    private const string CannotAnswer = """{"canResolve":false,"reply":"Thanks, Ada. Someone from the team will look at your payment and reply here.","notes":"Asks for a refund for a song that failed."}""";
     private const string Complaint = """{"complaint":true,"problem":"the song link that wouldn't download."}""";
     private const string NoComplaint = """{"complaint":false,"problem":""}""";
 
@@ -57,7 +57,7 @@ public sealed class SupportAssistantTests
                 .Handle(new ReplySupportCommand(id, body), default);
 
         public Task<int> Answer(FakeClaude claude)
-            => new AnswerSupportWhileAwayCommandHandler(H.Db, H.Clock, claude, Settings, Events, H.Push, H.WebPush)
+            => new AnswerSupportWhileAwayCommandHandler(H.Db, H.Clock, claude, Settings, Events, H.Push, H.WebPush, H.Email)
                 .Handle(new AnswerSupportWhileAwayCommand(), default);
 
         public Task<FollowUpSupportResult> FollowUp(FakeClaude claude, NoteFusion.Application.Common.Interfaces.IEmailQuota? quota = null)
@@ -72,18 +72,18 @@ public sealed class SupportAssistantTests
     }
 
     [Fact]
-    public async Task While_no_one_is_in_it_answers_what_the_facts_answer_as_the_assistant()
+    public async Task Within_seconds_it_answers_what_the_facts_answer_as_the_assistant()
     {
         using var w = new World();
         var ada = w.Customer();
         await w.Say("When do my free ones come back?", ada.Id);
         var claude = new FakeClaude(CanAnswer);
 
-        w.H.Clock.UtcNow = Now.AddMinutes(5);
-        Assert.Equal(0, await w.Answer(claude));   // not before the wait
+        w.H.Clock.UtcNow = Now.AddSeconds(5);
+        Assert.Equal(0, await w.Answer(claude));   // a second line typed straight after is answered with it
         Assert.Empty(claude.Asks);
 
-        w.H.Clock.UtcNow = Now.AddMinutes(11);
+        w.H.Clock.UtcNow = Now.AddSeconds(Settings.AutoReplyAfterSeconds + 1);
         Assert.Equal(1, await w.Answer(claude));
 
         Assert.EndsWith(SupportRules.AnswerAlone, Assert.Single(claude.Asks).Text);
@@ -95,6 +95,7 @@ public sealed class SupportAssistantTests
         Assert.True(w.Thread().UnreadByAdmin);   // still the team's to read
         var push = Assert.Single(w.H.Push.Sent, p => p.Recipients.Contains(ada.Id));
         Assert.Equal(SupportRules.AssistantName, push.Message.Title);
+        Assert.Empty(w.H.Email.CustomEmails);   // answered: nobody is needed
 
         // The same message is never looked at twice.
         w.H.Clock.UtcNow = Now.AddMinutes(30);
@@ -103,29 +104,92 @@ public sealed class SupportAssistantTests
     }
 
     [Fact]
-    public async Task It_stays_quiet_when_it_cannot_answer_or_a_person_has_opened_the_thread()
+    public async Task When_it_cannot_answer_it_says_a_person_will_reply_and_emails_the_admins_once()
     {
         using var w = new World();
         var ada = w.Customer();
+        w.Admin();
         await w.Say("Please refund my payment.", ada.Id);
         var cannot = new FakeClaude(CannotAnswer);
 
-        w.H.Clock.UtcNow = Now.AddMinutes(11);
-        Assert.Equal(0, await w.Answer(cannot));
-        Assert.Single(cannot.Asks);
-        Assert.DoesNotContain(w.Messages(), m => m.Automatic);
-        Assert.Equal(Now, w.Thread().AutoReplyCheckedAtUtc);   // looked at once
+        w.H.Clock.UtcNow = Now.AddMinutes(1);
+        Assert.Equal(1, await w.Answer(cannot));
+        var told = w.Messages()[^1];
+        Assert.True(told.Automatic);
+        Assert.Contains("Someone from the team", told.Body);
+        Assert.NotNull(w.Thread().NeedsPersonSinceUtc);
+        var mail = Assert.Single(w.H.Email.CustomEmails);
+        Assert.Equal("francis@notefusion.studio", mail.To.Email);
+        Assert.StartsWith("Support needs you: Asks for a refund", mail.Subject);
+        Assert.Contains("Please refund my payment.", mail.BodyHtml);
+        Assert.Equal(Settings.SupportConsoleUrl, mail.CtaUrl);
 
-        // A new message, but an admin has opened the thread: they are in.
-        w.H.Clock.UtcNow = Now.AddMinutes(20);
+        // They write again and it still needs a person: no second "someone will reply", no second email.
+        w.H.Clock.UtcNow = Now.AddMinutes(3);
         await w.Say("Hello?", ada.Id);
+        w.H.Clock.UtcNow = Now.AddMinutes(4);
+        Assert.Equal(0, await w.Answer(cannot));
+        Assert.Equal(2, cannot.Asks.Count);
+        Assert.Single(w.Messages(), m => m.Automatic);
+        Assert.Single(w.H.Email.CustomEmails);
+    }
+
+    [Fact]
+    public async Task A_thread_waiting_on_a_person_is_never_checked_in_on_or_closed()
+    {
+        using var w = new World();
+        var ada = w.Customer();
+        w.Admin();
+        await w.Say("Please refund my payment.", ada.Id);
+        w.H.Clock.UtcNow = Now.AddMinutes(1);
+        await w.Answer(new FakeClaude(CannotAnswer));   // "someone will reply" is the last word
+
+        w.H.Clock.UtcNow = Now.AddDays(6);
+        var stillOpen = new FakeClaude(Complaint);
+        Assert.Equal(new FollowUpSupportResult(0, 0), await w.FollowUp(stillOpen));
+        Assert.Empty(stillOpen.Asks);
+        Assert.False(w.Thread().IsClosed);
+    }
+
+    [Fact]
+    public async Task An_admin_opening_the_thread_does_not_stop_it_but_an_admins_answer_does()
+    {
+        using var w = new World();
+        var ada = w.Customer();
+        var admin = w.Admin();
+        var id = await w.Say("When do my free ones come back?", ada.Id);
         var c = w.H.Db.SupportConversations.Single();
-        c.ReadByAdmin(Now.AddMinutes(21));
+        c.ReadByAdmin(Now.AddSeconds(5));   // the console has it open
         w.H.Db.SaveChanges();
-        w.H.Clock.UtcNow = Now.AddMinutes(40);
         var can = new FakeClaude(CanAnswer);
+
+        w.H.Clock.UtcNow = Now.AddMinutes(1);
+        Assert.Equal(1, await w.Answer(can));
+
+        // A person answers, then the customer writes again: the person is in, the assistant leaves it to them.
+        w.H.Clock.UtcNow = Now.AddMinutes(2);
+        await w.Reply(id, admin, "Hi Ada, Friday at 6pm.");
+        w.H.Clock.UtcNow = Now.AddMinutes(3);
+        await w.Say("Thanks! And can I get a refund?", ada.Id);
+        w.H.Clock.UtcNow = Now.AddMinutes(4);
         Assert.Equal(0, await w.Answer(can));
-        Assert.Empty(can.Asks);
+        Assert.Single(can.Asks);
+        Assert.Null(w.Thread().NeedsPersonSinceUtc);
+    }
+
+    [Fact]
+    public async Task When_claude_fails_nothing_is_said_and_the_admins_are_emailed()
+    {
+        using var w = new World();
+        var ada = w.Customer();
+        w.Admin();
+        await w.Say("The app closes when I press Save.", ada.Id);
+
+        w.H.Clock.UtcNow = Now.AddMinutes(1);
+        Assert.Equal(0, await w.Answer(new FakeClaude(_ => NoteFusion.Shared.Results.Result.Failure<string>(
+            NoteFusion.Shared.Results.Error.Network("Claude", "down")))));
+        Assert.DoesNotContain(w.Messages(), m => m.Automatic);
+        Assert.Contains("couldn't answer", Assert.Single(w.H.Email.CustomEmails).Subject);
     }
 
     [Fact]
