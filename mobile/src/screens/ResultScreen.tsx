@@ -249,6 +249,15 @@ const PRACTICE_PART_KEY = "nf.practice.part";
 type SolfaStyle = SolfaLayout;
 /** The way of reading a sheet chosen last on this device; every sheet opens on it. */
 const NOTATION_VIEW_KEY = "nf.result.view";
+
+/** Fix a note's phrasings, as chips that fill its box: the ones lib/sheetEdit reads. */
+const FIX_EXAMPLES = [
+  "make the second m an f",
+  "change note 5 to s",
+  "move the last d up an octave",
+  "change every t to ta",
+  "delete note 6",
+] as const;
 const NOTATION_VIEWS: readonly string[] = ["bars", "grid", "curwen", "hymn", "staff"];
 
 /**
@@ -2468,6 +2477,8 @@ export function ResultScreen({ route, navigation }: Props) {
               {savedId && !awaitingSave ? null : <Text style={styles.panelHint}>Give this sheet a name so you can find it later.</Text>}
               <TextField
                 label="Title"
+                // Opened by the pencil or the title to type a name (audit L72): the keyboard comes with it.
+                autoFocus
                 value={title}
                 onChangeText={setTitle}
                 onBlur={commitTitle}
@@ -2988,9 +2999,22 @@ export function ResultScreen({ route, navigation }: Props) {
                 returnKeyType="done"
                 maxLength={120}
               />
-              <Text style={styles.panelHint}>
-                Or “change note 5 to s”, “move the last d up an octave”, “change every t to ta”, “delete note 6”. Bars are counted as the staff numbers them.
-              </Text>
+              {/* The ways it can be said, as chips that fill the box (audit L72: quoted in a sentence, none could be
+                  tapped): one is changed to the note meant rather than typed out. */}
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
+                {FIX_EXAMPLES.map((phrase) => (
+                  <Touchable
+                    key={phrase}
+                    style={styles.chip}
+                    radius={radii.pill}
+                    onPress={() => setFixText(phrase)}
+                    accessibilityLabel={`Start from “${phrase}”`}
+                  >
+                    <Text style={styles.chipText}>{phrase}</Text>
+                  </Touchable>
+                ))}
+              </ScrollView>
+              <Text style={styles.panelHint}>Tap one to start from it. Bars are counted as the staff numbers them.</Text>
               {fixSaid ? <Text style={[styles.panelHint, styles.panelHintStrong]} accessibilityLiveRegion="polite">{fixSaid}</Text> : null}
               <View style={styles.fixActions}>
                 <Button label="Change it" size="sm" onPress={fixNote} disabled={!fixText.trim()} />
