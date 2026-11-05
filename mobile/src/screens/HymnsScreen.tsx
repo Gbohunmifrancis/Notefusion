@@ -333,10 +333,16 @@ export function HymnsScreen() {
         <View accessible accessibilityLabel="Loading the hymns">
           <Skeleton height={44} radius={22} style={styles.searchSkeleton} />
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={styles.row}>
+            // The real row's height (audit L52): each bar sits in its line's own height, and the row keeps its divider,
+            // so the list does not jump down as the hymns arrive.
+            <View key={i} style={[styles.row, styles.rowDivided]}>
               <View style={styles.rowText}>
-                <Skeleton width="62%" height={14} radius={radii.sm} />
-                <Skeleton width="44%" height={11} radius={radii.sm} style={styles.skeletonGap} />
+                <View style={styles.skeletonTitle}>
+                  <Skeleton width="62%" height={14} radius={radii.sm} />
+                </View>
+                <View style={styles.skeletonSub}>
+                  <Skeleton width="44%" height={11} radius={radii.sm} />
+                </View>
               </View>
               <Skeleton width={42} height={12} radius={radii.sm} />
             </View>
@@ -745,7 +751,9 @@ const makeStyles = (c: Palette) =>
     searchClear: { width: 44, height: 44, marginRight: -11, alignItems: "center", justifyContent: "center" },
     searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, height: "100%", paddingVertical: 0 },
     searchSkeleton: { marginBottom: spacing.md },
-    skeletonGap: { marginTop: 7 },
+    /** The title's and the line under it's heights, as `rowTitle` and `rowSub` draw them. */
+    skeletonTitle: { height: 20, justifyContent: "center" },
+    skeletonSub: { height: 17, marginTop: 2, justifyContent: "center" },
 
     // The season's shelf (boards d-christmas/02, j-halloween/02): a pine or pumpkin tile, cards that open with their solfa.
     shelf: { marginBottom: spacing.xs },
