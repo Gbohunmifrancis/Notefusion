@@ -20,8 +20,19 @@ interface SkeletonProps {
 }
 
 /**
+ * What a placeholder made of skeletons says to a screen reader: "Loading", busy, once for the whole block. Spread it
+ * on the block's container (as the two placeholders below do); the bars themselves are never read.
+ */
+export const loadingA11y = {
+  accessible: true,
+  accessibilityLabel: "Loading",
+  accessibilityState: { busy: true },
+} as const;
+
+/**
  * Base animated skeleton element.
  * Pulses gently between 0.35 and 0.85 opacity using the native driver for 60fps performance.
+ * Hidden from screen readers: a bar says nothing, its container says "Loading" (`loadingA11y`).
  */
 export function Skeleton({
   width = "100%",
@@ -61,6 +72,8 @@ export function Skeleton({
 
   return (
     <Animated.View
+      importantForAccessibility="no"
+      accessibilityElementsHidden
       style={[
         {
           width,
@@ -83,6 +96,7 @@ export function TranscriptionRowSkeleton() {
 
   return (
     <View
+      {...loadingA11y}
       style={[
         styles.row,
         {
@@ -114,6 +128,7 @@ export function PlanCardSkeleton() {
 
   return (
     <View
+      {...loadingA11y}
       style={[
         styles.planCard,
         {

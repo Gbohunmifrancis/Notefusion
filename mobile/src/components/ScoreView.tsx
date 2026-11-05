@@ -34,6 +34,7 @@ import { doubtfulBeats, isDoubtfulNote } from "../lib/confidence";
 import { beatKey, buildMusicXml, onsetIndexMap, resolveKeySignature } from "../lib/musicxml";
 import { useColors, useThemedStyles } from "../lib/theme";
 import { expectedStaveHeight, MIN_STAVE_HEIGHT, skeletonStaffTops, STAFF_LINE_GAP } from "../lib/staveLayout";
+import { Button } from "./Button";
 import { ProblemNote } from "./ProblemNote";
 
 const ENGRAVER_HTML = require("../../assets/engraver/index.html") as number;
@@ -129,8 +130,23 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
   useEffect(() => {
     if (__DEV__ && error !== null) console.warn("[score]", error);
   }, [error]);
+  /**
+   * Try again (audit L68: the failure said "Please try again" and offered nothing to tap): a fresh page under the
+   * skeleton, the engraver's page read again if that was what failed, and the bars drawn as on first open.
+   */
+  const [attempt, setAttempt] = useState(0);
+  const tryAgain = () => {
+    setError(null);
+    setReady(false);
+    setRendered(false);
+    firstDraw.current = true;
+    shown.setValue(0);
+    setDrawn(false);
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
+    if (html !== null) return;
     let live = true;
     loadEngraverHtml().then(
       (text) => {
@@ -143,7 +159,9 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
     return () => {
       live = false;
     };
-  }, []);
+    // Read again only on Try again, and only while it has not been read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attempt]);
 
   const xml = useMemo(
     () =>
@@ -279,6 +297,7 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
       <Animated.View style={[styles.box, { height: box }]}>
         {html === null ? null : (
           <WebView
+            key={attempt}
             ref={webRef}
             source={{ html }}
             onMessage={onMessage}
@@ -310,7 +329,12 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
           </Animated.View>
         )}
       </Animated.View>
-      {error !== null && <ProblemNote style={styles.error}>Could not draw the stave. Please try again.</ProblemNote>}
+      {error !== null ? (
+        <View style={styles.error}>
+          <ProblemNote>Could not draw the stave.</ProblemNote>
+          <Button label="Try again" variant="text" size="sm" icon="retry" onPress={tryAgain} style={styles.errorAction} />
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -431,4 +455,6 @@ const makeStyles = (c: Palette) =>
     error: {
       paddingHorizontal: spacing.md,
     },
+    /** Under the words, past the amber sign: its 15 + 6 px less the text button's own 12. */
+    errorAction: { alignSelf: "flex-start", marginLeft: 9 },
   });

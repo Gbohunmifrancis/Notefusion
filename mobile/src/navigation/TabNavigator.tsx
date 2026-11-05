@@ -92,7 +92,8 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       // Floating, the gap around the pill lets touches through to the screen; docked, the glass is all bar.
       pointerEvents={docked ? "auto" : "box-none"}
     >
-      <View style={[styles.bar, docked && styles.barDocked]}>
+      {/* A tab list of tabs, so a screen reader says "tab, 2 of 5, selected" rather than five loose buttons. */}
+      <View style={[styles.bar, docked && styles.barDocked]} accessibilityRole="tablist">
         {TAB_ORDER.map((name) => {
           const cell = CELLS[name];
           const route = state.routes.find((r) => r.name === name);
@@ -111,8 +112,8 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
               <Touchable
                 key={name}
                 accessibilityLabel="Record"
-                accessibilityState={focused ? { selected: true } : {}}
-                accessibilityRole="button"
+                accessibilityState={{ selected: focused }}
+                accessibilityRole="tab"
                 onPress={onPress}
                 haptic="medium"
                 scaleTo={motion.scale.large}
@@ -132,9 +133,9 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Touchable
               key={name}
-              accessibilityState={focused ? { selected: true } : {}}
+              accessibilityState={{ selected: focused }}
               accessibilityLabel={cell.label}
-              accessibilityRole="button"
+              accessibilityRole="tab"
               onPress={onPress}
               ripple="borderless"
               style={styles.tabItem}

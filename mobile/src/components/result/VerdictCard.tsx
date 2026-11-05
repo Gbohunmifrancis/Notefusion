@@ -99,16 +99,23 @@ export function VerdictCard({ jobId }: { jobId: string }) {
               </Touchable>
             ))}
           </View>
-          <TextInput
-            style={styles.note}
-            value={note}
-            onChangeText={setNote}
-            placeholder="Anything else? (optional)"
-            placeholderTextColor={c.textMuted}
-            multiline
-            maxLength={2000}
-            accessibilityLabel="Anything else? (optional)"
-          />
+          {/* A label that stays once something is typed (audit L73: the placeholder alone went as the first word did). */}
+          <View style={styles.field}>
+            <Text style={styles.hint} nativeID="verdict-note-label">
+              Anything else? (optional)
+            </Text>
+            <TextInput
+              style={styles.note}
+              value={note}
+              onChangeText={setNote}
+              placeholder="In your own words"
+              placeholderTextColor={c.textMuted}
+              multiline
+              maxLength={2000}
+              accessibilityLabel="Anything else? Optional"
+              accessibilityLabelledBy="verdict-note-label"
+            />
+          </View>
           <Button label="Send" size="sm" loading={sending} onPress={() => void send(verdict)} />
           <Text style={styles.small}>It goes to the people who tune the engine.</Text>
         </View>
@@ -144,6 +151,7 @@ const makeStyles = (c: Palette) =>
     chipText: { fontFamily: fonts.medium, fontSize: 15, color: c.text },
     chipTextOn: { color: c.accent },
     more: { gap: 10 },
+    field: { gap: 6 },
     hint: { fontFamily: fonts.medium, fontSize: 14, color: c.textMuted },
     note: {
       minHeight: 64,

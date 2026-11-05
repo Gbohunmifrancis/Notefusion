@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "../components/Icon";
 import { useFocusEffect, useIsFocused, useNavigation, useScrollToTop } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -40,6 +41,7 @@ import { useOpening } from "../lib/useOpening";
 import { onTakeChange, useOutbox, useSendProgress } from "../lib/outbox";
 import { REFRESH_FAILED, isUnopened } from "../lib/savedSheet";
 import { parseUtc, sheetCount } from "../lib/sheetMeta";
+import { withMonthHeaders, type LibraryEntry } from "../lib/libraryMonths";
 import { EXAMPLE_HYMN, offerExample } from "../lib/exampleSheet";
 import { matchesWords } from "../lib/hymnPack";
 import { useReachability } from "../lib/connectivity";
@@ -56,6 +58,14 @@ import type { RootStackParams } from "../navigation/types";
 const ICON_BTN = 40;
 /** The open search pill, and every target in the header's rows: 44 px to a thumb (board m-ux-medium P2d). */
 const TARGET = 44;
+
+/**
+ * The folder tab and the sort last chosen, kept on this phone (audit L42): the Library opened on All, newest first,
+ * every visit, whatever the singer had picked. Per device, as a view of the list, not the account's.
+ */
+const FOLDER_KEY = "nf.library.folder";
+const SORT_KEY = "nf.library.sort";
+type SortOrder = "newest" | "oldest";
 
 /**
  * LibraryScreen — the night board's "06 · Library": every tab's header (the count over "Library", search, the
@@ -88,9 +98,29 @@ export function LibraryScreen() {
 
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
-  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   // Folders ("Sunday choir", "Easter service"): the tab chosen, and the sheets waiting for a new name.
   const [folder, setFolder] = useState<string | null>(null);
+  /** A choice made before the remembered one was read wins over it. */
+  const chosen = useRef({ folder: false, sort: false });
+  useEffect(() => {
+    AsyncStorage.multiGet([FOLDER_KEY, SORT_KEY])
+      .then(([[, f], [, o]]) => {
+        if (f && !chosen.current.folder) setFolder(f);
+        if ((o === "newest" || o === "oldest") && !chosen.current.sort) setSortOrder(o);
+      })
+      .catch(() => undefined);
+  }, []);
+  function pickFolder(f: string | null) {
+    chosen.current.folder = true;
+    setFolder(f);
+    (f === null ? AsyncStorage.removeItem(FOLDER_KEY) : AsyncStorage.setItem(FOLDER_KEY, f)).catch(() => undefined);
+  }
+  function pickSort(o: SortOrder) {
+    chosen.current.sort = true;
+    setSortOrder(o);
+    AsyncStorage.setItem(SORT_KEY, o).catch(() => undefined);
+  }
   const [sharingFolder, setSharingFolder] = useState(false);
   // A folder's link is only known once it has been asked for (asking makes it), so the
   // banner can say "shared" for the folders shared during this visit and no others.
@@ -167,10 +197,12 @@ export function LibraryScreen() {
     if (reach === "online" && (offline || loadError)) load();
   }, [reach]);
 
-  // A folder emptied by a move or a delete no longer has a tab; fall back to All.
+  // A folder emptied by a move or a delete no longer has a tab; fall back to All. Only once the list has answered:
+  // before that there are no folders, and the remembered tab would be dropped as it is restored. The fallback is not
+  // remembered, so a list that failed to load does not forget the singer's tab.
   useEffect(() => {
-    if (folder !== null && !folders.includes(folder)) setFolder(null);
-  }, [folder, folders]);
+    if (!loading && folder !== null && !folders.includes(folder)) setFolder(null);
+  }, [folder, folders, loading]);
 
   // Android back leaves select mode, then closes the search, before it leaves the screen.
   useFocusEffect(
@@ -199,6 +231,11 @@ export function LibraryScreen() {
       return sortOrder === "newest" ? tB - tA : tA - tB;
     });
   }, [filteredItems, sortOrder]);
+  // Sorted by date, the list reads by month (audit L42): a month's name above its first sheet once there are two.
+  const entries = React.useMemo(
+    () => withMonthHeaders(sortedItems, (i) => parseUtc(i.createdAtUtc), new Date()),
+    [sortedItems],
+  );
 
   const selectedItems = items.filter((i) => selected.has(i.id));
 
@@ -233,7 +270,7 @@ export function LibraryScreen() {
   /** The sheet loading (`openItem`): its row says "Opening…" after 300 ms. */
   const opening = useOpening();
   // Tapping Library again while on it scrolls back to the top.
-  const listRef = useRef<FlatList<SavedTranscription>>(null);
+  const listRef = useRef<FlatList<LibraryEntry<SavedTranscription>>>(null);
   useScrollToTop(listRef);
 
   function closeSearch() {
@@ -308,13 +345,13 @@ export function LibraryScreen() {
           // The active order is marked with a tick rather than by
           // appending " ✓" to the label, as the OS sheet had to.
           selected: sortOrder === "newest",
-          onPress: () => setSortOrder("newest"),
+          onPress: () => pickSort("newest"),
         },
         {
           label: "Oldest first",
           icon: "arrow-up",
           selected: sortOrder === "oldest",
-          onPress: () => setSortOrder("oldest"),
+          onPress: () => pickSort("oldest"),
         },
         { label: "Cancel", style: "cancel" },
       ],
@@ -390,7 +427,7 @@ export function LibraryScreen() {
             return (
               <Touchable
                 key={f ?? "__all"}
-                onPress={() => setFolder(f)}
+                onPress={() => pickFolder(f)}
                 style={styles.tab}
                 ripple={false}
                 // 44 tall; wider to a thumb by half the 22 px gap to the next tab on each side.
@@ -476,8 +513,9 @@ export function LibraryScreen() {
         </Touchable>
       )}
 
-      {/* Below "On its way", the sheets themselves, so the two lists read apart (board 13). */}
-      {(outbox.length > 0 || song.row) && sortedItems.length > 0 ? (
+      {/* Below "On its way", the sheets themselves, so the two lists read apart (board 13); a month's name does that
+          when the list opens with one. */}
+      {(outbox.length > 0 || song.row) && sortedItems.length > 0 && entries[0]?.kind !== "month" ? (
         <Text style={styles.sheetsEyebrow} accessibilityRole="header">
           All sheets
         </Text>
@@ -524,7 +562,7 @@ export function LibraryScreen() {
       {query.trim() ? (
         <Button label="Clear search" variant="secondary" onPress={closeSearch} style={styles.emptyButton} />
       ) : folder !== null ? (
-        <Button label="Show all" variant="secondary" onPress={() => setFolder(null)} style={styles.emptyButton} />
+        <Button label="Show all" variant="secondary" onPress={() => pickFolder(null)} style={styles.emptyButton} />
       ) : (
         // The way on from an empty Library: the screen's one primary (board n-ux-low Q4i), and an example to look at
         // until the first sheet exists (Q4j).
@@ -547,9 +585,9 @@ export function LibraryScreen() {
     <Screen edges={["top"]}>
       <FlatList
         ref={listRef}
-        data={sortedItems}
+        data={entries}
         extraData={[selected, actions.folding, opening.opening, actions.actionsFor]}
-        keyExtractor={(t) => t.id}
+        keyExtractor={(e) => (e.kind === "month" ? e.key : e.item.id)}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={() => setScrolls((n) => n + 1)}
@@ -566,30 +604,41 @@ export function LibraryScreen() {
           />
         }
         ListHeaderComponent={header}
-        renderItem={({ item }) => (
-          // A deleted row folds away, and unfolds where it was on Undo (board m-ux-medium P2a).
-          <FoldAway {...actions.foldProps(item.id)}>
-            <LibraryRow
-              item={item}
-              withFolder={folder === null}
-              selecting={selecting}
-              selected={selected.has(item.id)}
-              onPress={() => (selecting ? toggle(item) : void openItem(item))}
-              onLongPress={() => startSelecting(item)}
-              opening={opening.opening === item.id}
-              active={actions.actionsFor?.id === item.id}
-              onMore={() => actions.openActions(item)}
-              offline={
-                offline && !offlineCopies.cached.has(item.id)
-                  ? "missing"
-                  : offlineCopies.keepAll || offlineCopies.pinned.has(item.id)
-                    ? "kept"
-                    : null
-              }
-            />
-          </FoldAway>
-        )}
-        ItemSeparatorComponent={() => <View style={styles.itemDivider} />}
+        renderItem={({ item: entry }) => {
+          if (entry.kind === "month") {
+            return (
+              <Text style={styles.monthHeader} accessibilityRole="header">
+                {entry.label}
+              </Text>
+            );
+          }
+          const item = entry.item;
+          return (
+            // A deleted row folds away, and unfolds where it was on Undo (board m-ux-medium P2a). The hairline above a
+            // row goes with it, and the first row under a month's name has none.
+            <FoldAway {...actions.foldProps(item.id)}>
+              {entry.first ? null : <View style={styles.itemDivider} />}
+              <LibraryRow
+                item={item}
+                withFolder={folder === null}
+                selecting={selecting}
+                selected={selected.has(item.id)}
+                onPress={() => (selecting ? toggle(item) : void openItem(item))}
+                onLongPress={() => startSelecting(item)}
+                opening={opening.opening === item.id}
+                active={actions.actionsFor?.id === item.id}
+                onMore={() => actions.openActions(item)}
+                offline={
+                  offline && !offlineCopies.cached.has(item.id)
+                    ? "missing"
+                    : offlineCopies.keepAll || offlineCopies.pinned.has(item.id)
+                      ? "kept"
+                      : null
+                }
+              />
+            </FoldAway>
+          );
+        }}
         ListEmptyComponent={empty}
       />
       {selecting && (
@@ -597,7 +646,7 @@ export function LibraryScreen() {
           count={selected.size}
           sharing={actions.sharing}
           onClose={() => setSelected(new Set())}
-          onDelete={() => actions.confirmDelete(selectedItems)}
+          onDelete={() => actions.deleteNow(selectedItems)}
           onMove={() => actions.chooseFolder(selectedItems)}
           onShare={() => actions.chooseShare(selectedItems)}
         />
@@ -792,6 +841,16 @@ const makeStyles = (c: Palette) =>
     itemDivider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: c.border,
+    },
+    // As the "All sheets" eyebrow: a quiet label over the month's rows, not a heading that competes with the titles.
+    monthHeader: {
+      fontFamily: fonts.medium,
+      fontSize: 12,
+      color: c.textFaint,
+      textTransform: "uppercase",
+      letterSpacing: 0.8,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.xs,
     },
     skeletonDivider: {
       borderTopWidth: StyleSheet.hairlineWidth,

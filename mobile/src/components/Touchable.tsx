@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
+  View,
   type AccessibilityActionEvent,
   type AccessibilityActionInfo,
   type AccessibilityRole,
@@ -12,6 +13,7 @@ import {
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
@@ -28,7 +30,8 @@ import type { HapticKind } from "../lib/haptics";
  * ripple, and a haptic tick. All three fire on **press-in, not press**: on press is
  * too late to feel connected to the finger, and feedback should still land when the
  * gesture is later cancelled by a scroll — the point is confirming the touch
- * registered, which is true either way.
+ * registered, which is true either way. With Reduce Motion the scale stays put; the
+ * ripple and the haptic still say the touch landed.
  *
  * ── Why Reanimated here and RN `Animated` in `Button.tsx` ─────────────────────
  * Reanimated runs the spring on the UI thread, so it holds up while the JS thread is
@@ -52,6 +55,10 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface Props {
   children: React.ReactNode;
+  /**
+   * A handler that returns a promise (an `async` one) is not run again until that promise settles: a second tap
+   * while the first is still saving, sending or opening would do it twice. A plain handler runs on every tap.
+   */
   onPress?: () => void;
   onLongPress?: () => void;
   /**
@@ -125,14 +132,33 @@ export function Touchable({
 }: Props) {
   const colors = useColors();
   const scale = useSharedValue(1);
+  /** Focus from a keyboard or a D-pad (never a finger): the ring that shows which control it is on. */
+  const [focused, setFocused] = useState(false);
+  const reduceMotion = useReducedMotion();
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
+  /** True while an async `onPress` is still running. */
+  const running = useRef(false);
+  const handlePress = onPress
+    ? () => {
+        if (running.current) return;
+        // `() => void` takes any handler, an async one too; what it gave back says which it was.
+        const result = onPress() as unknown;
+        if (typeof (result as PromiseLike<unknown> | null)?.then !== "function") return;
+        running.current = true;
+        const settle = () => {
+          running.current = false;
+        };
+        (result as PromiseLike<unknown>).then(settle, settle);
+      }
+    : undefined;
+
   const handlePressIn = () => {
     if (disabled) return;
-    scale.value = withSpring(scaleTo, motion.press);
+    if (!reduceMotion) scale.value = withSpring(scaleTo, motion.press);
     haptics.play(haptic);
     onPressIn?.();
   };
@@ -146,10 +172,12 @@ export function Touchable({
 
   return (
     <AnimatedPressable
-      onPress={disabled ? undefined : onPress}
+      onPress={disabled ? undefined : handlePress}
       onLongPress={disabled ? undefined : onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       hitSlop={hitSlop}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
@@ -179,13 +207,21 @@ export function Touchable({
       ]}
     >
       {children}
+      {/* Inside the box and out of its layout, on the control's own corners: nothing moves when it shows. */}
+      {focused ? (
+        <View
+          pointerEvents="none"
+          style={[styles.focusRing, { borderColor: colors.link }, radius !== undefined && { borderRadius: radius }]}
+        />
+      ) : null}
     </AnimatedPressable>
   );
 }
 
-// Nothing here is palette-dependent — the one colour this component needs is the
-// ripple, which is a prop rather than a style — so this stays a plain StyleSheet
+// Nothing here is palette-dependent — the colours this component needs are the
+// ripple, which is a prop rather than a style, and the focus ring's, set inline — so this stays a plain StyleSheet
 // instead of the `makeStyles(palette)` factory the themed components use.
 const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
+  focusRing: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: 2 },
 });

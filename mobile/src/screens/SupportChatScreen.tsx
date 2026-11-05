@@ -213,7 +213,7 @@ const makeStyles = (c: Palette) =>
     header: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
     back: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: c.surfaceAlt },
     titles: { flex: 1 },
-    title: { ...typography.title, color: c.text },
+    title: { ...typography.pageTitle, color: c.text },
     subtitle: { ...typography.caption, color: c.textMuted },
     body: { flex: 1 },
     listContent: { padding: spacing.lg, gap: spacing.sm },

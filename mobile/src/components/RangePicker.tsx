@@ -1,12 +1,12 @@
 /**
- * RangePicker — a window over a song's waveform, choosing the section to transcribe.
+ * RangePicker — a window over a song's length, choosing the section to transcribe.
  *
  * Drag either handle, or the window between them, or step either end by five seconds with the
  * Starts and Ends rows under it (board m-ux-medium P3b), so no section needs a drag; the screen
  * above says the times. The
- * bars are decorative (the song's audio is never fetched before the job, so there is no
- * real waveform to draw) — they give the drag something to read against, and the bars
- * inside the window light up. The rules — whole seconds, at least five of them, never
+ * track is a plain, even bar: the song's audio is never fetched before the job, so there is
+ * no real waveform to draw, and made-up bars suggested loud and quiet parts the song may not
+ * have. The part inside the window lights up. The rules — whole seconds, at least five of them, never
  * more than the allowance, the other handle following when one is dragged past it — live
  * in `lib/clipRange` so they are tested once and shared with the credit line. Built on
  * PanResponder: no new native dependency.
@@ -44,18 +44,8 @@ const FRAME_OUT = 4;
 /** One −5 s / +5 s press or screen-reader step, in seconds. */
 const STEP = 5;
 
-/**
- * Bar heights as fractions of the waveform's height: fixed, so the picture holds still
- * while a handle moves. A cheap hash of the index, smoothed with its neighbour so it
- * reads as sound rather than noise.
- */
-const BARS = (() => {
-  const raw = Array.from({ length: 58 }, (_, i) => {
-    const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453;
-    return x - Math.floor(x);
-  });
-  return raw.map((v, i) => 0.18 + 0.78 * (0.6 * v + 0.4 * (raw[i - 1] ?? v)));
-})();
+/** The even track's thickness, centred in the window's height. */
+const TRACK_H = 12;
 
 interface Props {
   /** The whole song's length, in seconds. */
@@ -159,12 +149,8 @@ export function RangePicker({ duration, maxSeconds, value, onChange, disabled = 
     <View style={[styles.root, disabled && styles.disabled]}>
       <View style={styles.trackRow}>
         <View style={styles.trackArea} onLayout={onLayout}>
-          <View style={styles.wave} pointerEvents="none">
-            {BARS.map((h, i) => {
-              const mid = ((i + 0.5) / BARS.length) * width;
-              const on = width > 0 && mid >= startX && mid <= endX;
-              return <View key={i} style={[styles.bar, on ? styles.barOn : styles.barOff, { height: h * WAVE_H }]} />;
-            })}
+          <View style={styles.track} pointerEvents="none">
+            {width > 0 ? <View style={[styles.trackOn, { left: startX, width: Math.max(0, endX - startX) }]} /> : null}
           </View>
           {width > 0 ? (
             <>
@@ -227,10 +213,11 @@ const makeStyles = (c: Palette) =>
     // The row is padded by half a handle each side so the handles at 0:00 and the end stay on screen.
     trackRow: { paddingHorizontal: THUMB / 2, paddingVertical: FRAME_OUT },
     trackArea: { height: WAVE_H, justifyContent: "center" },
-    wave: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, flexDirection: "row", alignItems: "center", gap: 2 },
-    bar: { flex: 1, borderRadius: 2 },
-    barOff: { backgroundColor: c.textFaint, opacity: 0.45 },
-    barOn: { backgroundColor: c.accentAlt },
+    track: {
+      position: "absolute", left: 0, right: 0, top: (WAVE_H - TRACK_H) / 2, height: TRACK_H,
+      borderRadius: TRACK_H / 2, backgroundColor: c.controlEdge, overflow: "hidden",
+    },
+    trackOn: { position: "absolute", top: 0, bottom: 0, backgroundColor: c.accentAlt },
     window: {
       position: "absolute", top: -FRAME_OUT, height: WAVE_H + FRAME_OUT * 2,
       borderRadius: 10, borderWidth: 2, borderColor: c.text, backgroundColor: c.accentSoft,

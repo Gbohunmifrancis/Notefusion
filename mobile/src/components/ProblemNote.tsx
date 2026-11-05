@@ -33,7 +33,8 @@ export function ProblemNote({
       <Icon
         name="problem"
         size={15}
-        color={c.warning}
+        // The deep amber: the bright one is 2.97:1 on Day's canvas, under the 3:1 an icon needs. Night's are one hue.
+        color={c.warningText}
         style={[styles.icon, big && styles.iconSentence, mid && styles.iconSentence15]}
       />
       <Text style={[styles.text, big && styles.textSentence, mid && styles.textSentence15, center && styles.textCenter]}>

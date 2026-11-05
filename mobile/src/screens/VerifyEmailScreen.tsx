@@ -9,6 +9,7 @@ import { authApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { codeFailure } from "../lib/authErrors";
 import { pendingVerifyStore } from "../lib/pendingVerifyStore";
+import { showToast } from "../lib/toast";
 import { night, nightFonts } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
@@ -87,6 +88,9 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
       // On success the session lands and RootNavigator swaps to the app stack, so there
       // is nothing to navigate to from here.
       await verifyEmail(email, entered);
+      // The end of sign-up gets its moment. An address is confirmed once, so this is said once; the toast host sits
+      // above the navigator (App.tsx), so it is still on screen after the swap to Home.
+      showToast(fromSignUp ? "You're in. Welcome to NoteFusion." : "Email confirmed. You're in.");
     } catch (e) {
       // While Resend still counts down, a new code cannot be asked for yet: the digits are checked first.
       setError(codeFailure(toApiError(e), !counting));
@@ -166,6 +170,11 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
             here instead of looking like a mail that never arrived. */}
         <Text style={styles.email}>{email}</Text>
       </Text>
+      {/* Beside the address it changes, not at the foot of the screen: a typo is seen here first. */}
+      <View style={styles.changeRow}>
+        <Text style={nightText.muted}>Not you?</Text>
+        <NightLink label="Change email" onPress={changeEmail} />
+      </View>
 
       <View style={styles.cells}>
         {Array.from({ length: CODE_LENGTH }).map((_, i) => {
@@ -174,7 +183,7 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
             // Drawing only: the field below is what a screen reader reads, once, as one code.
             <View
               key={i}
-              style={[styles.cell, active && styles.cellActive]}
+              style={[styles.cell, i === CODE_LENGTH / 2 - 1 && styles.cellHalf, active && styles.cellActive]}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
@@ -252,24 +261,20 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
           </Pressable>
         )}
       </View>
-      <Pressable onPress={changeEmail} hitSlop={13} accessibilityRole="button" style={({ pressed }) => [styles.change, pressed && pressedLink]}>
-        <Text style={nightText.link}>Change email</Text>
-      </Pressable>
       <Text style={styles.hint}>
         The code expires in 10 minutes. Check your spam folder if it isn&apos;t there.
         {/* Sign-up answers a taken address as it answers a new one (no one learns who has an account); the owner is
             emailed how to sign in instead, so the screen says that can be what arrived. */}
         {fromSignUp ? " If this address already has an account, we've emailed you how to sign in instead." : ""}
-        {" Still nothing? Write to "}
-        <Text
-          style={styles.hintLink}
-          onPress={() => void Linking.openURL(`mailto:${HELP_EMAIL}?subject=${encodeURIComponent("My code hasn't arrived")}`).catch(() => undefined)}
-          accessibilityRole="link"
-        >
-          {HELP_EMAIL}
-        </Text>
-        .
+        {" Still nothing? Write to us:"}
       </Text>
+      {/* The address its own 44 px text button (board m-ux-medium P5d), not a 13 px link inside the sentence. */}
+      <View style={styles.helpRow}>
+        <NightLink
+          label={HELP_EMAIL}
+          onPress={() => void Linking.openURL(`mailto:${HELP_EMAIL}?subject=${encodeURIComponent("My code hasn't arrived")}`).catch(() => undefined)}
+        />
+      </View>
     </NightScreen>
   );
 }
@@ -289,6 +294,7 @@ const styles = StyleSheet.create({
   title: { marginTop: 22 },
   lead: { marginTop: 8 },
   email: { color: night.text, fontFamily: nightFonts.medium },
+  changeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
 
   cells: { flexDirection: "row", gap: 8, marginTop: 30 },
   cell: {
@@ -302,6 +308,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  /** Three and three, with a wider gap between: six digits are read and checked as two halves. */
+  cellHalf: { marginRight: 10 },
   cellActive: { borderColor: night.blueRing },
   cellRing: {
     position: "absolute",
@@ -331,7 +339,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     textAlign: "center",
   },
-  paste: { marginTop: 16, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  paste: { marginTop: 16, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.muted },
   pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
   pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   resent: { color: night.mint },
@@ -341,11 +349,7 @@ const styles = StyleSheet.create({
   submitStepped: { marginTop: 22 },
   resendRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 },
   countdown: { fontSize: 14, fontFamily: nightFonts.mono, color: night.faint },
-  change: { alignSelf: "flex-start", marginTop: 12 },
-  hint: { marginTop: 24, fontSize: 13, lineHeight: 19, fontFamily: nightFonts.regular, color: night.faint },
-  /**
-   * The one link look, underlined as well: inside a sentence, ice beside the grey words is only 1.96:1, so colour
-   * alone would not say "link" (board n-ux-low Q3a).
-   */
-  hintLink: { color: night.ice, fontFamily: nightFonts.semibold, textDecorationLine: "underline" },
+  hint: { marginTop: 24, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.faint },
+  /** The link's words line up with the sentence above: NightLink pads 10 either side. */
+  helpRow: { alignSelf: "flex-start", marginLeft: -10 },
 });

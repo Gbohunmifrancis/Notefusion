@@ -7,7 +7,8 @@
 
 import { AppState } from "react-native";
 import type { IconName } from "../components/Icon";
-import { createHolds, HOLD_MS, type HeldChange } from "./heldChange";
+import { createHolds, type HeldChange } from "./heldChange";
+import { actionHoldMs } from "./actionTime";
 import { hideToast, showToast } from "./toast";
 
 const holds = createHolds({
@@ -50,7 +51,7 @@ export function holdWithUndo(message: string, change: HeldChange, icon?: IconNam
         change.undo();
       },
     },
-    HOLD_MS + afterMs,
+    actionHoldMs() + afterMs,
   );
   const show = () => {
     if (!holds.isHeld(id)) return;

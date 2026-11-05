@@ -9,6 +9,7 @@ import {
   requestRecordingPermissionsAsync,
   type RecordingOptions,
 } from "expo-audio";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "../components/Icon";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -102,15 +103,22 @@ const readsWhole = (mode: Mode) => mode === "poly" || mode === "chords";
 /**
  * The modes as the picker lists them; the first `title` is what the top bar's pill says.
  * "Choir" is a whole choir singing in parts: each part comes back as it was sung. "Chords" is a
- * piano or guitar playing: the chords are read and written over the solfa.
+ * piano or guitar playing: the chords are read and written over the solfa. Singing and Instrument are the names
+ * Listen from anywhere gives the same two (`listenAnywhere.KIND_CHOICES`), so a mode is called one thing everywhere.
  */
 const MODES: readonly ModeOption[] = [
-  { mode: "melody", title: "Hum or sing", hint: "One line — hummed, sung or played on its own.", icon: "sing" },
-  { mode: "poly", title: "Polyphonic", hint: "An instrument playing several notes at once.", icon: "instrument" },
+  { mode: "melody", title: "Singing", hint: "One line — hummed, sung or played on its own.", icon: "sing" },
+  { mode: "poly", title: "Instrument", hint: "An instrument playing several notes at once.", icon: "instrument" },
   { mode: "choir", title: "Choir", hint: "A choir singing in parts: each part comes back as it was sung.", icon: "choir" },
   { mode: "chords", title: "Chords", hint: "Chords (piano, guitar): the chords played are read and written over the solfa.", icon: "chords" },
 ];
 const MODE_TITLE = Object.fromEntries(MODES.map((m) => [m.mode, m.title])) as Record<Mode, string>;
+/**
+ * The mode last picked on this phone, so a choir director or a pianist does not pick it again on every launch (as
+ * `lib/importKind` keeps its answer). An account's only: a guest's preview starts from Singing every time.
+ */
+const MODE_KEY = "nf.recordMode";
+const isMode = (v: string | null): v is Mode => MODES.some((m) => m.mode === v);
 type Phase = "ready" | "recording" | "uploading";
 
 /**
@@ -337,7 +345,25 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }, [known, isPro]);
 
   const [phase, setPhase] = useState<Phase>("ready");
-  const [mode, setMode] = useState<Mode>("melody");
+  const [mode, setModeState] = useState<Mode>("melody");
+  /** A mode picked before the remembered one was read wins over it. */
+  const modePicked = useRef(false);
+  const setMode = useCallback(
+    (next: Mode) => {
+      modePicked.current = true;
+      setModeState(next);
+      if (!guest) void AsyncStorage.setItem(MODE_KEY, next).catch(() => undefined);
+    },
+    [guest],
+  );
+  useEffect(() => {
+    if (guest) return;
+    void AsyncStorage.getItem(MODE_KEY)
+      .then((stored) => {
+        if (!modePicked.current && isMode(stored)) setModeState(stored);
+      })
+      .catch(() => undefined);
+  }, [guest]);
   const [selectedKey, setSelectedKey] = useState<string>("Auto");
   const [optionsOpen, setOptionsOpen] = useState(false);
   /** Beats in a bar for the next take or file; null is Not sure. Back to Not sure once one is sent (lib/meter). */
@@ -349,6 +375,11 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     void loadKeyboardTranspose().then(() => setKbTranspose(keyboardTranspose()));
   }, []);
   const [elapsed, setElapsed] = useState(0);
+  /**
+   * A choir take is stopped and its "What is this recording?" sheet is open: nothing is on its way yet, so the
+   * stopped clock stands behind the sheet rather than the uploading card's "Working on it · 0%".
+   */
+  const [askingKind, setAskingKind] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
   /** The microphone was refused for good: only the phone's settings can turn it on now. */
   const [permSettings, setPermSettings] = useState(false);
@@ -995,7 +1026,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }, [route.params?.autoRecord]);
 
 
-  async function stopAndSubmit(how: "tap" | "cap" = "tap") {
+  async function stopAndSubmit(how: "tap" | "cap" | "leave" = "tap") {
     if (tick.current) clearInterval(tick.current);
     quietSinceRef.current = null;
     setShowQuietGuidance(false);
@@ -1030,7 +1061,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // lifts the voice out itself, without charging a song (queue._sounds_like_a_song), so asking cost every hum a
       // tap. Polyphonic and Chords are read whole. Only a choir take is asked whether a band is behind it, with a mic
       // take's own default (voice), never the answer last given for a file.
-      const separate = mode === "choir" ? ((await askIfSong(false, true)) ?? false) : false;
+      let separate = false;
+      if (mode === "choir") {
+        setAskingKind(true);
+        try {
+          separate = (await askIfSong(false, true)) ?? false;
+        } finally {
+          setAskingKind(false);
+        }
+      }
       const send = async (isolate: boolean) => {
         setPhase("uploading");
         const opts = { ...base, separate: isolate };
@@ -1108,15 +1147,53 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }
 
   /**
-   * The close button. A take in progress is thrown away (with the same ask); a job on its way
+   * Leaving with the mic on (the close button, Back, a tab, the avatar). An account's take can be stopped and sent on
+   * the way out: it is kept on the phone and followed from "On its way", so the singing is not lost to a stray tap.
+   * Not a guest's (its preview is sent from this screen) nor a choir take (it is asked whether a band is behind it,
+   * which needs the screen); those keep the plain ask. A false start under ten seconds goes as before, unsent.
+   */
+  function confirmLeave(why: "close" | "leave", proceed: () => void) {
+    const canSend = !guest && mode !== "choir";
+    if (!canSend || elapsed < 10) {
+      confirmDiscard("Discard this recording?", "Discard", () => {
+        void discardTake(why);
+        proceed();
+      });
+      return;
+    }
+    showDialog({
+      title: "Leave this recording?",
+      message: "Send it and it is written while you are away, or discard it: nothing is sent and nothing is used up.",
+      actions: [
+        {
+          label: "Stop and send",
+          icon: "send",
+          onPress: () => {
+            void stopAndSubmit("leave");
+            proceed();
+          },
+        },
+        { label: "Keep recording", icon: "mic", onPress: () => {} },
+        {
+          label: "Discard",
+          icon: "delete",
+          style: "destructive",
+          onPress: () => {
+            void discardTake(why);
+            proceed();
+          },
+        },
+      ],
+    });
+  }
+
+  /**
+   * The close button. A take in progress is sent or thrown away (`confirmLeave`); a job on its way
    * keeps going — the server finishes it and the result still opens — so leaving is safe.
    */
   function close() {
     if (phase === "recording") {
-      confirmDiscard("Discard this recording?", "Discard", () => {
-        void discardTake("close");
-        leave();
-      });
+      confirmLeave("close", leave);
       return;
     }
     leave();
@@ -1128,11 +1205,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * take by itself at the three-minute cap. The latest render's ask is kept in a ref so it sees today's clock.
    */
   const leaveAsk = useRef<(proceed: () => void) => void>(() => {});
-  leaveAsk.current = (proceed) =>
-    confirmDiscard("Discard this recording?", "Discard", () => {
-      void discardTake("leave");
-      proceed();
-    });
+  leaveAsk.current = (proceed) => confirmLeave("leave", proceed);
   useEffect(() => {
     if (phase !== "recording") return;
     setLeaveGuard((proceed) => leaveAsk.current(proceed));
@@ -1169,7 +1242,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const pillLabel = MODE_TITLE[mode] + (selectedKey === "Auto" ? "" : ` · ${selectedKey}`) + (meter ? ` · ${meter}` : "");
   /**
    * In the tab's header the pill gives way before the title does: TabHeader's title takes only what the row leaves, so
-   * a long "Polyphonic · Bb major · 4" would otherwise cut "Record" short. What is left once the title (22 px, grown
+   * a long "Instrument · Bb major · 4" would otherwise cut "Record" short. What is left once the title (22 px, grown
    * with the text setting), the two gaps and the avatar have their room.
    */
   const pillMaxWidth = Math.max(
@@ -1185,7 +1258,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   // The job's step as it changes, the quiet nudge as it shows and the level's word as it changes: Android reads them
   // as live regions, iOS hears them here.
   const jobTitle = resending ? "Sending it again" : stageLabel(state.stage, state.queuePosition);
-  useIosAnnouncement(isUploading && !kept ? jobTitle : null);
+  useIosAnnouncement(isUploading && !kept && !askingKind ? jobTitle : null);
   useIosAnnouncement(showQuietGuidance ? QUIET_GUIDANCE : null);
   useIosAnnouncement(levelWord ? levelText(levelWord) : null);
 
@@ -1287,7 +1360,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
               {keptTake ? <Text style={styles.keptMeta}>{takeMeta(keptTake)}</Text> : null}
             </View>
           </View>
-        ) : isUploading ? (
+        ) : isUploading && !askingKind ? (
           /* The uploading card: the mark, the step the job is on, a real percentage — the
              upload's own until the server answers, the worker's after — and the steps still
              to come. Once the server has the job it finishes it whether or not anyone is
@@ -1405,6 +1478,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     ? "Getting the mic ready…"
                     : phase === "ready"
                     ? "Tap to record · sing, hum or play near the mic"
+                    : askingKind
+                    ? "Stopped"
                     : guest
                       ? guestRecordingLine(elapsed)
                       : elapsed >= MAX_RECORD_SEC - RECORD_WARN_AT_SEC
@@ -1614,7 +1689,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                 onPress={isRecording ? startOver : pickAudioFile}
                 style={styles.ghostBtn}
                 radius={28}
-                accessibilityLabel={isRecording ? "Start over" : "Import audio file"}
+                // It takes MIDI, MusicXML and photos or PDFs of sheet music too; a guest's preview reads recordings only.
+                accessibilityLabel={isRecording ? "Start over" : guest ? "Import a recording" : "Import a recording or sheet music"}
               >
                 <Icon
                   name={isRecording ? "retry" : "import"}
@@ -1766,7 +1842,7 @@ const makeStyles = (c: Palette) =>
     backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.border,
-    // "Polyphonic · Bb major" on a narrow handset gives up the label's tail rather than the
+    // "Instrument · Bb major" on a narrow handset gives up the label's tail rather than the
     // close button.
     flexShrink: 1,
   },

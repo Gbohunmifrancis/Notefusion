@@ -11,7 +11,7 @@
  * holds, with the toast and the app-in-background rule, is `heldChangeRuntime`.
  */
 
-/** How long a change is held: the undo toast's own time (components/Toast `TOAST_ACTION_MS`). */
+/** How long a change is held: the undo toast's own time (lib/actionTime, longer with a screen reader on). */
 export const HOLD_MS = 6000;
 
 export interface HeldChange {

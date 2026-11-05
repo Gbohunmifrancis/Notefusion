@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fonts, type Palette } from "../design/theme";
+import { fonts, typography, type Palette } from "../design/theme";
 import { useThemedStyles } from "../lib/theme";
 import { MaskIfPrivate } from "../lib/replayPrivacy";
 
@@ -274,10 +274,7 @@ const makeStyles = (c: Palette) =>
     },
     title: {
       flexShrink: 1,
-      fontFamily: fonts.semibold,
-      fontSize: 19,
-      lineHeight: 25,
-      letterSpacing: -0.2,
+      ...typography.sheetTitle,
       color: c.text,
     },
     message: {

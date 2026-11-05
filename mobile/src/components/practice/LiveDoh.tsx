@@ -40,6 +40,11 @@ interface Props {
   costume: Costume | null;
   /** His doh (a MIDI note), for the note he sings when tapped. */
   dohMidi?: number;
+  /**
+   * False where he cannot be touched (beside START on the path, drawn outside its row's bounds and under
+   * pointerEvents none): he is a picture with his line then, and no screen reader is told to tap him (audit L58).
+   */
+  tappable?: boolean;
 }
 
 /** A tap's tune as notes on the piano: a quarter-second each (one beat at 240 BPM). */
@@ -54,7 +59,7 @@ const FxPiece = memo(function FxPiece({ art, width }: { art: string; width: numb
   return <Art name={art as ArtName} width={width} />;
 });
 
-export function LiveDoh({ mood, line, size, costume, dohMidi = 72 }: Props) {
+export function LiveDoh({ mood, line, size, costume, dohMidi = 72, tappable = true }: Props) {
   const reduce = useReducedMotion();
   const focused = useIsFocused();
   const [awake, setAwake] = useState(AppState.currentState === "active");
@@ -143,9 +148,10 @@ export function LiveDoh({ mood, line, size, costume, dohMidi = 72 }: Props) {
   return (
     <Pressable
       onPress={press}
-      accessibilityRole="button"
+      disabled={!tappable}
+      accessibilityRole={tappable ? "button" : "image"}
       accessibilityLabel={`Doh, your practice buddy, says: ${line}`}
-      accessibilityHint="Tap him to hear him sing."
+      accessibilityHint={tappable ? "Tap him to hear him sing." : undefined}
       style={{ width: size, height: size }}
     >
       <View

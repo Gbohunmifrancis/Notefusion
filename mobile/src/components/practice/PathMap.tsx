@@ -191,7 +191,8 @@ const makeStyles = (c: Palette) =>
       borderBottomWidth: 5,
     },
     bannerText: { flex: 1, minWidth: 0, gap: 3 },
-    eyebrow: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, opacity: 0.85 },
+    // Full strength (audit L60): 12 px on the banner colour at 0.85 fell short of its contrast; the title size ranks them.
+    eyebrow: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1 },
     bannerTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
     badge: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.28)" },
     badgeText: { fontFamily: fonts.bold, fontSize: 26 },

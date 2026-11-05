@@ -14,8 +14,8 @@ import { tokenStore } from "../../lib/tokenStore";
 import { useAuth } from "../../lib/auth";
 import { useSubscription } from "../../lib/subscription";
 import { deleteAccountPlayNote, playMemberState } from "../../lib/playBilling";
+import { dayLabel } from "../../lib/price";
 import { showToast } from "../../lib/toast";
-import { siteUrls } from "../../lib/env";
 import { fonts, spacing, type Palette } from "../../design/theme";
 import { useThemedStyles } from "../../lib/theme";
 
@@ -158,12 +158,12 @@ export function PasswordSheet({ visible, onClose }: { visible: boolean; onClose:
   );
 }
 
-/** The app's version, the legal pages and the piano's credit. */
+/** The app's version and the piano's credit. The legal pages are rows of Settings' own About group, once. */
 export function AboutSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <SheetTitle>About Notefusion</SheetTitle>
+      <SheetTitle>About NoteFusion</SheetTitle>
       <SheetMessage>
         Turns what you hum, sing or play into Tonic Solfa and staff notation, on your phone.
       </SheetMessage>
@@ -174,8 +174,6 @@ export function AboutSheet({ visible, onClose }: { visible: boolean; onClose: ()
           {`${Application.nativeApplicationVersion ?? "—"} (build ${Application.nativeBuildVersion ?? "—"})`}
         </Text>
       </View>
-      <OptionRow label="Privacy policy" icon="privacy" onPress={() => void WebBrowser.openBrowserAsync(siteUrls.privacy)} />
-      <OptionRow label="Terms of service" icon="terms" onPress={() => void WebBrowser.openBrowserAsync(siteUrls.terms)} />
       {/* CC BY 3.0 asks for this credit wherever the recording is used: every word of it, as a row of its own with the
           licence a tap away (board n-ux-low Q5i). */}
       <OptionRow
@@ -208,9 +206,18 @@ export function DeleteAccountSheet({
   hasPassword: boolean;
 }) {
   const { signOut, reauthWithGoogle } = useAuth();
-  const { subscription } = useSubscription();
+  const { subscription, isPro } = useSubscription();
   // A membership Google Play still bills keeps billing after the account is gone: said before, not found later.
   const playNote = subscription ? deleteAccountPlayNote(playMemberState(subscription)) : null;
+  // Time paid for on the website goes with the account and nothing refunds it: said too, with its date.
+  const ends = isPro && !playNote && subscription?.currentPeriodEndUtc && !subscription.isLifetime
+    ? new Date(subscription.currentPeriodEndUtc)
+    : null;
+  const proNote = !isPro || playNote
+    ? null
+    : ends && !Number.isNaN(ends.getTime())
+      ? `Your Pro until ${dayLabel(ends)} ends with it.`
+      : "Your Pro ends with it.";
   const styles = useThemedStyles(makeStyles);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -261,6 +268,7 @@ export function DeleteAccountSheet({
       <SheetMessage>
         This removes your account and every transcription in your library. It can't be undone.
         {playNote ? ` ${playNote}` : ""}
+        {proNote ? ` ${proNote}` : ""}
       </SheetMessage>
       {hasPassword ? (
         <TextField

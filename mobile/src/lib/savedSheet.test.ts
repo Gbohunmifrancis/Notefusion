@@ -48,16 +48,22 @@ test("a sheet is unopened only while the server filed it and its owner has not o
 
 test("the row's line is the time it was filed on the phone's clock", () => {
   const d = new Date(2026, 9, 18, 18, 42);
-  assert.equal(autoSavedLine(d.toISOString()), "Not saved · 18:42");
+  assert.equal(autoSavedLine(d.toISOString()), "Not saved · 6:42pm");
   // The API's date without its zone is still UTC.
-  assert.equal(autoSavedLine(d.toISOString().replace(/Z$/, "")), "Not saved · 18:42");
+  assert.equal(autoSavedLine(d.toISOString().replace(/Z$/, "")), "Not saved · 6:42pm");
+});
+
+test("the row's time is the 12-hour clock the free reset is written in", () => {
+  assert.equal(autoSavedLine(new Date(2026, 9, 18, 18, 0).toISOString()), "Not saved · 6pm");
+  assert.equal(autoSavedLine(new Date(2026, 9, 18, 0, 5).toISOString()), "Not saved · 12:05am");
+  assert.equal(autoSavedLine(new Date(2026, 9, 18, 12, 30).toISOString()), "Not saved · 12:30pm");
 });
 
 test("under the opening, a filed sheet's line names its folder on All, never inside the folder", () => {
   const createdAtUtc = new Date(2026, 9, 18, 17, 10).toISOString();
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, true), "Not saved · 17:10 · Choir");
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, false), "Not saved · 17:10");
-  assert.equal(autoSavedRowLine({ createdAtUtc, folder: null }, true), "Not saved · 17:10");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, true), "Not saved · 5:10pm · Choir");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: "Choir" }, false), "Not saved · 5:10pm");
+  assert.equal(autoSavedRowLine({ createdAtUtc, folder: null }, true), "Not saved · 5:10pm");
 });
 
 test("an unsaved result stays among Home's recent ones for a day, then leaves the phone", () => {

@@ -2,7 +2,7 @@ import React from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Icon } from "../Icon";
 import { Touchable } from "../Touchable";
-import { Skeleton } from "../Skeleton";
+import { Skeleton, loadingA11y } from "../Skeleton";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { dohLetter } from "../../lib/solfa";
 import { fonts, motion, radii, spacing, typography, type Palette } from "../../design/theme";
@@ -64,7 +64,7 @@ export function LibraryRow({
   const doubtful = confidenceLevel(item.overallConfidence) !== "clear";
   const doh = dohLetter(item.key);
   const solfa = solfaOpening(item.preview ?? item.notes, item.timeSignature);
-  // Filed by the server as its job finished and not opened yet (board 12): a blue dot and the line that says so.
+  // Filed by the server as its job finished and not opened yet (board 12): a dot and the line that says so.
   const unopened = isUnopened(item);
   const dayLine = libraryRowLine(item, withFolder, new Date());
   // Under the opening, the day line; on a filed, unopened sheet the "Saved automatically" line, naming the folder
@@ -179,7 +179,7 @@ export function LibraryRow({
 export function LibraryRowSkeleton({ brief = false }: { brief?: boolean }) {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={styles.row}>
+    <View style={styles.row} {...loadingA11y}>
       <Skeleton width={46} height={46} radius={14} />
       <View style={styles.info}>
         <Skeleton width="60%" height={15} radius={radii.sm} />
@@ -214,7 +214,8 @@ const makeStyles = (c: Palette) =>
     openingText: { fontFamily: fonts.regular, fontSize: 14, color: c.textMuted, marginTop: 3 },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 7 },
     titleFlex: { flexShrink: 1 },
-    unopenedDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: c.link },
+    // Ink, not the link blue (audit L44): blue means active or a link, and this dot is neither, only "not opened yet".
+    unopenedDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: c.text },
     savedRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 4 },
     savedText: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted, flexShrink: 1 },
     check: {

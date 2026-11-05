@@ -27,7 +27,14 @@ export function TabHeader({
             {eyebrow}
           </Text>
         ) : null}
-        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          numberOfLines={1}
+          // A large system text size (or a long pill beside it) shrinks the name a little rather than cutting it.
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
       </View>
@@ -57,6 +64,6 @@ const makeStyles = (c: Palette) =>
       letterSpacing: 1,
       // The caption's own 12: the app's smallest words, never under (it was 10).
     },
-    title: { ...typography.title, color: c.text, fontSize: 22, letterSpacing: -0.4, marginTop: 1 },
+    title: { ...typography.pageTitle, color: c.text, marginTop: 1 },
     actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   });

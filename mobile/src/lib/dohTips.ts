@@ -9,7 +9,7 @@ export const DOH_TIPS: readonly string[] = [
   "Record about an arm's length away, somewhere quiet. One voice at a time comes out cleanest.",
   "Keep it under about two minutes. For a song, pick just the section you need.",
   "Wrong doh? Pick another key and the syllables re-label. The notes never move.",
-  "Notes I'm unsure of are outlined. Tap one to hear it and fix it.",
+  "Notes I'm unsure of are marked in amber. Tap one to hear it and fix it.",
   "Export sends a sheet to MuseScore, Sibelius or Finale as MusicXML.",
 ];
 

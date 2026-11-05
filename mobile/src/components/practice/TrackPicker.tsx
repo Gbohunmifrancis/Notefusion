@@ -3,6 +3,9 @@
  * again whenever the singer taps to change. A style, never an age. Doh hands the choice over; each option is its
  * picture first (Playful's sunburst, Focused's tuner), so the difference reads before any words. Choosing calls back;
  * the screen saves it (`PUT /api/practice/track`) and reloads today's drill, which is the track's own.
+ *
+ * On the first visit nothing is chosen yet, so one is suggested (audit L57): Playful wears a "Suggested" tag and a
+ * primary button under the options starts it in one tap. Nothing is saved until a tap: the suggestion is only shown.
  */
 
 import React, { useState } from "react";
@@ -29,6 +32,9 @@ interface Props {
   onCancel?: () => void;
 }
 
+/** The first visit's suggestion: the gentler start, which a singer who wants more can leave for Focused any time. */
+const SUGGESTED: PracticeTrack = "playful";
+
 export function TrackPicker({ current, saving, error, onPick, onCancel }: Props) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -46,6 +52,7 @@ export function TrackPicker({ current, saving, error, onPick, onCancel }: Props)
       </View>
       {TRACK_OPTIONS.map((o) => {
         const on = current === o.track;
+        const suggested = current === null && o.track === SUGGESTED;
         return (
           <Touchable
             key={o.track}
@@ -54,7 +61,7 @@ export function TrackPicker({ current, saving, error, onPick, onCancel }: Props)
             radius={radii.md}
             accessibilityRole="radio"
             accessibilityState={{ selected: on, busy: saving === o.track }}
-            accessibilityLabel={`${o.title}. ${o.blurb}`}
+            accessibilityLabel={`${o.title}${suggested ? ", suggested" : ""}. ${o.blurb}`}
           >
             <View style={[styles.option, o.track === "playful" && styles.optionPlayful, on && styles.optionOn]}>
               <View
@@ -65,7 +72,14 @@ export function TrackPicker({ current, saving, error, onPick, onCancel }: Props)
               </View>
               <View style={styles.row}>
                 <View style={styles.text}>
-                  <Text style={styles.title}>{o.title}</Text>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.title}>{o.title}</Text>
+                    {suggested ? (
+                      <View style={styles.tag}>
+                        <Text style={styles.tagText}>Suggested</Text>
+                      </View>
+                    ) : null}
+                  </View>
                   <Text style={styles.blurb}>{o.blurb}</Text>
                 </View>
                 {saving === o.track ? (
@@ -79,6 +93,16 @@ export function TrackPicker({ current, saving, error, onPick, onCancel }: Props)
         );
       })}
       {error ? <ProblemNote>{error}</ProblemNote> : null}
+      {current === null ? (
+        <Button
+          label={`Start with ${TRACK_OPTIONS.find((o) => o.track === SUGGESTED)?.title ?? "Playful"}`}
+          icon="next"
+          block
+          loading={saving === SUGGESTED}
+          disabled={!!saving}
+          onPress={() => onPick(SUGGESTED)}
+        />
+      ) : null}
       {/* The app's one text button, not grey words that do not look tappable. */}
       {onCancel ? (
         <Button
@@ -114,7 +138,11 @@ const makeStyles = (c: Palette) =>
     picture: { width: "100%" },
     row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.sm },
     text: { flex: 1, gap: 2 },
+    titleRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
     title: { ...typography.label, color: c.text, fontSize: 16, fontFamily: fonts.bold },
+    // Playful's own orange, as its option's border: a word about this choice, not a selection (blue) or Pro (gold).
+    tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radii.pill, backgroundColor: c.playSoft, borderWidth: 1, borderColor: c.playBorder },
+    tagText: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, color: c.play },
     blurb: { ...typography.caption, color: c.textMuted, lineHeight: 17 },
     cancel: { alignSelf: "center" },
   });

@@ -14,7 +14,7 @@
  *
  * As soon as the pasted text holds a link we can read, the link is looked up
  * (`/api/transcriptions/link/info`): the song's cover, title, artist and length appear
- * under the field, and a window over a waveform chooses which section to transcribe — the
+ * under the field, and a window over the song's length chooses which section to transcribe — the
  * first of the allowance by default, the whole song when it fits. The section travels
  * with the job as `startSeconds`/`endSeconds`; the credit on the sheet names it.
  *
@@ -57,7 +57,7 @@ import { Chip } from "../components/Chip";
 import { useJobPolling } from "../lib/useJobPolling";
 import { useSubscription } from "../lib/subscription";
 import { useAuth } from "../lib/auth";
-import { linkJobStore } from "../lib/linkJobStore";
+import { linkJobStore, type KeptSection } from "../lib/linkJobStore";
 import type { LinkJobOptions, LinkSong } from "../lib/linkJob";
 import { markPractisedToday } from "../lib/practiceReminder";
 import {
@@ -283,11 +283,17 @@ export function LinkScreen() {
   // A song takes minutes, and leaving the screen meanwhile used to lose its card. The link sent is kept until its
   // job ends, and on coming back the screen follows it again while it still runs.
   /** The link and options last sent, for "Try again" to keep the job it sends instead. */
-  const sent = useRef<{ url: string; opts: LinkJobOptions; song?: LinkSong } | null>(null);
+  const sent = useRef<{ url: string; opts: LinkJobOptions; song?: LinkSong; section?: KeptSection | null } | null>(null);
+  /**
+   * The part of the song the job is for, as the job card says it: kept with the job, so it is still said when the
+   * screen comes back to a song on its way (the looked-up song, which the live picker reads, is not).
+   */
+  const [sentSection, setSentSection] = useState<KeptSection | null>(null);
   /** Kept with the song it is, so the Library's "On its way" names it from the start (board m-ux-medium P2e). */
-  function remember(jobId: string | null, link: string, opts: LinkJobOptions, kept?: LinkSong) {
-    sent.current = { url: link, opts, song: kept };
-    if (jobId && user) linkJobStore.save({ jobId, url: link, userId: user.id, sentAt: Date.now(), opts, song: kept });
+  function remember(jobId: string | null, link: string, opts: LinkJobOptions, kept?: LinkSong, part?: KeptSection | null) {
+    sent.current = { url: link, opts, song: kept, section: part };
+    setSentSection(part ?? null);
+    if (jobId && user) linkJobStore.save({ jobId, url: link, userId: user.id, sentAt: Date.now(), opts, song: kept }, part);
   }
   useEffect(() => {
     if (!user) return;
@@ -296,7 +302,10 @@ export function LinkScreen() {
       if (!live || !kept) return;
       const outcome = await resumeLink(kept.jobId, kept.url, kept.opts);
       if (!live) return;
-      if (outcome === "running") sent.current = { url: kept.url, opts: kept.opts, song: kept.song };
+      if (outcome === "running") {
+        sent.current = { url: kept.url, opts: kept.opts, song: kept.song, section: kept.section };
+        setSentSection(kept.section ?? null);
+      }
       else if (outcome === "ended") linkJobStore.clear();
     });
     return () => {
@@ -316,7 +325,7 @@ export function LinkScreen() {
   /** "Try again": the same link sent afresh, and kept as the job to come back to. */
   async function sendAgain() {
     const jobId = await retry();
-    if (sent.current) remember(jobId, sent.current.url, sent.current.opts, sent.current.song);
+    if (sent.current) remember(jobId, sent.current.url, sent.current.opts, sent.current.song, sent.current.section);
   }
 
   const stageIndex = STAGES.findIndex((s) => s.key === state.stage);
@@ -353,12 +362,16 @@ export function LinkScreen() {
       startSeconds: section?.start,
       endSeconds: section?.end,
     };
+    const part = section && duration != null ? { start: section.start, end: section.end, duration } : null;
+    // Said on the job card from the moment it shows, not only once the API has answered.
+    setSentSection(part);
     const jobId = await startLink(found.url, opts);
     remember(
       jobId,
       found.url,
       opts,
       song ? { title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl ?? null } : undefined,
+      part,
     );
     if (jobId) {
       setMeter(null);
@@ -409,6 +422,12 @@ export function LinkScreen() {
   // A link we can send: Transcribe and its entitlement line sit in a bar pinned to the bottom edge, where the
   // thumb is (Song link opens over the tabs, so there is no tab bar under it).
   const docked = !busy && found !== null && !refusal;
+  /**
+   * Before a link is found the first thing to do is paste one, and the field's Paste pill is at the top, out of the
+   * thumb's reach: the bar where Transcribe docks holds "Paste link" until then (the same `paste`). Not while the
+   * field is being typed in, when the keyboard is up and has its own paste.
+   */
+  const pasteDocked = !busy && ready && !focused;
   // A link pasted into the field with the keyboard up: once it is found, the keyboard goes, so the docked
   // "Transcribe" under it is in sight (audit M24; the keyboard's Go does the same, but the button is what is read).
   useEffect(() => {
@@ -445,7 +464,7 @@ export function LinkScreen() {
             <Icon name="back" size={20} color={colors.text} />
           </Touchable>
           {ready && !busy ? (
-            <View style={styles.lockup} accessible accessibilityLabel="Notefusion">
+            <View style={styles.lockup} accessible accessibilityLabel="NoteFusion">
               <Mark height={20} color={colors.text} />
               <Wordmark size={16} style={{ color: colors.text }} />
             </View>
@@ -704,8 +723,10 @@ export function LinkScreen() {
                   {state.source?.title ?? "Reading the link…"}
                 </Text>
                 {state.source?.artist ? <Text style={styles.songArtist} numberOfLines={1}>{state.source.artist}</Text> : null}
-                {section && duration != null && !isWholeSong(section, duration) ? (
-                  <Text style={styles.songSection}>{sectionLabel(section.start, section.end, duration)}</Text>
+                {sentSection && !isWholeSong(sentSection, sentSection.duration) ? (
+                  <Text style={styles.songSection}>
+                    {sectionLabel(sentSection.start, sentSection.end, sentSection.duration)}
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -762,7 +783,17 @@ export function LinkScreen() {
         {state.status === "failed" && state.error ? (
           <NoticeCard
             icon={wantsUpgrade ? "pro" : linkOffline ? "offline" : "problem"}
-            title={wantsUpgrade ? "Your free songs are used" : linkOffline ? "You're offline" : "Couldn't transcribe that"}
+            // A link is refused for the one free preview (BILLING_SONG_PREVIEW_USED), the state the pinned bar names
+            // in the same words (`linkEntitlement`); "free songs" named an allowance a free account never had.
+            title={
+              wantsUpgrade
+                ? state.errorCode === "BILLING_SONG_PREVIEW_USED"
+                  ? "Your free preview is used"
+                  : "This week's free ones are used"
+                : linkOffline
+                  ? "You're offline"
+                  : "Couldn't transcribe that"
+            }
             message={linkOffline ? LINK_OFFLINE : state.error}
           >
             {/* The same ways on as the pinned bar, priced and with their verbs (lib/price `limitOffer`). */}
@@ -849,6 +880,10 @@ export function LinkScreen() {
               block
             />
           )}
+        </View>
+      ) : pasteDocked ? (
+        <View style={[styles.dock, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
+          <Button label="Paste link" icon="link" variant="primary" onPress={() => void paste()} block accessibilityLabel="Paste a song link" />
         </View>
       ) : null}
     </View>

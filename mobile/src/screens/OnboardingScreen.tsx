@@ -41,7 +41,7 @@ const SLIDES: Slide[] = [
     key: "sing",
     eyebrow: "01 · Sing",
     title: "Hum a tune.\nSee it as solfa.",
-    body: "A few bars is enough. Notefusion finds the doh, the beat and every note while you sing.",
+    body: "A few bars is enough. NoteFusion finds the doh, the beat and every note while you sing.",
     glow: night.blue,
     Art: PitchLineArt,
   },
@@ -49,7 +49,9 @@ const SLIDES: Slide[] = [
     key: "song",
     eyebrow: "02 · Any song",
     title: "Paste a link.\nGet the melody.",
-    body: "From YouTube, Spotify or Apple Music. The lead voice is lifted out of the band and written down.",
+    // Links and playing it back are Pro's after the two-transcription free trial (`Common/FreeTrial`): the cards say
+    // where they come free, so the first week's limits are no surprise.
+    body: "From YouTube, Spotify or Apple Music, in your free trial. The lead voice is lifted out of the band and written down.",
     glow: "#FF5A3C",
     Art: SourcesArt,
   },
@@ -57,7 +59,7 @@ const SLIDES: Slide[] = [
     key: "rehearse",
     eyebrow: "03 · Rehearse",
     title: "Teach it to\nthe whole choir.",
-    body: "Play it back in parts, move it to your singers' key and send the folder as one link.",
+    body: "Play it back in parts in your free trial, move it to your singers' key and send the folder as one link.",
     glow: night.mint,
     Art: RehearseArt,
   },
@@ -66,7 +68,7 @@ const SLIDES: Slide[] = [
 /**
  * Three cards that show the product itself rather than illustrations of it: the
  * pitch line the recorder draws, the services a song can come from, and the
- * rehearsal tools. Skip and the last card's button both lead to Welcome, where
+ * rehearsal tools. Skip (on the first two) and the last card's button both lead to Welcome, where
  * the person chooses how to sign in, and the cards are not shown again.
  */
 export function OnboardingScreen({ navigation }: Props) {
@@ -138,16 +140,20 @@ export function OnboardingScreen({ navigation }: Props) {
       <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <Lockup />
-          <Pressable
-            onPress={finish}
-            // A short word: the slop makes it a 44 pt target without moving it.
-            hitSlop={14}
-            style={({ pressed }) => pressed && pressedLink}
-            accessibilityRole="button"
-            accessibilityLabel="Skip the introduction"
-          >
-            <Text style={styles.skip}>Skip</Text>
-          </Pressable>
+          {/* Not on the last card, where "Get started" already goes the same way. The header's height is fixed, and the
+              lock-up stays at the start without it, so nothing moves when it goes. */}
+          {isLast ? null : (
+            <Pressable
+              onPress={finish}
+              // A short word: the slop makes it a 44 pt target without moving it.
+              hitSlop={14}
+              style={({ pressed }) => pressed && pressedLink}
+              accessibilityRole="button"
+              accessibilityLabel="Skip the introduction"
+            >
+              <Text style={styles.skip}>Skip</Text>
+            </Pressable>
+          )}
         </View>
 
         <Animated.FlatList

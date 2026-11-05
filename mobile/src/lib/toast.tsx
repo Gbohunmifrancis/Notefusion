@@ -79,6 +79,7 @@ export function ToastHost() {
       left(current.current);
       current.current = next;
       setShown(next);
+      // The one announcement (the toast has no live region): its words, and its action's word when it has one.
       AccessibilityInfo.announceForAccessibility(options?.action ? `${message}. ${options.action.label}.` : message);
       return next.id;
     },

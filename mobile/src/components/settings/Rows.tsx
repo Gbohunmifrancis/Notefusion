@@ -4,7 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Icon, type IconName } from "../Icon";
 import { Touchable } from "../Touchable";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { fonts, motion, type Palette } from "../../design/theme";
+import { fonts, motion, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import type { RootStackParams } from "../../navigation/types";
 
@@ -113,7 +113,8 @@ export function Row({
           </View>
         ) : null}
         <View style={styles.text}>
-          <Text style={[styles.label, destructive && { color: c.dangerText }]} numberOfLines={1}>
+          {/* Two lines, so a large system text size wraps the name rather than cutting it. */}
+          <Text style={[styles.label, destructive && { color: c.dangerText }]} numberOfLines={2}>
             {label}
           </Text>
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
@@ -177,7 +178,11 @@ export function Row({
   );
 }
 
-/** Two or three choices you can see at once (Theme: Night | Day). Each segment takes a 44 px tap. */
+/**
+ * Two or three choices you can see at once (Theme: Night | Day). Each segment is 32 tall and takes a 48 px tap
+ * (Android's target) through its slop above and below; across, every segment is already wider than 48, and a slop
+ * there would reach into its neighbour.
+ */
 export function Segmented<T extends string>({
   options,
   value,
@@ -202,7 +207,7 @@ export function Segmented<T extends string>({
             onPress={() => {
               if (!on) onChange(o.value);
             }}
-            hitSlop={6}
+            hitSlop={SEG_SLOP}
             scaleTo={0.97}
             radius={8}
             ripple={false}
@@ -244,7 +249,7 @@ export function BackButton() {
   );
 }
 
-/** A pushed screen's big title, under its back button (Settings, Notifications). */
+/** A pushed screen's title, under its back button (Settings, Notifications). */
 export function PageTitle({ children }: { children: string }) {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -255,12 +260,13 @@ export function PageTitle({ children }: { children: string }) {
 }
 
 const TILE = 30;
+/** 32 + 8 + 8 = 48; it stays inside a 54 px row, whose middle the control sits in. */
+const SEG_SLOP = { top: 8, bottom: 8 } as const;
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     groupTitle: {
-      fontFamily: fonts.semibold,
-      fontSize: 13,
+      ...typography.groupTitle,
       color: c.textFaint,
       marginTop: 22,
       marginBottom: 8,
@@ -390,11 +396,9 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       backgroundColor: c.surfaceAlt,
     },
+    /** The tab header's size (`typography.pageTitle`): a page pushed from a tab never outranks it. */
     pageTitle: {
-      fontFamily: fonts.bold,
-      fontSize: 30,
-      lineHeight: 35,
-      letterSpacing: -0.6,
+      ...typography.pageTitle,
       color: c.text,
       marginTop: 14,
       marginBottom: 2,

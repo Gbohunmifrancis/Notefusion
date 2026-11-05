@@ -58,9 +58,14 @@ export function SelectionBar({
         disabled={sharing}
         style={styles.share}
         radius={radii.pill}
-        accessibilityLabel={`Share a link to ${count === 1 ? "the selected sheet" : `the ${count} selected sheets`}`}
+        accessibilityLabel={count === 1 ? "Share link to the selected sheet" : `Share links to the ${count} selected sheets`}
       >
-        {sharing ? <ActivityIndicator size="small" color={colors.bg} /> : <Text style={styles.shareLabel}>Share link</Text>}
+        {/* The one name for this action wherever it is offered (audit L43): "Share link", "Share links" for several. */}
+        {sharing ? (
+          <ActivityIndicator size="small" color={colors.bg} />
+        ) : (
+          <Text style={styles.shareLabel}>{count === 1 ? "Share link" : "Share links"}</Text>
+        )}
       </Touchable>
     </Animated.View>
   );
@@ -110,7 +115,8 @@ const makeStyles = (c: Palette) =>
     share: {
       height: 48,
       minWidth: 108,
-      paddingHorizontal: 20,
+      // 16, not 20: "Share links" takes the pill no wider than "Share link" did, so the count beside it keeps its room.
+      paddingHorizontal: 16,
       borderRadius: 24,
       backgroundColor: c.text,
       alignItems: "center",

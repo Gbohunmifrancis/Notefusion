@@ -4,8 +4,9 @@
  * of its own — its links are youtube.com links (`lib/songLink`) — but people know it as a
  * separate app, so it gets its own mark.
  *
- * A picture, not four things to pick (board n-ux-low Q5d): one plain row of the marks with
- * their names under them, no card and no border; the Tip below says what to do.
+ * A picture, not four things to pick (board n-ux-low Q5d): a plain line of small marks, each with its name beside it,
+ * no card and no border. At 42 px over their names they read as app icons to tap, which they never were; small and
+ * inline they read as the list they are. One text for a screen reader, never a button.
  */
 
 import React from "react";
@@ -39,11 +40,12 @@ export function SourceTiles() {
     <View
       style={styles.row}
       accessible
+      accessibilityRole="text"
       accessibilityLabel="Works with YouTube, YouTube Music, Spotify and Apple Music"
     >
       {SOURCES.map(({ name, Logo }) => (
         <View key={name} style={styles.source}>
-          <Logo size={42} />
+          <Logo size={20} />
           <Text style={styles.name}>{name}</Text>
         </View>
       ))}
@@ -53,8 +55,8 @@ export function SourceTiles() {
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    row: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.md },
-    // A quarter of the row each, so "YouTube Music" breaks under its own mark rather than pushing the others.
-    source: { flexBasis: "25%", flexShrink: 1, alignItems: "center" },
-    name: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17, color: c.text, textAlign: "center", marginTop: spacing.sm },
+    // Wraps on a narrow phone or a large text setting, a service never split from its mark.
+    row: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.sm },
+    source: { flexDirection: "row", alignItems: "center", gap: 6 },
+    name: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.textMuted },
   });

@@ -5,11 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { fonts, spacing, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
+import { actionHoldMs } from "../lib/actionTime";
 
 /** How long a toast stays, entrance to exit. */
 export const TOAST_MS = 2500;
-/** A toast with an action (Undo, Rename) stays long enough to reach it (board m-ux-medium P2a). */
-export const TOAST_ACTION_MS = 6000;
 const IN_MS = 220;
 const OUT_MS = 180;
 /** It rises this far as it arrives. */
@@ -32,7 +31,7 @@ export function setToastLift(px: number): void {
 /**
  * One toast (board 7c): a mint tick and a few words, centred above the tab bar. It arrives, waits
  * and leaves on its own. A plain toast never takes a tap — the screen under it stays usable; one with an
- * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 44 px tall after a hairline.
+ * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 48 px tall (Android's target) after a hairline.
  */
 export function Toast({
   message,
@@ -61,7 +60,8 @@ export function Toast({
   const run = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
-    const stay = action ? TOAST_ACTION_MS : TOAST_MS;
+    // An Undo stays as long as its change is held: longer while a screen reader is on (lib/actionTime).
+    const stay = action ? actionHoldMs() : TOAST_MS;
     const sequence = Animated.sequence([
       Animated.timing(t, { toValue: 1, duration: IN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.delay(stay - IN_MS - OUT_MS),
@@ -104,11 +104,14 @@ export function Toast({
   return (
     <Animated.View
       pointerEvents={action ? "box-none" : "none"}
-      accessibilityLiveRegion="polite"
+      // No live region: `showToast` announces it (lib/toast), on iOS as on Android, and a live region as well made
+      // TalkBack say every toast twice.
       style={[styles.toast, action ? styles.toastAction : null, { bottom, opacity: t, transform: [{ translateY }] }]}
     >
-      <Icon name={icon} size={20} color={icon === "done" ? c.success : c.icon} />
-      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={2}>
+      {/* The deep mint: the bright one is 2.96:1 on Day's toast, under the 3:1 an icon needs. Night's are one hue. */}
+      <Icon name={icon} size={20} color={icon === "done" ? c.successText : c.icon} />
+      {/* Three lines: two cut a sentence short at a large system text size. */}
+      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={3}>
         {message}
       </Text>
       {action ? (
@@ -165,7 +168,7 @@ const makeStyles = (c: Palette) =>
       borderLeftColor: c.border,
     },
     action: {
-      height: 44,
+      height: 48,
       paddingHorizontal: 14,
       alignItems: "center",
       justifyContent: "center",

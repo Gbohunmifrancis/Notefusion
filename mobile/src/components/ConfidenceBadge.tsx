@@ -17,7 +17,7 @@ import { useColors } from "../lib/theme";
  *
  *  ≥ 75 %  →  green  (High confidence)
  *  ≥ 50 %  →  amber  (Fair — worth a review)
- *   < 50 %  →  red    (Low — please double-check)
+ *   < 50 %  →  grey   (Low — please double-check; never red, which is the destructive word alone)
  */
 export function ConfidenceBadge({
   value,

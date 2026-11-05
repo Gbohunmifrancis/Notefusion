@@ -90,6 +90,25 @@ test("search: title start, then title, first line, tune; accents and quote marks
   assert.deepEqual(searchHymns(pack, "nothing like this"), []);
 });
 
+test("search: a line from any verse finds its hymn, after every other kind of match", () => {
+  const verses = hymn("abide-with-me", "Abide with Me", {
+    firstLine: "Abide with me; fast falls the eventide",
+    verses: [
+      { lines: ["Abide with me; fast falls the eventide"] },
+      { lines: ["Swift to its close ebbs out life’s little day;", "Earth’s joys grow dim"] },
+    ],
+  });
+  const grace = hymn("grace-alone", "Grace Alone", { firstLine: "Little by little" });
+  const names = (q: string) => searchHymns([verses, grace], q).map((h) => h.slug);
+  assert.deepEqual(names("ebbs out"), ["abide-with-me"]);
+  assert.deepEqual(names("joys grow dim"), ["abide-with-me"]);
+  // A first line outranks the same words in another hymn's verse.
+  assert.deepEqual(names("little"), ["grace-alone", "abide-with-me"]);
+  // Every word must still appear, here split between the title and a verse.
+  assert.deepEqual(names("abide swift"), ["abide-with-me"]);
+  assert.deepEqual(names("swift sparrow"), []);
+});
+
 test("a hymn opens as a sheet the solfa engine reads as the hymnbook does", () => {
   const sheet = hymnSheet(ag);
   assert.equal(sheet.key, "G major");

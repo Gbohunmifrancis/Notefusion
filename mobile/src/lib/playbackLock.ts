@@ -28,5 +28,11 @@ export function playbackLocked(input: PlaybackLockInput): boolean {
   return input.proFeatures === false;
 }
 
-/** The line the locked player shows, and what a locked Learn my part says. */
+/** What a locked Learn my part says, and the locked player's line to a screen reader. */
 export const PLAYBACK_LOCK_LINE = "Playback and Learn my part are Pro.";
+
+/**
+ * Why this sheet does not play, the locked player's line (audit L69: it said what was Pro, never why this sheet). True of
+ * both sheets it locks: a free week's, and one made while Pro by an account that is Pro no longer.
+ */
+export const PLAYBACK_LOCK_WHY = "Without Pro, this sheet is to read.";

@@ -27,7 +27,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Linking, Platform, RefreshControl, StyleSheet, Text, View, type ScrollView } from "react-native";
+import { AccessibilityInfo, Animated, BackHandler, Linking, Platform, RefreshControl, StyleSheet, Text, View, type ScrollView } from "react-native";
 import { Icon } from "../components/Icon";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -191,6 +191,7 @@ export function PracticeScreen() {
   /** Where the drill card and the quests card sit in the scroll, for START and the top bar's quests chip. */
   const drillY = useRef<number | null>(null);
   const questsY = useRef<number | null>(null);
+  const arcadeY = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -587,6 +588,24 @@ export function PracticeScreen() {
     : [];
   const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it";
 
+  // Android back (audit L56): mid-take it stops the take, which the singer sees end, rather than leaving the tab and
+  // throwing it away unseen; with the style picker open over a chosen track it closes the picker. Otherwise it leaves.
+  const takeLive = phase === "leadin" || phase === "singing";
+  const pickerClosable = picking && !!track;
+  useFocusEffect(
+    useCallback(() => {
+      if (!takeLive && !pickerClosable) return undefined;
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (takeLive) stop();
+        else setPicking(false);
+        return true;
+      });
+      return () => sub.remove();
+      // `stop` only touches refs and setters.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [takeLive, pickerClosable]),
+  );
+
   /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
   function mainAction() {
     if (resendable) sendAgain();
@@ -692,7 +711,7 @@ export function PracticeScreen() {
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
-                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} />
+                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} tappable={false} />
                       ) : null
                     }
                   />
@@ -787,6 +806,19 @@ export function PracticeScreen() {
                       // The count is a label (13); once they are all sung it is good news in a sentence (16).
                       <Text style={left === 0 ? styles.body : styles.allowance}>{allowanceLine(allowance)}</Text>
                     ) : null}
+                    {/* The day's drills done is not the day's play done (audit L54): the arcade and the quests still earn XP,
+                        so the card's end points on to them. */}
+                    {doneForToday && phase === "idle" && !resendable ? (
+                      <Button
+                        label="Play the Arcade"
+                        icon="next"
+                        variant="text"
+                        size="sm"
+                        onPress={() => scrollToY(arcadeY.current)}
+                        accessibilityLabel="Play the Arcade: quick games that still earn XP today"
+                        style={styles.wayOn}
+                      />
+                    ) : null}
                     {error ? <ProblemNote sentence>{error}</ProblemNote> : null}
                     {error === MIC_REFUSED && micBlocked ? (
                       <Button
@@ -856,7 +888,7 @@ export function PracticeScreen() {
 
             {/* ── The arcade: the quick games, tapped not sung, stage after stage with no end (board s-practice-fun/s3) ── */}
             {!showPicker ? (
-              <View style={styles.games}>
+              <View style={styles.games} onLayout={(e) => { arcadeY.current = e.nativeEvent.layout.y; }}>
                 <View style={styles.gamesHead}>
                   <Text style={styles.modesTitle} accessibilityRole="header">Arcade</Text>
                   <Text style={styles.gamesNote}>Never ends · harder as you go</Text>
@@ -1106,10 +1138,12 @@ const makeStyles = (c: Palette) =>
       borderColor: c.playBorder,
       backgroundColor: c.playSoft,
     },
-    solfaChipOn: { borderColor: c.accent, backgroundColor: c.accentSoft },
+    // The note being sung is more than a colour (audit L55): it grows a little and its syllable is underlined, so it
+    // reads to a colour-blind singer and at a glance. A transform, not a wider border, so the row never reflows.
+    solfaChipOn: { borderColor: c.accent, backgroundColor: c.accentSoft, transform: [{ scale: 1.12 }] },
     solfa: { ...typography.mono, color: c.text, fontSize: 20 },
     solfaPlayful: { fontSize: 24 },
-    solfaOn: { color: c.accent },
+    solfaOn: { color: c.accent, textDecorationLine: "underline" },
     actions: { flexDirection: "row", gap: spacing.sm },
     action: { flex: 1 },
     actionMain: { flex: 2 },
@@ -1118,6 +1152,8 @@ const makeStyles = (c: Palette) =>
     allowance: { ...typography.caption, color: c.textMuted, fontSize: 13, lineHeight: 18 },
     /** Under the problem note, its word lined up with the note's (icon 15 + gap 6, less the button's 12 pad). */
     settingsLink: { alignSelf: "flex-start", marginLeft: 15 + 6 - 12 },
+    /** "Play the Arcade" under the day's last drill: its words start where the sentence above does (the 12 px pad out). */
+    wayOn: { alignSelf: "flex-start", marginLeft: -12 },
     focusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, flexWrap: "wrap" },
     focusTuning: { ...typography.label, color: c.textMuted, fontSize: 13 },
 

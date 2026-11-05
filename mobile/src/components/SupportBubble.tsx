@@ -67,7 +67,7 @@ export function SupportBubble() {
         accessibilityLabel={unread ? "Chat with us: support has answered" : "Chat with us"}
         style={styles.button}
       >
-        <Icon name="chat" size={22} color="#fff" />
+        <Icon name="chat" size={22} color={colors.accent} />
         {unread ? <View style={styles.dot} /> : null}
       </Touchable>
     </View>
@@ -83,7 +83,10 @@ const makeStyles = (c: Palette) =>
       borderRadius: SIZE / 2,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: c.accent,
+      // A neutral surface with a blue mark: a filled blue circle read as a second hero beside Home's record button.
+      backgroundColor: c.surfaceAlt,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
       shadowColor: "#000",
       shadowOpacity: 0.25,
       shadowRadius: 8,

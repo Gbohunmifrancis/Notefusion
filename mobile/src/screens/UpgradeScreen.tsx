@@ -222,6 +222,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // Selling through Google Play (Android, the server ready, Play selling the products); else the website's checkout.
   const [play, setPlay] = useState(cached?.play ?? false);
   const [busy, setBusy] = useState(false); // opening checkout
+  // Pay's own guard: a second tap before the render that shows Pay's spinner would open a second checkout.
+  const busyRef = useRef(false);
   // The choir plans' own sheet, opened from the "For choir directors" row (board l-ux-high 03a).
   const [choirOpen, setChoirOpen] = useState(false);
   // "Questions? Help & refunds" (board m-ux-medium P4e), and what its row does once the sheet has gone.
@@ -360,12 +362,19 @@ export function UpgradeScreen({ navigation, route }: Props) {
     [],
   );
 
-  /** A plan chosen from an older read of what Google Play sells: said, rather than Pay doing nothing. */
+  /**
+   * A plan chosen from an older read of what Google Play sells: said, rather than Pay doing nothing. The way out is a
+   * button, the same read pull-to-refresh makes: a gesture named in a sentence is one few find.
+   */
   function notOnPlay() {
     showDialog({
       title: "Not on sale in Google Play",
-      message: "Google Play isn't selling this plan right now. Pull down to refresh, or choose another plan.",
+      message: "Google Play isn't selling this plan right now. Check again, or choose another plan.",
       icon: "problem",
+      actions: [
+        { label: "Choose another", style: "cancel" },
+        { label: "Check again", onPress: () => void onRefresh() },
+      ],
     });
   }
 
@@ -394,10 +403,18 @@ export function UpgradeScreen({ navigation, route }: Props) {
           message: "Google Play is waiting for your payment to go through. Pro unlocks the moment it does.",
           icon: "clock",
         });
-      else if (outcome.kind === "failed")
+      else if (outcome.kind === "unavailable")
         showDialog({
           title: "Google Play couldn't open",
           message: "Nothing was charged. Please try again in a moment.",
+          icon: "problem",
+          tone: "danger",
+        });
+      // The sheet opened and Google refused it (a declined card, say): not a Play that "couldn't open".
+      else if (outcome.kind === "failed")
+        showDialog({
+          title: "The purchase didn't go through",
+          message: "Nothing was charged. Check your payment method in Google Play, or try again.",
           icon: "problem",
           tone: "danger",
         });
@@ -489,7 +506,16 @@ export function UpgradeScreen({ navigation, route }: Props) {
   }
 
   async function handleUpgrade(planId: string | null = selectedId) {
-    if (!planId) return;
+    if (!planId || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await upgrade(planId);
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  async function upgrade(planId: string) {
     const plan = plans.find((p) => p.id === planId) ?? choirPlans.find((p) => p.id === planId);
     const single = plan?.interval === "single";
     const choir = choirPlans.some((p) => p.id === planId);
@@ -608,12 +634,31 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // A member who chose "Add more Pro time" sees the plans: each payment covers one period, and a
   // new one starts when the current time ends.
   const [extending, setExtending] = useState(false);
+  // "Start a choir" opens the same plans: its heading says so rather than "Add time".
+  const [startingChoir, setStartingChoir] = useState(false);
   // Until this screen's own read lands, the app's copy of the membership says which screen this is, so a member's
   // title does not flip from "NoteFusion Pro" to "Membership" and the paywall's hero does not pop in once it does.
   const membership = subscription ?? liveSubscription ?? null;
   // Pro paused on Google Play's account hold shows the member screen with its fix, not the plans.
   const onHold = play && isOnHold(membership);
   const isActive = ((membership?.isActive ?? false) || onHold) && !extending;
+  // A member looking at the plans: Back (the header's, Android's button or gesture) returns to the member view, not
+  // out of the screen, which read as the time-adding having been the whole page.
+  const backToMember = useRef(false);
+  backToMember.current = extending && ((membership?.isActive ?? false) || onHold);
+  useEffect(
+    () =>
+      navigation.addListener("beforeRemove", (e: any) => {
+        // Only a step back: the screen replaced by the choir after a purchase still goes.
+        const type = e.data?.action?.type;
+        if (!backToMember.current || (type !== "GO_BACK" && type !== "POP")) return;
+        e.preventDefault();
+        backToMember.current = false;
+        setExtending(false);
+        setStartingChoir(false);
+      }),
+    [navigation],
+  );
   // The one-song purchase, for a free account only (the server hides it from members too); listed
   // first, beside Pro, as the smallest thing to buy.
   const singlePlan =
@@ -648,7 +693,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
     } else if (hadPending.current) {
       const was = hadPending.current;
       hadPending.current = null;
+      backToMember.current = false;
       setExtending(false);
+      setStartingChoir(false);
       if (was.single && (liveSubscription?.boughtTranscriptionsTotal ?? 0) > was.bought && navigation.canGoBack()) {
         navigation.goBack();
         return;
@@ -697,10 +744,10 @@ export function UpgradeScreen({ navigation, route }: Props) {
       >
         {/* ── Header: the app's shared back button (board n-ux-low Q2b g). A member's page opens as Settings and
             Notifications do, with its title under it; the paywall keeps its title beside it. ── */}
-        {isActive ? (
-          <View style={styles.memberHead}>
+        {isActive || backToMember.current ? (
+          <View style={[styles.memberHead, !isActive && styles.extendHead]}>
             <BackButton />
-            <PageTitle>Membership</PageTitle>
+            <PageTitle>{isActive ? "Membership" : startingChoir ? "Start a choir" : "Add time"}</PageTitle>
           </View>
         ) : (
           <View style={styles.headerRow}>
@@ -715,7 +762,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
         )}
 
         {/* ── Hero badge (only on paywall when not active), there from the first frame ── */}
-        {!isActive && (
+        {!isActive && !backToMember.current && (
           <View style={styles.hero}>
             <LinearGradient
               colors={gradients.brand}
@@ -737,11 +784,22 @@ export function UpgradeScreen({ navigation, route }: Props) {
         {!loading && paymentCheck === "delayed" && (
           <View style={styles.confirmNote}>
             <Icon name="clock" size={18} color={colors.icon} />
-            <Text style={styles.confirmNoteText}>
-              {pendingCheckout?.single
-                ? "Your payment is still being confirmed. Your song unlocks automatically the moment it lands."
-                : "Your payment is still being confirmed. Pro unlocks automatically the moment it lands."}
-            </Text>
+            <View style={styles.confirmNoteBody}>
+              <Text style={styles.confirmNoteText}>
+                {pendingCheckout?.single
+                  ? "Your payment is still being confirmed. Your song unlocks automatically the moment it lands."
+                  : "Your payment is still being confirmed. Pro unlocks automatically the moment it lands."}
+              </Text>
+              {/* Asks the provider now, as pull-to-refresh does, for someone who will not wait or does not know the gesture. */}
+              <Button
+                label="Check again"
+                variant="text"
+                size="sm"
+                onPress={() => void onRefresh()}
+                loading={refreshing}
+                style={styles.confirmNoteAction}
+              />
+            </View>
           </View>
         )}
 
@@ -774,6 +832,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
             // preselected, the choir folded into one row, so one tap on Pay bought Pro time instead.
             onStartChoir={() => {
               setExtending(true);
+              setStartingChoir(true);
               const first = plansInOrder(choirPlans)[0];
               if (first) setSelectedId(first.id);
               setChoirOpen(true);
@@ -803,31 +862,34 @@ export function UpgradeScreen({ navigation, route }: Props) {
               <Text style={styles.sectionTitle} accessibilityRole="header">Choose a plan</Text>
             </View>
 
-            {singlePlan ? (
-              <PlanOption
-                plan={singlePlan}
-                priceLabel={offerFor(singlePlan, playOffers)?.price}
-                viaPlay={play}
-                title={planTitle(singlePlan)}
-                note="One more transcription, any recording or song link. No subscription."
-                selected={singlePlan.id === selectedId}
-                onSelect={() => choosePlan(singlePlan)}
-              />
-            ) : null}
+            {/* One radio group: a screen reader hears the plans as one choice, not loose radios. */}
+            <View accessibilityRole="radiogroup" accessibilityLabel="Choose a plan">
+              {singlePlan ? (
+                <PlanOption
+                  plan={singlePlan}
+                  priceLabel={offerFor(singlePlan, playOffers)?.price}
+                  viaPlay={play}
+                  title={planTitle(singlePlan)}
+                  note="One more transcription, any recording or song link. No subscription."
+                  selected={singlePlan.id === selectedId}
+                  onSelect={() => choosePlan(singlePlan)}
+                />
+              ) : null}
 
-            {plansInOrder(proPlans).map((plan) => (
-              <PlanOption
-                key={plan.id}
-                plan={plan}
-                priceLabel={offerFor(plan, playOffers)?.price}
-                viaPlay={play}
-                selected={plan.id === selectedId}
-                bestValue={plan.id === bestValueId}
-                // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
-                note={noteForYear(plan) ?? undefined}
-                onSelect={() => choosePlan(plan)}
-              />
-            ))}
+              {plansInOrder(proPlans).map((plan) => (
+                <PlanOption
+                  key={plan.id}
+                  plan={plan}
+                  priceLabel={offerFor(plan, playOffers)?.price}
+                  viaPlay={play}
+                  selected={plan.id === selectedId}
+                  bestValue={plan.id === bestValueId}
+                  // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
+                  note={noteForYear(plan) ?? undefined}
+                  onSelect={() => choosePlan(plan)}
+                />
+              ))}
+            </View>
 
             {/* ── The choir plan: one director pays, the whole choir is Pro ───── */}
             {choirFrom && foldChoir ? (
@@ -861,16 +923,18 @@ export function UpgradeScreen({ navigation, route }: Props) {
                 <View style={styles.sectionHeader}>
                   <Text style={styles.sectionTitle} accessibilityRole="header">For choir directors</Text>
                 </View>
-                {choirSorted.map((plan) => (
-                  <ChoirPlanOption
-                    key={plan.id}
-                    plan={plan}
-                    priceLabel={offerFor(plan, playOffers)?.price}
-                    viaPlay={play}
-                    selected={plan.id === selectedId}
-                    onSelect={() => choosePlan(plan)}
-                  />
-                ))}
+                <View accessibilityRole="radiogroup" accessibilityLabel="Choir plans">
+                  {choirSorted.map((plan) => (
+                    <ChoirPlanOption
+                      key={plan.id}
+                      plan={plan}
+                      priceLabel={offerFor(plan, playOffers)?.price}
+                      viaPlay={play}
+                      selected={plan.id === selectedId}
+                      onSelect={() => choosePlan(plan)}
+                    />
+                  ))}
+                </View>
               </>
             ) : null}
 
@@ -963,19 +1027,21 @@ export function UpgradeScreen({ navigation, route }: Props) {
         <Sheet visible={choirOpen} onClose={() => setChoirOpen(false)}>
           <SheetTitle>For choir directors</SheetTitle>
           <SheetMessage>One director pays and the whole choir is Pro, with one shared library.</SheetMessage>
-          {choirSorted.map((plan) => (
-            <ChoirPlanOption
-              key={plan.id}
-              plan={plan}
-              priceLabel={offerFor(plan, playOffers)?.price}
-              viaPlay={play}
-              selected={plan.id === selectedId}
-              onSelect={() => {
-                choosePlan(plan);
-                setChoirOpen(false);
-              }}
-            />
-          ))}
+          <View accessibilityRole="radiogroup" accessibilityLabel="Choir plans">
+            {choirSorted.map((plan) => (
+              <ChoirPlanOption
+                key={plan.id}
+                plan={plan}
+                priceLabel={offerFor(plan, playOffers)?.price}
+                viaPlay={play}
+                selected={plan.id === selectedId}
+                onSelect={() => {
+                  choosePlan(plan);
+                  setChoirOpen(false);
+                }}
+              />
+            ))}
+          </View>
         </Sheet>
       </Screen>
 
@@ -1074,16 +1140,18 @@ function ActiveState({
     setShowCancelModal(false);
     try {
       await billingApi.cancel();
-      logAppEvent("membership_cancelled", { plan: subscription.planCode });
+      // The survey's answer rides on the event (none when skipped): the server takes no reason of its own.
+      logAppEvent("membership_cancelled", { plan: subscription.planCode, reason: cancelReason });
       // Re-read rather than patch the local copy: the server decides how long access runs,
       // and this screen's whole job is to report that date accurately.
       onChanged();
       showDialog({
         title: "Membership cancelled",
-        // Nothing bought on the website renews, so this never says "won't renew": only that nothing more is charged.
+        // Nothing bought on the website renews, so cancelling stops no charge (CancelSubscriptionCommand): it only marks
+        // the membership as ending. Said as that, not as "nothing more is charged", which was true before the tap too.
         message: renews
-          ? `Pro stays active until ${renews}, and nothing more is charged. Add time again whenever you like.`
-          : "Pro stays active until the end of your paid period, and nothing more is charged.",
+          ? `Your membership is marked as ending. Pro stays active until ${renews}. Add time again whenever you like.`
+          : "Your membership is marked as ending. Pro stays active until the end of your paid period.",
         icon: "done",
       });
     } catch (e) {
@@ -1226,8 +1294,8 @@ const CANCEL_REASONS = [
 /**
  * The survey shown before the membership is cancelled, as a bottom sheet: the reasons are rows
  * you tap once, then "Cancel membership" confirms. A quiet pill, not a red one: nothing is lost,
- * Pro runs to its date. A reason is optional — the server takes none yet, so cancelling never
- * waits on one; it is held client-side (available for future analytics or a server endpoint).
+ * Pro runs to its date. A reason is optional — the server takes none, so cancelling never
+ * waits on one; it is sent with the "membership_cancelled" app event.
  */
 function CancelReasonModal({
   visible,
@@ -1249,10 +1317,11 @@ function CancelReasonModal({
   return (
     <Sheet visible={visible} onClose={onDismiss}>
       <SheetTitle>Before you go…</SheetTitle>
+      {/* What the tap changes, and only that: nothing renews by itself, so there is no charge for it to stop. */}
       <SheetMessage>
         {renews
-          ? `Pro stays active until ${renews}: no refund, and no charge today. Why are you cancelling? (optional)`
-          : "Help us improve: why are you cancelling? (optional)"}
+          ? `Nothing renews by itself, so there is no charge to stop: Pro stays active until ${renews} either way, with no refund. Cancelling marks it as ending. Why are you cancelling? (optional)`
+          : "Nothing renews by itself, so there is no charge to stop. Cancelling marks your membership as ending. Why are you cancelling? (optional)"}
       </SheetMessage>
       {CANCEL_REASONS.map((reason) => (
         <ChoiceRow
@@ -1439,10 +1508,11 @@ const makeStyles = (c: Palette, s: Shadows) =>
       marginBottom: spacing.lg,
       ...s.glow,
     },
+    // One heading scale: the hero a step under the page's title (22), never over it.
     heroTitle: {
       ...typography.title,
       color: c.text,
-      fontSize: 24,
+      fontSize: 20,
       letterSpacing: -0.4,
       textAlign: "center",
       marginBottom: spacing.xs,
@@ -1451,8 +1521,8 @@ const makeStyles = (c: Palette, s: Shadows) =>
       ...typography.body,
       color: c.textMuted,
       textAlign: "center",
-      fontSize: 14,
-      lineHeight: 20,
+      fontSize: 15,
+      lineHeight: 21,
       paddingHorizontal: spacing.md,
     },
 
@@ -1555,14 +1625,17 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.text,
       fontSize: 15,
     },
-    /** "Best value", in the selected blue, on the card's top edge (board m-ux-medium P4a). */
+    /**
+     * "Best value" on the card's top edge (board m-ux-medium P4a), in a neutral tile: in the selected blue it made a
+     * second blue card beside the chosen one when the one-song purchase was preselected.
+     */
     bestTab: {
       position: "absolute",
       top: -11,
       right: spacing.lg,
-      backgroundColor: c.accentSoftOpaque,
+      backgroundColor: c.surfaceAlt,
       borderWidth: 1,
-      borderColor: c.accent,
+      borderColor: c.controlEdge,
       borderRadius: radii.pill,
       paddingHorizontal: 10,
       paddingVertical: 3,
@@ -1570,7 +1643,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
     bestTabText: {
       fontFamily: fonts.bold,
       fontSize: 12,
-      color: c.link,
+      color: c.text,
     },
     planPrice: {
       ...typography.heading,
@@ -1582,7 +1655,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.textMuted,
       fontSize: 13,
     },
-    // The plans' notes and the terms under them are read, not glanced at: 13.5 in the muted grey (board m-ux-medium P4c).
+    // The plans' notes are read, not glanced at: 13.5 in the muted grey (board m-ux-medium P4c); the terms are 15.
     planNote: {
       fontFamily: fonts.regular,
       fontSize: 13.5,
@@ -1621,14 +1694,14 @@ const makeStyles = (c: Palette, s: Shadows) =>
       fontSize: 13.5,
       color: c.text,
     },
+    // The terms are read line by line: 15 and from the left edge, as running text is, not a centred block.
     finePrint: {
       fontFamily: fonts.regular,
-      fontSize: 13.5,
-      lineHeight: 19,
+      fontSize: 15,
+      lineHeight: 21,
       color: c.textMuted,
-      textAlign: "center",
       marginTop: spacing.md,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: spacing.xs,
     },
     restoreRow: {
       alignItems: "center",
@@ -1684,9 +1757,18 @@ const makeStyles = (c: Palette, s: Shadows) =>
       padding: spacing.md,
       marginBottom: spacing.xl,
     },
+    confirmNoteBody: {
+      flex: 1,
+      alignItems: "flex-start",
+    },
+    /** The text button's word on the note's own left edge (its pad, 12). */
+    confirmNoteAction: {
+      marginLeft: -12,
+      marginTop: spacing.xs,
+    },
     confirmNoteText: {
       ...typography.body,
-      flex: 1,
+      alignSelf: "stretch",
       fontSize: 13,
       lineHeight: 19,
       color: c.text,
@@ -1700,13 +1782,20 @@ const makeStyles = (c: Palette, s: Shadows) =>
     memberHead: {
       marginTop: spacing.xs,
     },
+    /** A member adding time: the plans start where the member hub's first group does. */
+    extendHead: {
+      marginBottom: 20,
+    },
     hubFirst: {
       marginTop: 20,
     },
-    /** One primary, and Cancel as a text button under it with its word on the page's edge (the text pad, 12). */
+    /**
+     * One primary, and Cancel as a text button under it with its word on the page's edge (the text pad, 12), 16 px
+     * apart: at 4 a thumb meant for Add more Pro time could land on Cancel.
+     */
     hubActions: {
       alignItems: "flex-start",
-      gap: spacing.xs,
+      gap: spacing.lg,
       marginTop: spacing.lg,
     },
     hubCancel: {
@@ -1729,8 +1818,8 @@ const makeStyles = (c: Palette, s: Shadows) =>
     noticeWarningText: {
       ...typography.body,
       flex: 1,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: 15,
+      lineHeight: 21,
       color: c.text,
     },
 
