@@ -14,6 +14,7 @@ import { tokenStore } from "../../lib/tokenStore";
 import { useAuth } from "../../lib/auth";
 import { useSubscription } from "../../lib/subscription";
 import { deleteAccountPlayNote, playMemberState } from "../../lib/playBilling";
+import { dayLabel } from "../../lib/price";
 import { showToast } from "../../lib/toast";
 import { fonts, spacing, type Palette } from "../../design/theme";
 import { useThemedStyles } from "../../lib/theme";
@@ -205,9 +206,18 @@ export function DeleteAccountSheet({
   hasPassword: boolean;
 }) {
   const { signOut, reauthWithGoogle } = useAuth();
-  const { subscription } = useSubscription();
+  const { subscription, isPro } = useSubscription();
   // A membership Google Play still bills keeps billing after the account is gone: said before, not found later.
   const playNote = subscription ? deleteAccountPlayNote(playMemberState(subscription)) : null;
+  // Time paid for on the website goes with the account and nothing refunds it: said too, with its date.
+  const ends = isPro && !playNote && subscription?.currentPeriodEndUtc && !subscription.isLifetime
+    ? new Date(subscription.currentPeriodEndUtc)
+    : null;
+  const proNote = !isPro || playNote
+    ? null
+    : ends && !Number.isNaN(ends.getTime())
+      ? `Your Pro until ${dayLabel(ends)} ends with it.`
+      : "Your Pro ends with it.";
   const styles = useThemedStyles(makeStyles);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -258,6 +268,7 @@ export function DeleteAccountSheet({
       <SheetMessage>
         This removes your account and every transcription in your library. It can't be undone.
         {playNote ? ` ${playNote}` : ""}
+        {proNote ? ` ${proNote}` : ""}
       </SheetMessage>
       {hasPassword ? (
         <TextField

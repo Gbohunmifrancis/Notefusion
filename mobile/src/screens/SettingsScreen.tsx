@@ -59,7 +59,7 @@ let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean 
 /**
  * Settings (board b-system/12a): the account and this phone, in five quiet groups.
  *
- *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it) and wears
+ *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it; the row opens the chat, where we do) and wears
  *     Google's G for an account that signs in with Google, which has no Password row.
  *   • Look & feel — Theme as a Night | Day switch you can see, haptic feedback, and Doh's suggestions (Home's card):
  *     not all of it is how the app looks, so the group is not called Appearance.
@@ -374,12 +374,20 @@ export function SettingsScreen({ navigation }: Props) {
           chevron
           onPress={() => setSheet("name")}
         />
+        {/* No route changes an address, so the row says who does: a person, a tap away in the chat. */}
         <Row
           icon={google ? undefined : "mail"}
           iconNode={google ? <GoogleG size={16} /> : undefined}
           label="Email"
           value={user?.email}
-          accessibilityLabel={google ? `Email, ${user?.email}, signs in with Google` : undefined}
+          hint="To change it, chat with us"
+          chevron
+          onPress={() => navigation.navigate("SupportChat")}
+          accessibilityLabel={
+            google
+              ? `Email, ${user?.email}, signs in with Google. To change it, chat with us`
+              : `Email, ${user?.email}. To change it, chat with us`
+          }
         />
         {profile === null ? (
           <Row icon="password" label="Password" dim />
