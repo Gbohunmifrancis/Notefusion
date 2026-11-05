@@ -57,6 +57,6 @@ const makeStyles = (c: Palette) =>
       letterSpacing: 1,
       // The caption's own 12: the app's smallest words, never under (it was 10).
     },
-    title: { ...typography.title, color: c.text, fontSize: 22, letterSpacing: -0.4, marginTop: 1 },
+    title: { ...typography.pageTitle, color: c.text, marginTop: 1 },
     actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   });

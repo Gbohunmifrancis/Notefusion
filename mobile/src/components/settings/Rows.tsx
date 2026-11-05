@@ -4,7 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { Icon, type IconName } from "../Icon";
 import { Touchable } from "../Touchable";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { fonts, motion, type Palette } from "../../design/theme";
+import { fonts, motion, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import type { RootStackParams } from "../../navigation/types";
 
@@ -244,7 +244,7 @@ export function BackButton() {
   );
 }
 
-/** A pushed screen's big title, under its back button (Settings, Notifications). */
+/** A pushed screen's title, under its back button (Settings, Notifications). */
 export function PageTitle({ children }: { children: string }) {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -259,8 +259,7 @@ const TILE = 30;
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     groupTitle: {
-      fontFamily: fonts.semibold,
-      fontSize: 13,
+      ...typography.groupTitle,
       color: c.textFaint,
       marginTop: 22,
       marginBottom: 8,
@@ -390,11 +389,9 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       backgroundColor: c.surfaceAlt,
     },
+    /** The tab header's size (`typography.pageTitle`): a page pushed from a tab never outranks it. */
     pageTitle: {
-      fontFamily: fonts.bold,
-      fontSize: 30,
-      lineHeight: 35,
-      letterSpacing: -0.6,
+      ...typography.pageTitle,
       color: c.text,
       marginTop: 14,
       marginBottom: 2,

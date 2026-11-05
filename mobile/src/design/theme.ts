@@ -502,8 +502,19 @@ export const typography = {
     fontFamily: fonts.display,
     letterSpacing: -1.1,
   },
-  /** In-app screen titles ("Library", a sheet's name). */
+  /** Large in-app headings (a result's word, a big figure); a screen's own name is `pageTitle`. */
   title: { fontSize: 28, fontFamily: fonts.display, letterSpacing: -1 },
+  /**
+   * The headings' one ladder, largest first: `pageTitle` > `sheetTitle` > `groupTitle`. A screen's name is
+   * `pageTitle`, a tab's (components/TabHeader) and a pushed page's (settings/Rows `PageTitle`) alike, so Settings
+   * never outranks the tab it came from (it was 30 bold under a 22 tab title). 24, as "Record" must still leave the
+   * Record tab's mode pill its room at 360 dp.
+   */
+  pageTitle: { fontSize: 24, lineHeight: 30, fontFamily: fonts.display, letterSpacing: -0.5 },
+  /** A sheet's title (components/Sheet `SheetTitle`): a step under the screen it rises over. */
+  sheetTitle: { fontSize: 19, lineHeight: 25, fontFamily: fonts.semibold, letterSpacing: -0.2 },
+  /** The small title over a card of rows (settings/Rows `Group`). */
+  groupTitle: { fontSize: 13, lineHeight: 18, fontFamily: fonts.semibold },
   heading: { fontSize: 18, fontFamily: fonts.semibold, letterSpacing: -0.2 },
   /**
    * Running text at 16, on a 1.45 line (audit M9: 14.5 with no line height set got the system's ~1.2). Nothing in the
