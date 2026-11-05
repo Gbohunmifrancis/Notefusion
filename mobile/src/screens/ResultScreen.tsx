@@ -3417,13 +3417,17 @@ function Stat({
   const styles = useThemedStyles(makeStyles);
   const body = (
     <>
-      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        style={[styles.statValue, !!onPress && styles.statValueTappable, active && styles.statValueActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
       <View style={styles.statCaptionRow}>
         <Text style={[styles.statCaption, active && styles.statCaptionActive]}>{caption}</Text>
-        {/* A small chevron says the figure opens something (up while it is open); a pill would box the sheet's
-            three biggest figures. */}
+        {/* A small chevron says the figure opens something (up while it is open), with the line under the figure;
+            a pill would box the sheet's three biggest figures. */}
         {onPress ? (
           <Icon
             name="chevron"
@@ -3655,17 +3659,13 @@ const makeStyles = (c: Palette) =>
     },
     /** A problem under the title or the figures: ProblemNote at the sentence size (board n-ux-low Q1d). */
     problem: { marginTop: spacing.lg },
+    /** A line of text, not a pill (audit L64): bordered and filled it looked like the chips that can be tapped. */
     accuracy: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
       marginTop: spacing.md,
       paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border,
     },
     accuracyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
     accuracyText: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.textMuted },
@@ -3691,6 +3691,10 @@ const makeStyles = (c: Palette) =>
       letterSpacing: -1.2,
       color: c.text,
     },
+    /** A figure that opens a picker is underlined in the control edge (audit L64: the 12 px chevron alone was too
+     *  quiet a sign), accent while its picker is open. */
+    statValueTappable: { alignSelf: "flex-start", borderBottomWidth: 2, borderColor: c.controlEdge },
+    statValueActive: { borderColor: c.accent },
     statCaptionRow: { flexDirection: "row", alignItems: "center", gap: 3, marginTop: 6 },
     statCaption: {
       fontFamily: fonts.medium,
