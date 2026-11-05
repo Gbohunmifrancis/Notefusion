@@ -601,7 +601,7 @@ export function HymnsScreen() {
             }
             renderItem={({ item }) => (
               <View style={book && styles.besideRail} onLayout={metrics.row ? undefined : measure("row")}>
-                <Touchable onPress={() => setOpen(item)} style={[styles.row, styles.rowDivided]} radius={radii.md} accessibilityLabel={`${item.title}, ${item.key}`}>
+                <Touchable onPress={() => setOpen(item)} style={[styles.row, styles.rowDivided]} radius={radii.md} accessibilityLabel={spokenRow(item)}>
                   <View style={styles.rowText}>
                     <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
                     <Text style={styles.rowSub} numberOfLines={1}>
@@ -654,12 +654,21 @@ export function HymnsScreen() {
 type Styles = ReturnType<typeof makeStyles>;
 
 /**
+ * A row or card as a screen reader says it: the title, then the first line (a tune's name for a tune or a hymn with no
+ * words), then the key (audit L48). "Title, key" alone made two hymns of one title sound the same.
+ */
+function spokenRow(h: PackHymn): string {
+  const second = h.kind === "tune" || !h.firstLine ? (h.tune ? `tune ${h.tune}` : "") : h.firstLine;
+  return [h.title, second, h.key].filter(Boolean).join(", ");
+}
+
+/**
  * One song on the season's shelf (or in Halloween's "See all" grid): its title, its first line or tune, its opening in
  * solfa as the engine labels it, its key and time, and for an All Saints tune a small "All Saints' Day, 1 Nov" tag.
  */
 function ShelfCard({ h, solfa, saints, onOpen, styles, grid = false }: { h: PackHymn; solfa: string; saints: boolean; onOpen: () => void; styles: Styles; grid?: boolean }) {
   return (
-    <Touchable onPress={onOpen} style={[styles.carol, grid && styles.carolGrid]} radius={radii.md} accessibilityLabel={`${h.title}, ${h.key}${saints ? ", for All Saints' Day" : ""}`}>
+    <Touchable onPress={onOpen} style={[styles.carol, grid && styles.carolGrid]} radius={radii.md} accessibilityLabel={`${spokenRow(h)}${saints ? ", for All Saints' Day" : ""}`}>
       <Text style={styles.carolTitle} numberOfLines={grid ? 2 : 1}>{h.title}</Text>
       <Text style={styles.carolLine} numberOfLines={1}>{h.firstLine || `Tune · ${h.tune}`}</Text>
       <Text style={styles.carolSolfa} numberOfLines={1}>{solfa}</Text>
