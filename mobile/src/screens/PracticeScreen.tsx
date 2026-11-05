@@ -580,7 +580,11 @@ export function PracticeScreen() {
   const buddyShown = playful && !showPicker && !!drill && !(cardDoh && pathSeason === "halloween") && momentPiece !== "doh";
   // The unit as a winding path of stops above its drill card (the game-coloured Practice): Playful's Doh stands beside
   // START then, and the card's steps aside (one Doh on screen). A drill with no place on a path draws none.
-  const stops = drill && !showPicker && !savingTrack ? pathStops(drill) : [];
+  // Only the last drill sung is drawn above START (audit M17): every one done was, 76 px each, and on a unit's later
+  // drills they pushed START and the card's notes below the fold of a 360 × 740 phone. The banner says the unit.
+  const stops = drill && !showPicker && !savingTrack
+    ? pathStops(drill).filter((s) => s.kind !== "done" || s.index >= (drill.drillIndex ?? 0) - 1)
+    : [];
   const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it";
 
   /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
