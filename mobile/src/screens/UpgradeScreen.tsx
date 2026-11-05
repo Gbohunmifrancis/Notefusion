@@ -396,10 +396,18 @@ export function UpgradeScreen({ navigation, route }: Props) {
           message: "Google Play is waiting for your payment to go through. Pro unlocks the moment it does.",
           icon: "clock",
         });
-      else if (outcome.kind === "failed")
+      else if (outcome.kind === "unavailable")
         showDialog({
           title: "Google Play couldn't open",
           message: "Nothing was charged. Please try again in a moment.",
+          icon: "problem",
+          tone: "danger",
+        });
+      // The sheet opened and Google refused it (a declined card, say): not a Play that "couldn't open".
+      else if (outcome.kind === "failed")
+        showDialog({
+          title: "The purchase didn't go through",
+          message: "Nothing was charged. Check your payment method in Google Play, or try again.",
           icon: "problem",
           tone: "danger",
         });
