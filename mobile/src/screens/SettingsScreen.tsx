@@ -51,6 +51,12 @@ type Props = NativeStackScreenProps<RootStackParams, "Settings">;
 type Sheet = "name" | "password" | "about" | "delete" | null;
 
 /**
+ * What Settings last read from the server on this run of the app, for one account: the next opening starts from it,
+ * so the Password row and the Help improve switch are there from the first frame (each is read again behind it).
+ */
+let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean | null } | null = null;
+
+/**
  * Settings (board b-system/12a): the account and this phone, in five quiet groups.
  *
  *   • Account — Name and Password open one-field sheets; Email is read only (no route changes it) and wears
@@ -70,8 +76,13 @@ export function SettingsScreen({ navigation }: Props) {
   const { mode, setMode } = useTheme();
   const { user, signOut } = useAuth();
   const styles = useThemedStyles(makeStyles);
+  const [cached] = useState(() => (user && lastRead?.userId === user.id ? lastRead : null));
 
-  const [profile, setProfile] = useState<MyProfile | null>(null);
+  const [profile, setProfileState] = useState<MyProfile | null>(cached?.profile ?? null);
+  const setProfile = (p: MyProfile) => {
+    setProfileState(p);
+    if (user) lastRead = { userId: user.id, profile: p, helpImprove: lastRead?.userId === user.id ? lastRead.helpImprove : null };
+  };
   const [hapticsOn, setHapticsOn] = useState(haptics.hapticsEnabled());
   const [sheet, setSheet] = useState<Sheet>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -79,13 +90,20 @@ export function SettingsScreen({ navigation }: Props) {
   const dataSaver = useDataSaver();
   const dohSuggestions = useDohSuggestions();
   // "Help improve NoteFusion" (the account's, on the server); null until read.
-  const [helpImprove, setHelpImproveState] = useState<boolean | null>(null);
+  const [helpImprove, setHelpImproveValue] = useState<boolean | null>(cached?.helpImprove ?? null);
+  const setHelpImproveState = (on: boolean | null) => {
+    setHelpImproveValue(on);
+    if (user && on !== null)
+      lastRead = { userId: user.id, profile: lastRead?.userId === user.id ? lastRead.profile : null, helpImprove: on };
+  };
   useEffect(() => {
     let live = true;
     meApi.helpImprove().then((p) => live && setHelpImproveState(p.helpImprove), () => undefined);
     return () => {
       live = false;
     };
+    // Once per opening; the setter only writes state and the run's copy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   async function toggleHelpImprove(on: boolean) {
     const before = helpImprove;
@@ -337,8 +355,8 @@ export function SettingsScreen({ navigation }: Props) {
     });
   }
 
-  // Until the profile is read the account kind is unknown: no Password row and a plain envelope, rather than a
-  // guess that changes under the finger.
+  // Until the profile is read the account kind is unknown: a plain envelope, and the Password row held dimmed in its
+  // place (nothing to tap yet) so the rows under it do not jump down when it arrives; a Google account's goes.
   const google = profile !== null && !profile.hasPassword;
   const usage = offline.usage;
   const hymns = hymnPack.version ? `${hymnPack.count} · ${formatBytes(hymnPack.bytes)}` : "Not downloaded";
@@ -363,7 +381,9 @@ export function SettingsScreen({ navigation }: Props) {
           value={user?.email}
           accessibilityLabel={google ? `Email, ${user?.email}, signs in with Google` : undefined}
         />
-        {profile?.hasPassword ? (
+        {profile === null ? (
+          <Row icon="password" label="Password" dim />
+        ) : profile.hasPassword ? (
           <Row icon="password" label="Password" value="Change" chevron onPress={() => setSheet("password")} />
         ) : null}
       </Group>
@@ -405,7 +425,13 @@ export function SettingsScreen({ navigation }: Props) {
           icon="mic"
           label="Help improve NoteFusion"
           hint="Keep recordings you say came out wrong"
-          toggle={helpImprove === null ? undefined : { value: helpImprove, onChange: (on) => void toggleHelpImprove(on) }}
+          // Held in place, dimmed and still, until the server says: a switch popping in moved the note under it.
+          dim={helpImprove === null}
+          toggle={{
+            value: helpImprove ?? false,
+            onChange: (on) => void toggleHelpImprove(on),
+            disabled: helpImprove === null,
+          }}
         />
       </Group>
       <GroupNote>
