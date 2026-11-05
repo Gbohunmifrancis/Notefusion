@@ -1723,6 +1723,32 @@ export function ResultScreen({ route, navigation }: Props) {
     });
   });
 
+  // Leaving a fresh sheet untouched used to say nothing: it was never in the Library and left Home after a day. Now
+  // the toast (drawn above the navigator, so it outlives this screen) says where it is and saves it with one tap.
+  const leavingUnsaved = useRef({ id: null as string | null, quiet: false });
+  leavingUnsaved.current = { id: awaitingSave ? savedId ?? null : null, quiet: Boolean(unsavedChanges || guest || example) };
+  useEffect(
+    () =>
+      navigation.addListener("beforeRemove", () => {
+        const { id, quiet } = leavingUnsaved.current;
+        if (!id || quiet) return;
+        showToast("Not saved. It stays on Home for a day.", {
+          action: {
+            label: "Save",
+            onPress: () =>
+              void libraryApi
+                .markOpened(id)
+                .then(() => {
+                  logAppEvent("sheet_saved", { sheet: id, filed: true, via: "leave_toast" });
+                  showToast("Saved to your Library");
+                })
+                .catch(() => showToast("Couldn't save it. Open it from Home to try again.")),
+          },
+        });
+      }),
+    [navigation],
+  );
+
   // ── Export (MusicXML) ──────────────────────────────────────────────────────
   // Exports `scoreXml`, engraved here from the live note list, rather than the
   // worker's `result.musicXml` — the two are identical until the first
@@ -2093,6 +2119,7 @@ export function ResultScreen({ route, navigation }: Props) {
       if (!(await withBusy("Deleting…", () => deleteSheets([{ id, title: shownTitle }])))) return;
       // The screen goes with it, so the toast (above the navigator) is what says it worked.
       showToast(deletedLine([shownTitle || "This sheet"]));
+      leavingUnsaved.current.quiet = true; // gone, not "not saved"
       if (navigation.canGoBack()) {
         navigation.goBack();
       } else {
