@@ -167,6 +167,10 @@ public static class DependencyInjection
         services.AddSingleton(release);
         services.AddHostedService<AppUpdateNoticeWorker>();
 
+        // The phone's banner ads: off until Ads__Enabled, and only for the accounts AppAds picks.
+        services.AddSingleton(configuration.GetSection("Ads").Get<NoteFusion.Application.Ads.AdsSettings>()
+                              ?? new NoteFusion.Application.Ads.AdsSettings());
+
         // Push provider: Expo in production, logging otherwise. The switch is a single DI line
         // (see IPushSender). Default to the logging sender so local/dev runs need no credentials.
         var useExpo = configuration.GetValue<bool?>("Push:UseExpo");

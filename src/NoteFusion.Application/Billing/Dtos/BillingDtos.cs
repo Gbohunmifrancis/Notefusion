@@ -123,7 +123,14 @@ public sealed record SubscriptionDto(
     /// </summary>
     int FreeTrialRemaining = 0,
     /// <summary>The trial's size (<c>FreeTrial.Transcriptions</c>).</summary>
-    int FreeTrialTotal = 0);
+    int FreeTrialTotal = 0,
+    /// <summary>
+    /// Show banner ads (<c>Ads.AppAds.Show</c>): a free account after its trial that has never paid, in the test group,
+    /// while ads are switched on. False for everyone else; the phone shows none unless this says so.
+    /// </summary>
+    bool ShowAds = false,
+    /// <summary>The AdMob banner ad unit to show alongside <see cref="ShowAds"/>; null when it is false.</summary>
+    string? AdBannerUnitId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

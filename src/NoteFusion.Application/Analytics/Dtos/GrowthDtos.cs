@@ -174,6 +174,26 @@ public sealed record TrialFunnelDto(
     int WaivedAtCap,
     int FailedTrialJobs);
 
+/// <summary>One half of the ads test: the window's sign-ups on that side, and how many have since done each thing.</summary>
+/// <param name="SignedUp">Accounts created in the window on this side.</param>
+/// <param name="SpentTrial">Of those, the ones whose trial is spent: the ones the test group is shown ads from then on.</param>
+/// <param name="ActiveLast7Days">Seen in the app or on the site in the last 7 days.</param>
+/// <param name="Paid">Paid for anything (Pro, a choir or a song).</param>
+/// <param name="PaidMembership">Paid for Pro or a choir.</param>
+/// <param name="PaidRate">Paid over SignedUp; null with none.</param>
+/// <param name="SawAds">Accounts the phone reported at least one banner shown to.</param>
+/// <param name="Impressions">Banners shown, in all.</param>
+public sealed record AdsGroupDto(
+    int SignedUp, int SpentTrial, int ActiveLast7Days, int Paid, int PaidMembership, double? PaidRate, int SawAds, int Impressions);
+
+/// <summary>
+/// The ads test (<c>Ads.AppAds</c>): the window's sign-ups split by the server's fixed hash into the group shown ads
+/// (<see cref="Shown"/>) and the comparison group (<see cref="NotShown"/>), which never sees one.
+/// </summary>
+/// <param name="Enabled">Whether ads are switched on (<c>Ads__Enabled</c>).</param>
+/// <param name="SharePercent">The share of accounts in the group shown ads.</param>
+public sealed record AdsTestDto(bool Enabled, int SharePercent, AdsGroupDto Shown, AdsGroupDto NotShown);
+
 public sealed record GrowthDto(
     DateTime FromUtc,
     DateTime ToUtc,
@@ -183,4 +203,5 @@ public sealed record GrowthDto(
     TranscriptionHealthDto Transcriptions,
     AppVersionsDto AppVersions,
     CheckoutExitsDto CheckoutExits,
-    TrialFunnelDto Trial);
+    TrialFunnelDto Trial,
+    AdsTestDto Ads);

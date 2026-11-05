@@ -1712,6 +1712,28 @@ export interface Growth {
   checkoutExits: CheckoutExits;
   /** The trial's funnel: accounts whose first trial transcription started in the window. */
   trial: TrialFunnel;
+  /** The ads test: the window's sign-ups in the group shown ads and the comparison group. */
+  ads: AdsTest;
+}
+
+/** GrowthDtos.AdsGroupDto: one half of the ads test. */
+export interface AdsGroup {
+  signedUp: number;
+  spentTrial: number;
+  activeLast7Days: number;
+  paid: number;
+  paidMembership: number;
+  paidRate: number | null;
+  sawAds: number;
+  impressions: number;
+}
+
+/** GrowthDtos.AdsTestDto. */
+export interface AdsTest {
+  enabled: boolean;
+  sharePercent: number;
+  shown: AdsGroup;
+  notShown: AdsGroup;
 }
 
 /** GrowthDtos.TrialFunnelDto: each step after `started` is a subset of it, ever since. */

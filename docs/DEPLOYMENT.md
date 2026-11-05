@@ -427,6 +427,9 @@ without either, that half is off and the console says so:
 | — | `Blog__ClaudeEffort`, `Blog__TopicsLowWater`, `Blog__CoversEnabled` | `medium`, `15`, `true` | How hard Claude thinks over a post; plan more topics under this many waiting (`0` never); draw covers (needs R2). |
 | — | `SearchConsole__SiteUrl`, `SearchConsole__ServiceAccountJson`, `SearchConsole__Enabled` | `sc-domain:notefusion.studio`, the Google Play key, `true` | The Search Console property the blog's topic planner reads searches from, with the service account added there as a Restricted user (docs/BLOG.md). |
 | `BLOG_AUTODRAFT_COUNT` (variable) | `Blog__AutoDraftCount` | `1` | Drafts per slot (1–10). |
+| `ADS_ENABLED` (variable) | `Ads__Enabled` | `false` | The phone's banner ads (`Ads/AppAds`): `true` shows them to free accounts after their trial that never paid, in the test group. Off takes every ad down at the next deploy, no store build. |
+| `ADS_SHARE_PERCENT` (variable) | `Ads__SharePercent` | `50` | The share of those accounts in the group shown ads; the rest are Growth's comparison group. |
+| `ADS_ANDROID_BANNER_UNIT_ID` (variable) | `Ads__AndroidBannerUnitId` | — | The AdMob banner ad unit (`ca-app-pub-…/…`, not a secret); none and no ad shows. |
 | — | `Blog__SiteUrl` | `https://notefusion.studio` | Where the API reads `/blog/catalogue.json` (the hymns and pages posts are checked against). |
 | `BLOG_API_URL` (variable, read by `deploy-web.yml`) | — | `https://api.notefusion.studio` | Where the website's build reads the posts. |
 

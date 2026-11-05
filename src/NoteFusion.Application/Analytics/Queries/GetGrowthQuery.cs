@@ -1,3 +1,4 @@
+using NoteFusion.Application.Ads;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Analytics.Dtos;
@@ -39,12 +40,14 @@ public sealed class GetGrowthQueryHandler : IRequestHandler<GetGrowthQuery, Resu
     private readonly IApplicationDbContext _db;
     private readonly IDateTimeProvider _clock;
     private readonly AppReleaseSettings _release;
+    private readonly AdsSettings _ads;
 
-    public GetGrowthQueryHandler(IApplicationDbContext db, IDateTimeProvider clock, AppReleaseSettings release)
+    public GetGrowthQueryHandler(IApplicationDbContext db, IDateTimeProvider clock, AppReleaseSettings release, AdsSettings? ads = null)
     {
         _db = db;
         _clock = clock;
         _release = release;
+        _ads = ads ?? new AdsSettings();
     }
 
     public async Task<Result<GrowthDto>> Handle(GetGrowthQuery request, CancellationToken ct)
@@ -64,7 +67,8 @@ public sealed class GetGrowthQueryHandler : IRequestHandler<GetGrowthQuery, Resu
             await BuildTranscriptionHealth(range, ct),
             await BuildAppVersions(now, ct),
             await CheckoutExitReport.BuildAsync(_db, range.FromUtc, range.ToUtc, ct),
-            await TrialFunnelReport.BuildAsync(_db, range.FromUtc, range.ToUtc, ct));
+            await TrialFunnelReport.BuildAsync(_db, range.FromUtc, range.ToUtc, ct),
+            await AdsTestReport.BuildAsync(_db, _ads, range.FromUtc, range.ToUtc, now, ct));
     }
 
     // ── Renewals ────────────────────────────────────────────────────────────

@@ -1,0 +1,114 @@
+using NoteFusion.Application.Ads;
+using NoteFusion.Application.Billing.Dtos;
+using NoteFusion.Application.Billing.Queries;
+using NoteFusion.Core.Entities;
+using NoteFusion.Core.Entities.Billing;
+using NoteFusion.Core.Enums;
+using NoteFusion.Tests.Support;
+
+namespace NoteFusion.Tests.Billing;
+
+/// <summary>
+/// Who the phone shows banner ads to (<see cref="AppAds"/>): a free account after its trial that has never paid, not an
+/// admin or a team account, in the test half, while ads are on and a banner unit is set; nobody else.
+/// </summary>
+public class AppAdsTests
+{
+    private static readonly DateTime Now = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
+    private const string Unit = "ca-app-pub-9689970545592081/1234567890";
+
+    private static AdsSettings On(int share = 100) => new() { Enabled = true, SharePercent = share, AndroidBannerUnitId = Unit };
+
+    [Fact]
+    public void The_test_group_is_a_fixed_half_by_account()
+    {
+        var ids = Enumerable.Range(0, 2000).Select(_ => Guid.NewGuid()).ToList();
+        var shown = ids.Count(id => AppAds.InTestGroup(id, 50));
+        Assert.InRange(shown, 900, 1100);
+        Assert.All(ids.Take(50), id => Assert.Equal(AppAds.InTestGroup(id, 50), AppAds.InTestGroup(id, 50)));
+        Assert.DoesNotContain(ids, id => AppAds.InTestGroup(id, 0));
+        Assert.All(ids, id => Assert.True(AppAds.InTestGroup(id, 100)));
+    }
+
+    [Fact]
+    public async Task A_free_account_after_its_trial_is_shown_banners()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        TrialFixtures.SpendTrial(h, user.Id);
+
+        var sub = await Read(h, user, On());
+
+        Assert.True(sub.ShowAds);
+        Assert.Equal(Unit, sub.AdBannerUnitId);
+    }
+
+    [Fact]
+    public async Task No_ads_during_the_trial_when_switched_off_without_a_unit_or_outside_the_test_group()
+    {
+        using var h = new TestHarness(Now);
+        var inTrial = Seed(h, "trial@example.com");
+        Assert.False((await Read(h, inTrial, On())).ShowAds);
+
+        var spent = Seed(h, "spent@example.com");
+        TrialFixtures.SpendTrial(h, spent.Id);
+        Assert.False((await Read(h, spent, new AdsSettings { Enabled = false, SharePercent = 100, AndroidBannerUnitId = Unit })).ShowAds);
+        Assert.False((await Read(h, spent, new AdsSettings { Enabled = true, SharePercent = 100 })).ShowAds);
+        var notShown = await Read(h, spent, On(share: 0));
+        Assert.False(notShown.ShowAds);
+        Assert.Null(notShown.AdBannerUnitId);
+    }
+
+    [Fact]
+    public async Task No_ads_for_Pro_a_lapsed_paid_member_a_song_buyer_an_admin_or_a_team_account()
+    {
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+
+        var pro = Seed(h, "pro@example.com");
+        TrialFixtures.SpendTrial(h, pro.Id);
+        h.Db.Subscriptions.Add(Subscription.Start(pro.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), null, Now.AddDays(-1)));
+
+        var lapsed = Seed(h, "lapsed@example.com");
+        TrialFixtures.SpendTrial(h, lapsed.Id);
+        h.Db.Subscriptions.Add(Subscription.Start(lapsed.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-60), Now.AddDays(-30), null, Now.AddDays(-60)));
+
+        var buyer = Seed(h, "buyer@example.com");
+        TrialFixtures.SpendTrial(h, buyer.Id);
+        var tx = PaymentTransaction.Create(buyer.Id, Guid.NewGuid(), PaymentProvider.Paystack, "checkout:x", "NF_x", 300_000, "NGN", Now.AddDays(-2));
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(buyer.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 300_000, "NGN", "One song", Now.AddDays(-2)));
+
+        var admin = Seed(h, "admin@example.com");
+        TrialFixtures.SpendTrial(h, admin.Id);
+        admin.PromoteToAdmin();
+
+        var team = Seed(h, "team@example.com");
+        TrialFixtures.SpendTrial(h, team.Id);
+        team.SetInternal(true);
+        h.Db.SaveChanges();
+
+        foreach (var user in new[] { pro, lapsed, buyer, admin, team })
+            Assert.False((await Read(h, user, On())).ShowAds, user.Email);
+    }
+
+    private static User Seed(TestHarness h, string email = "free@example.com")
+    {
+        var user = User.Create("Free User", email, h.Hasher.Hash("password123"), Now.AddDays(-90));
+        user.RecordCountry("NG");
+        h.Db.Users.Add(user);
+        h.Db.SaveChanges();
+        return user;
+    }
+
+    private static async Task<SubscriptionDto> Read(TestHarness h, User user, AdsSettings ads)
+    {
+        var result = await new GetMySubscriptionQueryHandler(
+                h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
+                new StubClientIpAddress(null), ads)
+            .Handle(new GetMySubscriptionQuery(), CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        return result.Value;
+    }
+}

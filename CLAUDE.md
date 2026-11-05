@@ -566,6 +566,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `freeTranscriptionsPerWeek`/`freeResetsAtUtc` (clients show it in local time: `web-site/assets/freeweek.js`,
   mobile `lib/freeWeek.ts`) beside `boughtTranscriptionsRemaining`/`boughtTranscriptionsTotal`, and keeps
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
+- Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
+  true only for a free account after its trial (`FreeTrial`), that never bought a song or a membership (a lapsed gift is
+  free), not an admin or a team account, in the fixed test half (`AppAds.InTestGroup`, a hash of the account id,
+  `Ads__SharePercent` 50), while `Ads__Enabled` and a banner unit (`Ads__AndroidBannerUnitId`) are set; the phone shows
+  nothing it was not told to, nor before billing answers. Growth's Ads test (`AdsTestReport`) compares the two halves of
+  the window's sign-ups (trial spent, active 7 days, paid, Pro, banners shown from the phone's `ad_impression`).
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song
