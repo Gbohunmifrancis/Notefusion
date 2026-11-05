@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
 import { NightField } from "../components/night/NightField";
@@ -44,6 +44,15 @@ export function RegisterScreen({ navigation, route }: Props) {
   const pwOk = password.length >= MIN_PASSWORD;
   const canSubmit = nameOk && emailOk && pwOk;
   const strength = passwordStrength(password);
+
+  // The meter's sentence is said when its bars change, not as a live region: while the password is short the hint
+  // counts down ("7 more characters", "6 more…"), and a live region read it out over every keystroke.
+  const spokenScore = useRef(strength.score);
+  useEffect(() => {
+    if (strength.score === spokenScore.current) return;
+    spokenScore.current = strength.score;
+    if (strength.score > 0) AccessibilityInfo.announceForAccessibility(strength.hint);
+  }, [strength.score, strength.hint]);
 
   async function submit() {
     if (!canSubmit) {
@@ -150,7 +159,7 @@ export function RegisterScreen({ navigation, route }: Props) {
         />
       </View>
 
-      <View style={styles.meter} accessibilityLabel={strength.hint} accessibilityLiveRegion="polite">
+      <View style={styles.meter} accessible accessibilityLabel={strength.hint}>
         <View style={styles.bars}>
           {[0, 1, 2, 3].map((i) => (
             <View key={i} style={[styles.bar, i < strength.score && { backgroundColor: night[strength.tone] }]} />
@@ -188,7 +197,7 @@ const styles = StyleSheet.create({
   meter: { marginTop: 12 },
   bars: { flexDirection: "row", gap: 5 },
   bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "rgba(255, 255, 255, 0.12)" },
-  hint: { marginTop: 8, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  hint: { marginTop: 8, fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   error: { marginTop: 18 },
   submit: { marginTop: 24 },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },
