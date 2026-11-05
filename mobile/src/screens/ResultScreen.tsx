@@ -2358,6 +2358,16 @@ export function ResultScreen({ route, navigation }: Props) {
               style={styles.titleRow}
               accessibilityRole="button"
               accessibilityLabel={`${shownTitle}. ${savedId ? "Rename" : "Name and save"}`}
+              // Save and Play sit after every note in reading order (they float over the dock): the title, read first,
+              // offers them as actions so a screen reader need not swipe past the whole sheet (audit M33).
+              accessibilityActions={[
+                ...(offerSave ? [{ name: "save", label: "Save to Library" }] : []),
+                ...(preview && !locked ? [{ name: "play", label: "Play the tune" }] : []),
+              ]}
+              onAccessibilityAction={(e) => {
+                if (e.nativeEvent.actionName === "save") void (awaitingSave ? keep() : save({ offerRename: true }));
+                else if (e.nativeEvent.actionName === "play") void practice.togglePlay();
+              }}
             >
               <Text style={[styles.title, styles.titleInRow]}>{shownTitle}</Text>
               {/* The pencil says the name can be changed, as the top bar's does. */}
@@ -3029,6 +3039,7 @@ export function ResultScreen({ route, navigation }: Props) {
                   cursorBeat={cursorBeat}
                   onSelectNote={guest ? undefined : openNote}
                   onRendered={() => setStaffDraws((n) => n + 1)}
+                  accessibilityLabel={`Staff notation, ${barCount} bar${barCount === 1 ? "" : "s"}, doh is ${doh}. Switch the view to Solfa to hear it note by note.`}
                 />
                 {/* What the ring means, under the stave, only when there is a ringed note. */}
                 {lowCount > 0 ? (
