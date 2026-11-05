@@ -93,7 +93,8 @@ import { useOfflineLibrary } from "../lib/offlineLibrary";
 import { takeOpened } from "../lib/outbox";
 import { linkJobStore } from "../lib/linkJobStore";
 import { SHARING_STOPPED, takeKind } from "../lib/savedSheet";
-import { askToDelete, deleteWithUndo, keepSheetOffline, renameSheet, shareSheetLinks } from "../lib/sheetActions";
+import { askToDelete, deleteWithUndo, fileSheets, keepSheetOffline, renameSheet, setChoirSharing, shareSheetLinks } from "../lib/sheetActions";
+import { withBusy } from "../lib/busy";
 import { transposeLocally } from "../lib/localTranspose";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { rating } from "../lib/rating";
@@ -1609,7 +1610,8 @@ export function ResultScreen({ route, navigation }: Props) {
   async function shareLink() {
     if (sharing) return;
     setSharing(true);
-    const id = savedId ?? (await save());
+    // A filed sheet still waiting for Save is kept first too (audit M28): shared, it went on leaving Home after a day.
+    const id = savedId ? (awaitingSave ? await keep() : savedId) : await save();
     if (!id) {
       setSharing(false);
       return;
@@ -2070,6 +2072,61 @@ export function ResultScreen({ route, navigation }: Props) {
     }
   }
 
+  /** This sheet as the Library lists it (its folder, whether the choir has it), and every folder's name. */
+  async function libraryRow(id: string, retry: () => void) {
+    let all: Awaited<ReturnType<typeof libraryApi.list>>;
+    try {
+      all = await withBusy("Opening…", () => libraryApi.list());
+    } catch (e) {
+      failedWithRetry("Could not read your Library", e, retry);
+      return null;
+    }
+    const folders = [...new Set(all.map((t) => t.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b));
+    return { row: all.find((t) => t.id === id) ?? null, folders };
+  }
+
+  async function moveToFolder(id: string) {
+    const read = await libraryRow(id, () => void moveToFolder(id));
+    if (!read) return;
+    const target = { id, title: shownTitle || "This sheet" };
+    const current = read.row?.folder ?? null;
+    showDialog({
+      kind: "options",
+      title: target.title,
+      message: read.folders.length ? "Move to a folder" : "No folders yet. Make one in the Library: select a sheet, then Move.",
+      actions: [
+        ...read.folders.map((f) => ({
+          label: f,
+          icon: "folder" as const,
+          selected: current === f,
+          onPress: () => void fileSheets([target], f),
+        })),
+        ...(current ? [{ label: "Take out of folder", icon: "folder-out" as const, onPress: () => void fileSheets([target], null) }] : []),
+        { label: "Cancel", style: "cancel" as const },
+      ],
+    });
+  }
+
+  async function shareWithChoir(id: string, choir: string) {
+    const read = await libraryRow(id, () => void shareWithChoir(id, choir));
+    if (!read) return;
+    const shared = !!read.row?.sharedWithChoir;
+    const target = { id, title: shownTitle || "This sheet" };
+    if (!shared) {
+      void setChoirSharing([target], true);
+      return;
+    }
+    showDialog({
+      kind: "options",
+      title: target.title,
+      message: `Already in ${choir}'s library`,
+      actions: [
+        { label: "Take out of choir library", icon: "choir", onPress: () => void setChoirSharing([target], false) },
+        { label: "Cancel", style: "cancel" },
+      ],
+    });
+  }
+
   function openOptions() {
     const actions: DialogAction[] = [
       {
@@ -2088,7 +2145,17 @@ export function ResultScreen({ route, navigation }: Props) {
         onPress: confirmDiscard,
       });
     }
-    if (savedId) {
+    // The Library's and Home's sheet actions, here too (audit M29): Move to folder and, in a choir, its library. Only a
+    // sheet in the Library (not one still waiting for Save); the folder list and the choir state are read on the tap.
+    if (savedId && !awaitingSave) {
+      const id = savedId;
+      actions.push({ label: "Move to folder", icon: "folder", onPress: () => void moveToFolder(id) });
+      const choir = subscription?.choirName;
+      if (choir) actions.push({ label: `Share with ${choir}`, icon: "choir", onPress: () => void shareWithChoir(id, choir) });
+    }
+    // Keep offline and Delete from Library are for a sheet in the Library (audit M28): a fresh one waiting for Save
+    // was offered "Delete from Library" though it was never in it.
+    if (savedId && !awaitingSave) {
       const kept = offlineCopies.keepAll || offlineCopies.pinned.has(savedId);
       actions.push({
         label: offlineCopies.keepAll ? "Kept offline (all sheets)" : kept ? "Don't keep offline" : "Keep offline",
