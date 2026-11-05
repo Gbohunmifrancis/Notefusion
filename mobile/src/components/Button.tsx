@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -10,6 +10,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { Icon, type IconName } from "./Icon";
 import { fonts, radii, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
@@ -22,7 +23,10 @@ import * as haptics from "../lib/haptics";
  */
 export type ButtonVariant = "primary" | "secondary" | "text" | "destructive";
 
-/** Height says the weight: 48 for the actions of a screen or sheet, 40 inside rows and cards. */
+/**
+ * Height says the weight: 48 for the actions of a screen or sheet, 40 inside rows and cards. A floor, not a fixed
+ * height: at a large system text size the word wraps to a second line and the pill grows with it, rather than cut.
+ */
 export type ButtonSize = "md" | "sm";
 
 interface Props {
@@ -73,11 +77,14 @@ const PRESS_MS = 120;
  * The app's one button.
  *
  * Pressed is a 0.97 scale and a 10 % darker face over 120 ms with no overshoot, and a light
- * haptic tick (a warning tick on `destructive`). Disabled is 40 %. Loading swaps the word for a
+ * haptic tick (a warning tick on `destructive`); with Reduce Motion only the face darkens. Disabled is 40 %. Loading swaps the word for a
  * spinner while the word still holds the width, so the row around it does not jump.
  *
  * It hugs its word: the parent decides the width, except `block`, which fills it. At `sm` the
  * 40 px pill keeps a 48 px touch target through `hitSlop`.
+ *
+ * Reached by a keyboard or a D-pad, it wears a 2 px ring in the link blue just outside the pill, so the one in focus
+ * can be seen; a finger never gives it focus, so a tap looks as it always has.
  */
 export function Button({
   label,
@@ -99,6 +106,8 @@ export function Button({
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
   const pressed = useRef(new Animated.Value(0)).current;
+  const reduceMotion = useReducedMotion();
+  const [focused, setFocused] = useState(false);
   const inactive = disabled || loading;
 
   const animate = (to: number) =>
@@ -123,7 +132,7 @@ export function Button({
     <Icon name={icon} size={size === "sm" ? 16 : 18} color={variant === "destructive" ? c.textMuted : textColor} />
   ) : null;
 
-  const scale = pressed.interpolate({ inputRange: [0, 1], outputRange: [1, 0.97] });
+  const scale = pressed.interpolate({ inputRange: [0, 1], outputRange: [1, reduceMotion ? 1 : 0.97] });
   const shade = pressed.interpolate({ inputRange: [0, 1], outputRange: [0, 0.1] });
 
   return (
@@ -144,13 +153,15 @@ export function Button({
           haptics.play(variant === "destructive" ? "warning" : "light");
         }}
         onPressOut={() => animate(0)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         hitSlop={size === "sm" ? { top: 4, bottom: 4 } : undefined}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled: inactive, busy: loading }}
         style={[
           styles.base,
-          { height: HEIGHT[size], paddingHorizontal: variant === "text" ? TEXT_PAD : snug ? SNUG_PAD : PAD[size] },
+          { minHeight: HEIGHT[size], paddingHorizontal: variant === "text" ? TEXT_PAD : snug ? SNUG_PAD : PAD[size] },
           variant === "primary" && styles.primary,
           (variant === "secondary" || variant === "destructive") && styles.quiet,
           edgeColor ? { borderWidth: 1, borderColor: edgeColor } : null,
@@ -169,7 +180,7 @@ export function Button({
           {iconPosition === "left" && glyph}
           <Text
             style={[styles.label, size === "sm" && styles.labelSm, { color: textColor }]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {label}
           </Text>
@@ -188,6 +199,7 @@ export function Button({
           </View>
         ) : null}
       </Pressable>
+      {focused ? <View pointerEvents="none" style={[styles.focusRing, { borderColor: c.link }]} /> : null}
     </Animated.View>
   );
 }
@@ -200,6 +212,8 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       borderRadius: radii.pill,
       overflow: "hidden",
+      // Only felt by a wrapped word: one line sits well inside the floor.
+      paddingVertical: 6,
     },
     primary: {
       backgroundColor: c.primary,
@@ -224,10 +238,21 @@ const makeStyles = (c: Palette) =>
     block: {
       alignSelf: "stretch",
     },
+    /** Outside the pill, with a 2 px gap, so it never covers the pill's own edge or moves the row. */
+    focusRing: {
+      position: "absolute",
+      top: -4,
+      right: -4,
+      bottom: -4,
+      left: -4,
+      borderRadius: radii.pill,
+      borderWidth: 2,
+    },
     disabled: {
       opacity: 0.4,
     },
     row: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -245,8 +270,10 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
     },
     label: {
+      flexShrink: 1,
       fontFamily: fonts.semibold,
       fontSize: 16,
+      textAlign: "center",
     },
     labelSm: {
       fontSize: 15,

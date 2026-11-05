@@ -32,7 +32,7 @@ export function setToastLift(px: number): void {
 /**
  * One toast (board 7c): a mint tick and a few words, centred above the tab bar. It arrives, waits
  * and leaves on its own. A plain toast never takes a tap — the screen under it stays usable; one with an
- * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 44 px tall after a hairline.
+ * `action` (board m-ux-medium: "Undo", "Rename") takes a tap on that word alone, 48 px tall (Android's target) after a hairline.
  */
 export function Toast({
   message,
@@ -104,11 +104,14 @@ export function Toast({
   return (
     <Animated.View
       pointerEvents={action ? "box-none" : "none"}
-      accessibilityLiveRegion="polite"
+      // No live region: `showToast` announces it (lib/toast), on iOS as on Android, and a live region as well made
+      // TalkBack say every toast twice.
       style={[styles.toast, action ? styles.toastAction : null, { bottom, opacity: t, transform: [{ translateY }] }]}
     >
-      <Icon name={icon} size={20} color={icon === "done" ? c.success : c.icon} />
-      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={2}>
+      {/* The deep mint: the bright one is 2.96:1 on Day's toast, under the 3:1 an icon needs. Night's are one hue. */}
+      <Icon name={icon} size={20} color={icon === "done" ? c.successText : c.icon} />
+      {/* Three lines: two cut a sentence short at a large system text size. */}
+      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={3}>
         {message}
       </Text>
       {action ? (
@@ -165,7 +168,7 @@ const makeStyles = (c: Palette) =>
       borderLeftColor: c.border,
     },
     action: {
-      height: 44,
+      height: 48,
       paddingHorizontal: 14,
       alignItems: "center",
       justifyContent: "center",
