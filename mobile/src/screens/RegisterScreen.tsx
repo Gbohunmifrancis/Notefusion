@@ -81,9 +81,9 @@ export function RegisterScreen({ navigation, route }: Props) {
       <Text style={[nightText.h1, styles.title]} accessibilityRole="header">
         Create your{"\n"}account
       </Text>
-      {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then a free tune every week. */}
+      {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then one hummed or recorded tune a week, the sheet alone. */}
       <Text style={[nightText.lead, styles.lead]}>
-        Your first {FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has. After that, hum or record free every week.
+        Your first {FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has. After that, one hummed or recorded tune free every week.
       </Text>
 
       <View style={styles.form}>
