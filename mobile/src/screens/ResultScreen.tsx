@@ -3316,6 +3316,8 @@ function AccuracyBadge({ conf }: { conf: number }) {
   const styles = useThemedStyles(makeStyles);
   const { level, words, percent } = accuracyLabel(conf);
   const tint = level === "clear" ? colors.success : level === "check" ? colors.warning : colors.textMuted;
+  // The words in the text tones (≥4.5:1); the fill tones stay on the dot (audit M31: as words they were ~3:1 in Day).
+  const wordTint = level === "clear" ? colors.successText : level === "check" ? colors.warningText : colors.textMuted;
   return (
     <View
       style={styles.accuracy}
@@ -3325,7 +3327,7 @@ function AccuracyBadge({ conf }: { conf: number }) {
     >
       <View style={[styles.accuracyDot, { backgroundColor: tint }]} />
       <Text style={styles.accuracyText}>
-        Accuracy: <Text style={[styles.accuracyWords, { color: tint }]}>{words}</Text> · {percent}%
+        Accuracy: <Text style={[styles.accuracyWords, { color: wordTint }]}>{words}</Text> · {percent}%
       </Text>
     </View>
   );
