@@ -139,7 +139,7 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
             <View style={styles.brand}>
               <Mark height={20} color={c.onInk} />
               {/* A free account's card is not headed Pro: its plan, "Free plan", is on the right. */}
-              <Text style={styles.brandText}>{isPro ? "Notefusion Pro" : "Notefusion"}</Text>
+              <Text style={styles.brandText}>{isPro ? "NoteFusion Pro" : "NoteFusion"}</Text>
             </View>
             <Text style={styles.period}>{period}</Text>
           </View>

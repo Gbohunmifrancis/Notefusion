@@ -163,7 +163,7 @@ export function AboutSheet({ visible, onClose }: { visible: boolean; onClose: ()
   const styles = useThemedStyles(makeStyles);
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <SheetTitle>About Notefusion</SheetTitle>
+      <SheetTitle>About NoteFusion</SheetTitle>
       <SheetMessage>
         Turns what you hum, sing or play into Tonic Solfa and staff notation, on your phone.
       </SheetMessage>

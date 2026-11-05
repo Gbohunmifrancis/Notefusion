@@ -65,7 +65,7 @@ let lastRead: { userId: string; profile: MyProfile | null; helpImprove: boolean 
  *     not all of it is how the app looks, so the group is not called Appearance.
  *   • Data & offline — data saver, keeping every saved sheet offline, the offline hymns (the Hymns tab), and
  *     "Clear offline copies".
- *   • About — the legal pages and About Notefusion. Help & support and Send feedback are Profile's alone (board
+ *   • About — the legal pages and About NoteFusion. Help & support and Send feedback are Profile's alone (board
  *     n-ux-low Q5i).
  *   • Sign out (it asks first only when recordings are still waiting to send: they go with it), then Delete
  *     account last: the one red word, opening a sheet where the password (or Google) is the confirmation.
@@ -567,7 +567,7 @@ export function SettingsScreen({ navigation }: Props) {
         />
         <Row
           icon="about"
-          label="About Notefusion"
+          label="About NoteFusion"
           value={Application.nativeApplicationVersion ?? undefined}
           chevron
           onPress={() => setSheet("about")}

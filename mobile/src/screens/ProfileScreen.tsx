@@ -244,7 +244,7 @@ export function ProfileScreen() {
         />
         {/* Android only, like the rating ask: there is no App Store listing to open yet. */}
         {Platform.OS === "android" ? (
-          <Row icon="rate" label="Rate Notefusion" chevron onPress={() => void rating.rate()} />
+          <Row icon="rate" label="Rate NoteFusion" chevron onPress={() => void rating.rate()} />
         ) : null}
       </Group>
 
