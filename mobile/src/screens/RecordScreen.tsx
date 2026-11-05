@@ -102,11 +102,12 @@ const readsWhole = (mode: Mode) => mode === "poly" || mode === "chords";
 /**
  * The modes as the picker lists them; the first `title` is what the top bar's pill says.
  * "Choir" is a whole choir singing in parts: each part comes back as it was sung. "Chords" is a
- * piano or guitar playing: the chords are read and written over the solfa.
+ * piano or guitar playing: the chords are read and written over the solfa. Singing and Instrument are the names
+ * Listen from anywhere gives the same two (`listenAnywhere.KIND_CHOICES`), so a mode is called one thing everywhere.
  */
 const MODES: readonly ModeOption[] = [
-  { mode: "melody", title: "Hum or sing", hint: "One line — hummed, sung or played on its own.", icon: "sing" },
-  { mode: "poly", title: "Polyphonic", hint: "An instrument playing several notes at once.", icon: "instrument" },
+  { mode: "melody", title: "Singing", hint: "One line — hummed, sung or played on its own.", icon: "sing" },
+  { mode: "poly", title: "Instrument", hint: "An instrument playing several notes at once.", icon: "instrument" },
   { mode: "choir", title: "Choir", hint: "A choir singing in parts: each part comes back as it was sung.", icon: "choir" },
   { mode: "chords", title: "Chords", hint: "Chords (piano, guitar): the chords played are read and written over the solfa.", icon: "chords" },
 ];
@@ -1169,7 +1170,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const pillLabel = MODE_TITLE[mode] + (selectedKey === "Auto" ? "" : ` · ${selectedKey}`) + (meter ? ` · ${meter}` : "");
   /**
    * In the tab's header the pill gives way before the title does: TabHeader's title takes only what the row leaves, so
-   * a long "Polyphonic · Bb major · 4" would otherwise cut "Record" short. What is left once the title (22 px, grown
+   * a long "Instrument · Bb major · 4" would otherwise cut "Record" short. What is left once the title (22 px, grown
    * with the text setting), the two gaps and the avatar have their room.
    */
   const pillMaxWidth = Math.max(
@@ -1766,7 +1767,7 @@ const makeStyles = (c: Palette) =>
     backgroundColor: c.surfaceAlt,
     borderWidth: 1,
     borderColor: c.border,
-    // "Polyphonic · Bb major" on a narrow handset gives up the label's tail rather than the
+    // "Instrument · Bb major" on a narrow handset gives up the label's tail rather than the
     // close button.
     flexShrink: 1,
   },
