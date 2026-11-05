@@ -692,7 +692,7 @@ export function PracticeScreen() {
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
-                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} />
+                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} tappable={false} />
                       ) : null
                     }
                   />
