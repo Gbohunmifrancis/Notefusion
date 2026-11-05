@@ -14,7 +14,7 @@
  *
  * As soon as the pasted text holds a link we can read, the link is looked up
  * (`/api/transcriptions/link/info`): the song's cover, title, artist and length appear
- * under the field, and a window over a waveform chooses which section to transcribe — the
+ * under the field, and a window over the song's length chooses which section to transcribe — the
  * first of the allowance by default, the whole song when it fits. The section travels
  * with the job as `startSeconds`/`endSeconds`; the credit on the sheet names it.
  *
