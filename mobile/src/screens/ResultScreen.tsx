@@ -1731,6 +1731,27 @@ export function ResultScreen({ route, navigation }: Props) {
       parts !== (result.parts ?? null) ||
       title !== firstTitle.current);
   usePreventRemove(unsavedChanges, ({ data }) => {
+    // A filed sheet not yet kept (`awaitingSave`) has every change saved to it as made (audit L71: it was told they
+    // went when it left): leaving loses nothing, the sheet just stays out of the Library, on Home for a day.
+    if (awaitingSave) {
+      showDialog({
+        title: "Save it to your Library?",
+        message: "Your changes are kept on this sheet, but it isn't in your Library yet. Until you save it, it waits on Home for a day.",
+        icon: "save",
+        actions: [
+          {
+            label: "Save to Library",
+            onPress: () =>
+              void keep().then((id) => {
+                if (id) navigation.dispatch(data.action);
+              }),
+          },
+          { label: "Leave for now", onPress: () => navigation.dispatch(data.action) },
+          { label: "Keep editing", style: "cancel" },
+        ],
+      });
+      return;
+    }
     showDialog({
       title: "Keep your changes?",
       message: "This sheet isn't in your Library yet, so what you changed here goes when you leave.",
@@ -1739,7 +1760,7 @@ export function ResultScreen({ route, navigation }: Props) {
         {
           label: "Save to Library",
           onPress: () =>
-            void (awaitingSave ? keep() : save()).then((id) => {
+            void save().then((id) => {
               if (id) navigation.dispatch(data.action);
             }),
         },
@@ -2320,7 +2341,7 @@ export function ResultScreen({ route, navigation }: Props) {
         </View>
       ))}
       <Button
-        label={semitones === 0 ? "Choose a shift" : `Transpose to ${shiftKeyName(key, semitones)}`}
+        label={semitones === 0 ? "Transpose" : `Transpose to ${shiftKeyName(key, semitones)}`}
         icon="transpose"
         onPress={() => void applyTranspose()}
         loading={transposing}
@@ -2739,7 +2760,7 @@ export function ResultScreen({ route, navigation }: Props) {
           {pickingTempo ? (
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
-                Adjust playback tempo (20–300 BPM). Notes and beats realign in real time.
+                How fast it plays, and the tempo written on the sheet: 20 to 300 beats a minute.{savedId ? " Saved with the sheet." : ""}
               </Text>
               <View style={styles.stepperRow}>
                 {[-5, -1].map((d) => (
@@ -2773,7 +2794,7 @@ export function ResultScreen({ route, navigation }: Props) {
           {pickingMeter ? (
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
-                Select time signature. Re-groups bars for Curwen solfa and staff notation.
+                How many beats in a bar. The bar lines move in the solfa and on the staff; the notes stay as they are.
               </Text>
               <View style={styles.meterRow}>
                 {(["4/4", "3/4", "2/4", "6/8", "12/8"] as const).map((m) => (
@@ -3149,9 +3170,9 @@ export function ResultScreen({ route, navigation }: Props) {
                     </Text>
                   </View>
                 ) : null}
-                {/* A free account reads the sheet on screen with the preview mark; the
-                    download is the Pro half. */}
-                {!isPro ? (
+                {/* A free account reads its weekly sheet on screen with the preview mark; the download is the Pro half.
+                    A trial's or a bought one is handed over whole (`proFeatures`), so it carries no mark (audit L71). */}
+                {!isPro && (guest || proFeatures === false) ? (
                   <View pointerEvents="none" style={styles.previewMark}>
                     <Text style={styles.previewMarkText}>NoteFusion preview</Text>
                   </View>
@@ -3333,7 +3354,7 @@ export function ResultScreen({ route, navigation }: Props) {
           title={celebrate.doubtful ? "Done. A few notes are worth a listen." : `Here it is! Doh is ${doh}.`}
           body={
             celebrate.doubtful
-              ? "They're outlined."
+              ? "They're marked in amber."
               : locked
                 ? `${view.notes.length} notes, in solfa and on the staff.`
                 : `${view.notes.length} notes. Sing it back once?`
