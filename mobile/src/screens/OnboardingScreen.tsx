@@ -408,12 +408,13 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(156, 194, 255, 0.5)",
     textShadowRadius: 30,
   },
-  // The score: the art's own greys (night.dim is for art and shapes), the tune's line in ink.
+  // The score: words people read, so `faint` (5.69:1) for the lower parts, not the art's `dim` (3.35:1); the tune's
+  // line in ink. The fading syllables beside "m" above stay `dim`: a picture of sound trailing off, not words.
   score: { marginTop: 26, gap: 6 },
   scoreRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
-  scorePart: { width: 22, fontSize: 12, letterSpacing: 0.5, fontFamily: nightFonts.semibold, color: night.dim },
+  scorePart: { width: 22, fontSize: 12, letterSpacing: 0.5, fontFamily: nightFonts.semibold, color: night.faint },
   scorePartTune: { color: night.muted },
-  scoreNote: { width: 34, textAlign: "center", fontSize: 18, fontFamily: nightFonts.mono, color: night.dim },
+  scoreNote: { width: 34, textAlign: "center", fontSize: 18, fontFamily: nightFonts.mono, color: night.faint },
   scoreNoteTune: { color: night.text },
-  caption: { marginTop: 18, fontSize: 13, letterSpacing: 0.2, fontFamily: nightFonts.medium, color: night.dim },
+  caption: { marginTop: 18, fontSize: 13, letterSpacing: 0.2, fontFamily: nightFonts.medium, color: night.faint },
 });
