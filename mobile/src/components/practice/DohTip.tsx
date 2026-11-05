@@ -58,7 +58,18 @@ export function DohTip({ coachId }: { coachId?: string | null }) {
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    box: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: c.accentSoft },
+    // A nested row's neutral fill, not the accent's wash (audit L59): blue is for what is active or selected, and the
+    // tip is neither. Not Playful's orange either: Focused singers get tips too.
+    box: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radii.md,
+      backgroundColor: c.surfaceAlt,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
     text: { ...typography.body, flex: 1, color: c.text, fontSize: 15, lineHeight: 21 },
     label: { fontWeight: "700", color: c.text },
   });

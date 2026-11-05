@@ -144,10 +144,23 @@ function occasionsOf(h: PackHymn): string[] {
   return Array.isArray(h.occasions) ? h.occasions.filter((o): o is string => typeof o === "string") : [];
 }
 
+/** Every verse's words folded, once per hymn: a search reads them on each letter typed. */
+const foldedVerses = new WeakMap<PackHymn, string>();
+
+function verseWords(h: PackHymn): string {
+  let text = foldedVerses.get(h);
+  if (text === undefined) {
+    text = fold((Array.isArray(h.verses) ? h.verses : []).map((v) => (v.lines ?? []).join(" ")).join(" "));
+    foldedVerses.set(h, text);
+  }
+  return text;
+}
+
 /**
  * Hymns matching what was typed, best first: a title that starts with it, then a title containing
  * it, then the first line, then the tune's name, then the occasion ("christmas" or "carol" finds the
- * carols; "halloween", "spooky" or "all saints" the songs for Halloween). Every word typed must
+ * carols; "halloween", "spooky" or "all saints" the songs for Halloween), and last a line from any
+ * verse (audit L50: a line remembered from the third verse found nothing). Every word typed must
  * appear. Nothing typed is the whole pack by title.
  */
 export function searchHymns(hymns: readonly PackHymn[], query: string): PackHymn[] {
@@ -159,8 +172,14 @@ export function searchHymns(hymns: readonly PackHymn[], query: string): PackHymn
   for (const h of hymns) {
     const title = fold(h.title), first = fold(h.firstLine), tune = fold(h.tune), occasion = occasionWords(h);
     const all = `${title} ${first} ${tune} ${occasion}`;
-    if (!words.every((w) => all.includes(w))) continue;
-    const rank = title.startsWith(q) ? 0 : title.includes(q) ? 1 : first.includes(q) ? 2 : tune.includes(q) ? 3 : 4;
+    let rank: number;
+    if (words.every((w) => all.includes(w))) {
+      rank = title.startsWith(q) ? 0 : title.includes(q) ? 1 : first.includes(q) ? 2 : tune.includes(q) ? 3 : 4;
+    } else {
+      const withVerses = `${all} ${verseWords(h)}`;
+      if (!words.every((w) => withVerses.includes(w))) continue;
+      rank = 5;
+    }
     scored.push({ h, rank });
   }
   return scored.sort((a, b) => a.rank - b.rank || byTitle(a.h, b.h)).map((s) => s.h);

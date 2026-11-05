@@ -146,6 +146,17 @@ export function HymnsScreen() {
     }, [shelfOnly, query]),
   );
 
+  /**
+   * "Open the sheet" pushed once (audit L51): a second tap while the words sheet closed pushed a second Result, as a
+   * double tap on the Library's rows once did (its `useOpening`). Free again whenever Hymns is in front once more.
+   */
+  const openingSheet = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      openingSheet.current = false;
+    }, []),
+  );
+
   // The season ending (or changing) mid-session takes its filter with it.
   useEffect(() => {
     setShelfOnly(false);
@@ -305,6 +316,8 @@ export function HymnsScreen() {
   }
 
   function openSheet(h: PackHymn) {
+    if (openingSheet.current) return;
+    openingSheet.current = true;
     setOpen(null);
     void logAnalyticsEvent("hymn_opened", { slug: h.slug, kind: h.kind });
     navigation.navigate("Result", { result: resultFromHymn(h), title: h.title, openedFrom: "hymn" });
@@ -320,10 +333,16 @@ export function HymnsScreen() {
         <View accessible accessibilityLabel="Loading the hymns">
           <Skeleton height={44} radius={22} style={styles.searchSkeleton} />
           {[0, 1, 2, 3, 4, 5].map((i) => (
-            <View key={i} style={styles.row}>
+            // The real row's height (audit L52): each bar sits in its line's own height, and the row keeps its divider,
+            // so the list does not jump down as the hymns arrive.
+            <View key={i} style={[styles.row, styles.rowDivided]}>
               <View style={styles.rowText}>
-                <Skeleton width="62%" height={14} radius={radii.sm} />
-                <Skeleton width="44%" height={11} radius={radii.sm} style={styles.skeletonGap} />
+                <View style={styles.skeletonTitle}>
+                  <Skeleton width="62%" height={14} radius={radii.sm} />
+                </View>
+                <View style={styles.skeletonSub}>
+                  <Skeleton width="44%" height={11} radius={radii.sm} />
+                </View>
               </View>
               <Skeleton width={42} height={12} radius={radii.sm} />
             </View>
@@ -400,8 +419,8 @@ export function HymnsScreen() {
           <Icon name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Title, first line or tune"
-            accessibilityLabel="Search hymns by title, first line or tune"
+            placeholder="Title, words or tune"
+            accessibilityLabel="Search hymns by title, words or tune"
             placeholderTextColor={colors.textFaint}
             value={query}
             onChangeText={setQuery}
@@ -503,6 +522,18 @@ export function HymnsScreen() {
         </Text>
         <Button label="Clear search" variant="secondary" onPress={() => setQuery("")} style={styles.emptyButton} />
       </View>
+    ) : shelfOnly && filter !== "all" ? (
+      // Says which list is empty and offers the way back to the whole shelf (audit L47): "Nothing here yet." alone
+      // left the singer to find the All chip above.
+      <View>
+        <Text style={styles.empty}>{`No ${filter === "saints" ? "All Saints" : "spooky"} songs in this list yet.`}</Text>
+        <Button label="Show all" variant="secondary" onPress={() => setFilter("all")} style={styles.emptyButton} />
+      </View>
+    ) : shelfOnly ? (
+      <View>
+        <Text style={styles.empty}>No songs in this list yet.</Text>
+        <Button label="All hymns" variant="secondary" onPress={() => setShelfOnly(false)} style={styles.emptyButton} />
+      </View>
     ) : (
       <Text style={styles.empty}>Nothing here yet.</Text>
     );
@@ -589,7 +620,7 @@ export function HymnsScreen() {
             }
             renderItem={({ item }) => (
               <View style={book && styles.besideRail} onLayout={metrics.row ? undefined : measure("row")}>
-                <Touchable onPress={() => setOpen(item)} style={[styles.row, styles.rowDivided]} radius={radii.md} accessibilityLabel={`${item.title}, ${item.key}`}>
+                <Touchable onPress={() => setOpen(item)} style={[styles.row, styles.rowDivided]} radius={radii.md} accessibilityLabel={spokenRow(item)}>
                   <View style={styles.rowText}>
                     <Text style={styles.rowTitle} numberOfLines={1}>{item.title}</Text>
                     <Text style={styles.rowSub} numberOfLines={1}>
@@ -642,12 +673,21 @@ export function HymnsScreen() {
 type Styles = ReturnType<typeof makeStyles>;
 
 /**
+ * A row or card as a screen reader says it: the title, then the first line (a tune's name for a tune or a hymn with no
+ * words), then the key (audit L48). "Title, key" alone made two hymns of one title sound the same.
+ */
+function spokenRow(h: PackHymn): string {
+  const second = h.kind === "tune" || !h.firstLine ? (h.tune ? `tune ${h.tune}` : "") : h.firstLine;
+  return [h.title, second, h.key].filter(Boolean).join(", ");
+}
+
+/**
  * One song on the season's shelf (or in Halloween's "See all" grid): its title, its first line or tune, its opening in
  * solfa as the engine labels it, its key and time, and for an All Saints tune a small "All Saints' Day, 1 Nov" tag.
  */
 function ShelfCard({ h, solfa, saints, onOpen, styles, grid = false }: { h: PackHymn; solfa: string; saints: boolean; onOpen: () => void; styles: Styles; grid?: boolean }) {
   return (
-    <Touchable onPress={onOpen} style={[styles.carol, grid && styles.carolGrid]} radius={radii.md} accessibilityLabel={`${h.title}, ${h.key}${saints ? ", for All Saints' Day" : ""}`}>
+    <Touchable onPress={onOpen} style={[styles.carol, grid && styles.carolGrid]} radius={radii.md} accessibilityLabel={`${spokenRow(h)}${saints ? ", for All Saints' Day" : ""}`}>
       <Text style={styles.carolTitle} numberOfLines={grid ? 2 : 1}>{h.title}</Text>
       <Text style={styles.carolLine} numberOfLines={1}>{h.firstLine || `Tune · ${h.tune}`}</Text>
       <Text style={styles.carolSolfa} numberOfLines={1}>{solfa}</Text>
@@ -711,7 +751,9 @@ const makeStyles = (c: Palette) =>
     searchClear: { width: 44, height: 44, marginRight: -11, alignItems: "center", justifyContent: "center" },
     searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, height: "100%", paddingVertical: 0 },
     searchSkeleton: { marginBottom: spacing.md },
-    skeletonGap: { marginTop: 7 },
+    /** The title's and the line under it's heights, as `rowTitle` and `rowSub` draw them. */
+    skeletonTitle: { height: 20, justifyContent: "center" },
+    skeletonSub: { height: 17, marginTop: 2, justifyContent: "center" },
 
     // The season's shelf (boards d-christmas/02, j-halloween/02): a pine or pumpkin tile, cards that open with their solfa.
     shelf: { marginBottom: spacing.xs },
@@ -738,7 +780,8 @@ const makeStyles = (c: Palette) =>
     },
     carolTitle: { fontFamily: fonts.medium, fontSize: 15.5, color: c.text },
     carolLine: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted },
-    carolSolfa: { ...typography.mono, fontSize: 15, color: c.accent, letterSpacing: 1.5, marginTop: spacing.sm },
+    // In the text colour, not the accent blue (audit L46): the opening is words to read, not a link to tap.
+    carolSolfa: { ...typography.mono, fontSize: 15, color: c.text, letterSpacing: 1.5, marginTop: spacing.sm },
     carolKey: { fontFamily: typography.mono.fontFamily, fontSize: 12, color: c.textFaint },
     carolFoot: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 2 },
     /** Halloween's "See all": two cards a row, sharing the width. */

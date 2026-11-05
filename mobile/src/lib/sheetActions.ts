@@ -134,8 +134,9 @@ export async function renameSheet(id: string, title: string, onError?: (message:
 
 /**
  * The one question before a delete (board a-core/11): the piece by name, what happens, then Cancel and the quiet pill
- * with the red word. `onDelete` runs only on Delete. `undoable`: the delete is held behind an Undo toast (the Library
- * and Home, board m-ux-medium P2a), so "This cannot be undone" would be untrue and is not said.
+ * with the red word. `onDelete` runs only on Delete. `undoable`: the delete is held behind an Undo toast (the Result
+ * screen, board m-ux-medium P2a), so "This cannot be undone" would be untrue and is not said. The Library and Home ask
+ * nothing (audit L41): their rows fold away under the Undo toast at once.
  */
 export function askToDelete(targets: readonly Sheet[], onDelete: () => void, { undoable = false } = {}): void {
   if (targets.length === 0) return;
