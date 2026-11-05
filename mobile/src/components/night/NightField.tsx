@@ -75,6 +75,8 @@ export const NightField = forwardRef<TextInput, Props>(function NightField(
               selectionColor={night.blue}
               cursorColor={night.ice}
               accessibilityLabel={label}
+              // The problem is part of the field for a screen reader, not only drawn under it.
+              accessibilityHint={error}
               onFocus={(e) => {
                 setFocused(true);
                 onFocus?.(e);
@@ -103,7 +105,8 @@ export const NightField = forwardRef<TextInput, Props>(function NightField(
         </View>
       </View>
       {error ? (
-        <View style={styles.errorRow}>
+        // Said as it appears (on leaving the field, or a tap on the button), as the in-app TextField's ProblemNote is.
+        <View style={styles.errorRow} accessibilityLiveRegion="polite">
           <Icon name="problem" size={14} color={night.amber} />
           <Text style={styles.error}>{error}</Text>
         </View>
