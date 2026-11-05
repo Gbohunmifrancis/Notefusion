@@ -104,7 +104,8 @@ export function Toast({
   return (
     <Animated.View
       pointerEvents={action ? "box-none" : "none"}
-      accessibilityLiveRegion="polite"
+      // No live region: `showToast` announces it (lib/toast), on iOS as on Android, and a live region as well made
+      // TalkBack say every toast twice.
       style={[styles.toast, action ? styles.toastAction : null, { bottom, opacity: t, transform: [{ translateY }] }]}
     >
       <Icon name={icon} size={20} color={icon === "done" ? c.success : c.icon} />
