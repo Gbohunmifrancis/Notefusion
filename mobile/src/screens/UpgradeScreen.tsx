@@ -779,6 +779,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
               setChoirOpen(true);
             }}
             onOpenChoir={() => navigation.navigate("Choir")}
+            onHelp={() => setHelpOpen(true)}
             onChanged={() => {
               load();
               // The shared provider drives the tab label and the gold ring, so it has to
@@ -1034,6 +1035,7 @@ function ActiveState({
   onExtend,
   onStartChoir,
   onOpenChoir,
+  onHelp,
 }: {
   subscription: Subscription;
   /** The Android app, which pays through Google Play only: no website time is sold or cancelled here. */
@@ -1042,6 +1044,8 @@ function ActiveState({
   onExtend: () => void;
   onStartChoir: () => void;
   onOpenChoir: () => void;
+  /** The paywall's "Help & refunds" sheet: a member asks about refunds as much as a buyer (audit M40). */
+  onHelp: () => void;
 }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -1191,6 +1195,10 @@ function ActiveState({
             onPress={onStartChoir}
           />
         )}
+      </Group>
+
+      <Group title="Help">
+        <Row icon="help" label="Help & refunds" chevron onPress={onHelp} />
       </Group>
 
       {/* ── Cancel Reason Survey Modal ───────────────────────────────── */}
