@@ -95,6 +95,9 @@ export function RegisterScreen({ navigation, route }: Props) {
           onChangeText={setFullName}
           onBlur={() => setNameTouched(true)}
           autoCapitalize="words"
+          // The server's caps (100 for a name, an address's 254): a longer one would come back as a refusal that
+          // cannot say which field, so the field stops there instead.
+          maxLength={100}
           autoComplete="name"
           textContentType="name"
           returnKeyType="next"
@@ -115,6 +118,7 @@ export function RegisterScreen({ navigation, route }: Props) {
           onBlur={() => setEmailTouched(true)}
           keyboardType="email-address"
           autoCapitalize="none"
+          maxLength={254}
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
