@@ -84,6 +84,7 @@ import { keyboardTranspose } from "../lib/keyboardTranspose";
 import { METER_CHOICES, meterEventValue, meterLabel, meterSummary, type Meter } from "../lib/meter";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
+import { offerBackgroundAlerts } from "../lib/backgroundAlerts";
 import { linkEntitlement } from "../lib/linkEntitlement";
 import { EXAMPLE_HYMN } from "../lib/exampleSheet";
 import { hymnSheet, openingLine } from "../lib/hymnPack";
@@ -358,7 +359,11 @@ export function LinkScreen() {
       opts,
       song ? { title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl ?? null } : undefined,
     );
-    if (jobId) setMeter(null);
+    if (jobId) {
+      setMeter(null);
+      // "We'll notify you when it's ready" needs the permission: asked once, as Record asks after a take.
+      void offerBackgroundAlerts();
+    }
   }
 
   function tryAnother() {
