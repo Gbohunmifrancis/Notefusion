@@ -222,6 +222,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // Selling through Google Play (Android, the server ready, Play selling the products); else the website's checkout.
   const [play, setPlay] = useState(cached?.play ?? false);
   const [busy, setBusy] = useState(false); // opening checkout
+  // Pay's own guard: a second tap before the render that shows Pay's spinner would open a second checkout.
+  const busyRef = useRef(false);
   // The choir plans' own sheet, opened from the "For choir directors" row (board l-ux-high 03a).
   const [choirOpen, setChoirOpen] = useState(false);
   // "Questions? Help & refunds" (board m-ux-medium P4e), and what its row does once the sheet has gone.
@@ -489,7 +491,16 @@ export function UpgradeScreen({ navigation, route }: Props) {
   }
 
   async function handleUpgrade(planId: string | null = selectedId) {
-    if (!planId) return;
+    if (!planId || busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await upgrade(planId);
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  async function upgrade(planId: string) {
     const plan = plans.find((p) => p.id === planId) ?? choirPlans.find((p) => p.id === planId);
     const single = plan?.interval === "single";
     const choir = choirPlans.some((p) => p.id === planId);
