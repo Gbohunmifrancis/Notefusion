@@ -1743,10 +1743,13 @@ const makeStyles = (c: Palette, s: Shadows) =>
     hubFirst: {
       marginTop: 20,
     },
-    /** One primary, and Cancel as a text button under it with its word on the page's edge (the text pad, 12). */
+    /**
+     * One primary, and Cancel as a text button under it with its word on the page's edge (the text pad, 12), 16 px
+     * apart: at 4 a thumb meant for Add more Pro time could land on Cancel.
+     */
     hubActions: {
       alignItems: "flex-start",
-      gap: spacing.xs,
+      gap: spacing.lg,
       marginTop: spacing.lg,
     },
     hubCancel: {
