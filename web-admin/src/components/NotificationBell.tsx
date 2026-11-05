@@ -5,6 +5,7 @@ import {
   Bell,
   CheckCheck,
   CreditCard,
+  HeartPulse,
   Inbox,
   Lightbulb,
   Megaphone,
@@ -37,9 +38,10 @@ function plural(n: number, one: string, many: string): string {
 
 /**
  * The bell: what wants this admin, from the same reads as the nav's badges (`GET /api/admin/attention` and Support's
- * unread), so it is never a guess. Payments since they last opened Payments one by one (in the payment push's words), then
- * what waits: payments that need a look, failed webhooks, support chats, feedback to answer, new mail, the Advisor's brief
- * and videos ready to post. Nothing else (no health line, no sign-ins). "Mark read" clears the news (payments, feedback,
+ * unread), so it is never a guess. What is down first, and only while it is (the transcriber, payments not applied,
+ * backups, a worker's failed run), then payments since they last opened Payments one by one (in the payment push's words),
+ * then what waits: payments that need a look, failed webhooks, support chats, feedback to answer, new mail, the Advisor's
+ * brief and videos ready to post. Nothing else (no "all is well" line, no sign-ins). "Mark read" clears the news (payments, feedback,
  * mail, the brief) as opening those pages does; work stays until it is done.
  */
 export function NotificationBell() {
@@ -76,6 +78,10 @@ export function NotificationBell() {
   const now = Date.now();
   const items: NotificationItem[] = [];
 
+  // Something down comes first, and only then: there is no "all is well" line.
+  for (const problem of a?.health ?? []) {
+    items.push({ id: `health-${problem.key}`, title: problem.title, body: problem.detail, icon: HeartPulse, tone: "warn", to: "/health" });
+  }
   for (const p of a?.payments ?? []) {
     items.push({ id: `payment-${p.id}`, title: p.title, body: p.body, time: formatRelative(p.paidAtUtc, now), icon: CreditCard, tone: "money", to: `/payments/${p.id}` });
   }
@@ -120,6 +126,7 @@ export function NotificationBell() {
   }
 
   const total =
+    (a?.health?.length ?? 0) +
     (a?.paymentsNew ?? 0) +
     (a?.paymentsNeedLook ?? 0) +
     (a?.webhooksFailed ?? 0) +

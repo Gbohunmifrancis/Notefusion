@@ -178,7 +178,7 @@ function useSupportUnread(): number {
 /**
  * The nav's unread badges: Support's threads, videos ready to post (Social), feedback that wants an answer, mail and
  * payments since this admin last opened Feedback, Mail or Payments, payments that need a look (Payments, until put right),
- * failed webhooks (Webhooks), and the Advisor's brief (its follow-ups) until they open the Advisor. Kept live by the feed
+ * failed webhooks (Webhooks), what is down (System Health, only while it is), and the Advisor's brief (its follow-ups) until they open the Advisor. Kept live by the feed
  * (`support`, `inbox`, `attention`; a payment rings `attention`) and read again every two minutes (a TikTok draft reaching
  * TikTok's inbox is not told live). Opening Feedback, Mail or Payments clears its news, and keeps it clear while the page is open.
  */
@@ -233,6 +233,7 @@ function useNavBadges(pathname: string): Record<string, number> {
     "/advisor": attention.data?.advisorNew ?? 0,
     "/payments": (attention.data?.paymentsNew ?? 0) + (attention.data?.paymentsNeedLook ?? 0),
     "/webhooks": attention.data?.webhooksFailed ?? 0,
+    "/health": attention.data?.health?.length ?? 0,
   };
 }
 

@@ -1939,10 +1939,19 @@ export interface AdminAttention {
   webhooksFailed?: number;
   /** The newest of `paymentsNew` (at most 5), in the admin push's words. */
   payments?: AttentionPayment[];
+  /** What is down right now (the transcriber, payments not applied, backups, a worker's failed run); empty while all is well. */
+  health?: HealthProblem[];
   /** The people the unread brief listed to follow up (at least 1 while one is unread). Absent from an older API. */
   advisorNew?: number;
   /** The Advisor's newest brief, while this admin has not opened the Advisor since it was written (≤ 2 days old). */
   advisor?: AdvisorDigest | null;
+}
+
+/** C# `HealthProblemDto`: one thing down, as the bell says it. */
+export interface HealthProblem {
+  key: string;
+  title: string;
+  detail: string;
 }
 
 /** C# `AttentionPaymentDto`: one payment as the bell says it ("₦7,500 · Pro Monthly" / "Ada Obi just paid. …"). */

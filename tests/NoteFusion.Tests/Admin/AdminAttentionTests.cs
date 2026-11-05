@@ -1,8 +1,12 @@
+using NSubstitute;
 using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.ConsoleAlerts;
-using NoteFusion.Core.Entities;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities.Billing;
+using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
+using NoteFusion.Infrastructure.Common;
+using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
 
 namespace NoteFusion.Tests.Admin;
@@ -188,6 +192,72 @@ public class AdminAttentionTests
         Assert.Equal(2, badges.PaymentsNeedLook);
         Assert.Equal(1, badges.WebhooksFailed);
         Assert.Equal(0, badges.PaymentsNew);
+    }
+
+    private static async Task<IReadOnlyList<HealthProblemDto>> Health(TestHarness h, User admin, ITranscriptionApi transcriber,
+        IWorkerHeartbeatTracker? heartbeats, AdminHealthMemory memory)
+        => (await new GetAdminAttentionQueryHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Clock, new InMemoryAdminInboxNewest(),
+                null, transcriber, heartbeats, memory)
+            .Handle(new GetAdminAttentionQuery(), default)).Value.Health!;
+
+    [Fact]
+    public async Task All_well_says_nothing_about_health()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
+        var tracker = new WorkerHeartbeatTracker(h.Clock);
+        tracker.RecordHeartbeat("Outreach", 10);
+
+        Assert.Empty(await Health(h, admin, transcriber, tracker, new AdminHealthMemory()));
+    }
+
+    [Fact]
+    public async Task The_transcriber_is_down_only_after_two_looks_in_a_row_and_is_read_once_a_minute()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Failure<int>(Error.Network("Api.Ping", "Transcription service returned 502.")));
+        var memory = new AdminHealthMemory();
+
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));   // one dropped ping is not an outage
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));   // and within the minute it is not asked again
+        await transcriber.Received(1).PingAsync(Arg.Any<CancellationToken>());
+
+        h.Clock.UtcNow = Now.AddMinutes(2);
+        var down = Assert.Single(await Health(h, admin, transcriber, null, memory));
+        Assert.Equal("transcriber", down.Key);
+        Assert.Contains("Since 12:00 UTC", down.Detail);
+
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(9));
+        h.Clock.UtcNow = Now.AddMinutes(4);
+        Assert.Empty(await Health(h, admin, transcriber, null, memory));
+    }
+
+    [Fact]
+    public async Task Payments_waiting_to_be_applied_and_a_worker_that_failed_are_down()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
+        h.Db.WebhookEvents.AddRange(
+            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-1", "charge.success", "r1", "{}", Now.AddMinutes(-20)),
+            WebhookEvent.Receive(PaymentProvider.Paystack, "evt-2", "charge.success", "r2", "{}", Now.AddMinutes(-1)));   // still on its way
+        h.Db.SaveChanges();
+        var tracker = new WorkerHeartbeatTracker(h.Clock);
+        tracker.RecordHeartbeat("Outreach", 10, "Failed", "Resend refused the key.");
+        tracker.RecordHeartbeat("SocialPosts", 10, "Healthy");
+
+        var problems = await Health(h, admin, transcriber, tracker, new AdminHealthMemory());
+        Assert.Equal(["webhook-backlog", "worker-Outreach"], problems.Select(p => p.Key));
+        Assert.StartsWith("1 payment notice waiting", problems[0].Detail);
+        Assert.Equal("Resend refused the key.", problems[1].Detail);
+
+        h.Clock.UtcNow = Now + AdminHealthProblems.FailedRunFor + TimeSpan.FromMinutes(1);   // an old failure is no news
+        Assert.DoesNotContain(await Health(h, admin, transcriber, tracker, new AdminHealthMemory()), p => p.Key == "worker-Outreach");
     }
 
     private static Task<NoteFusion.Shared.Results.Result<AdminConsoleAlertRun>> Alerts(TestHarness h)

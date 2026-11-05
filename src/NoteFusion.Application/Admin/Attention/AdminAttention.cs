@@ -18,7 +18,8 @@ namespace NoteFusion.Application.Admin.Attention;
 /// What waits for an admin, as the console's nav badges and bell show it: videos ready for someone to post (on the Social
 /// page, or a TikTok draft in TikTok's inbox), feedback that needs an answer since they last opened Feedback, mail since
 /// they last opened Mail, payments since they last opened Payments (the newest <see cref="AdminAttentionRules.BellPayments"/>
-/// as the bell says them), payments that need a look (paid with no Pro, or a checkout stuck) and webhooks that failed.
+/// as the bell says them), payments that need a look (paid with no Pro, or a checkout stuck), webhooks that failed, and
+/// what is down (<see cref="AdminHealthProblems"/>; empty while all is well).
 /// (Support's own badge is <c>GET /api/admin/support/unread</c>.)
 /// </summary>
 public sealed record AdminAttentionDto(
@@ -30,7 +31,8 @@ public sealed record AdminAttentionDto(
     int PaymentsNew = 0,
     int PaymentsNeedLook = 0,
     int WebhooksFailed = 0,
-    IReadOnlyList<AttentionPaymentDto>? Payments = null);
+    IReadOnlyList<AttentionPaymentDto>? Payments = null,
+    IReadOnlyList<HealthProblemDto>? Health = null);
 
 /// <summary>A payment as the bell says it: the admin push's own words ("₦7,500 · Pro Monthly" / "Ada Obi just paid. …").</summary>
 public sealed record AttentionPaymentDto(Guid Id, string Title, string Body, DateTime PaidAtUtc);
@@ -132,10 +134,17 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
     private readonly IDateTimeProvider _clock;
     private readonly IAdminInboxNewest _mail;
     private readonly BillingSettings _billing;
+    private readonly ITranscriptionApi? _transcriber;
+    private readonly IWorkerHeartbeatTracker? _heartbeats;
+    private readonly AdminHealthMemory _health;
 
     public GetAdminAttentionQueryHandler(IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IAdminInboxNewest mail,
-        BillingSettings? billing = null)
+        BillingSettings? billing = null, ITranscriptionApi? transcriber = null, IWorkerHeartbeatTracker? heartbeats = null,
+        AdminHealthMemory? health = null)
     {
+        _transcriber = transcriber;
+        _heartbeats = heartbeats;
+        _health = health ?? new AdminHealthMemory();
         _db = db;
         _caller = caller;
         _clock = clock;
@@ -206,7 +215,8 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
         var webhooksFailed = await _db.WebhookEvents.AsNoTracking().CountAsync(e => e.Status == WebhookStatus.Failed, ct);
 
         return new AdminAttentionDto(await AdminAttentionRules.SocialReadyAsync(_db, now, ct), feedback, _mail.CountAfter(mailSince),
-            digest is null ? 0 : Math.Max(1, digest.FollowUpCount), digest, paymentsNew, needLook, webhooksFailed, payments);
+            digest is null ? 0 : Math.Max(1, digest.FollowUpCount), digest, paymentsNew, needLook, webhooksFailed, payments,
+            await AdminHealthProblems.ReadAsync(_db, _transcriber, _heartbeats, _health, now, ct));
     }
 }
 
