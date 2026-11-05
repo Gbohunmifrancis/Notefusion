@@ -20,7 +20,6 @@ import { useSubscription } from "../../lib/subscription";
 import { useOfflineLibrary } from "../../lib/offlineLibrary";
 import { folderNamed } from "../../lib/savedSheet";
 import {
-  askToDelete,
   deleteWithUndo,
   fileSheets,
   keepSheetOffline,
@@ -155,32 +154,31 @@ export function useSheetActions({ items, setItems, reload, onDone, onSelectSever
     });
   }
 
-  /** One confirm, then the rows fold away and the delete is held behind "… deleted · Undo". */
-  function confirmDelete(targets: SavedTranscription[]) {
-    askToDelete(
+  /**
+   * No question first (audit L41): the rows fold away at once and the delete is held behind "… deleted · Undo", so a
+   * wrong tap costs one tap on Undo. A confirm before an undoable delete was two safety nets for one slip. The Result
+   * screen, which closes on a delete, keeps its own question (`askToDelete`).
+   */
+  function deleteNow(targets: SavedTranscription[]) {
+    if (targets.length === 0) return;
+    const ids = new Set(targets.map((t) => t.id));
+    const removed = takeOut(items, ids);
+    setLeaving((prev) => new Set([...prev, ...ids]));
+    onDone?.();
+    deleteWithUndo(
       targets,
       () => {
-        const ids = new Set(targets.map((t) => t.id));
-        const removed = takeOut(items, ids);
-        setLeaving((prev) => new Set([...prev, ...ids]));
-        onDone?.();
-        deleteWithUndo(
-          targets,
-          () => {
-            setLeaving((prev) => new Set([...prev].filter((id) => !ids.has(id))));
-            setReturning(ids);
-            setItems((prev) => putBack(prev, removed));
-            // Unfolded by then; a row mounted later (scrolled back to) simply shows.
-            setTimeout(() => setReturning(new Set()), FOLD_MS * 2);
-          },
-          () => {
-            // Refused: the list is read again, and its rows must not fold away a second time.
-            setLeaving((prev) => new Set([...prev].filter((id) => !ids.has(id))));
-            reload();
-          },
-        );
+        setLeaving((prev) => new Set([...prev].filter((id) => !ids.has(id))));
+        setReturning(ids);
+        setItems((prev) => putBack(prev, removed));
+        // Unfolded by then; a row mounted later (scrolled back to) simply shows.
+        setTimeout(() => setReturning(new Set()), FOLD_MS * 2);
       },
-      { undoable: true },
+      () => {
+        // Refused: the list is read again, and its rows must not fold away a second time.
+        setLeaving((prev) => new Set([...prev].filter((id) => !ids.has(id))));
+        reload();
+      },
     );
   }
 
@@ -252,7 +250,7 @@ export function useSheetActions({ items, setItems, reload, onDone, onSelectSever
     onKeepOffline: (keep: boolean) => {
       if (one) void keepSheetOffline(one.id, keep);
     },
-    onDelete: () => one && closeActions(() => confirmDelete([one])),
+    onDelete: () => one && closeActions(() => deleteNow([one])),
     onSelectSeveral: onSelectSeveral ? () => one && closeActions(() => onSelectSeveral(one)) : undefined,
   };
 
@@ -331,7 +329,7 @@ export function useSheetActions({ items, setItems, reload, onDone, onSelectSever
     openActions,
     chooseShare,
     chooseFolder,
-    confirmDelete,
+    deleteNow,
     foldProps,
     folding,
     element,

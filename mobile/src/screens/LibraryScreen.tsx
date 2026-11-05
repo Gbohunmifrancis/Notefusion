@@ -597,7 +597,7 @@ export function LibraryScreen() {
           count={selected.size}
           sharing={actions.sharing}
           onClose={() => setSelected(new Set())}
-          onDelete={() => actions.confirmDelete(selectedItems)}
+          onDelete={() => actions.deleteNow(selectedItems)}
           onMove={() => actions.chooseFolder(selectedItems)}
           onShare={() => actions.chooseShare(selectedItems)}
         />
