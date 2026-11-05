@@ -14,7 +14,7 @@ export type WelcomeLink = "create" | "signIn" | "try";
 
 export interface WelcomeChoices {
   blocks: WelcomeBlock[];
-  /** The words before the links: "Use email:", "New here?", "Already have one?". */
+  /** The words before the links: "Or with email:", "New here?", "Already have one?". */
   lead: string;
   links: WelcomeLink[];
 }
@@ -36,5 +36,5 @@ export function welcomeChoices(googleConfigured: boolean, emailLast: boolean): W
   }
   return emailLast
     ? { blocks: ["email", "google"], lead: "New here?", links: ["create", "try"] }
-    : { blocks: ["google", "try"], lead: "Use email:", links: ["create", "signIn"] };
+    : { blocks: ["google", "try"], lead: "Or with email:", links: ["create", "signIn"] };
 }

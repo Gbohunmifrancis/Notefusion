@@ -5,7 +5,7 @@ import { loginGoogleFirst, welcomeChoices } from "./welcomeChoices.ts";
 test("Welcome offers Google, then trying it first, with email in the line (board 07)", () => {
   assert.deepEqual(welcomeChoices(true, false), {
     blocks: ["google", "try"],
-    lead: "Use email:",
+    lead: "Or with email:",
     links: ["create", "signIn"],
   });
 });
