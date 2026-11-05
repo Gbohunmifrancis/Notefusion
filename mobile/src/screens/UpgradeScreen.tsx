@@ -1501,10 +1501,11 @@ const makeStyles = (c: Palette, s: Shadows) =>
       marginBottom: spacing.lg,
       ...s.glow,
     },
+    // One heading scale: the hero a step under the page's title (22), never over it.
     heroTitle: {
       ...typography.title,
       color: c.text,
-      fontSize: 24,
+      fontSize: 20,
       letterSpacing: -0.4,
       textAlign: "center",
       marginBottom: spacing.xs,
@@ -1513,8 +1514,8 @@ const makeStyles = (c: Palette, s: Shadows) =>
       ...typography.body,
       color: c.textMuted,
       textAlign: "center",
-      fontSize: 14,
-      lineHeight: 20,
+      fontSize: 15,
+      lineHeight: 21,
       paddingHorizontal: spacing.md,
     },
 
@@ -1644,7 +1645,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.textMuted,
       fontSize: 13,
     },
-    // The plans' notes and the terms under them are read, not glanced at: 13.5 in the muted grey (board m-ux-medium P4c).
+    // The plans' notes are read, not glanced at: 13.5 in the muted grey (board m-ux-medium P4c); the terms are 15.
     planNote: {
       fontFamily: fonts.regular,
       fontSize: 13.5,
@@ -1683,14 +1684,14 @@ const makeStyles = (c: Palette, s: Shadows) =>
       fontSize: 13.5,
       color: c.text,
     },
+    // The terms are read line by line: 15 and from the left edge, as running text is, not a centred block.
     finePrint: {
       fontFamily: fonts.regular,
-      fontSize: 13.5,
-      lineHeight: 19,
+      fontSize: 15,
+      lineHeight: 21,
       color: c.textMuted,
-      textAlign: "center",
       marginTop: spacing.md,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: spacing.xs,
     },
     restoreRow: {
       alignItems: "center",
@@ -1807,8 +1808,8 @@ const makeStyles = (c: Palette, s: Shadows) =>
     noticeWarningText: {
       ...typography.body,
       flex: 1,
-      fontSize: 13,
-      lineHeight: 19,
+      fontSize: 15,
+      lineHeight: 21,
       color: c.text,
     },
 
