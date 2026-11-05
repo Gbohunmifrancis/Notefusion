@@ -5,12 +5,13 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Support;
+using NoteFusion.Infrastructure.Common;
 
 namespace NoteFusion.Infrastructure.Support;
 
 /// <summary>
-/// The support assistant: every minute it answers what it can while no one is in
-/// (<see cref="AnswerSupportWhileAwayCommand"/>) and answers new feedback in the person's chat
+/// The support assistant: woken as a support message or feedback is saved (<see cref="Work.SupportReplies"/>), and every
+/// minute besides, it answers the chat (<see cref="AnswerSupportWhileAwayCommand"/>) and new feedback in the person's chat
 /// (<see cref="NoteFusion.Application.Feedback.AnswerFeedbackCommand"/>), and every <see cref="FollowUpEvery"/> it checks in on quiet complaints and
 /// closes what stays quiet (<see cref="FollowUpSupportCommand"/>). Both need Claude; without it a run does nothing.
 /// </summary>
@@ -23,10 +24,15 @@ internal sealed class SupportAssistantWorker : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<SupportAssistantWorker> _logger;
     private readonly IWorkerHeartbeatTracker? _heartbeatTracker;
+    private readonly WorkSignals? _signals;
+    private readonly SupportAssistantSettings _settings;
 
     public SupportAssistantWorker(
-        IServiceScopeFactory scopeFactory, ILogger<SupportAssistantWorker> logger, IWorkerHeartbeatTracker? heartbeatTracker = null)
+        IServiceScopeFactory scopeFactory, ILogger<SupportAssistantWorker> logger, SupportAssistantSettings settings,
+        IWorkerHeartbeatTracker? heartbeatTracker = null, WorkSignals? signals = null)
     {
+        _settings = settings;
+        _signals = signals;
         _scopeFactory = scopeFactory;
         _logger = logger;
         _heartbeatTracker = heartbeatTracker;
@@ -34,19 +40,28 @@ internal sealed class SupportAssistantWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var delay = FirstRunDelay;
         var nextFollowUp = DateTime.MinValue;
+        try
+        {
+            await Task.Delay(FirstRunDelay, stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
-                await Task.Delay(delay, stoppingToken);
+                // A message just saved is answered once it has sat for AutoReplyAfterSeconds (a second line typed straight
+                // after is answered with it); with nothing saved, a look every minute.
+                await WorkSignals.Between(_signals, Work.SupportReplies, Every, stoppingToken);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, _settings.AutoReplyAfterSeconds) + 1), stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-            delay = Every;
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
@@ -98,11 +113,12 @@ public static class SupportAssistantDependencyInjection
         var defaults = new SupportAssistantSettings();
         return new SupportAssistantSettings
         {
-            AutoReplyAfterMinutes = int.TryParse(section["AutoReplyAfterMinutes"], out var m) && m >= 0 ? m : defaults.AutoReplyAfterMinutes,
+            AutoReplyAfterSeconds = int.TryParse(section["AutoReplyAfterSeconds"], out var m) && m >= 0 ? m : defaults.AutoReplyAfterSeconds,
             FollowUpAfterDays = int.TryParse(section["FollowUpAfterDays"], out var f) && f >= 0 ? f : defaults.FollowUpAfterDays,
             CloseAfterDays = int.TryParse(section["CloseAfterDays"], out var c) && c >= 0 ? c : defaults.CloseAfterDays,
             FeedbackReplies = bool.TryParse(section["FeedbackReplies"], out var r) ? r : defaults.FeedbackReplies,
             FeedbackConsoleUrl = section["FeedbackConsoleUrl"] is { Length: > 0 } url ? url : defaults.FeedbackConsoleUrl,
+            SupportConsoleUrl = section["SupportConsoleUrl"] is { Length: > 0 } supportUrl ? supportUrl : defaults.SupportConsoleUrl,
         };
     }
 }

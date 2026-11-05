@@ -1099,12 +1099,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the next reply from the newest 30 messages and the account's facts (plan, free ones left, latest 5 jobs and checkouts; never
   an address, token or payment detail), its rules and the product's facts in `Support/support-writer.md`: the draft fills the
   reply box and "Check first" notes show above it; nothing is sent or saved. The support assistant (`Support/SupportAssistant.cs`,
-  `SupportAssistantWorker`, every minute; `Support__AutoReplyAfterMinutes` 10, `__FollowUpAfterDays` 2, `__CloseAfterDays` 3,
-  0 off; nothing without Claude) answers while no one is in: a customer message no admin has opened for 10 minutes (and at
-  most 2 days old) is looked at once (`AutoReplyCheckedAtUtc`, claimed first), and answered only when the facts answer it with
-  nothing for a person to decide (support-writer.md "When you answer by yourself": `canResolve`), as the "NoteFusion assistant"
-  (`SupportMessage.Automatic`, `SupportMessageDto.automatic`; the console marks it, the clients show the name), at most 3 a
-  thread a day, the customer told as for an admin's answer (`SupportRules.TellCustomerAsync`), the thread left unread. Every
+  `SupportAssistantWorker`, rung as a support message or feedback is saved (`Work.SupportReplies`) and every minute;
+  `Support__AutoReplyAfterSeconds` 20, `__FollowUpAfterDays` 2, `__CloseAfterDays` 3, 0 off; nothing without Claude) answers
+  at once: a customer message 20 s old (a second line typed straight after is answered with it; at most 2 days old) is looked
+  at once (`AutoReplyCheckedAtUtc`, claimed first), whether or not the console has it open; only a person's own answer in the
+  thread in the last 12 h keeps it quiet. Answered as the "NoteFusion assistant" (`SupportMessage.Automatic`,
+  `SupportMessageDto.automatic`; the console marks it, the clients show the name) when the facts answer it (support-writer.md
+  "When you answer by yourself": `canResolve`); otherwise the customer is told a person will reply and every admin is emailed
+  "Support needs you: …" (essential mail, `SupportConsoleUrl`), once until an admin answers (`NeedsPersonSinceUtc`; such a thread
+  is never checked in on or closed); Claude failing or the day's 3 answers used emails the admins and says nothing. The
+  customer is told as for an admin's answer (`SupportRules.TellCustomerAsync`), the thread left unread. Every
   30 minutes it checks in on what went quiet: our answer 2 days old, Claude asked "still open?" (`complaint`, `problem`): a
   complaint gets a note in the chat and an email (`EmailKind.SupportFollowUp`, optional mail held by the quota: nothing is
   claimed while it holds; to an account's address or the one a visitor left) saying it closes in 3 days if we hear nothing

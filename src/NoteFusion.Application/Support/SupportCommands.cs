@@ -64,7 +64,10 @@ public static class SupportRules
     public const string AssistantName = "NoteFusion assistant";
 
     /// <summary>The ask that puts support-writer.md in its "answer by yourself" mode.</summary>
-    public const string AnswerAlone = "Mode: answer by yourself. No one from the team is in.";
+    public const string AnswerAlone = "Mode: answer by yourself. Your answer goes to the customer now.";
+
+    /// <summary>The assistant's words when it hands a thread to a person and Claude gave none of its own.</summary>
+    public const string PersonWillReply = "Thanks for your message. Someone from the team will look at this and reply here.";
 
     /// <summary>The ask that puts support-writer.md in its "is it still open" mode.</summary>
     public const string StillOpen = "Mode: still open? The customer has not written since our last answer.";

@@ -58,6 +58,12 @@ public class SupportConversation : BaseEntity
     /// </summary>
     public DateTime? FollowUpSentAtUtc { get; private set; }
 
+    /// <summary>
+    /// When the assistant told the customer a person would reply and emailed the admins why; cleared when an admin
+    /// answers. While it is set, the assistant neither says so again nor emails again.
+    /// </summary>
+    public DateTime? NeedsPersonSinceUtc { get; private set; }
+
     public bool IsClosed => ClosedAtUtc is not null;
 
     /// <summary>Something the customer wrote that no admin has opened since.</summary>
@@ -103,12 +109,16 @@ public class SupportConversation : BaseEntity
 
     public void FollowedUp(DateTime utcNow) => FollowUpSentAtUtc = utcNow;
 
+    /// <summary>The assistant handed the thread to a person (the customer told, the admins emailed).</summary>
+    public void NeedsPerson(DateTime utcNow) => NeedsPersonSinceUtc ??= utcNow;
+
     /// <summary>An admin answered: read, and a new answer for the assistant to check in about later.</summary>
     public void AdminWrote(DateTime utcNow)
     {
         LastMessageAtUtc = utcNow;
         AdminReadAtUtc = utcNow;
         FollowUpSentAtUtc = null;
+        NeedsPersonSinceUtc = null;
     }
 
     public void ReadByAdmin(DateTime utcNow) => AdminReadAtUtc = utcNow;
