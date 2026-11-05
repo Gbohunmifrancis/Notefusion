@@ -604,7 +604,7 @@ export const getSupportUnread = (signal?: AbortSignal) => request<number>("/api/
 export const getAdminAttention = (signal?: AbortSignal) => request<AdminAttention>("/api/admin/attention", signal ? { signal } : {});
 
 /** The caller opened Feedback, Mail or the Advisor: its badge clears. */
-export const markAdminSeen = (area: "feedback" | "mail" | "advisor") =>
+export const markAdminSeen = (area: "feedback" | "mail" | "advisor" | "payments") =>
   request<void>(`/api/admin/attention/${area}/seen`, { method: "POST" });
 
 export const getSupportThread = (id: string, signal?: AbortSignal) =>

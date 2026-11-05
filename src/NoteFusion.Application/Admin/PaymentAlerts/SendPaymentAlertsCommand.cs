@@ -92,7 +92,7 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
 
         if (_webPush is not null && firstTry.Count > 0)
         {
-            var paid = await FactsAsync(firstTry, now, ct);
+            var paid = await PaymentAlertFactsReader.ReadAsync(_db, firstTry, ct);
             if (paid.Count > 0)
                 await ConsoleAlerts.AdminConsolePush.SendToAdminsAsync(_db, _webPush, ConsoleAlerts.AdminConsoleAlertCopy.Payment(paid), ct);
         }
@@ -107,7 +107,7 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
             return new PaymentAlertRun(due.Count, 0, 0, 0);
         }
 
-        var facts = await FactsAsync(due.Select(a => a.PaymentTransactionId).ToList(), now, ct);
+        var facts = await PaymentAlertFactsReader.ReadAsync(_db, due.Select(a => a.PaymentTransactionId).ToList(), ct);
         if (facts.Count == 0)
         {
             foreach (var alert in due)
@@ -157,11 +157,14 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
 
         return new PaymentAlertRun(due.Count, pushes, devices.Count, accepted == 0 && error is not null ? due.Count : 0);
     }
+}
 
-    /// <summary>What each payment's push says, read now that its fulfilment has committed.</summary>
-    private async Task<List<PaymentAlertFacts>> FactsAsync(List<Guid> ids, DateTime now, CancellationToken ct)
+/// <summary>What each payment's push (and the console's bell) says, read once its fulfilment has committed.</summary>
+public static class PaymentAlertFactsReader
+{
+    public static async Task<List<PaymentAlertFacts>> ReadAsync(IApplicationDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
-        var rows = await _db.PaymentTransactions
+        var rows = await db.PaymentTransactions
             .AsNoTracking()
             .Where(t => ids.Contains(t.Id) && t.Status == PaymentStatus.Completed)
             .Select(t => new
@@ -172,25 +175,26 @@ public sealed class SendPaymentAlertsCommandHandler : IRequestHandler<SendPaymen
                 t.Currency,
                 t.CreatedAtUtc,
                 t.UpdatedAtUtc,
-                Plan = _db.Plans.Where(p => p.Id == t.PlanId)
+                Plan = db.Plans.Where(p => p.Id == t.PlanId)
                     .Select(p => new { p.Name, p.Interval, p.ChoirSeats })
                     .FirstOrDefault(),
-                User = _db.Users.Where(u => u.Id == t.UserId)
+                User = db.Users.Where(u => u.Id == t.UserId)
                     .Select(u => new { u.FullName, u.Country })
                     .FirstOrDefault(),
-                Earlier = _db.PaymentTransactions.Any(o =>
+                Earlier = db.PaymentTransactions.Any(o =>
                     o.UserId == t.UserId && o.Id != t.Id && o.Status == PaymentStatus.Completed
                     && (o.UpdatedAtUtc < t.UpdatedAtUtc
                         || (o.UpdatedAtUtc == t.UpdatedAtUtc && o.CreatedAtUtc < t.CreatedAtUtc))),
-                ProUntil = _db.Subscriptions.Where(s => s.UserId == t.UserId)
+                ProUntil = db.Subscriptions.Where(s => s.UserId == t.UserId)
                     .Select(s => (DateTime?)s.CurrentPeriodEndUtc)
                     .FirstOrDefault(),
             })
             .ToListAsync(ct);
 
+        var order = ids.Distinct().Select((id, i) => (id, i)).ToDictionary(x => x.id, x => x.i);
         // In the order the payments completed (the claims' order), so a summary names the first payer first.
         return rows
-            .OrderBy(r => ids.IndexOf(r.Id))
+            .OrderBy(r => order[r.Id])
             .Select(r => new PaymentAlertFacts(
                 r.Id,
                 r.AmountMinor,
