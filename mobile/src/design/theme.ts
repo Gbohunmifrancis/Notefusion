@@ -80,14 +80,18 @@ export const colors = {
   /** Genuine amber. `gold` above is blue — it kept its name through the light
    *  redesign and only the value changed — so the premium treatment needs its
    *  own tokens rather than the misleading alias. Used for the Pro avatar ring
-   *  and plan badge, and nowhere a free account can see. */
-  premium: "#F59E0B",
-  premiumDeep: "#B45309",
-  /** The words of a gold chip on its tint (Fast lane, the PRO tags; board m-ux-medium P3g): `premiumDeep` was 4.29:1
-   *  there in Day, this 6.06:1. The crown and the tint keep `premiumDeep` and `premiumSoft`. */
-  premiumText: "#92400E",
-  premiumSoft: "rgba(245, 158, 11, 0.12)",
-  premiumBorder: "rgba(245, 158, 11, 0.35)",
+   *  and plan badge, and nowhere a free account can see.
+   *  A yellower gold than the problem amber (`warning` #D97706, `warningText` #B45309), as Night's is: #F59E0B sat 6°
+   *  of hue from the alert sign and `premiumDeep` was `warningText` itself, so a crown and a problem differed only in
+   *  shape. This is 14° away and 3.15:1 on white (the crown, the Pro initials; #F59E0B was 2.15). */
+  premium: "#B58B00",
+  /** The crown on its tint (the Pro row's tile, the PRO tags): 4.91:1 there (#B45309 was 4.44). */
+  premiumDeep: "#856300",
+  /** The words of a gold chip on its tint (Fast lane, the PRO tags; board m-ux-medium P3g): 6.07:1. The crown and
+   *  the tint keep `premiumDeep` and `premiumSoft`. */
+  premiumText: "#735600",
+  premiumSoft: "rgba(181, 139, 0, 0.12)",
+  premiumBorder: "rgba(181, 139, 0, 0.35)",
 
   // ── Play (Practice's warm accent) ───────────────────────────────────────
   /** Practice's Playful track and the streak flame: a warm orange, never the
@@ -178,9 +182,14 @@ export const colors = {
   glass: "rgba(255, 255, 255, 0.96)",
 
   // ── Confidence scale (PRD: honest confidence, never hidden) ─────────────
+  /**
+   * Low is grey, never red: red is the one word that deletes, and a note heard poorly is not a mistake. The Result's
+   * accuracy badge already says "Hard to hear" in this grey (`textMuted`, lib/confidence `accuracyLabel`).
+   * A six-digit hex, as ConfidenceBadge adds an alpha to it.
+   */
   confHigh: "#16A34A",
   confMed: "#D97706",
-  confLow: "#DC2626",
+  confLow: "#5B6B82",
 
   // ── Foreground on coloured fills ────────────────────────────────────────
   onInk: "#FFFFFF",
@@ -284,7 +293,7 @@ export const darkColors: Palette = {
 
   confHigh: "#3DDC97",
   confMed: "#F5B544",
-  confLow: "#FF4D5E",
+  confLow: "#8B95AA",
 
   onInk: "#FFFFFF",
   onAccent: "#FFFFFF",
