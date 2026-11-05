@@ -470,6 +470,23 @@ export function UpgradeScreen({ navigation, route }: Props) {
     });
   }
 
+  function payAgainAnyway(): Promise<boolean> {
+    return new Promise((resolve) => {
+      showDialog({
+        title: "Your last payment is still being confirmed",
+        message: pendingCheckout?.single
+          ? "It usually lands within a few minutes, and your song unlocks by itself. Paying again now could charge you twice."
+          : "It usually lands within a few minutes, and Pro unlocks by itself. Paying again now could charge you twice.",
+        icon: "clock",
+        actions: [
+          { label: "Wait for it", style: "cancel", onPress: () => resolve(false) },
+          { label: "Pay again anyway", onPress: () => resolve(true) },
+        ],
+        // Swiped away or Back: the sheet resolves its cancel action, so this is "Wait for it".
+      });
+    });
+  }
+
   async function handleUpgrade(planId: string | null = selectedId) {
     if (!planId) return;
     const plan = plans.find((p) => p.id === planId) ?? choirPlans.find((p) => p.id === planId);
@@ -481,6 +498,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
       else notOnPlay();
       return;
     }
+    // A payment still being confirmed brings the plans back after a minute; paying again then would charge twice
+    // once the first lands, so it is a choice made knowingly, never a tap on a button that looks ready.
+    if (paymentCheck === "delayed" && pendingCheckout && !(await payAgainAnyway())) return;
     setBusy(true);
     try {
       const session = await billingApi.checkout(planId);
