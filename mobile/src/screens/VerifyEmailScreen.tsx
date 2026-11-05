@@ -151,7 +151,13 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
         {Array.from({ length: CODE_LENGTH }).map((_, i) => {
           const active = focused && i === activeIndex && code.length < CODE_LENGTH;
           return (
-            <View key={i} style={[styles.cell, active && styles.cellActive]}>
+            // Drawing only: the field below is what a screen reader reads, once, as one code.
+            <View
+              key={i}
+              style={[styles.cell, active && styles.cellActive]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {active && <View pointerEvents="none" style={styles.cellRing} />}
               <Text style={styles.cellText}>{code[i] ?? ""}</Text>
               {active && !code[i] && <View style={styles.caret} />}
@@ -176,9 +182,13 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
           autoFocus
           caretHidden
           accessibilityLabel="Verification code"
+          accessibilityHint={`Type or paste the ${CODE_LENGTH}-digit code from the email.`}
+          accessibilityValue={{ text: code ? code.split("").join(" ") : "empty" }}
         />
       </View>
-      <Text style={styles.paste}>Copied it? Paste the whole code in one tap.</Text>
+      {/* Said as it works: there is no paste button (that needs a clipboard module, so a store build), but a
+          long-press on the boxes offers Paste, and the keyboard's suggestion strip often shows the code. */}
+      <Text style={styles.paste}>Copied it? Long-press the boxes and tap Paste.</Text>
 
       {error ? (
         <View style={styles.note}>
@@ -284,6 +294,7 @@ const styles = StyleSheet.create({
   /**
    * Covers the whole row so a tap anywhere on it opens the keypad, and so a long-press
    * offers Paste. Invisible rather than absent: the cells above are the visible field.
+   * Not quite 0: a view at opacity 0 is skipped by touches and VoiceOver on iOS; its text is transparent anyway.
    */
   hiddenInput: {
     position: "absolute",
@@ -291,7 +302,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0,
+    opacity: 0.011,
     color: "transparent",
     fontSize: 24,
     textAlign: "center",
