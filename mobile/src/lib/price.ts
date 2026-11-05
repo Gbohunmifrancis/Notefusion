@@ -79,7 +79,19 @@ export function bestValuePlan(plans: readonly Plan[]): Plan | undefined {
  * bought there does: a member pays again to add time). Said before paying, where it used to be said only at Cancel.
  * Google Play's own is `playFinePrint`.
  */
-export function webFinePrint(plan: Pick<Plan, "interval" | "choirSeats">): string {
+export function webFinePrint(plan: Pick<Plan, "interval" | "choirSeats"> & { currency?: string }): string {
+  return webFinePrintBody(plan) + (plan.currency?.toUpperCase() === "USD" ? ` ${DOLLAR_NOTE}` : "");
+}
+
+/**
+ * Said before paying for a dollar plan, not only to someone who gave up (lib/checkoutExit's "currency" answer): the
+ * card checkout for dollars (Bachs) can add its processing fee on top of the price, shown on its page before paying,
+ * and a card in another currency is converted by the bank.
+ */
+export const DOLLAR_NOTE =
+  "Charged in US dollars. The card page may add a small processing fee before you pay, and your bank converts it if your card is in another currency.";
+
+function webFinePrintBody(plan: Pick<Plan, "interval" | "choirSeats">): string {
   if (plan.interval === "single") {
     return "One payment, one transcription that never expires. Secure checkout opens in your browser; you'll come back to your song.";
   }

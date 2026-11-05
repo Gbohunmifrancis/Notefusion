@@ -13,6 +13,7 @@ import {
   periodLabel,
   plansInOrder,
   webFinePrint,
+  DOLLAR_NOTE,
   yearNote,
 } from "./price.ts";
 
@@ -25,6 +26,12 @@ test("the website's fine print says what one payment buys, and that it does not 
   assert.match(webFinePrint({ interval: "yearly", choirSeats: 25 }), /^One year of Pro for your choir\. It doesn't renew/);
   assert.match(webFinePrint({ interval: "single" }), /^One payment, one transcription that never expires\./);
   assert.match(webFinePrint({ interval: "lifetime" }), /^One payment, Pro for good\./);
+});
+
+test("a dollar plan's fine print says it is charged in dollars and may carry a processing fee; naira's does not", () => {
+  assert.ok(webFinePrint({ interval: "single", currency: "USD" }).endsWith(DOLLAR_NOTE));
+  assert.match(webFinePrint({ interval: "monthly", currency: "usd" }), /processing fee/);
+  assert.doesNotMatch(webFinePrint({ interval: "monthly", currency: "NGN" }), /dollars|fee/);
 });
 import type { Plan } from "../api/types";
 
