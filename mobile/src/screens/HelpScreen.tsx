@@ -139,11 +139,10 @@ const makeStyles = (c: Palette) =>
       fontSize: 12,
     },
 
+    // A screen's name on the headings' one ladder (audit L14), as Settings and the tabs.
     titleMain: {
-      ...typography.title,
+      ...typography.pageTitle,
       color: c.text,
-      fontSize: 22,
-      letterSpacing: -0.4,
       marginTop: 1,
     },
 

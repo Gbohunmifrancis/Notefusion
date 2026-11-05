@@ -2437,7 +2437,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 {/* The link's one home (board n-ux-low Q1c): a shared sheet's Share offers it again or stops it. */}
                 <IconButton
                   icon="share"
-                  label={shareToken ? "Shared with a link" : "Share a link"}
+                  label={shareToken ? "Shared with a link" : "Share link"}
                   onPress={shareToken ? openShared : () => void shareLink()}
                   busy={sharing}
                 />

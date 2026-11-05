@@ -270,7 +270,7 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
   // splash itself is still up, so nothing visible changes). See the note above.
   if (play === "hold") {
     return (
-      <View style={styles.root} accessible accessibilityLabel="Notefusion">
+      <View style={styles.root} accessible accessibilityLabel="NoteFusion">
         <StatusBar style="light" />
         <View pointerEvents="none" style={styles.cover}>
           <Mark height={119} />
@@ -283,7 +283,7 @@ export function SplashScreen({ play = "still", season, seasonName }: Props) {
   const showTagline = play === "intro" || (play === "still" && introPlayed);
 
   return (
-    <View style={styles.root} accessible accessibilityLabel="Notefusion">
+    <View style={styles.root} accessible accessibilityLabel="NoteFusion">
       <StatusBar style="light" />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: glow }]}>
         <Glow y={0.42} radius={300} opacity={0.42} />

@@ -72,7 +72,7 @@ export const rating = {
   },
 
   /**
-   * Profile's "Rate Notefusion": opens the listing and never asks again, whether or not they leave a rating. Not
+   * Profile's "Rate NoteFusion": opens the listing and never asks again, whether or not they leave a rating. Not
    * Google's card, which may not show at all when asked from a button.
    */
   async rate(): Promise<void> {

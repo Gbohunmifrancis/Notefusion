@@ -2,7 +2,7 @@ import React from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Icon } from "../Icon";
 import { Touchable } from "../Touchable";
-import { Skeleton } from "../Skeleton";
+import { Skeleton, loadingA11y } from "../Skeleton";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { dohLetter } from "../../lib/solfa";
 import { fonts, motion, radii, spacing, typography, type Palette } from "../../design/theme";
@@ -179,7 +179,7 @@ export function LibraryRow({
 export function LibraryRowSkeleton({ brief = false }: { brief?: boolean }) {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={styles.row}>
+    <View style={styles.row} {...loadingA11y}>
       <Skeleton width={46} height={46} radius={14} />
       <View style={styles.info}>
         <Skeleton width="60%" height={15} radius={radii.sm} />

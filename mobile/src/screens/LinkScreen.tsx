@@ -464,7 +464,7 @@ export function LinkScreen() {
             <Icon name="back" size={20} color={colors.text} />
           </Touchable>
           {ready && !busy ? (
-            <View style={styles.lockup} accessible accessibilityLabel="Notefusion">
+            <View style={styles.lockup} accessible accessibilityLabel="NoteFusion">
               <Mark height={20} color={colors.text} />
               <Wordmark size={16} style={{ color: colors.text }} />
             </View>

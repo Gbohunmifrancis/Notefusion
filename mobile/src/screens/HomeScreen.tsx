@@ -501,7 +501,7 @@ export function HomeScreen({ navigation }: Props) {
             {skyNow && season === 'halloween' ? <Bats run seed={7} color={colors.bat} style={styles.sky} /> : null}
             {/* ── Top bar: the lock-up left, the account right ───────────── */}
             <View style={styles.topHeader}>
-              <View style={styles.lockup} accessible accessibilityLabel="Notefusion">
+              <View style={styles.lockup} accessible accessibilityLabel="NoteFusion">
                 <Mark height={24} color={colors.text} costume={costume} />
                 <Wordmark size={19} style={{ color: colors.text }} />
               </View>

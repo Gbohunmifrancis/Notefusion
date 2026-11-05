@@ -5,11 +5,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { fonts, spacing, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
+import { actionHoldMs } from "../lib/actionTime";
 
 /** How long a toast stays, entrance to exit. */
 export const TOAST_MS = 2500;
-/** A toast with an action (Undo, Rename) stays long enough to reach it (board m-ux-medium P2a). */
-export const TOAST_ACTION_MS = 6000;
 const IN_MS = 220;
 const OUT_MS = 180;
 /** It rises this far as it arrives. */
@@ -61,7 +60,8 @@ export function Toast({
   const run = useRef<Animated.CompositeAnimation | null>(null);
 
   useEffect(() => {
-    const stay = action ? TOAST_ACTION_MS : TOAST_MS;
+    // An Undo stays as long as its change is held: longer while a screen reader is on (lib/actionTime).
+    const stay = action ? actionHoldMs() : TOAST_MS;
     const sequence = Animated.sequence([
       Animated.timing(t, { toValue: 1, duration: IN_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.delay(stay - IN_MS - OUT_MS),
