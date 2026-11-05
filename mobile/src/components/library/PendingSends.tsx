@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { Icon, type IconName } from "../Icon";
 import { Touchable } from "../Touchable";
-import { showDialog } from "../../lib/dialog";
 import { useDataSaver } from "../../lib/dataSaver";
 import type { LinkJobRow } from "../../lib/linkJob";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -12,7 +11,8 @@ import { recordedAt, statusLine, takeName, type QueuedSend } from "../../lib/sen
 /**
  * "On its way" (board 13): every take still travelling, above the Library's sheets — sending (with its
  * progress), sent and being written, or waiting for a connection with its next try. Each moves on by itself and,
- * once its job is done, lands in the list below as a saved sheet. A waiting one taps for Send now or Delete;
+ * once its job is done, lands in the list below as a saved sheet. A waiting one shows Send now and Delete as pills,
+ * as a done or refused one shows its own (a tap that only opened a dialog was an action nobody could see);
  * nothing here needs the person unless the server refuses it, which keeps the audio with the server's plain
  * sentence and Try again / Delete.
  *
@@ -120,53 +120,33 @@ export function PendingSends({
                 : waiting && item.attempts > 0
                   ? "offline"
                   : "sending";
-        const ask = () =>
-          showDialog({
-            title: name,
-            message: line,
-            actions: [
-              { label: "Send now", onPress: () => onRetry(item) },
-              { label: "Delete", style: "destructive", onPress: () => onDelete(item) },
-              { label: "Cancel", style: "cancel" },
-            ],
-          });
-        const a11y = `${name}. ${line}${waiting ? ". Send now or delete" : ""}`;
-        const body = (
-          <>
-            <View style={styles.tile}>
-              <Icon name={icon} size={20} color={problem ? colors.warning : colors.text} />
-            </View>
-            <View style={styles.text}>
-              <Text style={styles.title} numberOfLines={1}>
-                {name}
-              </Text>
-              <Text style={[styles.status, item.status === "sending" && styles.statusLive, problem && styles.statusProblem]}>
-                {line}
-              </Text>
-              {item.status === "sending" ? (
-                <View style={styles.bar}>
-                  <View style={[styles.barFill, { width: `${Math.max(2, Math.min(100, (fraction ?? 0) * 100))}%` }]} />
-                </View>
-              ) : null}
-            </View>
-          </>
-        );
+        const a11y = `${name}. ${line}`;
         return (
           <View key={item.id} style={[styles.row, (index > 0 || song) && styles.rowDivided]}>
-            {/* Only a waiting take taps (Send now or Delete); the others are drawn plain, never dimmed as disabled. */}
-            {waiting ? (
-              <Touchable onPress={ask} style={styles.top} radius={radii.md} accessibilityLabel={a11y}>
-                {body}
-              </Touchable>
-            ) : (
-              <View style={styles.top} accessible accessibilityLabel={a11y}>
-                {body}
+            {/* The row itself never taps; its actions are the pills under it, never dimmed as disabled. */}
+            <View style={styles.top} accessible accessibilityLabel={a11y}>
+              <View style={styles.tile}>
+                <Icon name={icon} size={20} color={problem ? colors.warning : colors.text} />
               </View>
-            )}
-            {problem || item.status === "done" ? (
+              <View style={styles.text}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {name}
+                </Text>
+                <Text style={[styles.status, item.status === "sending" && styles.statusLive, problem && styles.statusProblem]}>
+                  {line}
+                </Text>
+                {item.status === "sending" ? (
+                  <View style={styles.bar}>
+                    <View style={[styles.barFill, { width: `${Math.max(2, Math.min(100, (fraction ?? 0) * 100))}%` }]} />
+                  </View>
+                ) : null}
+              </View>
+            </View>
+            {problem || waiting || item.status === "done" ? (
               <View style={styles.actions}>
                 {item.status === "done" ? <Action label="Open" onPress={() => onOpen(item)} styles={styles} strong /> : null}
                 {problem ? <Action label="Try again" onPress={() => onRetry(item)} styles={styles} strong /> : null}
+                {waiting ? <Action label="Send now" onPress={() => onRetry(item)} styles={styles} strong /> : null}
                 <Action label={item.status === "done" ? "Dismiss" : "Delete"} onPress={() => onDelete(item)} styles={styles} />
               </View>
             ) : null}
@@ -220,7 +200,8 @@ const makeStyles = (c: Palette) =>
     text: { flex: 1, minWidth: 0 },
     title: { fontFamily: fonts.medium, fontSize: 15, color: c.text },
     status: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted, marginTop: 3 },
-    statusLive: { color: c.link },
+    // What is moving reads in full ink, not link blue: the line is a status, and blue words here are links elsewhere.
+    statusLive: { color: c.text },
     statusProblem: { color: c.warningText },
     bar: { height: 3, borderRadius: radii.pill, backgroundColor: c.border, marginTop: 8, overflow: "hidden" },
     barFill: { height: "100%", borderRadius: radii.pill, backgroundColor: c.link },
