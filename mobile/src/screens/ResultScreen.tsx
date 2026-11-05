@@ -424,6 +424,8 @@ export function ResultScreen({ route, navigation }: Props) {
   const [hymnAnswered, setHymnAnswered] = useState(false);
   /** "Which hymn is it?" is open: the hymns sung to the matched tune. */
   const [pickingHymn, setPickingHymn] = useState(false);
+  /** Which question above the sheet is opened out; both start folded to one row. */
+  const [openQuestion, setOpenQuestion] = useState<"hymn" | "doh" | null>(null);
 
   // ── Transpose for my choir ────────────────────────────────────────────────
   // The one edit that moves the notes. After it, the *baseline* the corrections are
@@ -2432,7 +2434,17 @@ export function ResultScreen({ route, navigation }: Props) {
               a middling one points at them. */}
           {shownConfNote ? <ProblemNote sentence={15} style={styles.problem}>{shownConfNote}</ProblemNote> : null}
 
-          {hymnAsk && result.hymnMatch && !guest ? (
+          {/* The two questions start as one row each (board: audit H10): opened, they show their previews and choices.
+              Fully drawn, they pushed the sheet itself below the fold on a 360 × 640 phone. */}
+          {hymnAsk && result.hymnMatch && !guest && openQuestion !== "hymn" ? (
+            <QuestionRow
+              icon="hymns"
+              question={isPiece(result.hymnMatch) ? "Is this the piece?" : "Is this a hymn?"}
+              detail={chosenSetting(result.hymnMatch)?.title ?? result.hymnMatch.title}
+              onPress={() => setOpenQuestion("hymn")}
+            />
+          ) : null}
+          {hymnAsk && result.hymnMatch && !guest && openQuestion === "hymn" ? (
             <View style={styles.panel}>
               <Text style={styles.panelEyebrow} accessibilityRole="header">{isPiece(result.hymnMatch) ? "Is this the piece?" : "Is this a hymn?"}</Text>
               {hymnAsk === "version" && chosenSetting(result.hymnMatch) ? (
@@ -2512,7 +2524,15 @@ export function ResultScreen({ route, navigation }: Props) {
             </View>
           ) : null}
 
-          {askingDoh ? (
+          {askingDoh && openQuestion !== "doh" ? (
+            <QuestionRow
+              icon="doh"
+              question="Which doh is it?"
+              detail={`${dohPreviews.length + 1} fit your tune`}
+              onPress={() => setOpenQuestion("doh")}
+            />
+          ) : null}
+          {askingDoh && openQuestion === "doh" ? (
             <View style={styles.panel}>
               <Text style={styles.panelEyebrow} accessibilityRole="header">Which doh is it?</Text>
               <Text style={styles.panelHint}>
@@ -3182,6 +3202,30 @@ function IconButton({
   );
 }
 
+/** A question about the sheet, folded to one row until it is tapped open (the hymn match, which doh). */
+function QuestionRow({ icon, question, detail, onPress }: { icon: IconName; question: string; detail: string; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Touchable
+      style={styles.check}
+      onPress={onPress}
+      scaleTo={motion.scale.row}
+      radius={radii.md}
+      accessibilityRole="button"
+      accessibilityLabel={`${question} ${detail}`}
+      accessibilityHint="Opens the choices"
+    >
+      <Icon name={icon} size={18} color={colors.icon} />
+      <Text style={styles.checkText} numberOfLines={1}>
+        <Text style={styles.questionStrong}>{question}</Text>
+        {` · ${detail}`}
+      </Text>
+      <Icon name="down" size={16} color={colors.textFaint} />
+    </Touchable>
+  );
+}
+
 /** One figure in the stats row: big value, tiny uppercase caption. */
 /** The result's accuracy: a tinted dot, the level in words and the percent, e.g. "Accuracy: High · 92%". */
 function AccuracyBadge({ conf }: { conf: number }) {
@@ -3733,6 +3777,7 @@ const makeStyles = (c: Palette) =>
     },
     checkText: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: c.textMuted },
     checkStrong: { fontFamily: fonts.semibold, color: c.warningText },
+    questionStrong: { fontFamily: fonts.semibold, color: c.text },
 
     // ── Actions ───────────────────────────────────────────────────────────────
     actions: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.lg },
