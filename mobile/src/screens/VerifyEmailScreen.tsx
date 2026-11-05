@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     textAlign: "center",
   },
-  paste: { marginTop: 16, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  paste: { marginTop: 16, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.muted },
   pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
   pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   resent: { color: night.mint },
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   submitStepped: { marginTop: 22 },
   resendRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 },
   countdown: { fontSize: 14, fontFamily: nightFonts.mono, color: night.faint },
-  hint: { marginTop: 24, fontSize: 13, lineHeight: 19, fontFamily: nightFonts.regular, color: night.faint },
+  hint: { marginTop: 24, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.faint },
   /** The link's words line up with the sentence above: NightLink pads 10 either side. */
   helpRow: { alignSelf: "flex-start", marginLeft: -10 },
 });
