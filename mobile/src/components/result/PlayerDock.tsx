@@ -39,6 +39,7 @@ export function PlayerDock({
   onHeight,
   backing,
   locked,
+  quiet = false,
 }: {
   practice: Practice;
   /** Learn my part, or Rehearse for a sheet without parts (ResultScreen `practiseNow`). */
@@ -51,6 +52,11 @@ export function PlayerDock({
   backing?: BackingControlProps;
   /** Playback is Pro on this sheet: the line to show and where a tap goes (the plans). */
   locked?: { line: string; onUnlock: () => void };
+  /**
+   * Save to Library floats over the dock (an unsaved sheet): Play steps back to the quiet circle, still playing, so
+   * Save is the screen's one filled button (audit M26).
+   */
+  quiet?: boolean;
 }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -106,7 +112,7 @@ export function PlayerDock({
         <Touchable
           onPress={() => void practice.togglePlay()}
           disabled={!ready || isLoading}
-          style={[styles.play, !ready && styles.playIdle]}
+          style={[styles.play, (!ready || quiet) && styles.playIdle, quiet && ready && styles.playQuiet]}
           scaleTo={motion.scale.large}
           radius={22}
           accessibilityRole="button"
@@ -118,7 +124,7 @@ export function PlayerDock({
             <Icon
               name={isPlaying ? "pause" : "play"}
               size={20}
-              color={ready ? colors.bg : colors.textFaint}
+              color={ready ? (quiet ? colors.text : colors.bg) : colors.textFaint}
               style={isPlaying ? undefined : styles.playGlyph}
             />
           )}
@@ -201,6 +207,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
     },
     playIdle: { backgroundColor: c.surfaceAlt },
+    playQuiet: { borderWidth: 1, borderColor: c.controlEdge },
     /** The play triangle's optical centre sits left of its box. */
     playGlyph: { marginLeft: 2 },
     progress: { flex: 1 },

@@ -3005,13 +3005,15 @@ export function ResultScreen({ route, navigation }: Props) {
           onHeight={setDockHeight}
           backing={backingControl}
           locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: unlockPlayback } : undefined}
+          quiet={offerSave && !naming}
         />
       ) : null}
       {/* The band's own player, only on a sheet whose backing is on the phone. */}
       {practice.backingSync ? <BackingSync {...practice.backingSync} /> : null}
 
       {/* ── Not in the Library: Save to Library is the screen's one primary, over the dock where the thumb is ── */}
-      {offerSave ? (
+      {/* Not while the name panel is open: it has its own Save to Library, and two were on screen (audit M26). */}
+      {offerSave && !naming ? (
         <View
           pointerEvents="box-none"
           style={[styles.savePill, { bottom: insets.bottom + 10 + (preview ? dockHeight + SAVE_PILL_GAP : 0) }]}
