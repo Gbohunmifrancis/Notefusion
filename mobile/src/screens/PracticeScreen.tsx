@@ -191,6 +191,7 @@ export function PracticeScreen() {
   /** Where the drill card and the quests card sit in the scroll, for START and the top bar's quests chip. */
   const drillY = useRef<number | null>(null);
   const questsY = useRef<number | null>(null);
+  const arcadeY = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -805,6 +806,19 @@ export function PracticeScreen() {
                       // The count is a label (13); once they are all sung it is good news in a sentence (16).
                       <Text style={left === 0 ? styles.body : styles.allowance}>{allowanceLine(allowance)}</Text>
                     ) : null}
+                    {/* The day's drills done is not the day's play done (audit L54): the arcade and the quests still earn XP,
+                        so the card's end points on to them. */}
+                    {doneForToday && phase === "idle" && !resendable ? (
+                      <Button
+                        label="Play the Arcade"
+                        icon="next"
+                        variant="text"
+                        size="sm"
+                        onPress={() => scrollToY(arcadeY.current)}
+                        accessibilityLabel="Play the Arcade: quick games that still earn XP today"
+                        style={styles.wayOn}
+                      />
+                    ) : null}
                     {error ? <ProblemNote sentence>{error}</ProblemNote> : null}
                     {error === MIC_REFUSED && micBlocked ? (
                       <Button
@@ -874,7 +888,7 @@ export function PracticeScreen() {
 
             {/* ── The arcade: the quick games, tapped not sung, stage after stage with no end (board s-practice-fun/s3) ── */}
             {!showPicker ? (
-              <View style={styles.games}>
+              <View style={styles.games} onLayout={(e) => { arcadeY.current = e.nativeEvent.layout.y; }}>
                 <View style={styles.gamesHead}>
                   <Text style={styles.modesTitle} accessibilityRole="header">Arcade</Text>
                   <Text style={styles.gamesNote}>Never ends · harder as you go</Text>
@@ -1138,6 +1152,8 @@ const makeStyles = (c: Palette) =>
     allowance: { ...typography.caption, color: c.textMuted, fontSize: 13, lineHeight: 18 },
     /** Under the problem note, its word lined up with the note's (icon 15 + gap 6, less the button's 12 pad). */
     settingsLink: { alignSelf: "flex-start", marginLeft: 15 + 6 - 12 },
+    /** "Play the Arcade" under the day's last drill: its words start where the sentence above does (the 12 px pad out). */
+    wayOn: { alignSelf: "flex-start", marginLeft: -12 },
     focusRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm, flexWrap: "wrap" },
     focusTuning: { ...typography.label, color: c.textMuted, fontSize: 13 },
 
