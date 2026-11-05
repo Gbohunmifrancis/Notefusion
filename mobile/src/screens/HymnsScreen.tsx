@@ -738,7 +738,8 @@ const makeStyles = (c: Palette) =>
     },
     carolTitle: { fontFamily: fonts.medium, fontSize: 15.5, color: c.text },
     carolLine: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted },
-    carolSolfa: { ...typography.mono, fontSize: 15, color: c.accent, letterSpacing: 1.5, marginTop: spacing.sm },
+    // In the text colour, not the accent blue (audit L46): the opening is words to read, not a link to tap.
+    carolSolfa: { ...typography.mono, fontSize: 15, color: c.text, letterSpacing: 1.5, marginTop: spacing.sm },
     carolKey: { fontFamily: typography.mono.fontFamily, fontSize: 12, color: c.textFaint },
     carolFoot: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 2 },
     /** Halloween's "See all": two cards a row, sharing the width. */
