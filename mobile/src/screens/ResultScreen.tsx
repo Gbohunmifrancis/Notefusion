@@ -3792,7 +3792,7 @@ const makeStyles = (c: Palette) =>
     rangeSpan: { fontFamily: typography.mono.fontFamily, color: c.text, fontSize: 13, width: 84 },
     rangeStatus: { ...typography.caption, flex: 1, fontFamily: fonts.semibold },
 
-    stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.xs },
+    stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
     stepPill: {
       minWidth: 48,
       height: 48,
