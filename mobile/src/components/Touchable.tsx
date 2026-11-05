@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -54,6 +54,10 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 interface Props {
   children: React.ReactNode;
+  /**
+   * A handler that returns a promise (an `async` one) is not run again until that promise settles: a second tap
+   * while the first is still saving, sending or opening would do it twice. A plain handler runs on every tap.
+   */
   onPress?: () => void;
   onLongPress?: () => void;
   /**
@@ -133,6 +137,22 @@ export function Touchable({
     transform: [{ scale: scale.value }],
   }));
 
+  /** True while an async `onPress` is still running. */
+  const running = useRef(false);
+  const handlePress = onPress
+    ? () => {
+        if (running.current) return;
+        // `() => void` takes any handler, an async one too; what it gave back says which it was.
+        const result = onPress() as unknown;
+        if (typeof (result as PromiseLike<unknown> | null)?.then !== "function") return;
+        running.current = true;
+        const settle = () => {
+          running.current = false;
+        };
+        (result as PromiseLike<unknown>).then(settle, settle);
+      }
+    : undefined;
+
   const handlePressIn = () => {
     if (disabled) return;
     if (!reduceMotion) scale.value = withSpring(scaleTo, motion.press);
@@ -149,7 +169,7 @@ export function Touchable({
 
   return (
     <AnimatedPressable
-      onPress={disabled ? undefined : onPress}
+      onPress={disabled ? undefined : handlePress}
       onLongPress={disabled ? undefined : onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
