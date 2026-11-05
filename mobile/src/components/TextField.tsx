@@ -108,7 +108,8 @@ const makeStyles = (c: Palette) =>
       alignItems: "center",
       backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: c.border,
+      // Findable at rest (≥3:1): the hairline `border` (1.2:1) left the field all but invisible on the canvas.
+      borderColor: c.controlEdge,
       borderRadius: radii.md,
       paddingHorizontal: spacing.lg,
       height: 56,
