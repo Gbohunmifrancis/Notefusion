@@ -9,6 +9,7 @@ import {
   requestRecordingPermissionsAsync,
   type RecordingOptions,
 } from "expo-audio";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "../components/Icon";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -112,6 +113,12 @@ const MODES: readonly ModeOption[] = [
   { mode: "chords", title: "Chords", hint: "Chords (piano, guitar): the chords played are read and written over the solfa.", icon: "chords" },
 ];
 const MODE_TITLE = Object.fromEntries(MODES.map((m) => [m.mode, m.title])) as Record<Mode, string>;
+/**
+ * The mode last picked on this phone, so a choir director or a pianist does not pick it again on every launch (as
+ * `lib/importKind` keeps its answer). An account's only: a guest's preview starts from Singing every time.
+ */
+const MODE_KEY = "nf.recordMode";
+const isMode = (v: string | null): v is Mode => MODES.some((m) => m.mode === v);
 type Phase = "ready" | "recording" | "uploading";
 
 /**
@@ -338,7 +345,25 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }, [known, isPro]);
 
   const [phase, setPhase] = useState<Phase>("ready");
-  const [mode, setMode] = useState<Mode>("melody");
+  const [mode, setModeState] = useState<Mode>("melody");
+  /** A mode picked before the remembered one was read wins over it. */
+  const modePicked = useRef(false);
+  const setMode = useCallback(
+    (next: Mode) => {
+      modePicked.current = true;
+      setModeState(next);
+      if (!guest) void AsyncStorage.setItem(MODE_KEY, next).catch(() => undefined);
+    },
+    [guest],
+  );
+  useEffect(() => {
+    if (guest) return;
+    void AsyncStorage.getItem(MODE_KEY)
+      .then((stored) => {
+        if (!modePicked.current && isMode(stored)) setModeState(stored);
+      })
+      .catch(() => undefined);
+  }, [guest]);
   const [selectedKey, setSelectedKey] = useState<string>("Auto");
   const [optionsOpen, setOptionsOpen] = useState(false);
   /** Beats in a bar for the next take or file; null is Not sure. Back to Not sure once one is sent (lib/meter). */
