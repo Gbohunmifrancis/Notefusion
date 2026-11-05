@@ -3033,14 +3033,18 @@ export function ResultScreen({ route, navigation }: Props) {
                     {activeSolfaLines.length > 1 && (
                       <Text style={styles.solfaLineNum}>{i + 1}</Text>
                     )}
-                    <View style={styles.solfaLineColumn}>
-                      {/* The chords over the bar, in the same monospaced face so each symbol sits
-                          on the syllable it belongs to (lib/chordRow). */}
-                      {chordLines?.[i]?.trim() ? (
-                        <Text style={styles.chordLine}>{chordLines[i]}</Text>
-                      ) : null}
-                      <Text style={[styles.solfaLine, i === 0 && styles.solfaHeader]}>{line}</Text>
-                    </View>
+                    {/* A line scrolls sideways as the Hymn layout's do, and is never wrapped (audit M35): wrapped at
+                        360 px it broke mid-bar, and the chords above lost the syllables they sit on. */}
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.solfaLineColumn}>
+                      <View>
+                        {/* The chords over the bar, in the same monospaced face so each symbol sits
+                            on the syllable it belongs to (lib/chordRow). */}
+                        {chordLines?.[i]?.trim() ? (
+                          <Text style={styles.chordLine}>{chordLines[i]}</Text>
+                        ) : null}
+                        <Text style={[styles.solfaLine, i === 0 && styles.solfaHeader]}>{line}</Text>
+                      </View>
+                    </ScrollView>
                   </View>
                 ))
               )
