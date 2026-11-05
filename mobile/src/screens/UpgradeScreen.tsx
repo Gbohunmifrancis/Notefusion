@@ -770,6 +770,14 @@ export function UpgradeScreen({ navigation, route }: Props) {
             subscription={membership!}
             onAndroid={play}
             onExtend={() => setExtending(true)}
+            // The choir's plans, its first chosen (audit M39): this opened the Pro paywall with Pro's year
+            // preselected, the choir folded into one row, so one tap on Pay bought Pro time instead.
+            onStartChoir={() => {
+              setExtending(true);
+              const first = plansInOrder(choirPlans)[0];
+              if (first) setSelectedId(first.id);
+              setChoirOpen(true);
+            }}
             onOpenChoir={() => navigation.navigate("Choir")}
             onChanged={() => {
               load();
@@ -1024,6 +1032,7 @@ function ActiveState({
   onAndroid,
   onChanged,
   onExtend,
+  onStartChoir,
   onOpenChoir,
 }: {
   subscription: Subscription;
@@ -1031,6 +1040,7 @@ function ActiveState({
   onAndroid: boolean;
   onChanged: () => void;
   onExtend: () => void;
+  onStartChoir: () => void;
   onOpenChoir: () => void;
 }) {
   const colors = useColors();
@@ -1178,7 +1188,7 @@ function ActiveState({
             label="Start a choir"
             hint="Pro for you and up to 25 singers, one shared library"
             chevron
-            onPress={onExtend}
+            onPress={onStartChoir}
           />
         )}
       </Group>
