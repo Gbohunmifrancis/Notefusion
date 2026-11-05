@@ -2721,8 +2721,10 @@ export function ResultScreen({ route, navigation }: Props) {
             <View style={styles.actions}>
               <Action icon="transpose" label="Transpose" active={panel === "transpose"} onPress={() => togglePanel("transpose")} />
               <Action icon="lyrics" label="Lyrics" active={panel === "lyrics"} onPress={() => togglePanel("lyrics")} />
-              <Action icon="parts" label="SATB" active={panel === "parts"} onPress={() => togglePanel("parts")} />
-              <Action icon="sing" label="Sing" active={panel === "sing"} onPress={() => togglePanel("sing")} />
+              {/* One name each (audit M30): "Parts" for the four voices (it was SATB here and "Four-part harmony" in its
+                  panel), and "Sing back" for a take marked note by note, apart from the dock's Practise (Learn my part). */}
+              <Action icon="parts" label="Parts" active={panel === "parts"} onPress={() => togglePanel("parts")} />
+              <Action icon="sing" label="Sing back" active={panel === "sing"} onPress={() => togglePanel("sing")} />
               {/* The example: no Export and no ⋯ (board n-ux-low Q4j). */}
               {example ? null : (
                 <Action icon="export" label="Export" active={panel === "export"} onPress={() => togglePanel("export")} />
@@ -2757,7 +2759,7 @@ export function ResultScreen({ route, navigation }: Props) {
             <View style={styles.panel}>
               <View style={styles.panelHeader}>
                 <Text style={styles.panelTitle} accessibilityRole="header">
-                  {result.partsSource === "heard" ? "The four parts, as sung" : "Four-part harmony"}
+                  {result.partsSource === "heard" ? "The four parts, as sung" : "Parts"}
                 </Text>
                 {!isPro && !partsView && !freeHarmony ? <ProPriceTag price={proPrice} /> : null}
               </View>
