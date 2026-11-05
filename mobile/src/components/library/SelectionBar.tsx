@@ -41,12 +41,15 @@ export function SelectionBar({
       <Touchable onPress={onClose} hitSlop={8} ripple="borderless" style={styles.close} accessibilityLabel="Stop selecting">
         <Icon name="close" size={20} color={colors.textMuted} />
       </Touchable>
-      <Text style={styles.count} numberOfLines={1}>
-        {count} selected
-      </Text>
+      {/* Delete on the left, by ×, with the count between it and Move (audit M11): it sat first in the row, 6 px from
+          an identical Move circle, where a missed tap on Move hit Delete. Words would not fit a 360 px phone beside
+          "Share link"; each circle is named for screen readers. */}
       <Touchable onPress={onDelete} style={styles.iconBtn} radius={radii.pill} accessibilityLabel={`Delete ${count} selected`}>
         <Icon name="delete" size={20} color={colors.text} />
       </Touchable>
+      <Text style={styles.count} numberOfLines={1}>
+        {count} selected
+      </Text>
       <Touchable onPress={onMove} style={styles.iconBtn} radius={radii.pill} accessibilityLabel={`Move ${count} selected to a folder`}>
         <Icon name="folder" size={20} color={colors.text} />
       </Touchable>
@@ -88,6 +91,7 @@ const makeStyles = (c: Palette) =>
     close: { padding: 4 },
     count: {
       flex: 1,
+      marginHorizontal: 6,
       fontFamily: fonts.medium,
       fontSize: 14,
       color: c.text,
