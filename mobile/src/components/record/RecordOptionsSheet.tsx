@@ -78,6 +78,8 @@ export function RecordOptionsSheet({
                 radius={16}
                 style={[styles.modeRow, i > 0 && styles.modeRowRule, active && styles.modeRowOn]}
                 accessibilityLabel={`${m.title} mode`}
+                // The hint is what tells the modes apart ("An instrument playing several notes at once").
+                accessibilityHint={m.hint}
                 accessibilityState={{ selected: active }}
               >
                 <View style={[styles.modeIcon, active && styles.modeIconOn]}>

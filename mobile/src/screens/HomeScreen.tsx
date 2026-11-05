@@ -616,13 +616,17 @@ export function HomeScreen({ navigation }: Props) {
                   </Touchable>
                 </View>
 
-                <Touchable
-                  onPress={() => navigation.navigate('Record', { autoRecord: true })}
-                  ripple={false}
-                  accessibilityLabel="Start recording"
-                >
-                  <Text style={styles.tapText}>Tap to record · hum, sing or play</Text>
-                </Touchable>
+                {/* The caption is a bigger target for the same tap, not a second control: a screen reader hears the
+                    circle's "Start recording" once, not twice in a row. */}
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Touchable
+                    onPress={() => navigation.navigate('Record', { autoRecord: true })}
+                    ripple={false}
+                    accessibilityLabel="Start recording"
+                  >
+                    <Text style={styles.tapText}>Tap to record · hum, sing or play</Text>
+                  </Touchable>
+                </View>
               </View>
 
               {/* ── The other ways in ─────────────────────────────────── */}
@@ -633,7 +637,8 @@ export function HomeScreen({ navigation }: Props) {
                   radius={radii.pill}
                   // 40 px chips 8 apart: half the gap each way makes every one a 48 dp target.
                   hitSlop={4}
-                  accessibilityLabel="Import audio file"
+                  // Record's picker takes MIDI, MusicXML and photos or PDFs of sheet music as well as recordings.
+                  accessibilityLabel="Import a recording or sheet music"
                 >
                   <Icon name="import" size={18} color={colors.icon} />
                   <Text style={styles.chipLabel}>Import</Text>
