@@ -152,10 +152,18 @@ export function PlayerDock({
             </View>
             <View style={[styles.thumb, { left: `${played * 100}%` }]} pointerEvents="none" />
           </View>
-          <View style={styles.times}>
-            <Text style={styles.time}>{formatTime(position)}</Text>
-            <Text style={styles.time}>{formatTime(duration)}</Text>
-          </View>
+          {/* While the piano is made (a long sheet's takes a few seconds, in slices: lib/melodyAudio), the line under
+              the scrubber says so in place of two 0:00s (audit L67): a spinner on a grey Play alone read as stuck. */}
+          {!ready && !error ? (
+            <Text style={styles.getting} accessibilityLiveRegion="polite" numberOfLines={1}>
+              Getting the piano ready…
+            </Text>
+          ) : (
+            <View style={styles.times}>
+              <Text style={styles.time}>{formatTime(position)}</Text>
+              <Text style={styles.time}>{formatTime(duration)}</Text>
+            </View>
+          )}
         </View>
 
         {/* Button's secondary look at 44 px, in the dock's glass; the scrubber gives up the room and keeps its drag. */}
@@ -226,6 +234,8 @@ const makeStyles = (c: Palette) =>
     },
     times: { flexDirection: "row", justifyContent: "space-between", marginTop: 2 },
     time: { fontFamily: typography.mono.fontFamily, fontSize: 12, color: c.textMuted },
+    /** The words in place of the times: the same line, in the reading face. */
+    getting: { fontFamily: fonts.regular, fontSize: 12, color: c.textMuted, marginTop: 2 },
     practise: {
       height: 44,
       flexDirection: "row",
