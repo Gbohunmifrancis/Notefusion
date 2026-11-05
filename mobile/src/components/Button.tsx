@@ -23,7 +23,10 @@ import * as haptics from "../lib/haptics";
  */
 export type ButtonVariant = "primary" | "secondary" | "text" | "destructive";
 
-/** Height says the weight: 48 for the actions of a screen or sheet, 40 inside rows and cards. */
+/**
+ * Height says the weight: 48 for the actions of a screen or sheet, 40 inside rows and cards. A floor, not a fixed
+ * height: at a large system text size the word wraps to a second line and the pill grows with it, rather than cut.
+ */
 export type ButtonSize = "md" | "sm";
 
 interface Props {
@@ -152,7 +155,7 @@ export function Button({
         accessibilityState={{ disabled: inactive, busy: loading }}
         style={[
           styles.base,
-          { height: HEIGHT[size], paddingHorizontal: variant === "text" ? TEXT_PAD : snug ? SNUG_PAD : PAD[size] },
+          { minHeight: HEIGHT[size], paddingHorizontal: variant === "text" ? TEXT_PAD : snug ? SNUG_PAD : PAD[size] },
           variant === "primary" && styles.primary,
           (variant === "secondary" || variant === "destructive") && styles.quiet,
           edgeColor ? { borderWidth: 1, borderColor: edgeColor } : null,
@@ -171,7 +174,7 @@ export function Button({
           {iconPosition === "left" && glyph}
           <Text
             style={[styles.label, size === "sm" && styles.labelSm, { color: textColor }]}
-            numberOfLines={1}
+            numberOfLines={2}
           >
             {label}
           </Text>
@@ -202,6 +205,8 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       borderRadius: radii.pill,
       overflow: "hidden",
+      // Only felt by a wrapped word: one line sits well inside the floor.
+      paddingVertical: 6,
     },
     primary: {
       backgroundColor: c.primary,
@@ -230,6 +235,7 @@ const makeStyles = (c: Palette) =>
       opacity: 0.4,
     },
     row: {
+      flexShrink: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -247,8 +253,10 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
     },
     label: {
+      flexShrink: 1,
       fontFamily: fonts.semibold,
       fontSize: 16,
+      textAlign: "center",
     },
     labelSm: {
       fontSize: 15,

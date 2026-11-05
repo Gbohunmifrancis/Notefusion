@@ -108,7 +108,8 @@ export function Toast({
       style={[styles.toast, action ? styles.toastAction : null, { bottom, opacity: t, transform: [{ translateY }] }]}
     >
       <Icon name={icon} size={20} color={icon === "done" ? c.success : c.icon} />
-      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={2}>
+      {/* Three lines: two cut a sentence short at a large system text size. */}
+      <Text style={[styles.text, action ? styles.textAction : null]} numberOfLines={3}>
         {message}
       </Text>
       {action ? (

@@ -27,7 +27,14 @@ export function TabHeader({
             {eyebrow}
           </Text>
         ) : null}
-        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+        <Text
+          style={styles.title}
+          numberOfLines={1}
+          // A large system text size (or a long pill beside it) shrinks the name a little rather than cutting it.
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
       </View>

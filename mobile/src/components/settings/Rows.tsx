@@ -113,7 +113,8 @@ export function Row({
           </View>
         ) : null}
         <View style={styles.text}>
-          <Text style={[styles.label, destructive && { color: c.dangerText }]} numberOfLines={1}>
+          {/* Two lines, so a large system text size wraps the name rather than cutting it. */}
+          <Text style={[styles.label, destructive && { color: c.dangerText }]} numberOfLines={2}>
             {label}
           </Text>
           {hint ? <Text style={styles.hint}>{hint}</Text> : null}
