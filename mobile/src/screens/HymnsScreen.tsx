@@ -503,6 +503,18 @@ export function HymnsScreen() {
         </Text>
         <Button label="Clear search" variant="secondary" onPress={() => setQuery("")} style={styles.emptyButton} />
       </View>
+    ) : shelfOnly && filter !== "all" ? (
+      // Says which list is empty and offers the way back to the whole shelf (audit L47): "Nothing here yet." alone
+      // left the singer to find the All chip above.
+      <View>
+        <Text style={styles.empty}>{`No ${filter === "saints" ? "All Saints" : "spooky"} songs in this list yet.`}</Text>
+        <Button label="Show all" variant="secondary" onPress={() => setFilter("all")} style={styles.emptyButton} />
+      </View>
+    ) : shelfOnly ? (
+      <View>
+        <Text style={styles.empty}>No songs in this list yet.</Text>
+        <Button label="All hymns" variant="secondary" onPress={() => setShelfOnly(false)} style={styles.emptyButton} />
+      </View>
     ) : (
       <Text style={styles.empty}>Nothing here yet.</Text>
     );
