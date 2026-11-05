@@ -37,16 +37,26 @@ export function unsavedStillShown(sheet: { createdAtUtc: string }, now: number =
 }
 
 /**
- * "Not saved · 18:42", on the phone's clock. A date with no zone is the API's UTC (`sheetMeta.parseUtc`'s
+ * "6:42pm", "6pm": the 12-hour clock `freeWeek`'s reset line uses ("Friday 6pm"), so the app never writes a time
+ * two ways. Repeated here so this file keeps no imports.
+ */
+function clock(d: Date): string {
+  const h = d.getHours();
+  const m = d.getMinutes();
+  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
+}
+
+/**
+ * "Not saved · 6:42pm", on the phone's clock. A date with no zone is the API's UTC (`sheetMeta.parseUtc`'s
  * rule, repeated here so this file keeps no imports), never the phone's local time.
  */
 export function autoSavedLine(createdAtUtc: string): string {
   const d = new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(createdAtUtc) ? createdAtUtc : `${createdAtUtc}Z`);
-  return `Not saved · ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  return `Not saved · ${clock(d)}`;
 }
 
 /**
- * An unsaved result's line in a recent row, under its opening (board n-ux-low Q4g): "Not saved · 17:10", and on
+ * An unsaved result's line in a recent row, under its opening (board n-ux-low Q4g): "Not saved · 5:10pm", and on
  * "All" its folder too ("… · Choir"), as the day line names it on every other row.
  */
 export function autoSavedRowLine(sheet: { createdAtUtc: string; folder?: string | null }, withFolder: boolean): string {
