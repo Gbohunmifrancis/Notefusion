@@ -375,6 +375,11 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     void loadKeyboardTranspose().then(() => setKbTranspose(keyboardTranspose()));
   }, []);
   const [elapsed, setElapsed] = useState(0);
+  /**
+   * A choir take is stopped and its "What is this recording?" sheet is open: nothing is on its way yet, so the
+   * stopped clock stands behind the sheet rather than the uploading card's "Working on it · 0%".
+   */
+  const [askingKind, setAskingKind] = useState(false);
   const [permError, setPermError] = useState<string | null>(null);
   /** The microphone was refused for good: only the phone's settings can turn it on now. */
   const [permSettings, setPermSettings] = useState(false);
@@ -1056,7 +1061,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // lifts the voice out itself, without charging a song (queue._sounds_like_a_song), so asking cost every hum a
       // tap. Polyphonic and Chords are read whole. Only a choir take is asked whether a band is behind it, with a mic
       // take's own default (voice), never the answer last given for a file.
-      const separate = mode === "choir" ? ((await askIfSong(false, true)) ?? false) : false;
+      let separate = false;
+      if (mode === "choir") {
+        setAskingKind(true);
+        try {
+          separate = (await askIfSong(false, true)) ?? false;
+        } finally {
+          setAskingKind(false);
+        }
+      }
       const send = async (isolate: boolean) => {
         setPhase("uploading");
         const opts = { ...base, separate: isolate };
@@ -1245,7 +1258,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   // The job's step as it changes, the quiet nudge as it shows and the level's word as it changes: Android reads them
   // as live regions, iOS hears them here.
   const jobTitle = resending ? "Sending it again" : stageLabel(state.stage, state.queuePosition);
-  useIosAnnouncement(isUploading && !kept ? jobTitle : null);
+  useIosAnnouncement(isUploading && !kept && !askingKind ? jobTitle : null);
   useIosAnnouncement(showQuietGuidance ? QUIET_GUIDANCE : null);
   useIosAnnouncement(levelWord ? levelText(levelWord) : null);
 
@@ -1347,7 +1360,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
               {keptTake ? <Text style={styles.keptMeta}>{takeMeta(keptTake)}</Text> : null}
             </View>
           </View>
-        ) : isUploading ? (
+        ) : isUploading && !askingKind ? (
           /* The uploading card: the mark, the step the job is on, a real percentage — the
              upload's own until the server answers, the worker's after — and the steps still
              to come. Once the server has the job it finishes it whether or not anyone is
@@ -1465,6 +1478,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     ? "Getting the mic ready…"
                     : phase === "ready"
                     ? "Tap to record · sing, hum or play near the mic"
+                    : askingKind
+                    ? "Stopped"
                     : guest
                       ? guestRecordingLine(elapsed)
                       : elapsed >= MAX_RECORD_SEC - RECORD_WARN_AT_SEC
