@@ -2912,6 +2912,19 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<DateTime?>("AssistantCheckedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("AssistantNeedsYou")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("AssistantRepliedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("AssistantWhy")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("Category")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
@@ -2952,6 +2965,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssistantCheckedAtUtc", "CreatedAtUtc");
 
                     b.HasIndex("Kind", "CreatedAtUtc");
 

@@ -75,6 +75,31 @@ public class UserFeedback : BaseEntity
 
     public DateTime CreatedAtUtc { get; private set; }
 
+    /// <summary>
+    /// When the feedback assistant took it (<c>AnswerFeedbackCommand</c>): set before Claude is asked, so it is looked at
+    /// once. Rows from before the assistant were marked at their own time by its migration, so only new ones are answered.
+    /// </summary>
+    public DateTime? AssistantCheckedAtUtc { get; private set; }
+
+    /// <summary>When the assistant's reply went into the person's chat; null when it wrote none.</summary>
+    public DateTime? AssistantRepliedAtUtc { get; private set; }
+
+    /// <summary>The assistant judged it needs a person (a bug, a payment, a request, a complaint), and the admins were emailed.</summary>
+    public bool AssistantNeedsYou { get; private set; }
+
+    /// <summary>Why it needs a person, in one line for the founder.</summary>
+    public string? AssistantWhy { get; private set; }
+
+    public const int WhyMaxLength = 300;
+
+    /// <summary>What the assistant made of it: its reply sent (or none) and whether a person is needed, and why.</summary>
+    public void AssistantAnswered(DateTime? repliedAtUtc, bool needsYou, string? why)
+    {
+        AssistantRepliedAtUtc = repliedAtUtc;
+        AssistantNeedsYou = needsYou;
+        AssistantWhy = needsYou ? Clip(why, WhyMaxLength) : null;
+    }
+
     public static UserFeedback Feedback(Guid userId, string? category, string message, string client, string? appVersion, string? screen, DateTime utcNow)
         => Create(userId, FeedbackKind, null, OneOf(category, Categories), Guard.NotNullOrWhiteSpace(message), client, appVersion, screen, utcNow);
 

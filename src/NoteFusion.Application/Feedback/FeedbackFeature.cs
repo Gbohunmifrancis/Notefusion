@@ -182,7 +182,9 @@ public sealed class GetFeedbackPromptsQueryHandler : IRequestHandler<GetFeedback
 public sealed record FeedbackRowDto(
     Guid Id, DateTime CreatedAtUtc, string Kind, int? Rating, string? Category, string? Message,
     string Client, string? AppVersion, string? Screen, Guid UserId, string? UserName, string? UserEmail,
-    string? JobId = null, string? Platform = null);
+    string? JobId = null, string? Platform = null,
+    // The feedback assistant (AnswerFeedbackCommand): its reply went into the person's chat, and whether it needs a person and why.
+    bool AssistantReplied = false, bool AssistantNeedsYou = false, string? AssistantWhy = null);
 
 /// <summary>Ratings, where people heard about us and the feedback categories, over everything recorded.</summary>
 public sealed record FeedbackSummaryDto(
@@ -275,7 +277,8 @@ public sealed class GetFeedbackListQueryHandler : IRequestHandler<GetFeedbackLis
                 _db.Users.Where(u => u.Id == f.UserId).Select(u => u.Email).FirstOrDefault(),
                 f.JobId,
                 f.Platform ?? (f.Client == "web" ? "Web"
-                    : _db.DeviceTokens.Where(t => t.UserId == f.UserId).OrderByDescending(t => t.UpdatedAt).Select(t => t.Platform).FirstOrDefault())))
+                    : _db.DeviceTokens.Where(t => t.UserId == f.UserId).OrderByDescending(t => t.UpdatedAt).Select(t => t.Platform).FirstOrDefault()),
+                f.AssistantRepliedAtUtc != null, f.AssistantNeedsYou, f.AssistantWhy))
             .ToListAsync(ct);
 
         // An older app row names only its phone's platform ("android", "ios", or none known).

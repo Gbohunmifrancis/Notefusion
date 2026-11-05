@@ -151,6 +151,21 @@ const TABS: { value: Tab; label: string; count: (s: FeedbackSummary) => number; 
   { value: "heard_about", label: "Heard about us", count: (s) => s.heardAboutAnswers, title: "Where each person heard about us", empty: "No answers yet" },
 ];
 
+/**
+ * What the feedback assistant made of it: answered in the person's chat, and when it needs you, why (the same line the
+ * "Feedback needs you" email carried). Nothing on rows it never looked at.
+ */
+function Assistant({ row }: { row: FeedbackRow }) {
+  if (!row.assistantReplied && !row.assistantNeedsYou) return null;
+  return (
+    <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+      {row.assistantNeedsYou ? <Badge tone="warning">Needs you</Badge> : null}
+      {row.assistantReplied ? <span>Answered by the assistant in their chat</span> : <span>Not answered yet</span>}
+      {row.assistantNeedsYou && row.assistantWhy ? <span className="text-foreground"> · {row.assistantWhy}</span> : null}
+    </p>
+  );
+}
+
 /** Where it was sent from, plainly: the phone app or the web, and which. */
 function Platform({ row }: { row: FeedbackRow }) {
   const web = row.client === "web";
@@ -288,6 +303,7 @@ export function FeedbackView() {
                       {row.screen && <div className="text-[11px] text-muted-foreground">On {row.screen}</div>}
                     </div>
                     <What row={row} />
+                    <Assistant row={row} />
                   </li>
                 ))}
               </ul>
