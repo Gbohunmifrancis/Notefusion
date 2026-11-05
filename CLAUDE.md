@@ -1105,7 +1105,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   complaint gets a note in the chat and an email (`EmailKind.SupportFollowUp`, optional mail held by the quota: nothing is
   claimed while it holds; to an account's address or the one a visitor left) saying it closes in 3 days if we hear nothing
   (`FollowUpSentAtUtc`; cleared when the customer writes or an admin answers), and is closed then; anything else is closed
-  quietly. The typical reply time counts people's answers only. Every in-app use of Claude goes through
+  quietly. The typical reply time counts people's answers only. Feedback is answered too (`Feedback/FeedbackAssistant.cs`, `AnswerFeedbackCommand`, in the same minute's run; `Support__FeedbackReplies`): every row `AdminAttentionRules.NeedsAnswer` picks, at most 2 days old, is claimed once (`UserFeedback.AssistantCheckedAtUtc`; rows from before were marked by the migration) and answered in the person's chat as the assistant ("About your feedback: …", support-writer.md in its answer-feedback mode: answers only, never granting or promising anything), at most 3 an account a day; when it needs a person (Claude says so, could not answer, or the day's replies are used) every admin is emailed "Feedback needs you: …" (essential mail) and the console's Feedback row says Needs you and why. Every in-app use of Claude goes through
   `Common/Ai/IClaude` (`Infrastructure/Ai/ClaudeClient`: the Social page's `Anthropic__ApiKey`/`__Model`, a JSON schema answer,
   the system prompt cached, `OutboundResilience.Anthropic`; `AI_OFF` without the key).
   The phone: `screens/SupportChatScreen` (route `SupportChat`, its stream by XHR while in front, a read every 15 s otherwise),

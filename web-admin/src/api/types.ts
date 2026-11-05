@@ -1241,6 +1241,11 @@ export interface FeedbackRow {
   jobId?: string | null;
   /** Where it was sent from: "Android app", "iOS app", "Web · Chrome on Android" (older rows: "Phone app" or "Web"). */
   platform?: string | null;
+  /** The feedback assistant's reply went into the person's chat (Support). */
+  assistantReplied?: boolean;
+  /** The assistant judged it needs a person, and the admins were emailed why. */
+  assistantNeedsYou?: boolean;
+  assistantWhy?: string | null;
 }
 
 export interface FeedbackSummary {

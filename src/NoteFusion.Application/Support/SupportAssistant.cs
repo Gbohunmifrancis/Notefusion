@@ -26,6 +26,15 @@ public sealed class SupportAssistantSettings
 
     /// <summary>How long after that check-in, with nothing back, the conversation closes.</summary>
     public int CloseAfterDays { get; init; } = 3;
+
+    /// <summary>
+    /// Feedback is answered at once in the person's chat (<c>Feedback.AnswerFeedbackCommand</c>), and the admins emailed when
+    /// it needs a person. <c>Support__FeedbackReplies=false</c> turns it off.
+    /// </summary>
+    public bool FeedbackReplies { get; init; } = true;
+
+    /// <summary>Where the "feedback needs you" email's button goes.</summary>
+    public string FeedbackConsoleUrl { get; init; } = "https://admin.notefusion.studio/feedback";
 }
 
 /// <summary>The follow-up email's facts: the problem in a few words, the day the conversation closes, and where the chat is.</summary>

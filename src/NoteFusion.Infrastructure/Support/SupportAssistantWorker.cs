@@ -10,7 +10,8 @@ namespace NoteFusion.Infrastructure.Support;
 
 /// <summary>
 /// The support assistant: every minute it answers what it can while no one is in
-/// (<see cref="AnswerSupportWhileAwayCommand"/>), and every <see cref="FollowUpEvery"/> it checks in on quiet complaints and
+/// (<see cref="AnswerSupportWhileAwayCommand"/>) and answers new feedback in the person's chat
+/// (<see cref="NoteFusion.Application.Feedback.AnswerFeedbackCommand"/>), and every <see cref="FollowUpEvery"/> it checks in on quiet complaints and
 /// closes what stays quiet (<see cref="FollowUpSupportCommand"/>). Both need Claude; without it a run does nothing.
 /// </summary>
 internal sealed class SupportAssistantWorker : BackgroundService
@@ -53,7 +54,9 @@ internal sealed class SupportAssistantWorker : BackgroundService
                 using var scope = _scopeFactory.CreateScope();
                 var mediator = scope.ServiceProvider.GetRequiredService<ISender>();
                 var answered = await mediator.Send(new AnswerSupportWhileAwayCommand(), stoppingToken);
-                var detail = $"Answered {answered}";
+                // Feedback is answered at once in the person's chat, the admins emailed when it needs one of them.
+                var feedback = await mediator.Send(new NoteFusion.Application.Feedback.AnswerFeedbackCommand(), stoppingToken);
+                var detail = $"Answered {answered}, feedback {feedback}";
                 if (DateTime.UtcNow >= nextFollowUp)
                 {
                     nextFollowUp = DateTime.UtcNow + FollowUpEvery;
@@ -98,6 +101,8 @@ public static class SupportAssistantDependencyInjection
             AutoReplyAfterMinutes = int.TryParse(section["AutoReplyAfterMinutes"], out var m) && m >= 0 ? m : defaults.AutoReplyAfterMinutes,
             FollowUpAfterDays = int.TryParse(section["FollowUpAfterDays"], out var f) && f >= 0 ? f : defaults.FollowUpAfterDays,
             CloseAfterDays = int.TryParse(section["CloseAfterDays"], out var c) && c >= 0 ? c : defaults.CloseAfterDays,
+            FeedbackReplies = bool.TryParse(section["FeedbackReplies"], out var r) ? r : defaults.FeedbackReplies,
+            FeedbackConsoleUrl = section["FeedbackConsoleUrl"] is { Length: > 0 } url ? url : defaults.FeedbackConsoleUrl,
         };
     }
 }
