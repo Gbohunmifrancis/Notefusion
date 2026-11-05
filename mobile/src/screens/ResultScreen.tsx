@@ -2543,10 +2543,9 @@ export function ResultScreen({ route, navigation }: Props) {
               ) : null}
             </View>
           ) : null}
+          {/* What the preview is; the way to keep it is the card pinned at the bottom alone (audit L74). */}
           {guest ? (
-            <Text style={styles.notice}>
-              Free preview: the first {GUEST_MAX_SECONDS} seconds. Create a free account to keep the sheet.
-            </Text>
+            <Text style={styles.notice}>Free preview: the first {GUEST_MAX_SECONDS} seconds.</Text>
           ) : example ? (
             <Text style={styles.notice}>{EXAMPLE_NOTICE}</Text>
           ) : result.source?.preview && result.source.notice ? (
@@ -3273,11 +3272,18 @@ export function ResultScreen({ route, navigation }: Props) {
       ) : null}
 
       {/* ── A guest's preview: what an account adds, and the two ways to one (board l-ux-high/07) ── */}
+      {/* A preview with no notes heard has nothing to keep (audit L74: the guest was left with no way on). This phone's
+          one preview is spent by it (the server counts a finished one, notes or none), so the way to another take is
+          the account, said as such, never a recorder that would refuse it. What follows the trial is said too. */}
       {guest ? (
         <GuestAccountCard
-          title="Keep this sheet"
-          message={`Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has.`}
-          primary="Create a free account to keep it"
+          title={view.notes.length === 0 ? "Record it again" : "Keep this sheet"}
+          message={
+            view.notes.length === 0
+              ? `Create a free account to record it again. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
+              : `Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
+          }
+          primary={view.notes.length === 0 ? "Create a free account" : "Create a free account to keep it"}
           style={[styles.keepCard, { bottom: insets.bottom + 10 }]}
           onLayout={(e) => setKeepHeight(Math.round(e.nativeEvent.layout.height))}
         />
