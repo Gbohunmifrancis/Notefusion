@@ -1017,6 +1017,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     }
   }, [route.params?.autoPickAudio, phase]);
 
+  // Home's "Start recording" means start: the take begins on arrival (the mic prompt, if any, follows that tap).
+  // Only on arrival: a take still on its way leaves the screen as it is, and never starts one later by itself.
+  useEffect(() => {
+    if (!route.params?.autoRecord) return;
+    tabNav.setParams({ autoRecord: undefined });
+    if (phase === "ready") void startRecording();
+  }, [route.params?.autoRecord]);
+
 
   async function stopAndSubmit(how: "tap" | "cap" = "tap") {
     if (tick.current) clearInterval(tick.current);
