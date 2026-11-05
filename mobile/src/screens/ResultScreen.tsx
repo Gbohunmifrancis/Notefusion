@@ -49,7 +49,6 @@ import { dohChoices, writeInKey } from "../lib/dohChoice";
 import { chosenSetting, hymnbookSheet, hymnCreditLine, hymnLabel, hymnOffer, isPiece, type HymnbookSheet } from "../lib/hymnbook";
 import { showDialog, type DialogAction } from "../lib/dialog";
 import { showToast } from "../lib/toast";
-import { withBusy } from "../lib/busy";
 import { limitOffer, monthPrice, type LimitOffer } from "../lib/price";
 import { useSubscription } from "../lib/subscription";
 import {
@@ -94,14 +93,14 @@ import { useOfflineLibrary } from "../lib/offlineLibrary";
 import { takeOpened } from "../lib/outbox";
 import { linkJobStore } from "../lib/linkJobStore";
 import { SHARING_STOPPED, takeKind } from "../lib/savedSheet";
-import { askToDelete, deleteSheets, keepSheetOffline, renameSheet, shareSheetLinks } from "../lib/sheetActions";
+import { askToDelete, deleteWithUndo, keepSheetOffline, renameSheet, shareSheetLinks } from "../lib/sheetActions";
 import { transposeLocally } from "../lib/localTranspose";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { rating } from "../lib/rating";
 import { exportMidi, exportMusicXml, exportPdf, exportSolfa } from "../lib/export";
 import type { HeldChange } from "../lib/heldChange";
 import { holdWithUndo, type Held } from "../lib/heldChangeRuntime";
-import { deletedLine, dohNowLine, HYMNBOOK_IN_LINE, PUBLISHED_IN_LINE, movedLine } from "../lib/undoWords";
+import { dohNowLine, HYMNBOOK_IN_LINE, PUBLISHED_IN_LINE, movedLine } from "../lib/undoWords";
 import { openingBars } from "../lib/solfaOpening";
 import { firstBarOf, firstBarSyllables, firstHymnBar, layoutName, type SolfaLayout } from "../lib/readingLayouts";
 import {
@@ -2114,20 +2113,33 @@ export function ResultScreen({ route, navigation }: Props) {
     });
   }
 
-  /** The same question as every delete of a saved sheet (lib/sheetActions); gone, the screen closes. */
+  /**
+   * The same delete as the Library's and Home's (lib/sheetActions, audit M27): one question, then the screen closes
+   * and the delete is held behind '"…" deleted · Undo' (the toast is above the navigator), sent when it leaves. It
+   * used to say "This cannot be undone" and delete at once, where the lists offered Undo for the same sheet.
+   */
   function confirmDeleteSheet(id: string) {
-    askToDelete([{ id, title: shownTitle || "This sheet" }], async () => {
-      settleHeld();
-      if (!(await withBusy("Deleting…", () => deleteSheets([{ id, title: shownTitle }])))) return;
-      // The screen goes with it, so the toast (above the navigator) is what says it worked.
-      showToast(deletedLine([shownTitle || "This sheet"]));
-      leavingUnsaved.current.quiet = true; // gone, not "not saved"
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-      } else {
-        navigation.navigate("Tabs", { screen: "Library" });
-      }
-    });
+    const target = { id, title: shownTitle || "This sheet" };
+    askToDelete(
+      [target],
+      () => {
+        settleHeld();
+        leavingUnsaved.current.quiet = true; // gone, not "not saved"
+        deleteWithUndo(
+          [target],
+          // Undone: nothing was sent, so the sheet is simply still there; the Library reads it again on its next visit.
+          () => showToast(`“${target.title}” is back in your Library`),
+          // Refused: deleteSheets has said why; the sheet stays.
+          () => undefined,
+        );
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+        } else {
+          navigation.navigate("Tabs", { screen: "Library" });
+        }
+      },
+      { undoable: true },
+    );
   }
 
   /**
