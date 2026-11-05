@@ -659,7 +659,7 @@ const makeStyles = (c: Palette) =>
     searchInput: {
       flex: 1,
       fontFamily: fonts.regular,
-      fontSize: 15,
+      fontSize: 16, // inputs at 16 or more (CLAUDE.md, mobile first): read easily, and iOS does not zoom
       color: c.text,
       height: "100%",
       paddingVertical: 0,
@@ -703,7 +703,7 @@ const makeStyles = (c: Palette) =>
     },
     tabCount: {
       fontFamily: typography.mono.fontFamily,
-      fontSize: 11,
+      fontSize: 12,
       color: c.textFaint,
       marginTop: 1,
     },

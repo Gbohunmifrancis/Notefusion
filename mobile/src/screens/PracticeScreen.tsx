@@ -580,7 +580,11 @@ export function PracticeScreen() {
   const buddyShown = playful && !showPicker && !!drill && !(cardDoh && pathSeason === "halloween") && momentPiece !== "doh";
   // The unit as a winding path of stops above its drill card (the game-coloured Practice): Playful's Doh stands beside
   // START then, and the card's steps aside (one Doh on screen). A drill with no place on a path draws none.
-  const stops = drill && !showPicker && !savingTrack ? pathStops(drill) : [];
+  // Only the last drill sung is drawn above START (audit M17): every one done was, 76 px each, and on a unit's later
+  // drills they pushed START and the card's notes below the fold of a 360 × 740 phone. The banner says the unit.
+  const stops = drill && !showPicker && !savingTrack
+    ? pathStops(drill).filter((s) => s.kind !== "done" || s.index >= (drill.drillIndex ?? 0) - 1)
+    : [];
   const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it";
 
   /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
@@ -642,6 +646,13 @@ export function PracticeScreen() {
           )
         ) : progress ? (
           <>
+            {/* A refresh that failed with the page already drawn said nothing (audit M18): the page stays, and says
+                it is as it was. */}
+            {loadError ? (
+              <ProblemNote style={styles.refreshNote}>
+                {offline ? "You're offline. This is your practice as it last came." : "Couldn't refresh your practice just now."}
+              </ProblemNote>
+            ) : null}
             <PracticeTopBar
               progress={progress}
               onOpenProgress={() => {
@@ -664,7 +675,10 @@ export function PracticeScreen() {
 
             {/* ── Today's drill (its stand-in while a new track's drill comes) ── */}
             {savingTrack && !showPicker ? (
-              <DrillSkeleton styles={styles} />
+              <>
+                <PathSkeleton styles={styles} />
+                <DrillSkeleton styles={styles} />
+              </>
             ) : drill && !showPicker ? (
               // A fragment, not a view: the card's layout is then its place in the scroll, where START scrolls to.
               <>
@@ -673,6 +687,8 @@ export function PracticeScreen() {
                     drill={drill}
                     stops={stops}
                     startLabel={resendable ? "Send it again" : mainLabel}
+                    bubble={doneForToday ? "DONE" : resendable ? "SEND AGAIN" : onward && !onward.same ? "NEXT" : "START"}
+                    done={doneForToday && !resendable}
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
@@ -750,6 +766,9 @@ export function PracticeScreen() {
                             onPress={mainAction}
                             loading={starting === "main"}
                             disabled={doneForToday || starting === "again"}
+                            // START on the path above is the primary while it is drawn (audit M14): two primaries that
+                            // do one thing made the screen ask which to press.
+                            variant={stops.length > 0 ? "secondary" : "primary"}
                             style={styles.actionMain}
                           />
                         )}
@@ -961,11 +980,29 @@ function SeasonPathCard({
 function PracticeSkeleton({ styles }: { styles: Styles }) {
   return (
     <View accessible accessibilityLabel="Loading your practice" accessibilityState={{ busy: true }}>
-      <View style={styles.progLine}>
-        <Skeleton width={20} height={20} radius={10} />
-        <Skeleton width="55%" height={13} radius={radii.sm} />
+      {/* The page as it comes (audit M16): the top bar's chips, the unit's path, then the card, so nothing jumps
+          down by a path's height when it lands. */}
+      <View style={styles.skeletonTopBar}>
+        {[56, 64, 72, 88].map((w, i) => (
+          <Skeleton key={i} width={w} height={32} radius={radii.pill} />
+        ))}
       </View>
+      <PathSkeleton styles={styles} />
       <DrillSkeleton styles={styles} />
+    </View>
+  );
+}
+
+/** The unit's path while it comes: its banner and three stops, START's the largest, as PathMap draws them. */
+function PathSkeleton({ styles }: { styles: Styles }) {
+  return (
+    <View style={styles.skeletonPath}>
+      <Skeleton height={72} radius={radii.lg} />
+      <View style={styles.skeletonRoad}>
+        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: -44 }] }} />
+        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: 36 }] }} />
+        <Skeleton width={78} height={110} radius={39} />
+      </View>
     </View>
   );
 }
@@ -1005,6 +1042,10 @@ function EmptyState({ art, title, body, onRetry, styles }: { art: ArtName; title
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
+    refreshNote: { marginBottom: spacing.md },
+    skeletonTopBar: { flexDirection: "row", gap: 6, paddingBottom: spacing.sm, marginBottom: spacing.md },
+    skeletonPath: { marginBottom: spacing.md },
+    skeletonRoad: { alignItems: "center", gap: 14, paddingTop: spacing.md, paddingBottom: spacing.xs },
     flex: { flex: 1, backgroundColor: c.bg },
     /** Clears the floating tab bar. */
     screen: { paddingBottom: 120 },
@@ -1083,7 +1124,6 @@ const makeStyles = (c: Palette) =>
 
 
     /** The first read's stand-in for the top bar. */
-    progLine: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: spacing.md },
 
     carols: {
       marginBottom: spacing.md,
@@ -1099,7 +1139,7 @@ const makeStyles = (c: Palette) =>
     cardPair: { width: 48 + 14, height: 52 },
     cardBoo: { position: "absolute", right: 0, top: -4 },
     carolsText: { flex: 1, minWidth: 0, gap: 2 },
-    carolsEyebrow: { ...typography.caption, textTransform: "uppercase", letterSpacing: 1, fontSize: 11, fontFamily: fonts.semibold },
+    carolsEyebrow: { ...typography.caption, textTransform: "uppercase", letterSpacing: 1, fontSize: 12, fontFamily: fonts.semibold },
     carolsTitle: { ...typography.label, color: c.text, fontSize: 17, fontFamily: fonts.semibold },
     carolsBar: { flexDirection: "row", gap: 6 },
     carolsSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt },

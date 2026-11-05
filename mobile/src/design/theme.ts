@@ -42,6 +42,12 @@ export const colors = {
   // Borders
   border: "#E2E8F0", // Slate hairline
   borderLight: "#EFF3F9",
+  /**
+   * The edge a control shows at rest — a text field, a secondary button, a switch that is off — so it can be found
+   * before it is touched: ≥3:1 on bg, surface and surfaceAlt (WCAG's non-text contrast). `border` (1.2:1) is for
+   * hairlines between things, never the only sign that something can be pressed.
+   */
+  controlEdge: "#7F8CA1", // 3.17 bg · 3.40 surface · 3.06 surfaceAlt
 
   // ── "The Fusion" brand palette ──────────────────────────────────────────
   /** Brand names kept from the dark theme; values are now blue-family. */
@@ -202,6 +208,7 @@ export const darkColors: Palette = {
 
   border: "#1C212B",
   borderLight: "#12161E",
+  controlEdge: "#5F6A80", // 3.66 bg · 3.45 surface · 3.20 surfaceAlt
 
   purple: "#2F7BFF",
   purpleDark: "#1B5FE0",
@@ -498,9 +505,13 @@ export const typography = {
   /** In-app screen titles ("Library", a sheet's name). */
   title: { fontSize: 28, fontFamily: fonts.display, letterSpacing: -1 },
   heading: { fontSize: 18, fontFamily: fonts.semibold, letterSpacing: -0.2 },
-  body: { fontSize: 14.5, fontFamily: fonts.regular },
-  label: { fontSize: 14, fontFamily: fonts.semibold },
-  caption: { fontSize: 12, fontFamily: fonts.medium, letterSpacing: 0.2 },
+  /**
+   * Running text at 16, on a 1.45 line (audit M9: 14.5 with no line height set got the system's ~1.2). Nothing in the
+   * app is set under 12: `caption` is the floor.
+   */
+  body: { fontSize: 16, lineHeight: 23, fontFamily: fonts.regular },
+  label: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold },
+  caption: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, letterSpacing: 0.2 },
   /** Solfa syllables and note names — stays monospaced so columns line up. */
   mono: {
     fontSize: 17,

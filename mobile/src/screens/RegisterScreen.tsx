@@ -21,6 +21,7 @@ type Props = NativeStackScreenProps<AuthStackParams, "Register">;
  */
 export function RegisterScreen({ navigation, route }: Props) {
   const { signUp } = useAuth();
+  const nameRef = useRef<TextInput>(null);
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
@@ -29,6 +30,8 @@ export function RegisterScreen({ navigation, route }: Props) {
   const [password, setPassword] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
+  /** The button was tapped with something missing: every field says what it needs, touched or not. */
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The server refused the address itself (a throwaway inbox): said on the Email field, not above the button. */
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -43,7 +46,16 @@ export function RegisterScreen({ navigation, route }: Props) {
   const strength = passwordStrength(password);
 
   async function submit() {
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      // Never a grey button that says nothing: each field with a problem says so, and the first one takes the cursor.
+      setTried(true);
+      setNameTouched(true);
+      setEmailTouched(true);
+      if (!nameOk) nameRef.current?.focus();
+      else if (!emailOk) emailRef.current?.focus();
+      else passwordRef.current?.focus();
+      return;
+    }
     setError(null);
     setEmailError(null);
     setBusy(true);
@@ -76,7 +88,9 @@ export function RegisterScreen({ navigation, route }: Props) {
 
       <View style={styles.form}>
         <NightField
+          ref={nameRef}
           label="Your name"
+          autoFocus
           value={fullName}
           onChangeText={setFullName}
           onBlur={() => setNameTouched(true)}
@@ -108,7 +122,14 @@ export function RegisterScreen({ navigation, route }: Props) {
           submitBehavior="submit"
           // Only once they have left the field: "enter a valid email" while someone
           // is still typing the address is nagging, not help.
-          error={emailError ?? (emailTouched && email.length > 0 && !emailOk ? NOT_AN_EMAIL : undefined)}
+          error={
+            emailError ??
+            (emailTouched && email.length > 0 && !emailOk
+              ? NOT_AN_EMAIL
+              : tried && email.trim().length === 0
+                ? "Type your email to continue."
+                : undefined)
+          }
         />
         <NightField
           ref={passwordRef}
@@ -121,6 +142,7 @@ export function RegisterScreen({ navigation, route }: Props) {
           textContentType="newPassword"
           returnKeyType="go"
           onSubmitEditing={submit}
+          error={tried && !pwOk ? `Use at least ${MIN_PASSWORD} characters.` : undefined}
         />
       </View>
 
@@ -142,7 +164,7 @@ export function RegisterScreen({ navigation, route }: Props) {
       {/* Says what the tap does: the next step is the code it mails, and the bar above says how much is left. */}
       <View style={styles.submit}>
         <StepBar step={1} of={2} next="a code by email next" />
-        <NightButton label="Email me a code" variant="blue" onPress={submit} loading={busy} disabled={!canSubmit} />
+        <NightButton label="Email me a code" variant="blue" onPress={submit} loading={busy} />
       </View>
 
       {/* The link its own 44 px text button (board m-ux-medium P5d); "Already have one?" stays plain text. */}

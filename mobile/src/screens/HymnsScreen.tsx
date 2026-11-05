@@ -409,7 +409,8 @@ export function HymnsScreen() {
             autoCorrect={false}
           />
           {query ? (
-            <Touchable onPress={() => setQuery("")} hitSlop={8} ripple="borderless" accessibilityLabel="Clear search">
+            // A real 44 px button, as the Library's (it was an 18 px icon with 8 px of slop, about 34).
+            <Touchable onPress={() => setQuery("")} style={styles.searchClear} ripple="borderless" accessibilityLabel="Clear search">
               <Icon name="clear" size={18} color={colors.textFaint} />
             </Touchable>
           ) : null}
@@ -707,7 +708,8 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: 14,
       marginBottom: spacing.md,
     },
-    searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: c.text, height: "100%", paddingVertical: 0 },
+    searchClear: { width: 44, height: 44, marginRight: -11, alignItems: "center", justifyContent: "center" },
+    searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, height: "100%", paddingVertical: 0 },
     searchSkeleton: { marginBottom: spacing.md },
     skeletonGap: { marginTop: 7 },
 
@@ -744,7 +746,7 @@ const makeStyles = (c: Palette) =>
     gridRow: { justifyContent: "space-between", marginBottom: spacing.sm },
     /** The All Saints tunes' small tag: moon cream on Night (pumpkin on Day), on a faint wash. */
     saints: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: c.pumpkinSoft },
-    saintsText: { fontFamily: fonts.medium, fontSize: 11, color: c.moon },
+    saintsText: { fontFamily: fonts.medium, fontSize: 12, color: c.moon },
     filters: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginBottom: spacing.md },
     filter: {
       minHeight: 44,

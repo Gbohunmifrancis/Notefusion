@@ -85,6 +85,8 @@ interface Props {
    * so a doubtful note is found by its shape as well as its colour. On by default per the PRD honesty rule.
    */
   colorByConfidence?: boolean;
+  /** What a screen reader says for the stave (audit M33: the WebView said nothing at all). */
+  accessibilityLabel?: string;
 }
 
 /** What a parent can ask the engraved stave for. */
@@ -103,6 +105,7 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
   showSolfa = true,
   colorByConfidence = true,
   bars = 0,
+  accessibilityLabel,
 }: Props, ref) {
   const palette = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -281,6 +284,7 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
             onMessage={onMessage}
             onError={({ nativeEvent }) => setError(nativeEvent.description)}
             style={[styles.web, { height }]}
+            accessibilityLabel={accessibilityLabel}
             // The parent screen scrolls; a WebView that also scrolls would trap
             // the gesture and leave the stave stuck mid-page.
             scrollEnabled={false}

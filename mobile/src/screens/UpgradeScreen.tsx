@@ -56,6 +56,7 @@ import {
   plansInOrder,
   webFinePrint,
   yearNote,
+  playYearNote,
 } from "../lib/price";
 import {
   parseAsked,
@@ -470,6 +471,23 @@ export function UpgradeScreen({ navigation, route }: Props) {
     });
   }
 
+  function payAgainAnyway(): Promise<boolean> {
+    return new Promise((resolve) => {
+      showDialog({
+        title: "Your last payment is still being confirmed",
+        message: pendingCheckout?.single
+          ? "It usually lands within a few minutes, and your song unlocks by itself. Paying again now could charge you twice."
+          : "It usually lands within a few minutes, and Pro unlocks by itself. Paying again now could charge you twice.",
+        icon: "clock",
+        actions: [
+          { label: "Wait for it", style: "cancel", onPress: () => resolve(false) },
+          { label: "Pay again anyway", onPress: () => resolve(true) },
+        ],
+        // Swiped away or Back: the sheet resolves its cancel action, so this is "Wait for it".
+      });
+    });
+  }
+
   async function handleUpgrade(planId: string | null = selectedId) {
     if (!planId) return;
     const plan = plans.find((p) => p.id === planId) ?? choirPlans.find((p) => p.id === planId);
@@ -481,6 +499,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
       else notOnPlay();
       return;
     }
+    // A payment still being confirmed brings the plans back after a minute; paying again then would charge twice
+    // once the first lands, so it is a choice made knowingly, never a tap on a button that looks ready.
+    if (paymentCheck === "delayed" && pendingCheckout && !(await payAgainAnyway())) return;
     setBusy(true);
     try {
       const session = await billingApi.checkout(planId);
@@ -571,7 +592,17 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // One badge on the paywall (board m-ux-medium P4a): "Best value" on the plan it opens on, Pro's year, when the year
   // does save on paying by the month.
   const bestValue = bestValuePlan(plans);
-  const bestValueId = bestValue && yearNote(bestValue, plans) ? bestValue.id : undefined;
+  /**
+   * The year's "₦5,000 a month · save ₦30,000": from the server's prices on the website's checkout, from Google
+   * Play's own on Android (audit M37), where it had none and "Best value" stood on the server's prices instead.
+   */
+  const noteForYear = (plan: Plan): string | null => {
+    if (!play) return yearNote(plan, plans);
+    if (plan.interval !== "yearly") return null;
+    const monthly = plans.find((p) => p.interval === "monthly" && Boolean(p.choirSeats) === Boolean(plan.choirSeats));
+    return playYearNote(offerFor(plan, playOffers), monthly ? offerFor(monthly, playOffers) : undefined);
+  };
+  const bestValueId = bestValue && noteForYear(bestValue) ? bestValue.id : undefined;
   const selected = plans.find((p) => p.id === selectedId) ?? choirPlans.find((p) => p.id === selectedId);
   const buyingChoir = choirPlans.some((p) => p.id === selectedId);
   // A member who chose "Add more Pro time" sees the plans: each payment covers one period, and a
@@ -739,7 +770,16 @@ export function UpgradeScreen({ navigation, route }: Props) {
             subscription={membership!}
             onAndroid={play}
             onExtend={() => setExtending(true)}
+            // The choir's plans, its first chosen (audit M39): this opened the Pro paywall with Pro's year
+            // preselected, the choir folded into one row, so one tap on Pay bought Pro time instead.
+            onStartChoir={() => {
+              setExtending(true);
+              const first = plansInOrder(choirPlans)[0];
+              if (first) setSelectedId(first.id);
+              setChoirOpen(true);
+            }}
             onOpenChoir={() => navigation.navigate("Choir")}
+            onHelp={() => setHelpOpen(true)}
             onChanged={() => {
               load();
               // The shared provider drives the tab label and the gold ring, so it has to
@@ -784,7 +824,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
                 selected={plan.id === selectedId}
                 bestValue={plan.id === bestValueId}
                 // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
-                note={play ? undefined : yearNote(plan, plans) ?? undefined}
+                note={noteForYear(plan) ?? undefined}
                 onSelect={() => choosePlan(plan)}
               />
             ))}
@@ -993,14 +1033,19 @@ function ActiveState({
   onAndroid,
   onChanged,
   onExtend,
+  onStartChoir,
   onOpenChoir,
+  onHelp,
 }: {
   subscription: Subscription;
   /** The Android app, which pays through Google Play only: no website time is sold or cancelled here. */
   onAndroid: boolean;
   onChanged: () => void;
   onExtend: () => void;
+  onStartChoir: () => void;
   onOpenChoir: () => void;
+  /** The paywall's "Help & refunds" sheet: a member asks about refunds as much as a buyer (audit M40). */
+  onHelp: () => void;
 }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -1147,9 +1192,13 @@ function ActiveState({
             label="Start a choir"
             hint="Pro for you and up to 25 singers, one shared library"
             chevron
-            onPress={onExtend}
+            onPress={onStartChoir}
           />
         )}
+      </Group>
+
+      <Group title="Help">
+        <Row icon="help" label="Help & refunds" chevron onPress={onHelp} />
       </Group>
 
       {/* ── Cancel Reason Survey Modal ───────────────────────────────── */}
@@ -1366,7 +1415,7 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.textFaint,
       textTransform: "uppercase",
       letterSpacing: 1,
-      fontSize: 10,
+      fontSize: 12,
     },
     titleMain: {
       ...typography.title,

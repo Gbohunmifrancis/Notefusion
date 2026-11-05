@@ -125,7 +125,7 @@ const makeStyles = (c: Palette) =>
     },
     eyebrow: {
       fontFamily: fonts.semibold,
-      fontSize: 11,
+      fontSize: 12,
       letterSpacing: 0.9,
       textTransform: "uppercase",
       color: c.link,

@@ -221,6 +221,8 @@ export interface TranscriptionResult {
    * `?backing=false` and fetches the audio on its own (`transcriptionsApi.backing`). Absent from an older server.
    */
   hasBacking?: boolean;
+  /** Too unsure to cost anything: the free (or bought) transcription was handed back (C# `NotCounted`). */
+  notCounted?: boolean;
   /**
    * Separated jobs only: the instrumental (mix minus the isolated vocal) as a small mono MP3. Left out when the job is
    * read with `?backing=false`, as the app reads it; an older server may still send it.

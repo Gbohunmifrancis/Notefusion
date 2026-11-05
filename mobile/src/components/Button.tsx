@@ -204,9 +204,14 @@ const makeStyles = (c: Palette) =>
     primary: {
       backgroundColor: c.primary,
     },
-    /** Secondary and destructive share the quiet pill; only the word's colour differs. */
+    /**
+     * Secondary and destructive share the quiet pill; only the word's colour differs. Its fill is 1.04:1 on the
+     * canvas, so the edge (≥3:1, `controlEdge`) is what says "button" rather than loose words (audit M7).
+     */
     quiet: {
       backgroundColor: c.surfaceAlt,
+      borderWidth: 1,
+      borderColor: c.controlEdge,
     },
     /** The primary's soft glow, on the wrapper so the pill's clip does not cut it off. */
     lift: {

@@ -111,10 +111,13 @@ public class FreeTrialTests
         api.Confidence = 0.1;
         var low = await Submit(h, user, api);
         await Poll(h, user, low.Value, api);
-        await Poll(h, user, low.Value, api);
+        var lowRead = await Poll(h, user, low.Value, api);
         var lowRow = h.Db.TranscriptionJobs.Single(j => j.JobId == low.Value);
         Assert.Null(lowRow.TrialConsumedAtUtc);
         Assert.NotNull(lowRow.LowAccuracyWaivedAtUtc);
+        // The sheet says it was handed back; the one that counted says nothing of the kind.
+        Assert.True(lowRead.Value.Result!.NotCounted);
+        Assert.False((await Poll(h, user, job.Value, api)).Value.Result!.NotCounted);
     }
 
     [Fact]

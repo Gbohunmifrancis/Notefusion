@@ -136,7 +136,7 @@ const makeStyles = (c: Palette) =>
       color: c.textFaint,
       textTransform: "uppercase",
       letterSpacing: 1,
-      fontSize: 10,
+      fontSize: 12,
     },
 
     titleMain: {

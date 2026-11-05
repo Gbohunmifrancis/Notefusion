@@ -13,6 +13,8 @@ import {
   periodLabel,
   plansInOrder,
   webFinePrint,
+  DOLLAR_NOTE,
+  playYearNote,
   yearNote,
 } from "./price.ts";
 
@@ -25,6 +27,12 @@ test("the website's fine print says what one payment buys, and that it does not 
   assert.match(webFinePrint({ interval: "yearly", choirSeats: 25 }), /^One year of Pro for your choir\. It doesn't renew/);
   assert.match(webFinePrint({ interval: "single" }), /^One payment, one transcription that never expires\./);
   assert.match(webFinePrint({ interval: "lifetime" }), /^One payment, Pro for good\./);
+});
+
+test("a dollar plan's fine print says it is charged in dollars and may carry a processing fee; naira's does not", () => {
+  assert.ok(webFinePrint({ interval: "single", currency: "USD" }).endsWith(DOLLAR_NOTE));
+  assert.match(webFinePrint({ interval: "monthly", currency: "usd" }), /processing fee/);
+  assert.doesNotMatch(webFinePrint({ interval: "monthly", currency: "NGN" }), /dollars|fee/);
 });
 import type { Plan } from "../api/types";
 
@@ -185,4 +193,14 @@ test("the pay bar says how long the plan lasts, from the day a member's own time
   assert.equal(paidUntilLine(choirYear, free, now), "Choir until 20 Oct 2027");
   const director = { ...free, choirRole: "director" as const, choirPeriodEndUtc: "2027-01-10T12:00:00Z" };
   assert.equal(paidUntilLine(choirYear, director, now), "Choir until 10 Jan 2028");
+});
+
+test("Google Play's year note is worked out from Play's own prices, or not said", () => {
+  assert.equal(
+    playYearNote({ amountMinor: 6_000_000, currency: "NGN" }, { amountMinor: 750_000, currency: "NGN" }),
+    "₦5,000 a month · save ₦30,000",
+  );
+  assert.equal(playYearNote({ amountMinor: 6_000_000, currency: "NGN" }, { amountMinor: 999, currency: "USD" }), null);
+  assert.equal(playYearNote({ currency: "NGN" }, { amountMinor: 750_000, currency: "NGN" }), null);
+  assert.equal(playYearNote(undefined, undefined), null);
 });

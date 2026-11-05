@@ -591,7 +591,7 @@ export function HomeScreen({ navigation }: Props) {
                   />
 
                   <Touchable
-                    onPress={() => navigation.navigate('Record')}
+                    onPress={() => navigation.navigate('Record', { autoRecord: true })}
                     onPressIn={fireRing}
                     // The screen's hero control: heavier tick, deeper press. No ripple
                     // and no radius — the circle casts a glow that a clip would cut.
@@ -617,7 +617,7 @@ export function HomeScreen({ navigation }: Props) {
                 </View>
 
                 <Touchable
-                  onPress={() => navigation.navigate('Record')}
+                  onPress={() => navigation.navigate('Record', { autoRecord: true })}
                   ripple={false}
                   accessibilityLabel="Start recording"
                 >
@@ -758,7 +758,7 @@ export function HomeScreen({ navigation }: Props) {
               <Button
                 label="Record your first tune"
                 variant="secondary"
-                onPress={() => navigation.navigate('Record')}
+                onPress={() => navigation.navigate('Record', { autoRecord: true })}
                 style={styles.emptyButton}
               />
               {/* What the app makes, before the first sheet (board n-ux-low Q4j): Amazing Grace, nothing filed. */}

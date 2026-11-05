@@ -28,13 +28,7 @@ import { showDialog } from "../lib/dialog";
 import { withBusy } from "../lib/busy";
 import { markPractisedToday } from "../lib/practiceReminder";
 import * as haptics from "../lib/haptics";
-import {
-  enablePush,
-  getPushPermission,
-  loadNotificationPrefs,
-  markPushPermissionAsked,
-  pushPermissionAsked,
-} from "../lib/push";
+import { offerBackgroundAlerts } from "../lib/backgroundAlerts";
 import { useJobPolling } from "../lib/useJobPolling";
 import { OFFLINE_LINE, STALLED_LINE, percentLabel, stageLabel, type ClientStage } from "../lib/jobProgress";
 import { useIosAnnouncement } from "../lib/announce";
@@ -101,6 +95,9 @@ import { guestPreviewStore } from "../lib/guestPreviewStore";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type Mode = "melody" | "poly" | "choir" | "chords";
+
+/** The modes the worker reads as the whole mixture, never isolating a voice (server queue._MIXTURE_MODES). */
+const readsWhole = (mode: Mode) => mode === "poly" || mode === "chords";
 
 /**
  * The modes as the picker lists them; the first `title` is what the top bar's pill says.
@@ -253,42 +250,6 @@ function deleteQuietly(uri: string): void {
   } catch {
     // Already gone or locked.
   }
-}
-
-/**
- * Offers notifications the first time a transcription is submitted — the one
- * moment where the ask explains itself.
- *
- * Deliberately not at sign-in: `push.ts` refuses to prompt without `force` so a
- * silent login can never raise a system dialog. But nothing else forced it
- * either, so a user who never opened Settings → Notifications had no token on
- * the server and the API's completion push had nowhere to go — the background
- * worker was doing its job and the phone had no way to hear about it. This is
- * that missing prompt, asked once, with its reason attached.
- *
- * Fire-and-forget: the job is already running and nothing here may delay or fail
- * the submit. A denied or unsupported permission shows nothing at all — the poll
- * still finishes the job while this screen lives, and re-asking someone who said
- * no is the wrong move.
- */
-async function offerBackgroundAlerts(): Promise<void> {
-  await loadNotificationPrefs();
-  if (pushPermissionAsked()) return;
-  if ((await getPushPermission()) !== "undetermined") return;
-
-  // Marked before showing, not after: a dismissal resolves with no action, and
-  // "asked" means asked either way.
-  await markPushPermissionAsked();
-  showDialog({
-    title: "Tell you when it's ready?",
-    message: "Turn on notifications and you can leave the app. We'll tell you the moment your score is done.",
-    icon: "bell",
-    tone: "brand",
-    actions: [
-      { label: "Notify me", onPress: () => void enablePush() },
-      { label: "Not now", style: "cancel" },
-    ],
-  });
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -828,10 +789,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
+        // The way on, either way (audit M22): the phone can still ask, so the next tap brings its question back; or
+        // it will not ask again, and "Open settings" shows under this.
+        const settingsOnly = onlySettingsCanGrant(perm);
         setPermError(
-          "Microphone permission is required to listen and transcribe.",
+          settingsOnly
+            ? "NoteFusion needs the microphone to hear you. Turn it on in your phone's settings."
+            : "NoteFusion needs the microphone to hear you. Tap record and choose Allow.",
         );
-        setPermSettings(onlySettingsCanGrant(perm));
+        setPermSettings(settingsOnly);
         return;
       }
       await setAudioModeAsync({
@@ -866,7 +832,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   function askIfSong(cancelable: boolean, fromMic: boolean): Promise<boolean | null> {
     return new Promise<boolean | null>((resolve) => {
       const choose = (kind: "song" | "voice") => {
-        void setImportKind(kind);
+        // Remembered for files only: a song imported once must not make the next take from the mic a song.
+        if (!fromMic) void setImportKind(kind);
         resolve(kind === "song");
       };
       const choices = recordKindChoices(importKind(), {
@@ -876,7 +843,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         freeRemaining,
         boughtRemaining,
         trialRemaining: freeTrialRemaining,
-      }, { answered: importKindAnswered(), fromMic });
+      }, { answered: fromMic ? false : importKindAnswered(), fromMic });
       showDialog({
         title: "What is this recording?",
         message: "A song's lead vocal is lifted out of the band first, so the notes come from the voice.",
@@ -976,7 +943,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // A page is staff notation (the worker reads it) or tonic solfa (the server reads it with Claude): asked.
       const notation = isPageFile(asset.name) ? await askPageNotation() : "staff";
       if (notation === null) return;
-      const separate = isScore || mode === "chords" ? false : await askIfSong(true, false);
+      // Polyphonic and Chords are read whole by the worker (queue._MIXTURE_MODES): there is no voice to lift out, so
+      // asking would only make it a song and spend a song credit for nothing.
+      const separate = isScore || readsWhole(mode) ? false : await askIfSong(true, false);
       if (separate === null) return;
       const send = async (isolate: boolean) => {
         setPhase("uploading");
@@ -1017,6 +986,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     }
   }, [route.params?.autoPickAudio, phase]);
 
+  // Home's "Start recording" means start: the take begins on arrival (the mic prompt, if any, follows that tap).
+  // Only on arrival: a take still on its way leaves the screen as it is, and never starts one later by itself.
+  useEffect(() => {
+    if (!route.params?.autoRecord) return;
+    tabNav.setParams({ autoRecord: undefined });
+    if (phase === "ready") void startRecording();
+  }, [route.params?.autoRecord]);
+
 
   async function stopAndSubmit(how: "tap" | "cap" = "tap") {
     if (tick.current) clearInterval(tick.current);
@@ -1046,13 +1023,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       const heldId = enqueueTake({
         fileUri: uri,
         fileName: name,
-        opts: { ...base, separate: mode !== "chords" && importKindAnswered() && importKind() === "song" && !songNeedsCredit },
+        opts: { ...base, separate: false },
         held: true,
       });
-      // A phone held up to a speaker records a song as surely as a file import does, and a song
-      // transcribed whole comes back as a scatter of wrong notes — so the same question, with the
-      // same remembered answer, and no cancel because the take is already made.
-      const separate = mode === "chords" ? false : ((await askIfSong(false, true)) ?? false);
+      // A hummed or sung take goes straight off as a tune: the worker listens for a band behind a melody take and
+      // lifts the voice out itself, without charging a song (queue._sounds_like_a_song), so asking cost every hum a
+      // tap. Polyphonic and Chords are read whole. Only a choir take is asked whether a band is behind it, with a mic
+      // take's own default (voice), never the answer last given for a file.
+      const separate = mode === "choir" ? ((await askIfSong(false, true)) ?? false) : false;
       const send = async (isolate: boolean) => {
         setPhase("uploading");
         const opts = { ...base, separate: isolate };
@@ -1378,6 +1356,19 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
 
               {state.stalled ? <Text style={styles.uploadWarn}>{STALLED_LINE}</Text> : null}
               {state.offline ? <Text style={styles.uploadWarn}>{OFFLINE_LINE}</Text> : null}
+              {/* Once the server has the take it finishes it without this screen (the outbox follows it into On its way
+                  on Home and the Library, and the ready push still comes), so a second take need not wait for the first.
+                  Never for a guest, whose one preview is this one. */}
+              {following && !guest && !kept && state.stage !== "uploading" && !state.canRetry ? (
+                <Button
+                  label="Record another"
+                  icon="mic"
+                  variant="secondary"
+                  onPress={() => leaveKept(false)}
+                  style={{ marginTop: spacing.lg, alignSelf: "stretch" }}
+                  accessibilityLabel="Record another. This one carries on, under On its way on Home and in your Library."
+                />
+              ) : null}
               {/* Never for a guest: a second preview from this phone would be refused while the first runs. */}
               {state.canRetry && !guest ? (
                 <Button
@@ -1417,7 +1408,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     : guest
                       ? guestRecordingLine(elapsed)
                       : elapsed >= MAX_RECORD_SEC - RECORD_WARN_AT_SEC
-                        ? `Stopping in ${MAX_RECORD_SEC - elapsed}s — ${MAX_RECORD_SEC / 60} minutes is the longest clip we can transcribe.`
+                        ? // True for everyone: the mic's cap is the pitch tracker's budget above (180 s), while a Pro upload or a
+                          // Listen take runs to six minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
+                          `Stopping in ${MAX_RECORD_SEC - elapsed}s — ${MAX_RECORD_SEC / 60} minutes is the longest take here.`
                         : "Recording · keep going to the end of the phrase"}
                 </Text>
               </View>

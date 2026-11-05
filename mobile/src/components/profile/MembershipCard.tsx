@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { Touchable } from "../Touchable";
+import { Icon } from "../Icon";
 import { Mark } from "../night/NightUI";
 import { useSubscription } from "../../lib/subscription";
 import { fonts, radii, spacing, type Palette } from "../../design/theme";
@@ -46,6 +47,9 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
   const styles = useThemedStyles(makeStyles);
 
   const lifetime = isPro && (subscription?.isLifetime ?? false);
+  // Google Play could not take a renewal (audit M41): in grace Pro still runs, on hold it is paused and the account
+  // read as "Free plan · See plans" here while Upgrade showed the fix. Both say so, and where to fix it.
+  const issue = subscription?.billedThrough === "googlePlay" ? subscription.paymentIssue ?? null : null;
   const until =
     isPro && !lifetime && subscription?.currentPeriodEndUtc
       ? shortDate(subscription.currentPeriodEndUtc)
@@ -69,6 +73,9 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
     } else {
       caption = lifetime ? "Yours for good" : until ? `Pro until ${until}` : "Membership active";
     }
+  } else if (issue === "hold") {
+    period = "Paused";
+    caption = "Pro is paused: a payment didn't go through";
   } else {
     period = "Free plan";
     // The free count falls back to the full allowance while unknown; showing that as a fact
@@ -90,7 +97,10 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
     }
   }
 
-  const a11y = isPro
+  const issueLine = issue ? "Payment problem · fix it in Google Play" : null;
+  const a11y = issueLine
+    ? `${isPro ? "Manage membership" : "Pro is paused"}. ${issueLine}`
+    : isPro
     ? `Manage membership. ${period}${left !== null ? `, ${left} of ${total} songs left` : ""}${until ? `, Pro until ${until}` : ""}`
     : `See Pro plans${
         left === null
@@ -149,10 +159,16 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
             )}
             {!isPro && (
               <View style={styles.cta}>
-                <Text style={styles.ctaText}>See plans</Text>
+                <Text style={styles.ctaText}>{issue === "hold" ? "Fix it" : "See plans"}</Text>
               </View>
             )}
           </View>
+          {issueLine ? (
+            <View style={styles.issue}>
+              <Icon name="problem" size={16} color={c.onInk} />
+              <Text style={styles.issueText}>{issueLine}</Text>
+            </View>
+          ) : null}
         </LinearGradient>
       </Touchable>
     </View>
@@ -291,4 +307,7 @@ const makeStyles = (c: Palette) =>
       fontFamily: fonts.semibold,
       color: c.ink,
     },
+    /** Google Play's payment problem, on its own line under the body: an icon and the words, never colour alone. */
+    issue: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: spacing.md },
+    issueText: { flex: 1, fontSize: 14, lineHeight: 19, fontFamily: fonts.semibold, color: c.onInk },
   });

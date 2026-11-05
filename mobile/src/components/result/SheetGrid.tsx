@@ -187,7 +187,7 @@ const makeStyles = (c: Palette) =>
     cell: { flex: 1, minWidth: 0 },
     cellNotes: { flexDirection: "row", flexWrap: "wrap", columnGap: 6 },
     // Chords and held beats sit 4 px in, where a syllable sits inside its button.
-    chord: { fontFamily: fonts.semibold, fontSize: 11, color: c.accent, marginBottom: 2, paddingHorizontal: 4 },
+    chord: { fontFamily: fonts.semibold, fontSize: 13, color: c.accent, marginBottom: 2, paddingHorizontal: 4 },
     /** The syllable's button fills its column and is 44 px at least; the letter keeps its place in it. */
     note: {
       flexGrow: 1,
@@ -210,5 +210,6 @@ const makeStyles = (c: Palette) =>
     hold: { color: c.textFaint, paddingVertical: 7, paddingHorizontal: 4 },
     dots: { flexDirection: "row", gap: 2, height: 3, marginTop: 1 },
     dot: { width: 2, height: 2, borderRadius: 1, backgroundColor: c.warning },
-    lyric: { fontFamily: fonts.regular, fontSize: 12, color: c.textMuted, marginTop: 2, minHeight: 16 },
+    // Read while singing, so never under 14 (was 12; chords above were 11).
+    lyric: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 19, color: c.textMuted, marginTop: 2, minHeight: 19 },
   });

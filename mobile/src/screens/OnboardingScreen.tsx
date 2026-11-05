@@ -18,7 +18,7 @@ import Svg, { Circle, Defs, LinearGradient as SvgGradient, Path, Stop, Text as S
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useReducedMotion } from "react-native-reanimated";
 import { NightButton } from "../components/night/NightButton";
-import { Glow, Lockup, nightText, pressedLink } from "../components/night/NightUI";
+import { Glow, Lockup, NightLink, nightText, pressedLink } from "../components/night/NightUI";
 import { AppleMusicLogo, SpotifyLogo, YouTubeLogo, YouTubeMusicLogo } from "../components/SourceLogos";
 import { onboarding } from "../lib/onboarding";
 import { night, nightFonts } from "../design/theme";
@@ -81,6 +81,14 @@ export function OnboardingScreen({ navigation }: Props) {
   const finish = () => {
     onboarding.markSeen();
     navigation.replace("Welcome");
+  };
+
+  // The product before the email (audit M1): the guest's 30-second take is one tap from the last card, not a screen
+  // behind it. Welcome sits under it, so closing the take lands where "Get started" would have.
+  const tryFirst = () => {
+    onboarding.markSeen();
+    navigation.replace("Welcome");
+    navigation.navigate("GuestRecord");
   };
 
   const next = () => {
@@ -219,6 +227,10 @@ export function OnboardingScreen({ navigation }: Props) {
             variant={isLast ? "blue" : "white"}
             onPress={next}
           />
+          {/* Its room is kept on every card, so the cards above do not jump when it appears on the last. */}
+          <View style={styles.tryFirst}>
+            {isLast ? <NightLink label="Try it first — hum a tune" onPress={tryFirst} /> : null}
+          </View>
         </View>
       </SafeAreaView>
     </View>
@@ -352,6 +364,7 @@ const styles = StyleSheet.create({
   title: { marginTop: 10 },
   body: { marginTop: 12 },
   footer: { paddingHorizontal: 22, paddingTop: 20, paddingBottom: 12 },
+  tryFirst: { minHeight: 44, marginTop: 4, alignItems: "center", justifyContent: "center" },
   dots: { flexDirection: "row", alignSelf: "center", gap: SLOT_GAP, marginBottom: 20 },
   slot: { width: SLOT, height: 7, alignItems: "center" },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "rgba(255, 255, 255, 0.2)" },
@@ -395,12 +408,13 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(156, 194, 255, 0.5)",
     textShadowRadius: 30,
   },
-  // The score: the art's own greys (night.dim is for art and shapes), the tune's line in ink.
+  // The score: words people read, so `faint` (5.69:1) for the lower parts, not the art's `dim` (3.35:1); the tune's
+  // line in ink. The fading syllables beside "m" above stay `dim`: a picture of sound trailing off, not words.
   score: { marginTop: 26, gap: 6 },
   scoreRow: { flexDirection: "row", alignItems: "baseline", gap: 10 },
-  scorePart: { width: 22, fontSize: 12, letterSpacing: 0.5, fontFamily: nightFonts.semibold, color: night.dim },
+  scorePart: { width: 22, fontSize: 12, letterSpacing: 0.5, fontFamily: nightFonts.semibold, color: night.faint },
   scorePartTune: { color: night.muted },
-  scoreNote: { width: 34, textAlign: "center", fontSize: 18, fontFamily: nightFonts.mono, color: night.dim },
+  scoreNote: { width: 34, textAlign: "center", fontSize: 18, fontFamily: nightFonts.mono, color: night.faint },
   scoreNoteTune: { color: night.text },
-  caption: { marginTop: 18, fontSize: 13, letterSpacing: 0.2, fontFamily: nightFonts.medium, color: night.dim },
+  caption: { marginTop: 18, fontSize: 13, letterSpacing: 0.2, fontFamily: nightFonts.medium, color: night.faint },
 });

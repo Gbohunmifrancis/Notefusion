@@ -141,9 +141,9 @@ const makeStyles = (c: Palette) =>
       color: c.text,
     },
     dohCaption: {
-      fontSize: 8.5,
+      fontSize: 12,
       fontFamily: fonts.medium,
-      letterSpacing: 1,
+      letterSpacing: 0.4,
       color: c.textMuted,
       marginTop: 2,
     },

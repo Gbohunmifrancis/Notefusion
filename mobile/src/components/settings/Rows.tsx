@@ -63,7 +63,7 @@ export interface RowProps {
   chevron?: boolean;
   /** An arrow out: the row opens the browser. */
   external?: boolean;
-  /** A switch on the right. The row itself is then not a button: the switch is. */
+  /** A switch on the right. The whole row flips it (audit M8), and is read as the switch, its hint included. */
   toggle?: { value: boolean; onChange: (on: boolean) => void; disabled?: boolean };
   /** Any other control on the right (Theme's Night | Day). */
   trailing?: React.ReactNode;
@@ -129,10 +129,13 @@ export function Row({
             value={toggle.value}
             onValueChange={toggle.onChange}
             disabled={toggle.disabled}
-            trackColor={{ false: c.grabber, true: c.primary }}
+            // Off is a track you can see (≥3:1 on the card, `controlEdge`); `grabber` was 1.36:1, the white thumb on it too.
+            trackColor={{ false: c.controlEdge, true: c.primary }}
             thumbColor="#FFFFFF"
-            ios_backgroundColor={c.grabber}
-            accessibilityLabel={label}
+            ios_backgroundColor={c.controlEdge}
+            // The row is the switch for a screen reader; this one would only be read a second time.
+            accessible={false}
+            importantForAccessibility="no-hide-descendants"
           />
         ) : null}
         {chevron ? <Icon name="chevron" size={16} color={c.textFaint} /> : null}
@@ -141,6 +144,23 @@ export function Row({
     </View>
   );
 
+  if (toggle) {
+    // The label and the line under it flip the switch too: only the small switch did, and a tap on the words did nothing.
+    return (
+      <Touchable
+        onPress={() => toggle.onChange(!toggle.value)}
+        disabled={toggle.disabled}
+        scaleTo={motion.scale.row}
+        haptic="light"
+        accessibilityRole="switch"
+        accessibilityState={{ checked: toggle.value, disabled: toggle.disabled }}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityHint={hint}
+      >
+        {body}
+      </Touchable>
+    );
+  }
   if (!onPress) return body;
   return (
     <Touchable

@@ -481,7 +481,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
     },
     titleBlock: { flex: 1, marginHorizontal: spacing.md },
-    titleLabel: { ...typography.caption, color: c.textFaint, textTransform: "uppercase", letterSpacing: 1, fontSize: 10 },
+    titleLabel: { ...typography.caption, color: c.textFaint, textTransform: "uppercase", letterSpacing: 1, fontSize: 12 },
     titleMain: { ...typography.title, color: c.text, fontSize: 22, letterSpacing: -0.4, marginTop: 1 },
     loading: { marginTop: spacing.xxl },
     card: { marginBottom: spacing.md, gap: spacing.sm },

@@ -911,7 +911,7 @@ const makeStyles = (c: Palette) =>
     levelUpNews: { ...typography.body, color: c.textMuted, fontSize: 16, textAlign: "center" },
     stats: { flexDirection: "row", gap: 8, alignSelf: "stretch" },
     stat: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 10, borderRadius: radii.md, borderBottomWidth: 4 },
-    statHead: { fontFamily: fonts.bold, fontSize: 11, letterSpacing: 0.8 },
+    statHead: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8 },
     statValue: { fontFamily: fonts.bold, fontSize: 20 },
     coming: { alignSelf: "stretch", gap: 8, padding: spacing.md, borderRadius: radii.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
     comingHead: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, color: c.textFaint },

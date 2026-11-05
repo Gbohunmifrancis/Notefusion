@@ -95,7 +95,8 @@ export type ResultParams = {
 export type TabParams = {
   Home: undefined;
   Library: undefined;
-  Record: { autoPickAudio?: boolean } | undefined;
+  /** `autoRecord`: Home's "Start recording" starts the take on arrival, so the tap does what it says. */
+  Record: { autoPickAudio?: boolean; autoRecord?: boolean } | undefined;
   /** Practice: the drill on the path, the streak, XP and level, the weekly goal and badges. Reminders open it. */
   Practice: undefined;
   /**

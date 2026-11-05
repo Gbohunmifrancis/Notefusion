@@ -60,6 +60,8 @@ export function TextField({ label, error, secure, icon, style, onFocus, onBlur, 
             secureTextEntry={secure && !revealed}
             autoCapitalize="none"
             {...rest}
+            // The visible label is a separate Text, so without this a screen reader said only "edit box".
+            accessibilityLabel={rest.accessibilityLabel ?? label}
             // The caller's own handlers run as well: passed through `rest`, they replaced these and the focus ring stuck.
             onFocus={(e) => {
               setFocused(true);
@@ -106,7 +108,8 @@ const makeStyles = (c: Palette) =>
       alignItems: "center",
       backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: c.border,
+      // Findable at rest (≥3:1): the hairline `border` (1.2:1) left the field all but invisible on the canvas.
+      borderColor: c.controlEdge,
       borderRadius: radii.md,
       paddingHorizontal: spacing.lg,
       height: 56,

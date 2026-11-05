@@ -32,6 +32,7 @@ import {
   Animated,
   Clipboard,
   Image,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -84,6 +85,7 @@ import { keyboardTranspose } from "../lib/keyboardTranspose";
 import { METER_CHOICES, meterEventValue, meterLabel, meterSummary, type Meter } from "../lib/meter";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
+import { offerBackgroundAlerts } from "../lib/backgroundAlerts";
 import { linkEntitlement } from "../lib/linkEntitlement";
 import { EXAMPLE_HYMN } from "../lib/exampleSheet";
 import { hymnSheet, openingLine } from "../lib/hymnPack";
@@ -358,7 +360,11 @@ export function LinkScreen() {
       opts,
       song ? { title: song.title, artist: song.artist, thumbnailUrl: song.thumbnailUrl ?? null } : undefined,
     );
-    if (jobId) setMeter(null);
+    if (jobId) {
+      setMeter(null);
+      // "We'll notify you when it's ready" needs the permission: asked once, as Record asks after a take.
+      void offerBackgroundAlerts();
+    }
   }
 
   function tryAnother() {
@@ -403,6 +409,11 @@ export function LinkScreen() {
   // A link we can send: Transcribe and its entitlement line sit in a bar pinned to the bottom edge, where the
   // thumb is (Song link opens over the tabs, so there is no tab bar under it).
   const docked = !busy && found !== null && !refusal;
+  // A link pasted into the field with the keyboard up: once it is found, the keyboard goes, so the docked
+  // "Transcribe" under it is in sight (audit M24; the keyboard's Go does the same, but the button is what is read).
+  useEffect(() => {
+    if (docked && pasted) Keyboard.dismiss();
+  }, [docked, pasted]);
 
   // Which preset the section matches, for the chips. A song that fits whole starts as the whole song.
   const first = duration != null && maxSeconds != null ? defaultRange(duration, maxSeconds) : null;
@@ -879,8 +890,9 @@ const makeStyles = (c: Palette) =>
     pasteText: { fontFamily: fonts.semibold, fontSize: 15, color: c.link },
     fieldFocused: { borderColor: c.ink },
     fieldRefused: { borderColor: c.warning + "66" },
-    input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, color: c.text, paddingVertical: 0 },
-    inputFilled: { fontFamily: nightFonts.mono, fontSize: 13.5 },
+    // Inputs at 16 or more, the link too once it is in (it was 13.5 in mono).
+    input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, color: c.text, paddingVertical: 0 },
+    inputFilled: { fontFamily: nightFonts.mono, fontSize: 16 },
 
     note: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: spacing.md, paddingHorizontal: spacing.xs },
     noteText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.textMuted },

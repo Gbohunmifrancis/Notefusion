@@ -14,7 +14,6 @@ import { PracticeScreen } from "../screens/PracticeScreen";
 import { HymnsScreen } from "../screens/HymnsScreen";
 import { Icon, type IconName } from "../components/Icon";
 import { Touchable } from "../components/Touchable";
-import { Mark } from "../components/night/NightUI";
 import { fonts, motion, spacing, type Palette } from "../design/theme";
 import { useColors, useTheme, useThemedStyles } from "../lib/theme";
 import { useBreath } from "../lib/breath";
@@ -37,8 +36,9 @@ const Tab = createBottomTabNavigator<TabParams>();
  * because a tuning fork or a hymnal alone does not say "Practice" or "Hymns". Our own glyphs (e-icons board 01):
  * a house, a stack of sheets with a note, the tuning fork (the flame is the streak's), an open hymnal. The active
  * tab is the same line in blue over a 20% wash, never a heavier glyph. The record button is the mark on its ink
- * circle, with a slow halo behind it ({@link RecordHalo}); it has no icon. On the Record tab it takes the selected
- * look instead (board m-ux-medium P3d): the mark in link blue on a 20% wash inside a blue line, no glow, so it reads
+ * circle, with a slow halo behind it ({@link RecordHalo}), the microphone on it: the brand mark alone did not say
+ * "record" to someone new (audit M5). On the Record tab it takes the selected
+ * look instead (board m-ux-medium P3d): the mic in link blue on a 20% wash inside a blue line, no glow, so it reads
  * "you are here" and never as a second record button under the real one.
  *
  * Large text (board n-ux-low Q5j, lib/tabBarLayout): five floating cells of about 62 dp hold "Practice" only up to
@@ -106,7 +106,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
           };
 
           if (name === "Record") {
-            // The mark is the record button: the one thing the app is for.
+            // The record button: the one thing the app is for, drawn as a microphone so it says so.
             return (
               <Touchable
                 key={name}
@@ -122,7 +122,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
                 <View style={styles.centre}>
                   {focused ? null : <RecordHalo breathing />}
                   <View style={[styles.centerBtn, focused && styles.centerBtnHere]}>
-                    <Mark height={26} color={focused ? colors.link : undefined} />
+                    <Icon name="mic" size={26} color={focused ? colors.link : colors.onAccent} />
                   </View>
                 </View>
               </Touchable>

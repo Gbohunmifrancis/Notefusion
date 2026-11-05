@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { BackHandler, Clipboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "../components/Icon";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
-import { BackButton, ErrorNote, Glow, NightScreen, StepBar, nightText, pressedLink } from "../components/night/NightUI";
+import { BackButton, ErrorNote, Glow, NightLink, NightScreen, StepBar, nightText, pressedLink } from "../components/night/NightUI";
 import { useAuth } from "../lib/auth";
 import { authApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
@@ -68,6 +68,15 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
     if (code.length === CODE_LENGTH) void submit(code);
   }, [code]);
 
+  const [pasteMiss, setPasteMiss] = useState(false);
+  async function pasteCode() {
+    const digits = (await Clipboard.getString().catch(() => "")).replace(/[^0-9]/g, "").slice(0, CODE_LENGTH);
+    setPasteMiss(digits.length < CODE_LENGTH);
+    if (digits.length === 0) return;
+    setError(null);
+    setCode(digits);
+  }
+
   async function submit(entered: string) {
     // The only guard against a double submit — the input is left editable on purpose, so
     // that the refocus below can actually reopen the keypad on Android.
@@ -125,6 +134,17 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
     });
   }
 
+  // Android's back button does what the on-screen one does. Reopened at start there is nothing behind this screen,
+  // and the system back closed the app instead of going back to the form.
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (navigation.canGoBack()) return false;
+      changeEmail();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
   const activeIndex = Math.min(code.length, CODE_LENGTH - 1);
   const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
@@ -151,7 +171,13 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
         {Array.from({ length: CODE_LENGTH }).map((_, i) => {
           const active = focused && i === activeIndex && code.length < CODE_LENGTH;
           return (
-            <View key={i} style={[styles.cell, active && styles.cellActive]}>
+            // Drawing only: the field below is what a screen reader reads, once, as one code.
+            <View
+              key={i}
+              style={[styles.cell, active && styles.cellActive]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
               {active && <View pointerEvents="none" style={styles.cellRing} />}
               <Text style={styles.cellText}>{code[i] ?? ""}</Text>
               {active && !code[i] && <View style={styles.caret} />}
@@ -176,9 +202,17 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
           autoFocus
           caretHidden
           accessibilityLabel="Verification code"
+          accessibilityHint={`Type or paste the ${CODE_LENGTH}-digit code from the email.`}
+          accessibilityValue={{ text: code ? code.split("").join(" ") : "empty" }}
         />
       </View>
-      <Text style={styles.paste}>Copied it? Paste the whole code in one tap.</Text>
+      {/* The one tap the line promised (audit H2): React Native's own Clipboard (still in core, as the Song link's
+          Paste pill uses), read on this tap only. Its digits go in the boxes, and the sixth sends the code. */}
+      <View style={styles.pasteRow}>
+        <Text style={styles.pasteLead}>Copied it?</Text>
+        <NightLink label="Paste code" onPress={() => void pasteCode()} />
+      </View>
+      {pasteMiss ? <Text style={styles.paste}>{`No code on the clipboard. Copy the ${CODE_LENGTH} digits from the email, then tap Paste code.`}</Text> : null}
 
       {error ? (
         <View style={styles.note}>
@@ -284,6 +318,7 @@ const styles = StyleSheet.create({
   /**
    * Covers the whole row so a tap anywhere on it opens the keypad, and so a long-press
    * offers Paste. Invisible rather than absent: the cells above are the visible field.
+   * Not quite 0: a view at opacity 0 is skipped by touches and VoiceOver on iOS; its text is transparent anyway.
    */
   hiddenInput: {
     position: "absolute",
@@ -291,12 +326,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    opacity: 0,
+    opacity: 0.011,
     color: "transparent",
     fontSize: 24,
     textAlign: "center",
   },
   paste: { marginTop: 16, fontSize: 13, fontFamily: nightFonts.regular, color: night.muted },
+  pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+  pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
   resent: { color: night.mint },
   note: { marginTop: 16 },
   submit: { marginTop: 28 },
