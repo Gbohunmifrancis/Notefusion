@@ -27,7 +27,7 @@ export const INDEXNOW_KEY = "5a9e36b09808e88154439d37c4b945f1";
  * Google AdSense auto ads, on the blog and hymn pages (and the policies); never the home page, the free tool pages
  * (`page({ ads: false })`) or the signed-in /app. Set to null to keep ads off the blog and hymn pages too.
  */
-export const ADSENSE_CLIENT = "ca-pub-4167159170101513";
+export const ADSENSE_CLIENT = "ca-pub-7991425843545167";
 
 /** Pinned engraver for the staff on hymn pages: the same file and SRI hash /app and /app/sheet load. */
 export const OSMD = {
