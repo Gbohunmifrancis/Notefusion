@@ -1393,6 +1393,19 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
 
               {state.stalled ? <Text style={styles.uploadWarn}>{STALLED_LINE}</Text> : null}
               {state.offline ? <Text style={styles.uploadWarn}>{OFFLINE_LINE}</Text> : null}
+              {/* Once the server has the take it finishes it without this screen (the outbox follows it into On its way
+                  on Home and the Library, and the ready push still comes), so a second take need not wait for the first.
+                  Never for a guest, whose one preview is this one. */}
+              {following && !guest && !kept && state.stage !== "uploading" && !state.canRetry ? (
+                <Button
+                  label="Record another"
+                  icon="mic"
+                  variant="secondary"
+                  onPress={() => leaveKept(false)}
+                  style={{ marginTop: spacing.lg, alignSelf: "stretch" }}
+                  accessibilityLabel="Record another. This one carries on, under On its way on Home and in your Library."
+                />
+              ) : null}
               {/* Never for a guest: a second preview from this phone would be refused while the first runs. */}
               {state.canRetry && !guest ? (
                 <Button
