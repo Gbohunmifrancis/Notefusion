@@ -146,6 +146,17 @@ export function HymnsScreen() {
     }, [shelfOnly, query]),
   );
 
+  /**
+   * "Open the sheet" pushed once (audit L51): a second tap while the words sheet closed pushed a second Result, as a
+   * double tap on the Library's rows once did (its `useOpening`). Free again whenever Hymns is in front once more.
+   */
+  const openingSheet = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      openingSheet.current = false;
+    }, []),
+  );
+
   // The season ending (or changing) mid-session takes its filter with it.
   useEffect(() => {
     setShelfOnly(false);
@@ -305,6 +316,8 @@ export function HymnsScreen() {
   }
 
   function openSheet(h: PackHymn) {
+    if (openingSheet.current) return;
+    openingSheet.current = true;
     setOpen(null);
     void logAnalyticsEvent("hymn_opened", { slug: h.slug, kind: h.kind });
     navigation.navigate("Result", { result: resultFromHymn(h), title: h.title, openedFrom: "hymn" });
