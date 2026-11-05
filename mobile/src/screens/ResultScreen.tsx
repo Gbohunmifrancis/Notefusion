@@ -116,7 +116,7 @@ import {
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
 import * as haptics from "../lib/haptics";
-import { PLAYBACK_LOCK_LINE, playbackLocked } from "../lib/playbackLock";
+import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
 import type { RootStackParams } from "../navigation/types";
 
@@ -3183,7 +3183,19 @@ export function ResultScreen({ route, navigation }: Props) {
           lift={guest ? keepHeight + KEEP_GAP : 0}
           onHeight={setDockHeight}
           backing={backingControl}
-          locked={locked ? { line: PLAYBACK_LOCK_LINE, onUnlock: unlockPlayback } : undefined}
+          // Why, then what opens it, at Pro's price once known (audit L69). Pro, not the one-song purchase: a bought
+          // song is handed over whole only to the transcription it pays for, so it would not open this sheet; the
+          // plans the tap opens list it beside Pro for the next one.
+          locked={
+            locked
+              ? {
+                  line: PLAYBACK_LOCK_WHY,
+                  hint: proPrice ? `Play it with Pro, ${proPrice}` : "Play it with Pro",
+                  accessibilityLabel: `${PLAYBACK_LOCK_WHY} ${PLAYBACK_LOCK_LINE} See Pro plans`,
+                  onUnlock: unlockPlayback,
+                }
+              : undefined
+          }
           quiet={offerSave && !naming}
         />
       ) : null}
