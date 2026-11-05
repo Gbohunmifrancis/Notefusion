@@ -410,6 +410,33 @@ export function useTakeSend() {
   );
 
   /**
+   * Takes up a take the outbox already sent, whose job is still running (the app was closed while it was written):
+   * its job is followed from where it is, never sent again. The long wait's clock runs from when it was sent. False
+   * when the take is not one still on its way.
+   */
+  const follow = useCallback(
+    (id: string): boolean => {
+      const take = takeById(id);
+      if (!take || take.status !== "sent" || !take.jobId) return false;
+      stopSuperseded();
+      stopJob();
+      clearResendTimer();
+      watched.current = id;
+      result.current = null;
+      failedPolls.current = 0;
+      flags.current = { kept: false, resending: null };
+      const now = Date.now();
+      startedAt.current = take.sentAt ?? now;
+      markRef.current = markProgress(null, "queued", 0, now);
+      setState({ ...IDLE, status: "pending", stage: "queued", takeId: id });
+      scheduleClocks();
+      followJob(id, take.jobId);
+      return true;
+    },
+    [stopSuperseded, stopJob, clearResendTimer, scheduleClocks, followJob],
+  );
+
+  /**
    * "Try again": a failed or refused take is sent again; one still running past the long wait is sent as a
    * fresh job, and whichever of the two finishes first is the result. One that moved on without this screen
    * (tried again from the Library) is followed from where it is.
@@ -444,5 +471,5 @@ export function useTakeSend() {
     [stopTimer, stopSuperseded, clearResendTimer],
   );
 
-  return { state, send, keep, retry, reset };
+  return { state, send, keep, follow, retry, reset };
 }

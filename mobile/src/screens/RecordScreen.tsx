@@ -63,7 +63,7 @@ import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
 import { useDataSaver } from "../lib/dataSaver";
 import { recordingProfile } from "../lib/recordingPreset";
-import { enqueueTake, parkTake, releaseTake, takeById } from "../lib/outbox";
+import { enqueueTake, outboxItems, parkTake, releaseTake, takeById } from "../lib/outbox";
 import { useTakeSend } from "../lib/useTakeSend";
 import { takeMeta } from "../lib/sendQueue";
 import { probeApi } from "../lib/connectivity";
@@ -719,6 +719,22 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     return () => {
       live = false;
     };
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * An account's take still being written when the app was last closed is followed again here, as a guest's preview
+   * is above: the newest one the outbox has sent whose job has not settled. Never over a take or a file this arrival
+   * asked for (Home's record circle, Import), and never sent again: only its job is read.
+   */
+  useEffect(() => {
+    if (guest || route.params?.autoRecord || route.params?.autoPickAudio) return;
+    const running = outboxItems()
+      .filter((i) => i.status === "sent" && i.jobId)
+      .sort((a, b) => (b.sentAt ?? b.createdAt) - (a.sentAt ?? a.createdAt))[0];
+    if (!running || recorder.isRecording || startingRef.current) return;
+    if (take.follow(running.id)) setPhase("uploading");
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
