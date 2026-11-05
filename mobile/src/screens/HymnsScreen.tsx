@@ -400,8 +400,8 @@ export function HymnsScreen() {
           <Icon name="search" size={18} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Title, first line or tune"
-            accessibilityLabel="Search hymns by title, first line or tune"
+            placeholder="Title, words or tune"
+            accessibilityLabel="Search hymns by title, words or tune"
             placeholderTextColor={colors.textFaint}
             value={query}
             onChangeText={setQuery}
