@@ -996,7 +996,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }, [route.params?.autoRecord]);
 
 
-  async function stopAndSubmit(how: "tap" | "cap" = "tap") {
+  async function stopAndSubmit(how: "tap" | "cap" | "leave" = "tap") {
     if (tick.current) clearInterval(tick.current);
     quietSinceRef.current = null;
     setShowQuietGuidance(false);
@@ -1109,15 +1109,53 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }
 
   /**
-   * The close button. A take in progress is thrown away (with the same ask); a job on its way
+   * Leaving with the mic on (the close button, Back, a tab, the avatar). An account's take can be stopped and sent on
+   * the way out: it is kept on the phone and followed from "On its way", so the singing is not lost to a stray tap.
+   * Not a guest's (its preview is sent from this screen) nor a choir take (it is asked whether a band is behind it,
+   * which needs the screen); those keep the plain ask. A false start under ten seconds goes as before, unsent.
+   */
+  function confirmLeave(why: "close" | "leave", proceed: () => void) {
+    const canSend = !guest && mode !== "choir";
+    if (!canSend || elapsed < 10) {
+      confirmDiscard("Discard this recording?", "Discard", () => {
+        void discardTake(why);
+        proceed();
+      });
+      return;
+    }
+    showDialog({
+      title: "Leave this recording?",
+      message: "Send it and it is written while you are away, or discard it: nothing is sent and nothing is used up.",
+      actions: [
+        {
+          label: "Stop and send",
+          icon: "send",
+          onPress: () => {
+            void stopAndSubmit("leave");
+            proceed();
+          },
+        },
+        { label: "Keep recording", icon: "mic", onPress: () => {} },
+        {
+          label: "Discard",
+          icon: "delete",
+          style: "destructive",
+          onPress: () => {
+            void discardTake(why);
+            proceed();
+          },
+        },
+      ],
+    });
+  }
+
+  /**
+   * The close button. A take in progress is sent or thrown away (`confirmLeave`); a job on its way
    * keeps going — the server finishes it and the result still opens — so leaving is safe.
    */
   function close() {
     if (phase === "recording") {
-      confirmDiscard("Discard this recording?", "Discard", () => {
-        void discardTake("close");
-        leave();
-      });
+      confirmLeave("close", leave);
       return;
     }
     leave();
@@ -1129,11 +1167,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * take by itself at the three-minute cap. The latest render's ask is kept in a ref so it sees today's clock.
    */
   const leaveAsk = useRef<(proceed: () => void) => void>(() => {});
-  leaveAsk.current = (proceed) =>
-    confirmDiscard("Discard this recording?", "Discard", () => {
-      void discardTake("leave");
-      proceed();
-    });
+  leaveAsk.current = (proceed) => confirmLeave("leave", proceed);
   useEffect(() => {
     if (phase !== "recording") return;
     setLeaveGuard((proceed) => leaveAsk.current(proceed));
