@@ -66,7 +66,7 @@ const SLIDES: Slide[] = [
 /**
  * Three cards that show the product itself rather than illustrations of it: the
  * pitch line the recorder draws, the services a song can come from, and the
- * rehearsal tools. Skip and the last card's button both lead to Welcome, where
+ * rehearsal tools. Skip (on the first two) and the last card's button both lead to Welcome, where
  * the person chooses how to sign in, and the cards are not shown again.
  */
 export function OnboardingScreen({ navigation }: Props) {
@@ -138,16 +138,20 @@ export function OnboardingScreen({ navigation }: Props) {
       <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <Lockup />
-          <Pressable
-            onPress={finish}
-            // A short word: the slop makes it a 44 pt target without moving it.
-            hitSlop={14}
-            style={({ pressed }) => pressed && pressedLink}
-            accessibilityRole="button"
-            accessibilityLabel="Skip the introduction"
-          >
-            <Text style={styles.skip}>Skip</Text>
-          </Pressable>
+          {/* Not on the last card, where "Get started" already goes the same way. The header's height is fixed, and the
+              lock-up stays at the start without it, so nothing moves when it goes. */}
+          {isLast ? null : (
+            <Pressable
+              onPress={finish}
+              // A short word: the slop makes it a 44 pt target without moving it.
+              hitSlop={14}
+              style={({ pressed }) => pressed && pressedLink}
+              accessibilityRole="button"
+              accessibilityLabel="Skip the introduction"
+            >
+              <Text style={styles.skip}>Skip</Text>
+            </Pressable>
+          )}
         </View>
 
         <Animated.FlatList
