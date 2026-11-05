@@ -637,7 +637,8 @@ export function HomeScreen({ navigation }: Props) {
                   radius={radii.pill}
                   // 40 px chips 8 apart: half the gap each way makes every one a 48 dp target.
                   hitSlop={4}
-                  accessibilityLabel="Import audio file"
+                  // Record's picker takes MIDI, MusicXML and photos or PDFs of sheet music as well as recordings.
+                  accessibilityLabel="Import a recording or sheet music"
                 >
                   <Icon name="import" size={18} color={colors.icon} />
                   <Text style={styles.chipLabel}>Import</Text>

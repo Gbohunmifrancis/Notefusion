@@ -1674,7 +1674,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                 onPress={isRecording ? startOver : pickAudioFile}
                 style={styles.ghostBtn}
                 radius={28}
-                accessibilityLabel={isRecording ? "Start over" : "Import audio file"}
+                // It takes MIDI, MusicXML and photos or PDFs of sheet music too; a guest's preview reads recordings only.
+                accessibilityLabel={isRecording ? "Start over" : guest ? "Import a recording" : "Import a recording or sheet music"}
               >
                 <Icon
                   name={isRecording ? "retry" : "import"}
