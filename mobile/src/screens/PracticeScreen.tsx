@@ -646,6 +646,13 @@ export function PracticeScreen() {
           )
         ) : progress ? (
           <>
+            {/* A refresh that failed with the page already drawn said nothing (audit M18): the page stays, and says
+                it is as it was. */}
+            {loadError ? (
+              <ProblemNote style={styles.refreshNote}>
+                {offline ? "You're offline. This is your practice as it last came." : "Couldn't refresh your practice just now."}
+              </ProblemNote>
+            ) : null}
             <PracticeTopBar
               progress={progress}
               onOpenProgress={() => {
@@ -1035,6 +1042,7 @@ function EmptyState({ art, title, body, onRetry, styles }: { art: ArtName; title
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
+    refreshNote: { marginBottom: spacing.md },
     skeletonTopBar: { flexDirection: "row", gap: 6, paddingBottom: spacing.sm, marginBottom: spacing.md },
     skeletonPath: { marginBottom: spacing.md },
     skeletonRoad: { alignItems: "center", gap: 14, paddingTop: spacing.md, paddingBottom: spacing.xs },
