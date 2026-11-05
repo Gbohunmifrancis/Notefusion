@@ -831,10 +831,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
+        // The way on, either way (audit M22): the phone can still ask, so the next tap brings its question back; or
+        // it will not ask again, and "Open settings" shows under this.
+        const settingsOnly = onlySettingsCanGrant(perm);
         setPermError(
-          "Microphone permission is required to listen and transcribe.",
+          settingsOnly
+            ? "NoteFusion needs the microphone to hear you. Turn it on in your phone's settings."
+            : "NoteFusion needs the microphone to hear you. Tap record and choose Allow.",
         );
-        setPermSettings(onlySettingsCanGrant(perm));
+        setPermSettings(settingsOnly);
         return;
       }
       await setAudioModeAsync({
