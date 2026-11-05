@@ -1,8 +1,9 @@
 /**
  * Welcome's ways in (boards l-ux-high/04a and 07): never more than two block buttons, the rest as links in the line
- * under them. Google is first when it is set up; the second button is the likeliest next move — signing in by email
- * when that is how this phone signed in last, else trying the app first with a hummed tune — and with no Google both
- * are buttons. Pure (`welcomeChoices.test.ts`).
+ * under them. The first button is the screen's one primary: signing in by email when that is how this phone signed in
+ * last (the last way in first, as Login orders them), else Google when it is set up. The second is the likeliest next
+ * move — Google under a last email sign-in, else trying the app first with a hummed tune — and with no Google, email
+ * and trying it are both buttons. Pure (`welcomeChoices.test.ts`).
  */
 
 /** A block button: Google, the email one (sign in when email was used last, else create an account), or try it. */
@@ -34,6 +35,6 @@ export function welcomeChoices(googleConfigured: boolean, emailLast: boolean): W
       : { blocks: ["email", "try"], lead: "Already have one?", links: ["signIn"] };
   }
   return emailLast
-    ? { blocks: ["google", "email"], lead: "New here?", links: ["create", "try"] }
+    ? { blocks: ["email", "google"], lead: "New here?", links: ["create", "try"] }
     : { blocks: ["google", "try"], lead: "Use email:", links: ["create", "signIn"] };
 }

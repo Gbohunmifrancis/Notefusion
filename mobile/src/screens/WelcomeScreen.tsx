@@ -26,9 +26,10 @@ type Props = NativeStackScreenProps<AuthStackParams, "Welcome">;
  * people who already have an account. One screen of choices instead of a login
  * page and a register page that each try to be the front door.
  *
- * When this phone last signed in by email (board l-ux-high/04a), the second button is
- * "Sign in with email" with the same "Last used" chip Google gets, and creating an
- * account moves into the line under the buttons.
+ * When this phone last signed in by email (board l-ux-high/04a), "Sign in with email",
+ * with the same "Last used" chip Google gets, is the first button and the one primary,
+ * Google the quiet one under it (as Login reorders), and creating an account moves
+ * into the line under the buttons.
  *
  * "Try it first — hum a tune" (board l-ux-high/07) records thirty seconds as a guest with no
  * account; it is the second button unless email was used last, when it is a link in the line
@@ -100,6 +101,8 @@ export function WelcomeScreen({ navigation }: Props) {
                 label="Continue with Google"
                 icon={<GoogleG size={20} />}
                 badge={lastAuthMethod === "google" ? "Last used" : undefined}
+                // Quiet under a last email sign-in, which is then the one primary above it.
+                variant={i > 0 ? "ghost" : "blue"}
                 onPress={google}
                 loading={googleBusy}
                 style={i > 0 && styles.next}

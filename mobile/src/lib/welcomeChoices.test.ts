@@ -10,9 +10,9 @@ test("Welcome offers Google, then trying it first, with email in the line (board
   });
 });
 
-test("an email sign-in last time keeps Sign in with email as the second button (board 04a)", () => {
+test("an email sign-in last time puts Sign in with email first, Google second (board 04a)", () => {
   assert.deepEqual(welcomeChoices(true, true), {
-    blocks: ["google", "email"],
+    blocks: ["email", "google"],
     lead: "New here?",
     links: ["create", "try"],
   });
