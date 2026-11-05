@@ -2374,8 +2374,11 @@ export function ResultScreen({ route, navigation }: Props) {
               scaleTo={motion.scale.row}
               haptic="none"
               style={styles.titleRow}
-              accessibilityRole="button"
-              accessibilityLabel={`${shownTitle}. ${savedId ? "Rename" : "Name and save"}`}
+              // The sheet's heading, as a guest's title is (audit L63): a screen reader's heading jump lands here, and
+              // a double tap still names it (the hint says so; the top bar's pencil is the plain Rename button).
+              accessibilityRole="header"
+              accessibilityLabel={shownTitle}
+              accessibilityHint={savedId ? "Rename" : "Name and save"}
               // Save and Play sit after every note in reading order (they float over the dock): the title, read first,
               // offers them as actions so a screen reader need not swipe past the whole sheet (audit M33).
               accessibilityActions={[
