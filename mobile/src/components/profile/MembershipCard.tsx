@@ -9,18 +9,14 @@ import { useSubscription } from "../../lib/subscription";
 import { fonts, radii, spacing, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { tierOf } from "../../lib/planTier";
+import { dayLabel } from "../../lib/price";
 
 const RADIUS = 26;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/**
- * "1 Nov". Built by hand because Hermes on Android can ignore `toLocaleDateString`'s options,
- * which would print a full locale date inside a line sized for two words.
- */
-function shortDate(iso: string): string | null {
+/** "1 Nov 2026", as the Upgrade screen says the same date (`dayLabel`, by hand: Hermes can ignore locale options). */
+function dateOf(iso: string): string | null {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return Number.isNaN(d.getTime()) ? null : dayLabel(d);
 }
 
 /**
@@ -28,7 +24,8 @@ function shortDate(iso: string): string | null {
  * the date Pro runs to. A free account gets the same footprint inviting the upgrade instead — Pro
  * accounts see their membership, free accounts the way to the plans, never the other way round.
  *
- * Says "Pro until", not "renews": nothing renews by itself here, a member buys again to add time.
+ * Says "Pro until": nothing bought on the website renews by itself, a member buys again to add time. A Google Play
+ * membership that renews (`autoRenews`) says "Renews" instead, as Upgrade does.
  */
 export function MembershipCard({ onPress }: { onPress: () => void }) {
   const {
@@ -52,8 +49,10 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
   const issue = subscription?.billedThrough === "googlePlay" ? subscription.paymentIssue ?? null : null;
   const until =
     isPro && !lifetime && subscription?.currentPeriodEndUtc
-      ? shortDate(subscription.currentPeriodEndUtc)
+      ? dateOf(subscription.currentPeriodEndUtc)
       : null;
+  // "Renews 1 Nov 2026" for a membership Google Play charges again by itself; "Pro until" where nothing renews.
+  const dateLine = until ? (subscription?.autoRenews ? `Renews ${until}` : `Pro until ${until}`) : null;
 
   let period: string;
   let left: number | null = null;
@@ -67,11 +66,11 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
       total = subscription.songCreditsTotal ?? 20;
       caption = lifetime
         ? "songs left this month"
-        : until
-          ? `songs left · Pro until ${until}`
+        : dateLine
+          ? `songs left · ${dateLine}`
           : "songs left";
     } else {
-      caption = lifetime ? "Yours for good" : until ? `Pro until ${until}` : "Membership active";
+      caption = lifetime ? "Yours for good" : dateLine ?? "Membership active";
     }
   } else if (issue === "hold") {
     period = "Paused";
@@ -101,7 +100,7 @@ export function MembershipCard({ onPress }: { onPress: () => void }) {
   const a11y = issueLine
     ? `${isPro ? "Manage membership" : "Pro is paused"}. ${issueLine}`
     : isPro
-    ? `Manage membership. ${period}${left !== null ? `, ${left} of ${total} songs left` : ""}${until ? `, Pro until ${until}` : ""}`
+    ? `Manage membership. ${period}${left !== null ? `, ${left} of ${total} songs left` : ""}${dateLine ? `, ${dateLine}` : ""}`
     : `See Pro plans${
         left === null
           ? ""
