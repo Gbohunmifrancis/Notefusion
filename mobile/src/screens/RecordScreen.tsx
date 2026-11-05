@@ -1445,7 +1445,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     : guest
                       ? guestRecordingLine(elapsed)
                       : elapsed >= MAX_RECORD_SEC - RECORD_WARN_AT_SEC
-                        ? `Stopping in ${MAX_RECORD_SEC - elapsed}s — ${MAX_RECORD_SEC / 60} minutes is the longest clip we can transcribe.`
+                        ? // True for everyone: the mic's cap is the pitch tracker's budget above (180 s), while a Pro upload or a
+                          // Listen take runs to six minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
+                          `Stopping in ${MAX_RECORD_SEC - elapsed}s — ${MAX_RECORD_SEC / 60} minutes is the longest take here.`
                         : "Recording · keep going to the end of the phrase"}
                 </Text>
               </View>
