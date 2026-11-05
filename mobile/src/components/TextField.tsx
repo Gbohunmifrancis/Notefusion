@@ -60,6 +60,8 @@ export function TextField({ label, error, secure, icon, style, onFocus, onBlur, 
             secureTextEntry={secure && !revealed}
             autoCapitalize="none"
             {...rest}
+            // The visible label is a separate Text, so without this a screen reader said only "edit box".
+            accessibilityLabel={rest.accessibilityLabel ?? label}
             // The caller's own handlers run as well: passed through `rest`, they replaced these and the focus ring stuck.
             onFocus={(e) => {
               setFocused(true);
