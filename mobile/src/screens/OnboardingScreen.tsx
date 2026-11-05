@@ -49,7 +49,9 @@ const SLIDES: Slide[] = [
     key: "song",
     eyebrow: "02 · Any song",
     title: "Paste a link.\nGet the melody.",
-    body: "From YouTube, Spotify or Apple Music. The lead voice is lifted out of the band and written down.",
+    // Links and playing it back are Pro's after the two-transcription free trial (`Common/FreeTrial`): the cards say
+    // where they come free, so the first week's limits are no surprise.
+    body: "From YouTube, Spotify or Apple Music, in your free trial. The lead voice is lifted out of the band and written down.",
     glow: "#FF5A3C",
     Art: SourcesArt,
   },
@@ -57,7 +59,7 @@ const SLIDES: Slide[] = [
     key: "rehearse",
     eyebrow: "03 · Rehearse",
     title: "Teach it to\nthe whole choir.",
-    body: "Play it back in parts, move it to your singers' key and send the folder as one link.",
+    body: "Play it back in parts in your free trial, move it to your singers' key and send the folder as one link.",
     glow: night.mint,
     Art: RehearseArt,
   },
