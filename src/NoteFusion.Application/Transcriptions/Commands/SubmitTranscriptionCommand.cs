@@ -325,10 +325,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             AudioPreview = request.AudioPreview,
             KeyboardTranspose = request.KeyboardTranspose,
             NoVoiceAsChords = request.NoVoiceAsChords && request.Mode == TranscriptionMode.Melody,
-            // Pro reads the whole file up to six minutes, as it does a linked song, and so does a song paid for with a
-            // bought transcription; anything else its first three minutes.
-            // A trial reads it as Pro does.
-            MaxSeconds = isPro || trial || (request.Separate && !isScore && paidByCredit) ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
+            // Pro reads the whole file up to six minutes, as it does a linked song, and so do a trial transcription and one
+            // paid for with a bought transcription; the week's free one reads its first minute.
+            MaxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
             // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's.
             Priority = isPro || trial ? TranscribePriority.High : TranscribePriority.Normal
         };

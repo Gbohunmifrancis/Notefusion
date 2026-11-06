@@ -46,7 +46,7 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
     known: true,
   });
   assert.equal(canStartTake(free), true);
-  assert.equal(pillLine(free), "Free: 1 of 1 left this week · up to 3:00");
+  assert.equal(pillLine(free), "Free: 1 of 1 left this week · up to 1:00");
   assert.deepEqual(nativeAllowance(free), free, "after the trial the native side reads the week as it is");
 
   const none = listenAllowance({ ...FREE, freeRemaining: 0 });
@@ -55,7 +55,7 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
 
   const bought = listenAllowance({ ...FREE, freeRemaining: 0, boughtRemaining: 1 });
   assert.equal(canStartTake(bought), true);
-  assert.equal(pillLine(bought), "1 bought left · up to 3:00", "a bought one is spent only when the free ones are gone");
+  assert.equal(pillLine(bought), "1 bought left · up to 6:00", "a bought one is spent only when the free ones are gone, and reads six minutes");
 
   const pro = listenAllowance({ ...FREE, isPro: true, boughtRemaining: 4 });
   assert.equal(pro.capSeconds, PRO_TAKE_SECONDS);
@@ -67,7 +67,7 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
 
   const unknown = listenAllowance({ ...FREE, known: false, freeRemaining: 0 });
   assert.equal(canStartTake(unknown), true, "the server not heard from: nothing is refused on a guess (the gates fail open too)");
-  assert.equal(pillLine(unknown), "Up to 3:00 · sends when you stop");
+  assert.equal(pillLine(unknown), "Up to 6:00 · sends when you stop", "nor is a take cut short on a guess");
 });
 
 test("the trial is spent first, with Pro's six minutes, and the shipped native side counts it as free", () => {
@@ -86,10 +86,10 @@ test("the caps and the Settings note", () => {
   assert.equal(formatTakeCap(180), "3:00");
   assert.equal(formatTakeCap(360), "6:00");
   assert.equal(formatTakeCap(65), "1:05");
-  assert.equal(groupNote(listenAllowance(FREE)), "Each take is a transcription, like one from the Record screen. Free: 1 a week, up to 3:00 each, from the tile. The floating button and the notification are part of Pro.");
+  assert.equal(groupNote(listenAllowance(FREE)), "Each take is a transcription, like one from the Record screen. Free: 1 a week, up to 1:00 each, from the tile. The floating button and the notification are part of Pro.");
   assert.equal(
     groupNote(listenAllowance({ ...FREE, freeTrialRemaining: 2 })),
-    "Each take is a transcription, like one from the Record screen. Trial: 2 of 2 left, up to 6:00 each; then free: 1 a week, up to 3:00 each, from the tile. The floating button and the notification are part of Pro.",
+    "Each take is a transcription, like one from the Record screen. Trial: 2 of 2 left, up to 6:00 each; then free: 1 a week, up to 1:00 each, from the tile. The floating button and the notification are part of Pro.",
   );
   assert.equal(groupNote(listenAllowance({ ...FREE, isPro: true })), "Each take is a transcription, like one from the Record screen. Pro: up to 6:00 each, no weekly limit. It stops by itself when the music does.");
 });

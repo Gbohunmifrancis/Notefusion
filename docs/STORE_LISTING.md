@@ -28,8 +28,8 @@ Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writ
 Made for choir directors, church musicians, worship teams, music teachers and every singer who reads solfa.
 
 <b>Try it properly, for free</b>
-• 3 full transcriptions every week, no card needed
-• A recording is read for its first three minutes, not a 20-second taste
+• Your first 2 transcriptions have everything Pro has, up to six minutes, no card needed
+• Then 1 free a week, its first minute, to see it work on anything
 • No ads in the app
 • Need one more song this week? Buy that one song, with no subscription
 

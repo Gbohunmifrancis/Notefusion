@@ -34,6 +34,7 @@ import { useJobPolling } from "../lib/useJobPolling";
 import { OFFLINE_LINE, STALLED_LINE, percentLabel, stageLabel, type ClientStage } from "../lib/jobProgress";
 import { useIosAnnouncement } from "../lib/announce";
 import { useSubscription } from "../lib/subscription";
+import { FREE_TAKE_SECONDS } from "../lib/listenAnywhere";
 import { importKind, importKindAnswered, loadImportKind, setImportKind } from "../lib/importKind";
 import { setLeaveGuard } from "../lib/leaveGuard";
 import { audioRefused, canImport, isPageFile, isScoreFile } from "../lib/importFile";
@@ -191,9 +192,10 @@ function recordingOptionsFor(dataSaver: boolean): RecordingOptions {
 
 // ── Recording length cap ──────────────────────────────────────────────────────
 //
-// Three minutes, what the server reads of a free account's file (FreeTier.UploadSeconds; Pro's
-// files are read for six). Stopping at the limit and submitting keeps every second that will
-// be read, rather than a take whose end is cut off without a word.
+// Three minutes for a take on this screen (Pro's files are read for six), and the week's free one
+// a minute, all the server reads of it (FreeTier.UploadSeconds; FREE_TAKE_SECONDS). Stopping at the
+// limit and submitting keeps every second that will be read, rather than a take whose end is cut
+// off without a word.
 //
 // This was 60 s and the reason was different — NF_PYIN_MAX_SECONDS was also 60, and above
 // it _pyin_track returned empty arrays, taking out pyin_refine and pyin_semitone together
@@ -320,6 +322,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * billing request fails open; the server decides anyway.
    */
   const songNeedsCredit = known && !isPro && freeTrialRemaining <= 0 && boughtRemaining <= 0;
+  /** The week's free one is next (the trial and Pro come first): the take stops at its minute. */
+  const freeWeekNext = known && !isPro && freeTrialRemaining <= 0 && freeRemaining > 0;
+  const recordCap = freeWeekNext ? FREE_TAKE_SECONDS : MAX_RECORD_SEC;
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -685,7 +690,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   // depending on it would re-run this effect on each one. A guest's take stops at the preview's
   // thirty seconds, which is all the API transcribes of it.
   useEffect(() => {
-    if (phase === "recording" && (guest ? guestTakeFull(elapsed) : elapsed >= MAX_RECORD_SEC)) void stopAndSubmit("cap");
+    if (phase === "recording" && (guest ? guestTakeFull(elapsed) : elapsed >= recordCap)) void stopAndSubmit("cap");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, elapsed]);
 
@@ -1482,10 +1487,12 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     ? "Stopped"
                     : guest
                       ? guestRecordingLine(elapsed)
-                      : elapsed >= MAX_RECORD_SEC - RECORD_WARN_AT_SEC
-                        ? // True for everyone: the mic's cap is the pitch tracker's budget above (180 s), while a Pro upload or a
-                          // Listen take runs to six minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
-                          `Stopping in ${MAX_RECORD_SEC - elapsed}s — ${MAX_RECORD_SEC / 60} minutes is the longest take here.`
+                      : elapsed >= recordCap - RECORD_WARN_AT_SEC
+                        ? freeWeekNext
+                          ? `Stopping in ${recordCap - elapsed}s — the free one reads the first minute.`
+                          : // True for everyone else: the mic's cap is the pitch tracker's budget above (180 s), while a Pro upload or a
+                            // Listen take runs to six minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
+                            `Stopping in ${recordCap - elapsed}s — ${recordCap / 60} minutes is the longest take here.`
                         : "Recording · keep going to the end of the phrase"}
                 </Text>
               </View>
@@ -1526,7 +1533,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                     {freeTrialRemaining > 0
                       ? trialLine(freeTrialRemaining, freeTrialTotal)
                       : freeRemaining > 0
-                        ? `${freeRemaining} of ${freePerWeek} free this week · back ${freeBack}`
+                        ? `${freeRemaining} of ${freePerWeek} free this week · first minute · back ${freeBack}`
                         : boughtRemaining > 0
                           ? `${boughtRemaining} bought left · free back ${freeBack}`
                           : `Free ones back ${freeBack}`}

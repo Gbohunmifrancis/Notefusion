@@ -33,11 +33,11 @@ public static class FreeTier
     public static int TrialGenerationsFor(string? country) => TrialGenerations;
 
     /// <summary>
-    /// The most of an uploaded file a free account's transcription reads: its first three minutes. Pro reads up to
-    /// <see cref="SongCredits.ProMaxSeconds"/>, as it does of a linked song, and so does a song a free account pays
-    /// for with a bought transcription.
+    /// The most of a recording or file the week's free transcription reads: its first minute, enough to see it work, with
+    /// the whole hymn the reason to pay. Pro, a trial transcription and a bought one read up to
+    /// <see cref="SongCredits.ProMaxSeconds"/>, as Pro does of a linked song.
     /// </summary>
-    public const double UploadSeconds = 180;
+    public const double UploadSeconds = 60;
 
     /// <summary>The weekday the free allowance comes back on.</summary>
     public const DayOfWeek ResetDay = DayOfWeek.Friday;

@@ -318,9 +318,9 @@ public class LinkTranscriptionTests
     }
 
     [Fact]
-    public async Task A_pro_upload_is_read_up_to_six_minutes_and_a_free_one_its_first_three()
+    public async Task A_pro_upload_is_read_up_to_six_minutes_and_a_free_one_its_first_minute()
     {
-        // Pro gets the whole song from a file as from a link, song or tune; a free account's file is cut at three minutes.
+        // Pro gets the whole song from a file as from a link, song or tune; a free account's file is cut at a minute.
         using var h = new TestHarness(Now);
         var pro = Seed(h, "pro@example.com");
         GoPro(h, pro);

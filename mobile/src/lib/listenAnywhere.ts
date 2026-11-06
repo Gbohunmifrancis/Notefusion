@@ -9,10 +9,10 @@
 export type ListenKind = "melody" | "poly" | "chords";
 
 /**
- * A free account's take is cut at three minutes, Pro's at six: `FreeTier.UploadSeconds` and the Pro cap on the API. A
- * trial transcription has everything Pro has, its six minutes included.
+ * The week's free take is cut at a minute (`FreeTier.UploadSeconds`, all the API reads of it), Pro's at six, the API's Pro
+ * cap. A trial transcription has everything Pro has, its six minutes included, and so does a bought one.
  */
-export const FREE_TAKE_SECONDS = 180;
+export const FREE_TAKE_SECONDS = 60;
 export const PRO_TAKE_SECONDS = 360;
 
 /** What the overlay needs of the subscription (lib/subscription's state, or the same read off the DTO). */
@@ -52,11 +52,21 @@ export function listenAllowance(s: AllowanceSource): ListenAllowance {
     boughtLeft: s.isPro ? 0 : Math.max(0, Math.round(s.boughtRemaining || 0)),
     trialLeft,
     trialTotal: Math.max(1, Math.round(s.freeTrialTotal || 2)),
-    capSeconds: s.isPro || trialLeft > 0 ? PRO_TAKE_SECONDS : FREE_TAKE_SECONDS,
+    capSeconds: takeCap(s, trialLeft),
     back: s.freeBack,
     isPro: s.isPro,
     known: s.known,
   };
+}
+
+/**
+ * What the next take is cut at: Pro, a trial one or a bought one six minutes; the week's free one (spent before a bought
+ * one) its first minute. The server not heard from yet: six, so no take is cut short on a guess (it reads what it allows).
+ */
+function takeCap(s: AllowanceSource, trialLeft: number): number {
+  if (!s.known || s.isPro || trialLeft > 0) return PRO_TAKE_SECONDS;
+  if ((s.freeRemaining || 0) > 0) return FREE_TAKE_SECONDS;
+  return (s.boughtRemaining || 0) > 0 ? PRO_TAKE_SECONDS : FREE_TAKE_SECONDS;
 }
 
 /**
