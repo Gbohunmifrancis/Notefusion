@@ -119,6 +119,36 @@ public class NeverLoseATakeTests
         Assert.Null(JobFailures.CodeFor("No confident notes were detected in the recording."));
     }
 
+    [Fact]
+    public async Task A_link_YouTube_refused_keeps_its_code_before_and_after_settlement()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Seed(h);
+        Open(h, ada);
+
+        var failed = (await Poll(h, ada, new Worker
+        {
+            Status = TranscriptionStatus.Failed,
+            FailureReason = "YouTube is refusing automated downloads right now. Upload the audio file instead.",
+            FailureCode = JobFailures.LinkRefusedCode,
+        })).Value;
+        Assert.Equal("TRANS_LINK_REFUSED", failed.ErrorCode);
+        Assert.Equal(JobFailures.LinkRefusedCode, h.Db.TranscriptionJobs.Single().FailureCode);
+
+        var later = (await Poll(h, ada, new Worker { Unreachable = Error.NotFound("Api.Job", "gone") })).Value;
+        Assert.Equal(TranscriptionStatus.Failed, later.Status);
+        Assert.Equal("TRANS_LINK_REFUSED", later.ErrorCode);
+        Assert.Contains("Upload the audio file", later.Error);
+    }
+
+    [Theory]
+    [InlineData("refused", "TRANS_LINK_REFUSED")]
+    [InlineData("blocked", "TRANS_LINK_REFUSED")]
+    [InlineData("unavailable", null)]
+    [InlineData(null, null)]
+    public void The_workers_refusal_word_is_the_link_refused_code(string? workerCode, string? expected)
+        => Assert.Equal(expected, JobFailures.CodeFor("Could not fetch audio.", workerCode));
+
     // ---------------------------------------------------------------- the idempotent submit
 
     [Fact]

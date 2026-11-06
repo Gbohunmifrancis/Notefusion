@@ -232,7 +232,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the store's preview stands in rather than a guess (`links._rank_results`; bench `python -m tests.accuracy.store_match`,
   82 frozen real searches, `store_match_frozen.json`, 37 held out). yt-dlp stays current three
   ways: a cache-busted Dockerfile layer every build, a weekly scheduled deploy, and the worker installing the
-  newest nightly beside the image's at startup and daily (`app/ingest/ytdlp_update.py`, `NF_YTDLP_UPDATE_*`).
+  newest nightly beside the image's at startup and daily (`app/ingest/ytdlp_update.py`, `NF_YTDLP_UPDATE_*`), kept
+  only if the pinned PO-token plugin still imports on it (`pot_plugin_loads`, also in the probe's ladder); every call
+  carries `--force-ipv4` (`NF_YTDLP_FORCE_IPV4`). A link job YouTube refused (worker `failure_code` refused/blocked) comes
+  back `errorCode: "TRANS_LINK_REFUSED"` (`JobFailures.CodeFor`, kept on the row), and the clients lead with uploading the
+  file and one line on saving it (web `NfSongLink.youTubeRefusal`/`SAVE_AUDIO_TIP` ↔ phone `lib/songLink`).
   Each resolve that asks yt-dlp and each link job logs one `link_attempt` line (outcome, rung, running
   totals, block rate; no URL), and expired cookies log `ytdlp_cookies_rejected`. `python -m app.ingest.probe` (run by
   `check-ec2.yml`) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not

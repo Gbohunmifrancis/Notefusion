@@ -616,7 +616,7 @@ internal sealed partial class TranscriptionApiClient(
             HasBacking: !string.IsNullOrEmpty(wire.Result.BackingAudioBase64));
 
         return new TranscriptionJobDto(jobId, status, wire.Progress ?? 0, result, wire.Error, wire.Stage, MapSource(wire.Source), wire.QueuePosition,
-            ErrorCode: status == TranscriptionStatus.Failed ? Application.Transcriptions.JobFailures.CodeFor(wire.Error) : null,
+            ErrorCode: status == TranscriptionStatus.Failed ? Application.Transcriptions.JobFailures.CodeFor(wire.Error, wire.FailureCode) : null,
             FailureStage: status == TranscriptionStatus.Failed ? wire.FailureStage : null,
             FailureCode: status == TranscriptionStatus.Failed ? wire.FailureCode : null);
     }

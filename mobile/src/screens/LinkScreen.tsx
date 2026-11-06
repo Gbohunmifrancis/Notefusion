@@ -63,9 +63,11 @@ import { markPractisedToday } from "../lib/practiceReminder";
 import {
   LOOKUP_GRACE_MS,
   NOT_NOW_LINE,
+  SAVE_AUDIO_TIP,
   asProvider,
   extractSongUrl,
   fetchesItsOwnVideo,
+  isYouTubeRefusal,
   lookupNotNow,
   songLinkHint,
 } from "../lib/songLink";
@@ -408,6 +410,8 @@ export function LinkScreen() {
   const upgradeCodes = new Set(["BILLING_SONG_PREVIEW_USED", "BILLING_FREE_TIER_LIMIT"]);
   const wantsUpgrade = state.status === "failed" && state.errorCode !== null && upgradeCodes.has(state.errorCode);
   const linkOffline = state.status === "failed" && isNetworkCode(state.errorCode);
+  // YouTube refused the download: the file itself is the way on, so the card leads with it and says how to get one.
+  const youTubeRefused = state.status === "failed" && isYouTubeRefusal(state.errorCode);
 
   // Back from buying this song: the refusal no longer holds, so the link (still in the field) is ready to
   // send again without another tap on Try again.
@@ -792,7 +796,9 @@ export function LinkScreen() {
                   : "This week's free ones are used"
                 : linkOffline
                   ? "You're offline"
-                  : "Couldn't transcribe that"
+                  : youTubeRefused
+                    ? "YouTube blocked this download"
+                    : "Couldn't transcribe that"
             }
             message={linkOffline ? LINK_OFFLINE : state.error}
           >
@@ -811,6 +817,11 @@ export function LinkScreen() {
                   size="sm"
                   onPress={() => nav.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined)}
                 />
+              </>
+            ) : youTubeRefused ? (
+              <>
+                <Button label="Upload the audio instead" icon="import" variant="primary" size="sm" onPress={uploadInstead} />
+                <Text style={styles.saveTip}>{SAVE_AUDIO_TIP}</Text>
               </>
             ) : (
               <Button label="Upload the audio instead" variant="secondary" size="sm" onPress={uploadInstead} />
@@ -950,6 +961,7 @@ const makeStyles = (c: Palette) =>
     stepText: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: c.textMuted, marginTop: 2 },
 
     hint: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, color: c.textMuted, marginTop: spacing.sm },
+    saveTip: { width: "100%", fontFamily: fonts.regular, fontSize: 13, lineHeight: 19, color: c.textMuted },
     reading: { marginTop: spacing.md, paddingHorizontal: spacing.xs },
     readingText: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted },
     /** SongCover's own frame (196 tall, 24 round, `lg` above). */

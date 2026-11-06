@@ -56,3 +56,10 @@ test("a lookup refused only for now keeps Transcribe, as the phone's lookupNotNo
   assert.match(NOT_NOW, /Transcribe still tries it/);
   assert.equal(GRACE_MS, 6000);
 });
+
+test("a link YouTube refused leads with the upload and says how to get the file (mobile lib/songLink mirrors)", () => {
+  assert.equal(window.NfSongLink.youTubeRefusal("TRANS_LINK_REFUSED"), true);
+  assert.equal(window.NfSongLink.youTubeRefusal("TRANS_LINK_POST_REFUSED"), false);
+  assert.equal(window.NfSongLink.youTubeRefusal(null), false);
+  assert.match(window.NfSongLink.SAVE_AUDIO_TIP, /screen recorder/);
+});

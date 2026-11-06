@@ -223,6 +223,9 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
 
         if (cached is not null)
             return new TranscriptionJobDto(jobId, TranscriptionStatus.Done, 1, cached);
+        if (failureCode == JobFailures.LinkRefusedCode)
+            return new TranscriptionJobDto(jobId, TranscriptionStatus.Failed, 1, null,
+                TranscriptionErrors.LinkRefused.Message, ErrorCode: JobFailures.LinkRefusedCode);
         return failureCode == TranscriptionJob.LostCode
             ? Lost(jobId) with { Progress = 1 }
             : new TranscriptionJobDto(jobId, TranscriptionStatus.Failed, 1, null,

@@ -44,6 +44,9 @@ class Settings:
     #: sent through it only after YouTube refused this server directly and with the fallback
     #: clients. A residential or ISP address is what gets past a datacenter block. Empty: off.
     ytdlp_proxy: str = os.getenv("NF_YTDLP_PROXY", "").strip()
+    #: yt-dlp leaves over IPv4 only (``--force-ipv4``). YouTube judges a server's IPv6 range as one unit
+    #: and more harshly than its IPv4 address. "0": whichever the system picks.
+    ytdlp_force_ipv4: bool = os.getenv("NF_YTDLP_FORCE_IPV4", "1").strip() != "0"
     #: TikTok links: off until they pass the link test matrix in production (``app.ingest.probe --links``).
     #: yt-dlp's TikTok extractor wants browser impersonation, which the image does not install; while
     #: off, a TikTok link is refused at once with ``not_supported`` rather than failing as "unavailable".

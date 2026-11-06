@@ -79,5 +79,17 @@ export function lookupNotNow(code: string | null | undefined): boolean {
 
 export const NOT_NOW_LINE = "We couldn't read this song's details just now. Transcribe still tries it, from the start.";
 
+/**
+ * A link job YouTube turned away (`TRANS_LINK_REFUSED`, the resolve's code and the failed job's alike): the way on is
+ * the file itself, so the failure screen leads with uploading it and says how to get one. Mirrors songlink.js.
+ */
+export function isYouTubeRefusal(code: string | null | undefined): boolean {
+  return code === "TRANS_LINK_REFUSED";
+}
+
+/** How to have the song as a file on a phone, in one line, under the upload button. */
+export const SAVE_AUDIO_TIP =
+  "To get the audio: play the song with your phone's screen recorder on (sound on), then upload that recording.";
+
 /** The longest Transcribe waits on a lookup still going before it sends the link from the start (the web's GRACE_MS). */
 export const LOOKUP_GRACE_MS = 6000;
