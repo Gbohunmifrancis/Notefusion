@@ -64,6 +64,9 @@ def ladder() -> dict:
         "proxy": bool(settings.ytdlp_proxy),
         "pot_sidecar": bool(settings.ytdlp_pot_url),
         "pot_sidecar_answers": _sidecar_answers(),
+        # The sidecar answering is not enough: the plugin must also load on the yt-dlp in use.
+        "pot_plugin_loads": ytdlp_update.pot_plugin_loads() if settings.ytdlp_pot_url else None,
+        "force_ipv4": settings.ytdlp_force_ipv4,
         "cookie_rows": _cookie_rows(),
         "ytdlp": ytdlp_update.active_version(),
         "ytdlp_image": ytdlp_update.baked_version(),

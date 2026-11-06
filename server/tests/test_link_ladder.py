@@ -242,6 +242,15 @@ def test_proof_of_origin_tokens_are_asked_for_once(monkeypatch):
         assert not any("youtubepot" in a for a in args)
 
 
+def test_yt_dlp_leaves_over_ipv4_unless_told_otherwise(monkeypatch):
+    monkeypatch.setattr(settings, "ytdlp_force_ipv4", True)
+    with links._ytdlp_args() as args:
+        assert "--force-ipv4" in args
+    monkeypatch.setattr(settings, "ytdlp_force_ipv4", False)
+    with links._ytdlp_args() as args:
+        assert "--force-ipv4" not in args
+
+
 # ── Store links: the next search match ────────────────────────────────────────
 
 

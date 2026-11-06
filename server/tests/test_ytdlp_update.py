@@ -125,3 +125,31 @@ def test_versions_compare_as_numbers():
     key = ytdlp_update._key
     assert key("2026.08.19") == key("2026.8.19")
     assert key("2026.09.27.232945") > key("2026.09.27") > key("2026.8.19")
+
+
+def _with_plugin(run, loads: bool):
+    """``run`` plus the PO-token plugin's import check, which succeeds when ``loads``."""
+
+    def wrapped(args, **kwargs):
+        if args[1:2] == ["-c"]:
+            return subprocess.CompletedProcess(args, 0 if loads else 1, "",
+                                               "" if loads else "ImportError: cannot import name 'select_proxy'")
+        return run(args, **kwargs)
+
+    return wrapped
+
+
+def test_an_update_the_token_plugin_does_not_load_on_is_refused(root, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "ytdlp_pot_url", "http://bgutil-provider:4416")
+    monkeypatch.setattr(ytdlp_update.subprocess, "run", _with_plugin(_fake_pip([]), loads=False))
+    with caplog.at_level(logging.WARNING):
+        assert ytdlp_update.update() is None
+    assert ytdlp_update.active_version() == "2026.8.19"
+    assert "proof-of-origin plugin does not load" in caplog.text
+
+
+def test_an_update_the_token_plugin_loads_on_lands(root, monkeypatch):
+    monkeypatch.setattr(settings, "ytdlp_pot_url", "http://bgutil-provider:4416")
+    calls = []
+    monkeypatch.setattr(ytdlp_update.subprocess, "run", _with_plugin(_fake_pip(calls), loads=True))
+    assert ytdlp_update.update() == "2026.09.27.232945"

@@ -123,6 +123,27 @@ def _smoke(target: Path, version: str) -> None:
                             timeout=60, env=env)
     if result.returncode != 0 or result.stdout.strip() != version:
         raise UpdateFailed(f"the new yt-dlp did not start (exit {result.returncode})")
+    if settings.ytdlp_pot_url and not pot_plugin_loads(target):
+        raise UpdateFailed("the proof-of-origin plugin does not load on it (no tokens would be sent)")
+
+
+#: The bgutil plugin's module the jobs use (``youtubepot-bgutilhttp``). It is pinned with the sidecar while yt-dlp
+#: updates itself, and a yt-dlp that moved an internal it imports drops the plugin with no ERROR line.
+POT_PLUGIN = "yt_dlp_plugins.extractor.getpot_bgutil_http"
+
+
+def pot_plugin_loads(target: Path | None = None) -> bool:
+    """Whether the PO-token plugin imports against the yt-dlp in ``target`` (the one in use when None)."""
+    directory = target if target is not None else active_dir()
+    env = dict(os.environ)
+    if directory is not None:
+        env["PYTHONPATH"] = str(directory)
+    try:
+        result = subprocess.run([sys.executable, "-c", f"import yt_dlp, {POT_PLUGIN}"], capture_output=True,
+                                text=True, timeout=60, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0
 
 
 def _swap(root: Path, fresh: Path) -> Path | None:

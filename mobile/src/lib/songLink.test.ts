@@ -5,8 +5,10 @@ import {
   NOT_NOW_LINE,
   asProvider,
   extractSongUrl,
+  SAVE_AUDIO_TIP,
   fetchesItsOwnVideo,
   firstUrl,
+  isYouTubeRefusal,
   lookupNotNow,
   serviceOf,
   songLinkHint,
@@ -82,4 +84,12 @@ test("a lookup refused only for now keeps Transcribe; one refused for good does 
   }
   assert.match(NOT_NOW_LINE, /Transcribe still tries it/);
   assert.equal(LOOKUP_GRACE_MS, 6000); // the web's GRACE_MS
+});
+
+test("a link YouTube refused leads with the upload and says how to get the file", () => {
+  assert.equal(isYouTubeRefusal("TRANS_LINK_REFUSED"), true);
+  for (const code of ["TRANS_LINK_POST_REFUSED", "JOB_LOST", "TRANS_LINK_UNAVAILABLE", null, undefined]) {
+    assert.equal(isYouTubeRefusal(code), false, String(code));
+  }
+  assert.match(SAVE_AUDIO_TIP, /screen recorder/);
 });

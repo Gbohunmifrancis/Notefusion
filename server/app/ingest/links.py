@@ -782,6 +782,8 @@ def _ytdlp_args() -> Iterator[list[str]]:
     read-only, so it is handed a private copy that is deleted afterwards.
     """
     args = ["yt-dlp", "--no-playlist", "--no-progress", "-q"]
+    if settings.ytdlp_force_ipv4:
+        args.append("--force-ipv4")
     copy: str | None = None
     cookies = os.getenv("NF_YTDLP_COOKIES_FILE", "").strip()
     try:

@@ -46,6 +46,10 @@
     return code === "TRANS_LINK_REFUSED" || code === "TRANS_LINK_POST_REFUSED";
   }
   var NOT_NOW = "We couldn't read this song's details just now. Transcribe still tries it, from the start.";
+  /** A link job YouTube turned away: the failure leads with uploading the file (mobile lib/songLink.ts mirrors). */
+  function youTubeRefusal(code) { return code === "TRANS_LINK_REFUSED"; }
+  /** How to have the song as a file on a phone, in one line, under the upload button. */
+  var SAVE_AUDIO_TIP = "To get the audio: play the song with your phone's screen recorder on (sound on), then upload that recording.";
   /** The longest Transcribe waits on a lookup still going before it sends the link from the start. */
   var GRACE_MS = 6000;
 
@@ -80,5 +84,6 @@
     });
   }
 
-  window.NfSongLink = { extract: extract, hint: hint, wire: wire, notNow: notNow, NOT_NOW: NOT_NOW, GRACE_MS: GRACE_MS };
+  window.NfSongLink = { extract: extract, hint: hint, wire: wire, notNow: notNow, NOT_NOW: NOT_NOW, GRACE_MS: GRACE_MS,
+    youTubeRefusal: youTubeRefusal, SAVE_AUDIO_TIP: SAVE_AUDIO_TIP };
 })();
