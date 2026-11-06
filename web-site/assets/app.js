@@ -2337,11 +2337,15 @@
   }
   $("link-upload").addEventListener("click", function () { linkHint(""); selectSource("upload", true); });
   /** "Switch to Upload" beside an alert that says a link could not be fetched. */
-  function addUploadInstead(alertEl) {
-    var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-sm";
-    label(b, "upload", "Switch to Upload");
+  function addUploadInstead(alertEl, main) {
+    var b = document.createElement("button"); b.type = "button"; b.className = main ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
+    label(b, "upload", main ? "Upload the audio instead" : "Switch to Upload");
     b.addEventListener("click", function () { hide(alertEl); setView("transcribe"); selectSource("upload", true); });
     alertEl.appendChild(b);
+    if (main) {
+      var tip = document.createElement("p"); tip.className = "small"; tip.textContent = window.NfSongLink.SAVE_AUDIO_TIP;
+      alertEl.appendChild(tip);
+    }
   }
   // As soon as the box holds a song link, the API is asked what it is and how long it runs, and a
   // card under the form lets the person pick the part to transcribe (assets/rangepicker.js). The
@@ -3340,7 +3344,9 @@
         announce("failed", failed);
         track("Transcription failed", (current.preview ? "preview · " : "") + (current.from || current.kind || "job") + (job.errorCode ? " · " + job.errorCode : ""));
         alertIn($("app-alert"), "danger", failed);
-        if (/upload/i.test(failed)) addUploadInstead($("app-alert"));
+        // YouTube refused the download: uploading the file is the way on, so it is the main button, with how to get one.
+        if (current.from === "link" && window.NfSongLink.youTubeRefusal(job.errorCode)) addUploadInstead($("app-alert"), true);
+        else if (/upload/i.test(failed)) addUploadInstead($("app-alert"));
         // A failed job costs nothing: the place it held comes back.
         if (!guest) refreshUsage();
         return;

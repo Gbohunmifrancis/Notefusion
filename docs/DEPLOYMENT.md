@@ -734,6 +734,12 @@ The worker's layers, in order:
    no state, so an out-of-memory restart only costs the tokens it had cached. Check it with
    `docker compose -f docker-compose.prod.yml logs bgutil-provider` and the **Check EC2 Status**
    workflow's `docker stats`. A token helps but does not get past an IP-based block by itself.
+   The plugin is pinned while yt-dlp updates itself, and a yt-dlp that moved an internal the
+   plugin imports drops it with no ERROR line (tokens just stop). So a self-update is kept only
+   if the plugin still imports on it (`ytdlp_update.pot_plugin_loads`; refused updates log
+   `the proof-of-origin plugin does not load on it`), and the probe prints `pot_plugin_loads`.
+   IPv4 only: every yt-dlp call carries `--force-ipv4` (`NF_YTDLP_FORCE_IPV4`, `0` turns it off),
+   as YouTube judges a server's IPv6 range as one unit and more harshly.
 4. **Other player clients.** YouTube's bot check is given per player client. A refused
    extraction, and a refused download, is tried again with `NF_YTDLP_FALLBACK_CLIENTS` (default
    `mweb,android_vr,web_embedded`: `mweb` is the PO Token Guide's recommended client, with its
