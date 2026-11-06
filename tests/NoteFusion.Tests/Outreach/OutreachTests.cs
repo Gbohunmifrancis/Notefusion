@@ -727,6 +727,8 @@ public class OutreachTests
             => to.Email == address ? throw new InvalidOperationException("boom") : inner.SendOutreachAsync(to, email, ct);
 
         public Task SendWelcomeAsync(EmailRecipient to, CancellationToken ct = default) => throw new NotSupportedException();
+        public string SendingDomain => inner.SendingDomain;
+        public Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendPasswordChangedAsync(EmailRecipient to, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendAccountAlreadyExistsAsync(EmailRecipient to, CancellationToken ct = default) => throw new NotSupportedException();
         public Task SendSubscriptionReceiptAsync(EmailRecipient to, SubscriptionReceipt receipt, CancellationToken ct = default) => throw new NotSupportedException();

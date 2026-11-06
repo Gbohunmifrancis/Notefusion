@@ -45,6 +45,31 @@ public sealed class EmailSender : IEmailSender
     public Task SendWelcomeAsync(EmailRecipient to, CancellationToken ct = default)
         => TrySendAsync(EmailKind.Welcome, _template.Welcome(to), ct);
 
+    public string SendingDomain => _template.SendingDomain;
+
+    public async Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default)
+    {
+        var message = _template.Letter(letter);
+        try
+        {
+            await _transport.SendAsync(message, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not send the letter \"{Subject}\" to {Recipient}.", message.Subject, message.ToEmail);
+            return Result.Failure(ex is EmailDeliveryException { ProviderUnavailable: true }
+                ? ProviderErrors.Unavailable
+                : Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
+        }
+
+        await _quota.RecordSentAsync(EmailKind.Custom);
+        return Result.Success();
+    }
+
     public Task SendWaitlistConfirmationAsync(EmailRecipient to, CancellationToken ct = default)
         => TrySendAsync(EmailKind.WaitlistConfirmation, _template.WaitlistConfirmation(to), ct);
 

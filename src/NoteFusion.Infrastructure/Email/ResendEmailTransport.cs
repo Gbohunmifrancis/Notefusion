@@ -115,9 +115,10 @@ public sealed class ResendEmailTransport : IEmailTransport
     private string FormatFrom(EmailMessage message)
     {
         var name = string.IsNullOrWhiteSpace(message.FromName) ? _settings.FromName : message.FromName;
+        var address = string.IsNullOrWhiteSpace(message.FromAddress) ? _settings.FromAddress : message.FromAddress;
         return string.IsNullOrWhiteSpace(name)
-            ? _settings.FromAddress
-            : $"{Quote(name)} <{_settings.FromAddress}>";
+            ? address
+            : $"{Quote(name)} <{address}>";
     }
 
     private static string FormatTo(EmailMessage message)

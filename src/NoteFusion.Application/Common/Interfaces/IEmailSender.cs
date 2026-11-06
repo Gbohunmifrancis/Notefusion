@@ -9,6 +9,12 @@ namespace NoteFusion.Application.Common.Interfaces;
 public sealed record EmailRecipient(string Email, string? Name = null);
 
 /// <summary>
+/// A letter written in the console's Mail to anyone, account or not: from <paramref name="FromLocal"/> at the sending domain
+/// with the name <paramref name="FromName"/>, the admin's own words as plain text.
+/// </summary>
+public sealed record OutgoingLetter(EmailRecipient To, string FromLocal, string FromName, string Subject, string Body);
+
+/// <summary>
 /// The facts a subscription receipt states. Minor units (cents) because that is what the payment
 /// providers settle in and what the ledger stores — formatting for humans happens at render time.
 /// </summary>
@@ -137,6 +143,15 @@ public interface IEmailSender
         string? ctaText = null,
         string? ctaUrl = null,
         CancellationToken ct = default);
+
+    /// <summary>The domain every email goes from; a letter's From is a name on it ("notefusion.studio").</summary>
+    string SendingDomain { get; }
+
+    /// <summary>
+    /// Sends a letter written in the console (<see cref="OutgoingLetter"/>) as a plain email, replies to its From. Counted against
+    /// the quota as an admin's message; the caller checks the plan's limits first. A refusal comes back as a failure.
+    /// </summary>
+    Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default);
 
     /// <summary>
     /// Sends a branded confirmation email to a newly registered waitlist subscriber.

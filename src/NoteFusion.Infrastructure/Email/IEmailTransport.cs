@@ -8,6 +8,7 @@ namespace NoteFusion.Infrastructure.Email;
 /// <param name="ReplyTo">Where replies go for this message; null means <c>Email__ReplyTo</c>.</param>
 /// <param name="FromName">Sender display name for this message; null means <c>Email__FromName</c>.</param>
 /// <param name="Headers">Extra headers (List-Unsubscribe on outreach); null for none.</param>
+/// <param name="FromAddress">Sender address for this message, on the sending domain; null means <c>Email__FromAddress</c>.</param>
 public sealed record EmailMessage(
     string ToEmail,
     string? ToName,
@@ -16,7 +17,8 @@ public sealed record EmailMessage(
     string TextBody,
     string? ReplyTo = null,
     string? FromName = null,
-    IReadOnlyDictionary<string, string>? Headers = null);
+    IReadOnlyDictionary<string, string>? Headers = null,
+    string? FromAddress = null);
 
 /// <summary>
 /// Delivers a rendered message. Kept separate from <see cref="NoteFusion.Application.Common.Interfaces.IEmailSender"/>
