@@ -114,7 +114,7 @@ const TOOLS = [
 <p>Dense mixes, very fast runs and a voice buried under loud instruments come out less cleanly. Sing on "la" or the words, steadily, in a quiet room, and the solfa comes out close to what you meant.</p>
 
 <h2>What is free</h2>
-<p>Your first 30 seconds on this page need no account. A free account gives you 3 full transcriptions every week, of anything you record or upload (a file is read for its first three minutes), with no card. Whole songs from a link, and recordings with a band, need Pro, or you can buy just that one song. There are no ads in the app.</p>`,
+<p>Your first 30 seconds on this page need no account. A free account starts with 2 transcriptions that have everything Pro has, songs and six minutes included, then gives you 1 a week of anything you record or upload (its first minute), with no card. Whole songs from a link, and recordings with a band, need Pro, or you can buy just that one song. There are no ads in the app.</p>`,
     faq: [
       { q: "Can I convert a song to Tonic Solfa for free?", a: "Yes. Try 30 seconds here with no account, then create a free account for 3 full transcriptions every week. Anything you hum, sing, play or upload counts; whole songs from a YouTube or Spotify link need Pro or a single-song purchase." },
       { q: "Does it work for worship songs and hymns?", a: "Yes. Sing or play the song, or upload a recording of your church singing it, and you get its solfa in the key it was sung in. For over 250 hymns we have already written the solfa out, with the words: browse them at notefusion.studio/hymns." },
@@ -134,7 +134,7 @@ const TOOLS = [
     summary: "A hummed or sung tune as staff notation and solfa.",
     body: () => `<h2>How to turn humming into sheet music</h2>
 <ol>
-  <li><strong>Press Record a tune</strong> and hum, whistle or sing the melody. Here you have 30 seconds with no account; a free account records up to three minutes, and you can upload a voice note you already have.</li>
+  <li><strong>Press Record a tune</strong> and hum, whistle or sing the melody. Here you have 30 seconds with no account; a free account's first 2 transcriptions run up to six minutes and the weekly free one reads the first minute, and you can upload a voice note you already have.</li>
   <li><strong>Listen back</strong> and send it, or record it again.</li>
   <li><strong>Read the sheet:</strong> the notes on the staff and in solfa, in bars, with the key and the time signature. Play it back, fix any note you meant differently, and download it.</li>
 </ol>
@@ -157,7 +157,7 @@ const TOOLS = [
   <li>Ask for alto, tenor and bass parts under your tune (Pro, with one free to try), and learn each part with your own part loud and the others soft.</li>
 </ul>`,
     faq: [
-      { q: "Can I turn a voice memo into sheet music?", a: "Yes. Upload the voice note or recording from your phone (MP3, M4A, WAV, OGG, FLAC or WebM). A free account reads its first three minutes, Pro up to six." },
+      { q: "Can I turn a voice memo into sheet music?", a: "Yes. Upload the voice note or recording from your phone (MP3, M4A, WAV, OGG, FLAC or WebM). A free account's first 2 transcriptions read up to six minutes, the weekly free one its first minute; Pro reads up to six." },
       { q: "What if I can't sing in tune?", a: "Sing it as well as you can. NoteFusion writes each note as the scale tone you were aiming for unless you clearly sang a different one, and it follows a voice that drifts slowly flat or sharp over a long take." },
       { q: "Is it free?", a: "Your first 30 seconds here need no account, and a free account gives you 3 full transcriptions every week, no card needed. Pro adds songs from links, parts and every download format." },
       { q: "Does it work for whistling or an instrument?", a: "Yes. Whistling, a flute, a violin or a keyboard melody work the same way. For a song with a band, the singer is separated from the instruments first (Pro, or buy that one song)." },
@@ -496,7 +496,7 @@ ${c.theyDo.map((line) => `  <li>${escapeHtml(line)}</li>`).join("\n")}
   <li><strong>Tonic Solfa on every sheet</strong>, written the hymn-book way: movable doh from the key, la-based minor, chromatics named de, ra, fe, ta, and octave marks.</li>
   <li><strong>Choirs:</strong> alto, tenor and bass written under any tune, a recording of a choir read part by part, and Learn my part, with your line loud and the others soft.</li>
   <li><strong>Hymns:</strong> over 250 hymns with their words and 500 more hymn tunes in solfa and staff, and a hum to find one.</li>
-  <li><strong>A fair free plan:</strong> 3 full transcriptions every week, a file read for its first three minutes, no card, no ads in the app; and one song bought on its own when that is all you need.</li>
+  <li><strong>A fair free plan:</strong> the first 2 transcriptions with everything Pro has, then 1 a week (its first minute), no card, no ads in the app; and one song bought on its own when that is all you need.</li>
   <li><strong>On Android and in any browser</strong>, with the same account and your sheets kept on the phone for offline.</li>
 </ul>
 

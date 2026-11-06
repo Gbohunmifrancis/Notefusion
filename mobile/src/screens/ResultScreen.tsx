@@ -2586,8 +2586,8 @@ export function ResultScreen({ route, navigation }: Props) {
             ) : (
               <View>
                 <ProblemNote sentence={15} style={styles.problem}>
-                  {/* A free account's file is read for three minutes; a link's free preview is a minute. */}
-                  {result.source ? "Free preview: the first minute." : "The first three minutes were transcribed."}
+                  {/* The week's free one is read for its first minute; a link's free preview is a minute too. */}
+                  {result.source ? "Free preview: the first minute." : "The free one transcribes the first minute."}
                 </ProblemNote>
                 <Button
                   label="Whole song with Pro"

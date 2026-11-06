@@ -5,6 +5,7 @@ using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Application.Transcriptions.Queries;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
@@ -201,6 +202,27 @@ public class FreeTrialTests
         Assert.True(next.IsSuccess);
         Assert.False(h.Db.TranscriptionJobs.Single(j => j.JobId == next.Value).IsTrial);
         Assert.Equal(FreeTier.UploadSeconds, api.LastOptions!.MaxSeconds);
+    }
+
+    [Fact]
+    public async Task The_weeks_free_one_reads_the_first_minute_and_a_bought_one_six()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var api = new FakeApi();
+        for (var i = 0; i < FreeTrial.Transcriptions; i++)
+            await Poll(h, user, (await Submit(h, user, api)).Value, api);
+
+        await Poll(h, user, (await Submit(h, user, api)).Value, api);   // the week's free one
+        Assert.Equal(60, api.LastOptions!.MaxSeconds);
+
+        var tx = PaymentTransaction.Create(user.Id, Guid.NewGuid(), PaymentProvider.Paystack, "checkout:one", "one", 300_000, "NGN", Now.AddDays(-1));
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(
+            user.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 300_000, "NGN", "One song", Now.AddDays(-1)));
+        h.Db.SaveChanges();
+        Assert.True((await Submit(h, user, api)).IsSuccess);   // a bought one, a plain recording
+        Assert.Equal(SongCredits.ProMaxSeconds, api.LastOptions!.MaxSeconds);
     }
 
     [Fact]

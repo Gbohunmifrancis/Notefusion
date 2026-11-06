@@ -2196,6 +2196,8 @@
   function resetDay(month) { return resetDate().toLocaleDateString(undefined, { day: "numeric", month: month || "short", timeZone: "UTC" }); }
   /** A free account's bought songs not yet used: each one can be a whole linked song. */
   function boughtLeft() { return !isPro() && sub ? (sub.boughtTranscriptionsRemaining || 0) : 0; }
+  /** The next transcription is the week's free one (the trial and Pro come first), which reads its first minute. */
+  function freeWeekNext() { return !!sub && !isPro() && trialLeft() <= 0 && window.NfFreeWeek.free(sub).left > 0; }
   function fillMeter(el, u) { el.style.width = u && u.total > 0 ? Math.max(0, Math.min(100, (u.left / u.total) * 100)) + "%" : "0%"; }
 
   function renderWho() {
@@ -2803,7 +2805,8 @@
   function openRecorder() {
     $("rec-status").textContent = "";
     window.NfRecorder.open({
-      maxSeconds: guest ? 30 : 180, // a guest gets the same thirty seconds as on the home page
+      // A guest gets the same thirty seconds as on the home page, the week's free one its first minute (FreeTier.UploadSeconds).
+      maxSeconds: guest ? 30 : freeWeekNext() ? 60 : 180,
       track: track,
       sounds: function (name) { sfx.play(name); },
       onError: function (text, kind) { track("Recording problem", kind || null); $("rec-status").textContent = kind === "short" ? text : text + " Upload a file instead."; },
@@ -3400,8 +3403,10 @@
           ? "This song runs " + formatSec(result.songDurationSec) + "; the first six minutes were transcribed."
           : result.source
             ? "Free preview: the first minute of a " + formatSec(result.songDurationSec) + " song. Upgrade to Pro for the whole song and the download."
-            // A free account's file is read for three minutes; Pro reads six.
-            : "This recording runs " + formatSec(result.songDurationSec) + "; the first three minutes were transcribed. Pro transcribes up to six minutes.");
+            // The week's free one is read for its first minute; a trial or bought one (proFeatures) for six, as Pro's.
+            : current && current.proFeatures === true
+              ? "This recording runs " + formatSec(result.songDurationSec) + "; the first six minutes were transcribed."
+              : "This recording runs " + formatSec(result.songDurationSec) + "; the free one transcribes its first minute. Pro, or a song you buy, transcribes up to six minutes.");
     } else hide(trunc);
 
     renderHymnAsk(result);

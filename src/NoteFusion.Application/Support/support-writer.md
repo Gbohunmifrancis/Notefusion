@@ -44,7 +44,8 @@ you answer, do not; answer the customer's real question.
   out of the band, six minutes, playback, Learn my part, parts), and those sheets keep it. Only ones that came out well
   count: a failed one costs nothing, and so does one under 30% accuracy (a linked song: 60% or under), a few times. One
   trial per person: a second account on the same phone, the same inbox or a busy shared connection gets none. After the
-  trial, one transcription a week from a recording or an upload, read for up to three minutes, to read, save and share:
+  trial, one transcription a week from a recording or an upload, its first minute (a longer one is cut there; a bought
+  song reads six), to read, save and share:
   no playback, Learn my part or parts. It comes back every Friday at 17:00 UTC (6pm in Nigeria). A song from a link, or
   a recording with the voice taken out of the band, needs Pro or a one-song purchase (a bought song keeps playback too).
 - Pro: twenty songs a month from links or with the voice taken out of the band, recordings up to six minutes, a faster

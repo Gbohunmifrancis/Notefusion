@@ -71,7 +71,7 @@
     { q: "What can NoteFusion turn into notation?",
       a: "Humming, singing, an instrument, a choir singing in parts, chords, or a song from a link. You get Tonic Solfa and staff notation, and you can play it back, transpose it and share it." },
     { q: "How many free transcriptions do I get?",
-      a: "Your first 2 transcriptions have everything Pro has: a song from a link, the voice taken out of the band, six minutes, playback and Learn my part. One that failed or came out unclear does not count. After them, 1 a week from a recording or an upload, read for up to three minutes, to read and save: it comes back every Friday at 17:00 UTC (6pm in Nigeria). Playback, Learn my part and songs need Pro or a one-song purchase." },
+      a: "Your first 2 transcriptions have everything Pro has: a song from a link, the voice taken out of the band, six minutes, playback and Learn my part. One that failed or came out unclear does not count. After them, 1 a week from a recording or an upload, its first minute, to read and save: it comes back every Friday at 17:00 UTC (6pm in Nigeria). Playback, Learn my part and songs need Pro or a one-song purchase." },
     { q: "How do I transcribe a song from YouTube?",
       a: "Paste a YouTube, Spotify or Apple Music link, pick the part of the song you want, and we take the singer's voice out of the band and write it down. Pro includes 20 songs a month; on a free account you can buy one song at a time." },
     { q: "What does Pro include?",
