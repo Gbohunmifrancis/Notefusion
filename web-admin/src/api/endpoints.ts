@@ -437,6 +437,27 @@ export const getSentMail = (page: number, pageSize: number, signal?: AbortSignal
 export const getSentEmail = (id: string, signal?: AbortSignal) =>
   request<SentEmailDetail>(`/api/admin/inbox/sent/${id}`, signal ? { signal } : {});
 
+/** C# `ComposeEmailInfoDto`: the Write form's sending domain and a suggested From. */
+export interface ComposeEmailInfo {
+  domain: string;
+  fromLocal: string;
+  fromName: string;
+}
+
+/** C# `ComposeEmailResultDto`: the From it went from, how many copies went, and any address refused. */
+export interface ComposeEmailResult {
+  from: string;
+  sent: number;
+  failed: string[];
+}
+
+export const getComposeEmailInfo = (signal?: AbortSignal) =>
+  request<ComposeEmailInfo>("/api/admin/inbox/compose", signal ? { signal } : {});
+
+/** A plain letter to anyone from a name at the sending domain (asks for a fresh unlock). */
+export const composeEmail = (letter: { fromLocal: string; fromName: string; to: string[]; subject: string; body: string }) =>
+  request<ComposeEmailResult>("/api/admin/inbox/compose", { method: "POST", body: letter });
+
 export const replyToEmail = (id: string, subject: string, bodyHtml: string) =>
   request<void>(`/api/admin/inbox/${id}/reply`, {
     method: "POST",

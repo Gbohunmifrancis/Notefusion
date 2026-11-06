@@ -1054,6 +1054,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   The console's Mail (`/inbox`): Inbox (Resend inbound) and Sent (`?box=sent`, Resend's own sent log read by
   `ResendSentMailService`, `GET /api/admin/inbox/sent[/{id}]`, each with its latest event): a code in a subject is masked and
   the body of a code, password reset or deletion-confirmation email is never sent (`SentMailPrivacy`, whose subjects the templates use).
+  Write (`ComposePanel`, `POST /api/admin/inbox/compose`, fresh unlock, `ComposeEmailCommand`): a plain letter to anyone, account
+  or not, from any name at the sending domain (`OutgoingLetter`, `BrandedEmailTemplate.Letter`: no logo, the admin's words, links
+  made clickable; `EmailMessage.FromAddress`, replies to that From; the From remembered per browser, `nf.console.composeFrom`), up to
+  20 addresses each its own copy, refused whole (`EMAIL_LIMIT_REACHED`) when it would pass any window's limit, in the audit log.
 - The activity log (board-less; `Core/Entities/UserActivity`, `Application/Activity`): what accounts do, recorded where it
   happens so no client can lose it. `TokenIssuer.IssueForSignIn` writes every fresh sign-in (`sign_in`, method + client;
   a refresh or password change issues tokens but is not one; sign-ups `sign_up`), and `Api/Common/UserActivityFilter`

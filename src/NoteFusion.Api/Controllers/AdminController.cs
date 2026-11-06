@@ -123,6 +123,20 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> SentEmail(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetSentEmailQuery(id), ct));
 
+    /// <summary>The Write form's sending domain and a suggested From.</summary>
+    [HttpGet("inbox/compose")]
+    public async Task<IActionResult> ComposeInfo(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetComposeEmailInfoQuery(), ct));
+
+    /// <summary>
+    /// A plain letter to anyone, account or not, from a name at the sending domain; each recipient their own copy, replies to
+    /// the From. Refused whole when it would pass any of the email plan's limits. Behind a fresh unlock, as it speaks for the domain.
+    /// </summary>
+    [HttpPost("inbox/compose")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> Compose(ComposeEmailBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new ComposeEmailCommand(body.FromLocal, body.FromName, body.To, body.Subject, body.Body), ct));
+
     /// <summary>Sends a branded reply to the original sender of the specified received email.</summary>
     [HttpPost("inbox/{id:guid}/reply")]
     public async Task<IActionResult> ReplyToEmail(Guid id, InboxReplyBody body, CancellationToken ct)
@@ -455,6 +469,9 @@ public sealed class AdminController : ApiControllerBase
 
     /// <summary>The reply to send back to the original sender of a received email.</summary>
     public sealed record InboxReplyBody(string Subject, string BodyHtml);
+
+    /// <summary>A letter from the console's Mail: From is <c>FromLocal</c> at the sending domain.</summary>
+    public sealed record ComposeEmailBody(string FromLocal, string FromName, IReadOnlyList<string> To, string Subject, string Body);
 
     /// <summary>Body for broadcasting a system announcement.</summary>
     public sealed record SetAnnouncementBody(string Message, string? Severity, DateTime? ExpiresAtUtc, string? Note);

@@ -10,6 +10,7 @@ import {
   Lock,
   Mail,
   Paperclip,
+  PenLine,
   Reply,
   Send,
   X,
@@ -17,6 +18,8 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { followLiveFeed, type LiveEvent } from "@/lib/liveFeed";
+
+import { ComposePanel } from "./ComposePanel";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -695,7 +698,7 @@ type Box = "inbox" | "sent";
 
 const BOXES: { key: Box; label: string; icon: typeof Mail; note: string }[] = [
   { key: "inbox", label: "Inbox", icon: Mail, note: "Received through the Resend inbound route" },
-  { key: "sent", label: "Sent", icon: Send, note: "Everything the app sent: codes, receipts, replies, notes and offers" },
+  { key: "sent", label: "Sent", icon: Send, note: "Everything sent from the domain: codes, receipts, replies, letters, notes and offers" },
 ];
 
 export function InboxView() {
@@ -704,6 +707,7 @@ export function InboxView() {
   const box: Box = params.get("box") === "sent" ? "sent" : "inbox";
   const current = BOXES.find((b) => b.key === box) ?? BOXES[0]!;
 
+  const [writing, setWriting] = useState(false);
   const loadInbox = useCallback((p: number, size: number, signal: AbortSignal) => getInbox(p, size, signal), []);
   const loadSent = useCallback((p: number, size: number, signal: AbortSignal) => getSentMail(p, size, signal), []);
 
@@ -715,6 +719,14 @@ export function InboxView() {
           <h1 className="text-xl font-bold text-slate-900 dark:text-white">Mail</h1>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{current.note}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <button
+          onClick={() => setWriting(true)}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] bg-blue-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-500"
+        >
+          <PenLine size={15} aria-hidden="true" />
+          Write
+        </button>
         <div role="tablist" aria-label="Mailbox" className="inline-flex rounded-[10px] border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-white/5">
           {BOXES.map(({ key, label, icon: Icon }) => (
             <button
@@ -733,7 +745,10 @@ export function InboxView() {
             </button>
           ))}
         </div>
+        </div>
       </div>
+
+      {writing && <ComposePanel onClose={() => setWriting(false)} onSent={() => undefined} />}
 
       {box === "inbox" ? (
         <Mailbox<InboxEmailSummary>

@@ -323,6 +323,22 @@ public sealed class RecordingEmailSender : IEmailSender
 
     public List<(EmailRecipient To, string Subject, string Heading, string BodyHtml, string? CtaText, string? CtaUrl)> CustomEmails { get; } = [];
 
+    public string SendingDomain => "notefusion.studio";
+
+    public List<OutgoingLetter> Letters { get; } = [];
+
+    /// <summary>Addresses the email service "refuses", for the compose tests.</summary>
+    public HashSet<string> RefuseLettersTo { get; } = [];
+
+    public Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default)
+    {
+        if (RefuseLettersTo.Contains(letter.To.Email))
+            return Task.FromResult(Result.Failure(Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it.")));
+        Sent.Add(("letter", letter.To));
+        Letters.Add(letter);
+        return Task.FromResult(Result.Success());
+    }
+
     public List<(EmailRecipient To, NoteFusion.Application.Support.SupportFollowUpEmail Email)> SupportFollowUps { get; } = [];
 
     public Task SendSupportFollowUpAsync(EmailRecipient to, NoteFusion.Application.Support.SupportFollowUpEmail email, CancellationToken ct = default)
