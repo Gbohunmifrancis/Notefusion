@@ -169,18 +169,41 @@ def to_musicxml(arr: Arrangement, credits: Credits) -> str:
 # ── PDF ───────────────────────────────────────────────────────────────────────
 
 
+# Liberation Sans is metric-compatible with Arial/Helvetica: these are its advance widths (per 1000 units of the em) for
+# the characters a title, a credit or a copyright notice uses, so a line's width is measured, not guessed.
+_SANS_WIDTHS = {
+    **{c: 556 for c in "0123456789#$_?"}, " ": 278, "!": 278, '"': 355, "%": 889, "&": 667, "'": 191, "(": 333,
+    ")": 333, "*": 389, "+": 584, ",": 278, "-": 333, ".": 278, "/": 278, ":": 278, ";": 278, "<": 584, "=": 584,
+    ">": 584, "@": 1015, "[": 278, "\\": 278, "]": 278, "^": 469, "`": 333, "{": 334, "|": 260, "}": 334, "~": 584,
+    "\u00a9": 737, "\u2013": 556, "\u2014": 1000, "\u2019": 222, "\u201c": 333, "\u201d": 333,
+    "A": 667, "B": 667, "C": 722, "D": 722, "E": 667, "F": 611, "G": 778, "H": 722, "I": 278, "J": 500, "K": 667,
+    "L": 556, "M": 833, "N": 722, "O": 778, "P": 667, "Q": 778, "R": 722, "S": 667, "T": 611, "U": 722, "V": 667,
+    "W": 944, "X": 667, "Y": 667, "Z": 611,
+    "a": 556, "b": 556, "c": 500, "d": 556, "e": 556, "f": 278, "g": 556, "h": 556, "i": 222, "j": 222, "k": 500,
+    "l": 222, "m": 833, "n": 556, "o": 556, "p": 556, "q": 556, "r": 333, "s": 500, "t": 278, "u": 556, "v": 500,
+    "w": 722, "x": 500, "y": 500, "z": 500,
+}
+
+
+def _width(text: str, size: float, bold: bool = False) -> float:
+    """``text``'s width in points set in the sans at ``size`` (bold runs about 8% wider); an unlisted letter (an accented
+    one) counts as a wide one, so a line can only come out narrower than measured."""
+    units = sum(_SANS_WIDTHS.get(c, 722) for c in text)
+    return units * size / 1000 * (1.08 if bold else 1.0)
+
+
 def _wrap(text: str, size: float, width: float) -> list[str]:
-    """Lines of ``text`` no wider than ``width`` points (a serif's average letter is about half its size)."""
-    per_line = max(10, int(width / (size * 0.48)))
+    """Lines of ``text`` no wider than ``width`` points, broken between words (a word longer than the line stands alone)."""
     lines: list[str] = []
     for para in (text or "").splitlines():
-        words, line = para.split(), ""
-        for w in words:
-            if line and len(line) + 1 + len(w) > per_line:
+        line = ""
+        for w in para.split():
+            candidate = f"{line} {w}".strip()
+            if line and _width(candidate, size) > width:
                 lines.append(line)
                 line = w
             else:
-                line = f"{line} {w}".strip()
+                line = candidate
         if line:
             lines.append(line)
     return lines
@@ -210,39 +233,83 @@ def _credit_lines(writers: str, size: float, width: float) -> list[str]:
     return [text[: len(lead)], *_wrap(names(text[len(lead):].strip()), size, width)]
 
 
-def _title_block(arr: Arrangement, credits: Credits) -> list[str]:
+#: The song credit drops to this size past ``CREDIT_SMALL_AFTER`` lines (a song with many writers).
+CREDIT_SIZE, CREDIT_SMALL, CREDIT_SMALL_AFTER = 9.0, 8.0, 4
+_HEAD_TOP = 92.0  # where the credit columns begin
+_GAP_BEFORE_MUSIC = 14.0  # between the head's last line and the music
+
+
+def _title_block(arr: Arrangement, credits: Credits) -> tuple[list[str], float]:
     """Page 1's head, laid out as ArrangeMe's own guide shows it: the title in capitals in the middle, a show credit
-    under it when there is one, the arranger credit top-left and the song credit top-right."""
-    out = [_text(PAGE_W / 2, 58, credits.title.upper(), 26, "middle", "bold")]
+    under it when there is one, the arranger credit top-left and the song credit top-right, with the tempo under the
+    arranger. Every line is measured, so nothing overlaps whatever the credit's length: the song credit takes all the
+    width the arranger's column leaves, at a smaller size when it runs long. Returns the elements and where the head
+    ends (points from the top), which is where the music may begin."""
+    title = credits.title.upper()
+    size = 26.0
+    while size > 14 and _width(title, size, bold=True) > PAGE_W - 84:
+        size -= 1
+    out = [_text(PAGE_W / 2, 58, title, size, "middle", "bold")]
+    top = _HEAD_TOP
     if credits.subtitle:
         out.append(_text(PAGE_W / 2, 76, credits.subtitle, 11, "middle", "bold"))
-    top = 92.0
+    left_width = max(_width("Arranged by", 9), _width(credits.arranger, 9))
     out.append(_text(42, top, "Arranged by", 9))
     out.append(_text(42, top + 11, credits.arranger, 9))
-    y = top
-    for line in _credit_lines(credits.writers, 9, 250):
-        out.append(_text(PAGE_W - 42, y, line, 9, "end"))
-        y += 11
-    out.append(f'<text x="42" y="{max(top + 26, y + 2):.1f}" font-family="{FONT}" font-size="9" font-weight="bold" fill="#000">'
+    tempo_y = top + 28
+    out.append(f'<text x="42" y="{tempo_y:.1f}" font-family="{FONT}" font-size="9" font-weight="bold" fill="#000">'
                f'<tspan font-family="DejaVu Sans" font-weight="normal">\u2669</tspan> = {arr.tempo}</text>')
-    return out
+
+    column = PAGE_W - 42 - (42 + left_width + 24)  # right of the arranger's column, with a gutter
+    size, leading = CREDIT_SIZE, 11.0
+    lines = _credit_lines(credits.writers, size, column)
+    if len(lines) > CREDIT_SMALL_AFTER:
+        size, leading = CREDIT_SMALL, 9.6
+        lines = _credit_lines(credits.writers, size, column)
+    y = top
+    for line in lines:
+        out.append(_text(PAGE_W - 42, y, line, size, "end"))
+        y += leading
+    bottom = max(tempo_y, y - leading)  # the baseline of the head's lowest line
+    return out, bottom + _GAP_BEFORE_MUSIC
 
 
-def _footer(credits: Credits) -> list[str]:
+def _footer(credits: Credits) -> tuple[list[str], float]:
+    """The copyright notice centred at the foot of page 1, its last line just above the watermark strip. Returns the
+    elements and where the notice begins (points from the top), above which the music must end."""
     lines = _wrap(credits.copyright, FOOTER_SIZE, PAGE_W - 120)
-    y = PAGE_H - WATERMARK_STRIP - 8 - FOOTER_LEADING * (len(lines) - 1)
-    out = []
+    first = PAGE_H - WATERMARK_STRIP - 8 - FOOTER_LEADING * (len(lines) - 1)
+    out, y = [], first
     for line in lines:
         out.append(_text(PAGE_W / 2, y, line, FOOTER_SIZE, "middle"))
         y += FOOTER_LEADING
-    return out
+    return out, first - FOOTER_SIZE
 
 
-def _page_svg(music_svg: str, extra: list[str]) -> str:
+def margins_for(arr: Arrangement, credits: Credits) -> tuple[int, int]:
+    """Verovio's top and bottom margins (tenths of a millimetre) that clear page 1's head and copyright notice: the
+    usual ones, more when a long credit or notice needs them. Verovio has one margin for every page, so a long head
+    leaves the same room at the top of the pages after it."""
+    _head, head_end = _title_block(arr, credits)
+    _foot, foot_start = _footer(credits)
+    tenths = 254 / 72  # one point in tenths of a millimetre
+    top = max(_MARGIN_TOP, int(head_end * tenths + 0.5))
+    bottom = max(_MARGIN_BOTTOM, int((PAGE_H - foot_start + 10) * tenths + 0.5))
+    return top, bottom
+
+
+#: The largest margin Verovio takes (tenths of a millimetre); a taller head moves the whole engraved page down instead.
+_VRV_MARGIN_MAX = 500
+
+
+def _page_svg(music_svg: str, extra: list[str], drop: float = 0.0) -> str:
+    """One page: the engraved music (``drop`` points down from the top, its page that much shorter) and ``extra`` drawn
+    over it in page points."""
     import re
 
     body = re.sub(r"^<\?xml[^>]*>\s*", "", music_svg)
-    body = re.sub(r'<svg width="[^"]*" height="[^"]*"', f'<svg x="0" y="0" width="{PAGE_W}" height="{PAGE_H}"', body, count=1)
+    body = re.sub(r'<svg width="[^"]*" height="[^"]*"',
+                  f'<svg x="0" y="{drop:.2f}" width="{PAGE_W}" height="{PAGE_H - drop:.2f}"', body, count=1)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
             f'width="{PAGE_W}pt" height="{PAGE_H}pt" viewBox="0 0 {PAGE_W} {PAGE_H}">'
             f'<rect width="{PAGE_W}" height="{PAGE_H}" fill="#fff"/>{body}{"".join(extra)}</svg>')
@@ -254,11 +321,17 @@ def render_pdf(musicxml: str, arr: Arrangement, credits: Credits) -> tuple[bytes
     import verovio
     from pypdf import PdfReader, PdfWriter
 
+    top, bottom = margins_for(arr, credits)
+    bottom = min(bottom, _VRV_MARGIN_MAX)
+    # Past Verovio's largest margin the engraved page is made shorter by the rest and drawn that much lower.
+    shift = max(0, top - _VRV_MARGIN_MAX)
+    top -= shift
+    drop = shift * 72 / 254
     tk = verovio.toolkit()
     # Its fonts sit beside the package; said outright, as a server's working directory is not the package's.
     tk.setResourcePath(os.path.join(os.path.dirname(verovio.__file__), "data"))
     tk.setOptions({
-        "pageWidth": _VRV_W, "pageHeight": _VRV_H, "pageMarginTop": _MARGIN_TOP, "pageMarginBottom": _MARGIN_BOTTOM,
+        "pageWidth": _VRV_W, "pageHeight": _VRV_H - shift, "pageMarginTop": top, "pageMarginBottom": bottom,
         "pageMarginLeft": _MARGIN_SIDE, "pageMarginRight": _MARGIN_SIDE, "scale": 40 if arr.format == "satb" else 44,
         "header": "none", "footer": "none", "adjustPageHeight": False, "breaks": "auto",
         "systemMaxPerPage": 6, "lyricSize": 4.0,
@@ -271,10 +344,10 @@ def render_pdf(musicxml: str, arr: Arrangement, credits: Credits) -> tuple[bytes
         # The page number top-right on every page, page 1 too, as the guide shows it.
         extra = [_text(PAGE_W - 30, 30, str(i), 9, "end")]
         if i == 1:
-            extra += _title_block(arr, credits) + _footer(credits)
+            extra += _title_block(arr, credits)[0] + _footer(credits)[0]
         else:
             extra.append(_text(42, 40, credits.title, 9, style="italic"))
-        page = cairosvg.svg2pdf(bytestring=_page_svg(tk.renderToSVG(i), extra).encode("utf-8"))
+        page = cairosvg.svg2pdf(bytestring=_page_svg(tk.renderToSVG(i), extra, drop).encode("utf-8"))
         for p in PdfReader(io.BytesIO(page)).pages:
             writer.add_page(p)
     writer.add_metadata({"/Title": credits.title, "/Author": f"Arranged by {credits.arranger}"})

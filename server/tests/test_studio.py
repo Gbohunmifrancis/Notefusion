@@ -206,6 +206,40 @@ def test_the_head_is_laid_out_as_arrangemes_guide_shows_it():
         "By", "OLAMIDE GBENGA ADEDEJI, KAREEM TEMITAYO"]
 
 
+LONG_CREDIT = ("By Ikechukwu C Nnaemeka, Tobechukwu Okoh, Temitayo Kareem, Olamilekan Emek Taiwo, Olamilekan Emeka Taiwo, "
+               "Ikechukwu Clinton Nnaemeka, Patrick Nnaemeka Okorie, Sean Paul Henriques, David Adeleke, Kemar Christopher "
+               "Dwaine Ottey, Kazeem Olasunkanmi Temitayo, Kareem Temitayo, Musa Makamu, Victor Tobechukwu, Olalekan Taiwo, "
+               "Nnaemeka Ikechukwu Clinton, Sean Paul")
+
+
+def test_a_long_writer_credit_never_runs_into_the_music():
+    """"Unavailable"'s catalogue credit names seventeen writers: the head grows and the music starts below its last line."""
+    from pypdf import PdfReader
+    import io
+
+    credits = engrave.Credits(title="Unavailable", writers=LONG_CREDIT, copyright=CREDITS.copyright)
+    arr = arrange.arrange(_reading(), "easy_piano")
+    pdf, _pages = engrave.render_pdf(engrave.to_musicxml(arr, credits), arr, credits)
+    heights: dict[str, float] = {}
+
+    def seen(text, cm, tm, _font, _size):
+        if text.strip():
+            heights.setdefault(text.strip(), tm[5] * cm[3] + cm[5] if cm else tm[5])
+
+    PdfReader(io.BytesIO(pdf)).pages[0].extract_text(visitor_text=seen)
+    last_credit = min(y for t, y in heights.items() if "SEAN PAUL" in t or "CLINTON" in t)
+    music_top = max(y for t, y in heights.items() if t in ("C", "F", "G7", "Piano"))  # chord symbols above the first staff
+    assert last_credit > music_top + 8  # PDF heights grow upward: every credit line sits above the music
+    assert all(c["ok"] for c in checks.pdf_checks(pdf, credits) if c["level"] == "must")
+    top, _bottom = engrave.margins_for(arr, credits)
+    assert top > engrave._MARGIN_TOP  # the music was moved down for it
+
+
+def test_lines_are_measured_in_the_credit_font():
+    assert engrave._width("Arranged by", 10) == pytest.approx(54.47, abs=0.01)
+    assert all(engrave._width(line, 9) <= 300 for line in engrave._wrap(LONG_CREDIT.upper(), 9, 300))
+
+
 def test_a_notice_left_off_the_first_page_is_caught():
     _arr, _xml, pdf, _pages = _sheet("easy_piano")
     other = engrave.Credits(title=CREDITS.title, writers=CREDITS.writers,
@@ -215,7 +249,8 @@ def test_a_notice_left_off_the_first_page_is_caught():
 
 def test_text_in_the_watermark_strip_is_caught(monkeypatch):
     footer = engrave._footer
-    monkeypatch.setattr(engrave, "_footer", lambda c: [engrave._text(306, 785, "in the strip", 7, "middle")] + footer(c))
+    monkeypatch.setattr(engrave, "_footer",
+                        lambda c: ([engrave._text(306, 785, "in the strip", 7, "middle")] + footer(c)[0], footer(c)[1]))
     _arr, _xml, pdf, _pages = _sheet("easy_piano")
     strip = next(c for c in checks.pdf_checks(pdf, CREDITS) if c["id"] == "watermark_strip")
     assert not strip["ok"] and strip["detail"] == "1 text items in it"
