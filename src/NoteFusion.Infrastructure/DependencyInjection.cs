@@ -306,6 +306,18 @@ public static class DependencyInjection
         .AddHttpMessageHandler<CorrelationIdHandler>()
         .AddOutboundResilience(OutboundResilience.Transcription);
 
+        // The publishing studio's own client for the same worker (admin only), on a breaker of its own.
+        services.AddHttpClient<NoteFusion.Application.Admin.Studio.IStudioEngine, StudioEngineClient>(client =>
+        {
+            client.BaseAddress = new Uri(baseUrl);
+            if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
+            }
+        })
+        .AddHttpMessageHandler<CorrelationIdHandler>()
+        .AddOutboundResilience(OutboundResilience.Studio);
+
         // The practice graders are the same worker client: its key, correlation id, timeouts and breaker.
         services.AddTransient<IPracticeAudioApi>(sp => (IPracticeAudioApi)sp.GetRequiredService<ITranscriptionApi>());
 

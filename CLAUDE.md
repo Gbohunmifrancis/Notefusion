@@ -1130,6 +1130,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Profile and Help; pushes `SupportChat` (the customer) and `AdminSupport` (an admin: the console's Support page).
   Home's one-time `components/WhatsNew` sheet (Android, never the first session or over another sheet, `lib/whatsNew`) shows
   transcribing from any app (Listen tile / floating button) and Find the key.
+- The publishing studio (console `/studio`, docs/ARRANGEME.md; `Application/Admin/Studio`, `AdminStudioController`,
+  `StudioProject` rows, worker `app/studio` + `app/api/studio.py`): arrangements of ArrangeMe-approved songs for sale there,
+  admins only. A song's catalogue words are kept as pasted (title, artist, writer credit, the copyright notice word for word;
+  arranger default "NoteFusion Editions"), it is read once by `/v1/transcribe[/link]` with `priority=studio` (the queue's
+  lowest lane, `PRIORITY_STUDIO`, started only while no other job is waiting or running; no callback; its own API client
+  `StudioEngineClient` on `OutboundResilience.Studio`'s breaker), and never becomes a user's job, charge or library sheet; the
+  engine's user path is unchanged. `POST /v1/studio/arrange` arranges the kept reading (SATB choir: `harmony.harmonise`
+  voicing, typed hyphenated words one syllable a note, a held close; easy piano: one sharp or flat at most, the right hand
+  C4–C6, root-and-fifth left hand from the song's chords) with rhythms on eighths (`rhythm.for_print`), engraves it with
+  Verovio (US Letter, Liberation Serif, the title block, credits and copyright footer drawn word for word, the bottom 3/8"
+  clear for ArrangeMe's watermark; `server/THIRD_PARTY.md`) and checks it against ArrangeMe's rules (`checks.py`). The admin
+  downloads the PDF and uploads it on ArrangeMe by hand; copyrighted arrangements are ArrangeMe-only.
 - Wire contract is **camelCase**; the C# `ApiError` envelope is `{code, message, details?}`.
   The mobile `src/api/types.ts` mirrors the C# DTOs exactly — change both together.
 - No secret ever in the repository: `.github/workflows/secret-scan.yml` (gitleaks, `.gitleaks.toml`) fails pull requests,

@@ -144,6 +144,20 @@ internal static class OutboundResilience
         BusyCountsAsFailure = false,
     };
 
+    /// <summary>
+    /// The worker as the publishing studio calls it (admin only): the same limits as <see cref="Transcription"/>, but a
+    /// breaker of its own, so a song the studio cannot read never stops a user's transcription.
+    /// </summary>
+    public static readonly OutboundResilienceOptions Studio = new()
+    {
+        Provider = OutboundProviders.Studio,
+        AttemptTimeout = TimeSpan.FromSeconds(100),
+        ReadAttemptTimeout = TimeSpan.FromSeconds(15),
+        TotalTimeout = TimeSpan.FromSeconds(120),
+        MaxRetryAttempts = 2,
+        BusyCountsAsFailure = false,
+    };
+
     /// <summary>Geo IP on sign-up: three seconds at most, and no calls at all while it is down.</summary>
     public static readonly OutboundResilienceOptions GeoIp = new()
     {

@@ -64,6 +64,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<PracticeReminder> PracticeReminders => Set<PracticeReminder>();
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
     public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
+    public DbSet<StudioProject> StudioProjects => Set<StudioProject>();
     public DbSet<AdminPaymentAlert> AdminPaymentAlerts => Set<AdminPaymentAlert>();
     public DbSet<GooglePlayPurchase> GooglePlayPurchases => Set<GooglePlayPurchase>();
     public DbSet<Offer> Offers => Set<Offer>();

@@ -66,6 +66,10 @@ public static class OutboundProviders
     /// <summary>Google Search Console's search analytics (the blog's topic planner).</summary>
     public const string SearchConsole = "search-console";
 
+    /// <summary>The transcription worker as the publishing studio calls it: a breaker of its own, so a studio
+    /// failure never opens the one users' transcriptions go through.</summary>
+    public const string Studio = "studio-engine";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }

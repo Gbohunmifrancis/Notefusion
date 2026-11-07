@@ -54,7 +54,10 @@ STATUS_FAILED = "failed"
 
 PRIORITY_HIGH = "high"
 PRIORITY_NORMAL = "normal"
-_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1}
+#: The publishing studio's songs (app/studio, admin only): behind every user's job, and started only
+#: while no other job is waiting or running (``_take``), so a user's transcription never queues behind one.
+PRIORITY_STUDIO = "studio"
+_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1, PRIORITY_STUDIO: 2}
 
 STAGE_QUEUED = "queued"
 STAGE_FETCHING = "fetching"
@@ -408,11 +411,16 @@ class JobQueue:
             while True:
                 if self._pending:
                     rank = self._pending[0][0]
-                    if not pro_lane or rank <= _PRIORITY_RANK[PRIORITY_HIGH]:
+                    studio_waits = rank == _PRIORITY_RANK[PRIORITY_STUDIO] and self._anyone_running()
+                    if (not pro_lane or rank <= _PRIORITY_RANK[PRIORITY_HIGH]) and not studio_waits:
                         taken = heapq.heappop(self._pending)
                         self._line_moved()
                         return taken
                 self._cv.wait()
+
+    def _anyone_running(self) -> bool:
+        """Whether any job is being worked on now (a studio job waits for the queue to fall quiet)."""
+        return any(j.status == STATUS_PROCESSING for j in list(self._jobs.values()))
 
     def _line_moved(self) -> None:
         """Everyone still waiting has a new place in line (one left it, or one jumped it)."""
@@ -439,6 +447,8 @@ class JobQueue:
                 fn()
             except Exception:  # noqa: BLE001 - a job body already reports; never kill the worker
                 logger.exception("Unhandled error in queue worker")
+            with self._cv:
+                self._cv.notify_all()  # a studio job waiting for the queue to fall quiet may start now
 
     def _run(self, job: Job, audio_path: Path, mode: str,
              key: str | None, tempo: int | None,
