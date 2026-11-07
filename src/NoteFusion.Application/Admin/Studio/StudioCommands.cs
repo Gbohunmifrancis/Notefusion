@@ -15,12 +15,15 @@ public sealed record StudioProjectSummaryDto(
     Guid Id, string Title, string Artist, string Format, string Status, string? StatusDetail, bool HasSheet,
     bool? PassesRules, DateTime UpdatedAtUtc);
 
-/// <summary>One song as the studio page shows it. <c>Checks</c> and <c>Summary</c> are the worker's own JSON.</summary>
+/// <summary>
+/// One song as the studio page shows it. <c>Checks</c> and <c>Summary</c> are the worker's own JSON. <c>ReadingPercent</c>
+/// is how far the engine is through reading it (0 while it waits its turn), only while it is being read.
+/// </summary>
 public sealed record StudioProjectDto(
     Guid Id, string Title, string Artist, string Writers, string CopyrightNotice, string Arranger, string Format,
     string Lyrics, string? SourceUrl, string? SourceFileName, string Status, string? StatusDetail, StudioReadingDto? Reading,
     bool HasSheet, string? ArrangedFormat, DateTime? ArrangedAtUtc, JsonElement? Checks, JsonElement? Summary,
-    string Description, DateTime CreatedAtUtc, DateTime UpdatedAtUtc);
+    string Description, DateTime CreatedAtUtc, DateTime UpdatedAtUtc, int? ReadingPercent = null);
 
 /// <summary>What the engine heard, in brief: enough to know the read is the song meant.</summary>
 public sealed record StudioReadingDto(string? Key, string? TimeSignature, int? Tempo, int Notes, int Chords, double? Seconds);
@@ -96,10 +99,11 @@ internal static class StudioAccess
         return true;
     }
 
-    public static StudioProjectDto Dto(StudioProject p) => new(
+    public static StudioProjectDto Dto(StudioProject p, int? readingPercent = null) => new(
         p.Id, p.Title, p.Artist, p.Writers, p.CopyrightNotice, p.Arranger, p.Format, p.Lyrics, p.SourceUrl, p.SourceFileName,
         p.Status.ToString(), p.StatusDetail, Reading(p.ReadingJson), p.PdfBytes is { Length: > 0 }, p.ArrangedFormat,
-        p.ArrangedAtUtc, Json(p.ChecksJson), Json(p.SummaryJson), StudioDescription.For(p), p.CreatedAtUtc, p.UpdatedAtUtc);
+        p.ArrangedAtUtc, Json(p.ChecksJson), Json(p.SummaryJson), StudioDescription.For(p), p.CreatedAtUtc, p.UpdatedAtUtc,
+        p.Status == StudioStatus.Reading ? readingPercent : null);
 }
 
 // ── List and read ─────────────────────────────────────────────────────────────
@@ -137,36 +141,100 @@ public sealed class GetStudioProjectQueryHandler(IApplicationDbContext db, ICurr
         var project = await db.StudioProjects.FirstOrDefaultAsync(p => p.Id == request.Id, ct);
         if (project is null)
             return StudioErrors.NotFound;
-        if (project.Status == StudioStatus.Reading && project.WorkerJobId is { } jobId)
+        int? percent = null;
+        if (project.Status == StudioStatus.Reading)
         {
-            var now = clock.UtcNow;
-            var status = await engine.ReadingAsync(jobId, ct);
-            if (status.IsFailure)
-            {
-                if (status.Error.Type == ErrorType.NotFound)
-                    project.ReadingFailed("The engine lost this read (it restarted). Read the song again.", now);
-                // Unreachable for now: the read is still the engine's; the page asks again.
-            }
-            else if (status.Value is { Status: "done", ReadingJson: { } reading })
-                project.Read(reading, now);
-            else if (status.Value.Status is "failed" or "done")
-                project.ReadingFailed(status.Value.Error ?? "The engine could not read this song.", now);
-            else
-                project.ReadingProgress(Progress(status.Value), now);
+            percent = await StudioReads.FollowAsync(project, engine, clock.UtcNow, ct);
             await db.SaveChangesAsync(ct);
         }
-        return StudioAccess.Dto(project);
+        return StudioAccess.Dto(project, percent);
     }
 
-    private static string Progress(StudioReadingStatus s) => s.Status == "pending"
-        ? "Waiting until no one else's transcription is running"
-        : s.Stage switch
+    public static int Percent(StudioReadingStatus s) => StudioReads.Percent(s);
+
+    public static string Progress(StudioReadingStatus s) => StudioReads.Progress(s);
+}
+
+/// <summary>
+/// A read on the engine, followed to its end: by the page while it is open, and every 30 seconds by the
+/// <c>StudioReadsWorker</c> whether or not anyone is looking, so leaving the page never loses a song (the engine
+/// keeps a finished job's result for 15 minutes only).
+/// </summary>
+public static class StudioReads
+{
+    /// <summary>
+    /// Asks the engine where the song's read stands and keeps the outcome on the project: the reading once done, a plain
+    /// reason if it failed or the engine lost it, else the progress line. The percent while it is still going; the
+    /// caller saves. An engine that cannot be reached for now changes nothing: the read is still the engine's.
+    /// </summary>
+    public static async Task<int?> FollowAsync(StudioProject project, IStudioEngine engine, DateTime now, CancellationToken ct)
+    {
+        if (project.Status != StudioStatus.Reading || project.WorkerJobId is not { } jobId)
+            return null;
+        var status = await engine.ReadingAsync(jobId, ct);
+        if (status.IsFailure)
         {
-            "fetching" => "Fetching the song",
-            "separating" => "Lifting the voice out of the band",
-            "transcribing" => "Reading the tune and the chords",
-            _ => "Reading the song",
-        };
+            if (status.Error.Type == ErrorType.NotFound)
+                project.ReadingFailed("The engine lost this read (it restarted). Read the song again.", now);
+            return null;
+        }
+        if (status.Value is { Status: "done", ReadingJson: { } reading })
+        {
+            project.Read(reading, now);
+            return null;
+        }
+        if (status.Value.Status is "failed" or "done")
+        {
+            project.ReadingFailed(status.Value.Error ?? "The engine could not read this song.", now);
+            return null;
+        }
+        project.ReadingProgress(Progress(status.Value), now);
+        return Percent(status.Value);
+    }
+
+    /// <summary>The engine's own measure of how far the read is: fetching takes it to 10%, lifting the voice out of the band
+    /// to 55%, reading the tune and chords the rest. Never 100 until the reading is in hand; 0 while it waits its turn.</summary>
+    public static int Percent(StudioReadingStatus s) =>
+        s.Status == "pending" ? 0 : Math.Clamp((int)Math.Floor(s.Progress * 100), 0, 99);
+
+    /// <summary>What the read is doing, by the engine's stage, or by its progress where the stage says less (an upload
+    /// reports "transcribing" while its voice is lifted out); while it waits, how many transcriptions are ahead of it.</summary>
+    public static string Progress(StudioReadingStatus s)
+    {
+        if (s.Status == "pending")
+            return s.QueuePosition is > 0 and var ahead
+                ? $"Waiting: {ahead} {(ahead == 1 ? "transcription" : "transcriptions")} ahead of it"
+                : "Next: it starts the moment no one else is being transcribed";
+        if (s.Stage == "fetching" || s.Progress < 0.10 && s.Stage != "transcribing")
+            return "Fetching the song";
+        return s.Progress < 0.55 ? "Lifting the voice out of the band" : "Reading the tune and the chords";
+    }
+}
+
+/// <summary>
+/// Follows every song still being read (the <c>StudioReadsWorker</c>, every 30 seconds), so a read finishes and is kept
+/// whether or not the page is open. The number of reads that ended this run.
+/// </summary>
+public sealed record FollowStudioReadsCommand : IRequest<Result<int>>;
+
+public sealed class FollowStudioReadsCommandHandler(IApplicationDbContext db, IStudioEngine engine, IDateTimeProvider clock)
+    : IRequestHandler<FollowStudioReadsCommand, Result<int>>
+{
+    public async Task<Result<int>> Handle(FollowStudioReadsCommand request, CancellationToken ct)
+    {
+        var reading = await db.StudioProjects.Where(p => p.Status == StudioStatus.Reading)
+            .OrderBy(p => p.UpdatedAtUtc).Take(20).ToListAsync(ct);
+        var ended = 0;
+        foreach (var project in reading)
+        {
+            await StudioReads.FollowAsync(project, engine, clock.UtcNow, ct);
+            if (project.Status != StudioStatus.Reading)
+                ended++;
+        }
+        if (reading.Count > 0)
+            await db.SaveChangesAsync(ct);
+        return ended;
+    }
 }
 
 // ── Save and delete ───────────────────────────────────────────────────────────

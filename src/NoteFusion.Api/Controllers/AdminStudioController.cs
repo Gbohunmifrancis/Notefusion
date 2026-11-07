@@ -49,22 +49,24 @@ public sealed class AdminStudioController : ApiControllerBase
     [HttpPost("{id:guid}/read")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxAudioBytes + 1024 * 1024)]
-    public async Task<IActionResult> Read(Guid id, [FromForm] string? url, IFormFile? audio, CancellationToken ct)
+    public async Task<IActionResult> Read(Guid id, [FromForm] string? url, IFormFile? audio)
     {
         if (audio is { Length: > 0 })
         {
             if (audio.Length > MaxAudioBytes)
                 return HandleNoContent(NoteFusion.Shared.Results.Error.Validation("STUDIO_TOO_LARGE", "The recording is over 25 MB."));
+            // The file is all here (the form is read before the action runs): from now on the song goes to the engine
+            // whether or not the admin stays on the page, so the request's own cancellation is not passed on.
             await using var stream = audio.OpenReadStream();
-            return HandleResult(await _sender.Send(new ReadStudioSongCommand(id, null, stream, audio.FileName), ct));
+            return HandleResult(await _sender.Send(new ReadStudioSongCommand(id, null, stream, audio.FileName), CancellationToken.None));
         }
-        return HandleResult(await _sender.Send(new ReadStudioSongCommand(id, url, null, null), ct));
+        return HandleResult(await _sender.Send(new ReadStudioSongCommand(id, url, null, null), CancellationToken.None));
     }
 
     /// <summary>Arranges the song from its reading in its format: the PDF, MusicXML and checks are kept on the song.</summary>
     [HttpPost("{id:guid}/arrange")]
-    public async Task<IActionResult> Arrange(Guid id, CancellationToken ct)
-        => HandleResult(await _sender.Send(new ArrangeStudioSongCommand(id), ct));
+    public async Task<IActionResult> Arrange(Guid id)
+        => HandleResult(await _sender.Send(new ArrangeStudioSongCommand(id), CancellationToken.None));  // kept even if the page is left
 
     /// <summary>The latest sheet: <c>pdf</c> (for the ArrangeMe upload) or <c>musicxml</c> (to polish in MuseScore).</summary>
     [HttpGet("{id:guid}/files/{kind}")]

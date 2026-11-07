@@ -329,6 +329,8 @@ public static class DependencyInjection
 
         // Deletes web events and the transcription activity log after 180 days.
         services.AddHostedService<Activity.ActivityRetentionWorker>();
+        // Follows the publishing studio's songs being read, so leaving its page never loses one.
+        services.AddHostedService<Studio.StudioReadsWorker>();
 
         // Keeps finished-but-unsaved sheets in the library and emails unfinished Pro checkouts.
         services.AddHostedService<Activity.RetentionSweepWorker>();

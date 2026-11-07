@@ -698,6 +698,8 @@ export interface StudioProject {
   description: string;
   createdAtUtc: string;
   updatedAtUtc: string;
+  /** How far the engine is through reading the song, 0–99 (0 while it waits its turn); only while it is being read. */
+  readingPercent: number | null;
 }
 
 export interface StudioProjectFields {

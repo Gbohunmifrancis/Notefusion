@@ -163,7 +163,7 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const project = useQuery({
     queryKey: ["studio-project", id],
     queryFn: ({ signal }) => getStudioProject(id, signal),
-    refetchInterval: (q) => (q.state.data?.status === "Reading" ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "Reading" ? 3000 : false),
   });
   const [fields, setFields] = useState<StudioProjectFields | null>(null);
   const [url, setUrl] = useState("");
@@ -227,6 +227,19 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
     },
     onError: (e) => setError(message(e)),
   });
+
+  // Only while the file is still going up does leaving lose it: past that the server has it, and the read goes on
+  // (and is kept) whether or not this page is open.
+  const sending = read.isPending;
+  useEffect(() => {
+    if (!sending) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sending]);
 
   if (!p || !fields) {
     return (
@@ -304,7 +317,8 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       <section className="nf-panel space-y-3 p-4" aria-labelledby="studio-read">
         <h2 id="studio-read" className="text-sm font-semibold text-foreground">2 · Read the song</h2>
         <p className="text-xs text-muted-foreground">
-          Once per song. It runs on the engine&rsquo;s studio lane, which waits until no one else is being transcribed, so it can take a few minutes.
+          Once per song. It starts the moment no one else is being transcribed and then has the whole engine to itself; a
+          whole song takes a few minutes.
         </p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input value={url} onChange={(e) => { setUrl(e.target.value); setFile(null); }} inputMode="url" autoCapitalize="none"
@@ -321,10 +335,28 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
             {p.reading ? "Read it again" : "Read the song"}
           </button>
           <span className="text-sm text-muted-foreground" role="status">
-            {STATUS_LABEL[p.status]}
-            {p.statusDetail ? `: ${p.statusDetail}` : ""}
+            {read.isPending ? "Sending the song… stay on this page until it is sent" : STATUS_LABEL[p.status]}
+            {!read.isPending && p.statusDetail ? `: ${p.statusDetail}` : ""}
           </span>
         </div>
+        {reading && (
+          <p className="text-xs text-muted-foreground">You can leave this page: the song keeps being read and is kept when it is done.</p>
+        )}
+        {reading && p.readingPercent != null && (
+          <div className="space-y-1">
+            <div
+              role="progressbar"
+              aria-label="How far the song has been read"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={p.readingPercent}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full rounded-full bg-blue-600 transition-[width] duration-700" style={{ width: `${p.readingPercent}%` }} />
+            </div>
+            <p className="text-sm font-semibold tabular-nums text-foreground">{p.readingPercent}%</p>
+          </div>
+        )}
         {p.reading && (
           <p className="text-xs text-muted-foreground">
             Heard {p.reading.notes} notes and {p.reading.chords} chord changes
