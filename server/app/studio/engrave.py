@@ -26,14 +26,15 @@ WATERMARK_STRIP = 27.0
 FOOTER_SIZE = 7.0
 FOOTER_LEADING = 8.6
 FONT = "Liberation Serif, Times New Roman, Times, serif"
+#: The title block, credits and footer, as ArrangeMe's own layout guide sets them: a plain sans.
+SANS = "Liberation Sans, Arial, Helvetica, sans-serif"
 
 # Verovio works in tenths of a millimetre: Letter is 215.9 × 279.4 mm.
 _VRV_W, _VRV_H = 2159, 2794
-_MARGIN_TOP = 330  # 33 mm: the title block on page 1, the running head after it
+_MARGIN_TOP = 420  # 42 mm: the title block on page 1, the running head after it
 _MARGIN_BOTTOM = 300  # 30 mm: the copyright footer and the watermark strip
 _MARGIN_SIDE = 150
 
-FORMAT_LABELS = {"satb": "SATB Choir, a cappella", "easy_piano": "Easy Piano"}
 
 
 @dataclass(frozen=True)
@@ -186,26 +187,43 @@ def _wrap(text: str, size: float, width: float) -> list[str]:
 
 
 def _text(x: float, y: float, s: str, size: float, anchor: str = "start", weight: str = "normal",
-          style: str = "normal") -> str:
-    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
+          style: str = "normal", family: str = SANS) -> str:
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{family}" font-size="{size}" font-weight="{weight}" '
             f'font-style="{style}" text-anchor="{anchor}" fill="#000">{html.escape(s)}</text>')
 
 
+#: Credit lines that begin with how the writers wrote the song keep those words on a line of their own.
+_CREDIT_LEADS = ("words and music by", "music and lyrics by", "words by", "music by", "lyrics by", "by")
+
+
+def _credit_lines(writers: str, size: float, width: float) -> list[str]:
+    """The song credit as ArrangeMe's layout guide sets it: "Words and Music by" on its own line, the names in
+    capitals under it ("GUY BERRYMAN, JON BUCKLAND, …"), right-aligned. Only the case changes, never the words."""
+    text = " ".join(writers.split())
+    lead = next((l for l in _CREDIT_LEADS if text.lower().startswith(l + " ")), None)
+
+    def names(t: str) -> str:
+        return t.upper().replace(" AND ", " and ")  # "WILL CHAMPION and CHRIS MARTIN", as the guide prints it
+
+    if lead is None:
+        return _wrap(names(text), size, width)
+    return [text[: len(lead)], *_wrap(names(text[len(lead):].strip()), size, width)]
+
+
 def _title_block(arr: Arrangement, credits: Credits) -> list[str]:
-    out = [_text(PAGE_W / 2, 50, credits.title, 20, "middle", "bold")]
-    subtitle = credits.subtitle or FORMAT_LABELS.get(arr.format, "")
-    if subtitle:
-        out.append(_text(PAGE_W / 2, 66, subtitle, 11, "middle", style="italic"))
-    y = 80.0
-    right = [*_wrap(credits.writers, 8.5, 260), f"Arranged by {credits.arranger}"]
-    for line in right:
-        out.append(_text(PAGE_W - 42, y, line, 8.5, "end"))
-        y += 10
-    left_y = 80.0
-    if credits.artist:
-        out.append(_text(42, left_y, f"As recorded by {credits.artist}", 8.5, style="italic"))
-        left_y += 10
-    out.append(f'<text x="42" y="{left_y:.1f}" font-family="{FONT}" font-size="9" font-weight="bold" fill="#000">'
+    """Page 1's head, laid out as ArrangeMe's own guide shows it: the title in capitals in the middle, a show credit
+    under it when there is one, the arranger credit top-left and the song credit top-right."""
+    out = [_text(PAGE_W / 2, 58, credits.title.upper(), 26, "middle", "bold")]
+    if credits.subtitle:
+        out.append(_text(PAGE_W / 2, 76, credits.subtitle, 11, "middle", "bold"))
+    top = 92.0
+    out.append(_text(42, top, "Arranged by", 9))
+    out.append(_text(42, top + 11, credits.arranger, 9))
+    y = top
+    for line in _credit_lines(credits.writers, 9, 250):
+        out.append(_text(PAGE_W - 42, y, line, 9, "end"))
+        y += 11
+    out.append(f'<text x="42" y="{max(top + 26, y + 2):.1f}" font-family="{FONT}" font-size="9" font-weight="bold" fill="#000">'
                f'<tspan font-family="DejaVu Sans" font-weight="normal">\u2669</tspan> = {arr.tempo}</text>')
     return out
 
@@ -250,10 +268,12 @@ def render_pdf(musicxml: str, arr: Arrangement, credits: Credits) -> tuple[bytes
     pages = tk.getPageCount()
     writer = PdfWriter()
     for i in range(1, pages + 1):
+        # The page number top-right on every page, page 1 too, as the guide shows it.
+        extra = [_text(PAGE_W - 30, 30, str(i), 9, "end")]
         if i == 1:
-            extra = _title_block(arr, credits) + _footer(credits)
+            extra += _title_block(arr, credits) + _footer(credits)
         else:
-            extra = [_text(42, 40, credits.title, 9, style="italic"), _text(PAGE_W - 42, 40, str(i), 9, "end")]
+            extra.append(_text(42, 40, credits.title, 9, style="italic"))
         page = cairosvg.svg2pdf(bytestring=_page_svg(tk.renderToSVG(i), extra).encode("utf-8"))
         for p in PdfReader(io.BytesIO(page)).pages:
             writer.add_page(p)
