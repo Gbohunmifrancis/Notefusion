@@ -228,6 +228,19 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
     onError: (e) => setError(message(e)),
   });
 
+  // Only while the file is still going up does leaving lose it: past that the server has it, and the read goes on
+  // (and is kept) whether or not this page is open.
+  const sending = read.isPending;
+  useEffect(() => {
+    if (!sending) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [sending]);
+
   if (!p || !fields) {
     return (
       <div className="nf-panel p-6">
@@ -322,10 +335,13 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
             {p.reading ? "Read it again" : "Read the song"}
           </button>
           <span className="text-sm text-muted-foreground" role="status">
-            {STATUS_LABEL[p.status]}
-            {p.statusDetail ? `: ${p.statusDetail}` : ""}
+            {read.isPending ? "Sending the song… stay on this page until it is sent" : STATUS_LABEL[p.status]}
+            {!read.isPending && p.statusDetail ? `: ${p.statusDetail}` : ""}
           </span>
         </div>
+        {reading && (
+          <p className="text-xs text-muted-foreground">You can leave this page: the song keeps being read and is kept when it is done.</p>
+        )}
         {reading && p.readingPercent != null && (
           <div className="space-y-1">
             <div

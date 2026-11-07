@@ -1137,7 +1137,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   lowest lane, `PRIORITY_STUDIO`, started only while no other job is waiting or running; no callback; its own API client
   `StudioEngineClient` on `OutboundResilience.Studio`'s breaker), and never becomes a user's job, charge or library sheet; the
   engine's user path is unchanged. While it is read the page shows the engine's own progress (`readingPercent`: fetching to 10%,
-  the voice lifted out to 55%, the read the rest; 99 at most until the reading is in hand) and, while it waits, how many are ahead. `POST /v1/studio/arrange` arranges the kept reading (SATB choir: `harmony.harmonise`
+  the voice lifted out to 55%, the read the rest; 99 at most until the reading is in hand) and, while it waits, how many are ahead. Leaving the page loses nothing: once the API has the file the read goes on
+  (its own calls ignore the request's cancellation), and `StudioReadsWorker` (every 30 s, `FollowStudioReadsCommand` over the
+  shared `StudioReads.FollowAsync`) keeps the reading when it ends, page open or not (the worker holds a result 15 min only). `POST /v1/studio/arrange` arranges the kept reading (SATB choir: `harmony.harmonise`
   voicing, typed hyphenated words one syllable a note, a held close; easy piano: one sharp or flat at most, the right hand
   C4–C6, root-and-fifth left hand from the song's chords) with rhythms on eighths (`rhythm.for_print`), engraves it with
   Verovio (US Letter, Liberation Serif, the title block, credits and copyright footer drawn word for word, the bottom 3/8"

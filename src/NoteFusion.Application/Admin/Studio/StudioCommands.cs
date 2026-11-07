@@ -142,28 +142,54 @@ public sealed class GetStudioProjectQueryHandler(IApplicationDbContext db, ICurr
         if (project is null)
             return StudioErrors.NotFound;
         int? percent = null;
-        if (project.Status == StudioStatus.Reading && project.WorkerJobId is { } jobId)
+        if (project.Status == StudioStatus.Reading)
         {
-            var now = clock.UtcNow;
-            var status = await engine.ReadingAsync(jobId, ct);
-            if (status.IsFailure)
-            {
-                if (status.Error.Type == ErrorType.NotFound)
-                    project.ReadingFailed("The engine lost this read (it restarted). Read the song again.", now);
-                // Unreachable for now: the read is still the engine's; the page asks again.
-            }
-            else if (status.Value is { Status: "done", ReadingJson: { } reading })
-                project.Read(reading, now);
-            else if (status.Value.Status is "failed" or "done")
-                project.ReadingFailed(status.Value.Error ?? "The engine could not read this song.", now);
-            else
-            {
-                percent = Percent(status.Value);
-                project.ReadingProgress(Progress(status.Value), now);
-            }
+            percent = await StudioReads.FollowAsync(project, engine, clock.UtcNow, ct);
             await db.SaveChangesAsync(ct);
         }
         return StudioAccess.Dto(project, percent);
+    }
+
+    public static int Percent(StudioReadingStatus s) => StudioReads.Percent(s);
+
+    public static string Progress(StudioReadingStatus s) => StudioReads.Progress(s);
+}
+
+/// <summary>
+/// A read on the engine, followed to its end: by the page while it is open, and every 30 seconds by the
+/// <c>StudioReadsWorker</c> whether or not anyone is looking, so leaving the page never loses a song (the engine
+/// keeps a finished job's result for 15 minutes only).
+/// </summary>
+public static class StudioReads
+{
+    /// <summary>
+    /// Asks the engine where the song's read stands and keeps the outcome on the project: the reading once done, a plain
+    /// reason if it failed or the engine lost it, else the progress line. The percent while it is still going; the
+    /// caller saves. An engine that cannot be reached for now changes nothing: the read is still the engine's.
+    /// </summary>
+    public static async Task<int?> FollowAsync(StudioProject project, IStudioEngine engine, DateTime now, CancellationToken ct)
+    {
+        if (project.Status != StudioStatus.Reading || project.WorkerJobId is not { } jobId)
+            return null;
+        var status = await engine.ReadingAsync(jobId, ct);
+        if (status.IsFailure)
+        {
+            if (status.Error.Type == ErrorType.NotFound)
+                project.ReadingFailed("The engine lost this read (it restarted). Read the song again.", now);
+            return null;
+        }
+        if (status.Value is { Status: "done", ReadingJson: { } reading })
+        {
+            project.Read(reading, now);
+            return null;
+        }
+        if (status.Value.Status is "failed" or "done")
+        {
+            project.ReadingFailed(status.Value.Error ?? "The engine could not read this song.", now);
+            return null;
+        }
+        project.ReadingProgress(Progress(status.Value), now);
+        return Percent(status.Value);
     }
 
     /// <summary>The engine's own measure of how far the read is: fetching takes it to 10%, lifting the voice out of the band
@@ -182,6 +208,32 @@ public sealed class GetStudioProjectQueryHandler(IApplicationDbContext db, ICurr
         if (s.Stage == "fetching" || s.Progress < 0.10 && s.Stage != "transcribing")
             return "Fetching the song";
         return s.Progress < 0.55 ? "Lifting the voice out of the band" : "Reading the tune and the chords";
+    }
+}
+
+/// <summary>
+/// Follows every song still being read (the <c>StudioReadsWorker</c>, every 30 seconds), so a read finishes and is kept
+/// whether or not the page is open. The number of reads that ended this run.
+/// </summary>
+public sealed record FollowStudioReadsCommand : IRequest<Result<int>>;
+
+public sealed class FollowStudioReadsCommandHandler(IApplicationDbContext db, IStudioEngine engine, IDateTimeProvider clock)
+    : IRequestHandler<FollowStudioReadsCommand, Result<int>>
+{
+    public async Task<Result<int>> Handle(FollowStudioReadsCommand request, CancellationToken ct)
+    {
+        var reading = await db.StudioProjects.Where(p => p.Status == StudioStatus.Reading)
+            .OrderBy(p => p.UpdatedAtUtc).Take(20).ToListAsync(ct);
+        var ended = 0;
+        foreach (var project in reading)
+        {
+            await StudioReads.FollowAsync(project, engine, clock.UtcNow, ct);
+            if (project.Status != StudioStatus.Reading)
+                ended++;
+        }
+        if (reading.Count > 0)
+            await db.SaveChangesAsync(ct);
+        return ended;
     }
 }
 

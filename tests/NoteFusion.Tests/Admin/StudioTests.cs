@@ -147,6 +147,26 @@ public sealed class StudioTests
     }
 
     [Fact]
+    public async Task A_read_ends_and_is_kept_with_the_page_closed()
+    {
+        var (h, admin) = Setup();
+        var engine = new FakeEngine();
+        var id = (await Save(h, admin)).Value.Id;
+        await new ReadStudioSongCommandHandler(h.Db, As(admin), engine, h.Clock)
+            .Handle(new ReadStudioSongCommand(id, "https://youtu.be/abc", null, null), default);
+        var follow = new FollowStudioReadsCommandHandler(h.Db, engine, h.Clock);
+
+        Assert.Equal(0, (await follow.Handle(new FollowStudioReadsCommand(), default)).Value);  // still waiting its turn
+        engine.Reading = new StudioReadingStatus("done", null, 1, null, null, ReadingJson);
+        Assert.Equal(1, (await follow.Handle(new FollowStudioReadsCommand(), default)).Value);
+
+        var kept = await h.Db.StudioProjects.AsNoTracking().FirstAsync(p => p.Id == id);
+        Assert.Equal(StudioStatus.Read, kept.Status);
+        Assert.Equal(ReadingJson, kept.ReadingJson);
+        Assert.Equal(0, (await follow.Handle(new FollowStudioReadsCommand(), default)).Value);  // nothing left to follow
+    }
+
+    [Fact]
     public async Task A_read_the_engine_lost_is_failed_with_a_way_on()
     {
         var (h, admin) = Setup();
