@@ -314,8 +314,10 @@ export function hasTimedWork(items: readonly QueuedSend[]): boolean {
 /**
  * How a failed send is read. No answer, a timeout, a gateway that could not reach the API, a busy or
  * throttled API, or an expired session (the take goes once the person is signed in again) is the network:
- * wait, for as long as it takes. Another 5xx is the server's fault: sent again, a few times. Any other
- * answer is the server's verdict: show its sentence and keep the file.
+ * wait, for as long as it takes. Another 5xx is the server's fault: sent again, a few times, and so is an
+ * answer without the API's own error (`UNKNOWN`: every refusal the API makes names its code), which a proxy
+ * or a cut-off upload gave and a send moments later did not. Any other answer is the server's verdict: show
+ * its sentence and keep the file.
  */
 export function classifySendFailure(
   code: string | null | undefined,
@@ -325,7 +327,7 @@ export function classifySendFailure(
   if (code === "NETWORK_OFFLINE" || code === "NETWORK_TIMEOUT") return "network";
   if (!httpStatus) return "network";
   if ([401, 408, 429, 502, 503, 504].includes(httpStatus)) return "network";
-  if (httpStatus >= 500) return "server";
+  if (httpStatus >= 500 || code === "UNKNOWN") return "server";
   return "refused";
 }
 

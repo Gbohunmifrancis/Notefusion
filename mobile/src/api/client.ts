@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import { getDeviceId } from '../lib/deviceId';
 import { tokenStore } from '../lib/tokenStore';
 import { reportReachable } from '../lib/reachability';
+import { secondsLeft } from '../lib/tokenExpiry';
 import type { ApiError, TokenPairResponse } from './types';
 
 /**
@@ -163,6 +164,18 @@ function refreshAccessToken(): Promise<RefreshOutcome> {
   });
 
   return refreshInFlight;
+}
+
+/**
+ * Rotates the token pair first when the access token has under `marginSec` left, before a request too big to send
+ * twice (a take's upload). A take recorded from another app often goes up an hour or more after the app was last open,
+ * when the token has expired, and the 401 and the replay sent the whole recording twice from a phone in the background
+ * (the takes that came back "Something went wrong" were those). Nothing happens when the token is fresh or cannot be read, and a refresh
+ * that fails leaves the request to the usual 401 handling.
+ */
+export async function refreshIfDue(marginSec = 120): Promise<void> {
+  const left = secondsLeft(await tokenStore.getAccess(), Date.now());
+  if (left !== null && left < marginSec) await refreshAccessToken();
 }
 
 // Fired when refresh fails hard — the AuthProvider subscribes to force a logout.

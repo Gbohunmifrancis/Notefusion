@@ -337,6 +337,9 @@ test("no answer, a timeout, a gateway, busy or signed-out API is the network; an
   assert.equal(classifySendFailure("BILLING_FREE_TIER_LIMIT", 402), "refused");
   assert.equal(classifySendFailure("INVALID_AUDIO", 422), "refused");
   assert.equal(classifySendFailure("PAYLOAD_TOO_LARGE", 413), "refused");
+  // An answer without the API's own error (a proxy's, a cut-off upload's) is sent again, never a dead end.
+  assert.equal(classifySendFailure("UNKNOWN", 400), "server");
+  assert.equal(classifySendFailure("UNKNOWN", 404), "server");
 });
 
 test("the API's and the worker's words for a lost job are ours; the recording's are not", () => {

@@ -3,7 +3,7 @@ import { AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { AxiosError } from "axios";
 import { transcriptionsApi, type SubmitOptions } from "../api/endpoints";
-import { safeReason, toApiError } from "../api/client";
+import { refreshIfDue, safeReason, toApiError } from "../api/client";
 import { dirAt, fileExists, fileSize, keepAudio, listDir, readText, removeDir, removeFile, removeUri, uriIn, writeText } from "./blobStore";
 import { probeApi } from "./connectivity";
 import { dataSaverOn } from "./dataSaver";
@@ -345,6 +345,8 @@ async function sendOne(take: QueuedSend): Promise<boolean> {
     return true;
   }
   try {
+    // A take sent long after the app was last open would otherwise go up twice: once to hear the token expired.
+    await refreshIfDue();
     const res = await transcriptionsApi.submit(take.fileUri, take.fileName, take.opts as SubmitOptions, {
       onUploadProgress: (fraction) => {
         progress.set(take.id, fraction);
@@ -367,11 +369,11 @@ async function sendOne(take: QueuedSend): Promise<boolean> {
     }
     if (kind === "server") {
       update(take.id, { type: "server_error", code: err.code, message: err.message, now: Date.now() });
-      void logAnalyticsEvent("take_server_error", { status });
+      void logAnalyticsEvent("take_server_error", { status, code: err.code });
       return false;
     }
     update(take.id, { type: "refused", code: err.code, message: err.message });
-    void logAnalyticsEvent("take_refused", { code: err.code });
+    void logAnalyticsEvent("take_refused", { code: err.code, status });
     return true;
   }
 }
