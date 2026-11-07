@@ -188,6 +188,24 @@ def test_every_arrangeme_pdf_rule_passes(fmt):
     assert "Test Song" in xml and "Ada Obi" in xml
 
 
+def test_the_head_is_laid_out_as_arrangemes_guide_shows_it():
+    from pypdf import PdfReader
+    import io
+
+    _arr, _xml, pdf, _pages = _sheet("easy_piano")
+    page = PdfReader(io.BytesIO(pdf)).pages[0]
+    placed: list[tuple[str, float, float]] = []
+    page.extract_text(visitor_text=lambda t, cm, tm, _f, _s: t.strip() and placed.append((t.strip(), tm[4], tm[5])))
+    text = " ".join(t for t, _x, _y in placed)
+    assert "TEST SONG" in text
+    assert "Words and Music by" in text and "ADA OBI and TUNDE BELLO" in text
+    arranged = next(x for t, x, _y in placed if t.startswith("Arranged by"))
+    words = next(x for t, x, _y in placed if t.startswith("Words and Music by"))
+    assert arranged < engrave.PAGE_W / 3 < words  # the arranger top-left, the song credit top-right
+    assert engrave._credit_lines("By Olamide Gbenga Adedeji, Kareem Temitayo", 9, 250) == [
+        "By", "OLAMIDE GBENGA ADEDEJI, KAREEM TEMITAYO"]
+
+
 def test_a_notice_left_off_the_first_page_is_caught():
     _arr, _xml, pdf, _pages = _sheet("easy_piano")
     other = engrave.Credits(title=CREDITS.title, writers=CREDITS.writers,

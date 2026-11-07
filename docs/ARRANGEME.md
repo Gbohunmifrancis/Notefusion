@@ -82,7 +82,9 @@ Scott Harris, [Selling Sheet Music ep. 4](https://sellingsheetmusic.com/ep-4-get
    (`rhythm.for_print`), a key and register for the format (easy piano at most one sharp or flat, the right hand C4–C6,
    a left hand of root-and-fifth a bar at a time from the song's own chords; SATB at most three, the tune in the
    soprano's range, alto, tenor and bass voiced by `harmony.harmonise`, words under every part, a held close), engraved
-   by Verovio on US Letter with the title block, the credits and the copyright footer drawn word for word
+   by Verovio on US Letter with the head laid out as ArrangeMe's own guide shows it (the title in capitals in the middle,
+   a show credit under it when there is one, "Arranged by" and the arranger top-left, the song credit top-right with the
+   names in capitals, the page number top-right) and the copyright footer at the bottom of page 1, all word for word
    (`engrave.py`), then checked (`checks.py`: Letter portrait, under 15 MB, unencrypted, fonts embedded, the notice on
    page 1, nothing in the bottom 3/8", credits filled; and ranges, key, rhythm, words).
 4. **Download** the PDF (and the MusicXML to polish in MuseScore), and upload it on ArrangeMe by hand, with the drafted
