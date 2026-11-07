@@ -123,6 +123,9 @@ public interface IApplicationDbContext
     /// <summary>The switches that change what everyone sees (the Christmas season), one row per key.</summary>
     DbSet<FeatureFlag> FeatureFlags { get; }
 
+    /// <summary>The publishing studio's songs: arrangements made for sale on ArrangeMe (admin only).</summary>
+    DbSet<StudioProject> StudioProjects { get; }
+
     /// <summary>The admins' "someone just paid" push: one claim per completed payment, and what became of it.</summary>
     DbSet<AdminPaymentAlert> AdminPaymentAlerts { get; }
 

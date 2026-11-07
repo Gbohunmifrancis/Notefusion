@@ -15,3 +15,16 @@
 - How it is used: run as a separate program (`NF_OCR_BIN`, default `tesseract`) by `app/pipeline/page_words.py` on the
   first pages of a photographed or PDF score, to read the title and words printed there and name the hymn among those
   sung to the matched tune. The text is used for that job only and kept nowhere.
+
+## Verovio, CairoSVG, pypdf and the fonts — the publishing studio's PDFs
+
+- Verovio: https://github.com/rism-digital/verovio (version 6.4.1 from PyPI), GNU Lesser General Public License v3.0.
+  Imported unmodified by `app/studio/engrave.py` to engrave an arrangement's MusicXML into SVG pages (its own Leipzig
+  music font, drawn as shapes).
+- CairoSVG: https://github.com/Kozea/CairoSVG (version 2.9.1), GNU Lesser General Public License v3.0, on Debian's
+  `libcairo2` (LGPL-2.1 / MPL-1.1): turns each page into PDF, unmodified.
+- pypdf: https://github.com/py-pdf/pypdf (version 7.0.0), BSD 3-Clause: joins the pages and reads them back for the
+  checks in `app/studio/checks.py`.
+- Liberation Serif (Debian's `fonts-liberation`, SIL Open Font License 1.1) and DejaVu Sans (`fonts-dejavu-core`, a
+  free licence based on the Bitstream Vera licence): embedded in the PDFs as their text faces.
+- Used only for the admin console's publishing studio (docs/ARRANGEME.md); no user's transcription goes through them.

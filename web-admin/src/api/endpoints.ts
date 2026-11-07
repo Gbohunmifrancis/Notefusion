@@ -640,3 +640,101 @@ export const draftSupportReply = (id: string) =>
 
 export const setSupportClosed = (id: string, closed: boolean) =>
   request<void>(`/api/admin/support/conversations/${encodeURIComponent(id)}/${closed ? "close" : "reopen"}`, { method: "POST" });
+
+// ── Publishing studio (ArrangeMe) ─────────────────────────────────────────────
+
+export type StudioFormat = "satb" | "easy_piano";
+export type StudioStatus = "Draft" | "Reading" | "Read" | "Failed";
+
+export interface StudioProjectSummary {
+  id: string;
+  title: string;
+  artist: string;
+  format: StudioFormat;
+  status: StudioStatus;
+  statusDetail: string | null;
+  hasSheet: boolean;
+  passesRules: boolean | null;
+  updatedAtUtc: string;
+}
+
+export interface StudioCheck {
+  id: string;
+  ok: boolean;
+  level: "must" | "should";
+  label: string;
+  detail: string;
+}
+
+export interface StudioSummary {
+  key: string;
+  timeSignature: string;
+  tempo: number;
+  pages: number;
+  transposedBy: number;
+  bytes: number;
+  report: Record<string, unknown>;
+}
+
+export interface StudioProject {
+  id: string;
+  title: string;
+  artist: string;
+  writers: string;
+  copyrightNotice: string;
+  arranger: string;
+  format: StudioFormat;
+  lyrics: string;
+  sourceUrl: string | null;
+  sourceFileName: string | null;
+  status: StudioStatus;
+  statusDetail: string | null;
+  reading: { key: string | null; timeSignature: string | null; tempo: number | null; notes: number; chords: number; seconds: number | null } | null;
+  hasSheet: boolean;
+  arrangedFormat: StudioFormat | null;
+  arrangedAtUtc: string | null;
+  checks: StudioCheck[] | null;
+  summary: StudioSummary | null;
+  description: string;
+  createdAtUtc: string;
+  updatedAtUtc: string;
+}
+
+export interface StudioProjectFields {
+  title: string;
+  artist: string;
+  writers: string;
+  copyrightNotice: string;
+  arranger: string;
+  format: StudioFormat;
+  lyrics: string;
+}
+
+export const getStudioProjects = (signal?: AbortSignal) =>
+  request<StudioProjectSummary[]>("/api/admin/studio/projects", signal ? { signal } : {});
+
+export const getStudioProject = (id: string, signal?: AbortSignal) =>
+  request<StudioProject>(`/api/admin/studio/projects/${encodeURIComponent(id)}`, signal ? { signal } : {});
+
+export const createStudioProject = (fields: StudioProjectFields) =>
+  request<StudioProject>("/api/admin/studio/projects", { method: "POST", body: fields });
+
+export const saveStudioProject = (id: string, fields: StudioProjectFields) =>
+  request<StudioProject>(`/api/admin/studio/projects/${encodeURIComponent(id)}`, { method: "PUT", body: fields });
+
+export const deleteStudioProject = (id: string) =>
+  request<void>(`/api/admin/studio/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** Reads the song on the engine's studio lane: a song link, or a recording of it. */
+export function readStudioSong(id: string, source: { url: string } | { file: File }) {
+  const form = new FormData();
+  if ("url" in source) form.append("url", source.url);
+  else form.append("audio", source.file, source.file.name);
+  return request<StudioProject>(`/api/admin/studio/projects/${encodeURIComponent(id)}/read`, { method: "POST", body: form });
+}
+
+export const arrangeStudioSong = (id: string) =>
+  request<StudioProject>(`/api/admin/studio/projects/${encodeURIComponent(id)}/arrange`, { method: "POST" });
+
+export const getStudioFile = (id: string, kind: "pdf" | "musicxml", signal?: AbortSignal) =>
+  requestBlob(`/api/admin/studio/projects/${encodeURIComponent(id)}/files/${kind}`, signal ? { signal } : {});

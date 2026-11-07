@@ -15,6 +15,7 @@ import {
   ListMusic,
   LogOut,
   Megaphone,
+  FileMusic,
   MessageSquareHeart,
   MessagesSquare,
   MicVocal,
@@ -125,6 +126,7 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
       { to: "/blog-analytics", label: "Blog analytics", icon: BookOpenText },
       { to: "/inbox", label: "Mail", icon: Inbox },
       { to: "/social", label: "Social", icon: Megaphone },
+      { to: "/studio", label: "Publishing studio", icon: FileMusic },
     ],
   },
   {

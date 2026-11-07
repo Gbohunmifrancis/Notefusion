@@ -9,13 +9,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-# libsndfile1 for soundfile/librosa audio I/O.
+# libsndfile1 for soundfile/librosa audio I/O. libcairo2 and the two font families for the
+# publishing studio's PDFs (app/studio/engrave.py): Liberation Serif is the standard, Times-metric
+# text font ArrangeMe asks for, DejaVu Sans carries the crotchet in the tempo mark.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libsndfile1 \
         ffmpeg \
         poppler-utils \
         tesseract-ocr \
         tesseract-ocr-eng \
+        libcairo2 \
+        fonts-liberation \
+        fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
 # Deno, the JavaScript runtime yt-dlp uses for YouTube's player challenges (yt-dlp-ejs).

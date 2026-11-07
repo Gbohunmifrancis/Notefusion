@@ -58,6 +58,13 @@ yt-dlp[default]>=2026.8.19
 # YouTube asks datacenter addresses for.  Pinned to the sidecar image's version.
 bgutil-ytdlp-pot-provider==2.0.2
 
+# The publishing studio (app/studio, admin only): Verovio engraves the arrangement (LGPL-3.0),
+# CairoSVG turns each page into PDF (LGPL-3.0; needs libcairo2 and the fonts the Dockerfile
+# installs), pypdf joins the pages and checks them against ArrangeMe's rules (BSD).
+verovio==6.4.1
+CairoSVG==2.9.1
+pypdf==7.0.0
+
 # Development / test
 pytest==8.3.4
 httpx==0.28.1   # required by starlette.testclient (TestClient) in tests/test_api.py
