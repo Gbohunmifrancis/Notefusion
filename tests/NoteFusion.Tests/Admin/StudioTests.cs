@@ -115,13 +115,35 @@ public sealed class StudioTests
 
         var waiting = await get.Handle(new GetStudioProjectQuery(id), default);
         Assert.Equal("Reading", waiting.Value.Status);
-        Assert.Contains("no one else", waiting.Value.StatusDetail);
+        Assert.Equal("Waiting: 2 transcriptions ahead of it", waiting.Value.StatusDetail);
+        Assert.Equal(0, waiting.Value.ReadingPercent);
+
+        engine.Reading = new StudioReadingStatus("processing", "separating", 0.347, null, null, null);
+        var lifting = await get.Handle(new GetStudioProjectQuery(id), default);
+        Assert.Equal(34, lifting.Value.ReadingPercent);
+        Assert.Equal("Lifting the voice out of the band", lifting.Value.StatusDetail);
 
         engine.Reading = new StudioReadingStatus("done", null, 1, null, null, ReadingJson);
         var done = await get.Handle(new GetStudioProjectQuery(id), default);
         Assert.Equal("Read", done.Value.Status);
+        Assert.Null(done.Value.ReadingPercent);
         Assert.Equal(new StudioReadingDto("C major", "4/4", 107, 1, 0, 185.2), done.Value.Reading);
         Assert.Equal("calm-down.mp3", done.Value.SourceFileName);
+    }
+
+    [Theory]
+    [InlineData("pending", null, 0.0, 0, 0, "Next: it starts the moment no one else is being transcribed")]
+    [InlineData("pending", null, 0.0, 1, 0, "Waiting: 1 transcription ahead of it")]
+    [InlineData("processing", "fetching", 0.05, null, 5, "Fetching the song")]
+    [InlineData("processing", "transcribing", 0.30, null, 30, "Lifting the voice out of the band")]  // an upload's stage while its voice is lifted
+    [InlineData("processing", "transcribing", 0.80, null, 80, "Reading the tune and the chords")]
+    [InlineData("processing", "transcribing", 1.0, null, 99, "Reading the tune and the chords")]  // 100 only once the reading is in hand
+    public void The_page_says_how_far_the_read_is_in_the_engines_own_measure(
+        string status, string? stage, double progress, int? ahead, int percent, string says)
+    {
+        var s = new StudioReadingStatus(status, stage, progress, ahead, null, null);
+        Assert.Equal(percent, GetStudioProjectQueryHandler.Percent(s));
+        Assert.Equal(says, GetStudioProjectQueryHandler.Progress(s));
     }
 
     [Fact]

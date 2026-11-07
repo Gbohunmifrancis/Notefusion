@@ -163,7 +163,7 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
   const project = useQuery({
     queryKey: ["studio-project", id],
     queryFn: ({ signal }) => getStudioProject(id, signal),
-    refetchInterval: (q) => (q.state.data?.status === "Reading" ? 5000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "Reading" ? 3000 : false),
   });
   const [fields, setFields] = useState<StudioProjectFields | null>(null);
   const [url, setUrl] = useState("");
@@ -304,7 +304,8 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
       <section className="nf-panel space-y-3 p-4" aria-labelledby="studio-read">
         <h2 id="studio-read" className="text-sm font-semibold text-foreground">2 · Read the song</h2>
         <p className="text-xs text-muted-foreground">
-          Once per song. It runs on the engine&rsquo;s studio lane, which waits until no one else is being transcribed, so it can take a few minutes.
+          Once per song. It starts the moment no one else is being transcribed and then has the whole engine to itself; a
+          whole song takes a few minutes.
         </p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
           <input value={url} onChange={(e) => { setUrl(e.target.value); setFile(null); }} inputMode="url" autoCapitalize="none"
@@ -325,6 +326,21 @@ function Editor({ id, onDeleted }: { id: string; onDeleted: () => void }) {
             {p.statusDetail ? `: ${p.statusDetail}` : ""}
           </span>
         </div>
+        {reading && p.readingPercent != null && (
+          <div className="space-y-1">
+            <div
+              role="progressbar"
+              aria-label="How far the song has been read"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={p.readingPercent}
+              className="h-2 w-full overflow-hidden rounded-full bg-muted"
+            >
+              <div className="h-full rounded-full bg-blue-600 transition-[width] duration-700" style={{ width: `${p.readingPercent}%` }} />
+            </div>
+            <p className="text-sm font-semibold tabular-nums text-foreground">{p.readingPercent}%</p>
+          </div>
+        )}
         {p.reading && (
           <p className="text-xs text-muted-foreground">
             Heard {p.reading.notes} notes and {p.reading.chords} chord changes
