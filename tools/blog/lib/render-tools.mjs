@@ -207,7 +207,7 @@ const TOOLS = [
       { q: "Can I use the sheet music I make?", a: "NoteFusion makes the sheet for your own practice and rehearsal. The song's copyright stays with its owners, so printing it for others or publishing it may need their permission or your church's licence." },
       { q: "How long a song can it do?", a: "The free preview reads 30 seconds. With Pro, or a song bought on its own, a link is read for up to six minutes, so most songs fit whole; you can also pick just the section you want." },
     ],
-    guides: ["how-to-transcribe-a-song-into-tonic-solfa", "how-to-teach-a-choir-a-new-song", "how-to-find-the-doh-of-a-song"],
+    guides: ["how-to-get-tonic-solfa-from-a-youtube-song", "how-to-transcribe-a-song-into-tonic-solfa", "how-to-teach-a-choir-a-new-song", "how-to-find-the-doh-of-a-song"],
   },
   {
     slug: "sheet-music-to-tonic-solfa",
@@ -263,7 +263,7 @@ const TOOLS = [
       { q: "How is a minor key written in Tonic Solfa?", a: "La-based: a minor key keeps the doh of its relative major and the tune centres on lah. A tune in A minor reads l, t, d, with doh on C. NoteFusion writes minor keys this way." },
       { q: "Where do I import a file?", a: "In the NoteFusion Android app: open Record, then Import, and choose a MusicXML (.musicxml, .xml, .mxl), MIDI (.mid) or ABC (.abc) file." },
     ],
-    guides: ["how-to-read-staff-notation-if-you-know-solfa", "key-signatures-explained-for-singers", "la-based-minor-explained", "chromatic-notes-in-tonic-solfa", "how-to-read-rhythm-in-tonic-solfa", "tonic-solfa-vs-staff-notation"],
+    guides: ["convert-staff-notation-to-tonic-solfa", "how-to-read-staff-notation-if-you-know-solfa", "key-signatures-explained-for-singers", "la-based-minor-explained", "chromatic-notes-in-tonic-solfa", "how-to-read-rhythm-in-tonic-solfa", "tonic-solfa-vs-staff-notation"],
   },
   {
     slug: "tonic-solfa-of-worship-songs",
@@ -302,7 +302,7 @@ ${WORSHIP_HYMNS.map((slug) => {
       { q: "Can I get the alto, tenor and bass parts?", a: "Yes. Ask for parts and NoteFusion writes alto, tenor and bass under the tune, the way a hymn book prints them (Pro, with one free to try). A recording of your choir singing in parts can also be read in choir mode, which writes each part it hears." },
       { q: "Is it free?", a: "Your first 30 seconds here need no account. A free account starts with 2 transcriptions that have everything Pro has, songs included, then gives you 1 a week of anything you sing, record or upload (its first minute). More songs from a link need Pro, or buy that one song." },
     ],
-    guides: ["how-to-teach-a-choir-a-new-song", "satb-parts-explained", "tonic-solfa-for-keyboard-players", "how-to-choose-the-right-key-for-your-choir", "how-to-find-the-doh-of-a-song"],
+    guides: ["how-to-write-solfa-for-praise-and-worship-songs", "how-to-teach-a-choir-a-new-song", "satb-parts-explained", "tonic-solfa-for-keyboard-players", "how-to-choose-the-right-key-for-your-choir", "how-to-find-the-doh-of-a-song"],
   },
 ];
 
