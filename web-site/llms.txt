@@ -1,0 +1,57 @@
+# NoteFusion
+
+> NoteFusion transcribes music into Tonic Solfa (movable doh) and staff notation. Sing, hum or play a tune, upload a recording, paste a YouTube, Spotify or Apple Music link, or photograph a printed page, and it writes the melody out in solfa with the staff notation under it, in the key it was sung in. It works in the browser at notefusion.studio/app and as an Android app. Built for choir directors, worship teams, music teachers, singers and instrumentalists, especially those who read Tonic Solfa (common in church choirs in Nigeria, Ghana and across Africa, and in the UK).
+
+What it does:
+
+- Movable-doh Tonic Solfa as a hymn book prints it: doh is the key note in all 24 keys, minor keys are la-based, chromatic notes are named for where they go (de, re, fe, se, le up; ra, ma, sa, la, ta down), octave marks on every note, bars and time signature.
+- Staff notation (MusicXML), MIDI and PDF of the same notes.
+- Songs with a band: the voice is separated from the instruments before it is written out.
+- Choir parts: alto, tenor and bass written under a tune on request, or a choir recording read part by part.
+- Photos and PDFs of printed music, in staff notation or in Tonic Solfa, read into an editable sheet.
+- Hundreds of public-domain hymns already written out in solfa with their words, and "hum to find a hymn".
+- Practice: sight-singing drills, scales, intervals, rhythm and singing marked note by note.
+
+Free and paid:
+
+- The first 30 seconds on the website need no account.
+- A free account starts with 2 transcriptions that have everything Pro has, then gives 1 transcription a week of anything you record or upload (its first minute), with no card.
+- Pro (monthly or yearly) adds whole songs from links, six-minute recordings, parts, every export format and playback. A single song can also be bought on its own. A choir plan covers a director and 25 singers.
+
+## Main pages
+
+- [Home](https://notefusion.studio/): what NoteFusion does, with a free 30-second try.
+- [Web app](https://notefusion.studio/app): record, upload, paste a link or a photo of sheet music.
+- [Android app](https://play.google.com/store/apps/details?id=com.notefusion.com): the same account on the phone, with an offline library.
+
+## Free tools
+
+- [Tonic Solfa converter](https://notefusion.studio/tools/tonic-solfa-converter): convert any song or recording to Tonic Solfa.
+- [Hum to sheet music](https://notefusion.studio/tools/hum-to-sheet-music): hum or sing a tune and get sheet music.
+- [YouTube to sheet music](https://notefusion.studio/tools/youtube-to-sheet-music): a song link to solfa and staff notation.
+- [Sheet music to Tonic Solfa](https://notefusion.studio/tools/sheet-music-to-tonic-solfa): staff notation (a photo, PDF or file) to solfa.
+- [Tonic Solfa of worship songs](https://notefusion.studio/tools/tonic-solfa-of-worship-songs): worship songs and hymns in solfa, with parts.
+
+## Hymns and guides
+
+- [Hymns in Tonic Solfa](https://notefusion.studio/hymns): public-domain hymns with solfa, staff and words.
+- [Hum to find a hymn](https://notefusion.studio/hymns/identify): hum a tune and find which hymn it is.
+- [Blog](https://notefusion.studio/blog): how to read Tonic Solfa, find the doh, teach a choir a new song.
+
+## Comparisons
+
+- [ScoreCloud alternative](https://notefusion.studio/compare/scorecloud-alternative)
+- [Sing2Notes alternative](https://notefusion.studio/compare/sing2notes-alternative)
+- [Melody Scanner alternative](https://notefusion.studio/compare/melody-scanner-alternative)
+
+## Elsewhere
+
+- [X](https://x.com/NoteFusion)
+- [Instagram](https://www.instagram.com/notefusion.studio/)
+- [TikTok](https://www.tiktok.com/@notefusion)
+- [Product Hunt](https://www.producthunt.com/products/notefusion)
+
+## Policies
+
+- [Privacy policy](https://notefusion.studio/privacy)
+- [Terms](https://notefusion.studio/terms)
