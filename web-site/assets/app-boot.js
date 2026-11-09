@@ -9,6 +9,8 @@
    then a form sent (Enter, or a tap on Sign in) is held rather than sent as a page load, which would reload the
    page and lose what was typed; app.js sends it on taking over (NfBoot.takeSubmit).
    The storage keys are app.js's ("nf.web.tokens", "nf.web.join"); tests/app-boot.test.mjs keeps them in step.
+   Signed out, the sign-in screen is what paints, so Google's button script is asked for here, beside the page's own
+   files; a stored session (or a guest's preview) never fetches it, until app.js opens its sign-in screen (loadGoogle).
    Loaded as a plain blocking <script src> in <head> (never async/defer) so it runs before the body paints; a
    file rather than inline so the Content-Security-Policy needs no inline script. */
 (function () {
@@ -20,6 +22,9 @@
     var join = stored("nf.web.join");
     if (q.get("signup")) root.classList.add("nf-signup");
     if (q.get("join") || (join && join.code && Date.now() - join.at < 24 * 60 * 60 * 1000)) root.classList.add("nf-join");
+    var gsi = document.createElement("script");
+    gsi.id = "gsi-client"; gsi.async = true; gsi.src = "https://accounts.google.com/gsi/client";
+    document.head.appendChild(gsi);
   }
   document.addEventListener("submit", function (e) {
     if (!root.classList.contains("nf-boot")) return;

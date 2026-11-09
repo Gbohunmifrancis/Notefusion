@@ -57,9 +57,12 @@ test("a lookup refused only for now keeps Transcribe, as the phone's lookupNotNo
   assert.equal(GRACE_MS, 6000);
 });
 
-test("a link YouTube refused leads with the upload and says how to get the file (mobile lib/songLink mirrors)", () => {
+test("a link YouTube refused says to record it playing or upload the file (mobile lib/songLink mirrors)", () => {
   assert.equal(window.NfSongLink.youTubeRefusal("TRANS_LINK_REFUSED"), true);
   assert.equal(window.NfSongLink.youTubeRefusal("TRANS_LINK_POST_REFUSED"), false);
   assert.equal(window.NfSongLink.youTubeRefusal(null), false);
-  assert.match(window.NfSongLink.SAVE_AUDIO_TIP, /screen recorder/);
+  // The two ways on that work on any phone: never a screen recording.
+  assert.equal(window.NfSongLink.YOUTUBE_REFUSED, "YouTube wouldn't let us fetch this one. Play it and record it here, or upload the audio file.");
+  assert.doesNotMatch(window.NfSongLink.YOUTUBE_REFUSED, /screen/i);
+  assert.equal(window.NfSongLink.SAVE_AUDIO_TIP, undefined);
 });

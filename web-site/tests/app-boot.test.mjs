@@ -23,7 +23,11 @@ function run({ search = "", items = {}, storageThrows = false, now = Date.now() 
   const localStorage = { getItem: (k) => (k in items ? items[k] : null) };
   const window = {};
   Object.defineProperty(window, "localStorage", { get() { if (storageThrows) throw new Error("SecurityError"); return localStorage; } });
-  const document = { documentElement: root, addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }) };
+  const scripts = [];
+  const document = {
+    documentElement: root, addEventListener: (type, fn, capture) => listeners.push({ type, fn, capture }),
+    createElement: (tag) => ({ tag }), head: { appendChild: (el) => scripts.push(el) },
+  };
   const DateNow = { now: () => now };
   vm.runInNewContext(boot, { window, document, location: { search }, URLSearchParams, JSON, Date: DateNow });
   const submit = (target) => {
@@ -31,7 +35,7 @@ function run({ search = "", items = {}, storageThrows = false, now = Date.now() 
     for (const l of listeners) if (l.type === "submit") l.fn({ target, preventDefault: () => { prevented = true; } });
     return prevented;
   };
-  return { classes: [...root.classList.set].filter((c) => c !== "nf-boot").sort(), root, listeners, submit, NfBoot: window.NfBoot };
+  return { classes: [...root.classList.set].filter((c) => c !== "nf-boot").sort(), root, listeners, submit, scripts, NfBoot: window.NfBoot };
 }
 
 test("signed out, the HTML's sign-in screen is the first paint", () => {
@@ -62,6 +66,20 @@ test("a sign-up link paints Create account; an invite paints its note", () => {
   const kept = (hoursAgo) => JSON.stringify({ code: "ABCD1234", at: now - hoursAgo * 3600 * 1000 });
   assert.deepEqual(run({ now, items: { "nf.web.join": kept(23) } }).classes, ["nf-join"]);
   assert.deepEqual(run({ now, items: { "nf.web.join": kept(25) } }).classes, []);
+});
+
+test("Google's sign-in script is asked for only when the sign-in screen is what paints", () => {
+  const gsi = [{ tag: "script", id: "gsi-client", async: true, src: "https://accounts.google.com/gsi/client" }];
+  assert.deepEqual(run().scripts, gsi);
+  assert.deepEqual(run({ search: "?signup=1" }).scripts, gsi);
+  // A stored session, or a guest's preview, opens the app: nothing of Google's is fetched.
+  assert.deepEqual(run({ items: { "nf.web.tokens": JSON.stringify({ accessToken: "a", refreshToken: "r" }) } }).scripts, []);
+  assert.deepEqual(run({ search: "?preview=job-1" }).scripts, []);
+  // The page carries no tag of its own; app.js asks for it when its sign-in screen opens later, once.
+  assert.doesNotMatch(html, /<script[^>]+accounts\.google\.com/);
+  assert.match(app, /var gsiTag = document\.getElementById\("gsi-client"\);/);
+  assert.match(app, /function loadGoogle\(\) \{\s*\n\s*if \(gsiTag\) return;/);
+  assert.match(app, /gsiTag\.src = "https:\/\/accounts\.google\.com\/gsi\/client";/);
 });
 
 test("a form sent before app.js is held, then handed over once", () => {

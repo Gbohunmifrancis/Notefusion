@@ -245,7 +245,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   only if the pinned PO-token plugin still imports on it (`pot_plugin_loads`, also in the probe's ladder); every call
   carries `--force-ipv4` (`NF_YTDLP_FORCE_IPV4`). A link job YouTube refused (worker `failure_code` refused/blocked) comes
   back `errorCode: "TRANS_LINK_REFUSED"` (`JobFailures.CodeFor`, kept on the row), and the clients lead with uploading the
-  file and one line on saving it (web `NfSongLink.youTubeRefusal`/`SAVE_AUDIO_TIP` ↔ phone `lib/songLink`).
+  file and one line on saving it (web `NfSongLink.youTubeRefusal`/`YOUTUBE_REFUSED`, with Record it here / Upload the audio file ↔ phone `lib/songLink`).
   Each resolve that asks yt-dlp and each link job logs one `link_attempt` line (outcome, rung, running
   totals, block rate; no URL), and expired cookies log `ytdlp_cookies_rejected`. `python -m app.ingest.probe` (run by
   `check-ec2.yml`) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not
@@ -1186,6 +1186,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   second. CSS base styles are the phone's, `min-width` queries go upward; tap targets ≥ 44 px, inputs ≥ 16 px, no
   horizontal scroll, dialogs fit `100dvh`; images sized for phones (AVIF/WebP `srcset`), fonts self-hosted
   (`assets/fonts/`), heavy libraries (OSMD, jsPDF, the piano) loaded only when needed; a changed CSS/JS file gets a new `?v=`.
+- Web /app: the sign-up's code step is kept ten minutes (`nf.web.verify`) and reopened after a reload; six digits send
+  themselves. The shell paints from the account as last seen (`nf.web.account`: /api/me + subscription, the token's own
+  `sub` only, written only from the server's answer, dropped with the session); a Pro copy is held (`inert`) until the
+  server answers, and everything that reads the plan waits for it. Google's sign-in script is asked for only when the
+  sign-in screen shows (app-boot.js signed out, else app.js `loadGoogle`). A yes-or-no is `confirmDialog`
+  (`#confirm-dialog`, last in <main>, over any tool), never the browser's confirm(). On Data saver or 2G/3G (`savingData`)
+  a sheet's backing is fetched on the first Play. support.js: the 10 s poll asks nothing while the tab is hidden; a stream
+  that ends as it opens is retried after 2 s and 4 s, then left to the poll (`reopenAfter`).
 
 ## Commands
 
