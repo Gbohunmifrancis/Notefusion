@@ -2,6 +2,9 @@
 
 on:
   workflow_dispatch:
+  # Daily, so a YouTube route that stopped working is seen the next morning and not when a user's link fails.
+  schedule:
+    - cron: "17 5 * * *"
 
 jobs:
   test:
