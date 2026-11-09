@@ -10,7 +10,7 @@ static-ads, carousels, ad-creative, the kinetic film…). Facts here are checked
 **Hero products + prices**
 | Plan | Nigeria | Most of Africa and South/South-East Asia | Everywhere else |
 |---|---|---|---|
-| Free | the first 2 transcriptions with everything Pro has, then 1 a week (the sheet alone), no card | same | same |
+| Free | the first transcription with everything Pro has, then 1 a week (the sheet alone), no card | same | same |
 | One song (no subscription) | ₦3,000 | $1.99 | $1.99 |
 | Pro, monthly | ₦7,500 | $4.99 | $9.99 |
 | Pro, yearly | ₦60,000 | $39.99 | $79 |
@@ -31,13 +31,13 @@ links and band recordings, up to six minutes each, and goes first in the queue.
 - **What they've tried before:** writing solfa by ear, asking the one person in the choir who can, apps that give a
   20-second taste, apps full of ads, free trials that charge, and transcriptions in the wrong key.
 - **Top 3 objections:** "Will it get the doh right?" (it shows the likely dohs and lets you choose); "Is it really
-  free?" (the first 2 transcriptions with everything Pro has, then 1 a week, no card, no ads); "Does it work for our songs?" (hymns, choruses, Afrobeats and
+  free?" (the first transcription with everything Pro has, then 1 a week, no card); "Does it work for our songs?" (hymns, choruses, Afrobeats and
   highlife lines are all measured; a sung take is read for its first three minutes).
 
 ## Proof we can use
 - **Reviews (count + average):** [PROOF] (read them off the Play Console before quoting).
 - **Best 3 quotes (exact words):** [PROOF]
-- **Numbers we can prove:** the first 2 transcriptions with everything Pro has, then 1 free every week; a recording read for three minutes free, six on Pro; 250
+- **Numbers we can prove:** the first transcription with everything Pro has, then 1 free every week; a recording read for three minutes free, six on Pro; 250
   hymns with words and over 500 more hymn tunes in the app; Practice in ten grades; a choir plan for up to 25 singers;
   a photographed hymn page read note for note 99% of the time in our tests (engraved hymn pages; say "in our tests").
 

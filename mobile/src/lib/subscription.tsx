@@ -89,7 +89,7 @@ interface SubscriptionState {
    * answered — copy that shows it pairs it with `known`.
    */
   freeTrialRemaining: number;
-  /** The trial's size (2), from the server once it has answered. */
+  /** The trial's size (1), from the server once it has answered. */
   freeTrialTotal: number;
   /** This week's free hums and recordings left, the trial and bought ones apart (fails open like `trialRemaining`). */
   freeRemaining: number;
@@ -134,7 +134,7 @@ const SubscriptionContext = createContext<SubscriptionState | undefined>(undefin
 
 /**
  * Only used before the server has answered. The real numbers always come from the
- * server (`FreeTier.TrialGenerationsFor`, one a week everywhere, after the trial's two); these match a new account's
+ * server (`FreeTier.TrialGenerationsFor`, one a week everywhere, after the trial's one); these match a new account's
  * so the pill does not change under the user when the answer lands, and keep a dropped
  * request from looking like an exhausted allowance.
  */

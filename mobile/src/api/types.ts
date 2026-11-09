@@ -1270,7 +1270,7 @@ export interface Subscription {
    * free one; only those that came out well count. Already counted in `trialGenerationsRemaining`. Zero on Pro.
    */
   freeTrialRemaining?: number;
-  /** The trial's size (2). */
+  /** The trial's size (1). */
   freeTrialTotal?: number;
   /**
    * Show banner ads (server's Ads/AppAds): a free account after its trial that has never paid, in the test group, while

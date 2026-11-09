@@ -43,7 +43,7 @@ import { audioRefused, canImport, isPageFile, isScoreFile } from "../lib/importF
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
-import { FREE_TRIAL_TRANSCRIPTIONS, trialLine } from "../lib/freeWeek";
+import { trialLine } from "../lib/freeWeek";
 import { billingApi, previewApi } from "../api/endpoints";
 import type { Plan } from "../api/types";
 import {
@@ -1628,7 +1628,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
             or our fault — the take is kept, with Send it again; anything else in the API's words. */}
         {guest && guestRefused?.refusal === "used" ? (
           <GuestAccountCard
-            message={`This phone has had its free preview. Create a free account: your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has.`}
+            message={`This phone has had its free preview. Create a free account: your first transcription has everything Pro has.`}
             primary="Create a free account"
             style={styles.errCard}
           />

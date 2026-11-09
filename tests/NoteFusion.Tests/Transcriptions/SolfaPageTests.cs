@@ -4,6 +4,7 @@ using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Application.Transcriptions.SolfaPages;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.Ai;
 using NoteFusion.Shared.Results;
@@ -152,6 +153,10 @@ public sealed class SolfaPageTests
         using var h = new TestHarness(Now);
         var user = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("pw"), Now.AddDays(-5));
         h.Db.Users.Add(user);
+        // Three pages are sent below: the trial's one, the week's one, and a song bought for the third.
+        var tx = PaymentTransaction.Create(user.Id, Guid.NewGuid(), PaymentProvider.Paystack, "checkout:x", "NF_x", 300_000, "NGN", Now.AddDays(-2));
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(user.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 300_000, "NGN", "One song", Now.AddDays(-2)));
         h.Db.SaveChanges();
         var api = new RecordingApi();
 

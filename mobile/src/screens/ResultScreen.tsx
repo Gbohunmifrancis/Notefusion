@@ -120,7 +120,6 @@ import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/pl
 import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
 import { watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
-import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
 import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
@@ -3355,8 +3354,8 @@ export function ResultScreen({ route, navigation }: Props) {
           title={view.notes.length === 0 ? "Record it again" : "Keep this sheet"}
           message={
             view.notes.length === 0
-              ? `Create a free account to record it again. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
-              : `Save it to your Library, hear it in four parts and share it with your choir. Your first ${FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has, then one is free each week.`
+              ? `Create a free account to record it again. Your first transcription has everything Pro has, then one is free each week.`
+              : `Save it to your Library, hear it in four parts and share it with your choir. Your first transcription has everything Pro has, then one is free each week.`
           }
           primary={view.notes.length === 0 ? "Create a free account" : "Create a free account to keep it"}
           style={[styles.keepCard, { bottom: insets.bottom + 10 }]}

@@ -1,6 +1,6 @@
 /* A free account's weekly transcriptions: how many are left and when they come back.
  *
- * After their trial (the first 2 transcriptions), free accounts get 1 hummed or recorded transcription a week; the week turns every Friday at 17:00
+ * After their trial (the first transcription), free accounts get 1 hummed or recorded transcription a week; the week turns every Friday at 17:00
  * UTC for everyone (FreeTier in the API). The API sends the moment as `freeResetsAtUtc`; this shows it
  * in the reader's own time ("Friday 1pm" in New York), never in another zone's. The mobile app keeps
  * its own copy in src/lib/freeWeek.ts.

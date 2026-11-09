@@ -19,7 +19,7 @@ public enum OutreachSegment
     NeverTranscribed = 3,
 
     /// <summary>
-    /// Spent the trial (both transcriptions with everything Pro has counted), never paid: what they keep, and Pro's or one
+    /// Spent the trial (its transcription with everything Pro has counted), never paid: what they keep, and Pro's or one
     /// song's price. Second in priority, after <see cref="CheckoutAbandoned"/> (<c>OutreachRules.Priority</c>).
     /// </summary>
     TrialSpent = 4

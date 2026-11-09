@@ -488,7 +488,7 @@
   }
   var AUTH_COPY = {
     login: ["Welcome back", "Sign in to open your sheets on any device."],
-    register: ["Create your account", "Free to start: your first 2 transcriptions have everything Pro has, then 1 a week. We'll email you a code to confirm your address."],
+    register: ["Create your account", "Free to start: your first transcription has everything Pro has, then 1 a week. We'll email you a code to confirm your address."],
     verify: ["Check your email", "One code and you're in."]
   };
   function showAuthForm(name) {
@@ -2165,11 +2165,11 @@
   function pitchLocked() {
     closeTool(); closeFull();
     track("Tapped locked playback");
-    openUpgrade("locked", "Playback and Learn my part are Pro. Your first " + trialTotal() + " transcriptions have them, and so does a song you buy.");
+    openUpgrade("locked", (trialTotal() === 1 ? "Playback and Learn my part are Pro. Your first transcription has them" : "Playback and Learn my part are Pro. Your first " + trialTotal() + " transcriptions have them") + ", and so does a song you buy.");
   }
   /** The trial: a free account's first transcriptions, each with everything Pro has (FreeTrial in the API). */
   function trialLeft() { return !isPro() && sub ? (sub.freeTrialRemaining || 0) : 0; }
-  function trialTotal() { return sub && sub.freeTrialTotal ? sub.freeTrialTotal : 2; }
+  function trialTotal() { return sub && sub.freeTrialTotal ? sub.freeTrialTotal : 1; }
   /** A free account's one four-part harmony, until it is used. The API decides; this mirrors it. */
   function freeHarmonyLeft() { return !isPro() && !!(sub && sub.freeHarmonyAvailable); }
 

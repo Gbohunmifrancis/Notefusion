@@ -10,7 +10,6 @@ import { NOT_AN_EMAIL, emailFieldError, looksLikeEmail } from "../lib/authErrors
 import { MIN_PASSWORD, passwordStrength } from "../lib/passwordStrength";
 import { night, nightFonts } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
-import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
 
 type Props = NativeStackScreenProps<AuthStackParams, "Register">;
 
@@ -92,7 +91,7 @@ export function RegisterScreen({ navigation, route }: Props) {
       </Text>
       {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then one hummed or recorded tune a week, the sheet alone. */}
       <Text style={[nightText.lead, styles.lead]}>
-        Your first {FREE_TRIAL_TRANSCRIPTIONS} transcriptions have everything Pro has. After that, one hummed or recorded tune free every week.
+        Your first transcription has everything Pro has. After that, one hummed or recorded tune free every week.
       </Text>
 
       <View style={styles.form}>

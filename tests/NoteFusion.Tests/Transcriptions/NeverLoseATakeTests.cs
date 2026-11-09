@@ -205,8 +205,8 @@ public class NeverLoseATakeTests
 
         var a = await Submit(h, ada, api, "same-key");
         var b = await Submit(h, bola, api, "same-key");
-        await Submit(h, ada, api, null);
-        await Submit(h, ada, api, null);
+        Assert.True((await Submit(h, ada, api, null)).IsSuccess);
+        Assert.True((await Submit(h, bola, api, null)).IsSuccess);
 
         Assert.NotEqual(a.Value, b.Value);
         Assert.Equal(4, api.Submits);

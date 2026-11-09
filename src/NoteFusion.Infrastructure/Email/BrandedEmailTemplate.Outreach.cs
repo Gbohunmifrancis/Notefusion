@@ -48,13 +48,13 @@ public sealed partial class BrandedEmailTemplate
                 },
                 null),
             OutreachSegment.TrialSpent => (
-                $"Your {FreeTrial.Transcriptions} Pro transcriptions are done",
+                "Your Pro transcription is done",
                 "Your trial is done: here's what you keep",
-                "Those sheets keep playback and Learn my part for good.",
+                "That sheet keeps playback and Learn my part for good.",
                 new[]
                 {
-                    $"{founder} here, I built NoteFusion. You've used your {FreeTrial.Transcriptions} free transcriptions with everything Pro has. I hope they came out well.",
-                    $"Those sheets keep playback and Learn my part for good. From now on you get {FreeTier.TrialGenerations} free transcription a week: the sheet itself, without playback.",
+                    $"{founder} here, I built NoteFusion. You've used your free transcription with everything Pro has. I hope it came out well.",
+                    $"That sheet keeps playback and Learn my part for good. From now on you get {FreeTier.TrialGenerations} free transcription a week: the sheet itself, without playback.",
                     TrialOffer(email),
                     "And if something didn't come out right, just reply. I read every email.",
                 },

@@ -30,7 +30,7 @@ public sealed record OutreachCandidate(Guid UserId, OutreachSegment Segment);
 /// ago, never paid, not Pro, and the abandoned-checkout reminder (if any) at least two days back. Until
 /// then such an account gets no other outreach message either, so the higher priority one is not lost
 /// to the seven-day spacing.</item>
-/// <item><see cref="OutreachSegment.TrialSpent"/>: not Pro and never paid, both trial transcriptions counted
+/// <item><see cref="OutreachSegment.TrialSpent"/>: not Pro and never paid, the trial transcription counted
 /// (<see cref="FreeTrial"/>), the last within <see cref="OutreachRules.TrialSpentWithin"/>: what the trial's sheets keep
 /// and what Pro and one song cost in the account's own prices. The one message an account younger than two days may get.</item>
 /// <item><see cref="OutreachSegment.ActiveUser"/>: not Pro, account a week old, and active on three or more

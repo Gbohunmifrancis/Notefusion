@@ -48,7 +48,7 @@ function tryBox({ linkFirst = false } = {}) {
 ${linkFirst ? `${link}\n${main}` : `${main}\n${link}`}
     <div class="try-section" id="try-section"></div>
     <p class="try-status" id="try-status" aria-live="polite"></p>
-    <p class="try-note">Your first 30 seconds right here, with no account; an uploaded file is cut to its first 30 seconds. <a class="try-signup" href="/app?signup=1">Create a free account</a> for 2 full transcriptions, then 1 every week, saved to your library.</p>
+    <p class="try-note">Your first 30 seconds right here, with no account; an uploaded file is cut to its first 30 seconds. <a class="try-signup" href="/app?signup=1">Create a free account</a> for 1 full transcription, then 1 every week, saved to your library.</p>
   </div>
 </div>`;
 }
@@ -89,7 +89,7 @@ const TOOLS = [
     dek: "Sing it, hum it, upload the recording or paste a song link. NoteFusion listens, finds the doh and writes the tune out in Tonic Solfa, with the staff notation under it.",
     summary: "Any song or recording written out in solfa, in its key.",
     body: () => `<h2>Is there an app that converts a song to Tonic Solfa?</h2>
-<p>Yes. NoteFusion converts a song to Tonic Solfa from a recording, a hum, an uploaded file, a YouTube, Spotify or Apple Music link, or a photo or PDF of the printed music, and writes the staff notation of the same notes under it. It works in the browser and on Android, the first 30 seconds need no account, and a free account starts with 2 full transcriptions.</p>
+<p>Yes. NoteFusion converts a song to Tonic Solfa from a recording, a hum, an uploaded file, a YouTube, Spotify or Apple Music link, or a photo or PDF of the printed music, and writes the staff notation of the same notes under it. It works in the browser and on Android, the first 30 seconds need no account, and a free account starts with 1 full transcription.</p>
 <div class="tool-table">
 <table>
   <thead><tr><th scope="col">Way to get the solfa</th><th scope="col">From a recording or a song</th><th scope="col">Tonic Solfa</th></tr></thead>
@@ -128,10 +128,10 @@ const TOOLS = [
 <p>Dense mixes, very fast runs and a voice buried under loud instruments come out less cleanly. Sing on "la" or the words, steadily, in a quiet room, and the solfa comes out close to what you meant.</p>
 
 <h2>What is free</h2>
-<p>Your first 30 seconds on this page need no account. A free account starts with 2 transcriptions that have everything Pro has, songs and six minutes included, then gives you 1 a week of anything you record or upload (its first minute), with no card. Whole songs from a link, and recordings with a band, need Pro, or you can buy just that one song. There are no ads in the app.</p>`,
+<p>Your first 30 seconds on this page need no account. A free account starts with 1 transcription that has everything Pro has, songs and six minutes included, then gives you 1 a week of anything you record or upload (its first minute), with no card. Whole songs from a link, and recordings with a band, need Pro, or you can buy just that one song.</p>`,
     faq: [
       { q: "Is there an app that converts a song to Tonic Solfa?", a: "Yes. NoteFusion (notefusion.studio, and on Android) converts a song to Tonic Solfa from a recording, a hum, an uploaded file, a song link, or a photo or PDF of the printed music. It writes the tune in movable doh with la-based minor, puts the staff notation under it, and can add alto, tenor and bass parts for a choir." },
-      { q: "Can I convert a song to Tonic Solfa for free?", a: "Yes. Try 30 seconds here with no account. A free account then starts with 2 transcriptions that have everything Pro has, songs from a link included, and after them gives you 1 a week of anything you hum, sing, play or upload (its first minute), with no card. More whole songs need Pro or a single-song purchase." },
+      { q: "Can I convert a song to Tonic Solfa for free?", a: "Yes. Try 30 seconds here with no account. A free account then starts with 1 transcription that has everything Pro has, songs from a link included, and after it gives you 1 a week of anything you hum, sing, play or upload (its first minute), with no card. More whole songs need Pro or a single-song purchase." },
       { q: "Does it work for worship songs and hymns?", a: "Yes. Sing or play the song, or upload a recording of your church singing it, and you get its solfa in the key it was sung in. For over 250 hymns we have already written the solfa out, with the words: browse them at notefusion.studio/hymns." },
       { q: "Which doh does it use?", a: "Movable doh: doh is the key note of the key the tune is in, and minor keys are la-based. If the tune could be read in more than one key, NoteFusion offers the likely dohs and you choose. You can also move the key afterwards; the solfa stays the same and only the staff moves." },
       { q: "Can it convert staff notation to Tonic Solfa?", a: "Yes. Photograph the printed music or upload the PDF in the web app (the Sheet music tab), or import a MusicXML, MIDI or ABC file in the Android app (Record, then Import). See the sheet music to Tonic Solfa page for the details and a key-to-doh chart." },
@@ -149,7 +149,7 @@ const TOOLS = [
     summary: "A hummed or sung tune as staff notation and solfa.",
     body: () => `<h2>How to turn humming into sheet music</h2>
 <ol>
-  <li><strong>Press Record a tune</strong> and hum, whistle or sing the melody. Here you have 30 seconds with no account; a free account's first 2 transcriptions run up to six minutes and the weekly free one reads the first minute, and you can upload a voice note you already have.</li>
+  <li><strong>Press Record a tune</strong> and hum, whistle or sing the melody. Here you have 30 seconds with no account; a free account's first transcription runs up to six minutes and the weekly free one reads the first minute, and you can upload a voice note you already have.</li>
   <li><strong>Listen back</strong> and send it, or record it again.</li>
   <li><strong>Read the sheet:</strong> the notes on the staff and in solfa, in bars, with the key and the time signature. Play it back, fix any note you meant differently, and download it.</li>
 </ol>
@@ -172,9 +172,9 @@ const TOOLS = [
   <li>Ask for alto, tenor and bass parts under your tune (Pro, with one free to try), and learn each part with your own part loud and the others soft.</li>
 </ul>`,
     faq: [
-      { q: "Can I turn a voice memo into sheet music?", a: "Yes. Upload the voice note or recording from your phone (MP3, M4A, WAV, OGG, FLAC or WebM). A free account's first 2 transcriptions read up to six minutes, the weekly free one its first minute; Pro reads up to six." },
+      { q: "Can I turn a voice memo into sheet music?", a: "Yes. Upload the voice note or recording from your phone (MP3, M4A, WAV, OGG, FLAC or WebM). A free account's first transcription reads up to six minutes, the weekly free one its first minute; Pro reads up to six." },
       { q: "What if I can't sing in tune?", a: "Sing it as well as you can. NoteFusion writes each note as the scale tone you were aiming for unless you clearly sang a different one, and it follows a voice that drifts slowly flat or sharp over a long take." },
-      { q: "Is it free?", a: "Your first 30 seconds here need no account. A free account starts with 2 transcriptions that have everything Pro has, then gives you 1 a week (its first minute), no card needed. Pro adds songs from links, parts and every download format." },
+      { q: "Is it free?", a: "Your first 30 seconds here need no account. A free account starts with 1 transcription that has everything Pro has, then gives you 1 a week (its first minute), no card needed. Pro adds songs from links, parts and every download format." },
       { q: "Does it work for whistling or an instrument?", a: "Yes. Whistling, a flute, a violin or a keyboard melody work the same way. For a song with a band, the singer is separated from the instruments first (Pro, or buy that one song)." },
     ],
     guides: ["how-to-read-tonic-solfa", "time-signatures-for-choir-singers", "what-is-a-pickup-note", "how-to-read-staff-notation-if-you-know-solfa"],
@@ -200,7 +200,7 @@ const TOOLS = [
 <p>Links work for many songs, not all. YouTube sometimes refuses our downloads, and private, live, age-restricted and very long videos can't be read. If a link fails it costs you nothing: upload the audio file instead, or try a different upload of the same song.</p>
 
 <h2>What it costs</h2>
-<p>The 30-second preview on this page is free, with no account, once per device. A whole song from a link (up to six minutes, with the singer separated from the band) needs Pro, which includes 20 songs a month, or you can buy just that one song with no subscription. Anything you hum, sing or upload yourself is covered by a free account: its first 2 transcriptions have everything Pro has, songs included, then 1 a week.</p>`,
+<p>The 30-second preview on this page is free, with no account, once per device. A whole song from a link (up to six minutes, with the singer separated from the band) needs Pro, which includes 20 songs a month, or you can buy just that one song with no subscription. Anything you hum, sing or upload yourself is covered by a free account: its first transcription has everything Pro has, songs included, then 1 a week.</p>`,
     faq: [
       { q: "Does it work with Spotify and Apple Music links?", a: "Yes. NoteFusion reads the song's name from the link and finds a recording of it to transcribe, so a Spotify or Apple Music link works as a YouTube one does." },
       { q: "Why did my YouTube link fail?", a: "YouTube sometimes blocks downloads, and private, live, age-restricted and over-long videos can't be read. A failed link costs nothing. Upload the audio file instead, or paste a different upload of the same song." },
@@ -282,7 +282,7 @@ const TOOLS = [
   <li><strong>Pick the part you need</strong>: the verse, the chorus or the bridge.</li>
   <li><strong>Get the solfa</strong> with the staff notation, in the key of the recording. Move it to your choir's key in a tap; the solfa stays the same, only doh moves.</li>
 </ol>
-<p>A song with a band needs the singer separated from the instruments first: that is Pro, or buy just that one song. Anything you sing or record yourself is covered by a free account: its first 2 transcriptions have everything Pro has, then 1 a week.</p>
+<p>A song with a band needs the singer separated from the instruments first: that is Pro, or buy just that one song. Anything you sing or record yourself is covered by a free account: its first transcription has everything Pro has, then 1 a week.</p>
 
 <h2>Hymns, already written out</h2>
 <p>For the great hymns, the solfa is ready: the full tune with the words of every verse, the staff notation, a piano to sing along with and a printable PDF.</p>
@@ -300,7 +300,7 @@ ${WORSHIP_HYMNS.map((slug) => {
       { q: "Can you send me the solfa of a particular worship song?", a: "We don't publish the solfa of songs still under copyright. Sing the song or paste its link here and NoteFusion writes it out for you in a few minutes, in the key of the recording." },
       { q: "Will it be in the key my church sings it in?", a: "It is written in the key of the recording you give it. If your choir sings it lower or higher, transpose it in one tap: the solfa your singers read stays the same, only doh moves." },
       { q: "Can I get the alto, tenor and bass parts?", a: "Yes. Ask for parts and NoteFusion writes alto, tenor and bass under the tune, the way a hymn book prints them (Pro, with one free to try). A recording of your choir singing in parts can also be read in choir mode, which writes each part it hears." },
-      { q: "Is it free?", a: "Your first 30 seconds here need no account. A free account starts with 2 transcriptions that have everything Pro has, songs included, then gives you 1 a week of anything you sing, record or upload (its first minute). More songs from a link need Pro, or buy that one song." },
+      { q: "Is it free?", a: "Your first 30 seconds here need no account. A free account starts with 1 transcription that has everything Pro has, songs included, then gives you 1 a week of anything you sing, record or upload (its first minute). More songs from a link need Pro, or buy that one song." },
     ],
     guides: ["how-to-write-solfa-for-praise-and-worship-songs", "how-to-teach-a-choir-a-new-song", "satb-parts-explained", "tonic-solfa-for-keyboard-players", "how-to-choose-the-right-key-for-your-choir", "how-to-find-the-doh-of-a-song"],
   },
@@ -324,7 +324,7 @@ const COMPARISONS = [
     other: "Sing2Notes",
     maker: "Klangio",
     title: "A Sing2Notes Alternative with Tonic Solfa | NoteFusion",
-    description: "Looking for a Sing2Notes alternative? NoteFusion turns singing into sheet music and Tonic Solfa, with choir parts, hymns and 2 full transcriptions free.",
+    description: "Looking for a Sing2Notes alternative? NoteFusion turns singing into sheet music and Tonic Solfa, with choir parts, hymns and a full transcription free.",
     h1: "A Sing2Notes alternative for solfa and choirs",
     dek: "Sing2Notes and NoteFusion both turn a sung recording into sheet music. NoteFusion also writes it in Tonic Solfa, and is built around choirs: parts, hymns and learning your line.",
     source: "Sing2Notes' Google Play and App Store listings",
@@ -339,7 +339,7 @@ const COMPARISONS = [
       ["Choir parts (soprano, alto, tenor, bass)", "Written under a tune, or heard from a choir", "Not in its listing"],
       ["Hymns written out in solfa", "Over 250 with words, 500 more tunes", "Not in its listing"],
       ["Song links", "YouTube, Spotify, Apple Music", "YouTube"],
-      ["Free to try", "2 full transcriptions, then 1 a week, no card", "Free demo transcriptions"],
+      ["Free to try", "1 full transcription, then 1 a week, no card", "Free demo transcriptions"],
       ["Pay for one song", "Yes, no subscription", "Tickets or a subscription"],
       ["Practice with marking", "Ear training path; sing your part back (Pro)", "Not in its listing"],
     ],
@@ -364,8 +364,8 @@ const COMPARISONS = [
       ["A song with a band", "The singer is separated, then written out", "Not supported, per its listing"],
       ["Tonic Solfa (movable doh)", "Yes, the hymn-book way", "Not in its listing"],
       ["Choir parts (soprano, alto, tenor, bass)", "Written under a tune, or heard from a choir", "Not in its listing"],
-      ["Upload your own file", "Free: the first 2, then 1 a week", "Premium, per its listing"],
-      ["Free to try", "2 full transcriptions, then 1 a week, no card", "Microphone and YouTube, up to 40 bars"],
+      ["Upload your own file", "Free: the first one, then 1 a week", "Premium, per its listing"],
+      ["Free to try", "1 full transcription, then 1 a week, no card", "Microphone and YouTube, up to 40 bars"],
       ["Guitar tab", "No", "Yes"],
     ],
     choose: "Choose Melody Scanner for a piano or flute piece you want as a score or guitar tab. Choose NoteFusion for anything sung or hummed, for songs with a band, and for Tonic Solfa, choir parts and hymns.",
@@ -391,7 +391,7 @@ const COMPARISONS = [
       ["Choir parts (soprano, alto, tenor, bass)", "Written under a tune, or heard from a choir", "Arrangements, per its website"],
       ["Song links", "YouTube, Spotify, Apple Music", "YouTube, in Songwriter"],
       ["Hymns written out in solfa", "Over 250 with words, 500 more tunes", "Not on its website"],
-      ["Free to try", "2 full transcriptions, then 1 a week, no card", "Studio free up to 10 saved songs"],
+      ["Free to try", "1 full transcription, then 1 a week, no card", "Studio free up to 10 saved songs"],
     ],
     choose: "Choose ScoreCloud on a Mac or PC if you want a full notation editor and play a MIDI keyboard. Choose NoteFusion on an Android phone or in a browser, and whenever your singers read Tonic Solfa.",
   },
@@ -472,7 +472,7 @@ ${ctaBox("tool-" + t.slug)}
 
 function compareFaq(c) {
   return [
-    { q: `Is NoteFusion free like ${c.other}?`, a: "NoteFusion gives every free account 2 transcriptions with everything Pro has, then 1 a week of anything you sing, hum, play or upload (its first minute), with no card. More songs from a link need Pro, or you can buy one song on its own." },
+    { q: `Is NoteFusion free like ${c.other}?`, a: "NoteFusion gives every free account 1 transcription with everything Pro has, then 1 a week of anything you sing, hum, play or upload (its first minute), with no card. More songs from a link need Pro, or you can buy one song on its own." },
     { q: `Does ${c.other} write Tonic Solfa?`, a: `Its own listing and website don't mention Tonic Solfa (checked in October 2026). NoteFusion writes every transcription in movable-doh Tonic Solfa beside the staff notation.` },
     { q: "Can I open my sheets in MuseScore or Sibelius?", a: "Yes. NoteFusion exports MusicXML and MIDI with Pro, and a PDF on every plan." },
   ];
@@ -511,7 +511,7 @@ ${c.theyDo.map((line) => `  <li>${escapeHtml(line)}</li>`).join("\n")}
   <li><strong>Tonic Solfa on every sheet</strong>, written the hymn-book way: movable doh from the key, la-based minor, chromatics named de, ra, fe, ta, and octave marks.</li>
   <li><strong>Choirs:</strong> alto, tenor and bass written under any tune, a recording of a choir read part by part, and Learn my part, with your line loud and the others soft.</li>
   <li><strong>Hymns:</strong> over 250 hymns with their words and 500 more hymn tunes in solfa and staff, and a hum to find one.</li>
-  <li><strong>A fair free plan:</strong> the first 2 transcriptions with everything Pro has, then 1 a week (its first minute), no card, no ads in the app; and one song bought on its own when that is all you need.</li>
+  <li><strong>A fair free plan:</strong> the first transcription with everything Pro has, then 1 a week (its first minute), no card; and one song bought on its own when that is all you need.</li>
   <li><strong>On Android and in any browser</strong>, with the same account and your sheets kept on the phone for offline.</li>
 </ul>
 
