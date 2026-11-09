@@ -9,23 +9,33 @@ using NoteFusion.Infrastructure.Common;
 namespace NoteFusion.Infrastructure.Blog;
 
 /// <summary>
-/// Every <see cref="Interval"/>: scheduled posts whose time has come go live, and pending rebuild requests
-/// become one dispatch of the website's deploy workflow (<see cref="BlogSitePublisher"/>). Kept apart from the
-/// draft worker so a long batch of drafts never holds up a publish.
+/// Scheduled posts whose time has come go live, and pending rebuild requests become one dispatch of the website's
+/// deploy workflow (<see cref="BlogSitePublisher"/>). Rung as a rebuild request is saved, then every
+/// <see cref="WaitingInterval"/> while requests wait for their dispatch; with none, a sweep every
+/// <see cref="Interval"/> for the scheduled posts (it ran two queries every 15 seconds, changes or not). Kept apart
+/// from the draft worker so a long batch of drafts never holds up a publish.
 /// </summary>
 internal sealed class BlogSiteWorker : BackgroundService
 {
-    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+    /// <summary>How often it looks when nothing rang and nothing waits: a scheduled post goes live within this long.</summary>
+    public static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
+
+    /// <summary>How often it looks while rebuild requests wait out their quiet time, the gap after a dispatch, or a retry.</summary>
+    public static readonly TimeSpan WaitingInterval = TimeSpan.FromSeconds(15);
 
     private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<BlogSiteWorker> _logger;
     private readonly IWorkerHeartbeatTracker? _heartbeat;
+    private readonly WorkSignals? _signals;
 
-    public BlogSiteWorker(IServiceScopeFactory scopes, ILogger<BlogSiteWorker> logger, IWorkerHeartbeatTracker? heartbeat = null)
+    public BlogSiteWorker(
+        IServiceScopeFactory scopes, ILogger<BlogSiteWorker> logger, IWorkerHeartbeatTracker? heartbeat = null,
+        WorkSignals? signals = null)
     {
         _scopes = scopes;
         _logger = logger;
         _heartbeat = heartbeat;
+        _signals = signals;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -42,12 +52,14 @@ internal sealed class BlogSiteWorker : BackgroundService
         while (!stoppingToken.IsCancellationRequested)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            var waiting = false;
             try
             {
                 using var scope = _scopes.CreateScope();
                 var publisher = scope.ServiceProvider.GetRequiredService<BlogSitePublisher>();
                 var published = await publisher.PublishDueAsync(stoppingToken);
                 var dispatched = await publisher.DispatchRebuildIfDueAsync(stoppingToken);
+                waiting = publisher.RebuildWaiting;
                 _heartbeat?.RecordHeartbeat("BlogSite", sw.ElapsedMilliseconds, "Healthy",
                     $"{published} scheduled post(s) published; rebuild {(dispatched ? "dispatched" : "not needed")}");
             }
@@ -63,7 +75,11 @@ internal sealed class BlogSiteWorker : BackgroundService
 
             try
             {
-                await Task.Delay(Interval, stoppingToken);
+                // A request still waiting is looked at again soon; a new one rings, and is kept while this waits.
+                if (waiting)
+                    await Task.Delay(WaitingInterval, stoppingToken);
+                else
+                    await WorkSignals.Between(_signals, Work.BlogSite, Interval, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

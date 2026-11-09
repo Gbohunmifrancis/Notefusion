@@ -41,6 +41,16 @@ public static class LibraryFiling
     public static async Task<Transcription?> FileAsync(
         IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, TranscriptionJob job,
         TranscriptionResultDto result, CancellationToken ct)
+        => (await FileOnceAsync(db, gate, clock, backing, job, result, ct)).Sheet;
+
+    /// <summary>
+    /// <see cref="FileAsync"/>, and whether this call was the one that filed the job: false when it was filed (or
+    /// saved by hand) before, which is how the completion step, finishing a job it finds settled, knows that someone
+    /// else already has the result in hand.
+    /// </summary>
+    public static async Task<(Transcription? Sheet, bool FiledNow)> FileOnceAsync(
+        IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, TranscriptionJob job,
+        TranscriptionResultDto result, CancellationToken ct)
     {
         await using var lease = await gate.AcquireAsync(QuotaGateExtensions.SaveKey(job.UserId), ct);
         var now = clock.UtcNow;
@@ -54,7 +64,7 @@ public static class LibraryFiling
                 job.MarkAutoSaved(now);
                 await db.SaveChangesAsync(ct);
             }
-            return existing;
+            return (existing, false);
         }
 
         job.MarkAutoSaved(now);
@@ -75,7 +85,7 @@ public static class LibraryFiling
         }
 
         await db.SaveChangesAsync(ct);
-        return sheet;
+        return (sheet, true);
     }
 
     /// <summary>The saved sheet for a job that finished (the server's own, or the owner's Save), or null.</summary>

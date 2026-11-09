@@ -600,6 +600,60 @@ def test_a_waiting_job_says_so_and_knows_its_place_in_line(monkeypatch):
         queue.shutdown(wait=True)
 
 
+@pytest.mark.parametrize("priority, rank", [(PRIORITY_HIGH, 0), ("normal", 1), ("studio", 2)])
+def test_a_song_waits_for_the_separation_in_its_own_lane(monkeypatch, priority, rank):
+    from app.pipeline import separate
+
+    seen = []
+    monkeypatch.setattr(separate, "available", lambda: True)
+
+    def killed(wav, out, progress=lambda f: None, backing_path=None):
+        seen.append(separate._rank.get())
+        raise MemoryError("vocal separation ran out of memory")  # the kernel took the child
+
+    monkeypatch.setattr(separate, "separate_file", killed)
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: _result())
+    queue = JobQueue(workers=1)
+    try:
+        jid = queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True, priority=priority)
+        job = _await_status(queue, jid, STATUS_DONE)
+        assert seen == [rank] and job.result.separated is False  # and the worker read the mixture
+        assert separate._rank.get() == separate.RANK_NORMAL
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_the_last_log_line_of_a_job_says_where_its_time_went(monkeypatch, caplog):
+    from app.pipeline import separate
+
+    monkeypatch.setattr(separate, "available", lambda: True)
+    monkeypatch.setattr(separate, "accompaniment", lambda path: 0.0)
+
+    def fake_separate_file(wav, out, progress=lambda f: None, backing_path=None):
+        raise separate.SeparationFailed("no stem")
+
+    def fake_transcribe(path, **kw):
+        for mark in (0.05, 0.15, 0.45, 0.55, 0.65, 0.80, 0.95, 1.0):
+            kw["progress"](mark)
+        return _result()
+
+    monkeypatch.setattr(separate, "separate_file", fake_separate_file)
+    monkeypatch.setattr("app.jobs.queue.transcribe", fake_transcribe)
+    queue = JobQueue(workers=1)
+    try:
+        with caplog.at_level("INFO", logger="app.jobs.queue"):
+            jid = queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True,
+                               correlation_id="req-7")
+            job = _await_status(queue, jid, STATUS_DONE)
+            done = _await_record(caplog, "DONE")
+        names = [part.split("=")[0] for part in done.getMessage().split() if part.endswith("s") and "=" in part]
+        assert names == ["wait", "band_check", "separation", "decode", "pitch_notes", "tempo_key", "harmony_engrave",
+                         "total"]
+        assert done.getMessage().endswith("correlationId=req-7") and job.progress == 1.0
+    finally:
+        queue.shutdown(wait=True)
+
+
 def test_a_separation_that_could_not_deliver_falls_back_to_the_mixture(monkeypatch, caplog):
     """The child process died or gave up: the job still finishes, read from the mix, and says so."""
     import logging

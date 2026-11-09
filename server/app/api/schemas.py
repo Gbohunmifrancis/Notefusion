@@ -286,7 +286,8 @@ class JobResponse(ApiModel):
     status: str
     progress: float | None = None
     # ``queued`` while the job waits for a worker, then ``fetching`` | ``separating`` |
-    # ``transcribing`` while it runs (uploads skip ``fetching``).
+    # ``transcribing`` while it runs (uploads skip ``fetching``; a link job is ``queued`` again
+    # after ``fetching``, until a worker is free for it).
     stage: str | None = None
     # How many jobs run before this one; only while ``stage`` is ``queued``.
     queue_position: int | None = None

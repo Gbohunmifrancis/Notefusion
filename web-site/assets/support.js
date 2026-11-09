@@ -90,8 +90,15 @@
       a: "In the app: Profile, Settings, Delete account. On the web, use notefusion.studio/delete-account. Your account and every saved sheet are removed for good." }
   ];
 
+  /**
+   * How long to wait before opening the chat's stream again after it ended: at once after one that was held (`quick`
+   * 0), 2 s then 4 s after one that ended within moments of opening `quick` times running, then null: the stream
+   * cannot be held here, and the 10 s poll takes over.
+   */
+  function reopenAfter(quick) { return quick <= 0 ? 0 : quick < 3 ? 1000 * Math.pow(2, quick) : null; }
+
   window.NfSupport = { sourceOf: sourceOf, liveToken: liveToken, hasUnread: hasUnread, when: when, replyPromise: replyPromise,
-    searchHelp: searchHelp, HELP: HELP };
+    searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter };
   if (typeof document === "undefined" || window.top !== window) return;
 
   // ── Storage ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -157,6 +164,7 @@
 
   // ── The panel ────────────────────────────────────────────────────────────────────────────────────────────────────
   var panel = null, list = null, form = null, stream = null, poll = null, thread = null, view = "home", info = null;
+  var reopen = null, quick = 0; // the wait before the stream opens again; streams in a row that ended as they opened
 
   button.addEventListener("click", function () { panel && !panel.hidden ? close() : open(); });
   if (/[?&]support=1(&|$)/.test(location.search)) setTimeout(function () { open("messages"); }, 300);
@@ -325,6 +333,7 @@
     panel.hidden = true;
     button.setAttribute("aria-expanded", "false");
     stop();
+    quick = 0; // the next open tries the stream afresh
   }
 
   function render() {
@@ -389,11 +398,14 @@
     }).then(function () { form.querySelector(".nf-support-send").disabled = false; });
   }
 
-  /** The thread's live stream while the chat is open; a GET every 10 s when a stream cannot be held. */
+  /**
+   * The thread's live stream while the chat is open; a GET every 10 s when a stream cannot be held: it will not open,
+   * or it ends as soon as it opens three times running (reopenAfter), which used to reopen it in a tight loop.
+   */
   function listen() {
     stop();
     if (!thread || !thread.conversationId || !window.fetch || !window.ReadableStream) { pollEvery(); return; }
-    var ctl = new AbortController();
+    var ctl = new AbortController(), openedAt = Date.now();
     stream = ctl;
     var h = headers(false);
     h.Accept = "text/event-stream";
@@ -403,7 +415,14 @@
         var reader = r.body.getReader(), decoder = new TextDecoder(), buffer = "";
         function pump() {
           return reader.read().then(function (chunk) {
-            if (chunk.done) { if (stream === ctl) { stream = null; listen(); } return; }
+            if (chunk.done) {
+              if (stream !== ctl) return;
+              stream = null;
+              quick = Date.now() - openedAt < 5000 ? quick + 1 : 0;
+              var wait = reopenAfter(quick);
+              if (wait === null) pollEvery(); else reopen = setTimeout(listen, wait);
+              return;
+            }
             buffer += decoder.decode(chunk.value, { stream: true });
             var parts = buffer.split("\n\n");
             buffer = parts.pop();
@@ -415,9 +434,12 @@
       })
       .catch(function () { if (stream === ctl) { stream = null; pollEvery(); } });
   }
-  function pollEvery() { if (!poll && panel && !panel.hidden) poll = setInterval(refresh, 10000); }
+  /** Only while the page is in sight: a tab left in the background asks nothing, and reads once on coming back. */
+  function pollEvery() { if (!poll && panel && !panel.hidden) poll = setInterval(function () { if (!document.hidden) refresh(); }, 10000); }
+  document.addEventListener("visibilitychange", function () { if (poll && !document.hidden) refresh(); });
   function stop() {
     if (stream) { var s = stream; stream = null; s.abort(); }
     if (poll) { clearInterval(poll); poll = null; }
+    if (reopen) { clearTimeout(reopen); reopen = null; }
   }
 })();

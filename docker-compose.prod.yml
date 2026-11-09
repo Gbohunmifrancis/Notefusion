@@ -94,6 +94,8 @@ services:
       # A linked video longer than this is refused when the link is pasted (default two hours).
       NF_LINK_MAX_VIDEO_SECONDS: ${NF_LINK_MAX_VIDEO_SECONDS:-7200}
     mem_limit: ${NF_TRANSCRIBER_MEM_LIMIT:-3g}
+    # The worker's shutdown waits for the running job; Docker's default 10 s killed it on every deploy.
+    stop_grace_period: 5m
     # A real PID 1 reaps the yt-dlp, ffmpeg and separation children a timeout kills. /tmp is
     # deliberately not a tmpfs: a linked song's working files reach ~250 MB per job (the
     # download, 44.1 kHz stereo WAVs of up to six minutes, the stems), tmpfs pages count

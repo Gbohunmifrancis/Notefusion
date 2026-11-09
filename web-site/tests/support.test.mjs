@@ -56,3 +56,15 @@ test("help search keeps the questions holding every word, in their order", () =>
   assert.ok(searchHelp(HELP, "  delete   ACCOUNT ").some((h) => h.q === "How do I delete my account?"));
   assert.equal(searchHelp(HELP, "zzzz").length, 0);
 });
+
+test("a stream that keeps ending as it opens is reopened later each time, then left to the poll", () => {
+  const { reopenAfter } = window.NfSupport;
+  assert.equal(reopenAfter(0), 0, "one that was held and ended (the server's ten minutes) reopens at once");
+  assert.equal(reopenAfter(1), 2000);
+  assert.equal(reopenAfter(2), 4000);
+  assert.equal(reopenAfter(3), null, "three in a row: the 10 s poll takes over");
+  assert.equal(reopenAfter(9), null);
+  // The poll asks nothing from a tab in the background, and the stream's wait is cleared when the chat closes.
+  assert.match(src, /setInterval\(function \(\) \{ if \(!document\.hidden\) refresh\(\); \}, 10000\)/);
+  assert.match(src, /if \(reopen\) \{ clearTimeout\(reopen\); reopen = null; \}/);
+});

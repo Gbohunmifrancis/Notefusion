@@ -19,12 +19,14 @@
      errors.js first, so it is listening before anything else runs; it loads nothing more until an error. -->
 <script src="/assets/errors.js?v=1"></script>
 <script src="/assets/theme-boot.js?v=1"></script>
-<script src="/assets/app-boot.js?v=1"></script>
+<script src="/assets/app-boot.js?v=2"></script>
+<!-- Every call the app makes goes to the API: the connection is opened while the scripts are still arriving. -->
+<link rel="preconnect" href="https://api.notefusion.studio" crossorigin>
 <!-- The interface font, fetched alongside the CSS rather than after it: the first screen's text is set in it. -->
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=47">
+<link rel="stylesheet" href="/assets/app.css?v=48">
 <link rel="stylesheet" href="/assets/night.css?v=17">
 </head>
 <body class="guest">
@@ -1146,6 +1148,20 @@
     </div>
   </section>
 
+  <!-- ── A yes-or-no before something that cannot be put back (app.js confirmDialog; never the browser's confirm).
+       Last in <main>, so it sits over the tool or page that asked. ── -->
+  <div class="modal hidden" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <div class="modal-card acct-dialog">
+      <button class="modal-close btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
+      <h2 id="confirm-title"></h2>
+      <p class="card-lead" id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" id="confirm-cancel" data-close>Cancel</button>
+        <button class="btn btn-ghost btn-danger" type="button" id="confirm-yes"></button>
+      </div>
+    </div>
+  </div>
+
   <p class="foot">Transcriptions are for personal and choir rehearsal use. Audio fetched from a link is deleted as soon as the job finishes. <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · Help and refunds: <a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a></p>
   </main>
   </div>
@@ -1169,15 +1185,15 @@
 <!-- Hidden engraving surface for the PDF export: OSMD paginates to A4 on canvas here. -->
 <div id="pdf-stage" aria-hidden="true" style="position:absolute; left:-10000px; top:0; width:794px;"></div>
 
-<!-- Sign in with Google. app.js renders the button once this has loaded (it listens for this tag's load
-     event); without it the forms still work. Google serves it unversioned, so it cannot carry an integrity hash. -->
-<script src="https://accounts.google.com/gsi/client" id="gsi-client" async defer></script>
+<!-- Sign in with Google's script (https://accounts.google.com/gsi/client) is not a tag here: it is asked for only when
+     the sign-in screen shows (assets/app-boot.js before the first paint, else app.js), so a signed-in session never
+     fetches it. Without it the forms still work. Google serves it unversioned, so it cannot carry an integrity hash. -->
 <!-- The engraver (once the app is open) and the PDF library (on the first PDF) are loaded by app.js from pinned,
      integrity-checked CDN URLs. -->
 <script src="/assets/backing-clock.js?v=2" defer></script>
 <script src="/assets/choir.js?v=10" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
-<script src="/assets/songlink.js?v=9" defer></script>
+<script src="/assets/songlink.js?v=10" defer></script>
 <script src="/assets/rangepicker.js?v=1" defer></script>
 <script src="/assets/back.js?v=1" defer></script>
 <script src="/assets/recorder.js?v=9" defer></script>
@@ -1193,9 +1209,9 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=1" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=100" defer></script>
+<script src="/assets/app.js?v=101" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
-  <script src="/assets/support.js?v=4" defer></script>
+  <script src="/assets/support.js?v=5" defer></script>
 </body>
 </html>

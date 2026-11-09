@@ -69,5 +69,9 @@ public sealed class TranscriptionJobConfiguration : IEntityTypeConfiguration<Tra
         // cutoff on CreatedAtUtc, which is why that column is the one indexed under it.
         builder.HasIndex(j => j.CreatedAtUtc)
             .HasFilter("\"SettledAtUtc\" IS NULL");
+
+        // Every job by when it was submitted, settled or not: the console's alerts (every 30 to 60 s), its live feed
+        // and the library's filing sweep each read a recent window of them, which the open-jobs index cannot serve.
+        builder.HasIndex(j => j.CreatedAtUtc, "IX_transcription_jobs_CreatedAtUtc_All");
     }
 }

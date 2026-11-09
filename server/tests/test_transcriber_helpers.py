@@ -2319,3 +2319,42 @@ class TestSixteenths:
     def test_too_few_notes_say_nothing(self):
         beats = np.array([0.0, 0.25, 0.75, 1.25])
         assert not transcriber._sixteenths(beats * self.BEAT, self.BPM, 0.0)
+
+
+# ── Stage timings ─────────────────────────────────────────────────────────────
+
+
+def test_the_stage_clock_reads_each_stage_off_the_progress_marks():
+    import time
+
+    handed_on = []
+    clock = transcriber.StageClock(handed_on.append)
+    assert clock.ms() == {}
+    for mark in (0.05, 0.15, 0.45, 0.50):
+        clock(mark)
+    assert list(clock.ms()) == ["decode"]  # a call that stopped among the notes: only what it finished
+    time.sleep(0.03)
+    for mark in (0.55, 0.65, 0.80, 0.95, 1.0):
+        clock(mark)
+    stages = clock.ms()
+    assert list(stages) == ["decode", "pitch_notes", "tempo_key", "harmony_engrave"]
+    assert stages["pitch_notes"] >= 25.0 and all(ms >= 0.0 for ms in stages.values())
+    assert handed_on == [0.05, 0.15, 0.45, 0.50, 0.55, 0.65, 0.80, 0.95, 1.0]
+
+
+def test_a_transcription_logs_its_stage_timings_and_still_reports_progress(monkeypatch, tmp_path):
+    import app.telemetry
+
+    def inner(audio_path, mode, key_override, tempo_override, time_signature, progress, **options):
+        for mark in (0.05, 0.55, 0.80, 1.0):
+            progress(mark)
+        return sheet
+
+    sheet = transcriber.TranscriptionResult(key="C", key_confidence=1.0, tempo=100, time_signature="4/4",
+                                            musicxml="<score/>", midi_base64="")
+    events, marks = [], []
+    monkeypatch.setattr(transcriber, "_transcribe_inner", inner)
+    monkeypatch.setattr(app.telemetry, "emit_transcription_event", lambda **event: events.append(event))
+    assert transcriber.transcribe(tmp_path / "none.wav", progress=marks.append) is sheet
+    assert marks == [0.05, 0.55, 0.80, 1.0]
+    assert list(events[0]["stage_timings_ms"]) == ["decode", "pitch_notes", "tempo_key", "harmony_engrave", "total"]

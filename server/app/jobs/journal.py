@@ -8,12 +8,18 @@ upload) and how many times the job has been started — and ``JobQueue.recover``
 what it finds under the same job ids, so the API's rows, the clients' polling and the one
 song charge stay as they were.  A job started ``settings.job_max_attempts`` times without
 ending is failed instead of replayed: one that kills the worker would otherwise kill it
-forever.  Results are not journaled: the API banks every result the moment a job ends
-(the completion webhook, then its sweep), and the in-memory copy covers the gap.
+forever.
+
+A job that has ended stays in the journal too, as what it ended with (``finish``: its status,
+error and result, in place of its submit), until the API has it: the completion webhook
+answered 2xx, or the result's time in memory is up (``settings.job_ttl_seconds``).  A restart
+in that gap used to end as a lost job and the whole transcription again; ``recover`` puts the
+job back as it ended and sends its webhook again.
 
 Audio never outlives its job here either: the file is deleted when the job ends, as it
-always was, and the journal entry with it.  A journal that cannot be written is logged
-and the job runs anyway — without durability, never without service.
+always was, and a kept result holds none (the queue leaves its audio fields out).  A journal
+that cannot be written is logged and the job runs anyway — without durability, never without
+service.
 """
 
 import glob
@@ -31,6 +37,13 @@ logger = logging.getLogger(__name__)
 _JOB_ID = re.compile(r"[0-9a-f]{32}")
 
 
+def _plain(value):
+    """A numpy number or array a result may carry, as JSON writes it."""
+    if hasattr(value, "tolist"):
+        return value.tolist()
+    raise TypeError(f"{type(value).__name__} cannot be journaled")
+
+
 class JobJournal:
     def __init__(self, directory: str | os.PathLike) -> None:
         self.dir = Path(directory)
@@ -39,16 +52,21 @@ class JobJournal:
     def _path(self, job_id: str) -> Path:
         return self.dir / f"{job_id}.json"
 
-    def write(self, job_id: str, record: dict) -> None:
+    def write(self, job_id: str, record: dict) -> bool:
         """Write the entry whole: a temporary file renamed over the old one, so a crash
-        mid-write leaves the previous entry or none, never half of one."""
+        mid-write leaves the previous entry or none, never half of one.  Whether it was written."""
+        tmp = None
         try:
             fd, tmp = tempfile.mkstemp(prefix=f".{job_id}.", suffix=".tmp", dir=self.dir)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
-                json.dump(record, out)
+                json.dump(record, out, default=_plain)
             os.replace(tmp, self._path(job_id))
-        except OSError as exc:
+        except (OSError, TypeError, ValueError) as exc:
             logger.warning("Job %s not journaled (%s): it runs, but would not survive a restart", job_id[:8], exc)
+            if tmp is not None:
+                Path(tmp).unlink(missing_ok=True)
+            return False
+        return True
 
     def read(self, job_id: str) -> dict | None:
         try:
@@ -75,6 +93,16 @@ class JobJournal:
             return
         record["attempts"] = int(record.get("attempts") or 0) + 1
         self.write(job_id, record)
+
+    def finish(self, job_id: str, record: dict) -> None:
+        """The job has ended: ``record`` (what it ended with) takes the place of its submit, and
+        its audio goes.  An ending that cannot be written leaves nothing, as before results
+        were kept: the submit must not be replayed for a job that has finished."""
+        if not self.write(job_id, record):
+            self._path(job_id).unlink(missing_ok=True)
+        for path in self.dir.glob(f"{glob.escape(job_id)}.*"):
+            if path != self._path(job_id):
+                path.unlink(missing_ok=True)
 
     def delete(self, job_id: str) -> None:
         """The entry and every file kept under the job's id (its audio or score): a job whose

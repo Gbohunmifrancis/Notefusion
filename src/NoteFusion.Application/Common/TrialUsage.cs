@@ -56,8 +56,13 @@ public static class TrialUsage
     /// handset as well as the account, like the charged ones: otherwise a second account on the phone could
     /// start while the first one's last free transcription was still running.
     /// </remarks>
+    /// <param name="accounts">
+    /// <see cref="MailboxAccountsAsync"/> for <paramref name="userId"/> when the caller has already read it, so one
+    /// request asks once; null reads it here.
+    /// </param>
     public static async Task<int> CountUsedAsync(
-        IApplicationDbContext db, Guid userId, string? deviceFingerprint, DateTime utcNow, CancellationToken ct = default)
+        IApplicationDbContext db, Guid userId, string? deviceFingerprint, DateTime utcNow, CancellationToken ct = default,
+        IReadOnlyCollection<Guid>? accounts = null)
     {
         // Successful generations, not saved rows. Counting Transcriptions meant deleting one handed the
         // free slot back, so the limit was avoidable by anyone who noticed.
@@ -69,7 +74,7 @@ public static class TrialUsage
                  && !j.PaidByCredit
                  && !j.IsTrial // the trial is its own pool (FreeTrial)
                  && j.CreatedAtUtc >= week);
-        var accounts = await MailboxAccountsAsync(db, userId, ct);
+        accounts ??= await MailboxAccountsAsync(db, userId, ct);
         var charged = deviceFingerprint is null
             ? await spent.CountAsync(j => accounts.Contains(j.UserId), ct)
             : await spent.CountAsync(j => accounts.Contains(j.UserId) || j.DeviceFingerprint == deviceFingerprint, ct);
@@ -223,17 +228,22 @@ public static class TrialUsage
     /// The caller's network address as <see cref="FreeTrial.HashAddress"/> keeps it, so the trial shown is the trial the
     /// submit would give (none from an address other accounts have spent it from); null skips that check.
     /// </param>
+    /// <param name="accounts">
+    /// <see cref="MailboxAccountsAsync"/> for <paramref name="userId"/> when the caller has already read it; null reads
+    /// it here, once for both pools.
+    /// </param>
     public static async Task<TrialAllowance> ReadAsync(
         IApplicationDbContext db, Guid userId, string? deviceFingerprint, string? country, DateTime utcNow,
-        CancellationToken ct = default, string? addressHash = null)
+        CancellationToken ct = default, string? addressHash = null, IReadOnlyCollection<Guid>? accounts = null)
     {
-        var used = await CountUsedAsync(db, userId, deviceFingerprint, utcNow, ct);
+        accounts ??= await MailboxAccountsAsync(db, userId, ct);
+        var used = await CountUsedAsync(db, userId, deviceFingerprint, utcNow, ct, accounts);
         var bought = await CountBoughtAsync(db, userId, utcNow, ct);
         var boughtSpent = bought == 0 ? 0 : await CountBoughtSpentAsync(db, userId, utcNow, ct);
         // The trial needs a device named, as a free one does: without one only the inbox could be counted.
         var trial = deviceFingerprint is null
             ? 0
-            : await FreeTrial.RemainingAsync(db, await MailboxAccountsAsync(db, userId, ct), deviceFingerprint, addressHash, utcNow, ct);
+            : await FreeTrial.RemainingAsync(db, accounts, deviceFingerprint, addressHash, utcNow, ct);
 
         return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow), trial);
     }

@@ -216,6 +216,93 @@ public class PracticeReminderTests
         Assert.Contains("midnight", h.Push.DeviceSends[0].Message.Title + h.Push.DeviceSends[0].Message.Body);
     }
 
+    // ── What the sweep reads ─────────────────────────────────────────────────
+
+    [Fact]
+    public async Task The_sweep_reads_the_recent_days_not_every_day_anyone_ever_practised()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5)); // 19:05 in Lagos
+        // Years of old takes, and one three days ago: the third day after it is one of the lapse's days.
+        var singer = Singer(h, "old@example.com", "Africa/Lagos", "2024-03-01", "2024-03-02", "2025-06-10", "2026-01-15", "2026-10-14");
+
+        var sql = new List<string>();
+        var options = new DbContextOptionsBuilder<NoteFusion.Infrastructure.Persistence.ApplicationDbContext>(h.Options)
+            .LogTo(sql.Add, [DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information)
+            .Options;
+        await using var db = new NoteFusion.Infrastructure.Persistence.ApplicationDbContext(options);
+
+        var due = Assert.Single(await new PracticeReminderService(db, h.Clock, h.Push).FindDueAsync(10, default));
+
+        Assert.Equal((singer, PracticeReminderKind.LearningWaiting), (due.UserId, due.Due.Kind));
+        // One read of the practised days, from a date: nobody's streak reaches back past it, so no second read.
+        var read = Assert.Single(sql, q => q.Contains("FROM \"practice_sessions\""));
+        Assert.Contains("\"LocalDate\" >= @", read);
+        // A Monday at least the 45 days of the lapse (and a day for the time zones) back.
+        var from = PracticeReminderService.DaysReadFrom(h.Clock.UtcNow);
+        Assert.Equal(DayOfWeek.Monday, from.DayOfWeek);
+        Assert.InRange(D("2026-10-17").DayNumber - from.DayNumber, PracticeReminderRules.FinalAfterDays + 3, PracticeReminderRules.FinalAfterDays + 9);
+    }
+
+    [Fact]
+    public async Task A_streak_longer_than_the_days_read_is_still_counted_whole()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        var days = Enumerable.Range(1, 120).Select(back => D("2026-10-17").AddDays(-back).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).ToArray();
+        Singer(h, "streak@example.com", "Africa/Lagos", days);
+
+        var due = Assert.Single(await Service(h).FindDueAsync(10, default));
+
+        Assert.Equal((PracticeReminderKind.FreezeReady, 120), (due.Due.Kind, due.Due.Streak));
+    }
+
+    [Fact]
+    public async Task The_days_read_give_every_singer_the_reminder_their_whole_history_gives()
+    {
+        using var h = new TestHarness(Utc("2026-10-17", 18, 5));
+        var today = D("2026-10-17");
+        var localNow = At("2026-10-17", 19, 5);
+        var random = new Random(20261017);
+        var expected = new List<(Guid, PracticeReminderKind, int)>();
+
+        // Singers over the last 200 days: steady ones, patchy ones, and ones who stopped some days ago, so the set
+        // holds live streaks of every length (bridged by freezes or not), lost ones and every day of the lapse.
+        int[] stopped = [1, 1, 1, 1, 2, 3, 4, 5, 7, 14, 30, 45, 46, 60];
+        for (var i = 0; i < 140; i++)
+        {
+            var keenness = 0.35 + 0.63 * random.NextDouble();
+            var stoppedDaysAgo = stopped[i % stopped.Length];
+            var practised = Enumerable.Range(stoppedDaysAgo, 200 - stoppedDaysAgo)
+                .Where(_ => random.NextDouble() < keenness)
+                .Select(back => today.AddDays(-back))
+                .ToHashSet();
+            practised.Add(today.AddDays(-stoppedDaysAgo));
+
+            var user = User.Create($"Singer {i}", $"singer{i}@example.com", "hash", Utc("2026-01-01", 9, 0));
+            h.Db.Users.Add(user);
+            user.RegisterDeviceToken(PhoneToken(user.Id), "android", 30, h.Clock.UtcNow, serverReminders: true);
+            foreach (var day in practised)
+                h.Db.PracticeSessions.Add(PracticeSession.Record(
+                    user.Id, PracticeKind.Drill, 80, 3, 0, 0, 0, 4, DateTime.SpecifyKind(day.ToDateTime(new TimeOnly(12, 0)), DateTimeKind.Utc), day));
+
+            var whole = new ReminderAccount(practised, null, D("2026-01-01"), null);
+            if (PracticeReminderRules.Due(whole, localNow, Nothing) is { } reminder)
+                expected.Add((user.Id, reminder.Kind, reminder.Streak));
+        }
+        h.Db.SaveChanges();
+
+        var due = await Service(h).FindDueAsync(1000, default);
+
+        Assert.Equal(expected.OrderBy(e => e.Item1), due.Select(d => (d.UserId, d.Due.Kind, d.Due.Streak)).OrderBy(e => e.UserId));
+        // The fixture reaches each kind the rules can give at the daily hour, and streaks longer than the days read.
+        foreach (var kind in new[]
+                 {
+                     PracticeReminderKind.Ordinary, PracticeReminderKind.StreakAtRisk, PracticeReminderKind.FreezeReady,
+                     PracticeReminderKind.StreakLost, PracticeReminderKind.LearningWaiting, PracticeReminderKind.Final,
+                 })
+            Assert.Contains(expected, e => e.Item2 == kind);
+        Assert.Contains(expected, e => e.Item3 > 60);
+    }
+
     // ── Idempotency and retries ──────────────────────────────────────────────
 
     [Fact]

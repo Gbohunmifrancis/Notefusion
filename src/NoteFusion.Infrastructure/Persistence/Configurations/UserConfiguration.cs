@@ -36,6 +36,8 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // The client's X-Time-Zone (IANA name or offset), as PracticeTime.Known accepts it; null reads as Lagos.
         builder.Property(u => u.TimeZone).HasMaxLength(64);
         builder.Property(u => u.CreatedAt).IsRequired();
+        // New accounts by when they signed up: the console's alerts read the last minutes of them every 30 to 60 s.
+        builder.HasIndex(u => u.CreatedAt);
 
         // SHA-256 hex — 64 characters, always. Nullable because most rows have no code outstanding:
         // one is issued at sign-up and destroyed the moment it is used.

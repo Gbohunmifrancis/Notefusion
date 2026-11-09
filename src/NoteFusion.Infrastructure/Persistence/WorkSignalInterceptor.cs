@@ -92,6 +92,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case BlogGenerationRun:
                     staged.Work.Add(Work.BlogDrafts);
                     break;
+                case BlogSiteRebuild: // a post went live, changed or came down: the site worker starts its quiet time
+                    staged.Work.Add(Work.BlogSite);
+                    break;
                 case SocialPost: // "post now" goes out at once; a later time is the sweep's
                     staged.Work.Add(Work.SocialPosts);
                     break;

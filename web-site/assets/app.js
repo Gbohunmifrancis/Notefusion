@@ -43,7 +43,26 @@
     try { if (window.nfTrackNow) return window.nfTrackNow(name, detail); } catch (e) { /* never in the way */ }
     return Promise.resolve();
   }
-  function clearTokens() { try { localStorage.removeItem(TOKENS_KEY); } catch (e) { /* ignore */ } }
+  function clearTokens() { try { localStorage.removeItem(TOKENS_KEY); } catch (e) { /* ignore */ } dropAccount(); }
+
+  // ── The account as last seen ─────────────────────────────────────────────
+  // /api/me and the subscription as the server last gave them, kept so the next visit paints the shell (name, photo,
+  // plan, what is left) at once instead of a skeleton while both are asked again (boot). For the eye only: it is
+  // never written from a copy, it is the stored session's own account or it is not used (the token's `sub`), and it
+  // goes with the session (clearTokens).
+  var ACCOUNT_KEY = "nf.web.account";
+  function tokenUser() {
+    try { return String(JSON.parse(atob(tokens().accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || "").toLowerCase() || null; }
+    catch (e) { return null; }
+  }
+  function keptAccount() {
+    try {
+      var k = JSON.parse(localStorage.getItem(ACCOUNT_KEY) || "null"), id = tokenUser();
+      return k && k.me && k.sub && id && String(k.me.id || "").toLowerCase() === id ? k : null;
+    } catch (e) { return null; }
+  }
+  function keepAccount(me, sub) { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ me: me, sub: sub })); } catch (e) { /* private mode */ } }
+  function dropAccount() { try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) { /* ignore */ } }
 
   function ApiError(status, body) {
     this.status = status;
@@ -373,6 +392,7 @@
   // ── State ────────────────────────────────────────────────────────────────
   var me = null;          // { fullName, email }
   var sub = null;         // SubscriptionDto
+  var accountFresh = false; // me and sub are the server's answer, not the copy kept from the last visit (boot)
   var current = null;     // { jobId, kind, source, result, savedId, shareToken, semitones }
   var follow = null;      // the job being followed: its event stream and timers (see "Following a job")
   var osmd = null;
@@ -438,7 +458,7 @@
 
   /** Signing in is a screen of its own: the card and nothing else around it. */
   function showAuth() {
-    resetWork();
+    resetWork(); holdShell(false);
     hide($("boot-skel")); hide($("view-app")); showAccountUi(false); show($("view-auth")); hide($("auth-back"));
     document.body.classList.add("guest", "auth-only"); hide($("topbar-signin")); closeDrawer(); hide($("onb"));
     if (new URLSearchParams(location.search).get("signup")) selectAuthTab("register");
@@ -448,6 +468,8 @@
       show($("auth-join"));
     } else hide($("auth-join"));
     showPickedPlan();
+    loadGoogle();
+    reopenVerify();
     // Not on taking over the first paint (assets/app-boot.js): whoever scrolled down to the password stays there.
     if (!document.documentElement.classList.contains("nf-boot")) window.scrollTo(0, 0);
   }
@@ -627,6 +649,8 @@
       });
     } catch (e) { googleRow(false); /* the forms work without it */ }
   }
+  // Google's script is only fetched for the sign-in screen: signed out, assets/app-boot.js asks for it before the
+  // first paint; a stored session never does, until its sign-in screen opens (loadGoogle, below).
   // The GSI tag is async: it either ran before this file (then google.accounts is here already) or its
   // load event is still to come. A listener, not an onload="" attribute, so the CSP needs no inline script.
   var gsiTag = document.getElementById("gsi-client");
@@ -640,6 +664,16 @@
     window.addEventListener("load", function () { if (!(window.google && google.accounts && google.accounts.id)) googleRow(false); });
   }
   if (window.google && google.accounts) initGoogle();
+  /** The sign-in screen opening in a page that began signed in (signed out, a session ended, a guest signing up). */
+  function loadGoogle() {
+    if (gsiTag) return;
+    gsiTag = document.createElement("script");
+    gsiTag.id = "gsi-client"; gsiTag.async = true; gsiTag.src = "https://accounts.google.com/gsi/client";
+    googleRow(true);
+    gsiTag.addEventListener("load", initGoogle);
+    gsiTag.addEventListener("error", function () { googleRow(false); }); // blocked or offline: the forms work without it
+    document.head.appendChild(gsiTag);
+  }
 
   /**
    * What is missing or mistyped, said before anything is sent: the server's answer to a blank or broken email was
@@ -740,14 +774,36 @@
     register: ["We emailed a six-digit code to ", ". Enter it to finish creating your account."],
     login: ["This address isn't confirmed yet, so we've emailed a new six-digit code to ", ". Enter it to finish setting up your account."]
   };
-  function openVerify(email, from) {
+  /**
+   * The code step is kept for ten minutes: a phone that drops the tab while the code is read in the mail app comes
+   * back to the code boxes, not to an empty sign-up form. Cleared once signed in, on "Change it", and when stale.
+   */
+  var VERIFY_KEY = "nf.web.verify", VERIFY_TTL = 10 * 60 * 1000;
+  function keptVerify() {
+    try {
+      var v = JSON.parse(localStorage.getItem(VERIFY_KEY) || "null");
+      if (v && v.email && Date.now() - v.sentAt < VERIFY_TTL) return v;
+      if (v) clearVerify();
+    } catch (e) { /* private mode: the step lives in this page only */ }
+    return null;
+  }
+  function keepVerify(sentAt) {
+    try { localStorage.setItem(VERIFY_KEY, JSON.stringify({ email: pendingEmail, from: verifyFrom, sentAt: sentAt })); } catch (e) { /* private mode */ }
+  }
+  function clearVerify() { try { localStorage.removeItem(VERIFY_KEY); } catch (e) { /* ignore */ } }
+  /** The sign-in screen opening with a code still waiting: straight to it. */
+  function reopenVerify() { var v = keptVerify(); if (v) openVerify(v.email, v.from === "login" ? "login" : "register", v.sentAt); }
+  /** `sentAt`: when the code went, for a step reopened after a reload (now, otherwise). */
+  function openVerify(email, from, sentAt) {
     pendingEmail = email; verifyFrom = from || "register";
+    sentAt = sentAt || Date.now();
+    keepVerify(sentAt);
     var words = VERIFY_NOTE[verifyFrom] || VERIFY_NOTE.register, note = $("verify-note"), who = document.createElement("strong");
     who.id = "verify-email-label"; who.textContent = pendingEmail;
     note.textContent = "";
     note.appendChild(document.createTextNode(words[0])); note.appendChild(who); note.appendChild(document.createTextNode(words[1]));
     showAuthForm("verify");
-    resendCooldown();
+    resendCooldown(sentAt);
     $("verify-code").focus();
   }
   /**
@@ -755,8 +811,8 @@
    * counts the minute down instead of promising a code that never came.
    */
   var resendTimer = null;
-  function resendCooldown() {
-    var btn = $("verify-resend"), until = Date.now() + 60000;
+  function resendCooldown(sentAt) {
+    var btn = $("verify-resend"), until = (sentAt || Date.now()) + 60000;
     clearInterval(resendTimer);
     function tick() {
       var left = Math.ceil((until - Date.now()) / 1000);
@@ -808,9 +864,15 @@
       .catch(function (err) { track("Email code failed", failCode(err)); fieldError("verify-code", err.message || "That code did not match."); })
       .finally(function () { btn.disabled = false; restore(); });
   });
+  // Six digits in (typed, pasted, or the keyboard's suggestion from the email): sent without a tap, as the phone does.
+  $("verify-code").addEventListener("input", function () {
+    var form = $("form-verify");
+    if (/^\d{6}$/.test($("verify-code").value.replace(/\s+/g, "")) && !form.querySelector("button[type=submit]").disabled && form.requestSubmit) form.requestSubmit();
+  });
   $("verify-resend").addEventListener("click", function () {
     if ($("verify-resend").disabled) return;
     resendCooldown();
+    keepVerify(Date.now()); // ten minutes from the newest code
     request("/api/auth/resend-verification", { method: "POST", anonymous: true, body: { email: pendingEmail } })
       .then(function () { alertIn($("auth-alert"), "success", "A new code is on its way."); })
       .catch(function (err) { alertIn($("auth-alert"), "danger", err.message || "Could not resend the code."); });
@@ -818,6 +880,7 @@
   // A mistyped address: back to the form it was typed in, everything else still filled, the address ready to fix.
   $("verify-change").addEventListener("click", function () {
     $("verify-code").value = "";
+    clearVerify();
     showAuthForm(verifyFrom);
     var email = $(verifyFrom === "login" ? "login-email" : "reg-email");
     email.focus(); email.select();
@@ -831,6 +894,8 @@
     document.body.classList.add("auth-only"); closeDrawer();
     guest ? show($("auth-back")) : hide($("auth-back"));
     showAuthForm(tab);
+    loadGoogle();
+    reopenVerify();
     window.scrollTo(0, 0);
   }
   $("auth-back").addEventListener("click", function () { leaveAuth(); show($("view-app")); });
@@ -1266,11 +1331,13 @@
   $("lib-folder-stop").addEventListener("click", function () {
     closeFolderMenu(true);
     if (!libFolder) return;
+    var folder = libFolder;
     // The link dies for everyone who has it, and sharing again makes a new one: asked first, like a delete.
-    if (!confirm("Stop sharing \u201c" + libFolder + "\u201d? Everyone with the link loses it, and sharing again makes a new link.")) return;
-    request("/api/library/folders/share?folder=" + encodeURIComponent(libFolder), { method: "DELETE" })
-      .then(function () { hide($("lib-folder-share-row")); })
-      .catch(function (err) { libAlert("Could not stop sharing: " + (err.message || err)); });
+    confirmDialog("Stop sharing \u201c" + folder + "\u201d?", "Everyone with the link loses it, and sharing again makes a new link.", "Stop sharing", function () {
+      request("/api/library/folders/share?folder=" + encodeURIComponent(folder), { method: "DELETE" })
+        .then(function () { hide($("lib-folder-share-row")); })
+        .catch(function (err) { libAlert("Could not stop sharing: " + (err.message || err)); });
+    });
   });
   $("lib-folder-rename").addEventListener("click", function () {
     closeFolderMenu(true);
@@ -1674,11 +1741,25 @@
     var after = dialogClosed; dialogClosed = null;
     if (after) after();
   }
-  ["name-dialog", "password-dialog", "folder-dialog"].forEach(function (id) {
+  /**
+   * A yes-or-no in the same dialog (never the browser's confirm()): `go` runs only on the button that says what
+   * happens (`yes`), red unless `plain`; Cancel, Escape, a tap outside or Back leave everything as it was. The focus
+   * starts on Cancel, and the dialog sits over whatever asked (a tool, the account page).
+   */
+  var confirmGo = null;
+  function confirmDialog(title, text, yes, go, plain) {
+    $("confirm-title").textContent = title; $("confirm-text").textContent = text;
+    var b = $("confirm-yes"); b.textContent = yes; b.className = plain ? "btn btn-primary" : "btn btn-ghost btn-danger";
+    confirmGo = go;
+    openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; });
+  }
+  $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
+  ["name-dialog", "password-dialog", "folder-dialog", "confirm-dialog"].forEach(function (id) {
     var el = $(id);
     el.addEventListener("click", function (e) { if (e.target === el || e.target.closest("[data-close]")) closeDialog(); });
     el.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { e.preventDefault(); closeDialog(); return; }
+      // Stopped here: Escape closes this dialog, not also the tool it was opened over.
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeDialog(); return; }
       if (e.key !== "Tab") return;
       var items = Array.prototype.filter.call(el.querySelectorAll("button, input"), function (x) { return !x.disabled && x.offsetParent !== null; });
       var at = items.indexOf(document.activeElement), next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : (at === items.length - 1 ? 0 : at + 1);
@@ -1870,11 +1951,12 @@
         var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-sm btn-danger"; rm.textContent = "Remove";
         rm.setAttribute("aria-label", "Remove " + (m.name || "this singer") + " from the choir");
         rm.addEventListener("click", function () {
-          if (!confirm("Remove " + (m.name || "this singer") + " from the choir? They lose Pro through it, and the sheets they shared leave the choir library.")) return;
-          rm.disabled = true;
-          request("/api/choirs/mine/members/" + encodeURIComponent(m.userId), { method: "DELETE" })
-            .then(function () { track("Removed choir singer"); renderChoirPanel(); })
-            .catch(function (err) { choirProblem("Could not remove the singer: " + (err.message || err)); rm.disabled = false; });
+          confirmDialog("Remove " + (m.name || "this singer") + " from the choir?", "They lose Pro through it, and the sheets they shared leave the choir library.", "Remove from the choir", function () {
+            rm.disabled = true;
+            request("/api/choirs/mine/members/" + encodeURIComponent(m.userId), { method: "DELETE" })
+              .then(function () { track("Removed choir singer"); renderChoirPanel(); })
+              .catch(function (err) { choirProblem("Could not remove the singer: " + (err.message || err)); rm.disabled = false; });
+          });
         });
         li.appendChild(name); li.appendChild(rm); ul.appendChild(li);
       });
@@ -1912,8 +1994,7 @@
     dropParam("join");
     if (!code) return;
     clearJoin();
-    if (!confirm("Join the choir with code " + code + "? You'll have Pro while its plan runs. An account can be in one choir at a time.")) return;
-    joinChoir(code);
+    confirmDialog("Join the choir with code " + code + "?", "You'll have Pro while its plan runs. An account can be in one choir at a time.", "Join the choir", function () { joinChoir(code); }, true);
   }
   $("choir-join-form").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -1944,21 +2025,25 @@
   // One request per press: the button rests while it is out, so a second tap on a slow line sends nothing twice.
   $("choir-invite-new").addEventListener("click", function () {
     var btn = $("choir-invite-new");
-    if (btn.disabled || !confirm("Make a new invite code? The old code and link stop working at once. Singers already in the choir stay in.")) return;
-    btn.disabled = true;
-    request("/api/choirs/mine/invite", { method: "POST" })
-      .then(function (c) { choir = c; track("New choir invite code"); renderChoirPanel(); })
-      .catch(function (err) { choirProblem("Could not make a new code: " + (err.message || err)); })
-      .finally(function () { btn.disabled = false; });
+    if (btn.disabled) return;
+    confirmDialog("Make a new invite code?", "The old code and link stop working at once. Singers already in the choir stay in.", "Make a new code", function () {
+      btn.disabled = true;
+      request("/api/choirs/mine/invite", { method: "POST" })
+        .then(function (c) { choir = c; track("New choir invite code"); renderChoirPanel(); })
+        .catch(function (err) { choirProblem("Could not make a new code: " + (err.message || err)); })
+        .finally(function () { btn.disabled = false; });
+    });
   });
   $("choir-leave").addEventListener("click", function () {
     var btn = $("choir-leave");
-    if (btn.disabled || !confirm("Leave the choir? You lose Pro through it, and the sheets you shared leave its library. They stay in yours.")) return;
-    btn.disabled = true;
-    request("/api/choirs/leave", { method: "POST" })
-      .then(function () { choir = null; track("Left choir"); libraryCache = null; return loadAccount().then(renderAccount); })
-      .catch(function (err) { choirProblem("Could not leave the choir: " + (err.message || err)); })
-      .finally(function () { btn.disabled = false; });
+    if (btn.disabled) return;
+    confirmDialog("Leave the choir?", "You lose Pro through it, and the sheets you shared leave its library. They stay in yours.", "Leave the choir", function () {
+      btn.disabled = true;
+      request("/api/choirs/leave", { method: "POST" })
+        .then(function () { choir = null; track("Left choir"); libraryCache = null; return loadAccount().then(renderAccount); })
+        .catch(function (err) { choirProblem("Could not leave the choir: " + (err.message || err)); })
+        .finally(function () { btn.disabled = false; });
+    });
   });
   $("choir-plan-open").addEventListener("click", function () { openUpgrade("choir"); });
   $("choir-renew").addEventListener("click", function () { openUpgrade("choir"); });
@@ -1976,13 +2061,15 @@
   // The photo is gone for good once removed (there is no copy to put back), so it is asked first, like the choir's code.
   $("acct-photo-remove").addEventListener("click", function () {
     var btn = $("acct-photo-remove");
-    if (btn.disabled || !confirm("Remove your photo? Your initial shows in its place until you add another.")) return;
-    btn.disabled = true;
-    request("/api/me/picture", { method: "DELETE" })
-      .then(function () { return request("/api/me"); })
-      .then(function (profile) { me = profile; renderWho(); renderAccount(); track("Removed photo"); })
-      .catch(function (err) { track("Photo remove failed", failCode(err)); $("acct-photo-status").textContent = err.message || "Could not remove the photo."; })
-      .finally(function () { btn.disabled = false; });
+    if (btn.disabled) return;
+    confirmDialog("Remove your photo?", "Your initial shows in its place until you add another.", "Remove photo", function () {
+      btn.disabled = true;
+      request("/api/me/picture", { method: "DELETE" })
+        .then(function () { return request("/api/me"); })
+        .then(function (profile) { me = profile; renderWho(); renderAccount(); track("Removed photo"); })
+        .catch(function (err) { track("Photo remove failed", failCode(err)); $("acct-photo-status").textContent = err.message || "Could not remove the photo."; })
+        .finally(function () { btn.disabled = false; });
+    });
   });
 
   // ── Upgrade dialog ──────────────────────────────────────────────────────
@@ -2223,6 +2310,7 @@
     $("usage-left").textContent = u ? u.left + " of " + u.total + " left" : "";
     $("usage-note").textContent = isPro() ? "Resets " + resetDay() : u ? freeNote(u) : "";
     fillMeter($("usage-fill"), u);
+    if (accountFresh && me && sub) keepAccount(me, sub); // what the next visit paints first (boot)
   }
 
   /**
@@ -2249,7 +2337,15 @@
     return Promise.all([
       request("/api/me").catch(function () { return null; }),
       request("/api/billing/my-subscription").catch(function () { return null; })
-    ]).then(function (pair) { me = pair[0]; sub = pair[1]; renderWho(); });
+    ]).then(function (pair) { me = pair[0]; sub = pair[1]; accountFresh = true; renderWho(); });
+  }
+  /**
+   * A shell painted from the kept copy of a Pro account is for the eye until the server has answered: nothing in
+   * it takes a tap or the keyboard, so nothing Pro is used on the word of a copy (a free copy unlocks nothing).
+   */
+  function holdShell(on) {
+    var shell = document.querySelector(".shell");
+    ["inert", "aria-busy"].forEach(function (a) { on ? shell.setAttribute(a, a === "inert" ? "" : "true") : shell.removeAttribute(a); });
   }
 
   function boot() {
@@ -2257,13 +2353,15 @@
       if (previewId) { startGuest(); return Promise.resolve(); }
       showAuth(); return Promise.resolve();
     }
-    leaveAuth(); show($("boot-skel"));
+    clearVerify(); // signed in: a sign-up's code step left waiting is done with
+    leaveAuth();
     // Beside the account, so Home's strip and the plans' prices are ready with it (the seasonal offer, below).
     readOffer();
-    return loadAccount().then(function () {
-      // The API refused the session while the account loaded: the sign-in screen is already up.
-      if (!tokens()) { showAuth(); return; }
-      var wasGuest = guest;
+    var wasGuest = guest, painted = false;
+    /** The app's shell, once: from the kept copy of the account when there is one, else when the server answers. */
+    function paint() {
+      if (painted) return;
+      painted = true;
       guest = false;
       // The practice chip's place, until its numbers come (loadPracticeChip, below).
       if ($("practice-chip").classList.contains("hidden")) show($("practice-slot"));
@@ -2271,6 +2369,28 @@
       warmEngraver();
       document.body.classList.remove("guest"); hide($("topbar-signin")); show($("recents"));
       fetchLibrary().catch(function () { return []; });
+    }
+    /** A link to a view (/app?view=practice, or a reload on the Library): that view, once. */
+    function openAskedView() {
+      var viewToOpen = viewAsked; viewAsked = null;
+      if (["library", "practice", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
+    }
+    // The account as this browser last saw it paints the shell now, instead of a skeleton until /api/me and the
+    // subscription answer. It is shown, not acted on: a Pro copy is held (holdShell) and everything below that
+    // reads the plan (the invite, a checkout, the plans) waits for the server's answer.
+    var kept = keptAccount();
+    if (kept) {
+      me = kept.me; sub = kept.sub; accountFresh = false;
+      renderWho(); paint(); holdShell(isPro());
+      // A reload on the Library paints the Library, not Home first; with a job to open, the job decides (below).
+      if (!new URLSearchParams(location.search).get("job")) openAskedView();
+    } else show($("boot-skel"));
+    return loadAccount().then(function () {
+      holdShell(false);
+      // The API refused the session while the account loaded: the sign-in screen is already up.
+      if (!tokens()) { showAuth(); return; }
+      paint();
+      if (kept && !$("view-account").classList.contains("hidden")) renderAccount(); // drawn from the copy: now the answer
       // Signed in from a choir invite (or already signed in when it was opened): join now.
       maybeJoinFromInvite();
       var upgradeTo = new URLSearchParams(location.search).get("upgrade");
@@ -2305,8 +2425,7 @@
       var jobToOpen = new URLSearchParams(location.search).get("job");
       if (jobToOpen) { dropParam("job"); openJob(jobToOpen); }
       // A link to a view (/app?view=practice, or a reload on the Library): that view, once signed in.
-      var viewToOpen = viewAsked; viewAsked = null;
-      if (["library", "practice", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
+      openAskedView();
       loadPracticeChip();
       // A recording that did not get in last time (a closed tab, a lost connection) is offered again.
       if (!readCheckout()) readKeptTake().then(function (k) { if (k && !submitting) offerResend(k, "A recording from earlier didn't send. It's kept on this browser.", "info"); });
@@ -2318,7 +2437,7 @@
         if (wasGuest && current && current.result) { showResult(current.result); keepClaimedPreview(); }
         else if (!current) startJob({ jobId: previewId, stage: "transcribing" }, "preview");
       }
-    }, function () { showAuth(); });
+    }, function () { holdShell(false); showAuth(); });
   }
 
   /** A visitor with a preview and no account: the app, read-only, with the sign-up card ready. */
@@ -2338,16 +2457,23 @@
     (/upload/i.test(text || "") ? show : hide)($("link-upload-row"));
   }
   $("link-upload").addEventListener("click", function () { linkHint(""); selectSource("upload", true); });
-  /** "Switch to Upload" beside an alert that says a link could not be fetched. */
+  /**
+   * "Switch to Upload" beside an alert that says a link could not be fetched. `main`: YouTube refused it, and the two
+   * ways on are the alert's buttons: record the song as it plays (the Record tab), or upload its file.
+   */
   function addUploadInstead(alertEl, main) {
-    var b = document.createElement("button"); b.type = "button"; b.className = main ? "btn btn-primary btn-sm" : "btn btn-ghost btn-sm";
-    label(b, "upload", main ? "Upload the audio instead" : "Switch to Upload");
-    b.addEventListener("click", function () { hide(alertEl); setView("transcribe"); selectSource("upload", true); });
-    alertEl.appendChild(b);
+    function go(source) { return function () { hide(alertEl); setView("transcribe"); selectSource(source, true); }; }
     if (main) {
-      var tip = document.createElement("p"); tip.className = "small"; tip.textContent = window.NfSongLink.SAVE_AUDIO_TIP;
-      alertEl.appendChild(tip);
+      var rec = document.createElement("button"); rec.type = "button"; rec.className = "btn btn-primary btn-sm";
+      label(rec, "mic", "Record it here");
+      rec.addEventListener("click", go("record"));
+      alertEl.appendChild(rec);
     }
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost btn-sm";
+    label(b, "upload", main ? "Upload the audio file" : "Switch to Upload");
+    if (main) b.style.marginLeft = "0"; // beside Record, not pushed to the far edge (app.css .alert .btn)
+    b.addEventListener("click", go("upload"));
+    alertEl.appendChild(b);
   }
   // As soon as the box holds a song link, the API is asked what it is and how long it runs, and a
   // card under the form lets the person pick the part to transcribe (assets/rangepicker.js). The
@@ -3340,15 +3466,17 @@
       if (status === "failed") {
         stopFollowing();
         hide($("progress"));
-        var failed = job.error && !TECHNICAL.test(job.error) ? job.error
+        // YouTube refused the download: one line with the two ways on, as the phone says it (assets/songlink.js).
+        var refused = current.from === "link" && window.NfSongLink.youTubeRefusal(job.errorCode);
+        var failed = refused ? window.NfSongLink.YOUTUBE_REFUSED : job.error && !TECHNICAL.test(job.error) ? job.error
           : current.from === "link" ? "That link could not be transcribed." : "That could not be transcribed. Try a cleaner recording or a different link.";
         // A link that fails is most often a download YouTube refused: the way round is the file itself.
         if (current.from === "link" && !/upload/i.test(failed)) failed += " YouTube sometimes blocks our downloads; upload the audio file instead.";
         announce("failed", failed);
         track("Transcription failed", (current.preview ? "preview · " : "") + (current.from || current.kind || "job") + (job.errorCode ? " · " + job.errorCode : ""));
         alertIn($("app-alert"), "danger", failed);
-        // YouTube refused the download: uploading the file is the way on, so it is the main button, with how to get one.
-        if (current.from === "link" && window.NfSongLink.youTubeRefusal(job.errorCode)) addUploadInstead($("app-alert"), true);
+        // Refused: Record it here and Upload the audio file are the alert's buttons.
+        if (refused) addUploadInstead($("app-alert"), true);
         else if (/upload/i.test(failed)) addUploadInstead($("app-alert"));
         // A failed job costs nothing: the place it held comes back.
         if (!guest) refreshUsage();
@@ -3761,7 +3889,11 @@
       $("rate").addEventListener("change", function () { player.setRate(parseFloat($("rate").value)); });
       ["loop-on", "loop-from", "loop-to"].forEach(function (id) { $(id).addEventListener("change", applyLoop); });
       player.onTick(function (t) {
-        if (t.playing && !wasPlaying) track("Played sheet");
+        if (t.playing && !wasPlaying) {
+          track("Played sheet");
+          // A backing held back for Data saver or a slow connection (loadBacking) is asked for on the first Play.
+          if (current && current.backing && current.backing.waiting) loadBacking(current.result, true);
+        }
         wasPlaying = !!t.playing;
         [$("play"), $("rehearse-play")].forEach(function (b) { label(b, t.playing ? "pause" : playLocked() ? "lock" : "play", t.playing ? "Pause" : "Play"); });
         var now = -1;
@@ -3868,9 +4000,18 @@
     if (current.filedId) paths.push(saved(current.filedId));
     return paths;
   }
-  /** Hands the player the sheet's backing: inline from a preview or an older API, else fetched once, bytes only. */
-  function loadBacking(result) {
-    var b = current.backing || (current.backing = { bytes: null, loading: false, gone: false });
+  /** Data saver is on, or the connection reads as 2G or 3G (where the browser says; elsewhere, never). */
+  function savingData() {
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    return !!c && (c.saveData === true || /^(slow-2g|2g|3g)$/.test(String(c.effectiveType || "")));
+  }
+  /**
+   * Hands the player the sheet's backing: inline from a preview or an older API, else fetched once, bytes only.
+   * On Data saver or a slow connection that megabyte is not fetched for a sheet that is only read: it waits for the
+   * first Play (`played`, from the player's tick) and joins in when it lands.
+   */
+  function loadBacking(result, played) {
+    var b = current.backing || (current.backing = { bytes: null, loading: false, gone: false, waiting: false });
     if (!backingHeld(result)) { player.setBacking(null); return; }
     if (!b.bytes && result.backingAudioBase64) b.bytes = base64ToBytes(result.backingAudioBase64).buffer;
     if (b.bytes) { player.setBacking(b.bytes); return; }
@@ -3878,6 +4019,8 @@
     if (b.loading) return;
     var paths = backingPaths(), owner = current, at = epoch;
     if (!paths.length) { b.gone = true; return; }
+    b.waiting = !played && savingData();
+    if (b.waiting) return;
     b.loading = true;
     (function ask(i) {
       requestBytes(paths[i]).then(function (bytes) {
@@ -4765,10 +4908,12 @@
   });
   $("share-stop").addEventListener("click", function () {
     if (!current || !current.savedId) return;
-    if (!confirm("Stop sharing this sheet? Everyone with the link loses it, and sharing again makes a new link.")) return;
-    request("/api/library/" + current.savedId + "/share", { method: "DELETE" })
-      .then(function () { current.shareToken = null; renderShare(); })
-      .catch(function (err) { alertIn($("app-alert"), "danger", "Could not stop sharing: " + (err.message || err)); });
+    confirmDialog("Stop sharing this sheet?", "Everyone with the link loses it, and sharing again makes a new link.", "Stop sharing", function () {
+      if (!current || !current.savedId) return;
+      request("/api/library/" + current.savedId + "/share", { method: "DELETE" })
+        .then(function () { current.shareToken = null; renderShare(); })
+        .catch(function (err) { alertIn($("app-alert"), "danger", "Could not stop sharing: " + (err.message || err)); });
+    });
   });
 
   document.querySelectorAll(".result-tabs .tab[data-view]").forEach(function (tab) {

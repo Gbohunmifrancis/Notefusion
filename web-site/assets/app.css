@@ -294,6 +294,8 @@ textarea { resize: vertical; line-height: 1.5; }
 .btn-gold:hover:not(:disabled) { background: #eab63a; }
 .btn-danger { color: var(--danger-text); border-color: var(--line-strong); }
 .btn-danger:hover:not(:disabled) { background: var(--danger-soft); border-color: transparent; }
+/* On a ghost button too (night.css sets the ghost's ink after this file): the destructive word reads red. */
+.btn-ghost.btn-danger { color: var(--danger-text); }
 .btn-sm { min-height: 36px; padding: 6px 13px; font-size: 0.85rem; border-radius: 8px; }
 .btn-sm .ic { width: 16px; height: 16px; }
 .btn-icon { width: 36px; min-height: 36px; padding: 0; border-radius: 8px; }

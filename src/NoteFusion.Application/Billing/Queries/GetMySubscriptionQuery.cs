@@ -61,8 +61,10 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         // device half (a second account on a spent handset sees 0 left, not 3 followed by a refusal), the
         // transcriptions still running, which hold their place until they settle, and the ones bought.
         // The trial shown is the one the submit would give: none from an address other accounts have spent it from.
+        // The accounts on this inbox are read once and handed to every count that shares the pool.
+        var accounts = await TrialUsage.MailboxAccountsAsync(_db, userId, ct);
         var allowance = await TrialUsage.ReadAsync(_db, userId, _device.Current, country, _clock.UtcNow, ct,
-            FreeTrial.HashAddress(_ip?.Current));
+            FreeTrial.HashAddress(_ip?.Current), accounts);
         var total = allowance.Total;
         var remaining = allowance.Remaining;
 
@@ -95,7 +97,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         else
         {
             songsTotal = SongCredits.FreePreviews;
-            songsRemaining = Math.Max(0, songsTotal - await SongCredits.CountPreviewsUsedAsync(_db, userId, _device.Current, now, ct));
+            songsRemaining = Math.Max(0, songsTotal - await SongCredits.CountPreviewsUsedAsync(_db, userId, _device.Current, now, ct, accounts));
         }
 
         var choirName = choirActive ? choir!.Choir.Name : null;

@@ -915,6 +915,155 @@ def test_link_job_surfaces_a_link_error_verbatim(monkeypatch):
         queue.shutdown(wait=True, timeout=2)
 
 
+def _plain_result():
+    from app.pipeline.transcriber import TranscriptionResult
+
+    return TranscriptionResult(key="C major", key_confidence=1, tempo=100, time_signature="4/4",
+                               musicxml="<x/>", midi_base64="")
+
+
+def _until(check, timeout: float = 5.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError("condition not met in time")
+
+
+def _hum(folder: Path, name: str) -> Path:
+    path = folder / name
+    path.write_bytes(b"RIFF")
+    return path
+
+
+def test_a_song_is_fetched_off_the_worker_and_keeps_its_place_in_line(monkeypatch, tmp_path):
+    """One worker.  A link's download hangs; a hum sent after it is transcribed meanwhile.  The
+    song then waits its turn like any job, at the place its submit gave it, with nothing lost."""
+    import threading
+
+    from app.pipeline import separate, tuning
+
+    downloaded, slow_hum = threading.Event(), threading.Event()
+    read: list[tuple[str, float]] = []
+
+    def fake_fetch(src, max_seconds, work_dir=None, start_seconds=0.0, end_seconds=None):
+        assert downloaded.wait(10)
+        work = tmp_path / "work"
+        work.mkdir()
+        return FetchedAudio(_fake_wav(work / "song.wav"), 200.0)
+
+    def fake_transcribe(path, **kwargs):
+        if Path(path).name == "slow.wav":
+            assert slow_hum.wait(10)
+        read.append((Path(path).name, tuning.value("triple_lift", 1.2)))
+        return _plain_result()
+
+    monkeypatch.setattr(links, "resolve_source", lambda url: _video())
+    monkeypatch.setattr(links, "fetch_audio", fake_fetch)
+    monkeypatch.setattr(separate, "available", lambda: False)
+    monkeypatch.setattr(queue_mod, "transcribe", fake_transcribe)
+    queue = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        song = queue.submit_link("https://youtu.be/dQw4w9WgXcQ", "melody", None, None, tuning={"triple_lift": 1.3})
+        _until(lambda: queue.get(song).stage == queue_mod.STAGE_FETCHING)
+        assert queue.get(song).status == "processing" and queue.get(song).progress == 0.02
+        assert queue.get(song).source["title"] and queue.queue_position(song) is None
+
+        # The worker is free while the song downloads: a hum is not held up by it.
+        hum = queue.submit(_hum(tmp_path, "hum.wav"), "melody", None, None)
+        _wait(queue, hum, (STATUS_DONE,))
+        assert queue.get(song).stage == queue_mod.STAGE_FETCHING
+
+        # With the worker busy, the song still downloading is ahead of a job sent after it...
+        slow = queue.submit(_hum(tmp_path, "slow.wav"), "melody", None, None)
+        _wait(queue, slow, ("processing",))
+        later = queue.submit(_hum(tmp_path, "later.wav"), "melody", None, None)
+        assert queue.queue_position(later) == 1
+
+        # ...and once it is on disk it waits for the worker, in line and saying so.
+        downloaded.set()
+        _until(lambda: queue.get(song).stage == queue_mod.STAGE_QUEUED)
+        waiting = queue.get(song)
+        assert waiting.status == "pending" and waiting.progress == 0.10
+        assert (queue.queue_position(song), queue.queue_position(later)) == (0, 1)
+        assert (tmp_path / "work" / "song.wav").is_file() and [name for name, _ in read] == ["hum.wav"]
+
+        slow_hum.set()
+        for jid in (slow, song, later):
+            assert _wait(queue, jid, (STATUS_DONE, STATUS_FAILED)).status == STATUS_DONE
+        # In the order of their submits, the song read under its own job's tuning and the hums under none.
+        assert read == [("hum.wav", 1.2), ("slow.wav", 1.2), ("song.wav", 1.3), ("later.wav", 1.2)]
+        done = queue.get(song)
+        assert done.result.song_duration_sec == 200.0 and done.stage is None and done.progress == 1.0
+        assert not (tmp_path / "work").exists()  # audio never outlives the job
+    finally:
+        downloaded.set()
+        slow_hum.set()
+        queue.shutdown(wait=True, timeout=2)
+
+
+def test_no_more_songs_are_fetched_than_a_busy_worker_can_take(monkeypatch, tmp_path):
+    """Fetched songs wait on disk; with the worker busy, the fetch thread stops at two of them."""
+    import threading
+
+    from app.pipeline import separate
+
+    busy = threading.Event()
+    fetched: list[str] = []
+
+    def fake_fetch(src, max_seconds, work_dir=None, start_seconds=0.0, end_seconds=None):
+        work = tmp_path / f"work{len(fetched)}"
+        work.mkdir()
+        fetched.append(work.name)
+        return FetchedAudio(_fake_wav(work / "song.wav"), 200.0)
+
+    def fake_transcribe(path, **kwargs):
+        assert busy.wait(10)
+        return _plain_result()
+
+    monkeypatch.setattr(links, "resolve_source", lambda url: _video())
+    monkeypatch.setattr(links, "fetch_audio", fake_fetch)
+    monkeypatch.setattr(separate, "available", lambda: False)
+    monkeypatch.setattr(queue_mod, "transcribe", fake_transcribe)
+    queue = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        hum = queue.submit(_hum(tmp_path, "hum.wav"), "melody", None, None)
+        _wait(queue, hum, ("processing",))
+        songs = [queue.submit_link("https://youtu.be/dQw4w9WgXcQ", "melody", None, None) for _ in range(4)]
+        _until(lambda: len(fetched) == queue_mod._FETCHED_AHEAD)
+        time.sleep(0.2)
+        assert len(fetched) == queue_mod._FETCHED_AHEAD
+        assert [queue.queue_position(jid) for jid in songs] == [0, 1, 2, 3]  # fetched or not, each has its place
+        busy.set()
+        for jid in songs:
+            assert _wait(queue, jid, (STATUS_DONE, STATUS_FAILED)).status == STATUS_DONE
+        assert len(fetched) == 4
+    finally:
+        busy.set()
+        queue.shutdown(wait=True, timeout=2)
+
+
+def test_a_download_that_crashes_fails_the_job_at_the_download(monkeypatch, tmp_path):
+    def broken(src, max_seconds, work_dir=None, start_seconds=0.0, end_seconds=None):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(links, "resolve_source", lambda url: _video())
+    monkeypatch.setattr(links, "fetch_audio", broken)
+    queue = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        jid = queue.submit_link("https://youtu.be/dQw4w9WgXcQ", "melody", None, None)
+        job = _wait(queue, jid, (STATUS_DONE, STATUS_FAILED))
+        assert (job.status, job.failure_stage, job.failure_code) == (STATUS_FAILED, "download", "internal")
+        assert job.error == queue_mod._GENERIC_ERROR and job.stage is None and job.finished_at is not None
+        # The worker never saw it, and is there for the next job.
+        monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _plain_result())
+        hum = queue.submit(_hum(tmp_path, "hum.wav"), "melody", None, None)
+        assert _wait(queue, hum, (STATUS_DONE, STATUS_FAILED)).status == STATUS_DONE
+    finally:
+        queue.shutdown(wait=True, timeout=2)
+
+
 # ── Route ─────────────────────────────────────────────────────────────────────
 
 

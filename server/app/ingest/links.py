@@ -1092,6 +1092,15 @@ class _Attempt:
         self.started = time.monotonic()
         #: The step running now (``STAGES``): a failure that names no stage of its own took place in it.
         self.step = "resolve" if stage == "resolve" else "download"
+        #: Seconds spent in each step entered so far, for the log line; ``_step_since`` is when the running one began.
+        self.steps: dict[str, float] = {}
+        self._step_since = self.started
+
+    def enter(self, name: str) -> None:
+        """The running step ends (its time is kept) and ``name`` begins."""
+        now = time.monotonic()
+        self.steps[self.step] = self.steps.get(self.step, 0.0) + now - self._step_since
+        self.step, self._step_since = name, now
 
 
 _attempt_local = threading.local()
@@ -1108,7 +1117,7 @@ def _step(name: str) -> None:
     """Marks the step the running resolve or fetch has reached (``STAGES``)."""
     attempt = _current_attempt()
     if attempt is not None:
-        attempt.step = name
+        attempt.enter(name)
 
 
 def _note_route(name: str) -> None:
@@ -1154,9 +1163,12 @@ def _tracked(stage: str, provider: str) -> Iterator[_Attempt]:
             counts[outcome] = counts.get(outcome, 0) + 1
             snapshot = dict(counts)
         total = sum(snapshot.values())
-        logger.info("link_attempt stage=%s provider=%s outcome=%s route=%s ytdlp_calls=%d seconds=%.1f preview=%s "
-                    "totals=%s block_rate=%.0f%%", stage, provider, outcome, attempt.route, attempt.calls,
-                    time.monotonic() - attempt.started, "yes" if attempt.preview else "no",
+        attempt.enter(attempt.step)  # the last step's time
+        logger.info("link_attempt stage=%s provider=%s outcome=%s route=%s ytdlp_calls=%d seconds=%.1f steps=%s "
+                    "preview=%s totals=%s block_rate=%.0f%%", stage, provider, outcome, attempt.route, attempt.calls,
+                    time.monotonic() - attempt.started,
+                    ",".join(f"{name}:{seconds:.1f}" for name, seconds in attempt.steps.items()),
+                    "yes" if attempt.preview else "no",
                     ",".join(f"{k}:{snapshot.get(k, 0)}" for k in OUTCOMES),
                     100.0 * snapshot.get("blocked", 0) / total if total else 0.0)
 

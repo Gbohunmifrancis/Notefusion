@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Formatters;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
@@ -23,16 +24,38 @@ namespace NoteFusion.Api.Controllers;
 public sealed class SupportController : ApiControllerBase
 {
     public const string KeyHeader = "X-Support-Key";
-    private readonly ISender _sender;
 
-    public SupportController(ISender sender) => _sender = sender;
+    /// <summary>
+    /// How long the typical reply time is remembered on this instance: it is the same for every caller, read from 60
+    /// days of messages, and asked for by every page that draws the chat's home.
+    /// </summary>
+    public static readonly TimeSpan InfoLifetime = TimeSpan.FromMinutes(10);
+
+    private const string InfoKey = "support:info";
+
+    private readonly ISender _sender;
+    private readonly IMemoryCache? _cache;
+
+    public SupportController(ISender sender, IMemoryCache? cache = null)
+    {
+        _sender = sender;
+        _cache = cache;
+    }
 
     private string? Key => Request.Headers.TryGetValue(KeyHeader, out var v) ? v.ToString() : null;
 
     /// <summary>How quickly customers are answered (the median wait in minutes, null until five answers), for the chat's home.</summary>
     [HttpGet("info")]
     public async Task<IActionResult> Info(CancellationToken ct)
-        => HandleResult(await _sender.Send(new GetSupportInfoQuery(), ct));
+    {
+        if (_cache is not null && _cache.TryGetValue(InfoKey, out SupportInfoDto? kept) && kept is not null)
+            return Ok(kept);
+
+        var info = await _sender.Send(new GetSupportInfoQuery(), ct);
+        if (info.IsSuccess)
+            _cache?.Set(InfoKey, info.Value, InfoLifetime);
+        return HandleResult(info);
+    }
 
     /// <summary>The caller's thread (newest 200 messages); <c>conversationId</c> null when they have not written yet.</summary>
     [HttpGet("thread")]

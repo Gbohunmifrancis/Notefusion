@@ -91,7 +91,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   at it), as a poll that saw a job done used to; a hidden tab's `?away=true` stream hears it but still lets the push go.
   Phone `lib/jobStream` (XHR, shared per job, closed in the background), web `assets/app.js` (fetch stream + `sse.js`);
   both fall back to a GET every 15 s (phone; 30 on data saver) / 10 s (web) after 3 failed opens, and read once after 90 s
-  quiet. A job settled 15 min ago is answered from `ResultJson` without asking the worker.
+  quiet. A settled job is answered from `ResultJson` at once, unless the worker alone holds its backing (a link's, or
+  bytes asked for in the answer). The completion webhook banks the result from its own body
+  (`WorkerJobUpdates.ReadEndedAsync`; the worker is asked only when the body is absent or unreadable) and runs on a token
+  of its own, one call per job at a time (`QuotaGateExtensions.CompletionKey`); a call that finds a job settled but never
+  filed files it, publishes `ended` and pushes. `GET /api/library` reads the rows without scores, then the account's notes
+  as four numbers. The reminder sweep reads practised days from `PracticeReminderService.DaysReadFrom` (whole history only
+  for a streak that reaches it). The anonymous season answer is kept 30 s and `/api/support/info` 10 min in memory.
+  `BlogSiteWorker` is rung by a saved `BlogSiteRebuild` (15 s while one waits, else a 60 s sweep). The transcriber has a
+  5-minute `stop_grace_period`.
   Server loops that work saved rows are rung, not on short timers: `WorkSignalInterceptor` (EF, after the commit) rings
   `WorkSignals` for a new `WebhookEvent` (`PaymentWebhookWorker`, sweep `Billing__WebhookPollSeconds` 30), an
   `AdminPaymentAlert` (`PaymentAlertWorker`, 60 s) or a `BlogGenerationRun` (`BlogDraftWorker`, 60 s), and tells the
@@ -220,7 +228,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `priority=high` jobs (Pro) run first and skip Basic Pitch in melody mode. The queue is in memory, but
   with `NF_JOB_DIR` set (the prod compose's `job-data` volume) every submit is journaled first
   (`app/jobs/journal.py`) and `JobQueue.recover()` replays the journal at startup under the same job ids;
-  a job started `NF_JOB_MAX_ATTEMPTS` times is failed with a plain message instead. Every yt-dlp call climbs
+  a job started `NF_JOB_MAX_ATTEMPTS` times is failed with a plain message instead. A link job's song is fetched on fetch
+  threads (the same two lanes; `JobQueue._run_link`), never on an inference worker: it reports `queued` → `fetching` →
+  `queued` again with its place (`_fetched`, the (rank, seq) its submit gave it) → the work (`_read_link`); at most
+  `_FETCHED_AHEAD` (2) fetched songs per lane wait on disk. A finished job stays in the journal as it ended
+  (`journal.finish`, no audio fields) until its webhook is answered 2xx or `NF_JOB_TTL_SECONDS` passes, and `recover()`
+  restores it under its id and sends the webhook again. Separations wait by lane (`separate.ranked`, `_TurnLock`: Pro, free,
+  studio; a running one is never interrupted) and the child is marked `oom_score_adj` 1000 so the kernel takes it, not the
+  worker (the queue then reads the mixture). A job's last log line says where its time went (`wait fetch band_check
+  separation decode pitch_notes tempo_key harmony_engrave total`; `StageClock`, `stage_timings_ms`, `link_attempt steps=`).
+  Every yt-dlp call climbs
   a ladder, one rung per refusal (`links._routes`; `links.classify` reads yt-dlp's ERROR lines as
   blocked/unavailable/age_restricted/other, and only "blocked" climbs): yt-dlp's default clients with
   proof-of-origin tokens from the `bgutil-provider` sidecar (`NF_YTDLP_POT_URL`; plugin pin = sidecar tag),
@@ -236,7 +253,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   only if the pinned PO-token plugin still imports on it (`pot_plugin_loads`, also in the probe's ladder); every call
   carries `--force-ipv4` (`NF_YTDLP_FORCE_IPV4`). A link job YouTube refused (worker `failure_code` refused/blocked) comes
   back `errorCode: "TRANS_LINK_REFUSED"` (`JobFailures.CodeFor`, kept on the row), and the clients lead with uploading the
-  file and one line on saving it (web `NfSongLink.youTubeRefusal`/`SAVE_AUDIO_TIP` ↔ phone `lib/songLink`).
+  file and one line on saving it (web `NfSongLink.youTubeRefusal`/`YOUTUBE_REFUSED`, with Record it here / Upload the audio file ↔ phone `lib/songLink`).
   Each resolve that asks yt-dlp and each link job logs one `link_attempt` line (outcome, rung, running
   totals, block rate; no URL), and expired cookies log `ytdlp_cookies_rejected`. `python -m app.ingest.probe` (run by
   `check-ec2.yml`) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not
@@ -1177,6 +1194,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   second. CSS base styles are the phone's, `min-width` queries go upward; tap targets ≥ 44 px, inputs ≥ 16 px, no
   horizontal scroll, dialogs fit `100dvh`; images sized for phones (AVIF/WebP `srcset`), fonts self-hosted
   (`assets/fonts/`), heavy libraries (OSMD, jsPDF, the piano) loaded only when needed; a changed CSS/JS file gets a new `?v=`.
+- Web /app: the sign-up's code step is kept ten minutes (`nf.web.verify`) and reopened after a reload; six digits send
+  themselves. The shell paints from the account as last seen (`nf.web.account`: /api/me + subscription, the token's own
+  `sub` only, written only from the server's answer, dropped with the session); a Pro copy is held (`inert`) until the
+  server answers, and everything that reads the plan waits for it. Google's sign-in script is asked for only when the
+  sign-in screen shows (app-boot.js signed out, else app.js `loadGoogle`). A yes-or-no is `confirmDialog`
+  (`#confirm-dialog`, last in <main>, over any tool), never the browser's confirm(). On Data saver or 2G/3G (`savingData`)
+  a sheet's backing is fetched on the first Play. support.js: the 10 s poll asks nothing while the tab is hidden; a stream
+  that ends as it opens is retried after 2 s and 4 s, then left to the poll (`reopenAfter`).
 
 ## Commands
 

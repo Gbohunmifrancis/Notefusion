@@ -93,13 +93,9 @@ public sealed class PracticeReminderService
             return [];
 
         // Small per-account facts, read once and folded in memory (as the outreach sweep does), so the rules read
-        // the same on Npgsql and on the tests' SQLite: one row per practised day, and the last two days' claims.
-        var days = (await _db.PracticeSessions.AsNoTracking()
-                .Where(s => _db.DeviceTokens.Any(t => t.UserId == s.UserId && t.ServerReminders))
-                .Select(s => new { s.UserId, s.LocalDate })
-                .Distinct()
-                .ToListAsync(ct))
-            .ToLookup(s => s.UserId, s => s.LocalDate);
+        // the same on Npgsql and on the tests' SQLite: one row per practised day the rules can read (not the whole
+        // history: PractisedDaysAsync), and the last two days' claims.
+        var days = (await PractisedDaysAsync(now, ct)).ToLookup(s => s.UserId, s => s.LocalDate);
         var claimsFrom = DateOnly.FromDateTime(now).AddDays(-2);
         var claims = (await _db.PracticeReminders.AsNoTracking()
                 .Where(r => r.LocalDate >= claimsFrom)
@@ -137,6 +133,40 @@ public sealed class PracticeReminderService
         }
 
         return [.. due.OrderByDescending(d => d.At).Take(limit).Select(d => d.Candidate)];
+    }
+
+    /// <summary>
+    /// The Monday the sweep reads practised days from: the week holding the day <see cref="PracticeReminderRules.FinalAfterDays"/>
+    /// before the earliest "today" any singer can be on (a day behind UTC), with two days to spare. A last practice
+    /// before it is past every reminder, and a week's freeze is counted within its own week, so nothing earlier can
+    /// change what is due, except the length of a streak still running (<see cref="PractisedDaysAsync"/>).
+    /// </summary>
+    public static DateOnly DaysReadFrom(DateTime utcNow)
+        => PracticeTime.WeekStart(DateOnly.FromDateTime(utcNow).AddDays(-(PracticeReminderRules.FinalAfterDays + 3)));
+
+    /// <summary>
+    /// One row per practised day the rules can read, for the accounts a reminder can reach: the days since
+    /// <see cref="DaysReadFrom"/>, and the whole history only of a singer who practised on one of the two days before
+    /// it. A streak reaches that Monday only through one of those two days (the week's one freeze bridges a single
+    /// missed day), so everyone else's streak, freeze and lapse read from the window exactly as from all their days;
+    /// the sweep used to read every day anyone ever practised, every ten minutes.
+    /// </summary>
+    private async Task<List<(Guid UserId, DateOnly LocalDate)>> PractisedDaysAsync(DateTime now, CancellationToken ct)
+    {
+        async Task<List<(Guid UserId, DateOnly LocalDate)>> ReadAsync(IQueryable<PracticeSession> sessions)
+            => [.. (await sessions.Select(s => new { s.UserId, s.LocalDate }).Distinct().ToListAsync(ct))
+                .Select(s => (s.UserId, s.LocalDate))];
+
+        var reachable = _db.PracticeSessions.AsNoTracking()
+            .Where(s => _db.DeviceTokens.Any(t => t.UserId == s.UserId && t.ServerReminders));
+        var from = DaysReadFrom(now);
+        var eve = from.AddDays(-2);
+        var days = await ReadAsync(reachable.Where(s => s.LocalDate >= eve));
+
+        var carried = days.Where(d => d.LocalDate < from).Select(d => d.UserId).Distinct().ToList();
+        if (carried.Count > 0)
+            days.AddRange(await ReadAsync(reachable.Where(s => s.LocalDate < eve && carried.Contains(s.UserId))));
+        return days;
     }
 
     /// <summary>

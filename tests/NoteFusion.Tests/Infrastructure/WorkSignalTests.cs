@@ -121,6 +121,23 @@ public class WorkSignalTests
     }
 
     [Fact]
+    public async Task A_blog_change_that_asks_for_a_rebuild_rings_the_site_worker()
+    {
+        using var h = new TestHarness();
+        var signals = new WorkSignals();
+        await using var db = Context(h, signals, new InMemoryJobEvents());
+
+        NoteFusion.Application.Blog.Publishing.BlogSiteChanges.RequestRebuild(db, "Published: /blog/hymn-tips", h.Clock.UtcNow);
+        await db.SaveChangesAsync();
+
+        Assert.True(await signals.WaitAsync(Work.BlogSite, TimeSpan.FromSeconds(1), default));
+        // Marking it dispatched is an edit: nobody is woken for that.
+        db.BlogSiteRebuilds.Single().MarkDispatched(h.Clock.UtcNow);
+        await db.SaveChangesAsync();
+        Assert.False(await signals.WaitAsync(Work.BlogSite, TimeSpan.FromMilliseconds(50), default));
+    }
+
+    [Fact]
     public async Task Someone_coming_online_tells_the_live_notices_once()
     {
         using var h = new TestHarness();

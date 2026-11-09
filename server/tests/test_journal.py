@@ -1,6 +1,6 @@
 """The job journal (``app.jobs.journal``): a submit survives a restart under its own id, a job
-that keeps dying is failed instead of replayed forever, and the completion webhook is tried
-again while the API restarts."""
+that keeps dying is failed instead of replayed forever, a finished job's result is kept until
+the API has it, and the completion webhook is tried again while the API restarts."""
 
 import json
 import threading
@@ -16,7 +16,7 @@ from app.ingest.links import LinkError
 from app.jobs import queue as queue_mod
 from app.jobs.journal import JobJournal
 from app.jobs.queue import STATUS_DONE, STATUS_FAILED, STATUS_PENDING, STATUS_PROCESSING, JobQueue
-from app.pipeline.transcriber import TranscriptionResult
+from app.pipeline.transcriber import KeyAlternative, TranscribedNote, TranscriptionResult
 
 
 def _result() -> TranscriptionResult:
@@ -85,6 +85,7 @@ def test_a_submit_is_journaled_with_its_audio_kept_and_forgotten_when_done(monke
 
     monkeypatch.setattr(queue_mod, "transcribe", transcribe)
     monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))  # the API takes the result at once
     journal = tmp_path / "journal"
     queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal))
     try:
@@ -132,6 +133,7 @@ def test_a_restart_replays_queued_and_running_jobs_under_their_ids(monkeypatch, 
     monkeypatch.setattr(queue_mod, "transcribe", transcribe)
     monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
     monkeypatch.setattr(links, "resolve_source", resolve)
+    monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))
     queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
     try:
         assert queue.get("aaaa") is None  # nothing until recovery is asked for
@@ -144,10 +146,129 @@ def test_a_restart_replays_queued_and_running_jobs_under_their_ids(monkeypatch, 
         failed = _wait(queue, "bbbb", (STATUS_DONE, STATUS_FAILED))
         assert failed.status == STATUS_FAILED and "Upload the audio file" in failed.error
         assert seen["link"] == "https://youtu.be/dQw4w9WgXcQ"
-        _until(lambda: not list(journal.dir.glob("*.json")))
+        # The one with a webhook is forgotten once the API answers; the other has nobody to tell,
+        # and is kept as it ended for whoever asks.
+        _until(lambda: [p.name for p in journal.dir.glob("*.json")] == ["bbbb.json"])
+        kept = journal.read("bbbb")
+        assert kept["kind"] == "finished" and kept["status"] == STATUS_FAILED and kept["result"] is None
         assert not audio.exists()
         assert any("Journal: 2 jobs re-queued, 0 failed" in r.getMessage() for r in caplog.records)
         assert any("started 1 times before" in r.getMessage() for r in caplog.records)
+    finally:
+        queue.shutdown(wait=True, timeout=2)
+
+
+def _sung_result() -> TranscriptionResult:
+    result = _result()
+    result.notes = [TranscribedNote(60 + i, float(i), 1.0, 1 + i, "drm"[i], "", 0.9) for i in range(3)]
+    result.key_alternatives = [KeyAlternative("G major", [67, 69, 71], "<alt/>")]
+    result.audio_preview_base64, result.backing_audio_base64 = "UElBTk8=", "QkFDS0lORw=="
+    result.beat_times_sec = [0.0, 0.5, 1.0, 1.5]
+    return result
+
+
+def test_a_finished_result_is_kept_without_audio_until_the_api_has_it(monkeypatch, tmp_path):
+    monkeypatch.setenv("NF_PROGRESS_PUSH", "0")
+    monkeypatch.setattr(queue_mod, "_WEBHOOK_DELAYS", (0.0,))
+    monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _sung_result())
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    away = _Posts([httpx.ConnectError("refused")])
+    monkeypatch.setattr(queue_mod.httpx, "Client", away)
+    journal = JobJournal(tmp_path / "journal")
+    queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
+    try:
+        jid = queue.submit(_audio(tmp_path), "melody", None, None, correlation_id="corr-1",
+                           callback_url="http://api/hook/{job_id}")
+        done = _wait(queue, jid, (STATUS_DONE,))
+        _until(lambda: len(away.posted) == 1)
+        record = journal.read(jid)
+        assert record["kind"] == "finished" and record["status"] == STATUS_DONE and record["error"] is None
+        assert record["callback_url"] == f"http://api/hook/{jid}" and record["correlation_id"] == "corr-1"
+        assert [n["solfa"] for n in record["result"]["notes"]] == ["d", "r", "m"]
+        # No audio on disk: the recording has gone, and the result's own audio is left out.
+        assert [p.name for p in journal.dir.iterdir()] == [f"{jid}.json"]
+        assert record["result"]["audio_preview_base64"] == "" and record["result"]["backing_audio_base64"] == ""
+        assert record["result"]["beat_times_sec"] is None
+        assert done.result.audio_preview_base64 == "UElBTk8="  # the copy in memory is whole
+
+        # The API never answered; when the result's time is up it goes from the disk as from memory.
+        done.finished_at -= settings.job_ttl_seconds + 1
+        assert queue.get(jid) is None and journal.read(jid) is None
+    finally:
+        queue.shutdown(wait=True, timeout=2)
+
+
+def test_a_restart_restores_finished_results_and_tells_the_api_again(monkeypatch, tmp_path, caplog):
+    monkeypatch.setenv("NF_PROGRESS_PUSH", "0")
+    monkeypatch.setattr(queue_mod, "_WEBHOOK_DELAYS", (0.0,))
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([httpx.ConnectError("refused")] * 2))
+    journal = JobJournal(tmp_path / "journal")
+
+    def low(path, **kwargs):
+        raise queue_mod.LowConfidenceError("No confident notes were detected in the recording.")
+
+    before = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
+    try:
+        monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _sung_result())
+        sung = before.submit(_audio(tmp_path, "a.wav"), "melody", None, None, correlation_id="corr-a",
+                             callback_url="http://api/hook/{job_id}", priority="high")
+        _wait(before, sung, (STATUS_DONE,))
+        monkeypatch.setattr(queue_mod, "transcribe", low)
+        noisy = before.submit(_audio(tmp_path, "b.wav"), "melody", None, None, callback_url="http://api/hook/{job_id}")
+        _wait(before, noisy, (STATUS_FAILED,))
+        _until(lambda: journal.read(noisy) is not None and journal.read(noisy)["kind"] == "finished")
+    finally:
+        before.shutdown(wait=True, timeout=2)
+
+    # The worker restarts before the API has either: nothing is transcribed again.
+    monkeypatch.setattr(queue_mod, "transcribe", lambda *a, **k: pytest.fail("a finished job must not run again"))
+    posts = _Posts([200, 200])
+    monkeypatch.setattr(queue_mod.httpx, "Client", posts)
+    after = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
+    try:
+        with caplog.at_level("INFO", logger="app.jobs.queue"):
+            assert after.recover() == 0  # nothing re-queued
+        assert any("0 jobs re-queued, 0 failed, 2 finished ones restored" in r.getMessage() for r in caplog.records)
+        done = after.get(sung)
+        assert done.status == STATUS_DONE and done.progress == 1.0 and done.stage is None
+        assert done.correlation_id == "corr-a" and done.priority == "high" and done.finished_at is not None
+        assert [(n.pitch_midi, n.solfa) for n in done.result.notes] == [(60, "d"), (61, "r"), (62, "m")]
+        assert done.result.key_alternatives == [KeyAlternative("G major", [67, 69, 71], "<alt/>")]
+        failed = after.get(noisy)
+        assert failed.status == STATUS_FAILED and failed.result is None
+        assert failed.error.startswith("No confident notes") and failed.failure_code == "low_confidence"
+        assert after.queue_position(sung) is None and not after.is_full()
+
+        # Both webhooks go again, carrying what the jobs ended with; answered, the journal forgets them.
+        _until(lambda: len(posts.posted) == 2)
+        sent = dict(posts.posted)
+        assert sent[f"http://api/hook/{sung}"]["status"] == "done"
+        assert [n["solfa"] for n in sent[f"http://api/hook/{sung}"]["result"]["notes"]] == ["d", "r", "m"]
+        assert sent[f"http://api/hook/{noisy}"]["failureCode"] == "low_confidence"
+        _until(lambda: not list(journal.dir.glob("*.json")))
+    finally:
+        after.shutdown(wait=True, timeout=2)
+
+
+def test_a_finished_entry_past_its_time_or_unreadable_is_dropped(monkeypatch, tmp_path):
+    journal = JobJournal(tmp_path / "journal")
+    ended = {"kind": "finished", "created": 1.0, "priority": "normal", "correlation_id": None, "callback_url": None,
+             "status": STATUS_DONE, "progress": 1.0, "error": None, "source": None}
+    journal.write("aaaa", {**ended, "id": "aaaa", "finished": time.time() - settings.job_ttl_seconds - 5,
+                           "result": queue_mod.asdict(_result())})
+    journal.write("bbbb", {**ended, "id": "bbbb", "finished": time.time(), "result": {"key": "C"}})  # another version's
+    journal.write("cccc", {**ended, "id": "cccc", "finished": time.time() - 60, "result": queue_mod.asdict(_result())})
+    queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
+    try:
+        assert queue.recover() == 0
+        assert queue.get("aaaa") is None and queue.get("bbbb") is None
+        assert [p.name for p in journal.dir.glob("*.json")] == ["cccc.json"]
+        kept = queue.get("cccc")
+        assert kept.status == STATUS_DONE and kept.result.key == "C"
+        # A minute of its time was already spent before the restart.
+        kept.finished_at -= settings.job_ttl_seconds - 30
+        assert queue.get("cccc") is None and not list(journal.dir.glob("*.json"))
     finally:
         queue.shutdown(wait=True, timeout=2)
 

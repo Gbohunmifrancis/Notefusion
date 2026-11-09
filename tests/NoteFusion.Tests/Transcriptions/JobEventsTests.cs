@@ -311,7 +311,7 @@ public class JobEventsTests
     // ── Answering a finished job ────────────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task A_job_finished_long_ago_is_answered_from_our_copy_without_asking_the_worker()
+    public async Task A_settled_job_is_answered_from_our_copy_without_asking_the_worker()
     {
         using var h = new TestHarness();
         var (owner, job) = SeedJob(h);
@@ -328,8 +328,11 @@ public class JobEventsTests
 
         Assert.Equal(TranscriptionStatus.Done, fresh.Value.Status);
         Assert.Equal(TranscriptionStatus.Done, later.Value.Status);
+        Assert.Equal("G major", fresh.Value.Result!.Key);
         Assert.Equal("G major", later.Value.Result!.Key);
-        await api.Received(1).GetJobAsync(job.JobId, Arg.Any<CancellationToken>());
+        // Neither moments after it settled (nothing separated, so the worker holds nothing our copy lacks) nor once
+        // the worker has forgotten it.
+        await api.DidNotReceiveWithAnyArgs().GetJobAsync(default!, default);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────

@@ -66,3 +66,28 @@ test("the shared sheet's tabs read as the app's, Tonic Solfa still open first", 
   const tabs = [...sheet.matchAll(/<button class="tab[^"]*" role="tab" aria-selected="(true|false)" data-view="(\w+)"/g)].map((m) => m[2] + (m[1] === "true" ? "*" : ""));
   assert.deepEqual(tabs, ["staff", "solfa*", "parts"]);
 });
+
+test("a yes-or-no is the app's own dialog, over whatever asked, never the browser's confirm()", () => {
+  assert.doesNotMatch(app.replace(/\/\*[\s\S]*?\*\//g, ""), /(^|[^.\w])confirm\(/);
+  assert.match(html, /<div class="modal hidden" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">/);
+  // After the tool's own modal in the page: at the same z-index, the later one is on top.
+  assert.ok(html.indexOf('id="confirm-dialog"') > html.indexOf('id="tool-modal"'));
+  // What goes for good says so on a red button; the focus starts on Cancel.
+  assert.match(app, /b\.className = plain \? "btn btn-primary" : "btn btn-ghost btn-danger";/);
+  assert.match(app, /openDialog\("confirm-dialog", "confirm-cancel"/);
+  assert.match(css, /\.btn-ghost\.btn-danger \{ color: var\(--danger-text\); \}/);
+  for (const yes of ["Stop sharing", "Remove from the choir", "Join the choir", "Make a new code", "Leave the choir", "Remove photo"]) {
+    assert.ok(app.includes(`, "${yes}", function () {`), yes);
+  }
+});
+
+test("the sign-up's code step is kept ten minutes, and the account as last seen goes with the session", () => {
+  assert.match(app, /var VERIFY_KEY = "nf\.web\.verify", VERIFY_TTL = 10 \* 60 \* 1000;/);
+  assert.match(app, /clearVerify\(\); \/\/ signed in/);
+  assert.match(app, /var ACCOUNT_KEY = "nf\.web\.account";/);
+  assert.match(app, /function clearTokens\(\) \{ [^\n]*dropAccount\(\); \}/);
+  // Only the server's answer is ever kept, and a Pro copy is held until that answer.
+  assert.match(app, /if \(accountFresh && me && sub\) keepAccount\(me, sub\);/);
+  assert.match(app, /renderWho\(\); paint\(\); holdShell\(isPro\(\)\);/);
+  assert.match(html, /<link rel="preconnect" href="https:\/\/api\.notefusion\.studio" crossorigin>/);
+});
