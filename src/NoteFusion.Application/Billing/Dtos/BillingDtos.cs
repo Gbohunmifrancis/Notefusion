@@ -130,7 +130,12 @@ public sealed record SubscriptionDto(
     /// </summary>
     bool ShowAds = false,
     /// <summary>The AdMob banner ad unit to show alongside <see cref="ShowAds"/>; null when it is false.</summary>
-    string? AdBannerUnitId = null);
+    string? AdBannerUnitId = null,
+    /// <summary>
+    /// The AdMob rewarded ad unit the phone offers on a locked sheet ("Watch an ad to play it"), only beside
+    /// <see cref="ShowAds"/>; null otherwise or while none is set.
+    /// </summary>
+    string? AdRewardedUnitId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

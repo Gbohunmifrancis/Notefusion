@@ -233,6 +233,18 @@ internal static class OutboundResilience
     /// Sentry's REST API for the console's Sessions page: reads only, so they are retried. A recording's video pieces
     /// are small (a few hundred KB) and read one at a time as the player reaches them.
     /// </summary>
+    /// <summary>
+    /// Google's public keys for AdMob's rewarded-ad callbacks: a small JSON file, read once a day (or for a key it does not
+    /// know yet) while AdMob waits on our answer, so short.
+    /// </summary>
+    public static readonly OutboundResilienceOptions AdMobKeys = new()
+    {
+        Provider = OutboundProviders.AdMobKeys,
+        AttemptTimeout = TimeSpan.FromSeconds(5),
+        TotalTimeout = TimeSpan.FromSeconds(12),
+        MaxRetryAttempts = 1,
+    };
+
     public static readonly OutboundResilienceOptions SentryApi = new()
     {
         Provider = OutboundProviders.SentryApi,

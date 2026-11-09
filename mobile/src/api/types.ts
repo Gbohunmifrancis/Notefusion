@@ -1279,6 +1279,11 @@ export interface Subscription {
   showAds?: boolean;
   /** The AdMob banner ad unit to show beside `showAds`; null when it is false. */
   adBannerUnitId?: string | null;
+  /**
+   * The AdMob rewarded ad unit offered on a locked sheet ("Watch an ad to play it"), beside `showAds` only; null
+   * otherwise. Watched to its end, AdMob tells the server, which unlocks that sheet.
+   */
+  adRewardedUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------

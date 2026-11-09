@@ -4,6 +4,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import { Icon } from "../Icon";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Touchable } from "../Touchable";
+import { Button } from "../Button";
 import { fonts, motion, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { clamp, formatTime, useSeekDrag, type Practice } from "./usePractice";
@@ -55,7 +56,14 @@ export function PlayerDock({
    * Playback is Pro on this sheet: the line to show (why), the one under it (what opens it; "See Pro plans" when
    * absent), what a screen reader hears, and where a tap goes (the plans).
    */
-  locked?: { line: string; hint?: string; accessibilityLabel?: string; onUnlock: () => void };
+  locked?: {
+    line: string;
+    hint?: string;
+    accessibilityLabel?: string;
+    onUnlock: () => void;
+    /** A free account the server shows ads to may watch one to open this sheet's playback (lib/adRules). */
+    watch?: { label: string; busy: boolean; onPress: () => void };
+  };
   /**
    * Save to Library floats over the dock (an unsaved sheet): Play steps back to the quiet circle, still playing, so
    * Save is the screen's one filled button (audit M26).
@@ -106,6 +114,18 @@ export function PlayerDock({
           </View>
           <Icon name="chevron" size={16} color={colors.textFaint} />
         </Touchable>
+        {locked.watch ? (
+          <Button
+            label={locked.watch.label}
+            icon="play"
+            variant="secondary"
+            size="sm"
+            loading={locked.watch.busy}
+            onPress={locked.watch.onPress}
+            style={styles.watch}
+            accessibilityLabel={`${locked.watch.label}. A short ad opens playback and Learn my part on this sheet.`}
+          />
+        ) : null}
       </Animated.View>
     );
   }
@@ -255,4 +275,5 @@ const makeStyles = (c: Palette) =>
     practiseLabel: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
     lockedLine: { fontFamily: fonts.semibold, fontSize: 15, color: c.text },
     lockedHint: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted, marginTop: 2 },
+    watch: { marginTop: spacing.md, alignSelf: "stretch" },
   });

@@ -42,6 +42,9 @@ import { useNavigation } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Icon } from "../components/Icon";
+import { JobBanner } from "../components/ads/JobBanner";
+import { bannerUnit } from "../lib/adRules";
+import { useDataSaver } from "../lib/dataSaver";
 
 import { Screen } from "../components/Screen";
 import { Card } from "../components/Card";
@@ -123,6 +126,7 @@ export function LinkScreen() {
   const insets = useSafeAreaInsets();
   const { state, startLink, resumeLink, retry, reset } = useJobPolling();
   const { isPro, known, subscription, refresh, boughtRemaining, freeTrialRemaining } = useSubscription();
+  const dataSaver = useDataSaver();
   const { user } = useAuth();
 
   const [url, setUrl] = useState("");
@@ -148,6 +152,11 @@ export function LinkScreen() {
   // sent, and any link is looked up: whether it is a song is the server's to say.
   const found = useMemo(() => extractSongUrl(url), [url]);
   const busy = state.status === "pending" || state.status === "processing";
+  /** The banner under a running link job, for the free accounts the server shows ads to (lib/adRules). */
+  const adUnit = bannerUnit(
+    { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+    { failed: state.canRetry || state.offline, dataSaver },
+  );
 
   // ── The song behind the link, and the section of it to take ─────────────
   // `info` is keyed by the link it was fetched for, so a changed field never shows the
@@ -783,6 +792,7 @@ export function LinkScreen() {
             ) : null}
           </Card>
         ) : null}
+        {busy && adUnit ? <JobBanner unitId={adUnit} where="link" /> : null}
 
         {state.status === "failed" && state.error ? (
           <NoticeCard

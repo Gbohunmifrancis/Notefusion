@@ -15,7 +15,7 @@ namespace NoteFusion.Application.Analytics.Queries;
 /// </summary>
 public static class AdsTestReport
 {
-    /// <summary>The phone's event when a banner is shown (components/AdBanner).</summary>
+    /// <summary>The phone's event when an ad is shown (components/ads/JobBanner, and a rewarded ad opening: lib/ads).</summary>
     public const string ImpressionEvent = "ad_impression";
 
     /// <summary>Seen within this long counts as still active.</summary>

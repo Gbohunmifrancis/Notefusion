@@ -117,6 +117,9 @@ import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
+import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
+import { watchRewardedAd } from "../lib/ads";
+import { useAuth } from "../lib/auth";
 import { FREE_TRIAL_TRANSCRIPTIONS } from "../lib/freeWeek";
 import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
@@ -345,7 +348,9 @@ export function ResultScreen({ route, navigation }: Props) {
    * A free account's weekly sheet made after its trial is the sheet alone (lib/playbackLock): the dock's play,
    * Rehearse and Learn my part open the plans instead. The solfa, staff, key, save, share and fixes stay.
    */
-  const locked = playbackLocked({ guest, example, known, isPro, proFeatures });
+  /** Opened by a rewarded ad watched on this screen, once the server confirmed it (Ads/RewardedAds). */
+  const [rewardOpened, setRewardOpened] = useState(false);
+  const locked = playbackLocked({ guest, example, known, isPro, proFeatures: rewardOpened ? true : proFeatures });
   const openPlans = () => navigation.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined);
   /** A tap on locked playback or Learn my part: counted for the console's trial funnel, then the plans. */
   const unlockPlayback = () => {
@@ -358,6 +363,49 @@ export function ResultScreen({ route, navigation }: Props) {
   );
   const [committedTitle, setCommittedTitle] = useState(initialTitle);
   const [savedId, setSavedId] = useState<string | undefined>(initialSavedId);
+
+  /**
+   * "Watch an ad to play it" (lib/adRules): offered beside banner ads on a locked sheet. Watched to its end, AdMob tells
+   * the server (signed, with this account and the sheet), which unlocks it; the phone asks the server until it says so.
+   */
+  const { user } = useAuth();
+  const adUnit = guest || example ? null : rewardedUnit(
+    { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
+    { locked },
+  );
+  const [watchingAd, setWatchingAd] = useState(false);
+  const watchAdForPlayback = async () => {
+    const target = rewardTarget({ savedId, jobId: sourceJobId });
+    if (!adUnit || !user || !target || watchingAd) return;
+    setWatchingAd(true);
+    logAppEvent("rewarded_ad_tap", { target });
+    try {
+      const outcome = await watchRewardedAd(adUnit, user.id, target);
+      logAppEvent("rewarded_ad_result", { outcome });
+      if (outcome === "failed") {
+        showToast(REWARD_NO_AD);
+        return;
+      }
+      if (outcome !== "earned") return;
+      for (let i = 0; i < REWARD_CHECKS; i++) {
+        await new Promise((r) => setTimeout(r, REWARD_CHECK_EVERY_MS));
+        const open = await (savedId
+          ? libraryApi.get(savedId).then((t) => t.proFeatures === true)
+          : sourceJobId
+            ? transcriptionsApi.getJob(sourceJobId).then((j) => j.proFeatures === true)
+            : Promise.resolve(false)
+        ).catch(() => false);
+        if (open) {
+          setRewardOpened(true);
+          showToast(REWARD_OPENED);
+          return;
+        }
+      }
+      showToast(REWARD_NOT_YET);
+    } finally {
+      setWatchingAd(false);
+    }
+  };
   /**
    * Opened straight from its finished job, which the server filed as it finished (option A, board 12): every choice
    * made here is saved to that copy as it is made, and Save to Library is what puts it in the Library (`keep`).
@@ -3270,6 +3318,9 @@ export function ResultScreen({ route, navigation }: Props) {
                   hint: proPrice ? `Play it with Pro, ${proPrice}` : "Play it with Pro",
                   accessibilityLabel: `${PLAYBACK_LOCK_WHY} ${PLAYBACK_LOCK_LINE} See Pro plans`,
                   onUnlock: unlockPlayback,
+                  watch: adUnit
+                    ? { label: REWARD_BUTTON, busy: watchingAd, onPress: () => void watchAdForPlayback() }
+                    : undefined,
                 }
               : undefined
           }

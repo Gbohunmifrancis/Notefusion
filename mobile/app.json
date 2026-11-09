@@ -87,7 +87,12 @@
       ],
       "expo-sharing",
       "expo-web-browser",
-      "./plugins/withRemoveAdId",
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-9689970545592081~6749387859"
+        }
+      ],
       "./plugins/withKeepPaymentSound",
       "./plugins/withAndroidR8Optimization",
       [

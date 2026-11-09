@@ -11,6 +11,8 @@ import {
 } from "expo-audio";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "../components/Icon";
+import { JobBanner } from "../components/ads/JobBanner";
+import { bannerUnit } from "../lib/adRules";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -1458,6 +1460,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                 />
               ) : null}
             </View>
+            {/* The banner under a running job, for the free accounts the server shows ads to (lib/adRules): never while
+                the take uploads, for a guest's preview, a job that wants Try again, or with Data saver on. */}
+            {(() => {
+              const unit = bannerUnit(
+                { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+                { guest, uploading: state.stage === "uploading", failed: state.canRetry || state.offline, dataSaver },
+              );
+              return unit ? <JobBanner unitId={unit} where="record" /> : null;
+            })()}
           </View>
         ) : (
           <>
