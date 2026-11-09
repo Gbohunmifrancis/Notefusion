@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthLabel, withMonthHeaders } from "./libraryMonths.ts";
+import { NOT_SAVED_LABEL, monthLabel, withMonthHeaders, withUnsavedFirst } from "./libraryMonths.ts";
 
 // Local dates: the headers are read on the phone's calendar.
 const now = new Date(2026, 10, 5, 9, 41);
@@ -41,4 +41,22 @@ test("header keys are unique per month", () => {
 
 test("an empty list stays empty", () => {
   assert.deepEqual(withMonthHeaders([], savedAt, now), []);
+});
+
+test("results not saved yet come first under their own header, and the saved ones keep their months below", () => {
+  const list = [
+    { id: "a", at: new Date(2026, 10, 4).getTime(), loose: false },
+    { id: "u1", at: new Date(2026, 10, 3).getTime(), loose: true },
+    { id: "b", at: new Date(2026, 10, 1).getTime(), loose: false },
+    { id: "u2", at: new Date(2026, 8, 12).getTime(), loose: true },
+  ];
+  const read = (rows: typeof list) =>
+    withUnsavedFirst(rows, (s) => s.loose, savedAt, now).map((r) => (r.kind === "sheet" ? `${r.item.id}${r.first ? "*" : ""}` : r.label));
+  assert.equal(NOT_SAVED_LABEL, "Not saved yet");
+  // One month of saved sheets still gets its name here: without it they would read as part of the group above.
+  assert.deepEqual(read(list), ["Not saved yet", "u1*", "u2", "November", "a*", "b"]);
+  // Only unsaved ones: the header and the rows.
+  assert.deepEqual(read(list.filter((s) => s.loose)), ["Not saved yet", "u1*", "u2"]);
+  // Nothing unsaved: the list as it always was.
+  assert.deepEqual(read(list.filter((s) => !s.loose)), ["a*", "b"]);
 });

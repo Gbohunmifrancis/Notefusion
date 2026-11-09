@@ -303,6 +303,24 @@ export function awaitingJobs(items: readonly QueuedSend[]): QueuedSend[] {
 }
 
 /**
+ * The waits between the queue's own reads of a sent take's job (one no screen is following): 30 s after it was sent,
+ * a minute after that, then every two minutes. The finished push comes whatever the queue reads, so a job that runs
+ * for minutes is not asked after twice a minute.
+ */
+export const JOB_READ_GAPS_MS = [30_000, 60_000, 120_000] as const;
+
+/** The wait before the next read after `reads` of them; never shorter than the queue's own tick (a minute on data saver). */
+export function jobReadGapMs(reads: number, tickMs: number): number {
+  const gap = JOB_READ_GAPS_MS[Math.min(Math.max(0, reads), JOB_READ_GAPS_MS.length - 1)]!;
+  return Math.max(gap, tickMs);
+}
+
+/** Whether a job last read (or, never read, sent) at `lastAt` is due its next read. */
+export function jobReadDue(lastAt: number, reads: number, now: number, tickMs: number): boolean {
+  return now - lastAt >= jobReadGapMs(reads, tickMs);
+}
+
+/**
  * Whether the queue has anything its timer could move on: a take to send (now or after its backoff), one being
  * sent, or a sent one whose job has not ended. Held, refused and failed takes wait for the person, and finished
  * ones for nothing: with only those, the runner sets no timer at all.

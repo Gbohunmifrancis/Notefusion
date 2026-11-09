@@ -14,6 +14,7 @@ import {
   nativeToInput,
   readKept,
   retryDelay,
+  SEND_AFTER_MS,
   withoutSent,
   type Detail,
 } from "./appEventsQueue";
@@ -97,7 +98,7 @@ function persistNow(): Promise<void> {
 }
 
 /**
- * Records one event and sends it with the next batch (a few seconds from now). The tap pays only for adding it to the
+ * Records one event and sends it with the next batch (25 s from the batch's first event, `SEND_AFTER_MS`). The tap pays only for adding it to the
  * list in memory; the list is written to the phone a moment later, once for every event of that moment, and at once
  * when the app goes to the background. A tap used to wait on writing the whole kept list.
  */
@@ -113,7 +114,7 @@ export function logAppEvent(name: string, detail?: Detail): void {
   else void load().then(add);
 }
 
-function scheduleFlush(delayMs = 4_000): void {
+function scheduleFlush(delayMs: number = SEND_AFTER_MS): void {
   if (timer) return;
   timer = setTimeout(() => {
     timer = null;

@@ -19,12 +19,12 @@ import {
   useAudioRecorder,
   type AudioPlayer,
 } from "expo-audio";
-import { PRACTICE_PROFILE, STANDARD_PROFILE } from "./recordingPreset";
+import { CLAPS_PROFILE, PRACTICE_PROFILE } from "./recordingPreset";
 
 /** As the daily drill records: one voice at 22 kHz and 32 kbps, which is all the grader reads (lib/recordingPreset). */
 const RECORDING = { ...RecordingPresets.HIGH_QUALITY, ...PRACTICE_PROFILE };
-/** Claps: the standard rate, as their onsets are what is marked. */
-const CLAPS = { ...RecordingPresets.HIGH_QUALITY, ...STANDARD_PROFILE };
+/** Claps: 128 kbps, as their onsets are what is marked. */
+const CLAPS = { ...RecordingPresets.HIGH_QUALITY, ...CLAPS_PROFILE };
 
 export type TakePhase = "idle" | "leadin" | "live" | "sending";
 

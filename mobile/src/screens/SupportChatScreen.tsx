@@ -133,7 +133,9 @@ export function SupportChatScreen({ navigation }: Props) {
     setSending(true);
     setError(null);
     try {
-      await supportApi.send(body, "SupportChat");
+      const sent = await supportApi.send(body, "SupportChat");
+      // This phone has a thread now: Home's bubble asks after its answers (lib/supportSeen), even if the read below fails.
+      void markSupportSeen(sent.createdAtUtc);
       setDraft("");
       await read();
     } catch (e) {

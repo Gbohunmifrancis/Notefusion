@@ -1,6 +1,7 @@
 /**
- * The last support message this phone has shown (its time), so Home's chat bubble can show a dot for an answer not yet
- * read. Kept per device; the server's own "read" is what the console sees.
+ * The last support message this phone has shown or sent (its time), so Home's chat bubble can show a dot for an answer
+ * not yet read. Kept per device; the server's own "read" is what the console sees. None kept means this phone has never
+ * had a thread on screen, and the bubble does not ask the server for one.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 

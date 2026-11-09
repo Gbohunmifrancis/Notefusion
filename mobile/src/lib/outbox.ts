@@ -17,6 +17,7 @@ import {
   classifySendFailure,
   hasTimedWork,
   jobOutcome,
+  jobReadDue,
   newQueuedSend,
   nextDue,
   pendingCount,
@@ -59,6 +60,22 @@ const changeListeners = new Set<(before: QueuedSend, after: QueuedSend, ev: Send
 const progressListeners = new Set<(id: string, fraction: number) => void>();
 /** The upload of the take being sent, 0..1; gone once its send has an answer. In memory only. */
 const progress = new Map<string, number>();
+/**
+ * The queue's own reads of each sent job, by job id: how many, and when the last was. They back off (30 s, a
+ * minute, then every two: `jobReadDue`). In memory only: a restart reads every sent job once, as it always has.
+ */
+const jobReads = new Map<string, { reads: number; at: number }>();
+
+/** Sent takes whose job is due a read now; `all` (the app has come forward) reads every one. */
+function jobsToRead(now: number, all = false): QueuedSend[] {
+  const tick = outboxTickMs(dataSaverOn());
+  return awaitingJobs(items).filter((take) => {
+    if (isJobWatched(take.jobId!)) return false;
+    if (all) return true;
+    const read = jobReads.get(take.jobId!);
+    return jobReadDue(read?.at ?? take.sentAt ?? 0, read?.reads ?? 0, now, tick);
+  });
+}
 
 function audioDir(id = userId!) {
   return dirAt("outbox", id);
@@ -305,7 +322,8 @@ export function pump(opts: PumpOpts = {}): Promise<void> {
   // Cleared by `.finally`, after this assignment (see syncOfflineLibrary).
   pumping = (async () => {
     if (!userId || !loaded || items.length === 0) return;
-    const hasWork = nextDue(items, Date.now(), opts) || awaitingJobs(items).length > 0;
+    // A job not yet due its read is no reason to wake the radio: neither the probe nor the read is made.
+    const hasWork = nextDue(items, Date.now(), opts) || jobsToRead(Date.now(), opts.force).length > 0;
     if (!hasWork) return;
     if ((!opts.first || isOffline()) && !(await probeApi())) return;
     for (;;) {
@@ -314,7 +332,7 @@ export function pump(opts: PumpOpts = {}): Promise<void> {
       const ok = await sendOne(due);
       if (!ok) break; // the network (or the server) went: the rest wait their turn
     }
-    await followJobs();
+    await followJobs(opts.force);
   })().finally(() => {
     pumping = null;
   });
@@ -404,11 +422,12 @@ function afterJob(id: string, after: QueuedSend | null): QueuedSend | null {
 
 /**
  * Re-reads sent jobs; the completion push and the Library's row both follow from this. A job a screen is
- * following live (`jobStream`) is left to it: the screen settles the take from what the stream says.
+ * following live (`jobStream`) is left to it: the screen settles the take from what the stream says. Each job is
+ * read when its turn comes (`jobsToRead`), or at once when the app has come forward (`all`).
  */
-async function followJobs(): Promise<void> {
-  for (const take of awaitingJobs(items)) {
-    if (isJobWatched(take.jobId!)) continue;
+async function followJobs(all = false): Promise<void> {
+  for (const take of jobsToRead(Date.now(), all)) {
+    jobReads.set(take.jobId!, { reads: (jobReads.get(take.jobId!)?.reads ?? 0) + 1, at: Date.now() });
     try {
       settleTake(take.id, await transcriptionsApi.getJob(take.jobId!));
     } catch (e) {
@@ -484,7 +503,10 @@ export function useOutboxRunner(active: boolean): void {
     });
     // A job a screen followed has ended: a take sent as it is settled now rather than at the next tick.
     const offEnded = onJobEnded((jobId) => {
-      if (items.some((i) => i.status === "sent" && i.jobId === jobId)) void pump();
+      if (!items.some((i) => i.status === "sent" && i.jobId === jobId)) return;
+      // Its end is known: read now, whatever its backoff says.
+      jobReads.set(jobId, { reads: 0, at: 0 });
+      void pump();
     });
     return () => {
       listeners.delete(onItems);

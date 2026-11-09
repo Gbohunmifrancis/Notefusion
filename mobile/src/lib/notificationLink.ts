@@ -10,6 +10,7 @@ import { isExpoGo } from './env';
 import { isAdminScreen, notificationTarget } from './navTargets';
 import { MUTE_HOUR_ACTION, MUTE_MINUTES } from './paymentAlerts';
 import { mutePaymentAlerts } from './paymentAlertsRuntime';
+import { libraryChanged } from './sheetEvents';
 import { showToast } from './toast';
 import type { RootStackParams } from '../navigation/types';
 
@@ -252,6 +253,9 @@ export function useNotificationDeepLink(ready: boolean, isAdmin = false): Notifi
     if (handled.current === key) return;
     handled.current = key;
     setPending(null);
+    // A finished job is a sheet the server has filed: Home and the Library read their list afresh, not the one
+    // from before the push (lib/offlineLibrary).
+    if (pending.kind === 'job') libraryChanged();
     // Once per tap (the key above): what was tapped, by its job id or the screen it names.
     logAppEvent('notification_tapped', {
       kind: pending.kind,

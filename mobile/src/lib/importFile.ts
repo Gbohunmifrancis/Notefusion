@@ -44,3 +44,21 @@ export function canImport(name: string | null | undefined): boolean {
 export function audioRefused(code: string | null | undefined): boolean {
   return code === "UNSUPPORTED_MEDIA" || code === "INVALID_AUDIO";
 }
+
+/** The largest file the API takes (`TranscriptionsController.MaxAudioBytes`, the worker's `NF_MAX_UPLOAD_BYTES`). */
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+/** The code `toApiError` gives an upload the server refused as too large (HTTP 413), which has no body of its own. */
+export const TOO_LARGE_CODE = "PAYLOAD_TOO_LARGE";
+
+/** A file the API would refuse for its size: said before it is uploaded, never after. An unknown size is sent. */
+export function tooLarge(bytes: number | null | undefined): boolean {
+  return (bytes ?? 0) > MAX_UPLOAD_BYTES;
+}
+
+/** The website's sentence for a file over the limit; a photo or PDF of a page is told what to do about a page. */
+export function tooLargeLine(name?: string | null): string {
+  return isPageFile(name)
+    ? "That file is over 25 MB. Choose a smaller photo, or a PDF with fewer pages."
+    : "That file is over 25 MB. Choose a shorter recording, or one saved as MP3 or M4A.";
+}

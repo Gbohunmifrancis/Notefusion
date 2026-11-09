@@ -1917,14 +1917,15 @@ export function ResultScreen({ route, navigation }: Props) {
   }
 
   /**
-   * Downloads are Pro. The solfa share stays free — it is text a choir leader pastes
-   * into WhatsApp — while the files (PDF, MusicXML, MIDI) open the upgrade sheet.
+   * MusicXML and MIDI are Pro. The solfa share stays free — it is text a choir leader pastes
+   * into WhatsApp — and so does the PDF, with a NoteFusion mark (`handleExportPdf`); the other two
+   * files open the upgrade sheet.
    */
   function requirePro(): boolean {
     if (isPro) return true;
     showDialog({
-      title: "Downloads are a Pro feature",
-      message: "Upgrade to download this sheet as PDF, MusicXML or MIDI, transcribe full songs from a link, and skip the queue.",
+      title: "MusicXML and MIDI are Pro features",
+      message: "The PDF is free. Upgrade to download this sheet as MusicXML or MIDI, get the PDF without the NoteFusion mark, transcribe full songs from a link, and skip the queue.",
       icon: "pro",
       tone: "premium",
       actions: [

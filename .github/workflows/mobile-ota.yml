@@ -31,6 +31,10 @@ on:
         description: "Optional: the run id of an Android build (on its way to Play) whose runtime this update may target"
         type: string
         default: ""
+      without_ads:
+        description: "For the store build made before ads (AdMob): take the AdMob native side out first, so the update has that build's runtime"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -65,9 +69,17 @@ jobs:
           python-version: "3.12"
 
       - name: Install
+        env:
+          WITHOUT_ADS: ${{ inputs.without_ads }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the repository secret EXPO_TOKEN (expo.dev › Account settings › Access tokens)."; exit 1; fi
           npm ci
+          # The store build made before AdMob (#357) has a runtime without it: put this checkout's native side back to
+          # that (scripts/ota-without-ads.mjs), so the fingerprint below is that build's and the update reaches it.
+          if [ "$WITHOUT_ADS" = "true" ]; then
+            node scripts/ota-without-ads.mjs
+            npm uninstall react-native-google-mobile-ads --no-audit --no-fund
+          fi
           npm install --global eas-cli@25.3.0
           python -m pip install --quiet "google-auth[requests]==2.40.3"
 

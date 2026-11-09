@@ -1,5 +1,7 @@
 import { Linking } from 'react-native';
+import { fileSize } from './blobStore';
 import { showDialog } from './dialog';
+import { fileExtension } from './importFile';
 
 /**
  * Profile-photo picking, isolated behind one function.
@@ -72,5 +74,43 @@ export async function pickProfileImage(): Promise<PickedImage | null> {
     uri: asset.uri,
     fileName: asset.fileName ?? `avatar.${extension}`,
     mimeType,
+  };
+}
+
+export interface PickedPage {
+  uri: string;
+  name: string;
+  /** Bytes as written to the phone's cache; 0 when it cannot be read. */
+  size: number;
+}
+
+/**
+ * A photo of printed music from the phone's gallery, for Record's "Sheet music". The gallery only, never the camera
+ * (the app has no camera permission), and the system's photo picker asks for no permission of its own. Re-encoded at
+ * quality 0.8, so a phone's photo goes up at a fraction of its bytes; the picker has no way to make it smaller in
+ * pixels. Named for the file the picker wrote, not the gallery's name: a HEIC photo comes back as a JPEG.
+ * Null when nothing was chosen, or (said) when this build cannot pick images.
+ */
+export async function pickSheetPhoto(): Promise<PickedPage | null> {
+  let ImagePicker: typeof import('expo-image-picker');
+  try {
+    ImagePicker = require('expo-image-picker') as typeof import('expo-image-picker');
+  } catch {
+    showDialog({
+      title: 'Not available in this build',
+      message: 'Choosing a photo needs a newer version of the app. You can still import a PDF or a photo as a file.',
+      icon: 'keep-offline',
+    });
+    return null;
+  }
+
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, exif: false });
+  if (result.canceled || result.assets.length === 0) return null;
+
+  const asset = result.assets[0];
+  return {
+    uri: asset.uri,
+    name: `sheet-music.${fileExtension(asset.uri) || 'jpg'}`,
+    size: fileSize(asset.uri),
   };
 }
