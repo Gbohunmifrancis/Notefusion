@@ -35,14 +35,21 @@ that dead weight is what pushed every later stage, and the API beside it, into s
 and relays its progress; when the child exits the memory is the kernel's again and the
 worker is back to its hundred megabytes.  ``NF_SEPARATE_IN_PROCESS=1`` restores the old
 in-process run; ``NF_SEPARATE_TIMEOUT`` (seconds) bounds a child that never finishes.
+The child is also marked for the kernel to take first when memory runs out (``_oom_first``): it
+is the 1.6 GB, and a child killed is a job read from its mixture, where the worker killed is
+every job in memory.
 """
 
+import contextvars
 import errno
+import heapq
+import itertools
 import os
 import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -84,9 +91,58 @@ class SeparationFailed(RuntimeError):
 
 _SESSION = None
 _SESSION_LOCK = threading.Lock()
+
+#: The queue's lanes as this module's waiting order: a Pro job's separation, a free one's, the studio's.
+RANK_HIGH, RANK_NORMAL, RANK_STUDIO = 0, 1, 2
+_rank: contextvars.ContextVar[int] = contextvars.ContextVar("nf_separate_rank", default=RANK_NORMAL)
+
+
+@contextmanager
+def ranked(rank: int):
+    """The lane the separations in this block wait in (``_TurnLock``); the queue sets it per job."""
+    token = _rank.set(rank)
+    try:
+        yield
+    finally:
+        _rank.reset(token)
+
+
+class _TurnLock:
+    """A lock whose waiters go by lane: when it frees, the lowest rank waiting takes it (``ranked``),
+    first come first served within a rank.  A plain lock woke whichever thread the scheduler chose,
+    so with several jobs waiting a Pro song could sit behind a free one that came after it.  The
+    separation that is running is never interrupted."""
+
+    def __init__(self) -> None:
+        self._cv = threading.Condition()
+        self._held = False
+        self._waiting: list[tuple[int, int]] = []
+        self._seq = itertools.count()
+
+    def __enter__(self) -> None:
+        with self._cv:
+            ticket = (_rank.get(), next(self._seq))
+            heapq.heappush(self._waiting, ticket)
+            try:
+                while self._held or self._waiting[0] != ticket:
+                    self._cv.wait()
+            except BaseException:
+                self._waiting.remove(ticket)
+                heapq.heapify(self._waiting)
+                self._cv.notify_all()
+                raise
+            heapq.heappop(self._waiting)
+            self._held = True
+
+    def __exit__(self, *exc) -> None:
+        with self._cv:
+            self._held = False
+            self._cv.notify_all()
+
+
 # One separation at a time, whatever the queue's concurrency: two of these side by side is
 # twice the peak memory, and the peak is the number that decides whether the box survives.
-_RUN_LOCK = threading.Lock()
+_RUN_LOCK = _TurnLock()
 
 
 def model_path() -> Path:
@@ -257,6 +313,7 @@ def _separate_in_child(wav_path: Path, out_path: Path, progress, backing_path: P
             if ex.errno in (errno.ENOMEM, errno.EAGAIN):
                 raise MemoryError(f"could not start the separation: {ex.strerror}") from ex
             raise SeparationFailed(f"could not start the separation: {ex.strerror or ex}") from ex
+        _oom_first(proc.pid)
 
         def kill():
             timed_out.set()
@@ -292,6 +349,18 @@ def _separate_in_child(wav_path: Path, out_path: Path, progress, backing_path: P
     if not Path(out_path).is_file():
         raise SeparationFailed("vocal separation ended without writing the stem")
     return Path(out_path)
+
+
+def _oom_first(pid: int) -> None:
+    """Ask the kernel to kill this process before any other when memory runs out (Linux's
+    ``oom_score_adj`` at its most; raising it needs no privilege).  The separation's child is the
+    one process here that can be lost without losing a job: ``_separate_in_child`` reads its kill
+    as ``MemoryError`` and the queue transcribes the mixture.  Best effort: where it cannot be
+    set (not Linux, /proc not there, the child already gone) nothing changes."""
+    try:
+        Path(f"/proc/{pid}/oom_score_adj").write_text("1000")
+    except OSError:
+        pass
 
 
 def _separate_here(wav_path: Path, out_path: Path, progress=lambda f: None,

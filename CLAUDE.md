@@ -220,7 +220,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `priority=high` jobs (Pro) run first and skip Basic Pitch in melody mode. The queue is in memory, but
   with `NF_JOB_DIR` set (the prod compose's `job-data` volume) every submit is journaled first
   (`app/jobs/journal.py`) and `JobQueue.recover()` replays the journal at startup under the same job ids;
-  a job started `NF_JOB_MAX_ATTEMPTS` times is failed with a plain message instead. Every yt-dlp call climbs
+  a job started `NF_JOB_MAX_ATTEMPTS` times is failed with a plain message instead. A link job's song is fetched on fetch
+  threads (the same two lanes; `JobQueue._run_link`), never on an inference worker: it reports `queued` → `fetching` →
+  `queued` again with its place (`_fetched`, the (rank, seq) its submit gave it) → the work (`_read_link`); at most
+  `_FETCHED_AHEAD` (2) fetched songs per lane wait on disk. A finished job stays in the journal as it ended
+  (`journal.finish`, no audio fields) until its webhook is answered 2xx or `NF_JOB_TTL_SECONDS` passes, and `recover()`
+  restores it under its id and sends the webhook again. Separations wait by lane (`separate.ranked`, `_TurnLock`: Pro, free,
+  studio; a running one is never interrupted) and the child is marked `oom_score_adj` 1000 so the kernel takes it, not the
+  worker (the queue then reads the mixture). A job's last log line says where its time went (`wait fetch band_check
+  separation decode pitch_notes tempo_key harmony_engrave total`; `StageClock`, `stage_timings_ms`, `link_attempt steps=`).
+  Every yt-dlp call climbs
   a ladder, one rung per refusal (`links._routes`; `links.classify` reads yt-dlp's ERROR lines as
   blocked/unavailable/age_restricted/other, and only "blocked" climbs): yt-dlp's default clients with
   proof-of-origin tokens from the `bgutil-provider` sidecar (`NF_YTDLP_POT_URL`; plugin pin = sidecar tag),

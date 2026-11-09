@@ -4,6 +4,7 @@ plumbing with a stand-in child, and the real model once when it is on the machin
 import os
 import sys
 import textwrap
+import time
 from pathlib import Path
 
 import numpy as np
@@ -159,6 +160,70 @@ def test_a_relay_error_does_not_leave_the_child_running(monkeypatch, tmp_path):
     # No child of ours is left sleeping: a process still running would show its sleep in the table.
     mine = subprocess.run(["pgrep", "-f", "time.sleep(30)"], capture_output=True, text=True).stdout.split()
     assert not mine, mine
+
+
+def test_waiting_separations_go_by_lane_when_the_running_one_ends(monkeypatch, tmp_path):
+    """One separation runs; the studio's, two free ones and a Pro one arrive behind it, in that
+    order.  When it ends the Pro one goes first, then the free ones as they came, the studio's last."""
+    import threading
+
+    running = threading.Event()
+    order: list[str] = []
+
+    def child(wav, out, progress, backing):
+        order.append(Path(out).stem)
+        if Path(out).stem == "running":
+            assert running.wait(10)
+        return Path(out)
+
+    monkeypatch.setattr(separate, "IN_PROCESS", False)
+    monkeypatch.setattr(separate, "_separate_in_child", child)
+
+    def job(rank, name):
+        with separate.ranked(rank):
+            separate.separate_file(tmp_path / "in.wav", tmp_path / f"{name}.wav")
+
+    def start(rank, name) -> threading.Thread:
+        thread = threading.Thread(target=job, args=(rank, name), daemon=True)
+        thread.start()
+        return thread
+
+    def until(check):
+        deadline = time.monotonic() + 5
+        while not check():
+            assert time.monotonic() < deadline
+            time.sleep(0.005)
+
+    threads = [start(separate.RANK_NORMAL, "running")]
+    until(lambda: order == ["running"])
+    for rank, name in ((separate.RANK_STUDIO, "studio"), (separate.RANK_NORMAL, "free-1"),
+                       (separate.RANK_NORMAL, "free-2"), (separate.RANK_HIGH, "pro")):
+        threads.append(start(rank, name))
+        until(lambda: len(separate._RUN_LOCK._waiting) == len(threads) - 1)
+    assert order == ["running"]  # the one that is running is never interrupted
+    running.set()
+    for thread in threads:
+        thread.join(5)
+    assert order == ["running", "pro", "free-1", "free-2", "studio"]
+
+
+@pytest.mark.skipif(not Path("/proc/self/oom_score_adj").exists(), reason="Linux only")
+def test_the_child_is_the_one_the_kernel_takes_first_when_memory_runs_out(monkeypatch, tmp_path):
+    monkeypatch.setattr(separate, "IN_PROCESS", False)
+    monkeypatch.setattr(separate, "_child_command", _child("""
+        import sys, time, soundfile as sf, numpy as np
+        for _ in range(500):  # the parent marks the child just after starting it
+            score = open("/proc/self/oom_score_adj").read().strip()
+            if score == "1000":
+                break
+            time.sleep(0.01)
+        open(sys.argv[2] + ".score", "w").write(score)
+        sf.write(sys.argv[2], np.zeros(2205, dtype="float32"), 22050)
+    """))
+    separate.separate_file(tmp_path / "in.wav", tmp_path / "vocals.wav")
+    assert (tmp_path / "vocals.wav.score").read_text() == "1000"
+    assert Path("/proc/self/oom_score_adj").read_text().strip() != "1000"  # the worker itself is left as it was
+    separate._oom_first(-1)  # a process that is not there: nothing happens
 
 
 def test_an_exit_of_137_is_not_mistaken_for_the_kernel(monkeypatch, tmp_path):

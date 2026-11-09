@@ -35,6 +35,7 @@ import base64
 import os
 import threading
 import tempfile
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -3810,6 +3811,38 @@ def _ensure_wav_path(audio_path: Path, max_seconds: float | None = None) -> tupl
     return audio_path, False
 
 
+#: The stages of one ``transcribe()`` call, each ending at the first progress mark at or past its
+#: fraction: the file made a WAV; the notes read (the voice engine, Basic Pitch, steps 1-6); tempo,
+#: chords, bars and key (7-9); then solfa, parts, MusicXML, MIDI and the piano preview (10-13).
+_STAGE_ENDS = (("decode", 0.05), ("pitch_notes", 0.55), ("tempo_key", 0.80), ("harmony_engrave", 1.0))
+
+
+class StageClock:
+    """Wall-clock per stage of a ``transcribe()`` call, read off the progress marks it already
+    reports: pass this as its ``progress`` (it hands each mark on), then read ``ms()``.  A stage
+    a failed call never reached is left out.  For the logs only; nothing reads it back."""
+
+    def __init__(self, progress=lambda fraction: None) -> None:
+        self._progress = progress
+        self._started = time.perf_counter()
+        self._marks: list[tuple[float, float]] = []
+
+    def __call__(self, fraction: float) -> None:
+        self._marks.append((fraction, time.perf_counter()))
+        self._progress(fraction)
+
+    def ms(self) -> dict[str, float]:
+        stages: dict[str, float] = {}
+        since = self._started
+        for name, end in _STAGE_ENDS:
+            at = next((when for fraction, when in self._marks if fraction >= end), None)
+            if at is None:
+                break
+            stages[name] = round((at - since) * 1000.0, 1)
+            since = at
+        return stages
+
+
 def _transcribe_inner(
     audio_path: Path,
     mode: str = "melody",
@@ -3916,11 +3949,11 @@ def transcribe(
     the voice engine find no note at all, Basic Pitch is run after all, so the fast lane
     can never return less than the normal one.
     """
-    import time
     import librosa
     from app.telemetry import emit_transcription_event
     
     t0 = time.perf_counter()
+    clock = StageClock(progress)
     error_class = None
     res = None
     duration = 0.0
@@ -3932,7 +3965,7 @@ def transcribe(
             duration = 0.0
             
         res = _transcribe_inner(
-            audio_path, mode, key_override, tempo_override, time_signature, progress, fast=fast,
+            audio_path, mode, key_override, tempo_override, time_signature, clock, fast=fast,
             tempo_source=tempo_source, audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
         )
@@ -3963,7 +3996,7 @@ def transcribe(
             merge_gap_buckets={},
             n_candidate_ghosts=0,
             n_candidate_accidentals=0,
-            stage_timings_ms={"total": t_total * 1000},
+            stage_timings_ms={**clock.ms(), "total": t_total * 1000},
             error_class=error_class
         )
 

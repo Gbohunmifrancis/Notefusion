@@ -18,12 +18,21 @@ there are none; when one arrives it starts at once, beside whatever the general 
 are doing.  Two jobs then share the CPU, which slows both a little — the Pro one is
 never stopped dead, which is the promise the lane makes.
 
+A linked song is fetched before it costs a worker anything.  Downloading it is waiting on
+the network (minutes, when YouTube is slow or refuses), and on an inference worker that wait
+held up every hum behind it.  So link jobs wait in a line of their own for the fetch threads
+(the same two lanes), and a song whose audio is on disk joins the workers' line at the place
+its submit gave it: ``queued`` → ``fetching`` → ``queued`` again, with its place → the work.
+
 Nothing is lost to a restart.  With ``NF_JOB_DIR`` set the submit is journaled
 (``app.jobs.journal``) before it is queued and ``recover()`` re-queues the journal after a
 restart under the same job ids; a job that has already been started ``job_max_attempts``
-times is failed with a plain message instead, and the API is told through the webhook.
+times is failed with a plain message instead, and the API is told through the webhook.  A job
+that had ended stays journaled as it ended until the API has its result (the webhook answered
+2xx, or the result's time is up), and ``recover()`` puts it back and sends the webhook again.
 """
 
+import contextvars
 import heapq
 import itertools
 import logging
@@ -33,7 +42,8 @@ import threading
 import time
 import urllib.parse
 import uuid
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Callable
 
@@ -42,7 +52,8 @@ import httpx
 from app.config import settings
 from app.jobs.journal import JobJournal
 from app.jobs.progress import ProgressReporter
-from app.pipeline.transcriber import LowConfidenceError, TranscriptionResult, transcribe
+from app.pipeline.transcriber import (KeyAlternative, LowConfidenceError, StageClock, TranscribedNote,
+                                      TranscriptionResult, transcribe)
 from app.pipeline.tuning import bound as tuned
 
 logger = logging.getLogger(__name__)
@@ -90,7 +101,8 @@ class Job:
     callback_url: str | None = None
     priority: str = PRIORITY_NORMAL
     #: Which part of the job is running: ``queued`` while it waits for a worker, then
-    #: ``fetching`` / ``separating`` / ``transcribing``; None once it has ended.
+    #: ``fetching`` / ``separating`` / ``transcribing``; None once it has ended.  A link job is
+    #: ``queued`` twice: for a fetch thread, and with its song fetched for a worker.
     stage: str | None = None
     #: Where the job sits in the heap while it waits, so its place in line can be counted.
     rank: int = 0
@@ -106,6 +118,11 @@ class Job:
     #: When the completion webhook was answered 2xx: the API has banked the result by then,
     #: so this job's audio fields are the first to go when results outgrow their budget.
     delivered_at: float | None = None
+    #: For the job's last log line only: when it was made and when it last joined a line
+    #: (``time.monotonic``), and the seconds each part of it took, its waits in line as ``wait``.
+    created: float = field(default_factory=time.monotonic)
+    waiting_since: float = field(default_factory=time.monotonic)
+    timings: dict[str, float] = field(default_factory=dict)
     #: Told whenever a field a watching client sees changes (``_REPORTED``): the queue's
     #: progress reporter, which posts it on to the API. Set once the job is built.
     on_change: Callable[["Job"], None] | None = field(default=None, repr=False, compare=False)
@@ -135,6 +152,14 @@ _WEBHOOK_DELAYS = (0.0, 5.0, 20.0)
 _RESULT_AUDIO_GRACE_SECONDS = 120.0
 #: The result fields that hold audio as base64: the bulk of a finished job's memory.
 _AUDIO_FIELDS = ("audio_preview_base64", "backing_audio_base64")
+
+#: A journal entry's ``kind`` once its job has ended (``JobQueue._journal_finished``).
+_KIND_FINISHED = "finished"
+
+#: Fetched songs of one lane that may wait for an inference worker before the fetch threads stop
+#: taking that lane's links: each is a WAV on disk (60 MB for six minutes), and a line of fifty
+#: links fetched at once would be three gigabytes of them.
+_FETCHED_AHEAD = 2
 
 
 def _webhook_headers() -> dict:
@@ -173,6 +198,11 @@ class JobQueue:
         # may take is at the top. A high job always sorts above a normal one, so "is the
         # top entry high?" is the whole of the Pro-lane worker's test.
         self._pending: list[tuple[int, int, object]] = []
+        # Link jobs whose song is still to be fetched, in the same order, for the fetch threads;
+        # a fetched one joins ``_pending`` under the (rank, seq) its submit gave it.
+        self._fetches: list[tuple[int, int, object]] = []
+        # Fetched songs waiting in ``_pending``, per rank (``_FETCHED_AHEAD``).
+        self._fetched_waiting: dict[int, int] = {}
         self._cv = threading.Condition()
         self._seq = itertools.count()
         # Live progress for the API (app.jobs.progress); NF_PROGRESS_PUSH=0 turns it off.
@@ -184,7 +214,16 @@ class JobQueue:
             threading.Thread(target=self._worker, args=(True,), name=f"nf-pro-lane-{i}", daemon=True)
             for i in range(max(0, pro_lane_workers))
         ]
-        for t in self._threads:
+        # The fetch threads, in the same two lanes: a Pro link's download never waits behind a
+        # free one's, and no more downloads run at once than when the workers did them.
+        self._fetch_threads = [
+            threading.Thread(target=self._worker, args=(False, True), name=f"nf-fetch-{i}", daemon=True)
+            for i in range(max(1, workers))
+        ] + [
+            threading.Thread(target=self._worker, args=(True, True), name=f"nf-pro-fetch-{i}", daemon=True)
+            for i in range(max(0, pro_lane_workers))
+        ]
+        for t in self._threads + self._fetch_threads:
             t.start()
 
     # ── Submission ────────────────────────────────────────────────────────────
@@ -242,7 +281,7 @@ class JobQueue:
                     job.priority, harmony, self._trail(job))
         self._enqueue(job, tuned(tuning, lambda: self._run_link(job, url, mode, key, tempo, time_signature, cap,
                                                                 audio_preview, harmony, keyboard_transpose,
-                                                                start_seconds, end_seconds)))
+                                                                start_seconds, end_seconds)), fetch=True)
         return job.id
 
     def submit_score(self, score_path: Path,
@@ -300,10 +339,27 @@ class JobQueue:
             self._jobs[job.id] = job
         return job
 
-    def _enqueue(self, job: Job, fn) -> None:
+    def _enqueue(self, job: Job, fn, fetch: bool = False) -> None:
+        """Into the workers' line, or (``fetch``, a link job) the fetch threads'."""
         job.stage = STAGE_QUEUED
-        job.rank, job.seq = self._push(_PRIORITY_RANK[job.priority], fn)
+        job.waiting_since = time.monotonic()
+        with self._cv:  # its place is on the job before anyone can take it from the line
+            job.rank, job.seq = self._push(_PRIORITY_RANK[job.priority], fn, fetch)
         self._line_moved()
+
+    def _fetched(self, job: Job, fn) -> None:
+        """A link job whose song is on disk joins the workers' line, at the place its submit gave it."""
+        with self._cv:
+            job.status = STATUS_PENDING
+            job.stage = STAGE_QUEUED
+            job.waiting_since = time.monotonic()
+            self._fetched_waiting[job.rank] = self._fetched_waiting.get(job.rank, 0) + 1
+            self._push(job.rank, fn, seq=job.seq)
+        self._line_moved()
+
+    def _left_line(self, job: Job) -> None:
+        """A thread has taken the job: the time it waited is added to its timings."""
+        job.timings["wait"] = job.timings.get("wait", 0.0) + time.monotonic() - job.waiting_since
 
     # ── The journal ───────────────────────────────────────────────────────────
 
@@ -320,6 +376,34 @@ class JobQueue:
         if self._journal is not None:
             self._journal.delete(job.id)
 
+    def _journal_finished(self, job: Job) -> None:
+        """The job has ended: what it ended with takes its submit's place in the journal, until the
+        API has it (the webhook answered 2xx, ``_trigger_webhook``) or its time in memory is up
+        (``_purge_expired``).  No audio goes in: the piano preview and a song's backing are left
+        out, and the backing's beat map with it, as for a sheet that never had one."""
+        if self._journal is None:
+            return
+        if job.status not in (STATUS_DONE, STATUS_FAILED):
+            self._journal.delete(job.id)
+            return
+        try:
+            result = None
+            if job.result is not None:
+                result = asdict(job.result)
+                if result.get("backing_audio_base64"):
+                    result["beat_times_sec"] = None
+                for name in _AUDIO_FIELDS:
+                    result[name] = ""
+            self._journal.finish(job.id, {
+                "id": job.id, "kind": _KIND_FINISHED, "created": time.time(), "finished": time.time(),
+                "priority": job.priority, "correlation_id": job.correlation_id, "callback_url": job.callback_url,
+                "status": job.status, "progress": job.progress, "error": job.error,
+                "failure_stage": job.failure_stage, "failure_code": job.failure_code, "source": job.source,
+                "result": result})
+        except Exception as exc:  # noqa: BLE001 - the journal is a net under the job, never its failure
+            logger.warning("Job %s: its result was not journaled (%r)", job.id[:8], exc)
+            self._journal.delete(job.id)
+
     def recover(self) -> int:
         """Re-queue the jobs the journal holds from before a restart, under their own ids;
         the number re-queued.  A job started ``settings.job_max_attempts`` times already, or
@@ -327,11 +411,14 @@ class JobQueue:
         Called once, from the application's startup — never from a second queue."""
         if self._journal is None:
             return 0
-        requeued = failed = 0
+        requeued = failed = restored = 0
         entries = self._journal.entries()
         # Audio whose entry never got written (a crash between the two), and half-written entries.
         self._journal.sweep({str(r["id"]) for r in entries})
         for record in entries:
+            if record.get("kind") == _KIND_FINISHED:
+                restored += self._restore(record)
+                continue
             job = self._new_job(record.get("correlation_id"), record.get("callback_url"),
                                 record.get("priority") or PRIORITY_NORMAL, job_id=str(record["id"]), recovered=True)
             attempts = int(record.get("attempts") or 0)
@@ -349,11 +436,40 @@ class JobQueue:
                 continue
             logger.info("Job %s from the journal re-queued (%s, started %d times before)%s",
                         job.id[:8], record.get("kind"), attempts, self._trail(job))
-            self._enqueue(job, fn)
+            self._enqueue(job, fn, fetch=record.get("kind") == "link")
             requeued += 1
-        if requeued or failed:
-            logger.info("Journal: %d jobs re-queued, %d failed", requeued, failed)
+        if requeued or failed or restored:
+            logger.info("Journal: %d jobs re-queued, %d failed, %d finished ones restored", requeued, failed, restored)
         return requeued
+
+    def _restore(self, record: dict) -> bool:
+        """A job that had ended before the restart, back as it ended: in memory for the rest of its
+        time, and its webhook sent again.  False for an entry whose time is up or that this version
+        cannot read, which is dropped (the API then finds the job gone, as it always did)."""
+        job_id = str(record["id"])
+        age = max(0.0, time.time() - float(record.get("finished") or 0.0))
+        try:
+            if age > settings.job_ttl_seconds:
+                raise ValueError("its time is up")
+            if record.get("status") not in (STATUS_DONE, STATUS_FAILED):
+                raise ValueError("it had not ended")
+            result = None if record.get("result") is None else _result_from_record(record["result"])
+        except (TypeError, ValueError) as exc:
+            logger.warning("Finished job %s from the journal dropped: %s", job_id[:8], exc)
+            self._journal.delete(job_id)
+            return False
+        job = self._new_job(record.get("correlation_id"), record.get("callback_url"),
+                            record.get("priority") or PRIORITY_NORMAL, job_id=job_id, recovered=True)
+        job.result, job.error = result, record.get("error")
+        job.failure_stage, job.failure_code = record.get("failure_stage"), record.get("failure_code")
+        job.finished_at = time.monotonic() - age
+        # Ended before anything a watcher is told of changes: an ended job's progress is never posted.
+        job.status, job.stage = str(record["status"]), None
+        job.source, job.progress = record.get("source"), float(record.get("progress") or 0.0)
+        logger.info("Job %s from the journal restored as it ended (%s, %.0fs ago)%s",
+                    job.id[:8], job.status, age, self._trail(job))
+        self._trigger_webhook(job)
+        return True
 
     def _replay(self, job: Job, record: dict):
         """The job's body from its journal entry, or None when the entry cannot be run."""
@@ -382,38 +498,51 @@ class JobQueue:
                                            bool(record.get("from_page", False)), str(record.get("page_words") or ""))
         return None
 
-    def _push(self, rank: int, fn) -> tuple[int, int]:
+    def _push(self, rank: int, fn, fetch: bool = False, seq: int | None = None) -> tuple[int, int]:
         with self._cv:
-            seq = next(self._seq)
-            heapq.heappush(self._pending, (rank, seq, fn))
+            seq = next(self._seq) if seq is None else seq
+            heapq.heappush(self._fetches if fetch else self._pending, (rank, seq, fn))
             self._cv.notify_all()
             return rank, seq
 
     def queue_position(self, job_id: str) -> int | None:
         """How many jobs run before this one; None once it has started or ended.
 
-        Counted from the heap, so a Pro job that jumped the line is reflected at once.
+        Counted from the heaps, so a Pro job that jumped the line is reflected at once: the jobs
+        ahead in the workers' line and the links ahead that are still to be fetched or being
+        fetched, since a fetched song joins the workers' line at its own place.
         """
         with self._cv:
             job = self._jobs.get(job_id)
             if job is None or job.status != STATUS_PENDING:
                 return None
-            return sum(1 for rank, seq, _fn in self._pending if (rank, seq) < (job.rank, job.seq))
+            place = (job.rank, job.seq)
+            waiting = sum(1 for rank, seq, _fn in (*self._pending, *self._fetches) if (rank, seq) < place)
+            fetching = sum(1 for j in list(self._jobs.values())
+                           if j.stage == STAGE_FETCHING and (j.rank, j.seq) < place)
+            return waiting + fetching
 
-    def _take(self, pro_lane: bool):
+    def _take(self, pro_lane: bool, fetch: bool = False):
         """Block until there is an entry this worker may run, and pop it.
 
         A general worker takes whatever is on top. The Pro-lane worker takes the top
         entry only when it is a high-priority job (or the stop sentinel), and otherwise
         keeps waiting — a normal job is never its business, however long it has queued.
+
+        A fetch thread (``fetch``) takes from the links' line by the same rules, and two more:
+        a studio link also waits for the workers' line to empty, and no link is taken while
+        ``_FETCHED_AHEAD`` fetched songs of its lane still wait for a worker.
         """
+        heap = self._fetches if fetch else self._pending
         with self._cv:
             while True:
-                if self._pending:
-                    rank = self._pending[0][0]
-                    studio_waits = rank == _PRIORITY_RANK[PRIORITY_STUDIO] and self._anyone_running()
-                    if (not pro_lane or rank <= _PRIORITY_RANK[PRIORITY_HIGH]) and not studio_waits:
-                        taken = heapq.heappop(self._pending)
+                if heap:
+                    rank = heap[0][0]
+                    studio_waits = rank == _PRIORITY_RANK[PRIORITY_STUDIO] and (
+                        self._anyone_running() or (fetch and bool(self._pending)))
+                    enough = fetch and self._fetched_waiting.get(rank, 0) >= _FETCHED_AHEAD
+                    if (not pro_lane or rank <= _PRIORITY_RANK[PRIORITY_HIGH]) and not studio_waits and not enough:
+                        taken = heapq.heappop(heap)
                         self._line_moved()
                         return taken
                 self._cv.wait()
@@ -438,9 +567,9 @@ class JobQueue:
                            queue_position=self.queue_position(job.id),
                            source=job.source).model_dump(by_alias=True, exclude_none=True)
 
-    def _worker(self, pro_lane: bool = False) -> None:
+    def _worker(self, pro_lane: bool = False, fetch: bool = False) -> None:
         while True:
-            _rank, _seq, fn = self._take(pro_lane)
+            _rank, _seq, fn = self._take(pro_lane, fetch)
             if fn is None:
                 return
             try:
@@ -455,6 +584,7 @@ class JobQueue:
              time_signature: str | None = None, song_seconds: float | None = None,
              separate_vocals: bool = False, audio_preview: bool = True,
              harmony: bool = False, keyboard_transpose: int = 0, no_voice_as_chords: bool = False) -> None:
+        self._left_line(job)
         # The attempt is on disk before the job is seen as processing, so anyone who sees it running
         # (a poll, a test) also sees the attempt counted.
         self._journal_started(job)
@@ -465,7 +595,8 @@ class JobQueue:
             try:
                 # Not asked to isolate, but a band can be heard: a song uploaded as a
                 # tune is isolated all the same (the account is not charged a song for it).
-                heard_band = not separate_vocals and _sounds_like_a_song(job, audio_path, mode)
+                with _clocked(job, "band_check"):
+                    heard_band = not separate_vocals and _sounds_like_a_song(job, audio_path, mode)
                 if separate_vocals or heard_band:
                     # A song with a band behind the voice, uploaded as a file: the same
                     # road a linked song takes — isolate the vocal, read the beat from the
@@ -477,8 +608,8 @@ class JobQueue:
                         no_voice_as_chords=no_voice_as_chords)
                 else:
                     job.stage = STAGE_TRANSCRIBING
-                    job.result = transcribe(
-                        audio_path, mode=mode, key_override=key, tempo_override=tempo,
+                    job.result = _timed_transcribe(
+                        job, audio_path, mode=mode, key_override=key, tempo_override=tempo,
                         time_signature=time_signature,
                         progress=lambda fraction: setattr(job, "progress", fraction),
                         fast=job.priority == PRIORITY_HIGH,
@@ -503,11 +634,13 @@ class JobQueue:
         except Exception as ex:  # noqa: BLE001 - job boundary; error goes to the client
             self._crashed(job, "Job", ex)
         finally:
+            # How it ended is on disk before its audio goes: a restart between the two would
+            # otherwise find a submit with no audio and call a finished job lost.
+            self._journal_finished(job)
             # Privacy by default: the recording never outlives its job (TRD par. 9)
             audio_path.unlink(missing_ok=True)
             if work_dir is not None:
                 shutil.rmtree(work_dir, ignore_errors=True)
-            self._journal_delete(job)
             self._trigger_webhook(job)
 
     def _separate_and_transcribe(self, job: Job, wav: Path, work_dir: Path, mode: str,
@@ -549,10 +682,12 @@ class JobQueue:
         elif separate.available():
             job.stage = STAGE_SEPARATING
             try:
-                vocals = separate.separate_file(
-                    wav, work_dir / "vocals.wav",
-                    progress=lambda f: setattr(job, "progress", progress_from + span * f),
-                    backing_path=work_dir / "backing.wav")
+                # One separation runs at a time; this job waits for its turn by its lane.
+                with _clocked(job, "separation"), separate.ranked(_PRIORITY_RANK[job.priority]):
+                    vocals = separate.separate_file(
+                        wav, work_dir / "vocals.wav",
+                        progress=lambda f: setattr(job, "progress", progress_from + span * f),
+                        backing_path=work_dir / "backing.wav")
                 separated = True
                 share = separate.voice_share_db(vocals, work_dir / "backing.wav")
                 if share < separate.VOICE_MIN_SHARE_DB:
@@ -578,8 +713,8 @@ class JobQueue:
             chord_source = None
             if read_mode == "melody":
                 chord_source = backing if stem and backing.is_file() else wav
-            result = transcribe(
-                path, mode=read_mode, key_override=key, tempo_override=tempo,
+            result = _timed_transcribe(
+                job, path, mode=read_mode, key_override=key, tempo_override=tempo,
                 time_signature=time_signature,
                 progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
                 # The fast lane drops the mixture guard, which a mixture with a band in it needs.
@@ -626,28 +761,58 @@ class JobQueue:
                   time_signature: str | None, max_seconds: float, audio_preview: bool = True,
                   harmony: bool = False, keyboard_transpose: int = 0,
                   start_seconds: float = 0.0, end_seconds: float | None = None) -> None:
+        """A link job's way in, on a fetch thread: the link resolved and the song downloaded and
+        decoded to a file.  The job then joins the workers' line (``_fetched``) for ``_read_link``,
+        which runs under this call's settings (the engine's tuning is a contextvar); a link that
+        cannot be fetched ends here, with the step it stopped at."""
         from app.ingest.links import PREVIEW_NOTICE, LinkError, fetch_audio, resolve_source
 
+        self._left_line(job)
         self._journal_started(job)
         job.status = STATUS_PROCESSING
-        work_dir: Path | None = None
+        fetched = None
         try:
-            try:
-                job.stage = STAGE_FETCHING
-                job.progress = 0.02
+            job.stage = STAGE_FETCHING
+            job.progress = 0.02
+            with _clocked(job, "fetch"):
                 source = resolve_source(url)
                 job.source = _source_dict(source)
                 fetched = fetch_audio(source, max_seconds, start_seconds=start_seconds, end_seconds=end_seconds)
-                wav, song_seconds = fetched.path, fetched.song_seconds
-                work_dir = wav.parent
-                # The section that was kept, and the whole song's length now that it is known.
-                job.source = {**job.source, "duration_seconds": song_seconds or job.source.get("duration_seconds"),
-                              "start_seconds": fetched.start_seconds, "end_seconds": fetched.end_seconds}
-                if fetched.preview:
-                    # YouTube refused the song; the store's 30-second preview stood in.
-                    job.source = {**job.source, "preview": True, "notice": PREVIEW_NOTICE}
-                job.progress = 0.10
+            # The section that was kept, and the whole song's length now that it is known.
+            job.source = {**job.source, "duration_seconds": fetched.song_seconds or job.source.get("duration_seconds"),
+                          "start_seconds": fetched.start_seconds, "end_seconds": fetched.end_seconds}
+            if fetched.preview:
+                # YouTube refused the song; the store's 30-second preview stood in.
+                job.source = {**job.source, "preview": True, "notice": PREVIEW_NOTICE}
+            job.progress = 0.10
+        except Exception as ex:  # noqa: BLE001 - job boundary; error goes to the client
+            if fetched is not None:
+                shutil.rmtree(fetched.path.parent, ignore_errors=True)
+            job.finished_at = time.monotonic()
+            if isinstance(ex, LinkError):
+                self._failed(job, str(ex), "Link job", ex)
+            else:
+                self._crashed(job, "Link job", ex)
+            self._journal_finished(job)
+            self._trigger_webhook(job)
+            return
+        context = contextvars.copy_context()
+        self._fetched(job, lambda: context.run(
+            self._read_link, job, fetched, mode, key, tempo, time_signature, audio_preview, harmony,
+            keyboard_transpose))
 
+    def _read_link(self, job: Job, fetched, mode: str, key: str | None, tempo: int | None,
+                   time_signature: str | None, audio_preview: bool, harmony: bool, keyboard_transpose: int) -> None:
+        """A fetched song (``links.FetchedAudio``), on an inference worker: isolated and transcribed."""
+        with self._cv:
+            self._fetched_waiting[job.rank] -= 1
+            self._cv.notify_all()  # the fetch threads may take the lane's next link
+        self._left_line(job)
+        job.status = STATUS_PROCESSING
+        wav, song_seconds = fetched.path, fetched.song_seconds
+        work_dir = wav.parent
+        try:
+            try:
                 job.result = self._separate_and_transcribe(
                     job, wav, work_dir, mode, key, tempo, time_signature, progress_from=0.10,
                     audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
@@ -662,24 +827,22 @@ class JobQueue:
             finally:
                 # The fetched audio goes before the job reports done, not after: a client that
                 # sees "done" and looks must find nothing of the song left on disk.
-                if work_dir is not None:
-                    shutil.rmtree(work_dir, ignore_errors=True)
+                shutil.rmtree(work_dir, ignore_errors=True)
                 job.finished_at = time.monotonic()
             self._done(job, "Link job")
-        except (LowConfidenceError, LinkError) as ex:
+        except LowConfidenceError as ex:
             self._failed(job, str(ex), "Link job", ex)
         except Exception as ex:  # noqa: BLE001
             self._crashed(job, "Link job", ex)
         finally:
-            if work_dir is not None:
-                shutil.rmtree(work_dir, ignore_errors=True)
-            self._journal_delete(job)
+            self._journal_finished(job)
             self._trigger_webhook(job)
 
     def _run_score(self, job: Job, score_path: Path,
                    key: str | None, tempo: int | None,
                    time_signature: str | None,
                    from_page: bool = False, page_words: str = "") -> None:
+        self._left_line(job)
         self._journal_started(job)
         job.status = STATUS_PROCESSING
         job.stage = STAGE_TRANSCRIBING
@@ -723,11 +886,11 @@ class JobQueue:
             self._note_failure(job, ex)
             job.status = STATUS_FAILED
             job.error = "An unexpected error occurred during score transcription. Please try uploading again."
-            logger.exception("Score job %s EXCEPTION: %s%s",
-                             job.id[:8], type(ex).__name__, self._trail(job))
+            logger.exception("Score job %s EXCEPTION: %s%s%s",
+                             job.id[:8], type(ex).__name__, self._clock(job), self._trail(job))
         finally:
+            self._journal_finished(job)
             score_path.unlink(missing_ok=True)
-            self._journal_delete(job)
             self._trigger_webhook(job)
 
     def _done(self, job: Job, label: str) -> None:
@@ -736,8 +899,8 @@ class JobQueue:
         job.stage = None
         note_count = len(job.result.notes) if job.result else 0
         conf = job.result.overall_confidence if job.result else 0.0
-        logger.info("%s %s DONE: %d notes, confidence=%.3f%s",
-                    label, job.id[:8], note_count, conf, self._trail(job))
+        logger.info("%s %s DONE: %d notes, confidence=%.3f%s%s",
+                    label, job.id[:8], note_count, conf, self._clock(job), self._trail(job))
 
     def _failed(self, job: Job, message: str, label: str, ex: Exception) -> None:
         self._note_failure(job, ex)
@@ -745,7 +908,7 @@ class JobQueue:
         job.error = message
         job.stage = None
         # Expected outcome, not a defect: the clip was too noisy, or the link unusable.
-        logger.warning("%s %s FAILED: %s%s", label, job.id[:8], ex, self._trail(job))
+        logger.warning("%s %s FAILED: %s%s%s", label, job.id[:8], ex, self._clock(job), self._trail(job))
 
     @staticmethod
     def _note_failure(job: Job, ex: Exception) -> None:
@@ -767,7 +930,8 @@ class JobQueue:
         job.stage = None
         # exception(), so the traceback reaches the log drain: this is the line that
         # used to say only the exception type, leaving nothing to debug from.
-        logger.exception("%s %s EXCEPTION: %s%s", label, job.id[:8], type(ex).__name__, self._trail(job))
+        logger.exception("%s %s EXCEPTION: %s%s%s", label, job.id[:8], type(ex).__name__, self._clock(job),
+                         self._trail(job))
 
     def _trigger_webhook(self, job: Job) -> None:
         if not job.callback_url:
@@ -805,6 +969,7 @@ class JobQueue:
                         resp = client.post(job.callback_url, json=payload, headers=headers)
                         resp.raise_for_status()
                     job.delivered_at = time.monotonic()
+                    self._journal_delete(job)  # the API has the result: the journal's copy has done its work
                     logger.info("Webhook for job %s delivered to %s", job.id[:8], job.callback_url)
                     return
                 except Exception as e:  # noqa: BLE001 - delivery is best effort; the API's sweep is the net
@@ -819,6 +984,13 @@ class JobQueue:
         threading.Thread(target=fire, name=f"webhook-{job.id[:8]}", daemon=True).start()
 
     @staticmethod
+    def _clock(job: Job) -> str:
+        """Where the job's time went, as a log suffix: its wait in line, each part it reached
+        (``Job.timings``) and the whole since its submit, in seconds."""
+        parts = [f"{name}={seconds:.1f}s" for name, seconds in job.timings.items()]
+        return " " + " ".join([*parts, f"total={time.monotonic() - job.created:.1f}s"])
+
+    @staticmethod
     def _trail(job: Job) -> str:
         """The API's correlation id as a log suffix, or nothing when there is none."""
         return f" correlationId={job.correlation_id}" if job.correlation_id else ""
@@ -827,8 +999,10 @@ class JobQueue:
         """Drain the workers and drop all job state."""
         for _ in self._threads:
             self._push(_RANK_STOP, None)
+        for _ in self._fetch_threads:
+            self._push(_RANK_STOP, None, fetch=True)
         if wait:
-            for t in self._threads:
+            for t in self._threads + self._fetch_threads:
                 t.join(timeout)
 
     def _purge_expired(self) -> None:
@@ -837,6 +1011,8 @@ class JobQueue:
                    if j.finished_at and now - j.finished_at > settings.job_ttl_seconds]
         for jid in expired:
             del self._jobs[jid]
+            if self._journal is not None:
+                self._journal.delete(jid)  # a result the API never answered for: its time is up on disk too
         self._shed_result_audio(now)
 
     def _shed_result_audio(self, now: float) -> None:
@@ -880,6 +1056,37 @@ class JobQueue:
 # room on both sides; under it the mixture is read as well and the fuller sheet kept.
 _STEM_MIN_NOTES = 4
 _STEM_SECONDS_PER_NOTE = 3.0
+
+
+@contextmanager
+def _clocked(job: Job, name: str):
+    """Adds the wall-clock of its body to the job's timings, however the body ends."""
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        job.timings[name] = job.timings.get(name, 0.0) + time.monotonic() - started
+
+
+def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:
+    """``transcribe``, with the time each of its stages took (``StageClock``) added to the job's timings."""
+    clock = StageClock(progress)
+    try:
+        return transcribe(path, progress=clock, **options)
+    finally:
+        for name, ms in clock.ms().items():
+            job.timings[name] = job.timings.get(name, 0.0) + ms / 1000.0
+
+
+def _result_from_record(record: dict) -> TranscriptionResult:
+    """A journaled result (``JobQueue._journal_finished``: ``asdict`` of the pipeline's own) back as
+    one; a field this version does not have is left out, and one it cannot build raises."""
+    known = {f.name for f in fields(TranscriptionResult)}
+    kept = {name: value for name, value in record.items() if name in known}
+    kept["notes"] = [TranscribedNote(**note) for note in kept.get("notes") or []]
+    if kept.get("key_alternatives"):
+        kept["key_alternatives"] = [KeyAlternative(**alt) for alt in kept["key_alternatives"]]
+    return TranscriptionResult(**kept)
 
 
 def _link_words(source: dict | None) -> str:
