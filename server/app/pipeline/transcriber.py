@@ -3370,6 +3370,51 @@ def _doh_from_band(
     return written, replace(fit, offset=offset, root=doh, alternatives=rivals)
 
 
+# A band whose key is a fourth or a fifth from the doh its singer's notes were written in leaves
+# that doh in doubt however sure the voice's own fit was: the key confidence reported is this
+# share of the ask threshold (``KEY_ALTERNATIVES_BELOW``), so the question is asked.
+BAND_DOUBT_SHARE = 0.9
+
+
+def _band_doubt(
+    events: list[Event], fit: "vocal.ScaleFit", band_key: tuple[int, str], roots: list[int], shift: int = 0,
+) -> tuple[list[Event], list[int]] | None:
+    """A song's events and the dohs they are offered in, its band's doh first among them, when
+    that doh is a fourth or a fifth from the voice's own and the voice could be written in it.
+
+    A sure voice keeps its doh (``_doh_from_band``), and a sure voice can still be a fifth out:
+    a tune that leans on its soh, or never sings the fa or ti that would tell, fits the scale a
+    fifth away well enough to win (every wrong doh of the Afrobeats and studio songs, 16 of 16,
+    is a fourth or a fifth from the song's).  The band's chords rest on the other doh then.
+    Which of the two is right the audio does not say: on the dev halves the band was right on 3
+    of the 5 songs this fires on and the voice on 2 (held out: 4 and 2), so the doh stays the
+    voice's and the user is asked, with the band's on offer: the notes written in its scale as
+    a typed key's are (``_rewrite_in_root``; only notes the voice left in doubt move).  None
+    when the band's doh is the voice's, is another interval away (the two such songs measured
+    had the voice right), or is a scale the voice is plainly not in (``DOH_MAX_COST_RATIO``):
+    that kept the question from 4 dev songs (5 held out) whose voice was right, and from none
+    whose band was.  Measured (``report --songs``, both sets and ``--set afro``, 167 songs):
+    wrong dohs reported sure 8 -> 2, right or on offer 158 -> 165, right ones asked about
+    24 -> 28; the doh itself, and every note, unchanged.
+    ``roots`` are the dohs already offered (``_key_alternatives``), ``shift`` the keyboard
+    transpose the events already carry (step 6c).
+    """
+    doh = solfa.doh_pitch_class(*band_key)
+    if (doh - fit.root) % 12 not in (5, 7):
+        return None
+    if doh in roots:
+        return events, roots
+    rewritten = _rewrite_in_root(
+        [replace(e, alt_steps=()) for e in events], fit, (doh + shift) % 12, band_key[1] == "minor")
+    if rewritten is None:
+        return None
+    print(f"[notefusion] doh: the band's chords rest on {doh}, a fourth or fifth from the voice's {fit.root}; "
+          "offered beside it", flush=True)
+    kept = KEY_ALTERNATIVES_MAX - 1
+    steps = [(new.pitch - old.pitch, *old.alt_steps[:kept]) for old, new in zip(events, rewritten[0])]
+    return [replace(e, alt_steps=st) for e, st in zip(events, steps)], [doh, *roots[:kept]]
+
+
 def _offered_keys(
     roots: list[int], shift: int, mode: str, doh_pc: int,
     notes: list["TranscribedNote"], steps: list[tuple[int, ...]],
@@ -5901,11 +5946,13 @@ def _transcribe_wav(
                 raise
             print(f"[notefusion] chords skipped: {exc!r}", flush=True)
 
-    # ── 7c. A song's unsure doh, settled by its band ──────────────────────────
-    # See ``_doh_from_band``.  The chords the sheet shows need a clear backing; which of two or
-    # three dohs the band rests on does not, so an unclear backing is read again for its key.
-    if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override \
-            and vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives:
+    # ── 7c. A song's doh and its band ─────────────────────────────────────────
+    # An unsure doh is settled by the band (``_doh_from_band``); a doh the band's key is a fourth
+    # or a fifth from is asked about, the band's on offer (``_band_doubt``).  The chords the sheet
+    # shows need a clear backing; which doh the band rests on does not, so an unclear backing is
+    # read again for its key.
+    band_doubt = False
+    if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override:
         band_key = chord_key
         if band_key is None and chord_source is not None:
             try:
@@ -5913,13 +5960,20 @@ def _transcribe_wav(
                     _load_audio(chord_source, sr=sr)[0], sr, bpm, beat_origin)
             except Exception as exc:  # noqa: BLE001 - the doh stays the voice's
                 print(f"[notefusion] band key skipped: {exc!r}", flush=True)
-        settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None else None
+        unsure = vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives
+        settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
         if settled is not None:
             events, vocal_fit = settled
             if alternative_roots:
                 # The dohs offered are now the band's doh's rivals, the voice's own among them.
                 events, alternative_roots = _key_alternatives(
                     [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
+        elif band_key is not None and not harmony:
+            # (A sheet with parts is written against one key and offers no other: step 6a'.)
+            doubted = _band_doubt(events, vocal_fit, band_key, alternative_roots, shift)
+            if doubted is not None:
+                events, alternative_roots = doubted
+                band_doubt = True
     progress(0.65)
 
     # ── 8. music21 stream, quantized to the configured grid ───────────────────
@@ -6073,6 +6127,11 @@ def _transcribe_wav(
         headline_doh = vocal_fit.headline_confidence
         if len(events) < MIN_NOTES_FOR_KEY:
             headline_doh = min(headline_doh, KEY_CONFIDENCE_CAP_LOW)
+    if band_doubt:
+        # The band disagrees by a fourth or a fifth (step 7c): unsure enough to ask, whatever
+        # the voice's own margin said.
+        key_confidence = min(
+            key_confidence, BAND_DOUBT_SHARE * tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW))
 
     s.insert(0, m21key.Key(detected.tonic.name, detected.mode))
 

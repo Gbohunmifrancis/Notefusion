@@ -403,7 +403,9 @@ class Settings:
         (``transcriber._doh_from_band``, step 7c of ``_transcribe_wav``).  Studio songs
         (``tests.accuracy.studio_songs``, dev half): doh 21 -> 23 of 23, the syllables a user
         reads wrong 0.331 -> 0.287 per note; the real ADC2004/MIREX05 songs: fires on 1 of 21,
-        and puts it right."""
+        and puts it right.  And let a band a fourth or a fifth from the voice's doh have that doh
+        asked about, the band's on offer (``transcriber._band_doubt``).  ``NF_SONG_DOH=0`` turns
+        both off."""
         return os.getenv("NF_SONG_DOH", "1").strip().lower() not in ("0", "false", "no")
 
     @property
