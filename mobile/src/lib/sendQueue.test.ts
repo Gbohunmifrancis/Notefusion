@@ -13,6 +13,8 @@ import {
   hasTimedWork,
   isLostJob,
   jobOutcome,
+  jobReadDue,
+  jobReadGapMs,
   newQueuedSend,
   nextDue,
   pendingCount,
@@ -444,4 +446,18 @@ test("the runner's timer runs only while a take is to be sent or a sent job is s
   // Waiting on the person or finished: nothing for a timer to move.
   assert.equal(hasTimedWork([done, held, refused]), false);
   for (const busy of [waiting, sending, running]) assert.equal(hasTimedWork([done, busy]), true, busy.id);
+});
+
+test("an unwatched job is read 30 s after it was sent, a minute later, then every two minutes", () => {
+  assert.deepEqual([0, 1, 2, 3, 9].map((reads) => jobReadGapMs(reads, 30_000)), [30_000, 60_000, 120_000, 120_000, 120_000]);
+  // Data saver's queue ticks once a minute: the first wait is a minute too, and the last is still two.
+  assert.deepEqual([0, 1, 2, 3].map((reads) => jobReadGapMs(reads, 60_000)), [60_000, 60_000, 120_000, 120_000]);
+  const sentAt = 1_000_000;
+  assert.equal(jobReadDue(sentAt, 0, sentAt + 29_999, 30_000), false);
+  assert.equal(jobReadDue(sentAt, 0, sentAt + 30_000, 30_000), true);
+  // Read once at 30 s: not again at the next tick, only a minute on.
+  assert.equal(jobReadDue(sentAt + 30_000, 1, sentAt + 60_000, 30_000), false);
+  assert.equal(jobReadDue(sentAt + 30_000, 1, sentAt + 90_000, 30_000), true);
+  assert.equal(jobReadDue(sentAt + 90_000, 2, sentAt + 180_000, 30_000), false);
+  assert.equal(jobReadDue(sentAt + 90_000, 2, sentAt + 210_000, 30_000), true);
 });

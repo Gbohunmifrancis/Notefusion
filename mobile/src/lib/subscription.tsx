@@ -24,6 +24,7 @@ import { syncListenAllowance } from './listenAnywhereBridge';
 import type { PaymentCheckResult } from './checkoutExit';
 import { paymentCheckDelayMs } from './paymentWatch';
 import { restorePlayPurchases, usesPlayBilling } from './playStore';
+import { SUBSCRIPTION_FRESH_MS, freshness } from './freshness';
 
 /**
  * What the account looked like the moment a checkout opened. A payment has landed when the server's
@@ -162,8 +163,6 @@ const checkoutKey = (userId: string) => `@notefusion_checkout:${userId}`;
 const FAST_WINDOW_MS = 60_000;
 const WATCH_WINDOW_MS = 10 * 60_000;
 const CHECKOUT_TTL_MS = 2 * 60 * 60_000;
-/** Coming forward re-reads the membership at most this often (a checkout's return is watched at once). */
-const FOREGROUND_RELOAD_MS = 30_000;
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -228,6 +227,8 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   const mounted = useRef(true);
   /** Mirrors `known` for reads inside `load`, which must not depend on it. */
   const knownRef = useRef(false);
+  /** When the server last answered `load`: coming forward asks again only once that is three minutes old. */
+  const readFresh = useRef(freshness(SUBSCRIPTION_FRESH_MS));
   /** Which account the cache belongs to. Same reason as `knownRef`: `load` may not depend on it. */
   const userIdRef = useRef<string | null>(null);
   /** Previous acknowledged subscription state for detecting gifts, revokes, and purchases. */
@@ -377,15 +378,17 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
 
   const load = useCallback(async (reconcilePending: boolean = false) => {
     setLoading(true);
+    const asked = readFresh.current.asking();
     try {
-      // If reconcilePending is true (on pull-to-refresh or foreground return), call confirm()
-      // which checks with the payment gateway for any in-flight checkout session first.
-      // If no checkout is pending or confirm fails, it safely falls back to mySubscription().
-      const sub = reconcilePending
+      // confirm() asks the payment provider about a checkout in flight, so it is called only when this phone
+      // holds one (`reconcilePending`: a pull to refresh, a screen's refresh()); with none there is nothing for
+      // it to find, and the membership is read plainly. If confirm fails, it falls back to mySubscription().
+      const sub = reconcilePending && pendingRef.current
         ? await billingApi.confirm().catch(() => billingApi.mySubscription())
         : await billingApi.mySubscription();
       if (!mounted.current) return;
       apply(sub);
+      readFresh.current.answered(asked);
     } catch {
       // Network down, 5xx, expired session mid-refresh. Only clear the state we have
       // never successfully read — a *re*-read that fails must leave the last known
@@ -563,6 +566,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
     // cannot take a `userId` dependency without making the AppState listener below re-subscribe on
     // every change. It reads the id back through `userIdRef` instead.
     userIdRef.current = userId;
+    readFresh.current.stale();
     void hydrateFromCache(userId);
     load();
   }, [userId, load, hydrateFromCache, stopWatching]);
@@ -577,20 +581,18 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   // asking only while the app is in front. While its browser is still open the paywall starts
   // that watch itself when the browser closes.
   //
-  // Without a checkout in flight, at most once per FOREGROUND_RELOAD_MS: flicking between apps is no reason to
-  // ask the payment provider again.
+  // Without a checkout in flight the payment provider is not asked at all: the membership is read plainly, and
+  // only when the last answer (from here, a finished job, a purchase or a screen's refresh) is three minutes old
+  // (`SUBSCRIPTION_FRESH_MS`). Flicking between apps is no reason to ask again.
   useEffect(() => {
     if (!userId) return;
-    let lastReload = 0;
     const sub = AppState.addEventListener('change', (next) => {
       // Reconcile pending payments when returning to foreground (e.g. from checkout browser)
       if (next === 'active') {
         if (checkoutOpenRef.current) return;
         if (watchPayment(true)) return;
-        const now = Date.now();
-        if (now - lastReload < FOREGROUND_RELOAD_MS) return;
-        lastReload = now;
-        void load(true);
+        if (readFresh.current.fresh()) return;
+        void load(false);
       } else if (next === 'background') {
         stopWatching();
       }

@@ -63,16 +63,17 @@ import { useAuth } from "../lib/auth";
 import { linkJobStore, type KeptSection } from "../lib/linkJobStore";
 import type { LinkJobOptions, LinkSong } from "../lib/linkJob";
 import { markPractisedToday } from "../lib/practiceReminder";
+import * as Listen from "../../modules/notefusion-listen";
 import {
   LOOKUP_GRACE_MS,
   NOT_NOW_LINE,
-  SAVE_AUDIO_TIP,
   asProvider,
   extractSongUrl,
   fetchesItsOwnVideo,
   isYouTubeRefusal,
   lookupNotNow,
   songLinkHint,
+  youTubeRefusedTip,
 } from "../lib/songLink";
 import { defaultRange, fitsWhole, formatClock, isWholeSong, sectionLabel, type ClipRange } from "../lib/clipRange";
 import { toApiError } from "../api/client";
@@ -415,11 +416,13 @@ export function LinkScreen() {
   }
 
   const uploadInstead = () => nav.navigate("Tabs", { screen: "Record", params: { autoPickAudio: true } });
+  /** YouTube refused the song: it can still be recorded as it plays. */
+  const recordInstead = () => nav.navigate("Tabs", { screen: "Record" });
 
   const upgradeCodes = new Set(["BILLING_SONG_PREVIEW_USED", "BILLING_FREE_TIER_LIMIT"]);
   const wantsUpgrade = state.status === "failed" && state.errorCode !== null && upgradeCodes.has(state.errorCode);
   const linkOffline = state.status === "failed" && isNetworkCode(state.errorCode);
-  // YouTube refused the download: the file itself is the way on, so the card leads with it and says how to get one.
+  // YouTube refused the download: the card leads with recording the song as it plays, then the file itself.
   const youTubeRefused = state.status === "failed" && isYouTubeRefusal(state.errorCode);
 
   // Back from buying this song: the refusal no longer holds, so the link (still in the field) is ready to
@@ -830,8 +833,9 @@ export function LinkScreen() {
               </>
             ) : youTubeRefused ? (
               <>
-                <Button label="Upload the audio instead" icon="import" variant="primary" size="sm" onPress={uploadInstead} />
-                <Text style={styles.saveTip}>{SAVE_AUDIO_TIP}</Text>
+                <Button label="Record it instead" icon="mic" variant="primary" size="sm" onPress={recordInstead} />
+                <Button label="Upload the audio file" icon="import" variant="secondary" size="sm" onPress={uploadInstead} />
+                <Text style={styles.saveTip}>{youTubeRefusedTip(Listen.available)}</Text>
               </>
             ) : (
               <Button label="Upload the audio instead" variant="secondary" size="sm" onPress={uploadInstead} />

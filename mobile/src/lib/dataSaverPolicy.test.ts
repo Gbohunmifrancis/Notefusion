@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DATA_SAVER_PROFILE, STANDARD_PROFILE, estimatedBytes, recordingProfile, PRACTICE_PROFILE } from "./recordingPreset.ts";
+import { CLAPS_PROFILE, DATA_SAVER_PROFILE, STANDARD_PROFILE, estimatedBytes, recordingProfile, PRACTICE_PROFILE } from "./recordingPreset.ts";
 import { backingLoadsBeforePlay, jobFallbackPollMs, loadsImages, outboxTickMs } from "./dataPolicy.ts";
 import { transposeChord, transposeKeyName, transposeLocally } from "./localTranspose.ts";
 
-test("data saver records the same AAC the worker reads (22.05 kHz mono) at a quarter of the bit rate", () => {
+test("every take is the AAC the worker reads (22.05 kHz mono) at 32 kbps, data saver or not: a quarter of the old upload", () => {
   const saver = recordingProfile(true);
   const standard = recordingProfile(false);
   assert.equal(saver, DATA_SAVER_PROFILE);
@@ -13,12 +13,12 @@ test("data saver records the same AAC the worker reads (22.05 kHz mono) at a qua
   for (const p of [saver, standard]) {
     assert.equal(p.sampleRate, 22050);
     assert.equal(p.numberOfChannels, 1);
+    assert.equal(p.bitRate, 32_000);
+    // 30 s: about 120 KB, against about 480 KB at the 128 kbps it used to be.
+    assert.ok(estimatedBytes(30, p) < 130_000);
   }
-  assert.equal(saver.bitRate, 32_000);
-  assert.equal(standard.bitRate, 128_000);
-  // 30 s: about 120 KB against about 480 KB.
-  assert.ok(estimatedBytes(30, saver) < 130_000);
-  assert.ok(estimatedBytes(30, standard) > 450_000);
+  // A six-minute take: under 1.5 MB.
+  assert.ok(estimatedBytes(360, standard) < 1_500_000);
 });
 
 test("data saver reads a job half as often without its stream, checks the queue each minute and skips pictures", () => {
@@ -56,5 +56,9 @@ test("a song's backing comes down as the sheet opens, or on data saver only at t
 
 test("a practice take is the voice at 32 kbps whatever data saver says: a third of the upload or less", () => {
   assert.deepEqual(PRACTICE_PROFILE, { sampleRate: 22050, numberOfChannels: 1, bitRate: 32_000 });
-  assert.ok(estimatedBytes(15, PRACTICE_PROFILE) * 3 < estimatedBytes(15, STANDARD_PROFILE));
+  assert.ok(estimatedBytes(15, PRACTICE_PROFILE) * 3 < estimatedBytes(15, CLAPS_PROFILE));
+});
+
+test("claps keep 128 kbps: their onsets are what rhythm practice marks", () => {
+  assert.deepEqual(CLAPS_PROFILE, { sampleRate: 22050, numberOfChannels: 1, bitRate: 128_000 });
 });

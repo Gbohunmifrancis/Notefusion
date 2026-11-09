@@ -1,5 +1,6 @@
 import { api } from "./client";
-import { emitSheetEvent, sheetSaved } from "../lib/sheetEvents";
+import { emitSheetEvent, libraryChanged, sheetSaved } from "../lib/sheetEvents";
+import { practiceProgressFresh } from "../lib/freshness";
 import type { SeasonName } from "../lib/season";
 import type {
   AdminLedgerRow,
@@ -290,6 +291,12 @@ export interface SubmitOptions {
   notation?: "solfa";
 }
 
+/** For `.then((r) => marked(r.data))`: a marked take earns XP and moves the streak, so Home reads the progress again. */
+function marked<T>(answer: T): T {
+  practiceProgressFresh.stale();
+  return answer;
+}
+
 /** A recording or score on the phone as a multipart part: React Native's FormData takes a {uri,name,type} descriptor. */
 function audioPart(fileUri: string, fileName: string): Blob {
   const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
@@ -380,7 +387,7 @@ export const transcriptionsApi = {
     form.append("target", JSON.stringify(target));
     if (practised?.transcriptionId) form.append("transcriptionId", practised.transcriptionId);
     if (practised?.part) form.append("part", practised.part);
-    return api.post<GradeResult>("/api/transcriptions/grade", form, { timeout: 90_000 }).then((r) => r.data);
+    return api.post<GradeResult>("/api/transcriptions/grade", form, { timeout: 90_000 }).then((r) => marked(r.data));
   },
 
   /**
@@ -534,7 +541,7 @@ export const practiceApi = {
             }
           : undefined,
       })
-      .then((r) => r.data);
+      .then((r) => marked(r.data));
   },
 
   /** XP, level, streak, weekly goal, badges, the last seven days and the track (null until chosen). */
@@ -552,7 +559,8 @@ export const practiceApi = {
       .then((r) => r.data),
 
   /** Sets how the singer likes to practise; answers with the progress. Today's drill becomes the track's own. */
-  setTrack: (track: PracticeTrack) => api.put<PracticeProgress>("/api/practice/track", { track }).then((r) => r.data),
+  setTrack: (track: PracticeTrack) =>
+    api.put<PracticeProgress>("/api/practice/track", { track }).then((r) => marked(r.data)),
 
   /** The account's practice reminders: on/off, the local hour, and whether they sound. */
   reminders: () => api.get<PracticeReminders>("/api/practice/reminders").then((r) => r.data),
@@ -596,7 +604,7 @@ export const practiceApi = {
     form.append("audio", { uri: fileUri, name: "take.m4a", type: "audio/m4a" } as unknown as Blob);
     form.append("exerciseId", exerciseId);
     form.append("leadInSec", String(leadInSec));
-    return api.post<PracticeModeGrade>("/api/practice/modes/grade", form, { timeout: 90_000 }).then((r) => r.data);
+    return api.post<PracticeModeGrade>("/api/practice/modes/grade", form, { timeout: 90_000 }).then((r) => marked(r.data));
   },
 
   /**
@@ -613,7 +621,7 @@ export const practiceApi = {
    * game that counts earns XP. Each deal once.
    */
   gradeGame: (dealId: string, answers: (string | null)[], seconds: number) =>
-    api.post<PracticeGameGrade>("/api/practice/games/grade", { dealId, answers, seconds }).then((r) => r.data),
+    api.post<PracticeGameGrade>("/api/practice/games/grade", { dealId, answers, seconds }).then((r) => marked(r.data)),
 };
 
 export const libraryApi = {
@@ -647,7 +655,7 @@ export const libraryApi = {
       .then((r) => sheetSaved(r.data)),
 
   /** The owner opened a sheet saved automatically: it stops showing as unopened. */
-  markOpened: (id: string) => api.post(`/api/library/${id}/opened`).then(() => undefined),
+  markOpened: (id: string) => api.post(`/api/library/${id}/opened`).then(() => libraryChanged()),
 
   updateKey: (id: string, key: string) =>
     api
@@ -696,9 +704,14 @@ export const libraryApi = {
   setParts: (id: string, parts: Record<string, TranscriptionPart> | null, partsMusicXml: string | null) =>
     api.put<SavedTranscription>(`/api/library/${id}/parts`, { parts, partsMusicXml }).then((r) => sheetSaved(r.data)),
 
-  share: (id: string) => api.post<ShareLink>(`/api/library/${id}/share`).then((r) => r.data),
+  // A share changes the sheet's row with no sheet to hand over: the list is read afresh (lib/sheetEvents).
+  share: (id: string) =>
+    api.post<ShareLink>(`/api/library/${id}/share`).then((r) => {
+      libraryChanged();
+      return r.data;
+    }),
 
-  unshare: (id: string) => api.delete(`/api/library/${id}/share`).then(() => undefined),
+  unshare: (id: string) => api.delete(`/api/library/${id}/share`).then(() => libraryChanged()),
 
   /**
    * The song's backing kept with a saved sheet (`audio/mpeg`, the owner's only, never a link's); 404
@@ -833,10 +846,10 @@ export const choirApi = {
   sheet: (id: string) => api.get<SharedSheet>(`/api/choirs/mine/sheets/${id}`).then((r) => r.data),
 
   /** Shares one of the caller's own sheets with their choir. */
-  share: (id: string) => api.put(`/api/choirs/mine/sheets/${id}`).then(() => undefined),
+  share: (id: string) => api.put(`/api/choirs/mine/sheets/${id}`).then(() => libraryChanged()),
 
   /** Takes a sheet out of the choir's library. */
-  unshare: (id: string) => api.delete(`/api/choirs/mine/sheets/${id}`).then(() => undefined),
+  unshare: (id: string) => api.delete(`/api/choirs/mine/sheets/${id}`).then(() => libraryChanged()),
 };
 
 /**

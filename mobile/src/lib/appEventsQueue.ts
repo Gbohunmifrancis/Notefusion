@@ -14,6 +14,11 @@ export const MAX_KEPT = 2000;
 export const DETAIL_MAX = 300;
 /** The server's own limit on a name, and the shape it takes (`^[a-z][a-z0-9_]*$`). */
 export const NAME_MAX = 60;
+/**
+ * How long after an event the batch it joins is sent. 25 s: at 4 s nearly every tap was a request of its own, each
+ * waking the radio; a screen's worth of taps now goes as one. Going to the background still sends at once.
+ */
+export const SEND_AFTER_MS = 25_000;
 /** How long to wait after the first, second and third failed send; after that, the next time the app moves. */
 export const RETRY_DELAYS_MS = [4_000, 15_000, 60_000] as const;
 

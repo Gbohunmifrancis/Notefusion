@@ -34,6 +34,7 @@ import { useSongOnItsWay } from '../lib/useSongOnItsWay';
 import { practiceApi } from '../api/endpoints';
 import { toApiError } from '../api/client';
 import { loadLibraryList, loadSheet } from '../lib/offlineLibrary';
+import { practiceProgressFresh } from '../lib/freshness';
 import { withoutHeldDeletes } from '../lib/sheetActions';
 import { exampleResult, savedSheetParams } from '../lib/openSheet';
 import { EXAMPLE_HYMN, offerExample } from '../lib/exampleSheet';
@@ -125,6 +126,8 @@ export function HomeScreen({ navigation }: Props) {
   const [greeting, setGreeting] = useState(currentGreeting);
   /** The streak/XP chip's numbers; null hides the chip (not loaded, or the read failed). */
   const [practice, setPractice] = useState<PracticeProgress | null>(null);
+  /** This Home has an answer for this account's progress (the freshness is the app's, an account's read is not). */
+  const progressRead = useRef(false);
   const styles = useThemedStyles(makeStyles);
   const colors = useColors();
 
@@ -229,7 +232,7 @@ export function HomeScreen({ navigation }: Props) {
   /** The list as read: kept whole, and Doh's card may now be chosen. */
   const listRead = useCallback((items: SavedTranscription[]) => {
     // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions); a result its owner has not
-    // saved stays among the recent ones for a day, then leaves the phone (lib/savedSheet).
+    // saved stays among the recent ones for a day (lib/savedSheet), and after that under the Library's "Not saved yet".
     setAll(withoutHeldDeletes(items).filter((i) => !isUnopened(i) || unsavedStillShown(i)));
     setLoadError(null);
     setListReady(true);
@@ -242,9 +245,10 @@ export function HomeScreen({ navigation }: Props) {
     setListIn(true);
   }, []);
 
-  const reload = useCallback(() => {
+  /** Reads the list again: afresh when asked to (Try again, a refused delete), else only if it has changed. */
+  const reload = useCallback((force = false) => {
     setLoadingRecent(true);
-    loadLibraryList()
+    loadLibraryList({ force })
       .then(({ items }) => listRead(items))
       .catch(listFailed)
       .finally(() => setLoadingRecent(false));
@@ -272,7 +276,7 @@ export function HomeScreen({ navigation }: Props) {
     setRefreshing(true);
     try {
       await Promise.all([
-        loadLibraryList()
+        loadLibraryList({ force: true })
           .then(({ items }) => listRead(items))
           .catch(listFailed),
         user ? refreshProfilePicture(user.id, true) : undefined,
@@ -291,17 +295,25 @@ export function HomeScreen({ navigation }: Props) {
       let active = true;
       setGreeting(currentGreeting());
       setVisit((v) => v + 1);
-      practiceApi
-        .progress()
-        .then((p) => {
-          if (!active) return;
-          setPractice(p);
-          void rememberStreak(streakSnapshot(p));
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          if (active) setProgressIn(true);
-        });
+      // Asked again only when the last answer is a minute old, or a take has been marked since (lib/freshness): a
+      // tab switch and back used to read it every time.
+      if (!progressRead.current || !practiceProgressFresh.fresh()) {
+        const asked = practiceProgressFresh.asking();
+        practiceApi
+          .progress()
+          .then((p) => {
+            if (!active) return;
+            practiceProgressFresh.answered(asked);
+            progressRead.current = true;
+            setPractice(p);
+            void rememberStreak(streakSnapshot(p));
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            if (active) setProgressIn(true);
+          });
+      }
+      // The list is the same: read within the last 45 s and unchanged, it is handed back without asking.
       setLoadingRecent(true);
       loadLibraryList()
         .then(({ items }) => {
@@ -441,7 +453,7 @@ export function HomeScreen({ navigation }: Props) {
   const sheetActions = useSheetActions({
     items: all,
     setItems: setAll,
-    reload,
+    reload: () => reload(true),
   });
 
   /** The sheet loading: a second tap meanwhile would push a second Result; its row says "Opening…" after 300 ms. */
@@ -752,7 +764,7 @@ export function HomeScreen({ navigation }: Props) {
             <View style={styles.empty}>
               <Icon name="offline" size={26} color={colors.textMuted} />
               <Text style={styles.emptyText}>{loadError}</Text>
-              <Button label="Try again" variant="secondary" onPress={reload} style={styles.emptyButton} />
+              <Button label="Try again" variant="secondary" onPress={() => reload(true)} style={styles.emptyButton} />
             </View>
           ) : (
             <View style={styles.empty}>

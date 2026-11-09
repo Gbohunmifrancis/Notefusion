@@ -13,6 +13,7 @@ import {
   newEventId,
   readKept,
   retryDelay,
+  SEND_AFTER_MS,
   withoutSent,
 } from "./appEventsQueue.ts";
 
@@ -113,4 +114,8 @@ test("a failed send is tried again after 4 s, 15 s and a minute, then waits for 
   assert.equal(retryDelay(2), 15_000);
   assert.equal(retryDelay(3), 60_000);
   assert.equal(retryDelay(4), null);
+});
+
+test("events are batched over 25 s, not sent four seconds after each tap", () => {
+  assert.equal(SEND_AFTER_MS, 25_000);
 });

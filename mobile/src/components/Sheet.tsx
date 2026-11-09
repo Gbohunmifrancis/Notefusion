@@ -26,6 +26,10 @@ const OUT_MS = 180;
 /** How far the sheet rises as it fades in. */
 const RISE = 24;
 
+/** Sheets on screen (shown or still leaving), across the app: something optional waits rather than rise over one. */
+let sheetsUp = 0;
+export const isSheetShowing = (): boolean => sheetsUp > 0;
+
 interface Props {
   visible: boolean;
   /** Scrim tap, Android back and a swipe down. Ignored while `dismissable` is false. */
@@ -117,6 +121,14 @@ export function Sheet({
     // `mounted` is read, not followed: only `visible` starts or ends the sheet.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    sheetsUp += 1;
+    return () => {
+      sheetsUp -= 1;
+    };
+  }, [mounted]);
 
   const pan = useMemo(
     () =>

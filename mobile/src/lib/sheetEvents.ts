@@ -5,7 +5,11 @@
  */
 import type { SavedTranscription } from "../api/types";
 
-export type SheetEvent = { type: "saved"; sheet: SavedTranscription } | { type: "removed"; id: string };
+export type SheetEvent =
+  | { type: "saved"; sheet: SavedTranscription }
+  | { type: "removed"; id: string }
+  /** The list moved with no sheet to hand over: a result marked opened, a push that says a job has finished. */
+  | { type: "changed" };
 
 const listeners = new Set<(e: SheetEvent) => void>();
 
@@ -24,6 +28,11 @@ export function emitSheetEvent(e: SheetEvent): void {
       // A listener's failure is its own; the API call it reports on succeeded.
     }
   }
+}
+
+/** The library list is not what was last read: Home and the Library ask again at their next visit. */
+export function libraryChanged(): void {
+  emitSheetEvent({ type: "changed" });
 }
 
 /** For `.then(sheetSaved)`: reports the sheet and hands it on unchanged. */

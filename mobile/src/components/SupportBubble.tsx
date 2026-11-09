@@ -2,7 +2,9 @@
  * The small round chat button at the bottom right of Home, and only Home: the record button owns the middle of the tab
  * bar and Hymns' right edge is its letter rail, so one quiet way in is enough (Profile and Help also say "Chat with
  * us"). A dot shows when support has answered and this phone has not shown it yet (`lib/supportSeen`); the thread is
- * read at most every two minutes for that.
+ * read at most every two minutes for that, and only on a phone that has had the chat open with a message in it (as
+ * the website asks only once its browser has written): reading the thread marks it read on the server, so asking for
+ * everyone marked answers read for people who had never opened the chat, and cost every Home visit a request.
  */
 import React, { useCallback, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
@@ -42,8 +44,10 @@ export function SupportBubble() {
       }
       void (async () => {
         try {
-          const [thread, seenAt] = await Promise.all([supportApi.thread(), supportSeenAt()]);
-          lastCheck = { at: Date.now(), unread: hasUnreadAnswer(thread.messages, seenAt) };
+          const seenAt = await supportSeenAt();
+          // Never chatted from this phone: nothing to ask after.
+          const thread = seenAt ? await supportApi.thread() : null;
+          lastCheck = { at: Date.now(), unread: thread ? hasUnreadAnswer(thread.messages, seenAt) : false };
           if (live) setUnread(lastCheck.unread);
         } catch {
           // No dot this time.

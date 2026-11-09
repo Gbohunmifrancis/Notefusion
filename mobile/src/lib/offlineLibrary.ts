@@ -5,6 +5,9 @@ import { toApiError } from "../api/client";
 import type { SavedTranscription } from "../api/types";
 import { dirAt, fileExists, readText, removeDir, removeFile, uriIn, writeBytes, writeText } from "./blobStore";
 import { dataSaverOn } from "./dataSaver";
+import { LIBRARY_FRESH_MS, freshness } from "./freshness";
+import { onJobEnded } from "./jobStream";
+import { onTakeChange } from "./outbox";
 import { isNetworkCode, onReachability } from "./reachability";
 import { onSheetEvent } from "./sheetEvents";
 import {
@@ -71,6 +74,20 @@ function trimBackings(): void {
 let userId: string | null = null;
 let index: CacheIndex | null = null;
 let chain: Promise<unknown> = Promise.resolve();
+/**
+ * The list as the API last gave it, good for 45 s (`lib/freshness`): Home and the Library both read it on every
+ * visit, and a tab tapped twice in a minute asked the server for the same list twice. In memory only.
+ */
+const listFresh = freshness(LIBRARY_FRESH_MS);
+let lastList: SavedTranscription[] | null = null;
+let listAsk: { asked: number; load: Promise<LibraryLoad> } | null = null;
+
+/** Another account, or none: nothing read for the last one is shown or reused. */
+function forgetList(): void {
+  lastList = null;
+  listAsk = null;
+  listFresh.stale();
+}
 const listeners = new Set<() => void>();
 
 function sheetsDir(id = userId!) {
@@ -103,6 +120,7 @@ export function bindOfflineLibrary(id: string | null): Promise<void> {
     if (id === userId && index) return;
     userId = id;
     index = null;
+    forgetList();
     if (!id) {
       notify();
       return;
@@ -122,6 +140,7 @@ export function clearOfflineLibrary(): Promise<void> {
     await AsyncStorage.removeItem(INDEX_KEY).catch(() => undefined);
     userId = null;
     index = null;
+    forgetList();
     notify();
   });
 }
@@ -195,10 +214,31 @@ export interface LibraryLoad {
 /**
  * The library list: from the API when it answers (and kept for next time, with a quiet refresh of
  * the copies behind it), else the list as last seen. Throws only when there is neither.
+ *
+ * A list read in the last 45 s is handed back without asking, unless something changed since (a save, a rename, a
+ * delete, a finished take or job: the listeners at the foot of this file) or `force` says to ask anyway (a pull
+ * to refresh, Try again). Two screens asking at once share one request.
  */
-export async function loadLibraryList(): Promise<LibraryLoad> {
+export function loadLibraryList(opts: { force?: boolean } = {}): Promise<LibraryLoad> {
+  if (opts.force) listFresh.stale();
+  if (lastList && listFresh.fresh()) return Promise.resolve({ items: lastList, offline: false });
+  const asked = listFresh.asking();
+  if (listAsk?.asked === asked) return listAsk.load;
+  const load = readLibraryList(asked).finally(() => {
+    if (listAsk?.load === load) listAsk = null;
+  });
+  listAsk = { asked, load };
+  return load;
+}
+
+async function readLibraryList(asked: number): Promise<LibraryLoad> {
   try {
     const items = await libraryApi.list();
+    // Kept only if nothing changed while it was read (a save, a delete, another account): it may be the old list.
+    if (asked === listFresh.asking()) {
+      lastList = items;
+      listFresh.answered(asked);
+    }
     void rememberList(items).then(() => scheduleSync(items));
     return { items, offline: false };
   } catch (e) {
@@ -404,6 +444,8 @@ export function syncOfflineLibrary(list?: readonly SavedTranscription[]): Promis
 // are not mounted. A whole sheet replaces the copy; an edit without its notes updates the row and
 // marks the copy stale so the rest is re-read later.
 onSheetEvent((e) => {
+  listFresh.stale();
+  if (e.type === "changed") return;
   if (e.type === "removed") {
     void (async () => {
       // The kept list too, so an offline Library never offers a sheet that was deleted.
@@ -433,6 +475,12 @@ onSheetEvent((e) => {
     });
   })();
 });
+
+// A finished take or job is a new sheet in the list (the server files it as the job settles): read it afresh.
+onTakeChange((_before, after) => {
+  if (after.status === "done") listFresh.stale();
+});
+onJobEnded(() => listFresh.stale());
 
 // Back online: refresh quietly.
 onReachability((s) => {

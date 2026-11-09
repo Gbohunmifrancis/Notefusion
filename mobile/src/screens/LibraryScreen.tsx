@@ -41,7 +41,7 @@ import { useOpening } from "../lib/useOpening";
 import { onTakeChange, useOutbox, useSendProgress } from "../lib/outbox";
 import { REFRESH_FAILED, isUnopened } from "../lib/savedSheet";
 import { parseUtc, sheetCount } from "../lib/sheetMeta";
-import { withMonthHeaders, type LibraryEntry } from "../lib/libraryMonths";
+import { withUnsavedFirst, type LibraryEntry } from "../lib/libraryMonths";
 import { EXAMPLE_HYMN, offerExample } from "../lib/exampleSheet";
 import { matchesWords } from "../lib/hymnPack";
 import { useReachability } from "../lib/connectivity";
@@ -137,7 +137,7 @@ export function LibraryScreen() {
   const actions = useSheetActions({
     items,
     setItems,
-    reload: () => load(),
+    reload: () => load(false, true),
     onDone: () => setSelected(new Set()),
     onSelectSeveral: (item) => {
       haptics.play("medium");
@@ -151,15 +151,17 @@ export function LibraryScreen() {
     return counts;
   }, [items]);
 
-  function load(reconcile = false) {
+  /** `force` asks the server whatever was read a moment ago (a pull to refresh, Try again, a refused delete). */
+  function load(reconcile = false, force = reconcile) {
     if (reconcile) {
       refreshSubscription(true).catch(() => undefined);
     }
-    loadLibraryList()
+    loadLibraryList({ force })
       .then(({ items: data, offline: fromCopy }) => {
-        // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions), and so does a result the
-        // server filed that its owner has not saved (Home lists it among recent results for a day).
-        setItems(withoutHeldDeletes(data).filter((i) => !isUnopened(i)));
+        // A sheet whose delete is still held behind its Undo stays out (lib/sheetActions). A result the server filed
+        // that its owner has not saved is listed too, in its own group at the top (`entries` below): left out, it
+        // was nowhere once Home's day had passed.
+        setItems(withoutHeldDeletes(data));
         setOffline(fromCopy);
         setLoadError(null);
       })
@@ -171,7 +173,8 @@ export function LibraryScreen() {
   }
 
   // Read on every visit, quietly over the list shown: a sheet renamed or deleted from Home or the Result screen
-  // shows as it is now, never as a stale row that fails to open.
+  // shows as it is now, never as a stale row that fails to open. A list read in the last 45 s with nothing changed
+  // since is the one Home or this screen was just given (lib/offlineLibrary), not a new request.
   useFocusEffect(
     useCallback(() => {
       load();
@@ -232,8 +235,9 @@ export function LibraryScreen() {
     });
   }, [filteredItems, sortOrder]);
   // Sorted by date, the list reads by month (audit L42): a month's name above its first sheet once there are two.
+  // Results not saved yet come first, under "Not saved yet"; nothing saves them but their owner.
   const entries = React.useMemo(
-    () => withMonthHeaders(sortedItems, (i) => parseUtc(i.createdAtUtc), new Date()),
+    () => withUnsavedFirst(sortedItems, isUnopened, (i) => parseUtc(i.createdAtUtc), new Date()),
     [sortedItems],
   );
 
@@ -288,7 +292,8 @@ export function LibraryScreen() {
     try {
       // A sheet not on the phone yet comes over the network: the card says so after 250 ms, as Home's does.
       const { sheet } = await withBusy("Opening…", () => loadSheet(item));
-      nav.navigate("Result", savedSheetParams(sheet));
+      // An unsaved result opens with Save to Library, which keeps it (as Home's recent rows open it).
+      nav.navigate("Result", { ...savedSheetParams(sheet), unsaved: isUnopened(item) });
     } catch (e) {
       const err = toApiError(e);
       showDialog({
@@ -541,7 +546,7 @@ export function LibraryScreen() {
         variant="secondary"
         onPress={() => {
           setLoading(true);
-          load();
+          load(false, true);
         }}
       />
     </View>

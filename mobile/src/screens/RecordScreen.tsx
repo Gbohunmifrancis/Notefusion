@@ -39,7 +39,8 @@ import { useSubscription } from "../lib/subscription";
 import { FREE_TAKE_SECONDS } from "../lib/listenAnywhere";
 import { importKind, importKindAnswered, loadImportKind, setImportKind } from "../lib/importKind";
 import { setLeaveGuard } from "../lib/leaveGuard";
-import { audioRefused, canImport, isPageFile, isScoreFile } from "../lib/importFile";
+import { audioRefused, canImport, isPageFile, isScoreFile, tooLarge, tooLargeLine } from "../lib/importFile";
+import { pickSheetPhoto } from "../lib/imagePicker";
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
@@ -65,7 +66,7 @@ import { dockedExtraRoom } from "../lib/tabBarLayout";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
 import { useDataSaver } from "../lib/dataSaver";
-import { recordingProfile } from "../lib/recordingPreset";
+import { TOO_SHORT_LINE, recordingProfile, takeTooShort } from "../lib/recordingPreset";
 import { enqueueTake, parkTake, releaseTake, takeById } from "../lib/outbox";
 import { useTakeSend } from "../lib/useTakeSend";
 import { takeMeta } from "../lib/sendQueue";
@@ -173,9 +174,9 @@ const KEPT_LINE = " Your recording is kept in your Library — send it from ther
 const SONG_KEPT_REASON = "A song needs Pro or a bought song. Once you have one, tap Try again — or delete it.";
 
 /**
- * AAC in an .m4a at 22,050 Hz mono — the rate the worker resamples to anyway — at 128 kbps, or at
- * 32 kbps on data saver: a quarter of the upload with the same transcription (lib/recordingPreset.ts
- * has the measurement).
+ * AAC in an .m4a at 22,050 Hz mono — the rate the worker resamples to anyway — at 32 kbps, data saver
+ * or not: a quarter of the 128 kbps upload with the same transcription (lib/recordingPreset.ts has the
+ * measurement).
  */
 function recordingOptionsFor(dataSaver: boolean): RecordingOptions {
   const profile = recordingProfile(dataSaver);
@@ -967,53 +968,111 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         await sendGuest(asset.uri, asset.name || "imported-audio.m4a");
         return;
       }
-      // Refused here, not after the upload: the picker shows every file (lib/importFile).
-      if (!canImport(asset.name)) {
-        setPermError("That file isn't one we can read. Choose a recording (MP3, M4A, WAV…), a MIDI or MusicXML file, or a photo or PDF of sheet music.");
-        return;
-      }
-      // A file from the phone's library is as likely to be a song with a band behind the
-      // voice as a hummed line, and the two need different treatment: a song's lead vocal
-      // is isolated first and its beat read from the full mix, or the mixture comes back as
-      // a scatter of wrong notes. Scores and MIDI files have nothing to isolate.
-      // Chords mode reads the instruments themselves, so nothing is isolated there either.
-      const isScore = isScoreFile(asset.name);
-      // A page is staff notation (the worker reads it) or tonic solfa (the server reads it with Claude): asked.
-      const notation = isPageFile(asset.name) ? await askPageNotation() : "staff";
-      if (notation === null) return;
-      // Polyphonic and Chords are read whole by the worker (queue._MIXTURE_MODES): there is no voice to lift out, so
-      // asking would only make it a song and spend a song credit for nothing.
-      const separate = isScore || readsWhole(mode) ? false : await askIfSong(true, false);
-      if (separate === null) return;
-      const send = async (isolate: boolean) => {
-        setPhase("uploading");
-        const keyOpt = selectedKey === "Auto" ? undefined : selectedKey;
-        const opts = {
-          mode,
-          key: keyOpt,
-          separate: isolate,
-          keyboardTranspose: kbTranspose || undefined,
-          timeSignature: meter ?? undefined,
-          notation: notation === "solfa" ? ("solfa" as const) : undefined,
-        };
-        void logAnalyticsEvent("beats_in_a_bar", { meter: meterEventValue(meter), source: "file" });
-        const jobId = await submitOrQueue(asset.uri, asset.name || "imported-audio.m4a", opts);
-        // Only once the job is really queued — a quota refusal has no completion
-        // to notify about.
-        if (jobId) {
-          setMeter(null);
-          void offerBackgroundAlerts();
-        }
-      };
-      // A song is not one of the free weekly ones: offer to send it as a sung tune instead.
-      if (separate && songNeedsCredit) {
-        showSongNotFree(() => void send(false).catch(() => setPhase("ready")));
-        return;
-      }
-      await send(separate);
+      await importPicked(asset);
     } catch {
       setPhase("ready");
       setPermError("Could not import audio file. Please try again.");
+    }
+  }
+
+  /**
+   * A file in hand, from Import's picker or Sheet music's: checked, asked what it is, and sent. Throws what the send
+   * throws; its caller says so.
+   */
+  async function importPicked(asset: { uri: string; name?: string | null; size?: number | null }) {
+    // Refused here, not after the upload: the picker shows every file (lib/importFile).
+    if (!canImport(asset.name)) {
+      setPermError("That file isn't one we can read. Choose a recording (MP3, M4A, WAV…), a MIDI or MusicXML file, or a photo or PDF of sheet music.");
+      return;
+    }
+    // Over the API's 25 MB: said now, as the guest's preview and the website say it, not after the whole upload.
+    if (tooLarge(asset.size)) {
+      setPermError(tooLargeLine(asset.name));
+      return;
+    }
+    // A file from the phone's library is as likely to be a song with a band behind the
+    // voice as a hummed line, and the two need different treatment: a song's lead vocal
+    // is isolated first and its beat read from the full mix, or the mixture comes back as
+    // a scatter of wrong notes. Scores and MIDI files have nothing to isolate.
+    // Chords mode reads the instruments themselves, so nothing is isolated there either.
+    const isScore = isScoreFile(asset.name);
+    // A page is staff notation (the worker reads it) or tonic solfa (the server reads it with Claude): asked.
+    const notation = isPageFile(asset.name) ? await askPageNotation() : "staff";
+    if (notation === null) return;
+    // Polyphonic and Chords are read whole by the worker (queue._MIXTURE_MODES): there is no voice to lift out, so
+    // asking would only make it a song and spend a song credit for nothing.
+    const separate = isScore || readsWhole(mode) ? false : await askIfSong(true, false);
+    if (separate === null) return;
+    const send = async (isolate: boolean) => {
+      setPhase("uploading");
+      const keyOpt = selectedKey === "Auto" ? undefined : selectedKey;
+      const opts = {
+        mode,
+        key: keyOpt,
+        separate: isolate,
+        keyboardTranspose: kbTranspose || undefined,
+        timeSignature: meter ?? undefined,
+        notation: notation === "solfa" ? ("solfa" as const) : undefined,
+      };
+      void logAnalyticsEvent("beats_in_a_bar", { meter: meterEventValue(meter), source: "file" });
+      const jobId = await submitOrQueue(asset.uri, asset.name || "imported-audio.m4a", opts);
+      // Only once the job is really queued — a quota refusal has no completion
+      // to notify about.
+      if (jobId) {
+        setMeter(null);
+        void offerBackgroundAlerts();
+      }
+    };
+    // A song is not one of the free weekly ones: offer to send it as a sung tune instead.
+    if (separate && songNeedsCredit) {
+      showSongNotFree(() => void send(false).catch(() => setPhase("ready")));
+      return;
+    }
+    await send(separate);
+  }
+
+  /**
+   * Record's "Sheet music": a photo of printed music from the gallery, or a PDF. Import takes the same files, but
+   * nothing on the screen said so. From here on it is Import's own flow: staff or tonic solfa is asked, and the page
+   * is read (lib/importFile `isPageFile`).
+   */
+  function pickSheetMusic() {
+    setPermError(null);
+    setPermSettings(false);
+    if (blockedByTrialLimit()) return;
+    showDialog({
+      title: "Sheet music",
+      message: "Choose a photo or a PDF of printed music. We read the tune off the page and write it in solfa and staff notation.",
+      choices: [
+        { label: "Photo from your gallery", icon: "image", onPress: () => void importPage("photo") },
+        { label: "PDF file", icon: "pdf", onPress: () => void importPage("pdf") },
+      ],
+      actions: [{ label: "Cancel", style: "cancel" }],
+    });
+  }
+
+  async function importPage(from: "photo" | "pdf") {
+    try {
+      let page: { uri: string; name?: string | null; size?: number | null } | null = null;
+      if (from === "photo") {
+        page = await pickSheetPhoto();
+      } else {
+        const res = await withBusy("Getting the file…", () =>
+          DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true }),
+        );
+        const asset = res.canceled ? undefined : res.assets?.[0];
+        // A PDF some file apps name without its ending is still a PDF: named so, or it would be sent as a recording.
+        if (asset) {
+          const named = isPageFile(asset.name) || asset.mimeType !== "application/pdf";
+          page = { uri: asset.uri, name: named ? asset.name : `${asset.name || "sheet-music"}.pdf`, size: asset.size };
+        }
+      }
+      if (!page) return;
+      logAppEvent("file_picked", { kind: isPageFile(page.name) ? "score" : "other", via: from, guest });
+      await importPicked(page);
+    } catch {
+      setPhase("ready");
+      setPermError("Could not open that page. Please try again.");
     }
   }
 
@@ -1041,6 +1100,16 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     setPhase("uploading");
     try {
       await recorder.stop();
+      // A second tap by mistake (under two seconds) is no tune: thrown away here, so nothing is uploaded, queued or
+      // used up, and the screen says so.
+      if (takeTooShort(elapsed)) {
+        logAppEvent("record_cancelled", { mode, sec: elapsed, why: "too_short" });
+        if (recorder.uri) deleteQuietly(recorder.uri);
+        setPhase("ready");
+        setElapsed(0);
+        setPermError(TOO_SHORT_LINE);
+        return;
+      }
       logAppEvent("record_stopped", { mode, sec: elapsed, how, guest });
       const uri = recorder.uri;
       if (!uri) {
@@ -1754,8 +1823,25 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
               </Text>
             </View>
 
-            {/* Right: empty, so the record button keeps the centre. */}
-            <View style={styles.sideSlot} />
+            {/* Right: a photo or PDF of printed music when idle (an account's; the guest's preview reads recordings
+                only); empty while recording, so the record button keeps the centre. */}
+            <View style={styles.sideSlot}>
+              {!isRecording && !guest ? (
+                <>
+                  <Touchable
+                    onPress={pickSheetMusic}
+                    style={styles.ghostBtn}
+                    radius={28}
+                    accessibilityLabel="Sheet music: choose a photo or PDF of printed music"
+                  >
+                    <Icon name="staff" size={22} color={colors.text} />
+                  </Touchable>
+                  <Text style={styles.sideCaption} maxFontSizeMultiplier={MAX_TEXT_SCALE_CHROME}>
+                    Sheet music
+                  </Text>
+                </>
+              ) : null}
+            </View>
           </View>
         )}
         {guest && !isUploading ? (
@@ -2116,6 +2202,8 @@ const makeStyles = (c: Palette) =>
     fontSize: 13,
     letterSpacing: 0,
     color: c.textMuted,
+    // "Sheet music" may take two lines at a large text size.
+    textAlign: "center",
   },
 
   ghostBtn: {

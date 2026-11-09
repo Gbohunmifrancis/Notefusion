@@ -5,12 +5,12 @@ import {
   NOT_NOW_LINE,
   asProvider,
   extractSongUrl,
-  SAVE_AUDIO_TIP,
   fetchesItsOwnVideo,
   firstUrl,
   isYouTubeRefusal,
   lookupNotNow,
   serviceOf,
+  youTubeRefusedTip,
   songLinkHint,
 } from "./songLink.ts";
 
@@ -86,10 +86,13 @@ test("a lookup refused only for now keeps Transcribe; one refused for good does 
   assert.equal(LOOKUP_GRACE_MS, 6000); // the web's GRACE_MS
 });
 
-test("a link YouTube refused leads with the upload and says how to get the file", () => {
+test("a link YouTube refused says the two ways on that work: record it as it plays, or upload the file", () => {
   assert.equal(isYouTubeRefusal("TRANS_LINK_REFUSED"), true);
   for (const code of ["TRANS_LINK_POST_REFUSED", "JOB_LOST", "TRANS_LINK_UNAVAILABLE", null, undefined]) {
     assert.equal(isYouTubeRefusal(code), false, String(code));
   }
-  assert.match(SAVE_AUDIO_TIP, /screen recorder/);
+  assert.equal(youTubeRefusedTip(false), "Play the song and record it with the Record tab, or upload the audio file.");
+  assert.equal(youTubeRefusedTip(true), "Play the song and record it with the Record tab or the Listen tile, or upload the audio file.");
+  // A screen recording is a video too large to upload: never suggested.
+  for (const tile of [true, false]) assert.doesNotMatch(youTubeRefusedTip(tile), /screen/i);
 });

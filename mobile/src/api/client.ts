@@ -4,6 +4,7 @@ import { getDeviceId } from '../lib/deviceId';
 import { tokenStore } from '../lib/tokenStore';
 import { reportReachable } from '../lib/reachability';
 import { secondsLeft } from '../lib/tokenExpiry';
+import { TOO_LARGE_CODE, tooLargeLine } from '../lib/importFile';
 import type { ApiError, TokenPairResponse } from './types';
 
 /**
@@ -260,6 +261,11 @@ export function toApiError(err: unknown): ApiError {
     return { code: data.code, message: "Google sign-in didn't finish. Please try again." };
   }
   if (data?.message) return data;
+  if (ax?.response?.status === 413) {
+    // The server's size limit answers with no body: named here, so the send queue reads a refusal (the file is
+    // kept, with this sentence) and not an unclear answer to upload the same 25 MB again for.
+    return { code: TOO_LARGE_CODE, message: tooLargeLine() };
+  }
   if (ax?.response?.status === 415) {
     // An imported file as often as a recording: both ways on are said.
     return {

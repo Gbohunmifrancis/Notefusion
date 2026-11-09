@@ -19,6 +19,7 @@ import {
   type DialogOptions,
   type DialogOutcome,
 } from "../components/AppDialog";
+import { isSheetShowing } from "../components/Sheet";
 import { logAppEvent } from "./appEvents";
 import { isProblemSheet, shownTitle } from "./sheetKind";
 
@@ -27,9 +28,12 @@ export type { DialogAction, DialogChoice, DialogOptions };
 /** Set while a provider is mounted. Module-level because the callers are not components. */
 let present: ((options: DialogOptions) => void) | null = null;
 
-/** True while a sheet is on screen: something optional (the "what's new" sheet) waits rather than replace it. */
+/**
+ * True while a sheet is on screen, a dialog or any other (`components/Sheet`): something optional (the "what's new"
+ * sheet, "How did you hear about us?") waits rather than replace it or rise over it.
+ */
 let showing = false;
-export const isDialogShowing = (): boolean => showing;
+export const isDialogShowing = (): boolean => showing || isSheetShowing();
 
 /**
  * Shows a dialog as the app's bottom sheet. Fire-and-forget, like `Alert.alert`: handlers hang

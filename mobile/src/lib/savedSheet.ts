@@ -20,8 +20,8 @@ export const REFRESH_FAILED = "Couldn't refresh your sheets just now. Pull down 
 
 /**
  * A sheet the server filed as its job finished that its owner has not saved yet (Save to Library on the Result screen
- * marks it opened, as a rename does). It stays out of the Library; Home lists it among recent results for
- * `UNSAVED_KEPT_HOURS`, then it leaves the phone.
+ * marks it opened, as a rename does). The Library lists it first, under "Not saved yet" (`libraryMonths`
+ * `withUnsavedFirst`), until it is saved or deleted; Home lists it among recent results for `UNSAVED_KEPT_HOURS`.
  */
 export function isUnopened(sheet: { savedAutomatically?: boolean; openedAtUtc?: string | null }): boolean {
   return !!sheet.savedAutomatically && !sheet.openedAtUtc;
@@ -46,21 +46,30 @@ function clock(d: Date): string {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "am" : "pm"}`;
 }
 
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 /**
  * "Not saved · 6:42pm", on the phone's clock. A date with no zone is the API's UTC (`sheetMeta.parseUtc`'s
- * rule, repeated here so this file keeps no imports), never the phone's local time.
+ * rule, repeated here so this file keeps no imports), never the phone's local time. Past the day Home shows it for
+ * (the Library's "Not saved yet" keeps it longer) the time alone says nothing, so the day is given: "Not saved · 4 Nov".
  */
-export function autoSavedLine(createdAtUtc: string): string {
+export function autoSavedLine(createdAtUtc: string, now: number = Date.now()): string {
   const d = new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(createdAtUtc) ? createdAtUtc : `${createdAtUtc}Z`);
-  return `Not saved · ${clock(d)}`;
+  const recent = unsavedStillShown({ createdAtUtc }, now);
+  const year = d.getFullYear() === new Date(now).getFullYear() ? "" : ` ${d.getFullYear()}`;
+  return `Not saved · ${recent ? clock(d) : `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]}${year}`}`;
 }
 
 /**
  * An unsaved result's line in a recent row, under its opening (board n-ux-low Q4g): "Not saved · 5:10pm", and on
  * "All" its folder too ("… · Choir"), as the day line names it on every other row.
  */
-export function autoSavedRowLine(sheet: { createdAtUtc: string; folder?: string | null }, withFolder: boolean): string {
-  return [autoSavedLine(sheet.createdAtUtc), withFolder ? sheet.folder : null].filter(Boolean).join(" · ");
+export function autoSavedRowLine(
+  sheet: { createdAtUtc: string; folder?: string | null },
+  withFolder: boolean,
+  now: number = Date.now(),
+): string {
+  return [autoSavedLine(sheet.createdAtUtc, now), withFolder ? sheet.folder : null].filter(Boolean).join(" · ");
 }
 
 /**
