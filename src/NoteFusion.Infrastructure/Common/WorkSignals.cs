@@ -15,6 +15,12 @@ public enum Work
     /// <summary>A batch of blog drafts was asked for (<see cref="BlogGenerationRun"/>): <c>BlogDraftWorker</c>.</summary>
     BlogDrafts,
 
+    /// <summary>
+    /// A blog change asked for the website to be rebuilt (<see cref="BlogSiteRebuild"/>): <c>BlogSiteWorker</c>, which
+    /// then follows it through its quiet time.
+    /// </summary>
+    BlogSite,
+
     /// <summary>A post was scheduled from the Social page (<see cref="SocialPost"/>): <c>SocialPublishWorker</c>.</summary>
     SocialPosts,
 

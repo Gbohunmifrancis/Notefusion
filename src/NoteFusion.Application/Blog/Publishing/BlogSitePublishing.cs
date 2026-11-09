@@ -44,7 +44,7 @@ public static class BlogSiteChanges
 }
 
 /// <summary>
-/// The site worker's two jobs, every few seconds: put scheduled posts live when their time comes, and turn the
+/// The site worker's two jobs, on each of its passes: put scheduled posts live when their time comes, and turn the
 /// pending rebuild requests into one dispatch of the deploy workflow — after the changes have been quiet for
 /// <see cref="BlogSettings.RebuildQuietPeriod"/> (or <see cref="BlogSettings.RebuildMaxWait"/> after the first),
 /// never sooner than <see cref="BlogSettings.RebuildMinInterval"/> after the last dispatch, and
@@ -88,14 +88,22 @@ public sealed class BlogSitePublisher
         return due.Count;
     }
 
+    /// <summary>
+    /// After <see cref="DispatchRebuildIfDueAsync"/>: requests are still waiting for a dispatch (their quiet time, the
+    /// gap after the last one, or a retry), so the worker looks again soon instead of at its next sweep.
+    /// </summary>
+    public bool RebuildWaiting { get; private set; }
+
     /// <summary>Dispatches one rebuild for every pending request when the timing allows. Returns whether it dispatched.</summary>
     public async Task<bool> DispatchRebuildIfDueAsync(CancellationToken ct)
     {
+        RebuildWaiting = false;
         if (!_github.IsConfigured)
             return false;
         var pending = await _db.BlogSiteRebuilds.Where(r => r.DispatchedAtUtc == null).ToListAsync(ct);
         if (pending.Count == 0)
             return false;
+        RebuildWaiting = true;
 
         var now = _clock.UtcNow;
         var oldest = pending.Min(r => r.RequestedAtUtc);
@@ -119,6 +127,7 @@ public sealed class BlogSitePublisher
                 request.MarkFailed(result.Error.Message, now);
         }
         await _db.SaveChangesAsync(ct);
+        RebuildWaiting = result.IsFailure;
 
         if (result.IsSuccess)
             _logger.LogInformation("Asked GitHub to rebuild the website ({Count} change(s): {Reasons}).",

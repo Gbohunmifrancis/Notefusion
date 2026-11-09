@@ -14,6 +14,12 @@ namespace NoteFusion.Application.Transcriptions.Commands;
 /// Carries one open transcription job forward: asks the ML service where it got to, and when the answer
 /// is terminal, banks the result, charges the trial if one is owed, and pushes the owner.
 /// </summary>
+/// <param name="JobRowId">The job's row.</param>
+/// <param name="Reported">
+/// The worker's own word that the job ended, as its completion webhook posts it (the answer its GET gives, the result
+/// whole): used instead of asking the worker again. Null (the sweep, or a webhook whose body could not be read), or
+/// anything but an ended job, and the worker is asked.
+/// </param>
 /// <remarks>
 /// <para>
 /// This is what lets a recording finish while the app is closed. Until it existed, the only thing that
@@ -25,8 +31,14 @@ namespace NoteFusion.Application.Transcriptions.Commands;
 /// here without sending anything, which is what stops every foreground transcription also arriving as
 /// a notification seconds later.
 /// </para>
+/// <para>
+/// One job is worked by one call at a time (<see cref="QuotaGateExtensions.CompletionKey"/>), and a call that finds
+/// the job settled but never filed finishes what was left: the sheet, the stream's <c>ended</c> and the push. The
+/// webhook sends this with a token of its own, not the request's: the worker hangs up after ten seconds, and a job
+/// settled and then cancelled was otherwise never filed, told or pushed, since its retry found it settled.
+/// </para>
 /// </remarks>
-public sealed record NotifyTranscriptionReadyCommand(Guid JobRowId) : IRequest<Result>
+public sealed record NotifyTranscriptionReadyCommand(Guid JobRowId, TranscriptionJobDto? Reported = null) : IRequest<Result>
 {
     /// <summary>
     /// How long a job may go without an answer before we stop waiting. Comfortably past both the ML
@@ -86,28 +98,39 @@ public sealed class NotifyTranscriptionReadyCommandHandler
 
     public async Task<Result> Handle(NotifyTranscriptionReadyCommand request, CancellationToken ct)
     {
+        // One call at a time for a job: the worker's retry of a webhook still being worked on, or the sweep beside
+        // it, waits here and then finds the job settled and filed.
+        await using var turn = await _gate.AcquireAsync(QuotaGateExtensions.CompletionKey(request.JobRowId), ct);
+
         var job = await _db.TranscriptionJobs.FirstOrDefaultAsync(j => j.Id == request.JobRowId, ct);
         if (job is null)
             return TranscriptionErrors.JobNotFound;
 
-        // A client's own GET got there first. Nothing to say: they are looking at the result.
         if (job.SettledAtUtc is not null)
-            return Result.Success();
+            return await FinishSettledAsync(job, request.Reported, ct);
 
         var now = _clock.UtcNow;
         var expired = now - job.CreatedAtUtc > NotifyTranscriptionReadyCommand.GiveUpAfter;
 
         Result<TranscriptionJobDto> poll;
-        try
+        if (request.Reported is { } told && Ended(told))
         {
-            poll = await _api.GetJobAsync(job.JobId, ct);
+            // The worker's own word, posted with its callback: what its GET would answer, so it is not asked again.
+            poll = told;
         }
-        catch (Exception) when (expired && !ct.IsCancellationRequested)
+        else
         {
-            // The last ask of a job past its deadline timed out (the HTTP client throws rather than answers).
-            // No answer at the deadline is the same as a lost job: closing it here is what stops a worker
-            // that hangs from keeping the job open — and holding a free place or a song credit — forever.
-            return await CloseAsFailedAsync(job, null, TranscriptionJob.LostCode, now, ct, "worker", "no_answer");
+            try
+            {
+                poll = await _api.GetJobAsync(job.JobId, ct);
+            }
+            catch (Exception) when (expired && !ct.IsCancellationRequested)
+            {
+                // The last ask of a job past its deadline timed out (the HTTP client throws rather than answers).
+                // No answer at the deadline is the same as a lost job: closing it here is what stops a worker
+                // that hangs from keeping the job open — and holding a free place or a song credit — forever.
+                return await CloseAsFailedAsync(job, null, TranscriptionJob.LostCode, now, ct, "worker", "no_answer");
+            }
         }
 
         if (poll.IsFailure)
@@ -161,6 +184,43 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         // An upload's backing is kept with the sheet here, while the worker's answer still carries it.
         var sheet = await Library.LibraryFiling.FileAsync(_db, _gate, _clock, _backing, job, result, ct);
 
+        return await TellDoneAsync(job, result, sheet, isPro, now, ct);
+    }
+
+    /// <summary>The worker's answer says the job ended: failed, or done with its result.</summary>
+    private static bool Ended(TranscriptionJobDto job)
+        => job.Status == TranscriptionStatus.Failed || job is { Status: TranscriptionStatus.Done, Result: not null };
+
+    /// <summary>
+    /// A job that is already settled. Filed too (a client's own GET got there first and they are looking at the
+    /// result, or an earlier call here finished), or closed with no result: nothing to say. Settled and never filed,
+    /// whoever settled it was stopped before the sheet was written (this command cut short, a client that hung up
+    /// mid-answer), and its owner was told nothing: the sheet is filed now, and they are told as they would have been.
+    /// </summary>
+    private async Task<Result> FinishSettledAsync(TranscriptionJob job, TranscriptionJobDto? reported, CancellationToken ct)
+    {
+        if (job.AutoSavedAtUtc is not null || job.ResultJson is null)
+            return Result.Success();
+
+        // The worker's own result when this call carries it (an upload's backing is in it), else the banked copy.
+        var result = reported is { Status: TranscriptionStatus.Done, Result: { } whole }
+            ? whole
+            : TranscriptionResultCache.Deserialize(job.ResultJson);
+        if (result is null)
+            return Result.Success();
+
+        var (sheet, filedNow) = await Library.LibraryFiling.FileOnceAsync(_db, _gate, _clock, _backing, job, result, ct);
+        // Filed while this waited, by the client's own GET: they have it in hand.
+        if (!filedNow)
+            return Result.Success();
+
+        return await TellDoneAsync(job, result, sheet, await IsProAsync(job.UserId, ct), _clock.UtcNow, ct);
+    }
+
+    /// <summary>Tells the owner of a finished, filed job: the live update, the job's stream, and a push when nobody is watching.</summary>
+    private async Task<Result> TellDoneAsync(
+        TranscriptionJob job, TranscriptionResultDto result, Transcription? sheet, bool isPro, DateTime now, CancellationToken ct)
+    {
         // What the owner is sent over the live connection is what their poll would answer: a free account's copy
         // without the Pro parts (MIDI, harmony), which only the stored result keeps.
         var shown = ProGate.For(new TranscriptionJobDto(job.JobId, TranscriptionStatus.Done, 1, result), job, isPro);

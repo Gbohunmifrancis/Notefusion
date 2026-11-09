@@ -274,6 +274,35 @@ public class BlogTests
     }
 
     [Fact]
+    public async Task The_site_worker_is_told_to_look_again_soon_only_while_a_rebuild_waits()
+    {
+        using var f = new Fixture();
+        var publisher = f.Publisher();
+
+        // Nothing asked for: the worker sleeps until a request is saved (or its sweep for scheduled posts).
+        Assert.False(await publisher.DispatchRebuildIfDueAsync(default));
+        Assert.False(publisher.RebuildWaiting);
+
+        BlogSiteChanges.RequestRebuild(f.H.Db, "one", f.H.Clock.UtcNow);
+        f.H.Db.SaveChanges();
+        f.H.Clock.UtcNow = Now.AddSeconds(5);
+        Assert.False(await publisher.DispatchRebuildIfDueAsync(default)); // in its quiet time
+        Assert.True(publisher.RebuildWaiting);
+
+        f.H.Clock.UtcNow = Now.AddSeconds(30);
+        Assert.True(await publisher.DispatchRebuildIfDueAsync(default));
+        Assert.False(publisher.RebuildWaiting);
+
+        // A dispatch GitHub refused is tried again, so it still waits.
+        BlogSiteChanges.RequestRebuild(f.H.Db, "two", f.H.Clock.UtcNow);
+        f.H.Db.SaveChanges();
+        f.GitHub.FailWith = Error.Failure("GITHUB_REFUSED", "GitHub answered 403");
+        f.H.Clock.UtcNow = Now.AddMinutes(5);
+        Assert.False(await publisher.DispatchRebuildIfDueAsync(default));
+        Assert.True(publisher.RebuildWaiting);
+    }
+
+    [Fact]
     public async Task A_burst_that_never_goes_quiet_is_still_built_within_the_maximum_wait()
     {
         using var f = new Fixture();

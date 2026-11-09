@@ -46,8 +46,9 @@ public sealed class WebhookController : ControllerBase
         if (!IsAuthorised(_config["TranscriptionApi:ApiKey"], Request.Headers[ApiKeyHeader].ToString(), _env.IsDevelopment()))
             return Unauthorized();
 
-        var job = await _db.TranscriptionJobs.FirstOrDefaultAsync(j => j.JobId == jobId, ct);
-        if (job is null)
+        // The id alone: the command reads the row itself, once it is its turn with the job.
+        var jobRowId = await _db.TranscriptionJobs.Where(j => j.JobId == jobId).Select(j => (Guid?)j.Id).FirstOrDefaultAsync(ct);
+        if (jobRowId is null)
         {
             // A website preview has no account job row. It used to be answered 404 here, so a preview whose
             // visitor had closed the tab was never recorded as finished and showed as running for good.
@@ -58,8 +59,13 @@ public sealed class WebhookController : ControllerBase
             return settled.IsSuccess ? Ok() : BadRequest(settled.Error);
         }
 
-        // Fire the command! It will poll the ML service for the actual result and push it to the user.
-        var result = await _sender.Send(new NotifyTranscriptionReadyCommand(job.Id), ct);
+        // The worker posts the job's whole answer with the callback, so it is banked from here and the worker is not
+        // asked again; with no body, or one that cannot be read, the command asks it as before.
+        var reported = await WorkerJobUpdates.ReadEndedAsync(jobId, Request.Body, ct);
+
+        // Not on the request's token: the worker hangs up after ten seconds, and a job settled and then cancelled was
+        // never filed, told or pushed (its retry found it settled). The command finishes whatever the caller does.
+        var result = await _sender.Send(new NotifyTranscriptionReadyCommand(jobRowId.Value, reported), CancellationToken.None);
 
         return result.IsSuccess ? Ok() : BadRequest(result.Error);
     }

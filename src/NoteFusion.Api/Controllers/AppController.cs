@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 using NoteFusion.Api.Common;
 using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Admin.Queries;
@@ -22,13 +23,23 @@ namespace NoteFusion.Api.Controllers;
 [Route("api/app")]
 public sealed class AppController : ControllerBase
 {
+    /// <summary>
+    /// How long the season as it is for everyone is remembered on this instance: every public page view asks, and a
+    /// flag an admin switched shows within this long (and the minute a browser keeps the answer).
+    /// </summary>
+    public static readonly TimeSpan SeasonLifetime = TimeSpan.FromSeconds(30);
+
+    private const string SeasonForEveryoneKey = "season:everyone";
+
     private readonly AppReleaseSettings _release;
     private readonly ISender _sender;
+    private readonly IMemoryCache? _cache;
 
-    public AppController(AppReleaseSettings release, ISender sender)
+    public AppController(AppReleaseSettings release, ISender sender, IMemoryCache? cache = null)
     {
         _release = release;
         _sender = sender;
+        _cache = cache;
     }
 
     /// <summary>
@@ -58,15 +69,24 @@ public sealed class AppController : ControllerBase
     /// <c>{"christmas": true|false}</c>: whether the website, the web app and the phone app dress for Christmas now. The
     /// admin console's Feature flags switch decides it, and it switches itself off after its last day. A signed-in admin
     /// also sees it while "Preview for admins only" is on. Cached for a minute: publicly when anonymous, privately when
-    /// a token was sent (an admin's answer may be the preview).
+    /// a token was sent (an admin's answer may be the preview). The anonymous answer is the same for everyone, so it is
+    /// read from the database once in <see cref="SeasonLifetime"/>; an answer to a token is never kept.
     /// </summary>
     [AllowAnonymous]
     [HttpGet("season")]
     [ProducesResponseType(typeof(SeasonDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> Season(CancellationToken ct)
     {
-        var season = (await _sender.Send(new GetSeasonQuery(), ct)).Value;
         var signedIn = Request.Headers.Authorization.Count > 0;
+        SeasonDto? season = null;
+        if (!signedIn)
+            _cache?.TryGetValue(SeasonForEveryoneKey, out season);
+        if (season is null)
+        {
+            season = (await _sender.Send(new GetSeasonQuery(), ct)).Value;
+            if (!signedIn)
+                _cache?.Set(SeasonForEveryoneKey, season, SeasonLifetime);
+        }
         Response.Headers.CacheControl = signedIn ? "private, max-age=60" : "public, max-age=60";
         Response.Headers.Vary = "Authorization";
         return Ok(season);

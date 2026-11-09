@@ -39,7 +39,8 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
 
     /// <summary>
     /// How long the worker keeps a finished job (its <c>NF_JOB_TTL_SECONDS</c>). A job settled longer ago than this, with
-    /// its result banked, is answered from our copy without asking: the worker would only say it no longer has it.
+    /// its result banked, is answered from our copy without asking: the worker would only say it no longer has it. A
+    /// younger one is answered from it too, unless the worker still holds a backing our copy and the filed sheet do not.
     /// </summary>
     internal static readonly TimeSpan WorkerKeepsJobsFor = TimeSpan.FromMinutes(15);
 
@@ -80,9 +81,17 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
             return TranscriptionErrors.JobNotFound;
         }
 
-        if (job is { SettledAtUtc: { } settledAt, ResultJson: { } banked } && _clock.UtcNow - settledAt > WorkerKeepsJobsFor
-            && Settled(request.JobId, banked, job.FailureCode) is { Result: not null } kept)
-            return await FromRowAsync(job, kept, request.IncludeBacking, cancellationToken);
+        if (job is { SettledAtUtc: { } settledAt, ResultJson: { } banked }
+            && Settled(request.JobId, banked, job.FailureCode) is { Result: { } copy } kept)
+        {
+            if (_clock.UtcNow - settledAt > WorkerKeepsJobsFor)
+                return await FromRowAsync(job, kept, request.IncludeBacking, cancellationToken);
+
+            // Settled moments ago (the completion webhook, or an earlier poll): our copy is the worker's answer but for
+            // the backing, so the worker is asked a second time only when its backing is still wanted from it.
+            if (!await BackingOnlyAtWorkerAsync(job, copy, request.IncludeBacking, cancellationToken))
+                return await FromRowAsync(job, kept with { Source = copy.Source }, request.IncludeBacking, cancellationToken);
+        }
 
         var result = await _api.GetJobAsync(request.JobId, cancellationToken);
         if (result.IsFailure)
@@ -201,6 +210,24 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
                 BackingAudioBase64 = includeBacking ? result.BackingAudioBase64 : "",
             },
         };
+    }
+
+    /// <summary>
+    /// Whether a job settled within <see cref="WorkerKeepsJobsFor"/> has a backing only the worker can still hand over.
+    /// Our copy drops it (<see cref="TranscriptionResultCache"/>). Only a job whose voice was separated has one; an
+    /// upload's is kept with the sheet the job was filed as, which is where a client that fetches the bytes apart
+    /// (<c>?backing=false</c>) is sent. A link's, an upload's not kept, and the bytes a client wants in the answer
+    /// itself are the worker's alone.
+    /// </summary>
+    private async Task<bool> BackingOnlyAtWorkerAsync(
+        TranscriptionJob job, TranscriptionResultDto banked, bool includeBacking, CancellationToken ct)
+    {
+        if (!banked.Separated)
+            return false;
+        if (includeBacking)
+            return true;
+        return !await _db.Transcriptions.AnyAsync(
+            t => t.UserId == job.UserId && t.SourceJobId == job.JobId && t.BackingKey != null, ct);
     }
 
     /// <summary>A settled job's answer from our own copy, as its owner may see it, with the sheet it is filed as.</summary>

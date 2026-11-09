@@ -135,12 +135,14 @@ public static class SongCredits
     /// of them — held like a running trial generation (<see cref="TrialUsage.CountUsedAsync"/>), or two links
     /// sent at once, or from two accounts on one phone or one inbox, would both be the one free preview.
     /// </summary>
+    /// <param name="accounts"><see cref="TrialUsage.MailboxAccountsAsync"/> when the caller has already read it; null reads it here.</param>
     public static async Task<int> CountPreviewsUsedAsync(
-        IApplicationDbContext db, Guid userId, string? deviceFingerprint, DateTime utcNow, CancellationToken ct = default)
+        IApplicationDbContext db, Guid userId, string? deviceFingerprint, DateTime utcNow, CancellationToken ct = default,
+        IReadOnlyCollection<Guid>? accounts = null)
     {
         var spent = db.TranscriptionJobs.Where(
             j => j.Kind == TranscriptionJobKind.Link && j.SongCreditConsumedAtUtc != null && !j.WasPro);
-        var accounts = await TrialUsage.MailboxAccountsAsync(db, userId, ct);
+        accounts ??= await TrialUsage.MailboxAccountsAsync(db, userId, ct);
         var charged = deviceFingerprint is null
             ? await spent.CountAsync(j => accounts.Contains(j.UserId), ct)
             : await spent.CountAsync(j => accounts.Contains(j.UserId) || j.DeviceFingerprint == deviceFingerprint, ct);

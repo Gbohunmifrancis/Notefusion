@@ -49,6 +49,30 @@ public class MailboxQuotaTests
     }
 
     [Fact]
+    public async Task The_subscription_read_asks_who_shares_the_inbox_once()
+    {
+        using var h = new TestHarness(Now);
+        var a = Seed(h, "you@gmail.com");
+        var b = Seed(h, "you+2@gmail.com");
+        Spend(h, a, FreeTier.TrialGenerations, "phone-a");
+
+        // Every command the read sends, on a context of its own over the same database.
+        var sql = new List<string>();
+        var options = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<NoteFusion.Infrastructure.Persistence.ApplicationDbContext>(h.Options)
+            .LogTo(sql.Add, [Microsoft.EntityFrameworkCore.DbLoggerCategory.Database.Command.Name], Microsoft.Extensions.Logging.LogLevel.Information)
+            .Options;
+        await using var db = new NoteFusion.Infrastructure.Persistence.ApplicationDbContext(options);
+
+        var read = await new GetMySubscriptionQueryHandler(db, new StubCurrentUser(b.Id), h.Clock, new StubDeviceFingerprint("private-window"))
+            .Handle(new GetMySubscriptionQuery(), CancellationToken.None);
+
+        // The week's free one, the trial and the link preview are each counted over the inbox's accounts: it was
+        // looked up afresh for each (the account's address, then the accounts on its inbox), now once for all three.
+        Assert.Equal(0, read.Value.FreeTranscriptionsRemaining);
+        Assert.Single(sql, q => q.Contains("\"CanonicalEmail\" = @"));
+    }
+
+    [Fact]
     public async Task The_weeks_one_is_shared_not_one_each_across_three_aliases()
     {
         using var h = new TestHarness(Now);

@@ -2681,6 +2681,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId", "Kind", "SongCreditConsumedAtUtc");
 
+                    b.HasIndex(new[] { "CreatedAtUtc" }, "IX_transcription_jobs_CreatedAtUtc_All");
+
                     b.ToTable("transcription_jobs", (string)null);
                 });
 
@@ -3000,6 +3002,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CanonicalEmail");
+
+                    b.HasIndex("CreatedAt");
 
                     b.HasIndex("Email")
                         .IsUnique();

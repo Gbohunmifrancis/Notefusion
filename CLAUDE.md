@@ -91,7 +91,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   at it), as a poll that saw a job done used to; a hidden tab's `?away=true` stream hears it but still lets the push go.
   Phone `lib/jobStream` (XHR, shared per job, closed in the background), web `assets/app.js` (fetch stream + `sse.js`);
   both fall back to a GET every 15 s (phone; 30 on data saver) / 10 s (web) after 3 failed opens, and read once after 90 s
-  quiet. A job settled 15 min ago is answered from `ResultJson` without asking the worker.
+  quiet. A settled job is answered from `ResultJson` at once, unless the worker alone holds its backing (a link's, or
+  bytes asked for in the answer). The completion webhook banks the result from its own body
+  (`WorkerJobUpdates.ReadEndedAsync`; the worker is asked only when the body is absent or unreadable) and runs on a token
+  of its own, one call per job at a time (`QuotaGateExtensions.CompletionKey`); a call that finds a job settled but never
+  filed files it, publishes `ended` and pushes. `GET /api/library` reads the rows without scores, then the account's notes
+  as four numbers. The reminder sweep reads practised days from `PracticeReminderService.DaysReadFrom` (whole history only
+  for a streak that reaches it). The anonymous season answer is kept 30 s and `/api/support/info` 10 min in memory.
+  `BlogSiteWorker` is rung by a saved `BlogSiteRebuild` (15 s while one waits, else a 60 s sweep). The transcriber has a
+  5-minute `stop_grace_period`.
   Server loops that work saved rows are rung, not on short timers: `WorkSignalInterceptor` (EF, after the commit) rings
   `WorkSignals` for a new `WebhookEvent` (`PaymentWebhookWorker`, sweep `Billing__WebhookPollSeconds` 30), an
   `AdminPaymentAlert` (`PaymentAlertWorker`, 60 s) or a `BlogGenerationRun` (`BlogDraftWorker`, 60 s), and tells the

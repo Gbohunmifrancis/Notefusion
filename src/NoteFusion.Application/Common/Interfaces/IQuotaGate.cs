@@ -46,6 +46,13 @@ public static class QuotaGateExtensions
     public static string SaveKey(Guid userId) => $"save:{userId}";
 
     /// <summary>
+    /// The key the completion step holds for one job (<c>NotifyTranscriptionReadyCommand</c>): the worker's webhook,
+    /// its retry of one still being worked on and the sweep take a job one after the other, so the second finds it
+    /// settled and filed, and its owner is told once.
+    /// </summary>
+    public static string CompletionKey(Guid jobRowId) => $"job:{jobRowId}";
+
+    /// <summary>
     /// The key every guess at one account's secret holds (a password, an email code): its attempt counters are
     /// read, checked and written back, so parallel guesses would each see the count before the others and a
     /// burst would cost one attempt instead of one each.
