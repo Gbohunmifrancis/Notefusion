@@ -15,7 +15,7 @@ What it does:
 Free and paid:
 
 - The first 30 seconds on the website need no account.
-- A free account starts with 2 transcriptions that have everything Pro has, then gives 1 transcription a week of anything you record or upload (its first minute), with no card.
+- A free account starts with 1 transcription that has everything Pro has, then gives 1 transcription a week of anything you record or upload (its first minute), with no card.
 - Pro (monthly or yearly) adds whole songs from links, six-minute recordings, parts, every export format and playback. A single song can also be bought on its own. A choir plan covers a director and 25 singers.
 
 ## Main pages

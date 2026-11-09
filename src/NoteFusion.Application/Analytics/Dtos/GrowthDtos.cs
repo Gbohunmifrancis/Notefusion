@@ -134,7 +134,7 @@ public sealed record CheckoutExitsDto(
 /// since, ever. Each step after <see cref="Started"/> is a subset of it; checkouts and payments count only from the trial's
 /// start. Beside it, the window's sign-ups and how many have started one, and what the low-accuracy pass gave back.
 /// </summary>
-/// <param name="TrialTranscriptions">The trial's size (2).</param>
+/// <param name="TrialTranscriptions">The trial's size (1).</param>
 /// <param name="LowAccuracyPasses">Transcriptions under the accuracy floor handed back free, ever (3).</param>
 /// <param name="SignedUp">Accounts created in the window.</param>
 /// <param name="SignedUpStartedTrial">Of those, the ones that have started a trial transcription.</param>

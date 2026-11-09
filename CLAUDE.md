@@ -528,7 +528,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   tests. The Python worker, mobile `lib/solfa.ts` and web `assets/choir.js` mirror this engine —
   keep them in lock-step (see `server/app/pipeline` and its `_parse_key_override`; the shared
   table is `HymnBookSolfaTests` and its copies in each language's tests).
-- A free account's first 2 transcriptions are a trial (`Common/FreeTrial`): everything Pro has (a link's whole song, an upload
+- A free account's first transcription is a trial (`Common/FreeTrial.Transcriptions` 1): everything Pro has (a link's whole song, an upload
   with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
   spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`), and per
   network address (hashed, `TrialAddress`: a 4th account starting one from an address in 30 days starts on the week). Only
@@ -1011,7 +1011,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in
-  turn holds off a day after any outreach), the trial spent (`TrialSpent`: both trial transcriptions counted in the last 14
+  turn holds off a day after any outreach), the trial spent (`TrialSpent`: the trial transcription counted in the last 14
   days, never paid, not Pro, any account age: what the trial's sheets keep, the free week, and Pro's and one song's price in
   the account's own set, "See Pro" → `/app?upgrade=1`, the push opens Upgrade), active free user, tried once then quiet 5 days, never transcribed after
   2 days — once per segment per account ever, at most one a week, 09:00–19:00 in the account's own `users.TimeZone` (WAT when unknown), `Outreach__BatchSize` (5) per run.

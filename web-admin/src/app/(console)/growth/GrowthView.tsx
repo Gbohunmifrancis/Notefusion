@@ -145,7 +145,8 @@ function TrialSection({ d }: { d: Growth }) {
             steps={[
               { step: "Started a trial transcription", count: t.started },
               { step: "One counted", count: t.countedOne, hint: "A trial transcription came out well enough to count" },
-              { step: `All ${n} counted`, count: t.usedBoth, hint: "The trial is spent" },
+              // A trial of one is spent when it counts: the row above says so.
+              ...(n > 1 ? [{ step: `All ${n} counted`, count: t.usedBoth, hint: "The trial is spent" }] : []),
               { step: "Transcribed again after it", count: t.cameBack, hint: "The free week's one, or a bought song" },
               { step: "Tapped locked playback", count: t.tappedLocked, hint: "Tapped Play or Learn my part on a sheet made after the trial, on the web or the phone" },
               { step: "Opened a checkout", count: t.openedCheckout },

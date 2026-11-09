@@ -240,9 +240,8 @@ public class GrowthAnalyticsTests
             "v1", "s1", song.Id, null, Utc(11, 7))!);
         Pay(h, song, single, Utc(11, 8));
 
-        // One counted, one under the floor handed back, one failed: still mid-trial.
+        // One under the floor handed back, one failed: the trial is still there.
         var half = Seed(h, "half@example.com", at: Utc(11, 4));
-        Trial(h, half, Utc(11, 4), counted: true);
         Trial(h, half, Utc(11, 5), waived: true);
         Trial(h, half, Utc(11, 6), failed: true);
 
@@ -255,7 +254,7 @@ public class GrowthAnalyticsTests
         var t = (await Read(h)).Trial;
 
         Assert.Equal((3, 2), (t.SignedUp, t.SignedUpStartedTrial)); // pro, half and idle signed up in the window
-        Assert.Equal((3, 3, 2, 1), (t.Started, t.CountedOne, t.UsedBoth, t.CameBack));
+        Assert.Equal((3, 2, 2, 1), (t.Started, t.CountedOne, t.UsedBoth, t.CameBack));
         Assert.Equal((2, 2, 2, 1, 1), (t.TappedLocked, t.OpenedCheckout, t.Paid, t.PaidMembership, t.PaidSong));
         Assert.Equal(0.6667, t.PaidRate);
         Assert.Equal(6.5, t.MedianDaysToPay); // 10 days (2→12 Nov) and 3 days (5→8 Nov)

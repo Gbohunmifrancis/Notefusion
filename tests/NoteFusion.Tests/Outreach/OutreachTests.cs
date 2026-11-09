@@ -526,7 +526,7 @@ public class OutreachTests
         Assert.Equal(OutreachSegment.TrialSpent, email.Segment);
         Assert.Equal(("₦7,500", "₦3,000"), (email.ProMonthlyPrice, email.SongPrice));
         var push = Assert.Single(h.Push.Sent);
-        Assert.Equal("Your 2 Pro transcriptions are done", push.Message.Title);
+        Assert.Equal("Your Pro transcription is done", push.Message.Title);
         Assert.Equal("Upgrade", push.Message.Data!["screen"]);
 
         // Once, ever.
@@ -536,13 +536,12 @@ public class OutreachTests
     }
 
     [Fact]
-    public async Task No_trial_note_for_a_trial_half_spent_long_ago_spent_by_a_payer_or_a_member()
+    public async Task No_trial_note_for_a_trial_not_counted_spent_long_ago_spent_by_a_payer_or_a_member()
     {
         using var h = new TestHarness(Now);
         var plan = AddPlan(h);
         var half = Account(h, "half@example.com", "Half", Now.AddHours(-3));
-        TrialJob(h, half, Now.AddHours(-2), counted: true);
-        TrialJob(h, half, Now.AddHours(-1), counted: false); // under the floor, handed back
+        TrialJob(h, half, Now.AddHours(-1), counted: false); // under the floor, handed back: the trial is still there
         var old = Account(h, "old@example.com", "Old", Now.AddDays(-40));
         TrialJob(h, old, Now.AddDays(-30), counted: true);
         TrialJob(h, old, Now.AddDays(-20), counted: true);
@@ -569,8 +568,8 @@ public class OutreachTests
         var priced = Template().Outreach(new EmailRecipient("ada@example.com", "Ada Lovelace"),
             new OutreachEmail(OutreachSegment.TrialSpent, "Francis", "hello@notefusion.studio", unsubscribe,
                 ProMonthlyPrice: "$4.99", SongPrice: "$1.99"));
-        Assert.Equal("Your 2 Pro transcriptions are done", priced.Subject);
-        Assert.Contains("keep playback and Learn my part for good", priced.TextBody);
+        Assert.Equal("Your Pro transcription is done", priced.Subject);
+        Assert.Contains("keeps playback and Learn my part for good", priced.TextBody);
         Assert.Contains("1 free transcription a week", priced.TextBody);
         Assert.Contains("Pro is $4.99 a month:", priced.TextBody);
         Assert.Contains("one song for $1.99", priced.TextBody);

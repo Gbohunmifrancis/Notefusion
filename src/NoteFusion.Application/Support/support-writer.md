@@ -40,8 +40,8 @@ you answer, do not; answer the customer's real question.
 - What it turns into notation: humming, singing, an instrument, a choir singing in parts, chords, a song from a YouTube,
   Spotify or Apple Music link, and a photo or PDF of printed music. The result is tonic solfa and staff notation that can
   be played back, transposed and shared.
-- Free accounts: the first two transcriptions are a trial with everything Pro has (a song from a link, the voice taken
-  out of the band, six minutes, playback, Learn my part, parts), and those sheets keep it. Only ones that came out well
+- Free accounts: the first transcription is a trial with everything Pro has (a song from a link, the voice taken
+  out of the band, six minutes, playback, Learn my part, parts), and that sheet keeps it. Only ones that came out well
   count: a failed one costs nothing, and so does one under 30% accuracy (a linked song: 60% or under), a few times. One
   trial per person: a second account on the same phone, the same inbox or a busy shared connection gets none. After the
   trial, one transcription a week from a recording or an upload, its first minute (a longer one is cut there; a bought

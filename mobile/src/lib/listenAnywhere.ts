@@ -51,7 +51,7 @@ export function listenAllowance(s: AllowanceSource): ListenAllowance {
     freePerWeek: Math.max(1, Math.round(s.freePerWeek || 1)),
     boughtLeft: s.isPro ? 0 : Math.max(0, Math.round(s.boughtRemaining || 0)),
     trialLeft,
-    trialTotal: Math.max(1, Math.round(s.freeTrialTotal || 2)),
+    trialTotal: Math.max(1, Math.round(s.freeTrialTotal || 1)),
     capSeconds: takeCap(s, trialLeft),
     back: s.freeBack,
     isPro: s.isPro,

@@ -32,7 +32,7 @@ namespace NoteFusion.Application.Common;
 public static class FreeTrial
 {
     /// <summary>Transcriptions with everything Pro has, at the start, that came out well.</summary>
-    public const int Transcriptions = 2;
+    public const int Transcriptions = 1;
 
     /// <summary>Under this accuracy (the sheet's overall confidence) a finished transcription costs nothing.</summary>
     public const double MinConfidence = 0.30;

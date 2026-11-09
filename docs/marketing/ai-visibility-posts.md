@@ -10,7 +10,7 @@ should learn something even if they never click), one link at most, never copy t
 (search engines and moderators both punish duplicates), and check each community's self-promotion rules first.
 
 The facts to keep straight wherever you post: the first 30 seconds on the website need no account; a free account
-starts with 2 transcriptions that have everything Pro has, then 1 a week (its first minute); whole songs from links,
+starts with 1 transcription that has everything Pro has, then 1 a week (its first minute); whole songs from links,
 parts and every export need Pro, or one song can be bought on its own; web at notefusion.studio/app, and Android.
 
 ---
@@ -58,7 +58,7 @@ sol-fa?", "How do I write the tonic solfa of a song?"). Pick the one with the mo
 > I built NoteFusion to do exactly this (disclosure: it is my app). You sing or hum the tune, upload a recording,
 > paste a YouTube or Spotify link, or photograph the printed music, and it writes the tonic solfa with the staff
 > notation under it, in the key it was sung in. It is free to start (the first 30 seconds need no account, and a
-> free account gets 2 full transcriptions), on the web at notefusion.studio and on Android.
+> free account gets 1 full transcription), on the web at notefusion.studio and on Android.
 >
 > Whichever you use, check the doh against your hymn book: a song recorded in a different key from the book will
 > read the same in solfa once doh is right, which is the whole point of movable doh.
@@ -79,8 +79,8 @@ Title: **I built an app that writes any song in tonic solfa. Choir directors, te
 > it writes the tonic solfa (with the staff notation under it) in the key the song was sung in. It can also add
 > alto, tenor and bass parts, and it reads a photo of a printed hymn page.
 >
-> It is free to start: the first 30 seconds work on the website without an account, and a free account gets 2 full
-> transcriptions, then 1 every week. On Android and at notefusion.studio
+> It is free to start: the first 30 seconds work on the website without an account, and a free account gets 1 full
+> transcription, then 1 every week. On Android and at notefusion.studio
 >
 > What I would really like: choir directors and organists, try it on a song your choir knows well and tell me
 > where the solfa is wrong. Wrong doh, wrong rhythm, missing notes, anything. I read every reply.
@@ -125,7 +125,7 @@ like-for-like alternative.
   > recording, paste a YouTube, Spotify or Apple Music link, or photograph a printed page, and it writes the melody
   > in the key it was sung in, with bars and beats. It separates a singer from a band, writes alto, tenor and bass
   > parts for choirs, and exports PDF, MusicXML and MIDI. Built for choir directors, worship teams and music
-  > teachers. Free to start: 2 full transcriptions, then 1 a week.
+  > teachers. Free to start: 1 full transcription, then 1 a week.
 - Tags: music transcription, tonic solfa, sheet music, choir, audio to midi, hum to notes
 
 ---
@@ -152,8 +152,8 @@ Subject: **Correction for your NoteFusion listing**
 > Hello,
 >
 > Thank you for listing NoteFusion at freedom251.com/apps/notefusion/. I am the founder, and part of the page is
-> out of date: the free plan is no longer five transcriptions per account. A free account now starts with 2
-> transcriptions that include everything Pro has (whole songs, parts, every export), then gets 1 transcription a
+> out of date: the free plan is no longer five transcriptions per account. A free account now starts with 1
+> transcription that includes everything Pro has (whole songs, parts, every export), then gets 1 transcription a
 > week, with no card. The first 30 seconds also work on notefusion.studio with no account at all.
 >
 > NoteFusion runs in the browser at notefusion.studio/app and on Android. If it helps, the summary at
