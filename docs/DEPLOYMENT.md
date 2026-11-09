@@ -430,6 +430,7 @@ without either, that half is off and the console says so:
 | `ADS_ENABLED` (variable) | `Ads__Enabled` | `false` | The phone's banner ads (`Ads/AppAds`): `true` shows them to free accounts after their trial that never paid, in the test group. Off takes every ad down at the next deploy, no store build. |
 | `ADS_SHARE_PERCENT` (variable) | `Ads__SharePercent` | `50` | The share of those accounts in the group shown ads; the rest are Growth's comparison group. |
 | `ADS_ANDROID_BANNER_UNIT_ID` (variable) | `Ads__AndroidBannerUnitId` | — | The AdMob banner ad unit (`ca-app-pub-…/…`, not a secret); none and no ad shows. |
+| `ADS_ANDROID_REWARDED_UNIT_ID` (variable) | `Ads__AndroidRewardedUnitId` | — | The AdMob rewarded ad unit ("Watch an ad to play it" on a locked sheet; not a secret), offered beside banner ads only. In AdMob turn on the unit's server-side verification with the callback `https://api.notefusion.studio/api/ads/admob/reward`: only that signed callback unlocks a sheet (`Ads/RewardedAds`, at most 5 an account a day). |
 | — | `Blog__SiteUrl` | `https://notefusion.studio` | Where the API reads `/blog/catalogue.json` (the hymns and pages posts are checked against). |
 | `BLOG_API_URL` (variable, read by `deploy-web.yml`) | — | `https://api.notefusion.studio` | Where the website's build reads the posts. |
 

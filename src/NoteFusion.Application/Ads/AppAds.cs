@@ -20,6 +20,12 @@ public sealed class AdsSettings
 
     /// <summary>The AdMob banner ad unit the Android app shows (<c>ca-app-pub-…/…</c>); none and no ad is shown.</summary>
     public string? AndroidBannerUnitId { get; init; }
+
+    /// <summary>
+    /// The AdMob rewarded ad unit a free account can choose to watch to unlock one sheet's playback (<c>RewardedAds</c>);
+    /// none and the phone offers no ad. Its server-side verification callback is <c>/api/ads/admob/reward</c>.
+    /// </summary>
+    public string? AndroidRewardedUnitId { get; init; }
 }
 
 /// <summary>

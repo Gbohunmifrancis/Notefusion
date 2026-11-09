@@ -581,6 +581,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Ads__SharePercent` 50), while `Ads__Enabled` and a banner unit (`Ads__AndroidBannerUnitId`) are set; the phone shows
   nothing it was not told to, nor before billing answers. Growth's Ads test (`AdsTestReport`) compares the two halves of
   the window's sign-ups (trial spent, active 7 days, paid, Pro, banners shown from the phone's `ad_impression`).
+  The phone (react-native-google-mobile-ads, App ID in `app.json`'s plugin, AD_ID kept; a store build): `lib/ads` loads it
+  lazily, asks Google's consent message (UMP) where the law wants one, then starts the SDK; pure `lib/adRules` decides.
+  A banner sits under a running job only (`components/ads/JobBanner`: Record's job card and the link card; never while
+  uploading, a guest's preview, a job wanting Try again, or with Data saver on), and a locked sheet's dock offers
+  "Watch an ad to play it" (a rewarded ad, `SubscriptionDto.adRewardedUnitId` beside `showAds` only,
+  `Ads__AndroidRewardedUnitId`). Only AdMob's signed server-side verification callback unlocks (`GET /api/ads/admob/reward`,
+  `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our unit
+  only; `RewardedAdGrant` unique per transaction, at most `RewardedAds.PerDay` 5 an account in 24 h): the account's own
+  job (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
+  re-reads the sheet or job until `proFeatures` says so. Never ads on the sheet, while the microphone records, or as an
+  interstitial or app-open ad.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song

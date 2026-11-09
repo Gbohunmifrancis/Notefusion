@@ -133,6 +133,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         bool AdsFor(bool pro) => account is not null
             && AppAds.Show(_ads, userId, pro, allowance.TrialRemaining, allowance.Bought, account.Role, account.IsInternal);
 
+        string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
+
         if (sub is null)
         {
             var showAds = AdsFor(pro: false);
@@ -155,7 +157,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 StoreProductId: choirBilling.PaymentIssue is null ? null : choirBilling.StoreProductId,
                 BilledThrough: choirBilling.PaymentIssue is null ? null : choirBilling.BilledThrough,
                 ShowAds: showAds,
-                AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null);
+                AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null,
+                AdRewardedUnitId: showAds ? RewardedUnit() : null);
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
@@ -183,7 +186,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             PaymentIssue: billing.PaymentIssue,
             StoreProductId: billing.StoreProductId,
             ShowAds: memberAds,
-            AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null);
+            AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null,
+            AdRewardedUnitId: memberAds ? RewardedUnit() : null);
     }
 
     /// <summary>

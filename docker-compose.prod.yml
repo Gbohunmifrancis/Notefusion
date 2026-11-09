@@ -278,6 +278,7 @@ services:
       Ads__Enabled: ${Ads__Enabled:-false}
       Ads__SharePercent: ${Ads__SharePercent:-50}
       Ads__AndroidBannerUnitId: ${Ads__AndroidBannerUnitId:-}
+      Ads__AndroidRewardedUnitId: ${Ads__AndroidRewardedUnitId:-}
       # A planned move (docs/BACKUP_AND_MIGRATION.md): true answers every write with a 503. The deploy wrote it to
       # .env from MAINTENANCE_READ_ONLY all along, but nothing here passed it in, so the switch did nothing.
       Maintenance__ReadOnly: ${Maintenance__ReadOnly:-false}

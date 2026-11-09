@@ -1,0 +1,110 @@
+/**
+ * AdMob on the phone (board ads; `lib/adRules` decides when). Loaded only here, inside a try: a store build without the
+ * native module never crashes for it, it just shows no ad. Before the first ad the phone asks Google's consent message
+ * where the law wants one (the EEA, the UK, Switzerland; AdMob's Privacy & messaging), then starts the SDK, once a
+ * launch; until both have happened, and wherever consent says no, no ad is requested.
+ */
+import { logAppEvent } from "./appEvents";
+
+type Sdk = typeof import("react-native-google-mobile-ads");
+
+let sdk: Sdk | null | undefined;
+
+/** The AdMob module, or null in a build without it. */
+export function adsSdk(): Sdk | null {
+  if (sdk !== undefined) return sdk;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    sdk = require("react-native-google-mobile-ads") as Sdk;
+  } catch {
+    sdk = null;
+  }
+  return sdk;
+}
+
+let ready: Promise<boolean> | null = null;
+
+/** Consent asked (where needed) and the SDK started: true when an ad may be requested now. */
+export function adsReady(): Promise<boolean> {
+  if (!ready) {
+    ready = start().then((ok) => {
+      if (!ok) ready = null; // a refusal or a failure is asked again on the next screen that wants an ad
+      return ok;
+    });
+  }
+  return ready;
+}
+
+async function start(): Promise<boolean> {
+  const s = adsSdk();
+  if (!s) return false;
+  try {
+    const consent = await s.AdsConsent.gatherConsent();
+    if (!consent.canRequestAds) return false;
+  } catch {
+    // The message could not be shown (offline, none set up): ads only if an earlier answer allows them.
+    try {
+      if (!(await s.AdsConsent.getConsentInfo()).canRequestAds) return false;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await s.default().initialize();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type RewardOutcome = "earned" | "dismissed" | "failed";
+
+/** How long the ad may take to load before the phone says none is ready. Never once it is showing. */
+const LOAD_TIMEOUT_MS = 20_000;
+
+/**
+ * Shows a rewarded ad for one sheet: `earned` when it was watched to its end (AdMob then tells the server, signed,
+ * with this account and `customData`, and the server unlocks the sheet), `dismissed` when closed before, `failed`
+ * when none could be loaded or shown.
+ */
+export async function watchRewardedAd(unitId: string, userId: string, customData: string): Promise<RewardOutcome> {
+  const s = adsSdk();
+  if (!s || !(await adsReady())) return "failed";
+  return new Promise<RewardOutcome>((resolve) => {
+    let ad: ReturnType<Sdk["RewardedAd"]["createForAdRequest"]>;
+    try {
+      ad = s.RewardedAd.createForAdRequest(unitId, { serverSideVerificationOptions: { userId, customData } });
+    } catch {
+      resolve("failed");
+      return;
+    }
+    let earned = false;
+    let settled = false;
+    const unsubscribe: (() => void)[] = [];
+    const done = (outcome: RewardOutcome) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      unsubscribe.forEach((u) => u());
+      resolve(outcome);
+    };
+    const timer = setTimeout(() => done("failed"), LOAD_TIMEOUT_MS);
+    unsubscribe.push(
+      ad.addAdEventListener(s.RewardedAdEventType.LOADED, () => {
+        clearTimeout(timer);
+        ad.show().catch(() => done("failed"));
+      }),
+      ad.addAdEventListener(s.RewardedAdEventType.EARNED_REWARD, () => {
+        earned = true;
+      }),
+      ad.addAdEventListener(s.AdEventType.OPENED, () => logAppEvent("ad_impression", { format: "rewarded" })),
+      ad.addAdEventListener(s.AdEventType.CLOSED, () => done(earned ? "earned" : "dismissed")),
+      ad.addAdEventListener(s.AdEventType.ERROR, () => done("failed")),
+    );
+    try {
+      ad.load();
+    } catch {
+      done("failed");
+    }
+  });
+}

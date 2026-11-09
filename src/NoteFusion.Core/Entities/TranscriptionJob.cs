@@ -111,10 +111,20 @@ public class TranscriptionJob : BaseEntity
     public DateTime? LowAccuracyWaivedAtUtc { get; private set; }
 
     /// <summary>
-    /// The sheet this job made has Pro's features on a free account: a trial's, or one paid for with a bought
-    /// transcription. A free week's one is the sheet alone.
+    /// The sheet this job made has Pro's features on a free account: a trial's, one paid for with a bought
+    /// transcription, or one its owner watched a rewarded ad for (<see cref="RewardUnlockedAtUtc"/>). A free week's one
+    /// is the sheet alone.
     /// </summary>
-    public bool Unlocked => IsTrial || PaidByCredit;
+    public bool Unlocked => IsTrial || PaidByCredit || RewardUnlockedAtUtc is not null;
+
+    /// <summary>
+    /// When its owner watched a rewarded ad to its end for this job's sheet (AdMob's signed callback,
+    /// <c>Ads/RewardedAds</c>), unlocking it for good; null otherwise. Never a charge: what it ran on is unchanged.
+    /// </summary>
+    public DateTime? RewardUnlockedAtUtc { get; private set; }
+
+    /// <summary>Unlocks this job's sheet for a rewarded ad watched to its end. The first time stands.</summary>
+    public void UnlockByReward(DateTime utcNow) => RewardUnlockedAtUtc ??= utcNow;
 
     /// <summary>
     /// True when a free account ran this job on a transcription it bought (a one-song purchase) rather than

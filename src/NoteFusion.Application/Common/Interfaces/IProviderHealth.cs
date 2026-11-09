@@ -42,6 +42,8 @@ public static class OutboundProviders
     public const string Website = "website";
     /// <summary>Sentry's REST API, read only: the console's Sessions page.</summary>
     public const string SentryApi = "sentry-api";
+    /// <summary>Google's keys for AdMob's rewarded-ad callbacks (gstatic.com).</summary>
+    public const string AdMobKeys = "admob-keys";
     /// <summary>The file store (R2) the backings kept with sheets live in.</summary>
     public const string FileStore = "file-store";
 
