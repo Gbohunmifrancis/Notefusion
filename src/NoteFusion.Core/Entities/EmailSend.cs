@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.Seedwork;
 
@@ -15,6 +17,17 @@ public class EmailSend : BaseEntity
 
     public DateTime SentAtUtc { get; private set; }
 
-    public static EmailSend Record(EmailKind kind, DateTime utcNow)
-        => new() { Id = Guid.NewGuid(), Kind = kind, SentAtUtc = utcNow };
+    /// <summary>
+    /// SHA-256 of the address it went to (lowercase), never the address: what lets the quota count one inbox's
+    /// mail (<c>EmailBudget.PerRecipientDaily</c>). Null on rows from before it was kept.
+    /// </summary>
+    public string? RecipientHash { get; private set; }
+
+    public static EmailSend Record(EmailKind kind, DateTime utcNow, string? recipient = null)
+        => new() { Id = Guid.NewGuid(), Kind = kind, SentAtUtc = utcNow, RecipientHash = HashOf(recipient) };
+
+    public static string? HashOf(string? address)
+        => string.IsNullOrWhiteSpace(address)
+            ? null
+            : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address.Trim().ToLowerInvariant())));
 }

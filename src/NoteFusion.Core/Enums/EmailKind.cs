@@ -31,8 +31,7 @@ public enum EmailKind
     SubscriptionExpiring = 6,
 
     /// <summary>
-    /// Written for one case by a person or for the admins: an admin's message or inbox reply, the account
-    /// deletion confirmations, the backup alert.
+    /// Written for one case by a person or for the admins: an admin's message or inbox reply, the backup alert.
     /// </summary>
     Custom = 7,
 
@@ -77,4 +76,15 @@ public enum EmailKind
 
     /// <summary>A personal follow-up an admin sent from the console's Advisor (Claude's draft, read and sent by a person): optional, held by the quota.</summary>
     AdvisorFollowUp = 18,
+
+    // Essential, but a stranger can cause one, so each has a ceiling of its own (EmailBudget).
+
+    /// <summary>The account deletion page's confirmation link, and the notice that the account is gone.</summary>
+    AccountDeletion = 19,
+
+    /// <summary>
+    /// "Support needs you" and "Feedback needs you": the assistant handing a customer over to the admins. At most
+    /// <c>EmailBudget.AdminNoticesPerDay</c> a day; the console and the phones are told every time regardless.
+    /// </summary>
+    AdminNotice = 20,
 }

@@ -257,7 +257,7 @@ public sealed class AnswerFeedbackCommandHandler : IRequestHandler<AnswerFeedbac
             .ToString();
         var subject = $"Feedback needs you: {Shorten(why, 70)}";
         foreach (var admin in admins)
-            await _email.SendCustomEmailAsync(
+            await _email.SendAdminNoticeAsync(
                 new EmailRecipient(admin.Email, admin.FullName), subject, "Feedback needs you", body,
                 "Open Feedback", _settings.FeedbackConsoleUrl, ct);
     }

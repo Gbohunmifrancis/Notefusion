@@ -1194,9 +1194,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - Email quota (`Application/Common/EmailBudget`, `Infrastructure/Email/EmailQuota`): every email Resend accepts is an
   `email_sends` row (kind + time); optional mail (welcome, waitlist, checkout reminder, failed-job tips, outreach) goes only
   while each capped window — last 24 h `Email__DailyLimit` (100), 7 days `Email__WeeklyLimit` (none), 31 days
-  `Email__MonthlyLimit` (3000) — is under `Email__OptionalShare` (0.6) of its cap, counting every kind; codes, resets,
-  receipts, security, expiry, admin and backup mail always send. Batches ask `IEmailQuota` before claiming, so held mail
-  stays due (outreach holds both channels); inline welcome/waitlist is skipped. Usage on System Health.
+  `Email__MonthlyLimit` (3000) — is under `Email__OptionalShare` (0.6) of its cap, counting every kind. Essential mail a
+  stranger can cause has ceilings too, so a script cannot spend the room a receipt needs (`EmailBudget.Share`, asked of every
+  email in `EmailSender.TrySendAsync` through `IEmailQuota.AllowsAsync`): sign-up mail (a verification code, the "already
+  registered" notice) stops at `Email__SignUpShare` (0.75), and the sign-up form then answers `AUTH_EMAIL_BUSY` before any
+  account is made, for every address alike; mail an account has sent to itself (reset link, password-changed, payment-failed,
+  the deletion page's `EmailKind.AccountDeletion`) at `Email__AccountShare` (0.9); one inbox is sent at most 8 of those in
+  24 h (`email_sends.RecipientHash`, a SHA-256, never the address); and the assistant's hand-overs to the admins
+  (`EmailKind.AdminNotice`, `SendAdminNoticeAsync`) at 12 a day, the console and phones told regardless. Receipts, expiry,
+  the admins' codes and alerts, backup mail and what a person sends from the console always send. Batches ask `IEmailQuota`
+  before claiming, so held mail stays due (outreach holds both channels); inline welcome/waitlist is skipped. Usage on System Health.
   The console's Mail (`/inbox`): Inbox (Resend inbound) and Sent (`?box=sent`, Resend's own sent log read by
   `ResendSentMailService`, `GET /api/admin/inbox/sent[/{id}]`, each with its latest event): a code in a subject is masked and
   the body of a code, password reset or deletion-confirmation email is never sent (`SentMailPrivacy`, whose subjects the templates use).

@@ -26,6 +26,14 @@ public static class AuthErrors
     /// passes the emailed code and is gone minutes later, taking the account's receipts and reset links
     /// with it — and each one was a fresh set of free transcriptions.
     /// </summary>
+    /// <summary>
+    /// Sign-up mail has used its share of the sending quota (<c>EmailBudget.Share</c>): said before an account is made,
+    /// for any address alike, rather than promise a code that will not come. 403 so the clients show the sentence.
+    /// </summary>
+    public static readonly Error EmailBusy =
+        Error.Forbidden("AUTH_EMAIL_BUSY",
+            "We can't send sign-up codes right now. Continue with Google instead, or try again in a few hours.");
+
     public static readonly Error DisposableEmail =
         Error.Validation("AUTH_DISPOSABLE_EMAIL",
             "Please use a permanent email address. Temporary inboxes can't receive your NoteFusion sheets.");

@@ -144,6 +144,25 @@ public interface IEmailSender
         string? ctaUrl = null,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// The assistant handing a customer over to an admin ("Support needs you", "Feedback needs you"): the custom
+    /// layout, counted as <see cref="NoteFusion.Core.Enums.EmailKind.AdminNotice"/> so a stranger filling the support
+    /// chat cannot spend the day's sending quota on it (at most <c>EmailBudget.AdminNoticesPerDay</c>).
+    /// </summary>
+    Task SendAdminNoticeAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
+
+    /// <summary>
+    /// The account deletion page's emails (the confirmation link, the "deleted" notice): the custom layout, counted
+    /// as <see cref="NoteFusion.Core.Enums.EmailKind.AccountDeletion"/>, which anyone can ask for by typing an address.
+    /// </summary>
+    Task SendAccountDeletionAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
+
     /// <summary>The domain every email goes from; a letter's From is a name on it ("notefusion.studio").</summary>
     string SendingDomain { get; }
 

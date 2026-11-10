@@ -177,7 +177,7 @@ public sealed class DeleteAccountRequestCommandHandler
 
         try
         {
-            await _email.SendCustomEmailAsync(
+            await _email.SendAccountDeletionAsync(
                 new EmailRecipient(user.Email, user.FullName),
                 subject: SentMailPrivacy.DeletionConfirmSubject,
                 heading: "Account Deletion Request",
@@ -215,7 +215,7 @@ public sealed class DeleteAccountRequestCommandHandler
 
         try
         {
-            await _email.SendCustomEmailAsync(
+            await _email.SendAccountDeletionAsync(
                 new EmailRecipient(user.Email, user.FullName),
                 subject: "Your NoteFusion account has been deleted",
                 heading: "Account Deletion Confirmation",

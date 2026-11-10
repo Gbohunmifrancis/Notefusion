@@ -213,7 +213,7 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
             .ToString();
         var subject = $"Support needs you: {Shorten(why, 70)}";
         foreach (var admin in admins)
-            await _email.SendCustomEmailAsync(
+            await _email.SendAdminNoticeAsync(
                 new EmailRecipient(admin.Email, admin.FullName), subject, "Support needs you", body,
                 "Open Support", _settings.SupportConsoleUrl, ct);
     }

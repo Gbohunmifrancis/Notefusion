@@ -1287,12 +1287,18 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("RecipientHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("SentAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
                     b.HasIndex("SentAtUtc");
+
+                    b.HasIndex("RecipientHash", "SentAtUtc");
 
                     b.ToTable("email_sends", (string)null);
                 });

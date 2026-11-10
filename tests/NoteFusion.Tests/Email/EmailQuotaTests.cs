@@ -91,6 +91,11 @@ public class EmailQuotaTests
         Assert.Equal(50000, set.MonthlyLimit);
         Assert.Equal(0.5, set.OptionalShare);
 
+        // The ceilings on mail a stranger can cause: blank keeps them, a value moves them, nonsense keeps them.
+        Assert.Equal((0.75, 0.9), (blank.SignUpShare, blank.AccountShare));
+        var shares = Resolve(("Email:SignUpShare", "0.5"), ("Email:AccountShare", "2"));
+        Assert.Equal((0.5, 0.9), (shares.SignUpShare, shares.AccountShare));
+
         var nonsense = Resolve(("Email:DailyLimit", "lots"), ("Email:OptionalShare", "1.5"));
         Assert.Equal(100, nonsense.DailyLimit);
         Assert.Equal(0.6, nonsense.OptionalShare);
@@ -154,21 +159,126 @@ public class EmailQuotaTests
     // ── The sender ───────────────────────────────────────────────────────────
 
     [Fact]
-    public async Task Essential_mail_sends_past_the_share_and_the_cap_and_is_counted()
+    public async Task Receipts_and_the_admins_own_mail_send_past_every_share_and_are_counted()
     {
         using var h = new TestHarness(Now);
         Sends(h, 100, Now.AddHours(-1)); // the whole day used
         var (sender, transport) = Sender(h);
 
-        await sender.SendEmailVerificationAsync(Ada, "123456");
-        await sender.SendPasswordResetAsync(Ada, "https://notefusion.studio/reset?token=t");
         await sender.SendSubscriptionReceiptAsync(Ada, new SubscriptionReceipt("NoteFusion Pro", 499, "USD", null, "ref-1"));
-        await sender.SendPasswordChangedAsync(Ada);
+        await sender.SendAdminCodeAsync(Ada, "123456", setup: true);
+        await sender.SendCustomEmailAsync(Ada, "A word from us", "Hello", "<p>Hi</p>");
 
-        Assert.Equal(4, transport.Sent.Count);
+        Assert.Equal(3, transport.Sent.Count);
         Assert.Equal(
-            new[] { EmailKind.Verification, EmailKind.PasswordReset, EmailKind.PasswordChanged, EmailKind.Receipt },
+            new[] { EmailKind.Receipt, EmailKind.Custom, EmailKind.AdminCode },
             h.Db.EmailSends.AsNoTracking().Where(s => s.SentAtUtc == Now).Select(s => s.Kind).AsEnumerable().Order());
+    }
+
+    // ── Mail a stranger can cause ────────────────────────────────────────────
+
+    [Fact]
+    public async Task Sign_up_mail_stops_at_its_share_and_account_mail_at_its_own_so_a_receipt_always_has_room()
+    {
+        using var h = new TestHarness(Now);
+        var log = new CapturingLogger<EmailQuota>();
+        var transport = new RecordingTransport();
+        var sender = new EmailSender(
+            new BrandedEmailTemplate(new EmailSettings()), transport, NullLogger<EmailSender>.Instance, Quota(h, log: log));
+
+        // 74 of the day's 100: everything still goes.
+        Sends(h, 74, Now.AddHours(-1), EmailKind.Receipt);
+        await sender.SendEmailVerificationAsync(Ada, "123456");
+        Assert.Single(transport.Sent);
+
+        // 75 (that one counted): a script signing addresses up gets no further. A reset link still goes.
+        await sender.SendEmailVerificationAsync(new EmailRecipient("bola@example.com", "Bola"), "123456");
+        await sender.SendAccountAlreadyExistsAsync(new EmailRecipient("chidi@example.com", "Chidi"));
+        Assert.Single(transport.Sent);
+        await sender.SendPasswordResetAsync(Ada, "https://notefusion.studio/reset?token=t");
+        Assert.Equal(2, transport.Sent.Count);
+        Assert.Contains(log.Lines, l => l.Contains("Verification") && l.Contains("day window at 75/100"));
+
+        // 90: account mail stops too. What is left is the receipts' and the admins'.
+        Sends(h, 14, Now.AddHours(-1), EmailKind.Receipt);
+        await sender.SendPasswordResetAsync(Ada, "https://notefusion.studio/reset?token=t");
+        await sender.SendPasswordChangedAsync(Ada);
+        await sender.SendPaymentFailedAsync(Ada, "NoteFusion Pro");
+        await sender.SendAccountDeletionAsync(Ada, "Confirm", "Confirm", "<p>Confirm</p>");
+        Assert.Equal(2, transport.Sent.Count);
+        await sender.SendSubscriptionReceiptAsync(Ada, new SubscriptionReceipt("NoteFusion Pro", 499, "USD", null, "ref-1"));
+        Assert.Equal(3, transport.Sent.Count);
+        Assert.DoesNotContain(log.Lines, l => l.Contains('@'));
+    }
+
+    [Fact]
+    public async Task One_inbox_is_sent_eight_sign_up_and_account_emails_a_day_whoever_asks()
+    {
+        using var h = new TestHarness(Now);
+        var (sender, transport) = Sender(h);
+        var bola = new EmailRecipient("Bola@Example.com", "Bola");
+
+        for (var i = 0; i < 3; i++)
+        {
+            await sender.SendPasswordResetAsync(Ada, "https://notefusion.studio/reset?token=t");
+            await sender.SendAccountDeletionAsync(Ada, "Confirm", "Confirm", "<p>Confirm</p>");
+            await sender.SendPasswordChangedAsync(Ada);
+            await sender.SendEmailVerificationAsync(Ada, "123456");
+        }
+        Assert.Equal(EmailBudget.PerRecipientDaily, transport.Sent.Count);
+
+        // Another inbox is its own count (however the address is typed), and a receipt is never part of it.
+        await sender.SendPasswordResetAsync(bola, "https://notefusion.studio/reset?token=t");
+        await sender.SendSubscriptionReceiptAsync(Ada, new SubscriptionReceipt("NoteFusion Pro", 499, "USD", null, "ref-1"));
+        Assert.Equal(EmailBudget.PerRecipientDaily + 2, transport.Sent.Count);
+
+        // The table keeps a hash of the inbox, never the address.
+        var rows = h.Db.EmailSends.AsNoTracking().ToList();
+        Assert.All(rows, r => Assert.Matches("^[0-9A-F]{64}$", r.RecipientHash!));
+        Assert.Equal(EmailSend.HashOf("bola@example.com"), rows.Single(r => r.RecipientHash != EmailSend.HashOf(Ada.Email)).RecipientHash);
+
+        // A day on, the inbox is written to again.
+        h.Clock.UtcNow = Now.AddHours(24).AddMinutes(1);
+        await sender.SendPasswordResetAsync(Ada, "https://notefusion.studio/reset?token=t");
+        Assert.Equal(EmailBudget.PerRecipientDaily + 3, transport.Sent.Count);
+    }
+
+    [Fact]
+    public async Task The_assistants_hand_over_emails_stop_at_twelve_a_day()
+    {
+        using var h = new TestHarness(Now);
+        var (sender, transport) = Sender(h);
+
+        for (var i = 0; i < EmailBudget.AdminNoticesPerDay + 5; i++)
+            await sender.SendAdminNoticeAsync(Ada, $"Support needs you: thread {i}", "Support needs you", "<p>…</p>");
+
+        Assert.Equal(EmailBudget.AdminNoticesPerDay, transport.Sent.Count);
+        // The admin's own mail is not behind that count.
+        await sender.SendAdminCodeAsync(Ada, "123456", setup: false);
+        Assert.Equal(EmailBudget.AdminNoticesPerDay + 1, transport.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_sign_up_is_refused_before_an_account_is_made_once_sign_up_mail_has_used_its_share()
+    {
+        using var h = new TestHarness(Now);
+        Sends(h, 75, Now.AddHours(-1));
+        var existing = User.Create("Ada", "ada@example.com", "hash", Now.AddDays(-9));
+        h.Db.Users.Add(existing);
+        h.Db.SaveChanges();
+        var handler = new NoteFusion.Application.Auth.Commands.RegisterCommandHandler(
+            h.Db, h.Hasher, h.Tokens, h.Clock, h.Email, h.Country, Quota(h));
+        Task<NoteFusion.Shared.Results.Result<NoteFusion.Application.Auth.Dtos.RegistrationResponse>> Register(string email)
+            => handler.Handle(new NoteFusion.Application.Auth.Commands.RegisterCommand("New Person", email, "a long password 1", "web"), default);
+
+        // The same answer for an address with an account and one without: it says nothing about either.
+        Assert.Equal("AUTH_EMAIL_BUSY", (await Register("new@example.com")).Error.Code);
+        Assert.Equal("AUTH_EMAIL_BUSY", (await Register("ada@example.com")).Error.Code);
+        Assert.Single(h.Db.Users);
+        Assert.Empty(h.Email.Sent);
+
+        h.Clock.UtcNow = Now.AddHours(24);
+        Assert.True((await Register("new@example.com")).IsSuccess);
     }
 
     [Fact]

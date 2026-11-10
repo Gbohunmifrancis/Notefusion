@@ -16,6 +16,8 @@ public sealed class EmailSendConfiguration : IEntityTypeConfiguration<EmailSend>
         builder.HasKey(s => s.Id);
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(s => s.RecipientHash).HasMaxLength(64);
         builder.HasIndex(s => s.SentAtUtc);
+        builder.HasIndex(s => new { s.RecipientHash, s.SentAtUtc });
     }
 }
