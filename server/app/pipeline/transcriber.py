@@ -3370,6 +3370,49 @@ def _doh_from_band(
     return written, replace(fit, offset=offset, root=doh, alternatives=rivals)
 
 
+# The scale a fifth below shares six of this one's seven notes: the band is taken to be in it
+# when it sounds that scale's own note, this one's ta, this many times as much as this one's ti.
+BAND_NOTE_LEAD = 1.3
+
+
+def _doh_from_band_notes(
+    events: list[Event], fit: "vocal.ScaleFit", band: "np.ndarray", shift: int = 0,
+) -> tuple[list[Event], "vocal.ScaleFit"] | None:
+    """A song's events written in the doh a fifth below the voice's, when the band plays in it.
+
+    A sung line that never touches its fa lies as well in the scale a fifth up, where that fa
+    would be a ta, and the voice alone often picks that one: of 264 store previews of popular
+    Afrobeats songs, 50 of the 93 dohs that did not match the song's listed key were a fifth
+    above it.  The two scales differ in one note, and the band plays it where the singer does
+    not.  ``band`` is how much of the backing's harmony sounds on each pitch class
+    (``chords.pitch_class_shares``): when it holds the voice's scale's ta ``BAND_NOTE_LEAD``
+    times as much as its ti, and the voice could be written in the scale a fifth below
+    (``_rewrite_in_root``, ``DOH_MAX_COST_RATIO``), that doh is taken, the notes written in it
+    as a typed key's are (only notes the voice left in doubt move), and the voice's own doh is
+    first among the alternatives.  A sure voice moves too.  None otherwise.
+
+    Only downwards.  The other way, a fe over the fa, was measured and left out: the dominant
+    chord's own overtones sound it (its third's third partial, its fifth's fifth), and on the
+    studio songs, whose keys are known, all five such moves left a right doh (the three moves
+    down all reached it).  Measured on the previews against their listed keys: the doh
+    matches on 186 of 264 where it was 158 (the 50 songs whose key a second source confirms:
+    64 of 82 clips from 58), 46 moved, 34 to the listed key and 6 off it, which is why a moved
+    doh is still asked about (``_band_doubt``'s cap); a song's two previews are given the same
+    doh more often.  ``shift`` is the keyboard transpose the events already carry (step 6c).
+    """
+    ta, ti = (fit.root + 10) % 12, (fit.root + 11) % 12
+    if not band[ta] > BAND_NOTE_LEAD * band[ti]:
+        return None
+    doh = (fit.root + 5) % 12
+    rewritten = _rewrite_in_root(events, fit, (doh + shift) % 12, False)
+    if rewritten is None:
+        return None
+    print(f"[notefusion] doh: the band plays in the scale on {doh}, a fifth below the voice's {fit.root}", flush=True)
+    written, offset = rewritten
+    rivals = (fit.root, *(r for r in fit.alternatives if r != doh))
+    return written, replace(fit, offset=offset, root=doh, alternatives=rivals)
+
+
 # A band whose key is a fourth or a fifth from the doh its singer's notes were written in leaves
 # that doh in doubt however sure the voice's own fit was: the key confidence reported is this
 # share of the ask threshold (``KEY_ALTERNATIVES_BELOW``), so the question is asked.
@@ -5945,6 +5988,7 @@ def _transcribe_wav(
     chord_spans: list | None = None
     chord_key: tuple[int, str] | None = None
     chord_key_confidence = 0.0
+    band_evidence: "chords.BeatEvidence | None" = None
     if mode == "chords" or chord_source is not None:
         prior = None
         if key_override:
@@ -5952,38 +5996,49 @@ def _transcribe_wav(
             prior = ((written.tonic.pitchClass - shift) % 12, written.mode)
         try:
             chord_y = y if mode == "chords" else _load_audio(chord_source, sr=sr)[0]
+            if mode != "chords":
+                # A song's backing is read once: for its chords here, its key and its notes in 7c.
+                band_evidence = chords.beat_evidence(chord_y, sr, bpm, beat_origin)
             chord_spans, chord_key, chord_key_confidence = chords.read_chords(
                 chord_y, sr, bpm, beat_origin, notes=chord_events, key=prior,
                 # A player who asked for chords gets them; a song's backing only when clear.
-                min_clarity=0.0 if mode == "chords" else chords.BACKING_MIN_CLARITY)
+                min_clarity=0.0 if mode == "chords" else chords.BACKING_MIN_CLARITY,
+                evidence=band_evidence)
         except Exception as exc:  # noqa: BLE001 - see above
             if mode == "chords":
                 raise
             print(f"[notefusion] chords skipped: {exc!r}", flush=True)
 
     # ── 7c. A song's doh and its band ─────────────────────────────────────────
-    # An unsure doh is settled by the band (``_doh_from_band``); a doh the band's key is a fourth
-    # or a fifth from is asked about, the band's on offer (``_band_doubt``).  The chords the sheet
-    # shows need a clear backing; which doh the band rests on does not, so an unclear backing is
-    # read again for its key.
+    # An unsure doh is settled by the band's key (``_doh_from_band``); a doh a fifth above the scale
+    # the band plays in gives way to it (``_doh_from_band_notes``) and is asked about; a doh the
+    # band's key is a fourth or a fifth from is asked about, the band's on offer (``_band_doubt``).
+    # The chords the sheet shows need a clear backing; which doh the band rests on does not, so an
+    # unclear backing is read again for its key.
     band_doubt = False
     if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override:
         band_key = chord_key
-        if band_key is None and chord_source is not None:
+        if band_key is None and band_evidence is not None:
             try:
                 _spans, band_key, _confidence = chords.read_chords(
-                    _load_audio(chord_source, sr=sr)[0], sr, bpm, beat_origin)
+                    chord_y, sr, bpm, beat_origin, evidence=band_evidence)
             except Exception as exc:  # noqa: BLE001 - the doh stays the voice's
                 print(f"[notefusion] band key skipped: {exc!r}", flush=True)
         unsure = vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives
         settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
         if settled is not None:
             events, vocal_fit = settled
-            if alternative_roots:
-                # The dohs offered are now the band's doh's rivals, the voice's own among them.
-                events, alternative_roots = _key_alternatives(
-                    [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
-        elif band_key is not None and not harmony:
+        moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift)
+                 if band_evidence is not None and settings.song_band_notes else None)
+        if moved is not None:
+            events, vocal_fit = moved
+            # Taken from the band over the voice's own reading: asked about, the voice's on offer.
+            band_doubt = True
+        if (settled is not None and alternative_roots) or (moved is not None and not harmony):
+            # The dohs offered are now the band's doh's rivals, the voice's own among them.
+            events, alternative_roots = _key_alternatives(
+                [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
+        if settled is None and moved is None and band_key is not None and not harmony:
             # (A sheet with parts is written against one key and offers no other: step 6a'.)
             doubted = _band_doubt(events, vocal_fit, band_key, alternative_roots, shift)
             if doubted is not None:
