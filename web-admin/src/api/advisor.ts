@@ -157,6 +157,23 @@ export interface Advisor {
   briefAtUtc: string | null;
   ai: { ready: boolean; asksToday: number; asksPerDay: number };
   sent: AdvisorSent[];
+  /** What the watch noticed by itself and has not been put away, newest first (absent on an older API). */
+  alerts?: AdvisorAlert[];
+}
+
+export type AdvisorAlertKind = "ready_to_pay" | "going_quiet" | "failure_spike" | "source_converts";
+
+/** Something the Advisor's watch raised: `url` is the console page it opens on, `drafted` that Claude's note is ready. */
+export interface AdvisorAlert {
+  id: string;
+  kind: AdvisorAlertKind;
+  userId: string | null;
+  title: string;
+  detail: string;
+  nextStep: string;
+  url: string;
+  createdAtUtc: string;
+  drafted: boolean;
 }
 
 export type AdvisorCta = "upgrade" | "app" | "none";
@@ -210,6 +227,9 @@ export const readAdvisorPerson = (id: string, fresh = false) =>
   request<AdvisorReading>(`/api/admin/advisor/people/${encodeURIComponent(id)}/reading${fresh ? "?fresh=true" : ""}`, {
     method: "POST",
   });
+
+export const dismissAdvisorAlert = (id: string) =>
+  request<void>(`/api/admin/advisor/alerts/${encodeURIComponent(id)}/dismiss`, { method: "POST" });
 
 export const sendAdvisorFollowUp = (
   id: string,

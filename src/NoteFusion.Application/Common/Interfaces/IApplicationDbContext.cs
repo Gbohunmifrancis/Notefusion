@@ -147,6 +147,7 @@ public interface IApplicationDbContext
     DbSet<EngineTuning> EngineTunings { get; }
     DbSet<EngineSample> EngineSamples { get; }
     DbSet<AdvisorNote> AdvisorNotes { get; }
+    DbSet<AdvisorAlert> AdvisorAlerts { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

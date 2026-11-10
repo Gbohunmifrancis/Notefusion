@@ -11,17 +11,21 @@ import {
   Send,
   Sparkles,
   TrendingUp,
+  X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import {
+  dismissAdvisorAlert,
   getAdvisor,
   getAdvisorPerson,
   readAdvisorPerson,
   sendAdvisorFollowUp,
   writeAdvisorBrief,
   type Advisor,
+  type AdvisorAlert,
   type AdvisorBrief,
   type AdvisorCta,
   type AdvisorPersonRow,
@@ -115,6 +119,29 @@ export function AdvisorView() {
     return () => window.clearInterval(t);
   }, []);
 
+  /** Opens an account's sheet by its id: an alert's person is not always on one of the lists. */
+  async function openPerson(userId: string) {
+    const a = state.data;
+    const listed = a && [...a.followUps, ...a.likelyToPay, ...a.atRisk].find((r) => r.userId === userId);
+    if (listed) {
+      setOpen(listed);
+      return;
+    }
+    try {
+      setOpen((await getAdvisorPerson(userId)).row);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  }
+  // A notification's tap lands on /advisor?person=<id>: open that person once, then tidy the address.
+  useEffect(() => {
+    const person = new URLSearchParams(window.location.search).get("person");
+    if (!person) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    void openPerson(person);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 pb-24">
       <PageHeader
@@ -137,6 +164,7 @@ export function AdvisorView() {
       <StateView state={state} loadingLabel="Reading the business">
         {(a) => (
           <>
+            <Alerts a={a} now={now} onPerson={(id) => void openPerson(id)} />
             <Pulse a={a} now={now} />
             <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
               <BriefCard a={a} now={now} />
@@ -177,6 +205,90 @@ export function AdvisorView() {
       </StateView>
       <PersonSheet row={open} onClose={() => setOpen(null)} ai={state.data?.ai.ready ?? false} />
     </div>
+  );
+}
+
+const ALERT_TONES: Record<AdvisorAlert["kind"], { label: string; tone: BadgeTone }> = {
+  ready_to_pay: { label: "Ready to pay", tone: "success" },
+  going_quiet: { label: "Going quiet", tone: "warning" },
+  failure_spike: { label: "Failing", tone: "danger" },
+  source_converts: { label: "Source", tone: "blue" },
+};
+
+/**
+ * What the Advisor's watch raised by itself (every 15 minutes): each with what was seen, the next step, and one tap to
+ * act on it or put it away. Nothing is drawn while there is none.
+ */
+function Alerts({ a, now, onPerson }: { a: Advisor; now: number; onPerson: (userId: string) => void }) {
+  const client = useQueryClient();
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const alerts = a.alerts ?? [];
+  if (alerts.length === 0) return null;
+
+  async function dismiss(id: string) {
+    setBusy(id);
+    try {
+      await dismissAdvisorAlert(id);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["advisor"] }),
+        client.invalidateQueries({ queryKey: ["admin-attention"] }),
+      ]);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card
+      title="Needs you now"
+      hint="Noticed by the Advisor's watch. Put one away when it's dealt with."
+    >
+      <ul className="divide-y">
+        {alerts.map((alert) => {
+          const tone = ALERT_TONES[alert.kind] ?? { label: "Alert", tone: "neutral" as BadgeTone };
+          return (
+            <li key={alert.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={tone.tone}>{tone.label}</Badge>
+                  <span className="font-medium">{alert.title}</span>
+                  <span className="text-xs text-muted-foreground">{formatRelative(alert.createdAtUtc, now)}</span>
+                </div>
+                <p className="mt-1 text-sm">{alert.detail}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {alert.nextStep}
+                  {alert.drafted ? " A note is drafted and ready to send." : ""}
+                </p>
+              </div>
+              <div className="flex shrink-0 gap-2">
+                <Button
+                  size="sm"
+                  className="min-h-11 sm:min-h-9"
+                  onClick={() => (alert.userId ? onPerson(alert.userId) : router.push(alert.url))}
+                >
+                  {alert.userId ? (alert.drafted ? "Open the note" : "Open") : "Look"}
+                  <ChevronRight />
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="min-h-11 sm:min-h-9"
+                  onClick={() => void dismiss(alert.id)}
+                  disabled={busy === alert.id}
+                  aria-label={`Put away: ${alert.title}`}
+                >
+                  {busy === alert.id ? <Loader2 className="animate-spin" /> : <X />}
+                  <span className="sm:hidden">Put away</span>
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
 

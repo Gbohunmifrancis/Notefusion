@@ -126,7 +126,9 @@ public sealed record AdvisorDto(
     AdvisorBriefDto? Brief,
     DateTime? BriefAtUtc,
     AdvisorAiDto Ai,
-    IReadOnlyList<AdvisorSentDto> Sent);
+    IReadOnlyList<AdvisorSentDto> Sent,
+    // What the watch noticed by itself and has not been put away (AdvisorWatchHandlers.OpenAsync), newest first.
+    IReadOnlyList<AdvisorAlertDto>? Alerts = null);
 
 /// <summary>One line of an account's recent doings.</summary>
 public sealed record AdvisorTimelineDto(DateTime AtUtc, string Line);

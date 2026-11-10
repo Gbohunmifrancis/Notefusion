@@ -192,6 +192,9 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
 
         // Payments that went through since this admin last opened Payments (each has its alert claim, written with its
         // ledger credit), the newest said as the admin push says them.
+        // ...and what its watch has raised since (Advisor.AdvisorWatchHandlers), on the same badge.
+        var alertsNew = await Advisor.AdvisorWatchHandlers.NewSinceAsync(_db, briefSince, now, ct);
+
         var paymentsSince = seen.TryGetValue(AdminSeen.Payments, out var p) ? p : firstLook;
         var paid = _db.AdminPaymentAlerts.AsNoTracking().Where(x => x.CreatedAtUtc > paymentsSince);
         var paymentsNew = await paid.CountAsync(ct);
@@ -215,7 +218,7 @@ public sealed class GetAdminAttentionQueryHandler : IRequestHandler<GetAdminAtte
         var webhooksFailed = await _db.WebhookEvents.AsNoTracking().CountAsync(e => e.Status == WebhookStatus.Failed, ct);
 
         return new AdminAttentionDto(await AdminAttentionRules.SocialReadyAsync(_db, now, ct), feedback, _mail.CountAfter(mailSince),
-            digest is null ? 0 : Math.Max(1, digest.FollowUpCount), digest, paymentsNew, needLook, webhooksFailed, payments,
+            (digest is null ? 0 : Math.Max(1, digest.FollowUpCount)) + alertsNew, digest, paymentsNew, needLook, webhooksFailed, payments,
             await AdminHealthProblems.ReadAsync(_db, _transcriber, _heartbeats, _health, now, ct));
     }
 }

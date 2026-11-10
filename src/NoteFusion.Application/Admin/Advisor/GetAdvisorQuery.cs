@@ -106,7 +106,8 @@ public sealed class GetAdvisorQueryHandler :
             brief is null ? null : Read<AdvisorBriefDto>(brief.Json),
             brief?.CreatedAtUtc,
             new AdvisorAiDto(_claude.Ready, await AdvisorAsks.TodayAsync(_db, now, ct), _settings.AsksPerDay),
-            await SentAsync(now, null, ct));
+            await SentAsync(now, null, ct),
+            await AdvisorWatchHandlers.OpenAsync(_db, now, ct));
     }
 
     public async Task<Result<AdvisorPersonDto>> Handle(GetAdvisorPersonQuery request, CancellationToken ct)
@@ -386,6 +387,15 @@ public sealed class AdvisorSettings
 
     /// <summary>The worker writes the morning brief at this hour, Lagos time (0–23); -1 turns it off.</summary>
     public int MorningBriefHourLagos { get; init; } = 7;
+
+    /// <summary>The watch looks for alerts this often (<c>AdvisorWatchWorker</c>); 0 turns it off.</summary>
+    public int WatchMinutes { get; init; } = 15;
+
+    /// <summary>The most alerts the admins are notified of in a reporting day; the rest wait on the page.</summary>
+    public int AlertPushesPerDay { get; init; } = 8;
+
+    /// <summary>The most notes Claude drafts for alerts in a reporting day (each is one of the day's asks).</summary>
+    public int AlertDraftsPerDay { get; init; } = 6;
 }
 
 /// <summary>The day's Claude asks, counted from the notes Claude wrote.</summary>
