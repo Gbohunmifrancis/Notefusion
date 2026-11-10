@@ -272,7 +272,7 @@ public sealed record AdvisorWatchRun(int Raised, int Drafted, int Pushed)
 /// <summary>
 /// One look (<c>AdvisorWatchWorker</c>): raises the alerts the rules find that were not already told, has Claude draft
 /// the note for the people among them (up to the day's cap), and tells the admins' consoles and phones of what waits.
-/// <paramref name="Daily"/> adds the once-a-day reading of traffic sources.
+/// <paramref name="Daily"/> adds the once-a-day reading of traffic sources and the week's decisions when none is written yet.
 /// </summary>
 public sealed record WatchAdvisorCommand(bool Daily = false) : IRequest<Result<AdvisorWatchRun>>;
 
@@ -336,6 +336,7 @@ public sealed class AdvisorWatchHandlers :
             var page = await _sender.Send(new GetAdvisorQuery(), ct);
             if (page.IsSuccess)
                 drafts.AddRange(AdvisorSignals.SourcesThatConvert(page.Value.Sources, now));
+            await WeeklyDecisionsAsync(ct);
         }
 
         // Only what was not already told (the key is the claim; one API instance looks).
@@ -357,6 +358,21 @@ public sealed class AdvisorWatchHandlers :
         if (raised.Count > 0)
             AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
         return new AdvisorWatchRun(raised.Count, drafted, pushed);
+    }
+
+    /// <summary>The week's decisions, when none is written this week yet: a refusal (written, too few people, Claude off) is no failure of the look.</summary>
+    private async Task WeeklyDecisionsAsync(CancellationToken ct)
+    {
+        if (!_settings.WeeklyDecisions || !_claude.Ready)
+            return;
+        try
+        {
+            await _sender.Send(new WriteAdvisorDecisionsCommand(Automatic: true), ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "The Advisor could not write the week's decisions.");
+        }
     }
 
     public async Task<Result> Handle(DismissAdvisorAlertCommand request, CancellationToken ct)

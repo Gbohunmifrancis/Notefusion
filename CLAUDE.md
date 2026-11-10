@@ -99,6 +99,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   longer pushed). The page lists them first ("Needs you now": Open, which opens the person from `/advisor?person=<id>`
   too, and Put away, `POST …/alerts/{id}/dismiss`; one whose person paid since is gone), `AdvisorDto.alerts`, and they
   count on the Advisor's badge (`advisorNew`).
+  What drives paying (`Advisor/AdvisorDrivers.cs`, the page's fifth tab, `GET /api/admin/advisor/drivers`, kept 6 h,
+  `AdvisorDriversCache`): code, never Claude, reads everyone who joined 30 to 120 days ago (`AdvisorDriversReader`, at most
+  5000, each given the same 30 days) and sets 21 things done in the first 7 days (`Behaviours`: transcribed on day one, the
+  first one came out or failed, a link, a kept sheet, play, locked playback, parts, Learn my part, practice, a share, an
+  export, two days, the free limit, a verdict, support, the phone app, a kept preview, a Meta ad) against two outcomes:
+  paid within 30 days (only what came before the paid checkout opened counts) and came back in days 8 to 30. Each row is
+  Fisher's exact test (`AdvisorDriverMath`: clear p < 0.01, likely < 0.05, hint < 0.15, "few" when a side has under 8),
+  the lift, and `extra`, how many more would have got the outcome at the doers' rate. Claude writes the week's decisions on
+  that table (`Advisor/AdvisorDecisions.cs`, advisor-writer.md "The week's decisions": 2 to 5, each with its evidence, what
+  to change, what to watch; `POST …/drivers/decisions`, kept 20 h, an `AdvisorNoteKind.Decisions` note, one of the day's
+  asks, shown last time's; never on under 40 people): the watch's daily look has them written once a week, Monday to
+  Sunday in Lagos (`Advisor__WeeklyDecisions`), and pushes the consoles "This week: …" (`/advisor?view=drivers`). The
+  morning brief is shown the same table.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

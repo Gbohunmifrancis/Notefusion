@@ -176,6 +176,62 @@ export interface AdvisorAlert {
   drafted: boolean;
 }
 
+/** How sure a difference is: Fisher's exact p under 0.01, 0.05, 0.15, not at all, or a group too small to say. */
+export type AdvisorStrength = "clear" | "likely" | "hint" | "none" | "few";
+
+/** One first-week behaviour against one outcome (C# `AdvisorDriverDto`). */
+export interface AdvisorDriver {
+  key: string;
+  label: string;
+  did: number;
+  didGot: number;
+  didNot: number;
+  didNotGot: number;
+  /** The share of the people who did it. */
+  reach: number;
+  rateWith: number | null;
+  rateWithout: number | null;
+  lift: number | null;
+  pValue: number;
+  strength: AdvisorStrength;
+  direction: "more" | "less" | "same";
+  /** How many more would have got the outcome had those who did not do it matched those who did. */
+  extra: number;
+}
+
+export interface AdvisorOutcome {
+  key: "paid" | "stayed";
+  label: string;
+  people: number;
+  got: number;
+  baseRate: number | null;
+  drivers: AdvisorDriver[];
+}
+
+export interface AdvisorDecision {
+  title: string;
+  evidence: string;
+  do: string;
+  measure: string;
+  confidence: "high" | "medium" | "low";
+}
+
+export interface AdvisorDecisions {
+  headline: string;
+  decisions: AdvisorDecision[];
+  cautions: string[];
+}
+
+/** What the people who pay, and who come back, did in their first week that the others did not (C# `AdvisorDriversDto`). */
+export interface AdvisorDrivers {
+  fromUtc: string;
+  toUtc: string;
+  people: number;
+  outcomes: AdvisorOutcome[];
+  decisions: AdvisorDecisions | null;
+  decisionsAtUtc: string | null;
+}
+
 export type AdvisorCta = "upgrade" | "app" | "none";
 
 export interface AdvisorEmail {
@@ -227,6 +283,12 @@ export const readAdvisorPerson = (id: string, fresh = false) =>
   request<AdvisorReading>(`/api/admin/advisor/people/${encodeURIComponent(id)}/reading${fresh ? "?fresh=true" : ""}`, {
     method: "POST",
   });
+
+export const getAdvisorDrivers = (signal?: AbortSignal) =>
+  request<AdvisorDrivers>("/api/admin/advisor/drivers", signal ? { signal } : {});
+
+export const writeAdvisorDecisions = () =>
+  request<AdvisorDecisions>("/api/admin/advisor/drivers/decisions", { method: "POST" });
 
 export const dismissAdvisorAlert = (id: string) =>
   request<void>(`/api/admin/advisor/alerts/${encodeURIComponent(id)}/dismiss`, { method: "POST" });

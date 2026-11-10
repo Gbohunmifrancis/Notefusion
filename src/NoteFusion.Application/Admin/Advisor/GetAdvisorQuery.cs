@@ -396,6 +396,9 @@ public sealed class AdvisorSettings
 
     /// <summary>The most notes Claude drafts for alerts in a reporting day (each is one of the day's asks).</summary>
     public int AlertDraftsPerDay { get; init; } = 6;
+
+    /// <summary>The watch has Claude write the week's decisions once a week (<c>WriteAdvisorDecisionsCommand</c>).</summary>
+    public bool WeeklyDecisions { get; init; } = true;
 }
 
 /// <summary>The day's Claude asks, counted from the notes Claude wrote.</summary>
@@ -404,6 +407,7 @@ public static class AdvisorAsks
     public static Task<int> TodayAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
     {
         var start = GetAdvisorQueryHandler.ReportingDayStart(now);
-        return db.AdvisorNotes.CountAsync(n => n.CreatedAtUtc >= start && (n.Kind == AdvisorNoteKind.Brief || n.Kind == AdvisorNoteKind.Person), ct);
+        return db.AdvisorNotes.CountAsync(n => n.CreatedAtUtc >= start
+            && (n.Kind == AdvisorNoteKind.Brief || n.Kind == AdvisorNoteKind.Person || n.Kind == AdvisorNoteKind.Decisions), ct);
     }
 }
