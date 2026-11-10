@@ -53,10 +53,22 @@ public sealed class AdminAdvisorController : ApiControllerBase
     public async Task<IActionResult> Decisions(CancellationToken ct)
         => HandleResult(await _sender.Send(new WriteAdvisorDecisionsCommand(), ct));
 
+    /// <summary>This admin's recent questions to the Advisor and their answers.</summary>
+    [HttpGet("asks")]
+    public async Task<IActionResult> Asks(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAdvisorAsksQuery(), ct));
+
+    /// <summary>Claude answers a question from the business's numbers as they stand.</summary>
+    [HttpPost("ask")]
+    public async Task<IActionResult> Ask(AdvisorAskRequest body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new AskAdvisorCommand(body.Question ?? ""), ct));
+
     /// <summary>Puts one of the watch's alerts away: it leaves the page and the badge.</summary>
     [HttpPost("alerts/{id:guid}/dismiss")]
     public async Task<IActionResult> DismissAlert(Guid id, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new DismissAdvisorAlertCommand(id), ct));
 }
+
+public sealed record AdvisorAskRequest(string? Question);
 
 public sealed record AdvisorSendRequest(string? Reason, string? Subject, IReadOnlyList<string>? Paragraphs, string? Cta);

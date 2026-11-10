@@ -47,6 +47,7 @@ import { formatCount, formatMoney, formatPercent, formatRelative } from "@/lib/f
 import { followLiveFeed } from "@/lib/liveFeed";
 import { cn } from "@/lib/utils";
 
+import { AskCard } from "./AdvisorAsk";
 import { Drivers } from "./AdvisorDrivers";
 
 /* The Advisor: the business read for the founder on a phone. Live numbers first, then Claude's brief, then the payment
@@ -187,6 +188,7 @@ export function AdvisorView() {
           <>
             <Alerts a={a} now={now} onPerson={(id) => void openPerson(id)} />
             <Pulse a={a} now={now} />
+            <AskCard ai={a.ai.ready} asksLeft={Math.max(0, a.ai.asksPerDay - a.ai.asksToday)} now={now} />
             <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
               <BriefCard a={a} now={now} />
               <ForecastCard a={a} now={now} />

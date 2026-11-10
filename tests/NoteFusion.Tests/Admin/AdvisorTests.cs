@@ -615,7 +615,7 @@ public class AdvisorTests
             new HmacEmailUnsubscribeTokens(h.Keys));
 
     /// <summary>The Advisor's nested requests, to real handlers on the harness.</summary>
-    private sealed class AdvisorSender(TestHarness h, IClaude? claude, AdvisorSettings? settings) : ISender
+    internal sealed class AdvisorSender(TestHarness h, IClaude? claude, AdvisorSettings? settings) : ISender
     {
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
             => request switch

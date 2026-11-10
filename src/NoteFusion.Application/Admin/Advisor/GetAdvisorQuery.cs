@@ -408,6 +408,7 @@ public static class AdvisorAsks
     {
         var start = GetAdvisorQueryHandler.ReportingDayStart(now);
         return db.AdvisorNotes.CountAsync(n => n.CreatedAtUtc >= start
-            && (n.Kind == AdvisorNoteKind.Brief || n.Kind == AdvisorNoteKind.Person || n.Kind == AdvisorNoteKind.Decisions), ct);
+            && (n.Kind == AdvisorNoteKind.Brief || n.Kind == AdvisorNoteKind.Person || n.Kind == AdvisorNoteKind.Decisions
+                || n.Kind == AdvisorNoteKind.Ask), ct);
     }
 }
