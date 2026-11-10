@@ -48,6 +48,8 @@ public sealed record AdminConsoleAlertRun(IReadOnlyList<string> Alerted, int Fai
 /// one account, one phone or everyone together sending far more transcriptions than usual. <paramref name="LastAlerted"/>
 /// is when each key last rang (the worker's memory): a key inside its cooldown stays quiet. Admins' and internal
 /// accounts are left out of every count. Successful payments ring from <c>SendPaymentAlertsCommand</c>.
+/// YouTube turning the worker's sign-in cookies down rings too, on the admins' phones as well, once a day until fresh
+/// ones are in (<see cref="ITranscriptionApi.GetLinkHealthAsync"/>): linked songs fail from that moment.
 /// </summary>
 public sealed record SendAdminConsoleAlertsCommand(
     DateTime AfterUtc, DateTime UntilUtc, IReadOnlyDictionary<string, DateTime> LastAlerted)
@@ -58,15 +60,26 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
     /// <summary>Up to this many new pieces of feedback get a notification each; more are one summary.</summary>
     public const int EachUpTo = 3;
 
+    /// <summary>The cookies alert rings again this long after it last did, for as long as YouTube rejects them.</summary>
+    public static readonly TimeSpan CookiesCooldown = TimeSpan.FromHours(24);
+
+    public const string CookiesKey = "youtube-cookies";
+
     private readonly IApplicationDbContext _db;
     private readonly IWebPushSender _push;
     private readonly AdminConsoleAlertSettings _settings;
+    private readonly ITranscriptionApi? _transcriber;
+    private readonly IPushSender? _phones;
 
-    public SendAdminConsoleAlertsCommandHandler(IApplicationDbContext db, IWebPushSender push, AdminConsoleAlertSettings? settings = null)
+    public SendAdminConsoleAlertsCommandHandler(
+        IApplicationDbContext db, IWebPushSender push, AdminConsoleAlertSettings? settings = null,
+        ITranscriptionApi? transcriber = null, IPushSender? phones = null)
     {
         _db = db;
         _push = push;
         _settings = settings ?? new AdminConsoleAlertSettings();
+        _transcriber = transcriber;
+        _phones = phones;
     }
 
     public async Task<Result<AdminConsoleAlertRun>> Handle(SendAdminConsoleAlertsCommand request, CancellationToken ct)
@@ -162,11 +175,30 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
         foreach (var post in drafts)
             alerts.Add(($"tiktok-inbox:{post.Id}", AdminConsoleAlertCopy.TikTokDraft(post.Id, post.Caption)));
 
+        // YouTube turned the worker's sign-in cookies down: linked songs are failing until fresh ones are in.
+        WebPushNotification? cookies = null;
+        var rangCookiesAt = request.LastAlerted.TryGetValue(CookiesKey, out var rang) ? rang : (DateTime?)null;
+        if (_transcriber is not null && (rangCookiesAt is null || until - rangCookiesAt >= CookiesCooldown)
+            && await _transcriber.GetLinkHealthAsync(ct) is { IsSuccess: true, Value.Rejected: true })
+        {
+            cookies = AdminConsoleAlertCopy.YouTubeCookies();
+            alerts.Add((CookiesKey, cookies));
+        }
+
         if (alerts.Count == 0)
             return AdminConsoleAlertRun.Nothing;
 
         foreach (var (_, push) in alerts)
             await AdminConsolePush.SendToAdminsAsync(_db, _push, push, ct);
+        if (cookies is not null && _phones is not null)
+        {
+            // An outage the admins should hear of away from the console: their phones too, as the security alerts go.
+            var phones = await AdminAlertDevices.ReadAsync(AdminAlertDevices.Query(_db), _db, ct);
+            if (phones.Count > 0)
+                await _phones.SendToDevicesAsync(phones.Select(p => p.Token).ToList(), new PushMessage(
+                    cookies.Title, cookies.Body, new Dictionary<string, string> { ["kind"] = "health" },
+                    Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: 3600), ct);
+        }
         return new AdminConsoleAlertRun(alerts.Select(a => a.Key).ToList(), failed.Count);
     }
 }
@@ -285,6 +317,12 @@ public static class AdminConsoleAlertCopy
     public static WebPushNotification EveryoneFlood(int count, int minutes)
         => new($"{count} transcriptions in {minutes} minutes",
             "The worker is busier than usual. Check the queue and System Health.", "nf-flood-all", "/health", "transcriptions");
+
+    /// <summary>YouTube rejected the worker's sign-in cookies (title ≤ 40, line ≤ 90, as a phone shows them).</summary>
+    public static WebPushNotification YouTubeCookies()
+        => new("YouTube links are failing",
+            "YouTube rejected the sign-in cookies. Put fresh ones in YTDLP_COOKIES and redeploy.",
+            "nf-youtube-cookies", "/health", "health");
 
     /// <summary>"fr•••@gmail.com", as the phone admin masks addresses.</summary>
     private static string Mask(string email) => PhoneLock.AdminPhoneLockRules.MaskEmail(email);

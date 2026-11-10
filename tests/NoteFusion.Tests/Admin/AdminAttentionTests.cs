@@ -214,6 +214,36 @@ public class AdminAttentionTests
     }
 
     [Fact]
+    public async Task Rejected_youtube_cookies_are_a_problem_until_fresh_ones_are_in()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.PingAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(12));
+        transcriber.GetLinkHealthAsync(Arg.Any<CancellationToken>()).Returns(
+            Result.Success(new LinkHealth(true, "rejected", Now.AddHours(-3), "YouTube says the cookies are no longer valid")));
+
+        var problem = Assert.Single(await Health(h, admin, transcriber, null, new AdminHealthMemory()));
+        Assert.Equal("youtube-cookies", problem.Key);
+        Assert.Equal("YouTube links are failing", problem.Title);
+        Assert.Contains("09:00 UTC", problem.Detail);
+        Assert.Contains("YTDLP_COOKIES", problem.Detail);
+
+        // Accepted again, not yet tried, none mounted, or the worker not saying: no problem.
+        foreach (var fine in new[]
+                 {
+                     Result.Success(new LinkHealth(true, "ok", Now, null)),
+                     Result.Success(new LinkHealth(true, "unknown", null, null)),
+                     Result.Success(new LinkHealth(false, "rejected", Now, null)),
+                     Result.Failure<LinkHealth>(Error.Network("Api.Links", "The transcription service is unavailable.")),
+                 })
+        {
+            transcriber.GetLinkHealthAsync(Arg.Any<CancellationToken>()).Returns(fine);
+            Assert.Empty(await Health(h, admin, transcriber, null, new AdminHealthMemory()));
+        }
+    }
+
+    [Fact]
     public async Task The_transcriber_is_down_only_after_two_looks_in_a_row_and_is_read_once_a_minute()
     {
         using var h = new TestHarness(Now);

@@ -817,26 +817,50 @@ not enough.
 
 Optional, and a trade: a signed-in session gets past the bot check more often, but YouTube can
 flag or suspend an account used from a server, and cookies expire or are rotated within weeks.
-**Use a throwaway Google account made for this, never a personal or company one.** When the
-cookies stop working the worker says so in its log, at most every 15 minutes:
-`ytdlp_cookies_rejected: YouTube says the cookies are no longer valid (rotated or expired)` (or
-"asked for a sign-in although cookies were sent"). Export fresh ones then.
+**Use a throwaway Google account made for this, never a personal or company one.**
 
-1. On a desktop browser signed in to the throwaway Google account, export
-   the YouTube cookies in Netscape `cookies.txt` format — the "Get cookies.txt LOCALLY"
-   extension, or `yt-dlp --cookies-from-browser chrome --cookies cookies.txt
-   "https://www.youtube.com/watch?v=dQw4w9WgXcQ"` on that machine, which writes the file.
-   Export from a private window you then close, so the browser does not rotate the session
-   the file holds.
-2. Paste the file's contents into the repository secret `YTDLP_COOKIES`.
-3. Redeploy (push to `main`, or run **Deploy to EC2** from the Actions tab). The deploy
-   writes `/opt/notefusion/ytdlp-cookies.txt`, the compose file mounts it read-only into the
-   transcriber, and `NF_YTDLP_COOKIES_FILE` points the worker at it. yt-dlp writes its
-   cookie jar back on exit, so the worker hands each job a private copy and deletes it
-   afterwards; the mounted file is never written. The worker runs as the unprivileged `nf`
-   user (uid 10001) and the file is `chmod 600`, so the image's entrypoint, while still root,
-   copies it to `/run/nf/ytdlp-cookies.txt` (0600, owned by `nf`) and points
-   `NF_YTDLP_COOKIES_FILE` there before dropping privileges.
+**When they stop working you are told.** The worker notes on every yt-dlp call whether YouTube
+took the cookies, and asks for itself 90 seconds after it starts and every six hours
+(`app/ingest/cookies.py`, `NF_YTDLP_COOKIE_CHECK_HOURS`, 0 to leave it to the links people
+paste). The moment YouTube turns them down:
+
+- the console's bell and System Health say "YouTube links are failing" (the Transcription worker
+  panel reads degraded), until fresh cookies are in;
+- every admin's console browsers and phones get one notification, and one more each day it is
+  left (and after an API restart while they are still rejected);
+- the worker's log says `ytdlp_cookies_rejected: YouTube says the cookies are no longer valid
+  (rotated or expired)` (or "asked for a sign-in although cookies were sent"), at most every 15
+  minutes.
+
+**Putting fresh ones in** (about five minutes, on a desktop browser):
+
+1. Install the "Get cookies.txt LOCALLY" extension (Chrome, Edge or Firefox) and allow it in
+   private windows (the browser's Extensions page, the extension's Details).
+2. Open a **new private (incognito) window** and sign in to youtube.com with the throwaway
+   account. Keep to that one tab.
+3. In that same tab go to `https://www.youtube.com/robots.txt`, open the extension and export
+   the cookies for the site in Netscape format (a `cookies.txt` file).
+4. **Close the private window without signing out.** Signing out, or opening that session in a
+   browser again, makes YouTube rotate the cookies and the file stops working.
+5. On GitHub: the repository's Settings, Secrets and variables, Actions, the secret
+   `YTDLP_COOKIES`, Update, and paste the whole file's contents. Then delete the file from the
+   computer. Never commit it or paste it anywhere else.
+6. Redeploy: Actions, **Deploy to EC2**, Run workflow on `main` (a push to `main` does it too).
+7. Confirm: within about two minutes of the deploy the bell's "YouTube links are failing" is
+   gone and System Health's worker panel is healthy; or run **Check EC2 Status** and read
+   "youtube probe from inside the worker", where both videos should say `"fetched": true`.
+
+Without the extension, `yt-dlp --cookies-from-browser chrome --cookies cookies.txt
+"https://www.youtube.com/watch?v=dQw4w9WgXcQ"` on that machine writes the same file (it takes
+the browser's ordinary session, so do not use that session in the browser afterwards).
+
+What the deploy does with the secret: it writes `/opt/notefusion/ytdlp-cookies.txt`, the compose
+file mounts it read-only into the transcriber, and `NF_YTDLP_COOKIES_FILE` points the worker at
+it. yt-dlp writes its cookie jar back on exit, so the worker hands each job a private copy and
+deletes it afterwards; the mounted file is never written. The worker runs as the unprivileged
+`nf` user (uid 10001) and the file is `chmod 600`, so the image's entrypoint, while still root,
+copies it to `/run/nf/ytdlp-cookies.txt` (0600, owned by `nf`) and points
+`NF_YTDLP_COOKIES_FILE` there before dropping privileges.
 
 ### Links that are refused outright
 
@@ -862,9 +886,10 @@ predates the worker's non-root user, so the entrypoint creates `NF_JOB_DIR` if n
 `chown -R`s it to `nf` on every start.
 
 **Rotation.** Cookies expire, and YouTube rotates or revokes them (sooner when the account
-is used from a server). When the log shows `ytdlp_cookies_rejected`, or link jobs start coming
-back as previews, export a fresh file, replace the `YTDLP_COOKIES` secret and redeploy. Expect
-to do this every few weeks. yt-dlp keeps itself current (layer 1 above).
+is used from a server). When the console says "YouTube links are failing" (or the log shows
+`ytdlp_cookies_rejected`, or link jobs start coming back as previews), put fresh ones in as
+under "Cookies" above. Expect to do this every few weeks. yt-dlp keeps itself current (layer 1
+above).
 
 ## Logs (Dozzle at `/logs`)
 

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.Dtos;
 using NoteFusion.Application.Admin.PaymentAlerts;
 using NoteFusion.Application.Admin.Services;
@@ -161,10 +162,13 @@ public sealed class GetSystemHealthQueryHandler : IRequestHandler<GetSystemHealt
     private async Task<HealthPanelDto> CheckWorker(CancellationToken ct)
     {
         var ping = await _transcriber.PingAsync(ct);
+        if (ping.IsFailure)
+            return new HealthPanelDto("Transcription worker", "down", null, ping.Error.Message);
 
-        return ping.IsSuccess
-            ? new HealthPanelDto("Transcription worker", "healthy", ping.Value, null)
-            : new HealthPanelDto("Transcription worker", "down", null, ping.Error.Message);
+        // Answering, but its YouTube cookies were turned down: uploads and recordings work, many linked songs do not.
+        return await _transcriber.GetLinkHealthAsync(ct) is { IsSuccess: true, Value.Rejected: true } links
+            ? new HealthPanelDto("Transcription worker", "degraded", ping.Value, AdminHealthProblems.YouTubeCookiesDetail(links.Value))
+            : new HealthPanelDto("Transcription worker", "healthy", ping.Value, null);
     }
 
     private async Task<HealthPanelDto> CheckWebhookBacklog(DateTime now, CancellationToken ct)

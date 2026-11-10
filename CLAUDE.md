@@ -286,7 +286,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   back `errorCode: "TRANS_LINK_REFUSED"` (`JobFailures.CodeFor`, kept on the row), and the clients lead with uploading the
   file and one line on saving it (web `NfSongLink.youTubeRefusal`/`YOUTUBE_REFUSED`, with Record it here / Upload the audio file ↔ phone `lib/songLink`).
   Each resolve that asks yt-dlp and each link job logs one `link_attempt` line (outcome, rung, running
-  totals, block rate; no URL), and expired cookies log `ytdlp_cookies_rejected`. `python -m app.ingest.probe` (run by
+  totals, block rate; no URL), and expired cookies log `ytdlp_cookies_rejected` and tell the admins: the worker keeps
+  whether YouTube took the cookies on its last yt-dlp call (`app/ingest/cookies.py`, in memory; its own check 90 s after
+  start and every `NF_YTDLP_COOKIE_CHECK_HOURS` 6, one public video's details), `GET /v1/links/health` says it
+  (`ITranscriptionApi.GetLinkHealthAsync`), and while it is rejected the bell and System Health's worker panel
+  (degraded) say "YouTube links are failing" (`AdminHealthProblems.YouTubeCookies`) and `SendAdminConsoleAlertsCommand`
+  pushes every admin's consoles and phones once a day (`CookiesCooldown`; again after an API restart); fresh cookies are
+  docs/DEPLOYMENT.md "Cookies". `python -m app.ingest.probe` (run by
   `check-ec2.yml`) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not
   only the details, with the jobs' cookies, tokens and proxy (never printing the proxy or cookies); `--links` runs the
   controlled link test matrix (`app/ingest/link_matrix.json`: a public link per shape, through parse, resolve and a ten-second

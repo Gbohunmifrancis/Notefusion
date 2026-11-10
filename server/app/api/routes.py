@@ -434,6 +434,15 @@ def resolve_link_info(body: LinkInfoRequest) -> LinkInfoResponse:
                             thumbnail_url=source.thumbnail_url, duration_seconds=source.duration)
 
 
+@router.get("/links/health", summary="Whether YouTube still takes the sign-in cookies")
+def link_health() -> dict:
+    """What the console's alert reads (``app.ingest.cookies``): the cookies' state as the last
+    yt-dlp call, or the worker's own check, found it.  Never a cookie."""
+    from app.ingest import cookies
+
+    return {"youtube_cookies": cookies.state()}
+
+
 # A six-minute song at 400 BPM is 2400 beats; the harmoniser's cost is beats × notes, so both
 # are bounded here before any work starts (the C# validator refuses the same shapes earlier).
 HARMONISE_MAX_BEATS = 2400.0
