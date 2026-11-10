@@ -124,6 +124,16 @@ public sealed class EmailSender : IEmailSender
         CancellationToken ct = default)
         => TrySendAsync(EmailKind.Custom, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
 
+    public Task SendAdminNoticeAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => TrySendAsync(EmailKind.AdminNotice, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
+
+    public Task SendAccountDeletionAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => TrySendAsync(EmailKind.AccountDeletion, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
+
     public async Task<Result> SendOutreachAsync(EmailRecipient to, OutreachEmail email, CancellationToken ct = default)
     {
         // Held by the quota: nothing went, so the outreach keeps the message for a later run, as below.
@@ -214,8 +224,10 @@ public sealed class EmailSender : IEmailSender
     {
         try
         {
-            // The quota logs the hold; an inline optional email has nothing to retry it later.
-            if (EmailBudget.IsOptional(kind) && !await _quota.AllowsOptionalAsync(kind, ct))
+            // The quota logs the hold. An inline optional email has nothing to retry it later; mail a stranger can
+            // cause (a code, a reset link, a hand-over notice) is held once it has used its share, so it can never be
+            // what leaves a receipt or an admin's code without room.
+            if (!await _quota.AllowsAsync(kind, message.ToEmail, ct))
                 return;
 
             await _transport.SendAsync(message, ct);
@@ -232,6 +244,6 @@ public sealed class EmailSender : IEmailSender
             return;
         }
 
-        await _quota.RecordSentAsync(kind);
+        await _quota.RecordSentAsync(kind, message.ToEmail);
     }
 }

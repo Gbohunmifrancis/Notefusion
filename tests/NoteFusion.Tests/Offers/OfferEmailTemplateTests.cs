@@ -175,7 +175,7 @@ public class OfferEmailTemplateTests
 
         public Task<bool> AllowsOptionalAsync(EmailKind kind, CancellationToken ct) => Task.FromResult(true);
 
-        public Task RecordSentAsync(EmailKind kind)
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null)
         {
             Recorded.Add(kind);
             return Task.CompletedTask;

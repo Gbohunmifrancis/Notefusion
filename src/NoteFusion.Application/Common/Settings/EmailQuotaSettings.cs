@@ -22,4 +22,16 @@ public sealed class EmailQuotaSettings
     /// rest is kept for essential mail. 0 holds every optional email; 1 lets optional mail run to the cap.
     /// </summary>
     public double OptionalShare { get; init; } = 0.6;
+
+    /// <summary>
+    /// <c>Email__SignUpShare</c>: the share of each window at which sign-up mail (verification codes, the "already
+    /// registered" notice) stops, so a script signing addresses up cannot spend the room a reset link or a receipt needs.
+    /// </summary>
+    public double SignUpShare { get; init; } = 0.75;
+
+    /// <summary>
+    /// <c>Email__AccountShare</c>: the same for mail an account has sent to itself (reset links, the password-changed
+    /// and payment-failed notices, the deletion page's). What is above it is for receipts and the admins.
+    /// </summary>
+    public double AccountShare { get; init; } = 0.9;
 }

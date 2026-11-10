@@ -43,19 +43,7 @@ public sealed class EmailQuota : IEmailQuota
     {
         try
         {
-            var now = _clock.UtcNow;
-            foreach (var window in EmailBudget.Windows(_settings))
-            {
-                var sent = await CountAsync(window, now, ct);
-                if (EmailBudget.AllowsOptional(sent, window.Limit, _settings.OptionalShare))
-                    continue;
-
-                _logger.LogInformation(
-                    "Optional email held back: {EmailKind}, {EmailWindow} window at {EmailsSent}/{EmailLimit} (optional mail stops at {OptionalCeiling}).",
-                    kind, window.Name, sent, window.Limit, EmailBudget.OptionalCeiling(window.Limit, _settings.OptionalShare));
-                return false;
-            }
-            return true;
+            return await WithinShareAsync(kind, _clock.UtcNow, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -63,18 +51,94 @@ public sealed class EmailQuota : IEmailQuota
         }
         catch (Exception ex)
         {
-            // Unknown usage: the optional email waits rather than risk the essential mail's room.
-            _logger.LogWarning(ex, "Could not read the email quota; holding back optional {EmailKind} mail.", kind);
-            return false;
+            return Unreadable(ex, kind);
         }
     }
 
-    public async Task RecordSentAsync(EmailKind kind)
+    public async Task<bool> AllowsAsync(EmailKind kind, string recipient, CancellationToken ct)
+    {
+        try
+        {
+            var now = _clock.UtcNow;
+            if (!await WithinShareAsync(kind, now, ct))
+                return false;
+
+            var dayAgo = now - EmailBudget.Day;
+            if (kind == EmailKind.AdminNotice)
+            {
+                var notices = await _db.EmailSends.CountAsync(s => s.Kind == kind && s.SentAtUtc > dayAgo, ct);
+                if (notices < EmailBudget.AdminNoticesPerDay)
+                    return true;
+                _logger.LogWarning(
+                    "Admin notice email held back: {EmailsSent} sent in 24 hours (at most {EmailLimit}). The console and phones are still told.",
+                    notices, EmailBudget.AdminNoticesPerDay);
+                return false;
+            }
+
+            if (!EmailBudget.IsSignUp(kind) && !EmailBudget.IsAccountMail(kind))
+                return true;
+            var inbox = EmailSend.HashOf(recipient);
+            var toInbox = await _db.EmailSends.CountAsync(
+                s => s.RecipientHash == inbox && s.SentAtUtc > dayAgo
+                    && (s.Kind == EmailKind.Verification || s.Kind == EmailKind.AccountAlreadyExists
+                        || s.Kind == EmailKind.PasswordReset || s.Kind == EmailKind.PasswordChanged
+                        || s.Kind == EmailKind.PaymentFailed || s.Kind == EmailKind.AccountDeletion), ct);
+            if (toInbox < EmailBudget.PerRecipientDaily)
+                return true;
+            // The address stays out of the log, as it stays out of the table.
+            _logger.LogWarning(
+                "{EmailKind} email held back: that inbox has been sent {EmailsSent} sign-up and account emails in 24 hours (at most {EmailLimit}).",
+                kind, toInbox, EmailBudget.PerRecipientDaily);
+            return false;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Unreadable(ex, kind);
+        }
+    }
+
+    /// <summary>Whether every capped window is under the share mail of <paramref name="kind"/> stops at.</summary>
+    private async Task<bool> WithinShareAsync(EmailKind kind, DateTime now, CancellationToken ct)
+    {
+        var share = EmailBudget.Share(kind, _settings);
+        if (share >= 1)
+            return true;
+        foreach (var window in EmailBudget.Windows(_settings))
+        {
+            var sent = await CountAsync(window, now, ct);
+            if (EmailBudget.AllowsOptional(sent, window.Limit, share))
+                continue;
+
+            _logger.Log(
+                EmailBudget.IsOptional(kind) ? LogLevel.Information : LogLevel.Warning,
+                "Email held back: {EmailKind}, {EmailWindow} window at {EmailsSent}/{EmailLimit} (this kind stops at {OptionalCeiling}).",
+                kind, window.Name, sent, window.Limit, EmailBudget.OptionalCeiling(window.Limit, share));
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Unknown usage: optional mail waits rather than risk the essential mail's room; a code or a reset link goes,
+    /// as it always did, rather than be refused on a count nobody could read.
+    /// </summary>
+    private bool Unreadable(Exception ex, EmailKind kind)
+    {
+        var optional = EmailBudget.IsOptional(kind);
+        _logger.LogWarning(ex, "Could not read the email quota; {EmailKind} mail is {Outcome}.", kind, optional ? "held back" : "sent anyway");
+        return !optional;
+    }
+
+    public async Task RecordSentAsync(EmailKind kind, string? recipient = null)
     {
         try
         {
             await using var db = new ApplicationDbContext(_options);
-            db.EmailSends.Add(EmailSend.Record(kind, _clock.UtcNow));
+            db.EmailSends.Add(EmailSend.Record(kind, _clock.UtcNow, recipient));
             await db.SaveChangesAsync(CancellationToken.None);
         }
         catch (Exception ex)

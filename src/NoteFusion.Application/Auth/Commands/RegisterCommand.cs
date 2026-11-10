@@ -6,6 +6,7 @@ using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Auth.Commands;
@@ -50,11 +51,13 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
     private readonly IDateTimeProvider _clock;
     private readonly IEmailSender _email;
     private readonly ICountryResolver _country;
+    private readonly IEmailQuota? _quota;
 
     public RegisterCommandHandler(
         IApplicationDbContext db, IPasswordHasher hasher, ISecureTokenGenerator tokenGen,
-        IDateTimeProvider clock, IEmailSender email, ICountryResolver country)
+        IDateTimeProvider clock, IEmailSender email, ICountryResolver country, IEmailQuota? quota = null)
     {
+        _quota = quota;
         _db = db;
         _hasher = hasher;
         _tokenGen = tokenGen;
@@ -71,6 +74,11 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
         // whether the address has an account. Existing accounts on such a domain are not touched.
         if (DisposableEmailDomains.IsDisposable(email))
             return AuthErrors.DisposableEmail;
+
+        // Sign-up mail has used its share of the day's sending (a script signing addresses up is the likely cause):
+        // the code would not be sent, so no account is made to wait for it. The same answer for every address.
+        if (_quota is not null && !await _quota.AllowsOptionalAsync(EmailKind.Verification, cancellationToken))
+            return AuthErrors.EmailBusy;
 
         // Hashed whether or not the address is taken, so the two answers below also take the same time.
         var passwordHash = _hasher.Hash(request.Password);

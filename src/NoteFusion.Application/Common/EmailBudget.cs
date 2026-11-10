@@ -21,6 +21,16 @@ public sealed record EmailWindowUsage(string Window, int Sent, int Limit, int Op
 /// the cap used up. So the optional mail (welcome, waitlist confirmation, checkout reminder, transcription tips,
 /// outreach, seasonal offers) goes only while every capped window is under <see cref="EmailQuotaSettings.OptionalShare"/> of its
 /// limit, counting mail of every kind; past that only essential mail is sent, and it always is.
+/// <para>
+/// Essential mail a stranger can cause has ceilings of its own, or one script could spend the day's quota and the
+/// next real code, reset link or receipt would be the one refused. Sign-up mail (a verification code, the "you
+/// already have an account" notice: anyone can ask for one for any address) stops at
+/// <see cref="EmailQuotaSettings.SignUpShare"/>; mail an account asks for itself (a reset link, the password-changed
+/// and payment-failed notices, the deletion page's) at <see cref="EmailQuotaSettings.AccountShare"/>; one inbox is
+/// sent at most <see cref="PerRecipientDaily"/> of those a day; and the assistant's hand-over notices to the admins
+/// at most <see cref="AdminNoticesPerDay"/> a day. What is left is for receipts, the admins' own codes and alerts,
+/// and what a person sends from the console.
+/// </para>
 /// </summary>
 /// <remarks>
 /// <para>
@@ -66,6 +76,32 @@ public static class EmailBudget
         or EmailKind.AdvisorFollowUp;
 
     /// <summary>The windows that have a limit, shortest first.</summary>
+    /// <summary>Anyone can have one sent to any address: the sign-up form's code and its "already registered" notice.</summary>
+    public static bool IsSignUp(EmailKind kind) => kind is EmailKind.Verification or EmailKind.AccountAlreadyExists;
+
+    /// <summary>What an account can have sent to itself as often as it asks.</summary>
+    public static bool IsAccountMail(EmailKind kind) => kind is
+        EmailKind.PasswordReset
+        or EmailKind.PasswordChanged
+        or EmailKind.PaymentFailed
+        or EmailKind.AccountDeletion;
+
+    /// <summary>One inbox gets at most this many sign-up and account emails in 24 hours, whoever asks for them.</summary>
+    public const int PerRecipientDaily = 8;
+
+    /// <summary>The assistant's hand-over emails to the admins (<see cref="EmailKind.AdminNotice"/>) in 24 hours, in all.</summary>
+    public const int AdminNoticesPerDay = 12;
+
+    /// <summary>
+    /// The share of each capped window at which mail of <paramref name="kind"/> stops: 1 for mail that is never held
+    /// on the windows (a receipt, an admin's code, a letter from the console).
+    /// </summary>
+    public static double Share(EmailKind kind, EmailQuotaSettings settings)
+        => IsOptional(kind) ? settings.OptionalShare
+            : IsSignUp(kind) ? settings.SignUpShare
+            : IsAccountMail(kind) ? settings.AccountShare
+            : 1;
+
     public static IReadOnlyList<EmailWindow> Windows(EmailQuotaSettings settings)
     {
         var windows = new List<EmailWindow>(3);
@@ -92,7 +128,9 @@ public static class EmailBudget
     {
         public Task<bool> AllowsOptionalAsync(EmailKind kind, CancellationToken ct) => Task.FromResult(true);
 
-        public Task RecordSentAsync(EmailKind kind) => Task.CompletedTask;
+        public Task<bool> AllowsAsync(EmailKind kind, string recipient, CancellationToken ct) => Task.FromResult(true);
+
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null) => Task.CompletedTask;
 
         public Task<IReadOnlyList<EmailWindowUsage>> ReadUsageAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EmailWindowUsage>>([]);

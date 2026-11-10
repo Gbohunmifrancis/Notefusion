@@ -193,6 +193,9 @@ services:
       Email__WeeklyLimit: ${Email__WeeklyLimit}
       Email__MonthlyLimit: ${Email__MonthlyLimit}
       Email__OptionalShare: ${Email__OptionalShare}
+      # Sign-up mail stops at 0.75 and an account's own mail (resets, notices) at 0.9; receipts and admin mail never.
+      Email__SignUpShare: ${Email__SignUpShare}
+      Email__AccountShare: ${Email__AccountShare}
       # The seasonal offers' legal footer (docs/DEPLOYMENT.md §3.3), shown as "NoteFusion · {this}": the company's postal
       # address, one line. EMAIL__POSTALADDRESS replaces it; the console refuses to send an offer email while it is blank.
       Email__PostalAddress: "${Email__PostalAddress:-651 N Broad Street, Middletown, DE 19709, USA}"

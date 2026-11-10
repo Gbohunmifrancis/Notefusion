@@ -88,7 +88,7 @@ public sealed class EmailSettings
 
     /// <summary>
     /// The sending quota from the same section (<c>Email__DailyLimit</c>, <c>Email__WeeklyLimit</c>,
-    /// <c>Email__MonthlyLimit</c>, <c>Email__OptionalShare</c>), read by hand for the same reason as
+    /// <c>Email__MonthlyLimit</c>, <c>Email__OptionalShare</c>, <c>Email__SignUpShare</c>, <c>Email__AccountShare</c>), read by hand for the same reason as
     /// <see cref="Resolve"/>. A blank or unreadable value keeps the default; a limit of zero or less turns that
     /// window off; a share outside 0–1 keeps the default.
     /// </summary>
@@ -101,11 +101,15 @@ public sealed class EmailSettings
             DailyLimit = Limit(section["DailyLimit"], defaults.DailyLimit),
             WeeklyLimit = Limit(section["WeeklyLimit"], defaults.WeeklyLimit),
             MonthlyLimit = Limit(section["MonthlyLimit"], defaults.MonthlyLimit),
-            OptionalShare = double.TryParse(section["OptionalShare"], NumberStyles.Float, CultureInfo.InvariantCulture, out var share)
-                            && share is >= 0 and <= 1
-                ? share
-                : defaults.OptionalShare,
+            OptionalShare = Share(section["OptionalShare"], defaults.OptionalShare),
+            SignUpShare = Share(section["SignUpShare"], defaults.SignUpShare),
+            AccountShare = Share(section["AccountShare"], defaults.AccountShare),
         };
+
+        static double Share(string? value, double fallback)
+            => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var share) && share is >= 0 and <= 1
+                ? share
+                : fallback;
 
         static int? Limit(string? value, int? fallback)
             => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var limit)
