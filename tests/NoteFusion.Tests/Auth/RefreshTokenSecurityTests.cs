@@ -16,6 +16,23 @@ namespace NoteFusion.Tests.Auth;
 public class RefreshTokenSecurityTests
 {
     [Fact]
+    public async Task An_access_token_lasts_a_quarter_of_an_hour_and_the_refresh_token_carries_the_session()
+    {
+        using var h = new TestHarness();
+        var user = await Seed(h);
+
+        var pair = h.TokenIssuer.Issue(user);
+        await h.Db.SaveChangesAsync();
+
+        // A copied access token is good for this long and no longer; nothing can revoke one sooner.
+        Assert.Equal(15 * 60, pair.ExpiresIn);
+        var token = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(pair.AccessToken);
+        Assert.Equal(TimeSpan.FromMinutes(15), token.ValidTo - token.ValidFrom);
+        // The refresh token is what keeps a person signed in past it.
+        Assert.Equal(h.Clock.UtcNow.AddDays(7), h.Db.RefreshTokens.Single(t => !t.IsRevoked).ExpiresAt);
+    }
+
+    [Fact]
     public async Task A_token_issued_before_a_password_reset_cannot_refresh_after_it()
     {
         using var h = new TestHarness();

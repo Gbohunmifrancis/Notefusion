@@ -33,6 +33,15 @@
     } catch (e) { return null; }
   }
 
+  /**
+   * Whether the stored session's access token has run out (or has under a minute left) and there is a refresh token
+   * to renew it with. An access token lasts minutes, and the web app renews it only on its own next call, so a
+   * signed-in person who opened the chat after a quiet spell would have been taken for a visitor.
+   */
+  function needsRenewing(tokens, nowMs, decode) {
+    return !!(tokens && tokens.refreshToken) && !liveToken(tokens, nowMs, decode);
+  }
+
   /** True when the newest message is an answer newer than the last one this browser has shown. */
   function hasUnread(messages, seenAtIso) {
     if (!messages || !messages.length) return false;
@@ -97,7 +106,7 @@
    */
   function reopenAfter(quick) { return quick <= 0 ? 0 : quick < 3 ? 1000 * Math.pow(2, quick) : null; }
 
-  window.NfSupport = { sourceOf: sourceOf, liveToken: liveToken, hasUnread: hasUnread, when: when, replyPromise: replyPromise,
+  window.NfSupport = { sourceOf: sourceOf, liveToken: liveToken, needsRenewing: needsRenewing, hasUnread: hasUnread, when: when, replyPromise: replyPromise,
     searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter };
   if (typeof document === "undefined" || window.top !== window) return;
 
@@ -115,6 +124,17 @@
   }
   function token() {
     try { return liveToken(JSON.parse(get(TOKENS_KEY) || "null"), Date.now(), atob); } catch (e) { return null; }
+  }
+  /**
+   * Resolves once the stored session is good to speak with: at once when it is, or after the web app has renewed it
+   * (app.js NfSession, the one place a refresh token is spent). On a page without the web app, or when the renewal
+   * fails, the chat goes on as it always did, as a visitor.
+   */
+  function session() {
+    var stored = null;
+    try { stored = JSON.parse(get(TOKENS_KEY) || "null"); } catch (e) { /* no session */ }
+    if (!window.NfSession || !needsRenewing(stored, Date.now(), atob)) return Promise.resolve();
+    return window.NfSession.renew().then(function () {}, function () {});
   }
   function headers(json) {
     var h = { "X-Support-Key": visitorKey() };
@@ -157,7 +177,7 @@
 
   // Someone who has written before sees a dot for an answer they have not read.
   if (get(HAS_STORE)) {
-    fetch(API + "/api/support/thread", { headers: headers(false) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
+    session().then(function () { return fetch(API + "/api/support/thread", { headers: headers(false) }); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
       if (t && hasUnread(t.messages, get(SEEN_STORE))) button.querySelector(".nf-support-dot").hidden = false;
     }).catch(function () {});
   }
@@ -364,7 +384,7 @@
   }
 
   function refresh() {
-    return fetch(API + "/api/support/thread", { headers: headers(false) })
+    return session().then(function () { return fetch(API + "/api/support/thread", { headers: headers(false) }); })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (t) { if (t) { thread = t; render(); } })
       .catch(function () {});
@@ -379,13 +399,12 @@
     var err = form.querySelector(".nf-support-err");
     err.hidden = true;
     form.querySelector(".nf-support-send").disabled = true;
-    fetch(API + "/api/support/messages", {
-      method: "POST",
-      headers: headers(true),
-      body: JSON.stringify({
-        body: body, source: sourceOf(location.pathname), path: location.pathname,
-        name: field("name"), email: field("email")
-      })
+    var message = JSON.stringify({
+      body: body, source: sourceOf(location.pathname), path: location.pathname,
+      name: field("name"), email: field("email")
+    });
+    session().then(function () {
+      return fetch(API + "/api/support/messages", { method: "POST", headers: headers(true), body: message });
     }).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (x) { throw new Error(x.message || "Couldn't send that. Try again."); });
       form.elements.namedItem("body").value = "";

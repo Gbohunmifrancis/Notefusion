@@ -15,8 +15,8 @@ namespace NoteFusion.Application.Admin.Commands;
 /// <remarks>
 /// <b>What this does not do.</b> Access tokens are self-contained JWTs with no revocation list, so one
 /// already in the user's hands keeps working until it expires — up to <c>AuthSettings.AccessTokenMinutes</c>
-/// (60 by default). Suspension therefore stops the next sign-in and the next refresh immediately, and the
-/// current request-in-flight within the hour. Making it instant would mean checking the database on every
+/// (15 by default). Suspension therefore stops the next sign-in and the next refresh immediately, and the
+/// current request-in-flight within those minutes. Making it instant would mean checking the database on every
 /// authenticated request, which is a different design decision than this one; the dashboard states the
 /// window instead of implying a cut-off it cannot deliver.
 /// <para>
