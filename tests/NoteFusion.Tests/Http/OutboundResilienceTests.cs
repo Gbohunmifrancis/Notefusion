@@ -30,8 +30,11 @@ namespace NoteFusion.Tests.Http;
 /// </summary>
 public class OutboundResilienceTests
 {
-    /// <summary>Generous against the shortened 0.6-second totals below, tight against the real ones.</summary>
-    private static readonly TimeSpan GaveUpWithin = TimeSpan.FromSeconds(4);
+    /// <summary>
+    /// Generous against the shortened 0.6-second totals below. The room is for the machine: a busy CI runner once took
+    /// 4.04 seconds over two such calls, and a client that ignored its timeout would hang for good, whatever the bound.
+    /// </summary>
+    private static readonly TimeSpan GaveUpWithin = TimeSpan.FromSeconds(10);
 
     // ---------------------------------------------------------------- payments
 
