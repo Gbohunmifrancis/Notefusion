@@ -290,6 +290,9 @@ public sealed class AdvisorWatchHandlers :
     /// <summary>An alert not told within this long is no longer news: it stays on the page, without a notification.</summary>
     public static readonly TimeSpan PushWithin = TimeSpan.FromHours(12);
 
+    /// <summary>A transcription that ended in the last hour was sent within this long (the queue's longest hold): the rows the failure look reads.</summary>
+    public static readonly TimeSpan SentWithin = TimeSpan.FromHours(6);
+
     /// <summary>Up to this many waiting alerts are told one by one; more are one summary.</summary>
     public const int EachUpTo = 2;
 
@@ -483,18 +486,25 @@ public sealed class AdvisorWatchHandlers :
     private async Task<AlertDraft?> FailuresAsync(DateTime now, CancellationToken ct)
     {
         // The log knows every ending and why (a job's own row carries a code only when it was lost or its link refused).
+        // Only the hour's rows are read (sent up to SentWithin ago, ended in the hour); the week is two counts.
         var hour = now.AddHours(-1);
-        var week = now.AddDays(-7);
-        var ended = (await _db.RealLogs().AsNoTracking()
-                .Where(l => l.CreatedAtUtc >= week && (l.Status == TranscriptionLog.Done || l.Status == TranscriptionLog.Failed))
+        var sentSince = now - SentWithin;
+        var lastHour = (await _db.RealLogs().AsNoTracking()
+                .Where(l => l.CreatedAtUtc >= sentSince && (l.Status == TranscriptionLog.Done || l.Status == TranscriptionLog.Failed))
                 .Select(l => new { l.CreatedAtUtc, l.FinishedAtUtc, l.Status, l.FailureCode, l.FailureStage }).ToListAsync(ct))
             .Select(l => new { At = l.FinishedAtUtc ?? l.CreatedAtUtc, Failed = l.Status == TranscriptionLog.Failed, Code = l.FailureCode ?? l.FailureStage ?? "" })
+            .Where(l => l.At >= hour)
             .ToList();
-        var lastHour = ended.Where(l => l.At >= hour).ToList();
+        var failedHour = lastHour.Count(l => l.Failed);
+        // Too few failures to be a spike: the week is not asked for at all.
+        if (failedHour < AdvisorSignals.SpikeFailures)
+            return null;
+        var week = now.AddDays(-7);
+        var failedWeek = await _db.RealLogs().CountAsync(l => l.CreatedAtUtc >= week && l.Status == TranscriptionLog.Failed, ct);
+        var endedWeek = failedWeek + await _db.RealLogs().CountAsync(l => l.CreatedAtUtc >= week && l.Status == TranscriptionLog.Done, ct);
         var codes = lastHour.Where(l => l.Failed && l.Code.Length > 0).GroupBy(l => l.Code)
             .Select(g => (Code: g.Key, Count: g.Count())).OrderByDescending(x => x.Count).ToList();
-        return AdvisorSignals.FailureSpike(
-            lastHour.Count(l => l.Failed), lastHour.Count, ended.Count(l => l.Failed), ended.Count, codes, now);
+        return AdvisorSignals.FailureSpike(failedHour, lastHour.Count, failedWeek, endedWeek, codes, now);
     }
 
     /// <summary>Claude's note for the people just raised, so their alert opens on it: up to the day's cap, and never past the day's asks.</summary>

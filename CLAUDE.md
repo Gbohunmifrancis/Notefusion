@@ -119,6 +119,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   address) and the admin's own last 3 questions of the past 2 hours, so a follow-up reads on (advisor-writer.md "A
   question": the answer, its figures, up to 3 actions, 3 next questions, a confidence, and `missing` for what the
   numbers do not hold, never a guess); `GET …/asks` lists the admin's last 10 of 7 days.
+  The page's cost is held down: its scored half (every account scored, the lists, forecast, sources, what was sent) is
+  kept 60 s on the server (`AdvisorPageCache`, cleared when an admin sends a follow-up or has a note drafted) while the
+  live numbers, brief, asks and alerts are read every time; the console reads on the live feed's word at most every 30 s
+  (the first event at once, a busy spell as one read) and otherwise every 5 min while in sight. The watch's failure look
+  reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

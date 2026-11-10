@@ -34,6 +34,7 @@ public static class AdvisorDependencyInjection
         });
         services.AddSingleton<AdvisorBacktestCache>();
         services.AddSingleton<AdvisorDriversCache>();
+        services.AddSingleton<AdvisorPageCache>();
         services.AddHostedService<AdvisorBriefWorker>();
         services.AddHostedService<AdvisorWatchWorker>();
         return services;

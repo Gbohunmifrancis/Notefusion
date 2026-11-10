@@ -43,10 +43,13 @@ public sealed class GetAdvisorQueryHandler :
     private readonly AdvisorSettings _settings;
     private readonly AdvisorBacktestCache _backtest;
     private readonly ISender _sender;
+    private readonly AdvisorPageCache? _page;
 
     public GetAdvisorQueryHandler(
-        IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender)
+        IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender,
+        AdvisorPageCache? page = null)
     {
+        _page = page;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -58,6 +61,37 @@ public sealed class GetAdvisorQueryHandler :
     public async Task<Result<AdvisorDto>> Handle(GetAdvisorQuery request, CancellationToken ct)
     {
         var now = _clock.UtcNow;
+        // The lists, the forecast and the sources score every account from two months of rows: read once a minute at
+        // most, however often the page asks (it asks on every sign-up, job and payment). What moves by the second, the
+        // live numbers, the brief, the day's asks and the alerts, is read every time.
+        var scored = _page?.Get(now);
+        if (scored is null)
+        {
+            scored = await ScoredAsync(now, ct);
+            _page?.Set(scored, now);
+        }
+        var brief = await _db.AdvisorNotes.AsNoTracking().Where(n => n.Kind == AdvisorNoteKind.Brief)
+            .OrderByDescending(n => n.CreatedAtUtc).Select(n => new { n.Json, n.CreatedAtUtc }).FirstOrDefaultAsync(ct);
+
+        return new AdvisorDto(
+            now,
+            await PulseAsync(now, ct),
+            scored.Forecast,
+            scored.FollowUps,
+            scored.LikelyToPay,
+            scored.AtRisk,
+            scored.Sources,
+            scored.Backtest,
+            brief is null ? null : Read<AdvisorBriefDto>(brief.Json),
+            brief?.CreatedAtUtc,
+            new AdvisorAiDto(_claude.Ready, await AdvisorAsks.TodayAsync(_db, now, ct), _settings.AsksPerDay),
+            scored.Sent,
+            await AdvisorWatchHandlers.OpenAsync(_db, now, ct));
+    }
+
+    /// <summary>The page's heavy half: every account scored, the lists cut from them, the forecast, the sources and what was sent.</summary>
+    private async Task<AdvisorScored> ScoredAsync(DateTime now, CancellationToken ct)
+    {
         var run = await AdvisorModel.RunAsync(_db, now, _backtest, ct);
         var people = run.People.Values.ToList();
         var notes = await NotesAsync(people.Select(p => p.Facts.UserId).ToList(), now, ct);
@@ -90,24 +124,7 @@ public sealed class GetAdvisorQueryHandler :
             .Where(p => p.CreatedAtUtc > now.AddDays(-30) && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed))
             .Select(p => p.CreatedAtUtc).ToListAsync(ct);
         var forecast = AdvisorModel.Forecast(people, now, run.RenewalRate, paidLast30);
-
-        var brief = await _db.AdvisorNotes.AsNoTracking().Where(n => n.Kind == AdvisorNoteKind.Brief)
-            .OrderByDescending(n => n.CreatedAtUtc).Select(n => new { n.Json, n.CreatedAtUtc }).FirstOrDefaultAsync(ct);
-
-        return new AdvisorDto(
-            now,
-            await PulseAsync(now, ct),
-            forecast,
-            followUps,
-            likely,
-            atRisk,
-            await SourcesAsync(now, ct),
-            run.Backtest,
-            brief is null ? null : Read<AdvisorBriefDto>(brief.Json),
-            brief?.CreatedAtUtc,
-            new AdvisorAiDto(_claude.Ready, await AdvisorAsks.TodayAsync(_db, now, ct), _settings.AsksPerDay),
-            await SentAsync(now, null, ct),
-            await AdvisorWatchHandlers.OpenAsync(_db, now, ct));
+        return new AdvisorScored(forecast, followUps, likely, atRisk, await SourcesAsync(now, ct), run.Backtest, await SentAsync(now, null, ct));
     }
 
     public async Task<Result<AdvisorPersonDto>> Handle(GetAdvisorPersonQuery request, CancellationToken ct)
@@ -375,6 +392,47 @@ public sealed class GetAdvisorQueryHandler :
 
 /// <summary>What a follow-up note keeps: why it went and its subject.</summary>
 public sealed record AdvisorSentNote(string Reason, string Subject);
+
+/// <summary>The Advisor page's heavy half (<see cref="AdvisorPageCache"/>).</summary>
+public sealed record AdvisorScored(
+    AdvisorForecastDto Forecast,
+    IReadOnlyList<AdvisorPersonRowDto> FollowUps,
+    IReadOnlyList<AdvisorPersonRowDto> LikelyToPay,
+    IReadOnlyList<AdvisorPersonRowDto> AtRisk,
+    IReadOnlyList<AdvisorSourceDto> Sources,
+    AdvisorBacktestDto Backtest,
+    IReadOnlyList<AdvisorSentDto> Sent);
+
+/// <summary>
+/// Keeps the Advisor page's scored half for <see cref="Keep"/>: scoring every account reads two months of rows, and the
+/// page asks again on every live event. Cleared when an admin does something the lists show (a follow-up sent, a note
+/// drafted), so the page they are looking at is never a minute behind their own tap. Single instance.
+/// </summary>
+public sealed class AdvisorPageCache
+{
+    public static readonly TimeSpan Keep = TimeSpan.FromSeconds(60);
+
+    private readonly object _gate = new();
+    private (AdvisorScored Scored, DateTime At)? _kept;
+
+    public AdvisorScored? Get(DateTime now)
+    {
+        lock (_gate)
+            return _kept is { } k && now - k.At < Keep && now >= k.At ? k.Scored : null;
+    }
+
+    public void Set(AdvisorScored scored, DateTime now)
+    {
+        lock (_gate)
+            _kept = (scored, now);
+    }
+
+    public void Clear()
+    {
+        lock (_gate)
+            _kept = null;
+    }
+}
 
 /// <summary>The Advisor's settings (section <c>Advisor</c>).</summary>
 public sealed class AdvisorSettings
