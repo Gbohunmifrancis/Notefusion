@@ -4,8 +4,9 @@ The voice engine decides the doh from the sung notes alone and snaps them into t
 When the user knows the key better — they typed it — the notes are written again in that
 scale from the same sung pitches, unless the voice is plainly not in it.  A song's backing
 names its chords and leaves the doh to the voice, unless the voice is unsure and the band's
-doh is one it could as well be in (``_doh_from_band``).  And the melody-floor gate, which hands a
-mixture's melody to Basic Pitch's top line, is declined when pyin was following a voice.
+doh is one it could as well be in (``_doh_from_band``); a band a fourth or a fifth from the
+voice's doh has it asked about, the band's on offer (``_band_doubt``).  And the melody-floor gate,
+which hands a mixture's melody to Basic Pitch's top line, is declined when pyin was following a voice.
 
 The sung line throughout is a G major tune whose F#s are sung 55 cents flat, nearer F than
 F#: alone, the voice fits C major and writes them as F (``tests.test_vocal.FLAT_TI_SUNG``).
@@ -203,6 +204,10 @@ def test_a_songs_backing_names_its_chords_but_the_voice_keeps_its_doh(tmp_path):
                       tempo_source=_mixed(tmp_path / "mix.wav", vocal_path, backing))
     assert song.key == "C major"
     assert _pitches(song) == _pitches(result)
+    # ...but a fifth from the voice's doh, and a scale the voice could be written in: it is the
+    # one offered (``_band_doubt``), its F# an F# again.  The hum is offered nothing.
+    assert {k.key: k.pitches for k in song.key_alternatives} == {"G major": ONE_TI_TUNE}
+    assert result.key_alternatives is None
 
 
 def _mixed(path: Path, *parts: Path) -> Path:
@@ -253,6 +258,49 @@ def test_doh_from_band_moves_only_an_unsure_doh_to_one_the_voice_could_be_in():
     assert transcriber._doh_from_band(events, fit, (2, "major")) is None  # D: not a reading of the voice's
     sure = vocal.ScaleFit(offset=0.1, root=0, cost_margin=0.4, tonal_margin=1.0, alternatives=(7,))
     assert transcriber._doh_from_band(events, sure, (7, "major")) is None
+
+
+def test_band_doubt_offers_the_bands_doh_a_fifth_from_the_voices():
+    # The voice is sure of C (G costs 1.41 times as much); the band is in G.
+    fit = vocal.ScaleFit(offset=0.1, root=0, cost_margin=0.4, tonal_margin=1.0)
+    snapped = vocal.snap_to_scale([m - fit.offset for m in FLAT_TI_SUNG], fit.root)
+    events = [Event(i * 0.5, i * 0.5 + 0.45, p, 0.8, pyin_midi=m - fit.offset, stability=1.0, alt_steps=(0, 0))
+              for i, (m, p) in enumerate(zip(FLAT_TI_SUNG, snapped))]
+    carried, roots = transcriber._band_doubt(events, fit, (7, "major"), [2, 9])
+    # The band's doh comes first, with the notes as G writes them; one of the voice's own is kept.
+    assert roots == [7, 2]
+    assert [e.pitch + e.alt_steps[0] for e in carried] == FLAT_TI_TUNE
+    assert all(len(e.alt_steps) == 2 for e in carried)
+    assert [e.pitch for e in carried] == snapped  # the sheet's own notes are untouched
+    assert transcriber._band_doubt(events, fit, (4, "minor"), [])[1] == [7]  # E minor is la-based on G
+    # Already offered: nothing to write, only the doubt.
+    assert transcriber._band_doubt(events, fit, (7, "major"), [7]) == (events, [7])
+    assert transcriber._band_doubt(events, fit, (0, "major"), []) is None  # the voice's own doh
+    assert transcriber._band_doubt(events, fit, (9, "minor"), []) is None  # ...and its relative minor
+    assert transcriber._band_doubt(events, fit, (2, "major"), []) is None  # a tone away: not a fourth or fifth
+    assert transcriber._band_doubt(events, fit, (5, "major"), []) is None  # F: the voice, with its Bs, is not in it
+
+
+def test_a_band_a_fifth_from_a_sure_voice_has_the_doh_asked_about(tmp_path, monkeypatch):
+    # The flat F#s over a band in G, with the bar set so the voice's own 0.44 counts as sure: the
+    # doh stays the voice's C and no note moves, but the key confidence reported falls under the
+    # bar and G is offered, its notes the tune as G writes it.  The headline figure is unmoved.
+    monkeypatch.setattr(transcriber, "KEY_ALTERNATIVES_BELOW", 0.4)
+    case = bench.Case("song_G", "G major", 90, [("G", 4), ("C", 4), ("D", 4), ("G", 4)], style="bass", lead_in=LEAD_IN)
+    backing = _backing(tmp_path / "backing.wav", case)
+    voice = _sing(tmp_path / "vocal.wav", FLAT_TI_SUNG, seconds=sf.info(str(backing)).duration)
+    mix = _mixed(tmp_path / "mix.wav", voice, backing)
+    hum = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing)
+    song = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing, tempo_source=mix)
+    assert hum.key == song.key == "C major"
+    assert hum.key_confidence > 0.4 and hum.key_alternatives is None
+    assert song.key_confidence == pytest.approx(transcriber.BAND_DOUBT_SHARE * 0.4)
+    assert {k.key: k.pitches for k in song.key_alternatives} == {"G major": FLAT_TI_TUNE}
+    assert _pitches(song) == _pitches(hum)
+    assert song.overall_confidence == hum.overall_confidence
+    monkeypatch.setenv("NF_SONG_DOH", "0")
+    off = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing, tempo_source=mix)
+    assert off.key_confidence == hum.key_confidence and off.key_alternatives is None
 
 
 # ── The melody floor ──────────────────────────────────────────────────────────

@@ -154,7 +154,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   so a wrong key can only relabel what was heard clearly); a song's backing chords never override a sure voice (taking
   their key was measured wrong on real songs), but settle an unsure one: on a song's separated vocal, a doh under
   `KEY_ALTERNATIVES_BELOW` gives way to the band's when that is one of the fit's own `alternatives` (`_doh_from_band`, step
-  7c; the backing re-read for its key when its chords are too unclear to show; `NF_SONG_DOH=0` off). A melody floor is not handed to a piano when pyin's line moves like a voice
+  7c; the backing re-read for its key when its chords are too unclear to show; `NF_SONG_DOH=0` off). A band a fourth or a
+  fifth from a song's voice never takes the doh but leaves it in doubt (`transcriber._band_doubt`, step 7c; every wrong doh
+  on the song sets is a fourth or fifth out): when the voice could be written in the band's doh (`DOH_MAX_COST_RATIO`), the
+  key confidence reported is capped at `BAND_DOUBT_SHARE` (0.9) of the ask threshold and the band's doh is first among
+  `key_alternatives`, written as a typed key's, so the clients ask with it on offer; not with a key given or harmony asked;
+  the backing is read for its key on every separated song for this (about 2 s on six minutes). Measured on the 167 Afrobeats
+  and studio songs: wrong dohs reported sure 8 → 2, right or on offer 158 → 165, right ones shown the question 12 → 16, doh
+  and notes unchanged (`afro_baseline.json`, `song_baseline.json` re-recorded, key confidence only). A melody floor is not handed to a piano when pyin's line moves like a voice
   (`_stillness`). A sung note's confidence is how near its tuned pitch
   sits to the note written (`_pitch_confidence`), never loudness, and the sheet's overall
   confidence weighs the notes by length and by the doh confidence (the uncapped margin,
