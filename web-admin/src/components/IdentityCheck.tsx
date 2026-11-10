@@ -17,6 +17,11 @@ export interface IdentityCheck {
   passkeys: readonly Passkey[] | undefined;
   /** False when the browser can't, or the account has no passkey: the password is the only way. */
   canPasskey: boolean;
+  /**
+   * False once the account has a passkey: the server then refuses the password (ADMIN_PASSKEY_REQUIRED), so it is
+   * not offered. True while the passkeys are still being read, and for an account with none.
+   */
+  canPassword: boolean;
   method: IdentityMethod;
   /** Set by the admin's own choice ("Use your password", "Use a passkey instead"). */
   chosen: boolean;
@@ -44,11 +49,13 @@ export function useIdentityCheck(active: boolean): IdentityCheck {
   const [password, setPassword] = useState("");
 
   const canPasskey = offersPasskey(passkeys.data);
-  const method = choice ?? (canPasskey ? "passkey" : "password");
+  const canPassword = !(passkeys.data && passkeys.data.length > 0);
+  const method = canPassword ? (choice ?? (canPasskey ? "passkey" : "password")) : "passkey";
 
   return {
     passkeys: passkeys.data,
     canPasskey,
+    canPassword,
     method,
     chosen: choice !== null,
     choose: setChoice,
@@ -76,14 +83,16 @@ export function IdentityFields({ check, disabled }: { check: IdentityCheck; disa
         <KeyRound size={15} className="mt-[2px] shrink-0" aria-hidden="true" />
         <span>
           Your browser will ask for your passkey to confirm.{" "}
-          <button
-            type="button"
-            onClick={() => check.choose("password")}
-            disabled={disabled}
-            className="text-brand hover:underline disabled:opacity-50"
-          >
-            Use password instead
-          </button>
+          {check.canPassword && (
+            <button
+              type="button"
+              onClick={() => check.choose("password")}
+              disabled={disabled}
+              className="text-brand hover:underline disabled:opacity-50"
+            >
+              Use password instead
+            </button>
+          )}
         </span>
       </p>
     );

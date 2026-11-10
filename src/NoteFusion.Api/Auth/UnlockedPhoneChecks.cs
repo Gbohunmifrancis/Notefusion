@@ -99,9 +99,12 @@ public sealed class UnlockedPhoneHandler : AuthorizationHandler<UnlockedPhoneReq
 }
 
 /// <summary>
-/// Says why a phone was turned away (<c>ADMIN_LOCKED</c>, <c>ADMIN_CONFIRM_REQUIRED</c>) in the API's own error shape,
-/// so the app locks Admin or asks for the fingerprint rather than showing a bare 403. Every other outcome is the
-/// framework's.
+/// What an admin route answers when it turns a caller away. To an admin whose Admin is locked: why
+/// (<c>ADMIN_LOCKED</c>, <c>ADMIN_CONFIRM_REQUIRED</c>) in the API's own error shape, so the app locks Admin or asks for
+/// the fingerprint rather than showing a bare 403. To everyone else (no token, a forged one, an account that is not an
+/// admin): 404 with nothing in it, exactly what a route that does not exist answers, so the admin routes cannot be told
+/// from made-up ones. The one exception is an admin's own token that has run out (<see cref="AdminRouteGuard"/>), which
+/// keeps its 401 so the console and the app refresh it. Every other route's outcome is the framework's.
 /// </summary>
 public sealed class UnlockedPhoneResultHandler : IAuthorizationMiddlewareResultHandler
 {
@@ -110,6 +113,13 @@ public sealed class UnlockedPhoneResultHandler : IAuthorizationMiddlewareResultH
     public async Task HandleAsync(
         RequestDelegate next, HttpContext context, AuthorizationPolicy policy, PolicyAuthorizationResult authorizeResult)
     {
+        var adminRoute = policy.Requirements.OfType<CurrentAdminRequirement>().Any();
+        if (adminRoute && !authorizeResult.Succeeded && !await AdminRouteGuard.IsKnownAdminAsync(context, authorizeResult))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
         var reason = authorizeResult.Forbidden
             ? authorizeResult.AuthorizationFailure?.FailureReasons.FirstOrDefault(r => r.Handler is UnlockedPhoneHandler)
             : null;

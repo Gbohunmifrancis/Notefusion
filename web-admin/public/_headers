@@ -1,9 +1,15 @@
-# Cloudflare (Workers static assets): the console's headers, as Vercel's vercel.json gave them.
+# Cloudflare (Workers static assets): the console's headers.
+# The content policy: scripts, styles and workers only from the console itself (Next's static export writes its
+# start-up scripts inline, hence 'unsafe-inline'); requests only to the API; images and media only from our own hosts
+# and Google's avatars; nothing may frame it. So a script that got onto a page cannot load another from outside or
+# send what it read to a server of its own. A new outside host the console needs is added here.
 /*
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.notefusion.studio https://*.googleusercontent.com; media-src 'self' blob: https://*.notefusion.studio; font-src 'self' data:; connect-src 'self' https://api.notefusion.studio; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /sw.js
   Cache-Control: no-cache

@@ -197,6 +197,10 @@ public static class DependencyInjection
         // "Someone signed up" / "someone is transcribing" on the admins' phones; AdminActivityAlerts__Enabled=false is off.
         if (configuration.GetValue("AdminActivityAlerts:Enabled", true))
             services.AddHostedService<AdminActivityAlertWorker>();
+        // Admin sign-ins, remembered browsers, added passkeys and probed admin routes; AdminSecurityAlerts__Enabled=false is off.
+        services.AddSingleton<NoteFusion.Application.Admin.Security.AdminProbeLog>();
+        if (configuration.GetValue("AdminSecurityAlerts:Enabled", true))
+            services.AddHostedService<AdminSecurityAlertWorker>();
 
         // What needs an admin's look, on the console's web push: failed payment attempts, a wave of accounts, one inbox
         // making several, a flood of transcriptions. AdminConsoleAlerts__* sets the numbers; __Enabled=false is off.

@@ -162,6 +162,9 @@ services:
       # The phone's Admin lock, checked by the server: off until the admins' phones run the app that can unlock it.
       AdminPhoneLock__Enforce: ${AdminPhoneLock__Enforce:-false}
       AdminPhoneLock__EnforceConsole: ${AdminPhoneLock__EnforceConsole:-true}
+      # Once an admin has a passkey the password alone no longer opens the console; false only to let an admin who lost
+      # every passkey back in.
+      AdminPhoneLock__RequirePasskey: ${AdminPhoneLock__RequirePasskey:-true}
       # Web push for the web app (notifications with the tab closed). All optional: without a key pair the
       # VAPID keys are derived from the JWT signing key (stable across deploys); false turns it off.
       WebPush__Enabled: ${WebPush__Enabled:-true}
