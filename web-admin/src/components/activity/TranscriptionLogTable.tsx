@@ -37,17 +37,23 @@ function What({ row }: { row: TranscriptionLogRow }) {
         <div className="truncate font-medium text-foreground" title={title ?? row.linkUrl ?? undefined}>
           {title ?? "Song link"}
         </div>
-        {row.linkUrl && (
-          <a
-            href={row.linkUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="block truncate text-[11px] text-brand hover:underline"
-            title={row.linkUrl}
-          >
-            {row.linkUrl}
-          </a>
-        )}
+        {/* A refused submit is logged with whatever was pasted, a visitor's too: only a web address is a link. */}
+        {row.linkUrl &&
+          (/^https?:\/\//i.test(row.linkUrl) ? (
+            <a
+              href={row.linkUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="block truncate text-[11px] text-brand hover:underline"
+              title={row.linkUrl}
+            >
+              {row.linkUrl}
+            </a>
+          ) : (
+            <span className="block truncate text-[11px] text-muted-foreground" title={row.linkUrl}>
+              {row.linkUrl}
+            </span>
+          ))}
       </div>
     );
   }

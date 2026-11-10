@@ -28,6 +28,17 @@ function rawHtmlAsText({ text }) {
   return escapeHtml(text);
 }
 
+/**
+ * Once marked has seen an inline <pre>, <code>, <kbd> or <script> tag it treats what follows as that tag's raw
+ * contents and hands the text on unescaped, until the closing tag. The tag itself is printed as text above, so the
+ * browser never opens it and what follows is ordinary text: "<kbd><img/src=x onerror=…>" would run. Escaped here;
+ * any other text is left to marked (false), which escapes it.
+ */
+function rawTextAsText(token) {
+  if (token.tokens) return this.parser.parseInline(token.tokens);
+  return token.escaped ? escapeHtml(token.text) : false;
+}
+
 export function renderMarkdown(src, { hymnsBySlug, file = "post" }) {
   const toc = [], ids = new Set(), hymnsUsed = new Set(), links = [], errors = [];
   const marked = new Marked({
@@ -54,6 +65,7 @@ export function renderMarkdown(src, { hymnsBySlug, file = "post" }) {
         return `<pre><code>${escapeHtml(text)}</code></pre>\n`;
       },
       html: rawHtmlAsText,
+      text: rawTextAsText,
       link({ href, title, tokens }) {
         const inner = this.parser.parseInline(tokens);
         let h = safeUrl(href);
@@ -111,6 +123,7 @@ export function renderInline(src) {
     gfm: true,
     renderer: {
       html: rawHtmlAsText,
+      text: rawTextAsText,
       // Written here rather than by marked, whose own renderer leaves "&#58;" in an href for the browser to decode.
       link({ href, title, tokens }) {
         const t = title ? ` title="${escapeHtml(title)}"` : "";

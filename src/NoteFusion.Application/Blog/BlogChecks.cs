@@ -126,7 +126,9 @@ public static partial class BlogChecks
         }
         // Any tag at all, in the prose or an FAQ answer: the site is the origin that holds signed-in readers'
         // tokens, so markup that could carry a script never reaches it (the build escapes it too).
-        if (RawHtml().IsMatch(prose) || post.Faq.Any(f => RawHtml().IsMatch(f.Answer ?? string.Empty)))
+        // Looked for in everything but real code blocks: the wider Fence() reads any two ``` runs as one, mid-line
+        // ones too, which the renderer does not, so a tag between two of them would have gone unseen.
+        if (RawHtml().IsMatch(FencedBlock().Replace(body, "\n")) || post.Faq.Any(f => RawHtml().IsMatch(f.Answer ?? string.Empty)))
             blockers.Add("The post contains raw HTML (a <tag>); use Markdown only.");
         if (title.Length > 0 && ctx.OtherLivePosts.Any(p => string.Equals(p.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
             blockers.Add($"A post titled \"{title}\" already exists.");
@@ -350,6 +352,10 @@ public static partial class BlogChecks
 
     [GeneratedRegex("```[\\s\\S]*?```")]
     private static partial Regex Fence();
+
+    // A code block as the renderer reads one: its fence opens and closes at the start of a line.
+    [GeneratedRegex(@"^ {0,3}```[^\n]*\n[\s\S]*?^ {0,3}```[ \t]*$", RegexOptions.Multiline)]
+    private static partial Regex FencedBlock();
 
     [GeneratedRegex("`[^`\n]*`")]
     private static partial Regex InlineCode();

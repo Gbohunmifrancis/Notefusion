@@ -116,6 +116,16 @@ test("markdown: raw HTML is text and only followable links keep their address (p
   assert.doesNotMatch(body, /<script|<img src=x|javascript:/i);
   assert.match(body, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(body, /<a href="#">x<\/a>/);
+  // After an inline <code>, <kbd>, <pre> or <script> marked passes text on raw until the closing tag. The tag is
+  // printed as text, so a tag the browser reads and marked does not ("<img/src…", no space) must be text too.
+  for (const open of ["<code>", "<kbd>", "<pre>", "<script>"]) {
+    for (const md of [`x ${open}<img/src=x onerror=alert(1)>`, `| a |\n|---|\n| ${open}<svg/onload=alert(1)> |`,
+      `- one ${open}<img/src=x onerror=alert(1)>\n- two`, `Tune it \`\`\` like ${open}<img/src=x onerror=alert(1)>\n\nand \`\`\` here.`]) {
+      assert.doesNotMatch(renderMarkdown(md, { hymnsBySlug }).html, /<img|<svg|<script/i, md);
+    }
+    assert.doesNotMatch(renderInline(`a ${open}<img/src=x onerror=alert(1)> b`), /<img/i, open);
+  }
+  assert.equal(renderMarkdown("Tom & Jerry: 1 < 2 &amp; `a<b`", { hymnsBySlug }).html, "<p>Tom &amp; Jerry: 1 &lt; 2 &amp; <code>a&lt;b</code></p>\n");
   const faq = renderInline("Hi <img src=x onerror=alert(1)> [x](javascript:alert(1)) ![i](data:text/html,x)");
   assert.doesNotMatch(faq, /<img src=x|javascript:|data:/i);
   assert.match(faq, /<a href="#">x<\/a>/);

@@ -1030,7 +1030,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `tools/blog/build.mjs --api` renders the live posts from the public `GET /api/blog/published` at deploy time
   (the committed `web-site/` is built from `content/` alone; the deploy fails rather than ship without the blog).
   `BlogChecks` mirror the build (links read as the browser reads them, character references decoded, in both `safeUrl` and
-  `BlogChecks.AsBrowserReadsIt`; a cover address that could end its attribute is refused): blockers (what would break it, incl. ```solfa blocks checked against the site's
+  `BlogChecks.AsBrowserReadsIt`; a cover address that could end its attribute is refused; raw HTML is printed as text by the
+  build and the console's preview alike, the text after an inline `<code>`, `<kbd>`, `<pre>` or `<script>` included, which marked
+  hands on unescaped, `rawTextAsText`; the check looks for a tag everywhere but a real, line-start code block): blockers (what would break it, incl. ```solfa blocks checked against the site's
   `/blog/catalogue.json`) stop publishing; advice is the old drafter's quality checks. Claude (`IBlogClaude`, the
   `Anthropic__*` key and model on `OutboundResilience.AnthropicBlog`, effort `Blog__ClaudeEffort` medium) writes the posts while it is
   set up, Gemini (`Gemini__ApiKey`) otherwise: from the `BlogTopic` queue on demand (1–10, a `BlogGenerationRun` the

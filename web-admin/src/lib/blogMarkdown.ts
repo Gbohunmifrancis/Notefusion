@@ -90,6 +90,9 @@ export function renderPreview(markdown: string): { html: string; toc: PreviewHea
       html({ text }: Tokens.HTML | Tokens.Tag) {
         return escapeHtml(text);
       },
+      text(token: Tokens.Text | Tokens.Escape) {
+        return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : rawTextAsText(token);
+      },
       link({ href, title, tokens }: Tokens.Link) {
         const inner = this.parser.parseInline(tokens);
         const h = safeUrl(href.replace(/^https:\/\/notefusion\.studio(?=\/|$)/, "") || "/");
@@ -126,6 +129,16 @@ export function renderPreview(markdown: string): { html: string; toc: PreviewHea
   return { html, toc };
 }
 
+/**
+ * Once marked has seen an inline <pre>, <code>, <kbd> or <script> tag it hands the text after it on unescaped, as
+ * that tag's raw contents. The tag itself is printed as text, so what follows is ordinary text to the browser and
+ * "<kbd><img/src=x onerror=…>" would run in the console. Escaped here; any other text is left to marked (false).
+ * The site's renderer does the same (tools/blog/lib/markdown.mjs).
+ */
+function rawTextAsText(token: Tokens.Text | Tokens.Escape): string | false {
+  return "escaped" in token && token.escaped ? escapeHtml(token.text) : false;
+}
+
 /** Inline Markdown (FAQ answers): links and emphasis only, made safe the same way. */
 export function renderInlinePreview(markdown: string): string {
   const marked = new Marked({
@@ -133,6 +146,9 @@ export function renderInlinePreview(markdown: string): string {
     renderer: {
       html({ text }: Tokens.HTML | Tokens.Tag) {
         return escapeHtml(text);
+      },
+      text(token: Tokens.Text | Tokens.Escape) {
+        return "tokens" in token && token.tokens ? this.parser.parseInline(token.tokens) : rawTextAsText(token);
       },
       link({ href, tokens }: Tokens.Link) {
         return `<a href="${escapeHtml(safeUrl(href))}">${this.parser.parseInline(tokens)}</a>`;

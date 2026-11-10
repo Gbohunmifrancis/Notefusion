@@ -109,6 +109,18 @@ public class BlogChecksTests
     }
 
     [Fact]
+    public void A_tag_between_two_mid_line_backtick_runs_is_still_raw_html_and_a_real_code_block_is_not()
+    {
+        // The renderer opens a code block only where ``` starts a line, so this tag is in the prose it renders.
+        var hidden = BlogChecks.Check(Post(BlogSamples.GoodBody()
+            + "\n\nTune it ``` like this <code><img/src=x onerror=alert(1)>\n\nand close ``` here.\n"), Ctx);
+        Assert.Contains(hidden.Blockers, b => b.Contains("raw HTML"));
+
+        var block = BlogChecks.Check(Post(BlogSamples.GoodBody() + "\n\n```html\n<kbd>Ctrl</kbd>\n```\n"), Ctx);
+        Assert.DoesNotContain(block.Blockers, b => b.Contains("raw HTML"));
+    }
+
+    [Fact]
     public void Prose_comparisons_and_markdown_autolinks_are_not_raw_html()
     {
         var r = BlogChecks.Check(Post(BlogSamples.GoodBody() + "\n\nA third is < a fifth. Write to <hello@notefusion.studio> or see <https://notefusion.studio>.\n"), Ctx);
