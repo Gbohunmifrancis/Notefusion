@@ -93,6 +93,10 @@ public static class AdminPhoneLockErrors
         "ADMIN_CODE_PURPOSE", "Ask for a code to set Admin up or to open it.");
 
     /// <summary>The console's refusal of the password once the admin has a passkey (<see cref="ConsolePasskeyRule"/>).</summary>
+    /// <summary>The same rule where the password would have confirmed an action (<c>POST /api/admin/lock/password</c>).</summary>
+    public static readonly Error PasskeyConfirms = Error.Forbidden(
+        "ADMIN_PASSKEY_REQUIRED", "Your passkey confirms this, not your password. Do it in the console.");
+
     public static readonly Error PasskeyRequired = Error.Forbidden(
         "ADMIN_PASSKEY_REQUIRED", "The console opens with your passkey. Use the passkey on this device or your phone.");
 }
@@ -115,8 +119,16 @@ public static class AdminPassword
 
     /// <summary>The caller's account when <paramref name="password"/> is theirs.</summary>
     public static async Task<Result<User>> CheckAsync(
-        IApplicationDbContext db, IPasswordHasher hasher, Guid userId, string password, DateTime utcNow, CancellationToken ct)
+        IApplicationDbContext db, IPasswordHasher hasher, Guid userId, string password, DateTime utcNow, CancellationToken ct,
+        IQuotaGate? gate = null)
     {
+        // One guess at a time per account, sharing the sign-in form's turn: guesses sent together would each read the
+        // count before any of them wrote it, and so pass the lockout.
+        var email = gate is null ? null : await db.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);
+        await using var lease = gate is null || email is null
+            ? null
+            : await gate.AcquireAsync(QuotaGateExtensions.SignInKey(email), ct);
+
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
         if (user is null)
             return AdminErrors.NotAuthenticated;

@@ -1,10 +1,12 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.PhoneLock;
 using NoteFusion.Application.Auth.Dtos;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Auth.Commands;
@@ -81,6 +83,9 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
         // Every other session ends with the old password. Revoked before the fresh pair is issued, so the
         // one this caller gets back is the only one left standing.
         await RefreshTokenRevocation.RevokeAllAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
+        // An admin's remembered browsers and phone keys open the console without the password: they go with it.
+        if (user.Role == UserRole.Admin)
+            await AdminCredentials.RevokeDevicesAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
         var tokens = _tokenIssuer.Issue(user);
         await _db.SaveChangesAsync(cancellationToken);
 

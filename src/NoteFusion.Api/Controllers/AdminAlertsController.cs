@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Admin.Commands;
 using NoteFusion.Application.Admin.PaymentAlerts;
 
@@ -62,9 +64,11 @@ public sealed class AdminLockController : ApiControllerBase
 
     /// <summary>
     /// 204 when <c>password</c> is the caller's own; 422 <c>ADMIN_PASSWORD_INCORRECT</c> when not (it counts towards the
-    /// sign-in lockout), 422 <c>ADMIN_PASSWORD_NOT_SET</c> for a Google-only account, 403 <c>ADMIN_PASSWORD_LOCKED</c>.
+    /// sign-in lockout), 422 <c>ADMIN_PASSWORD_NOT_SET</c> for a Google-only account, 403 <c>ADMIN_PASSWORD_LOCKED</c>,
+    /// 403 <c>ADMIN_PASSKEY_REQUIRED</c> for an admin with a passkey, whose password confirms nothing.
     /// </summary>
     [HttpPost("password")]
+    [EnableRateLimiting(AuthRateLimiting.Credentials)]
     public async Task<IActionResult> Password(ConfirmAdminPasswordRequest body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(
             new ConfirmAdminPasswordCommand(body.Password, AdminPhoneLockController.SessionOf(Request)), ct));

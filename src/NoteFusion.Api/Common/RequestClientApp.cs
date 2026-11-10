@@ -4,8 +4,9 @@ namespace NoteFusion.Api.Common;
 
 /// <summary>
 /// Tells a browser from the mobile app by the User-Agent: every browser's begins "Mozilla/", and the app's
-/// HTTP stacks (okhttp on Android, CFNetwork on iOS) never do. Good enough for a label on the activity log,
-/// which is all it is used for; nothing is allowed or refused on it.
+/// HTTP stacks (okhttp on Android, CFNetwork on iOS) never do. A label, and one the caller chooses: it names the
+/// client on the activity log and says which of the two admin locks a token answers to, so neither lock may be
+/// weaker than the other (<see cref="NoteFusion.Api.Auth.AdminPhoneLockSettings"/>).
 /// </summary>
 public sealed class RequestClientApp : IClientApp
 {

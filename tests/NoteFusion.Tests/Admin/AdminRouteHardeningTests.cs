@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -213,6 +216,7 @@ public class AdminRouteHardeningTests
             AdminSecurityAlertCopy.BrowserRemembered("Oluwagbohunmi Francis", "Samsung Internet on Android"),
             AdminSecurityAlertCopy.PasskeyAdded("Francis", "A passkey with quite a long name on it"),
             AdminSecurityAlertCopy.Probed(1234, 12),
+            AdminSecurityAlertCopy.LockedOut("Oluwagbohunmi Francis"),
         };
         Assert.All(all, a =>
         {
@@ -222,6 +226,169 @@ public class AdminRouteHardeningTests
         });
         Assert.Equal("An admin signed in on the web with a passkey. Not you? Change the password.", all[1].Body);
         Assert.Equal("1234 refused requests in 10 minutes from 12 addresses. Nothing got in.", all[4].Body);
+    }
+
+    // ── No way round the lock ─────────────────────────────────────────────────
+
+    [Fact]
+    public async Task With_a_passkey_the_password_confirms_nothing_and_a_wrong_one_is_no_guess()
+    {
+        using var h = new TestHarness(Now);
+        const string password = "correct horse battery";
+        var admin = User.CreateAdmin("Francis", "admin@example.com", h.Hasher.Hash(password), Now.AddDays(-9));
+        h.Db.Users.Add(admin);
+        await h.Db.SaveChangesAsync();
+        var passes = new InMemoryAdminPhoneLock();
+        // A pass a remembered browser's token opened: open, never fresh.
+        var pass = passes.Open(admin.Id, null, Now, fresh: false);
+        var confirm = new NoteFusion.Application.Admin.Commands.ConfirmAdminPasswordCommandHandler(
+            h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Hasher, h.Clock, passes, h.QuotaGate);
+        Task<NoteFusion.Shared.Results.Result> Confirm(string typed)
+            => confirm.Handle(new NoteFusion.Application.Admin.Commands.ConfirmAdminPasswordCommand(typed, pass.Token), default);
+
+        // Before the first passkey the password is the admin's proof, as it is at the console's own unlock.
+        Assert.True((await Confirm(password)).IsSuccess);
+
+        h.Db.Passkeys.Add(Passkey.Register(admin.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now));
+        await h.Db.SaveChangesAsync();
+        h.Clock.UtcNow = Now.AddMinutes(5);
+
+        Assert.Equal("ADMIN_PASSKEY_REQUIRED", (await Confirm(password)).Error.Code);
+        Assert.Equal("ADMIN_PASSKEY_REQUIRED", (await Confirm("guess")).Error.Code);
+        Assert.Equal(0, admin.FailedLoginAttempts);
+        Assert.True(h.Clock.UtcNow - passes.Touch(pass.Token, admin.Id, h.Clock.UtcNow)!.UnlockedAtUtc > AdminPhoneLockRules.FreshFor);
+    }
+
+    [Fact]
+    public async Task A_password_reset_takes_an_admins_remembered_browsers_and_phone_keys_with_it()
+    {
+        using var h = new TestHarness(Now);
+        var admin = User.CreateAdmin("Francis", "admin@example.com", h.Hasher.Hash("old password 1"), Now.AddDays(-9));
+        var other = User.CreateAdmin("Ada", "ada@example.com", "hash", Now.AddDays(-9));
+        h.Db.Users.AddRange(admin, other);
+        h.Db.AdminTrustedBrowsers.AddRange(
+            AdminTrustedBrowser.Create(admin.Id, "browser", "Chrome on Windows", Now.AddDays(-1)),
+            AdminTrustedBrowser.Create(other.Id, "theirs", "Safari on macOS", Now.AddDays(-1)));
+        h.Db.AdminPhoneKeys.AddRange(
+            AdminPhoneKey.Create(admin.Id, "phone", "Pixel 8", Now.AddDays(-1)),
+            AdminPhoneKey.Create(other.Id, "their phone", "Galaxy", Now.AddDays(-1)));
+        h.Db.Passkeys.Add(Passkey.Register(admin.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now.AddDays(-1)));
+        admin.SetPasswordResetToken(
+            Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes("reset-me"))).ToLowerInvariant(), Now);
+        await h.Db.SaveChangesAsync();
+
+        var reset = await new NoteFusion.Application.Auth.Commands.ResetPasswordCommandHandler(h.Db, h.Hasher, h.Clock, h.Email)
+            .Handle(new NoteFusion.Application.Auth.Commands.ResetPasswordCommand(admin.Email, "reset-me", "brand-new-pw1"), default);
+        Assert.True(reset.IsSuccess);
+        h.Db.ChangeTracker.Clear();
+
+        // Whoever had the old password may have set these up. The passkey is the admin's own proof, and stays.
+        Assert.All(h.Db.AdminTrustedBrowsers.Where(b => b.UserId == admin.Id), b => Assert.False(b.IsActiveAt(Now)));
+        Assert.All(h.Db.AdminPhoneKeys.Where(k => k.UserId == admin.Id), k => Assert.False(k.IsActive));
+        Assert.Single(h.Db.Passkeys.Where(p => p.UserId == admin.Id));
+        Assert.True(h.Db.AdminTrustedBrowsers.Single(b => b.UserId == other.Id).IsActiveAt(Now));
+        Assert.True(h.Db.AdminPhoneKeys.Single(k => k.UserId == other.Id).IsActive);
+    }
+
+    [Fact]
+    public async Task An_account_that_stops_being_an_admin_keeps_no_passkey_browser_or_phone_key()
+    {
+        using var h = new TestHarness(Now);
+        var owner = User.CreateAdmin("Francis", "admin@example.com", "hash", Now.AddDays(-9));
+        var demoted = User.CreateAdmin("Ada", "ada@example.com", "hash", Now.AddDays(-9));
+        h.Db.Users.AddRange(owner, demoted);
+        h.Db.AdminTrustedBrowsers.Add(AdminTrustedBrowser.Create(demoted.Id, "browser", "Chrome on Windows", Now.AddDays(-1)));
+        h.Db.AdminPhoneKeys.Add(AdminPhoneKey.Create(demoted.Id, "phone", "Pixel 8", Now.AddDays(-1)));
+        h.Db.Passkeys.AddRange(
+            Passkey.Register(demoted.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now.AddDays(-1)),
+            Passkey.Register(owner.Id, [7, 8, 9], [4, 5, 6], 0, Guid.Empty, [], "Owner's", Now.AddDays(-1)));
+        await h.Db.SaveChangesAsync();
+
+        var result = await new NoteFusion.Application.Admin.Commands.SetUserRoleCommandHandler(
+                h.Db, new StubCurrentUser(owner.Id, UserRole.Admin), h.AuditAs(owner), h.Clock)
+            .Handle(new NoteFusion.Application.Admin.Commands.SetUserRoleCommand(demoted.Id, UserRole.User), default);
+        Assert.True(result.IsSuccess);
+        h.Db.ChangeTracker.Clear();
+
+        Assert.Empty(h.Db.Passkeys.Where(p => p.UserId == demoted.Id));
+        Assert.False(h.Db.AdminTrustedBrowsers.Single().IsActiveAt(Now));
+        Assert.False(h.Db.AdminPhoneKeys.Single().IsActive);
+        Assert.Single(h.Db.Passkeys.Where(p => p.UserId == owner.Id));
+    }
+
+    [Fact]
+    public async Task Admins_are_told_when_wrong_passwords_lock_an_admin_account_and_never_a_customers()
+    {
+        using var h = new TestHarness(Now);
+        var admin = User.CreateAdmin("Francis Admin", "admin@example.com", "hash", Now.AddDays(-9));
+        var customer = User.Create("Ada Obi", "ada@example.com", "hash", Now.AddDays(-9));
+        h.Db.Users.AddRange(admin, customer);
+        h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(
+            admin.Id, "https://fcm.googleapis.com/fcm/send/abc", "p256dh", "auth", null, Now.AddDays(-1), WebPushSubscription.ConsoleAudience));
+        for (var i = 0; i < User.MaxFailedLoginAttempts; i++)
+        {
+            admin.RecordFailedLogin(Now.AddSeconds(-10));
+            customer.RecordFailedLogin(Now.AddSeconds(-10));
+        }
+        await h.Db.SaveChangesAsync();
+        var handler = new SendAdminSecurityAlertsCommandHandler(
+            h.Db, h.WebPush, h.Push, new AdminProbeLog(), h.Clock, NullLogger<SendAdminSecurityAlertsCommandHandler>.Instance);
+
+        var run = (await handler.Handle(new SendAdminSecurityAlertsCommand(Now.AddSeconds(-30), Now), default)).Value;
+
+        Assert.Equal(1, run.Lockouts);
+        var told = Assert.Single(h.WebPush.SentToConsole).Notification;
+        Assert.Equal("Wrong passwords on an admin account", told.Title);
+        Assert.Equal("5 wrong passwords: Francis’s sign-in is locked for 30 minutes. Was it you?", told.Body);
+        // Still locked a moment later, and told once.
+        Assert.Equal(AdminSecurityRun.Nothing,
+            (await handler.Handle(new SendAdminSecurityAlertsCommand(Now, Now.AddSeconds(30)), default)).Value);
+    }
+
+    [Fact]
+    public void A_prober_is_counted_by_subscriber_so_a_whole_ipv6_block_is_one()
+    {
+        var probes = new AdminProbeLog();
+        for (var i = 0; i < AdminProbeLog.Threshold; i++)
+            probes.Record($"2001:db8:1:2::{i + 1:x}", Now.AddSeconds(i));
+
+        var probe = Assert.Single(probes.Drain(Now.AddMinutes(1)));
+        Assert.Equal("2001:db8:1:2::/64", probe.Address);
+        Assert.Equal("203.0.113.9", AdminProbeLog.Subscriber("::ffff:203.0.113.9"));
+        Assert.Equal("unknown", AdminProbeLog.Subscriber(" "));
+    }
+
+    [Fact]
+    public async Task The_wrong_verb_on_an_admin_route_is_the_same_bare_404_and_counted()
+    {
+        var probes = new AdminProbeLog();
+        var builder = Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        builder.Services.AddSingleton(probes);
+        builder.Services.AddSingleton<IClientIpAddress>(new StubClientIpAddress("203.0.113.9"));
+        builder.Services.AddSingleton<IDateTimeProvider>(new FixedClock(Now));
+        await using var app = builder.Build();
+        app.UseRouting();
+        app.UseMiddleware<AdminProbeMiddleware>();
+        app.MapPost("/api/admin/users/{id}/suspend", () => "done");
+        app.MapPost("/api/library/{id}/opened", () => "done");
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.First()) };
+
+        var admin = await client.GetAsync("/api/admin/users/7/suspend");
+        var madeUp = await client.GetAsync("/api/admin/nothing-here");
+        var elsewhere = await client.GetAsync("/api/library/7/opened");
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, admin.StatusCode);
+        Assert.False(admin.Content.Headers.Contains("Allow"));
+        Assert.Equal(madeUp.StatusCode, admin.StatusCode);
+        Assert.Equal("", await admin.Content.ReadAsStringAsync());
+        // Only the admin routes hide: any other route keeps routing's own answer.
+        Assert.Equal(System.Net.HttpStatusCode.MethodNotAllowed, elsewhere.StatusCode);
+        for (var i = 0; i < AdminProbeLog.Threshold; i++)
+            await client.GetAsync("/api/admin/users/7/suspend");
+        Assert.Equal(AdminProbeLog.Threshold + 2, Assert.Single(probes.Drain(Now)).Requests);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

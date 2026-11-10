@@ -3,9 +3,11 @@ using System.Text;
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.PhoneLock;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Auth.Commands;
@@ -68,6 +70,9 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
             return AuthErrors.InvalidResetToken;
 
         await RefreshTokenRevocation.RevokeAllAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
+        // An admin's remembered browsers and phone keys open the console without the password: they go with it.
+        if (user.Role == UserRole.Admin)
+            await AdminCredentials.RevokeDevicesAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         await _email.SendPasswordChangedAsync(new EmailRecipient(user.Email, user.FullName), cancellationToken);

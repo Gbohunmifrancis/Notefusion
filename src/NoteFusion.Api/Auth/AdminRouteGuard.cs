@@ -74,9 +74,18 @@ public sealed class AdminProbeMiddleware
     public async Task InvokeAsync(HttpContext context, AdminProbeLog probes, IClientIpAddress address, IDateTimeProvider clock)
     {
         await _next(context);
-        if (context.Response.StatusCode == StatusCodes.Status404NotFound
-            && context.Request.Path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase)
-            && !context.User.IsInRole(nameof(UserRole.Admin)))
+        if (!context.Request.Path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase)
+            || context.User.IsInRole(nameof(UserRole.Admin)))
+            return;
+
+        // The right path with the wrong verb is answered 405 with an Allow header by routing itself, before any policy
+        // is read: that tells an outsider which admin routes exist. It has no body, so it is still ours to change.
+        if (context.Response.StatusCode == StatusCodes.Status405MethodNotAllowed && !context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            context.Response.Headers.Remove("Allow");
+        }
+        if (context.Response.StatusCode == StatusCodes.Status404NotFound)
             probes.Record(address.Current, clock.UtcNow);
     }
 }
