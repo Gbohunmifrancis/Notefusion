@@ -5386,6 +5386,14 @@ PICKUP_PRIOR = 0.05
 # (``_PLAIN_NOTE_BEATS``).  The API tunes it per job from the meters users change (``tuning``).
 TRIPLE_LIFT = 1.1
 
+# The same for a song's separated singer when the band does not mark its downbeats plainly: a
+# sung line over a band is syncopated, and its long notes fall off the bar lines often enough to
+# look like a waltz.  Of 264 store previews of 165 popular Afrobeats songs, all in 4/4, the
+# singer's line alone measured over 1.1 on 26 and as high as 1.40, and 19 were written in 3/4
+# (11 at 1.2, 6 at 1.3, none from 1.4); a clear band said 4/4 on every one it marked (112).  On
+# the song sets every 3/4 song (19 of 19) is called by its band, so this costs them nothing.
+SONG_TRIPLE_LIFT = 1.5
+
 # Fewer notes than this and the bar is not ours to move.
 METER_MIN_NOTES = 12
 
@@ -5466,7 +5474,8 @@ def _meter_and_pickup(
 
     A song's ``band``, when it marks its downbeats plainly (``BandAccents.clear``), decides
     both instead: 3/4 when a three-beat bar's downbeats stand out more than a four-beat bar's,
-    and the offset whose bar lines fall on them (``_band_bar_phase``).
+    and the offset whose bar lines fall on them (``_band_bar_phase``).  A band that does not
+    leaves both to the singer, who must then be far plainer about 3/4 (``SONG_TRIPLE_LIFT``).
     """
     order = sorted(range(len(starts)), key=lambda i: starts[i])
     starts = [float(starts[i]) for i in order]
@@ -5474,6 +5483,7 @@ def _meter_and_pickup(
     if len(starts) < METER_MIN_NOTES:
         return time_signature or "4/4", 0.0
     iois = _iois(starts, durs)
+    song = band is not None
     if band is not None and not band.clear():
         band = None
     chosen = time_signature
@@ -5482,7 +5492,10 @@ def _meter_and_pickup(
     elif chosen is None:
         triple = 3.0 * _downbeat_share(starts, iois, 3)
         quadruple = 4.0 * _downbeat_share(starts, iois, 4)
-        chosen = "3/4" if triple > tuning.value("triple_lift", TRIPLE_LIFT) * quadruple else "4/4"
+        lift = tuning.value("triple_lift", TRIPLE_LIFT)
+        if song:
+            lift = max(lift, SONG_TRIPLE_LIFT)
+        chosen = "3/4" if triple > lift * quadruple else "4/4"
     try:
         num, den = (int(x) for x in chosen.split("/"))
     except ValueError:

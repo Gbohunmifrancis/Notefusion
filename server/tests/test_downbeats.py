@@ -96,6 +96,40 @@ def test_a_band_with_no_beat_leaves_the_bars_to_the_singer():
     assert _meter_and_pickup(starts, durs, None, band=accents) == _meter_and_pickup(starts, durs, None)
 
 
+def test_a_songs_singer_alone_must_be_far_plainer_about_three_four():
+    from app.pipeline import transcriber
+
+    rng = np.random.default_rng(3)
+    hiss = (0.05 * rng.normal(0.0, 1.0, int(30 * SR))).astype(np.float32)
+    unclear = downbeats.read(hiss, SR, 1.0, BPM, 0.0, 30.0)
+    assert unclear is not None and not unclear.clear()
+    # A line whose long notes fall every third beat (the tuning test's): its lift is whatever it is, and the two
+    # rules are set either side of it.
+    starts, durs, t = [], [], 0.0
+    for _ in range(8):
+        for d in (2.0, 1.0):
+            starts.append(t)
+            durs.append(d)
+            t += d
+    triple = 3.0 * transcriber._downbeat_share(starts, durs, 3)
+    quadruple = 4.0 * transcriber._downbeat_share(starts, durs, 4)
+    lift = triple / quadruple
+    hum, song = lift - 0.02, lift + 0.02
+    assert hum > 1.0, "the line must read as three"
+    # Under a hum's rule set just below it: 3/4.  A song with an unclear band asks for more, and keeps 4/4.
+    original = (transcriber.TRIPLE_LIFT, transcriber.SONG_TRIPLE_LIFT)
+    try:
+        transcriber.TRIPLE_LIFT, transcriber.SONG_TRIPLE_LIFT = hum, song
+        assert _meter_and_pickup(starts, durs, None)[0] == "3/4"
+        assert _meter_and_pickup(starts, durs, None, band=unclear)[0] == "4/4"
+        # A singer plainer than the song's rule is still believed.
+        transcriber.SONG_TRIPLE_LIFT = hum
+        assert _meter_and_pickup(starts, durs, None, band=unclear)[0] == "3/4"
+    finally:
+        transcriber.TRIPLE_LIFT, transcriber.SONG_TRIPLE_LIFT = original
+    assert transcriber.SONG_TRIPLE_LIFT > transcriber.TRIPLE_LIFT
+
+
 def test_the_band_leaking_into_the_vocal_stem_is_gated_and_the_singer_is_not():
     band = _band(4, 10)
     n = band.size
