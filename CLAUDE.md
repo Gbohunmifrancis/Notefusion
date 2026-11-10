@@ -849,7 +849,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`GetGrowthQuery`, `/growth`: the trial's funnel (`TrialFunnelReport`: first trial transcription → counted → spent → again →
   locked-playback tap, web "Tapped locked playback" / phone `locked_playback_tap` → checkout → paid, and the low-accuracy passes), renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
 - Tips for you (`Application/Me/Tips/UserTips.cs`, `GET/PUT /api/me/tip` → `{enabled, tip}`): Home's one suggestion for an
-  account, in the app only (never a push or an email), chosen in code from its own rows (`UserTipRules.Candidates`, the first
+  account (never an email; as a phone notification only as below), chosen in code from its own rows (`UserTipRules.Candidates`, the first
   that applies): the newest job when it failed in the last 3 days (a refused link: record or upload it; a lost job: not
   your recording; else what makes a good take), a sheet filed by itself in the last 7 days and never opened ("… is waiting
   for you", `target` "sheet"), no job ever (the first take, and what the trial holds while one is left), the week's free
@@ -864,6 +864,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   you. Web: `assets/user-tip.js` (pure) and the card under the studio (`#home-tip`, gone with the studio); phone:
   `lib/userTip.ts` (the same tests), `lib/userTipStore` (asked at most every 10 min, stale on a sheet event) and
   `components/TipCard` in Doh's card's place when Doh has none (never Doh, never two cards).
+  The same tip as a phone notification (`Me/Tips/TipPushes.cs`, `TipPushWorker` every `TipPushes__IntervalMinutes` 15,
+  `TipPushes__Enabled`, at most `__BatchSize` 100 accounts a run; `tip_pushes`): four moments, each its own query
+  (`TipPush.First`: joined 24 h to 7 days ago and no job, once ever; `Open`: a sheet filed by itself 20 h to 7 days ago
+  and unopened, once in 7 days, its tap `data.jobId` so the sheet's result opens; `Week`: the free one back, once a week;
+  `Habit`: seen within 14 days, joined 3 days ago, once in 14 days, never "practise" to someone with a practice track,
+  who gets reminders), then `TipPushRules.Pick` over the Home rules' own candidates (a failed take is never pushed: it
+  has its notification). Limits (`TipPushRules`): 09:00 to 20:00 on `users.TimeZone` (Lagos when unknown), 20 h after
+  the last one sent and 3 sent in any 7 days, not within 2 days of a founder's note or 3 h of a practice reminder, never
+  with `TipsOff`. Only to phones whose code said `tips: true` at registration (`DeviceToken.TipPushes`: it has the
+  Android channel `tips`, "Tips for you", and the `Library` push target; older code is never sent one). The row is
+  written before the send (unique user + key), handed back when the push service is refusing sends (the run stops),
+  and an account with nothing to say gets an unsent `checked-<kind>:<day>` row so it is not read again every run.
 - The season flag (`Core/Entities/FeatureFlag`, `Application/Flags`): a `feature_flags` row per key (`christmas`, `halloween`), off until an
   admin turns it on in the console (System › Feature flags, `GET/PUT /api/admin/features[/{key}]`, every change in the audit
   log as `SetFeatureFlag`). On for everyone while enabled and before its switch-off (the midnight WAT after its last day, the

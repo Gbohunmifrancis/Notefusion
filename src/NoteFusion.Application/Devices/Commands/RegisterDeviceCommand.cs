@@ -17,7 +17,11 @@ namespace NoteFusion.Application.Devices.Commands;
 /// True from app code that takes its practice reminders from the server and no longer schedules its own on the
 /// phone; only such devices are sent them (<see cref="DeviceToken.ServerReminders"/>). Absent (false) from older code.
 /// </param>
-public sealed record RegisterDeviceCommand(string Token, string Platform, int AppBuild = 0, bool ServerReminders = false)
+/// <param name="Tips">
+/// True from app code that has the "tips" channel and opens a tip's tap: only such devices are sent tip notifications
+/// (<see cref="DeviceToken.TipPushes"/>). Absent (false) from older code.
+/// </param>
+public sealed record RegisterDeviceCommand(string Token, string Platform, int AppBuild = 0, bool ServerReminders = false, bool Tips = false)
     : IRequest<Result>;
 
 public sealed class RegisterDeviceCommandValidator : AbstractValidator<RegisterDeviceCommand>
@@ -65,7 +69,7 @@ public sealed class RegisterDeviceCommandHandler : IRequestHandler<RegisterDevic
             .Where(t => t.Token == request.Token && t.UserId != userId)
             .ExecuteDeleteAsync(cancellationToken);
 
-        user.RegisterDeviceToken(request.Token, request.Platform, request.AppBuild, _clock.UtcNow, request.ServerReminders);
+        user.RegisterDeviceToken(request.Token, request.Platform, request.AppBuild, _clock.UtcNow, request.ServerReminders, request.Tips);
         await _db.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

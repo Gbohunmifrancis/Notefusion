@@ -51,6 +51,7 @@ public static class DependencyInjection
         Ads.MetaConversionsDependencyInjection.AddMetaConversions(services, configuration);
         services.AddOffers(configuration);
         services.AddPracticeReminders(configuration);
+        Push.TipPushDependencyInjection.AddTipPushes(services, configuration);
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);

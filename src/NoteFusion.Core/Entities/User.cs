@@ -717,16 +717,17 @@ public class User : BaseEntity
     /// Whether the app's code on this device takes its practice reminders from the server (and has stopped
     /// scheduling its own); see <see cref="DeviceToken.ServerReminders"/>.
     /// </param>
-    public void RegisterDeviceToken(string tokenValue, string platform, int appBuild, DateTime utcNow, bool serverReminders = false)
+    public void RegisterDeviceToken(
+        string tokenValue, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
     {
         var existing = _deviceTokens.FirstOrDefault(t => t.Token == tokenValue);
         if (existing is not null)
         {
-            existing.ReportBuild(appBuild, utcNow, serverReminders);
+            existing.ReportBuild(appBuild, utcNow, serverReminders, tipPushes);
             return;
         }
 
-        _deviceTokens.Add(DeviceToken.Create(Id, tokenValue, platform, appBuild, utcNow, serverReminders));
+        _deviceTokens.Add(DeviceToken.Create(Id, tokenValue, platform, appBuild, utcNow, serverReminders, tipPushes));
     }
 
     /// <summary>
