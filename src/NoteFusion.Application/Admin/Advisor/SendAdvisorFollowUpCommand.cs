@@ -77,11 +77,13 @@ public sealed class SendAdvisorFollowUpCommandHandler : IRequestHandler<SendAdvi
     private readonly IAuditLogger _audit;
     private readonly OutreachSettings _outreach;
     private readonly IEmailUnsubscribeTokens _tokens;
+    private readonly AdvisorPageCache? _page;
 
     public SendAdvisorFollowUpCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, ICurrentUser currentUser, IEmailSender email, IAuditLogger audit,
-        OutreachSettings outreach, IEmailUnsubscribeTokens tokens)
+        OutreachSettings outreach, IEmailUnsubscribeTokens tokens, AdvisorPageCache? page = null)
     {
+        _page = page;
         _db = db;
         _clock = clock;
         _currentUser = currentUser;
@@ -122,6 +124,7 @@ public sealed class SendAdvisorFollowUpCommandHandler : IRequestHandler<SendAdvi
             JsonSerializer.Serialize(new AdvisorSentNote(request.Reason, email.Subject), Json), now));
         _audit.Record(AdminAuditAction.SendEmail, user, $"Sent an Advisor follow-up \"{email.Subject}\".", request.Reason);
         await _db.SaveChangesAsync(ct);
+        _page?.Clear(); // the follow-up list and what was sent just changed
         return Result.Success();
     }
 }

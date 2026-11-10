@@ -108,12 +108,14 @@ public sealed class AdvisorClaudeHandlers :
     private readonly IJobEvents _events;
     private readonly IWebPushSender _push;
     private readonly AdvisorDriversCache _drivers;
+    private readonly AdvisorPageCache? _page;
 
     public AdvisorClaudeHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, ICurrentUser currentUser,
         AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender, IJobEvents events, IWebPushSender push,
-        AdvisorDriversCache drivers)
+        AdvisorDriversCache drivers, AdvisorPageCache? page = null)
     {
+        _page = page;
         _events = events;
         _push = push;
         _drivers = drivers;
@@ -231,6 +233,7 @@ public sealed class AdvisorClaudeHandlers :
 
         _db.AdvisorNotes.Add(AdvisorNote.Create(AdvisorNoteKind.Person, request.UserId, _currentUser.UserId, JsonSerializer.Serialize(result, Json), now));
         await _db.SaveChangesAsync(ct);
+        _page?.Clear(); // their row now says a note is drafted
         return result;
     }
 

@@ -496,6 +496,46 @@ public class AdvisorTests
             Microsoft.Extensions.Logging.Abstractions.NullLogger<AdvisorWatchHandlers>.Instance);
 
     [Fact]
+    public async Task The_pages_scored_half_is_read_once_a_minute_and_its_live_half_every_time()
+    {
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        var ada = Seed(h, "ada@example.com", "Ada Obi", Now.AddDays(-9));
+        Active(h, ada, 0, 1, 3);
+        Checkout(h, ada, plan, Now.AddDays(-1));
+        h.Db.SaveChanges();
+        var page = new AdvisorPageCache();
+        GetAdvisorQueryHandler Read() => new(h.Db, h.Clock, new FakeClaude("{}", ready: false), new AdvisorSettings(),
+            new AdvisorBacktestCache(), new AdvisorSender(h, null, null), page);
+
+        var first = (await Read().Handle(new GetAdvisorQuery(), default)).Value;
+        Assert.Single(first.FollowUps);
+
+        // Someone signs up and leaves a checkout a moment later: the live numbers say so at once, the lists within the minute.
+        var ben = Seed(h, "ben@example.com", "Ben Eze", Now.AddMinutes(-30));
+        Active(h, ben, 0);
+        Checkout(h, ben, plan, Now.AddMinutes(-25));
+        h.Db.SaveChanges();
+        h.Clock.UtcNow = Now.AddSeconds(20);
+        var soon = (await Read().Handle(new GetAdvisorQuery(), default)).Value;
+        Assert.Equal(first.Pulse.SignupsToday + 1, soon.Pulse.SignupsToday);
+        Assert.Single(soon.FollowUps);
+
+        h.Clock.UtcNow = Now.AddSeconds(61);
+        Assert.Equal(2, (await Read().Handle(new GetAdvisorQuery(), default)).Value.FollowUps.Count);
+
+        // An admin's own tap (a follow-up sent, a note drafted) clears it: their page is never behind what they did.
+        var cy = Seed(h, "cy@example.com", "Cy Bello", Now.AddMinutes(-30));
+        Active(h, cy, 0);
+        Checkout(h, cy, plan, Now.AddMinutes(-25));
+        h.Db.SaveChanges();
+        Assert.Equal(2, (await Read().Handle(new GetAdvisorQuery(), default)).Value.FollowUps.Count);
+        page.Clear();
+        Assert.Equal(3, (await Read().Handle(new GetAdvisorQuery(), default)).Value.FollowUps.Count);
+    }
+
+    [Fact]
     public async Task The_watch_counts_every_failed_transcription_whatever_the_reason()
     {
         using var h = new TestHarness(Now);

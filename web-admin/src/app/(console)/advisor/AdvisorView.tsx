@@ -84,6 +84,11 @@ const STAGES: Record<AdvisorStage, string> = {
   quiet: "Quiet",
 };
 
+/** The page reads at most this often on the live feed's word (the API keeps its scored half a minute anyway). */
+const FEED_REFRESH_MS = 30_000;
+/** With no event at all, the page still reads this often while in sight. */
+const SLOW_REFRESH_MS = 5 * 60_000;
+
 const pct = (p: number | null | undefined) => (p == null ? "—" : `${Math.round(p * 100)}%`);
 
 function money(list: { currency: string; amountMinor: number }[]): string {
@@ -104,17 +109,32 @@ export function AdvisorView() {
   const state = useQuery({
     queryKey: ["advisor"],
     queryFn: ({ signal }) => getAdvisor(signal),
-    refetchInterval: () => (typeof document !== "undefined" && document.hidden ? false : 60_000),
+    // The feed says when something changed; the timer is only for what changes with the clock (the forecast, "today
+    // against a week ago"), and stops while the tab is hidden.
+    refetchInterval: () => (typeof document !== "undefined" && document.hidden ? false : SLOW_REFRESH_MS),
   });
-  // A sign-up, a job, a payment, someone online: read again at once, unless the tab is hidden.
-  useEffect(
-    () =>
-      followLiveFeed(() => {
-        if (document.hidden) return;
-        void client.invalidateQueries({ queryKey: ["advisor"] });
-      }),
-    [client],
-  );
+  // A sign-up, a job, a payment, someone online: read again, unless the tab is hidden, and at most once in
+  // FEED_REFRESH_MS however many arrive: the first at once, the rest of a busy spell as one read when it is up.
+  useEffect(() => {
+    let last = 0;
+    let waiting: number | null = null;
+    const read = () => {
+      waiting = null;
+      if (document.hidden) return;
+      last = Date.now();
+      void client.invalidateQueries({ queryKey: ["advisor"] });
+    };
+    const stop = followLiveFeed(() => {
+      if (document.hidden || waiting !== null) return;
+      const since = Date.now() - last;
+      if (since >= FEED_REFRESH_MS) read();
+      else waiting = window.setTimeout(read, FEED_REFRESH_MS - since);
+    });
+    return () => {
+      stop();
+      if (waiting !== null) window.clearTimeout(waiting);
+    };
+  }, [client]);
   const [tab, setTab] = useState<Tab>("follow");
   const [open, setOpen] = useState<AdvisorPersonRow | null>(null);
   const [now, setNow] = useState(() => Date.now());
