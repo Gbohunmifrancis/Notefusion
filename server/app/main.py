@@ -173,8 +173,10 @@ async def lifespan(_app: FastAPI):
     _sweep_stale_temp_files()
     # yt-dlp goes stale within weeks of a YouTube change: the newest release is installed beside
     # the image's in the background (app.ingest.ytdlp_update), so startup does not wait for it.
-    from app.ingest import ytdlp_update
+    from app.ingest import cookies, ytdlp_update
     ytdlp_update.start_background()
+    # ...and whether YouTube still takes the sign-in cookies is checked now and every few hours.
+    cookies.start_background()
 
     import structlog
     logger = structlog.get_logger("app.main")

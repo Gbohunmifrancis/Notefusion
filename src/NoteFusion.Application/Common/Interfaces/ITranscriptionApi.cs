@@ -85,4 +85,25 @@ public interface ITranscriptionApi
     /// is down" from "transcriptions are failing".
     /// </summary>
     Task<Result<int>> PingAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// GET /v1/links/health — whether YouTube still takes the worker's sign-in cookies, as its last yt-dlp call or its
+    /// own check found it. For the console's alert: expired cookies are why linked songs start failing.
+    /// </summary>
+    Task<Result<LinkHealth>> GetLinkHealthAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<Result<LinkHealth>>(LinkHealth.Unknown);
+}
+
+/// <summary>
+/// The worker's YouTube sign-in cookies: <see cref="Rejected"/> since <see cref="SinceUtc"/> when YouTube turned them
+/// down (<see cref="Reason"/> in the worker's words), "ok" when a call with them went through, "unknown" before any
+/// call or with none mounted (<see cref="Configured"/> false).
+/// </summary>
+public sealed record LinkHealth(bool Configured, string YouTubeCookies, DateTime? SinceUtc, string? Reason)
+{
+    public const string RejectedState = "rejected";
+
+    public static readonly LinkHealth Unknown = new(false, "unknown", null, null);
+
+    public bool Rejected => Configured && YouTubeCookies == RejectedState;
 }

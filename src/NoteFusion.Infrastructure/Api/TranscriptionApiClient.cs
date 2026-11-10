@@ -567,6 +567,41 @@ internal sealed partial class TranscriptionApiClient(
         }
     }
 
+    public async Task<Result<LinkHealth>> GetLinkHealthAsync(CancellationToken cancellationToken = default)
+    {
+        // As the ping: a worker that does not answer this at once is not answering.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+
+        try
+        {
+            using var response = await http.GetAsync("v1/links/health", timeout.Token);
+            if (!response.IsSuccessStatusCode)
+                return TranscriptionErrors.ServiceUnavailable;
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
+            if (!doc.RootElement.TryGetProperty("youtube_cookies", out var cookies)
+                || cookies.ValueKind != System.Text.Json.JsonValueKind.Object)
+                return LinkHealth.Unknown;
+            var configured = cookies.TryGetProperty("configured", out var c) && c.ValueKind == System.Text.Json.JsonValueKind.True;
+            DateTime? since = DateTimeOffset.TryParse(Text(cookies, "since"), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var at) ? at.UtcDateTime : null;
+            return new LinkHealth(configured, Text(cookies, "state") ?? "unknown", since, Text(cookies, "reason"));
+        }
+        catch (HttpRequestException)
+        {
+            return TranscriptionErrors.ServiceUnavailable;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return TranscriptionErrors.ServiceUnavailable;
+        }
+        catch (Exception ex) when (OutboundFailure.IsUnanswered(ex, cancellationToken))
+        {
+            return TranscriptionErrors.ServiceUnavailable;
+        }
+    }
+
     internal static Result<TranscriptionJobDto> MapJob(string jobId, JobResponse wire)
     {
         var status = wire.Status.ToLowerInvariant() switch

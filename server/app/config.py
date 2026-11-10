@@ -62,6 +62,9 @@ class Settings:
     ytdlp_update_channel: str = os.getenv("NF_YTDLP_UPDATE_CHANNEL", "nightly").strip().lower()
     #: Hours between update checks after the one at startup; 0 checks only at startup.
     ytdlp_update_hours: float = float(os.getenv("NF_YTDLP_UPDATE_HOURS", "24"))
+    #: Hours between the worker's own checks that YouTube still takes the sign-in cookies
+    #: (``app.ingest.cookies``), after the one at startup; 0 leaves it to the links people paste.
+    ytdlp_cookie_check_hours: float = float(os.getenv("NF_YTDLP_COOKIE_CHECK_HOURS", "6"))
     #: Where the job journal lives (``app.jobs.journal``): every submitted job is written there
     #: and replayed after a restart, so a deploy or an out-of-memory kill loses nothing. Empty
     #: (the default, and tests) keeps jobs in memory only.

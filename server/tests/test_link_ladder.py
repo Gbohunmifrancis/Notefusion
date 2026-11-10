@@ -383,6 +383,54 @@ def test_no_cookie_warning_without_cookies(monkeypatch, tmp_path, caplog):
     assert not any("ytdlp_cookies_rejected" in r.getMessage() for r in caplog.records)
 
 
+ROTATED = ("WARNING: [youtube] The provided YouTube account cookies are no longer valid. They have likely "
+           "been rotated in the browser as a security measure.")
+
+
+def test_the_cookies_state_follows_what_youtube_says_about_them(monkeypatch, tmp_path):
+    from app.ingest import cookies
+
+    file = tmp_path / "cookies.txt"
+    file.write_text("# Netscape HTTP Cookie File\n")
+    monkeypatch.setenv("NF_YTDLP_COOKIES_FILE", str(file))
+    monkeypatch.setattr(links, "_cookie_warned_at", [])
+    cookies.reset()
+    assert cookies.state() == {"configured": True, "state": "unknown", "since": None, "reason": None}
+
+    said = {"code": 0, "stderr": ROTATED}
+    asked: list[list[str]] = []
+
+    def run(args, **kwargs):
+        asked.append(args)
+        return _Completed(said["code"], "dQw4w9WgXcQ", said["stderr"])
+
+    monkeypatch.setattr(links.subprocess, "run", run)
+    # The worker's own check: one public video's details, never its audio, with the cookies sent.
+    assert cookies.check_now() == "rejected"
+    assert "--skip-download" in asked[-1] and "--cookies" in asked[-1] and asked[-1][-1] == cookies.CHECK_URL
+    first = cookies.state()
+    assert "no longer valid" in first["reason"] and first["since"]
+    # Still rejected: it began when it began.
+    assert cookies.check_now() == "rejected" and cookies.state()["since"] == first["since"]
+    # Fresh cookies: a call that sends them and hears no complaint.
+    said["stderr"] = ""
+    assert cookies.check_now() == "ok" and cookies.state()["reason"] is None
+    # YouTube unreachable says nothing about the cookies.
+    said.update(code=1, stderr="ERROR: [youtube] dQw4w9WgXcQ: Unable to download webpage: timed out")
+    assert cookies.check_now() == "ok"
+    # Asked to sign in although they were sent: turned down as well.
+    said.update(code=1, stderr=BOT)
+    assert cookies.check_now() == "rejected"
+    assert "sign-in" in cookies.state()["reason"]
+    # No cookies mounted (compose mounts /dev/null with no secret): nothing to ask, nothing known.
+    monkeypatch.setenv("NF_YTDLP_COOKIES_FILE", "/dev/null")
+    calls = len(asked)
+    assert cookies.check_now() == "unknown" and len(asked) == calls
+    assert cookies.state() == {"configured": False, "state": "unknown", "since": None, "reason": None}
+    assert cookies.start_background() is None
+    cookies.reset()
+
+
 def test_the_log_masks_a_proxys_password():
     tail = links._log_tail("ERROR: Unable to connect to proxy http://user:secret@proxy.example:8000")
     assert "secret" not in tail and "http://***@proxy.example:8000" in tail

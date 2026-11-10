@@ -1091,6 +1091,25 @@ def client(monkeypatch):
         yield c, submitted
 
 
+def test_the_link_health_route_says_how_the_cookies_stand_and_never_holds_one(client, monkeypatch, tmp_path):
+    from app.ingest import cookies
+
+    c, _ = client
+    cookies.reset()
+    assert c.get("/v1/links/health").json() == {
+        "youtube_cookies": {"configured": False, "state": "unknown", "since": None, "reason": None}}
+    file = tmp_path / "cookies.txt"
+    file.write_text("# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tsecret-value\n")
+    monkeypatch.setenv("NF_YTDLP_COOKIES_FILE", str(file))
+    cookies.rejected("YouTube says the cookies are no longer valid (rotated or expired)")
+    r = c.get("/v1/links/health")
+    body = r.json()["youtube_cookies"]
+    assert body["configured"] is True and body["state"] == "rejected" and body["since"]
+    assert "no longer valid" in body["reason"]
+    assert "secret-value" not in r.text
+    cookies.reset()
+
+
 def test_link_route_accepts_a_youtube_url_and_caps_the_length(client):
     c, submitted = client
     r = c.post("/v1/transcribe/link", data={"url": "https://youtu.be/dQw4w9WgXcQ", "priority": "high",

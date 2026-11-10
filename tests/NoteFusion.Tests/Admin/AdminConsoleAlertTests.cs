@@ -1,8 +1,11 @@
+using NSubstitute;
 using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Push.Commands;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
+using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
 
 namespace NoteFusion.Tests.Admin;
@@ -66,6 +69,52 @@ public class AdminConsoleAlertTests
         Assert.Contains("ada", push.Body);
         Assert.Equal($"/payments/{payment.Id}", push.Url);
         Assert.Empty(h.WebPush.Sent);   // never the web app's browsers
+    }
+
+    [Fact]
+    public async Task Rejected_youtube_cookies_ring_the_console_and_the_phones_once_a_day_until_put_right()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
+        await h.Db.SaveChangesAsync();
+        var transcriber = Substitute.For<ITranscriptionApi>();
+        transcriber.GetLinkHealthAsync(Arg.Any<CancellationToken>()).Returns(
+            Result.Success(new LinkHealth(true, "rejected", Now.AddMinutes(-2), "YouTube says the cookies are no longer valid")));
+        Task<Result<AdminConsoleAlertRun>> Cookies(IReadOnlyDictionary<string, DateTime>? last = null)
+            => new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush, Settings, transcriber, h.Push)
+                .Handle(new SendAdminConsoleAlertsCommand(Now.AddMinutes(-1), Now, last ?? NoneYet), default);
+
+        var run = (await Cookies()).Value;
+
+        Assert.Equal([SendAdminConsoleAlertsCommandHandler.CookiesKey], run.Alerted);
+        var (to, push) = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(admin.Id, to);
+        Assert.Equal("YouTube links are failing", push.Title);
+        Assert.Contains("YTDLP_COOKIES", push.Body);
+        Assert.Equal("/health", push.Url);
+        Assert.True(push.Title.Length <= 40 && push.Body.Length <= 90, $"{push.Title.Length}/{push.Body.Length}");
+        var phone = Assert.Single(h.Push.DeviceSends);
+        Assert.Equal(["ExponentPushToken[admin]"], phone.Tokens);
+        Assert.Equal(push.Title, phone.Message.Title);
+        Assert.Equal("admin-activity", phone.Message.ChannelId);
+
+        // Rang an hour ago: quiet, and the worker is not even asked. A day on, still rejected: once more.
+        var rang = new Dictionary<string, DateTime> { [SendAdminConsoleAlertsCommandHandler.CookiesKey] = Now.AddHours(-1) };
+        transcriber.ClearReceivedCalls();
+        Assert.Empty((await Cookies(rang)).Value.Alerted);
+        await transcriber.DidNotReceive().GetLinkHealthAsync(Arg.Any<CancellationToken>());
+        rang[SendAdminConsoleAlertsCommandHandler.CookiesKey] = Now - SendAdminConsoleAlertsCommandHandler.CookiesCooldown;
+        Assert.Single((await Cookies(rang)).Value.Alerted);
+
+        // Fresh cookies, or a worker that does not answer: nothing rings.
+        h.WebPush.SentToConsole.Clear();
+        transcriber.GetLinkHealthAsync(Arg.Any<CancellationToken>()).Returns(Result.Success(new LinkHealth(true, "ok", Now, null)));
+        Assert.Empty((await Cookies()).Value.Alerted);
+        transcriber.GetLinkHealthAsync(Arg.Any<CancellationToken>())
+            .Returns(Result.Failure<LinkHealth>(Error.Network("Api.Links", "The transcription service is unavailable.")));
+        Assert.Empty((await Cookies()).Value.Alerted);
+        Assert.Empty(h.WebPush.SentToConsole);
     }
 
     [Fact]

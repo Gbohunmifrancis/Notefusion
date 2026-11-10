@@ -10,7 +10,8 @@ public sealed record HealthProblemDto(string Key, string Title, string Detail);
 
 /// <summary>
 /// What is down right now, for the console's bell: the transcriber not answering (two looks in a row, so one dropped ping
-/// is not an outage), payments waiting to be applied past <see cref="WebhookBacklog"/>, the backups down, and a background
+/// is not an outage), YouTube turning its sign-in cookies down (<see cref="ITranscriptionApi.GetLinkHealthAsync"/>),
+/// payments waiting to be applied past <see cref="WebhookBacklog"/>, the backups down, and a background
 /// worker whose last run failed within <see cref="FailedRunFor"/>. Read at most once per <see cref="Fresh"/> for every
 /// console (<see cref="AdminHealthMemory"/>), so the 2-minute badge reads do not each ping the worker.
 /// </summary>
@@ -43,6 +44,9 @@ public static class AdminHealthProblems
             if (memory.Worker(ping.IsSuccess, now) is { } since)
                 problems.Add(new HealthProblemDto("transcriber", "The transcriber isn't answering",
                     $"Since {since:HH:mm} UTC: transcriptions wait until it's back. {(ping.IsFailure ? ping.Error.Message : "")}".Trim()));
+
+            if (ping.IsSuccess && await transcriber.GetLinkHealthAsync(ct) is { IsSuccess: true, Value.Rejected: true } links)
+                problems.Add(YouTubeCookies(links.Value));
         }
 
         var cutoff = now - WebhookBacklog;
@@ -67,6 +71,14 @@ public static class AdminHealthProblems
         memory.Keep(problems, now);
         return problems;
     }
+
+    /// <summary>YouTube turned the worker's sign-in cookies down: the songs it refuses a data-centre address now fail.</summary>
+    public static HealthProblemDto YouTubeCookies(LinkHealth links)
+        => new("youtube-cookies", "YouTube links are failing", YouTubeCookiesDetail(links));
+
+    public static string YouTubeCookiesDetail(LinkHealth links)
+        => $"YouTube rejected the sign-in cookies{(links.SinceUtc is { } at ? $" ({at:d MMM HH:mm} UTC)" : "")}: many linked songs "
+           + "fail until fresh ones are in the YTDLP_COOKIES secret and the API is redeployed.";
 }
 
 /// <summary>The last health reading and when the transcriber began failing, shared by every console (one API instance).</summary>

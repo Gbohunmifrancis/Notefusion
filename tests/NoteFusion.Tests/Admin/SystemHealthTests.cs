@@ -117,6 +117,26 @@ public class SystemHealthTests
     }
 
     [Fact]
+    public async Task Rejected_youtube_cookies_degrade_the_worker_panel_and_say_what_to_do()
+    {
+        using var h = new TestHarness(Now);
+
+        var health = await Check(h, api: new StubTranscriptionApi
+        {
+            Links = new LinkHealth(true, "rejected", Now.AddHours(-1), "YouTube says the cookies are no longer valid"),
+        });
+
+        Assert.Equal("degraded", health.Status);
+        Assert.Equal("degraded", health.TranscriptionWorker.Status);
+        Assert.Equal(12, health.TranscriptionWorker.LatencyMs);   // it is answering: uploads and recordings still work
+        Assert.Contains("YTDLP_COOKIES", health.TranscriptionWorker.Detail!);
+
+        var fine = await Check(h, api: new StubTranscriptionApi { Links = new LinkHealth(true, "ok", Now, null) });
+        Assert.Equal("healthy", fine.TranscriptionWorker.Status);
+        Assert.Null(fine.TranscriptionWorker.Detail);
+    }
+
+    [Fact]
     public async Task A_worker_outage_leaves_the_database_panel_alone()
     {
         using var h = new TestHarness(Now);
@@ -530,6 +550,11 @@ public class SystemHealthTests
             => Task.FromResult(Result<SourceDto>.Success(new SourceDto("youtube", url, "Way Maker", "Sinach", null)));
 
         public Task<Result<int>> PingAsync(CancellationToken ct = default) => Task.FromResult(_ping);
+
+        public LinkHealth Links { get; init; } = LinkHealth.Unknown;
+
+        public Task<Result<LinkHealth>> GetLinkHealthAsync(CancellationToken ct = default)
+            => Task.FromResult<Result<LinkHealth>>(Links);
 
         public Task<Result<string>> SubmitAsync(
             Stream audio, string fileName, TranscribeOptions options, CancellationToken ct = default)

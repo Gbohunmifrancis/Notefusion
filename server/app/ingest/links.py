@@ -67,7 +67,7 @@ from typing import NamedTuple
 
 from app.config import settings
 from app.pipeline.ffmpeg_input import INPUT_GUARD
-from app.ingest import ytdlp_update
+from app.ingest import cookies, ytdlp_update
 
 logger = logging.getLogger(__name__)
 
@@ -844,23 +844,26 @@ _COOKIE_WARNING_SECONDS = 900.0
 _cookie_warned_at: list[float] = []
 
 
-def _check_cookies(args: list[str], stderr: str) -> None:
+def _check_cookies(args: list[str], stderr: str) -> bool:
     """Say plainly in the log when the cookies stopped working: YouTube rotated or expired them
-    (yt-dlp warns), or asked for a sign-in although they were sent."""
+    (yt-dlp warns), or asked for a sign-in although they were sent.  True when they were turned
+    down; the console's alert reads the same (``cookies.rejected``)."""
     if "--cookies" not in args or not stderr:
-        return
+        return False
     if "cookies are no longer valid" in stderr.lower():
         reason = "YouTube says the cookies are no longer valid (rotated or expired)"
     elif _SIGN_IN.search(stderr):
         reason = "YouTube asked for a sign-in although cookies were sent (expired, or the account is flagged)"
     else:
-        return
+        return False
+    cookies.rejected(reason)
     now = time.monotonic()
     if _cookie_warned_at and now - _cookie_warned_at[0] < _COOKIE_WARNING_SECONDS:
-        return
+        return True
     _cookie_warned_at[:] = [now]
     logger.warning("ytdlp_cookies_rejected: %s. Export fresh cookies from the throwaway account into the "
                    "YTDLP_COOKIES secret and redeploy (docs/DEPLOYMENT.md, \"Cookies\").", reason)
+    return True
 
 
 def _run_ytdlp(args: list[str], timeout: float, provider: str) -> subprocess.CompletedProcess:
@@ -872,13 +875,15 @@ def _run_ytdlp(args: list[str], timeout: float, provider: str) -> subprocess.Com
     except subprocess.TimeoutExpired:
         logger.warning("yt-dlp timed out (%s) after %.0fs", provider, timeout)
         raise _YtdlpFailed(_explain("", provider), "timed out", timed_out=True) from None
-    _check_cookies(args, result.stderr)
+    turned_down = _check_cookies(args, result.stderr)
     if result.returncode != 0:
         # The person reads the plain sentence; the log keeps yt-dlp's own words, which say which
         # of YouTube's refusals it was (bot check, 403, missing PO token) or that the video is gone.
         logger.warning("yt-dlp failed (%s, exit %d, %s): %s", provider, result.returncode, classify(result.stderr),
                        _log_tail(result.stderr))
         raise _YtdlpFailed(_explain(result.stderr, provider), result.stderr)
+    if "--cookies" in args and not turned_down:
+        cookies.accepted()
     return result
 
 
