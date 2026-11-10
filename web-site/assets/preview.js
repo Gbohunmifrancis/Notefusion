@@ -33,7 +33,10 @@
   var TECHNICAL = /\b(exception|stack|sql|npgsql|postgres|database|db context|entity framework|null reference|object reference|timeout expired|returned \d{3}|status code|http \d{3}|\d{3} \(|traceback|internal server|[A-Z]{3,}_[A-Z_]{3,})/i;
   function failure(status, body) {
     var message = body && body.message;
-    var err = new Error(!message || status >= 500 || TECHNICAL.test(message) ? "Something went wrong on our side. Please try again in a moment." : message);
+    // Too many visitors at once is ours to say in the API's own words, though it comes as a 502 (so an older copy of
+    // this script, and the phone, keep the take and offer to send it again).
+    var busyPreview = body && body.code === "PREVIEW_BUSY" && message;
+    var err = new Error(!busyPreview && (!message || status >= 500 || TECHNICAL.test(message)) ? "Something went wrong on our side. Please try again in a moment." : message);
     if (status === 0) err.message = "We couldn't reach NoteFusion. Check your connection and try again.";
     if (status === 429) err.message = "That's a lot of requests at once. Wait a moment and try again.";
     err.code = body && body.code;
@@ -142,7 +145,8 @@
         if (take.refocus) file.focus();
         return;
       }
-      if (!err.status || err.status === 408 || err.status === 429 || err.status >= 500) { kept = take; sayKept(); }
+      if (err.code === "PREVIEW_BUSY") { kept = take; sayKept(err.message + " ", take.refocus); status.appendChild(signupLink()); }
+      else if (!err.status || err.status === 408 || err.status === 429 || err.status >= 500) { kept = take; sayKept(); }
       else explain(err);
     });
   }
@@ -155,7 +159,8 @@
     if (focus) again.focus();
   }
   function explain(err) {
-    if (err.code === "PREVIEW_LIMIT_REACHED") { say(err.message + " ", "info"); status.appendChild(signupLink()); return; }
+    // Had already, or too many visitors at once (PREVIEW_BUSY, not had): either way the way on is a free account.
+    if (err.code === "PREVIEW_LIMIT_REACHED" || err.code === "PREVIEW_BUSY") { say(err.message + " ", "info"); status.appendChild(signupLink()); return; }
     say(err.message || "Something went wrong. Try again.", "error");
   }
   /** The way on once the preview is spent: the sign-up form itself, not the sign-in screen /app opens on. */
@@ -272,9 +277,9 @@
     });
   }
 
-  /** A file the API would refuse, said before it goes up: over 25 MB, or not a recording. */
+  /** A file the API would refuse, said before it goes up: over the preview's 10 MB (PreviewLimits.MaxUploadBytes), or not a recording. */
   function fileProblem(f) {
-    if (f.size > 25 * 1024 * 1024) return "That file is over 25 MB. Choose a shorter recording, or one saved as MP3 or M4A.";
+    if (f.size > 10 * 1024 * 1024) return "That file is over 10 MB, the free preview's limit. Create a free account to upload up to 25 MB, or choose a shorter recording.";
     var audio = /^audio\//.test(f.type || "") || /\.(wav|mp3|m4a|aac|flac|ogg|oga|opus|webm|mp4)$/i.test(f.name || "");
     return audio ? null : "That doesn't look like a recording. Choose an MP3, WAV, M4A, FLAC, OGG or WebM file.";
   }

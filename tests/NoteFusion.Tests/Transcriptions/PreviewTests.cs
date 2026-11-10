@@ -29,7 +29,7 @@ public class PreviewTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(PreviewLimits.Seconds, api.LastOptions!.MaxSeconds);
-        Assert.Equal(TranscribePriority.Normal, api.LastOptions.Priority);
+        Assert.Equal(TranscribePriority.Preview, api.LastOptions.Priority);   // behind every account's job
         var row = Assert.Single(h.Db.PreviewJobs);
         Assert.Equal(result.Value, row.JobId);
         Assert.Equal("browser-a", row.DeviceFingerprint);
@@ -115,12 +115,72 @@ public class PreviewTests
         var api = new FakeApi();
         h.ClientIp.Current = "102.89.1.1";
         for (var i = 0; i < PreviewLimits.PerAddressPerDay; i++)
+        {
             Assert.True((await Upload(h, api, $"browser-{i}").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+            await Settle(h);   // one after another, as a row of visitors on one Wi-Fi come
+        }
 
         // A cleared browser id is a new browser; the address it comes from is not.
         var refused = await Upload(h, api, "browser-new").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
 
         Assert.Equal("PREVIEW_LIMIT_REACHED", refused.Error.Code);
+    }
+
+    [Fact]
+    public async Task Visitors_previews_are_capped_together_so_they_never_crowd_out_the_accounts()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        for (var i = 0; i < PreviewLimits.MaxInFlight; i++)
+        {
+            h.ClientIp.Current = $"102.89.1.{i}";
+            Assert.True((await Upload(h, api, $"browser-{i}").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+        }
+
+        // The next visitor is entitled to a preview, but eight are already waiting or running.
+        h.ClientIp.Current = "102.89.2.1";
+        var busy = await Upload(h, api, "browser-late").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
+        Assert.Equal("PREVIEW_BUSY", busy.Error.Code);
+        Assert.Equal(ErrorType.Network, busy.Error.Type);   // not had: the client keeps the take and may send it again
+        Assert.Contains("free account", busy.Error.Message);
+        Assert.Equal(PreviewLimits.MaxInFlight, h.Db.PreviewJobs.Count());   // and nothing was recorded against the browser
+        Assert.Equal("PREVIEW_BUSY",
+            (await Link(h, api, "browser-late").Handle(new SubmitPreviewLinkCommand("https://youtu.be/dQw4w9WgXcQ"), default)).Error.Code);
+
+        // One finishes: there is room again.
+        h.Db.PreviewJobs.OrderBy(p => p.CreatedAtUtc).First().Complete(succeeded: true, null, Now);
+        await h.Db.SaveChangesAsync();
+        Assert.True((await Upload(h, api, "browser-late").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task One_address_may_have_two_previews_going_at_once_and_no_more()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        h.ClientIp.Current = "102.89.1.1";
+        for (var i = 0; i < PreviewLimits.MaxInFlightPerAddress; i++)
+            Assert.True((await Upload(h, api, $"browser-{i}").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+
+        Assert.Equal("PREVIEW_BUSY",
+            (await Upload(h, api, "browser-third").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).Error.Code);
+
+        // Another address is untouched by it...
+        h.ClientIp.Current = "41.58.7.7";
+        Assert.True((await Upload(h, api, "browser-elsewhere").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+
+        // ...and a row that somehow never settled stops holding its place after an hour.
+        h.ClientIp.Current = "102.89.1.1";
+        h.Clock.UtcNow = Now + PreviewLimits.InFlightFor + TimeSpan.FromMinutes(1);
+        Assert.True((await Upload(h, api, "browser-third").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+    }
+
+    /// <summary>Marks every preview still running as finished, as the worker's webhook does.</summary>
+    private static async Task Settle(TestHarness h)
+    {
+        foreach (var running in h.Db.PreviewJobs.Where(p => p.CompletedAtUtc == null).ToList())
+            running.Complete(succeeded: true, null, h.Clock.UtcNow);
+        await h.Db.SaveChangesAsync();
     }
 
     [Fact]

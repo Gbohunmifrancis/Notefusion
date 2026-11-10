@@ -108,6 +108,10 @@ public static class TranscriptionErrors
     public static readonly Error PreviewLimitReached =
         Error.Validation("PREVIEW_LIMIT_REACHED", "You've had your free preview. Sign in or create a free account to keep transcribing.");
 
+    /// <summary>Too many visitors' previews at once (<c>PreviewLimits.MaxInFlight</c>): this one was not had, and may be sent again.</summary>
+    public static readonly Error PreviewBusy =
+        Error.Network("PREVIEW_BUSY", "The free preview is busy right now. Create a free account to transcribe now, or try again in a few minutes.");
+
     public static readonly Error ProRequired =
         Error.Forbidden("BILLING_PRO_REQUIRED", "Sing-along grading is a Pro feature. Upgrade to have your takes marked note by note.");
 

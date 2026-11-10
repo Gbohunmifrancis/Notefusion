@@ -5,6 +5,7 @@ the worker boundary: status transitions, error surfacing, and the privacy
 guarantee that the audio file is deleted once the job ends (TRD par. 9).
 """
 
+import os
 import shutil
 import tempfile
 import threading
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from app.jobs.queue import (PRIORITY_HIGH, STAGE_QUEUED, STAGE_TRANSCRIBING, STATUS_DONE, STATUS_FAILED,
+from app.jobs.queue import (PRIORITY_HIGH, PRIORITY_PREVIEW, STAGE_QUEUED, STAGE_TRANSCRIBING, STATUS_DONE, STATUS_FAILED,
                             STATUS_PROCESSING, JobQueue)
 from app.pipeline.transcriber import LowConfidenceError, TranscribedNote, TranscriptionResult
 
@@ -600,7 +601,43 @@ def test_a_waiting_job_says_so_and_knows_its_place_in_line(monkeypatch):
         queue.shutdown(wait=True)
 
 
-@pytest.mark.parametrize("priority, rank", [(PRIORITY_HIGH, 0), ("normal", 1), ("studio", 2)])
+def test_a_visitors_preview_waits_behind_every_accounts_job(monkeypatch):
+    """Submitted first, a preview still starts after the free account's job and the Pro one that came
+    after it: a wave of visitors never makes a signed-in user wait."""
+    gate = threading.Event()
+    started: list[str] = []
+
+    def work(audio_path, **_kw):
+        started.append(audio_path.name.split("-")[-1].split(".")[0])
+        if started == ["running"]:
+            gate.wait(5.0)
+        return _result()
+
+    def audio(name: str) -> Path:
+        fd, path = tempfile.mkstemp(prefix="nf_queue_", suffix=f"-{name}.wav")
+        os.close(fd)
+        return Path(path)
+
+    monkeypatch.setattr("app.jobs.queue.transcribe", work)
+    queue = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        first = queue.submit(audio("running"), mode="melody", key=None, tempo=None)
+        _await_status(queue, first, STATUS_PROCESSING)
+        preview = queue.submit(audio("preview"), mode="melody", key=None, tempo=None, priority=PRIORITY_PREVIEW)
+        free = queue.submit(audio("free"), mode="melody", key=None, tempo=None)
+        pro = queue.submit(audio("pro"), mode="melody", key=None, tempo=None, priority=PRIORITY_HIGH)
+        # The visitor is told its place: both accounts' jobs are ahead of it.
+        assert (queue.queue_position(pro), queue.queue_position(free), queue.queue_position(preview)) == (0, 1, 2)
+        gate.set()
+        for jid in (pro, free, preview):
+            _await_status(queue, jid, STATUS_DONE)
+        assert started == ["running", "pro", "free", "preview"]
+    finally:
+        gate.set()
+        queue.shutdown(wait=True)
+
+
+@pytest.mark.parametrize("priority, rank", [(PRIORITY_HIGH, 0), ("normal", 1), ("preview", 2), ("studio", 3)])
 def test_a_song_waits_for_the_separation_in_its_own_lane(monkeypatch, priority, rank):
     from app.pipeline import separate
 

@@ -47,7 +47,9 @@ internal static class PreviewThrottle
     /// one, so this is a script), one that has had its preview (one that failed — a link YouTube refused, a
     /// recording with no notes — was not had, so it can be tried again; one still running holds it), one an
     /// account has already transcribed on (signing out is not a way back to free use), or an address past its
-    /// day's ceiling, which every attempt counts towards.
+    /// day's ceiling, which every attempt counts towards. A visitor with a claim is still asked to wait
+    /// (<see cref="TranscriptionErrors.PreviewBusy"/>) while <see cref="PreviewLimits.MaxInFlight"/> previews, or
+    /// <see cref="PreviewLimits.MaxInFlightPerAddress"/> from their address, are waiting or running.
     /// </summary>
     public static async Task<Error?> CheckAsync(
         IApplicationDbContext db, string? device, string? ip, DateTime utcNow, CancellationToken ct)
@@ -65,10 +67,20 @@ internal static class PreviewThrottle
             var used = await db.PreviewJobs.CountAsync(p => p.Ip == ip && p.CreatedAtUtc >= since, ct);
             if (used >= PreviewLimits.PerAddressPerDay) return TranscriptionErrors.PreviewLimitReached;
         }
+
+        // Entitled to one, but visitors' previews are capped together and per address so they never crowd the
+        // accounts' jobs out. (Counted outside any lock shared between visitors: two arriving at the same instant
+        // can both pass at the last place, which the cap can bear and a queue of visitors behind one lock could not.)
+        var inFlightSince = utcNow - PreviewLimits.InFlightFor;
+        var inFlight = db.PreviewJobs.Where(p => p.CompletedAtUtc == null && p.CreatedAtUtc >= inFlightSince);
+        if (ip is not null && await inFlight.CountAsync(p => p.Ip == ip, ct) >= PreviewLimits.MaxInFlightPerAddress)
+            return TranscriptionErrors.PreviewBusy;
+        if (await inFlight.CountAsync(ct) >= PreviewLimits.MaxInFlight)
+            return TranscriptionErrors.PreviewBusy;
         return null;
     }
 
-    public static TranscribeOptions Options => new() { MaxSeconds = PreviewLimits.Seconds };
+    public static TranscribeOptions Options => new() { MaxSeconds = PreviewLimits.Seconds, Priority = TranscribePriority.Preview };
 
     /// <summary>
     /// Locks the browser and the address for the length of one preview submit, from the check to the

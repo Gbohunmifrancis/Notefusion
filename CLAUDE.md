@@ -910,7 +910,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - The website is the top of the funnel: `POST /api/preview` / `/api/preview/link` make an anonymous
   30-second preview (one per `X-Device-Id`, ever — one running or succeeded; a failed one, a link YouTube refused,
   is not it — none without one or on a device an account has used, and 10 attempts a day per address, via
-  `PreviewJob` rows), polled at
+  `PreviewJob` rows). A visitor never holds up an account (`PreviewLimits`): previews run in the worker's own lane
+  (`TranscribePriority.Preview` → `priority=preview`, `queue.PRIORITY_PREVIEW`: Pro, accounts, visitors, the studio, in the
+  queue, the fetch threads and the separation's turn), at most 8 wait or run at once and 2 from one address (a row unsettled
+  for an hour stops counting), past which the visitor is told `PREVIEW_BUSY` (502, not had: web `preview.js` offers the
+  sign-up, the phone keeps the take), and a preview's file is 10 MB at most (an account's 25). Polled at
   `GET /api/preview/jobs/{id}` (and settled by the worker's webhook and the completion sweep,
   `SettlePreviewJobCommand`, so a closed tab does not leave one running) and claimed by the account that signs up (`POST …/claim`). Users carry
   a `SignupSource` ("web"/"mobile"), sheets count `ShareViews`, and `GetAnalyticsOverviewQuery`

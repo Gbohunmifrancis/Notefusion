@@ -25,7 +25,7 @@ namespace NoteFusion.Api.Controllers;
 [Route("api/preview")]
 public sealed class PreviewController : ApiControllerBase
 {
-    private const long MaxAudioBytes = 25 * 1024 * 1024;
+    private const long MaxAudioBytes = Application.Preview.PreviewLimits.MaxUploadBytes;
     private readonly ISender _sender;
 
     public PreviewController(ISender sender) => _sender = sender;

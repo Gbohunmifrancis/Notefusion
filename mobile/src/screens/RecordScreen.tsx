@@ -90,6 +90,7 @@ import {
   GUEST_MAX_SECONDS,
   GUEST_PREVIEW_TITLE,
   PREVIEW_MAX_BYTES,
+  PREVIEW_TOO_LARGE,
   guestRecordingLine,
   guestTakeFull,
   type PendingPreview,
@@ -956,13 +957,13 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // The kind of file only (never its name): a recording, or a score/MIDI read as it is.
       logAppEvent("file_picked", { kind: isScoreFile(asset.name) ? "score" : canImport(asset.name) ? "audio" : "unreadable", guest });
       if (guest) {
-        // The preview reads a recording, as the website's does: no scores, and 25 MB at most.
+        // The preview reads a recording, as the website's does: no scores, and 10 MB at most.
         if (!canImport(asset.name) || isScoreFile(asset.name)) {
           setPermError("That doesn't look like a recording. Choose an MP3, WAV, M4A, FLAC, OGG or WebM file.");
           return;
         }
         if ((asset.size ?? 0) > PREVIEW_MAX_BYTES) {
-          setPermError("That file is over 25 MB. Choose a shorter recording, or one saved as MP3 or M4A.");
+          setPermError(PREVIEW_TOO_LARGE);
           return;
         }
         await sendGuest(asset.uri, asset.name || "imported-audio.m4a");
