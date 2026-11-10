@@ -128,6 +128,23 @@ public class SupportChatTests
     }
 
     [Fact]
+    public async Task A_script_being_many_visitors_fills_the_hours_new_chats_and_no_account_is_turned_away()
+    {
+        using var w = new World();
+        // A visitor is only a key its browser made up: thirty of them in an hour is the hour's room.
+        for (var i = 0; i < SupportRules.VisitorThreadsPerHour; i++)
+            Assert.True((await w.Say("hello", key: $"visitor-key-number-{i:D12}")).IsSuccess);
+
+        Assert.Equal("SUPPORT_BUSY", (await w.Say("hello", key: "one-more-visitor-key-000000")).Error.Code);
+        // A thread already open goes on, and an account's own thread is never counted or refused.
+        Assert.True((await w.Say("still here", key: "visitor-key-number-000000000000")).IsSuccess);
+        Assert.True((await w.Say("I paid and nothing happened", userId: w.Customer().Id, key: null)).IsSuccess);
+
+        w.H.Clock.UtcNow = Now.AddHours(1).AddMinutes(1);
+        Assert.True((await w.Say("hello", key: "one-more-visitor-key-000000")).IsSuccess);
+    }
+
+    [Fact]
     public async Task Past_fifteen_messages_in_five_minutes_the_next_waits()
     {
         using var w = new World();

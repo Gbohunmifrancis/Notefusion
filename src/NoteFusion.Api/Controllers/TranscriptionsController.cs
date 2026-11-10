@@ -120,6 +120,7 @@ public sealed class TranscriptionsController : ApiControllerBase
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxAudioBytes)]
+    [EnableRateLimiting(AuthRateLimiting.Submit)]
     [NoActivity]
     public async Task<IActionResult> Submit(
         [FromForm] SubmitTranscriptionRequest request,
@@ -154,6 +155,7 @@ public sealed class TranscriptionsController : ApiControllerBase
     /// one-minute preview to see what it does. Returns the job envelope to poll, like an upload.
     /// </summary>
     [HttpPost("link")]
+    [EnableRateLimiting(AuthRateLimiting.LinkInfo)] // a section given is looked up on the worker, as link/info is
     [NoActivity]
     public async Task<IActionResult> SubmitLink([FromBody] SubmitLinkRequest request, CancellationToken ct)
     {
@@ -186,6 +188,7 @@ public sealed class TranscriptionsController : ApiControllerBase
     [HttpPost("grade")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxAudioBytes)]
+    [EnableRateLimiting(AuthRateLimiting.Submit)]
     public async Task<IActionResult> Grade([FromForm] GradeTakeRequest request, CancellationToken ct)
     {
         if (request.Audio is null || request.Audio.Length == 0)
@@ -221,6 +224,7 @@ public sealed class TranscriptionsController : ApiControllerBase
     /// holds. A transcription never carries parts unasked; this is where they come from.
     /// </summary>
     [HttpPost("harmonise")]
+    [EnableRateLimiting(AuthRateLimiting.Submit)]
     public async Task<IActionResult> Harmonise([FromBody] HarmoniseSheetCommand command, CancellationToken ct)
         => HandleResult(await _sender.Send(command, ct));
 

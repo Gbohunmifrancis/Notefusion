@@ -198,6 +198,61 @@ public class OutreachTests
     }
 
     [Fact]
+    public async Task Opening_the_unsubscribe_link_only_asks_and_its_button_or_the_mail_apps_one_click_does_it()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Account(h, "ada@example.com", "Ada", Now.AddDays(-3));
+        var tokens = new HmacEmailUnsubscribeTokens(h.Keys);
+        var token = tokens.Create(ada);
+        var controller = new NoteFusion.Api.Controllers.EmailController(new UnsubscribeSender(h, tokens))
+        {
+            ControllerContext = new() { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() },
+        };
+
+        // A mail scanner or a link preview opens every link in an email: opening it changes nothing.
+        var asked = Assert.IsType<Microsoft.AspNetCore.Mvc.ContentResult>(controller.Unsubscribe(token));
+        Assert.Empty(h.Db.EmailOptOuts);
+        Assert.Contains($"action=\"/api/email/unsubscribe/confirm?token={Uri.EscapeDataString(token)}\"", asked.Content);
+        Assert.Contains("method=\"post\"", asked.Content);
+        Assert.Contains("form-action 'self'", controller.Response.Headers.ContentSecurityPolicy.ToString());
+        // Whatever is put in the link is text in the page, never markup.
+        var odd = Assert.IsType<Microsoft.AspNetCore.Mvc.ContentResult>(controller.Unsubscribe("\"><script>alert(1)</script>"));
+        Assert.DoesNotContain("<script", odd.Content);
+
+        // The button does it, and says so.
+        var done = Assert.IsType<Microsoft.AspNetCore.Mvc.ContentResult>(await controller.ConfirmUnsubscribe(token, default));
+        Assert.Equal(200, done.StatusCode);
+        Assert.Contains("You&#39;re unsubscribed", done.Content);
+        Assert.Equal(ada, Assert.Single(h.Db.EmailOptOuts).UserId);
+        var bad = Assert.IsType<Microsoft.AspNetCore.Mvc.ContentResult>(await controller.ConfirmUnsubscribe("not-a-token", default));
+        Assert.Equal(400, bad.StatusCode);
+
+        // The mail app's own one-click button (List-Unsubscribe-Post) still unsubscribes with an empty answer.
+        h.Db.EmailOptOuts.RemoveRange(h.Db.EmailOptOuts);
+        h.Db.SaveChanges();
+        Assert.IsType<Microsoft.AspNetCore.Mvc.OkResult>(await controller.OneClickUnsubscribe(token, default));
+        Assert.Single(h.Db.EmailOptOuts);
+    }
+
+    private sealed class UnsubscribeSender(TestHarness h, HmacEmailUnsubscribeTokens tokens) : MediatR.ISender
+    {
+        public Task<TResponse> Send<TResponse>(MediatR.IRequest<TResponse> request, CancellationToken cancellationToken = default)
+            => (Task<TResponse>)(object)new UnsubscribeEmailCommandHandler(h.Db, h.Clock, tokens)
+                .Handle((UnsubscribeEmailCommand)(object)request, cancellationToken);
+
+        public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default) where TRequest : MediatR.IRequest
+            => throw new NotSupportedException();
+
+        public Task<object?> Send(object request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(MediatR.IStreamRequest<TResponse> request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+    }
+
+    [Fact]
     public async Task The_unsubscribe_link_in_the_email_opts_the_account_out_and_a_forged_one_does_not()
     {
         using var h = new TestHarness(Now);

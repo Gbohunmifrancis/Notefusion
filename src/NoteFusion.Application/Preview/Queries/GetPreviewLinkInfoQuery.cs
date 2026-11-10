@@ -1,4 +1,5 @@
 using MediatR;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Preview.Commands;
@@ -37,7 +38,7 @@ public sealed class GetPreviewLinkInfoQueryHandler : IRequestHandler<GetPreviewL
     {
         if (!SongLinks.TryExtract(request.Url, out var url))
             return TranscriptionErrors.InvalidLink;
-        if (await PreviewThrottle.CheckAsync(_db, _device.Current, _ip.Current, _clock.UtcNow, ct) is { } refused)
+        if (await PreviewThrottle.CheckAsync(_db, _device.Current, NetworkAddress.Subscriber(_ip.Current), _clock.UtcNow, ct) is { } refused)
             return refused;
 
         var resolved = await _api.ResolveLinkAsync(url, ct);

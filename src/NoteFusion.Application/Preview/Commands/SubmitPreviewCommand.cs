@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
@@ -137,7 +138,7 @@ public sealed class SubmitPreviewCommandHandler : IRequestHandler<SubmitPreviewC
             return TranscriptionErrors.InvalidTimeSignature;
 
         var device = _device.Current;
-        var ip = _ip.Current;
+        var ip = NetworkAddress.Subscriber(_ip.Current); // an IPv6 /64 is one visitor, not 2^64
         await using var lease = await PreviewThrottle.LockAsync(_gate, device, ip, cancellationToken);
         if (await PreviewThrottle.CheckAsync(_db, device, ip, _clock.UtcNow, cancellationToken) is { } refused)
             return refused;
@@ -208,7 +209,7 @@ public sealed class SubmitPreviewLinkCommandHandler : IRequestHandler<SubmitPrev
             return TranscriptionErrors.InvalidTimeSignature;
 
         var device = _device.Current;
-        var ip = _ip.Current;
+        var ip = NetworkAddress.Subscriber(_ip.Current); // an IPv6 /64 is one visitor, not 2^64
         await using var lease = await PreviewThrottle.LockAsync(_gate, device, ip, cancellationToken);
         if (await PreviewThrottle.CheckAsync(_db, device, ip, _clock.UtcNow, cancellationToken) is { } refused)
             return refused;

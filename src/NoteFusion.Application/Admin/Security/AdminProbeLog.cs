@@ -1,5 +1,4 @@
-using System.Net;
-using System.Net.Sockets;
+using NoteFusion.Application.Common;
 
 namespace NoteFusion.Application.Admin.Security;
 
@@ -43,24 +42,8 @@ public sealed class AdminProbeLog
     }
 
     /// <summary>The addresses to tell the admins about now, each once per <see cref="Quiet"/>.</summary>
-    /// <summary>
-    /// Who an address belongs to: itself, or for IPv6 its /64, which is what one subscriber is handed. Counted per
-    /// address, a prober with a /64 would never reach the threshold and would fill the log's room with one-offs.
-    /// </summary>
-    public static string Subscriber(string? address)
-    {
-        if (string.IsNullOrWhiteSpace(address))
-            return "unknown";
-        if (!IPAddress.TryParse(address.Trim(), out var ip))
-            return address.Trim();
-        if (ip.IsIPv4MappedToIPv6)
-            return ip.MapToIPv4().ToString();
-        if (ip.AddressFamily != AddressFamily.InterNetworkV6)
-            return ip.ToString();
-        var bytes = ip.GetAddressBytes();
-        Array.Clear(bytes, 8, 8);
-        return new IPAddress(bytes) + "/64";
-    }
+    /// <summary>The subscriber an address belongs to (<see cref="NetworkAddress.Subscriber"/>): a prober with a whole IPv6 /64 is one.</summary>
+    public static string Subscriber(string? address) => NetworkAddress.Subscriber(address) ?? "unknown";
 
     public IReadOnlyList<AdminProbe> Drain(DateTime utcNow)
     {

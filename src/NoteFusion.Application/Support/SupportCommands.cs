@@ -40,6 +40,10 @@ public static class SupportErrors
     public static readonly Error TooFast = Error.Validation(
         "SUPPORT_TOO_FAST", "That's a lot of messages at once. Give us a moment to read them.");
 
+    /// <summary>Too many website visitors started a chat in the last hour (<see cref="SupportRules.VisitorThreadsPerHour"/>).</summary>
+    public static readonly Error Busy = Error.Validation(
+        "SUPPORT_BUSY", "The chat is busy right now. Email hello@notefusion.studio, or try again in a little while.");
+
     public static readonly Error NotFound = Error.NotFound("SUPPORT_NOT_FOUND", "That conversation is gone.");
 }
 
@@ -47,6 +51,13 @@ public static class SupportRules
 {
     /// <summary>A customer's messages in <see cref="BurstWindow"/> before the next is refused (a script, not a person).</summary>
     public const int BurstLimit = 15;
+
+    /// <summary>
+    /// New chats from website visitors in an hour, in all. A visitor is only a key the browser made up, so a script
+    /// can be as many visitors as it likes; each new thread pushes the admins and has the assistant read it. Past
+    /// this a visitor is told the chat is busy. An account's thread is never counted or refused.
+    /// </summary>
+    public const int VisitorThreadsPerHour = 30;
     public static readonly TimeSpan BurstWindow = TimeSpan.FromMinutes(5);
 
     /// <summary>A thread shows its newest this many messages.</summary>
@@ -182,7 +193,13 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
             if (_caller.UserId is { } userId)
                 conversation = SupportConversation.ForAccount(userId, now);
             else if (SupportRules.HashKey(request.VisitorKey) is { } hash)
+            {
+                var hourAgo = now.AddHours(-1);
+                if (await _db.SupportConversations.CountAsync(c => c.UserId == null && c.CreatedAtUtc > hourAgo, ct)
+                    >= SupportRules.VisitorThreadsPerHour)
+                    return SupportErrors.Busy;
                 conversation = SupportConversation.ForVisitor(hash, now);
+            }
             else
                 return SupportErrors.NoCaller;
             _db.SupportConversations.Add(conversation);

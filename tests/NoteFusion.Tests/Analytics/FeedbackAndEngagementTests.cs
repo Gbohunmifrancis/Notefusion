@@ -183,6 +183,26 @@ public class FeedbackAndEngagementTests
     public void The_platform_is_read_off_the_user_agent(string agent, string? label)
         => Assert.Equal(label, NoteFusion.Api.Common.RequestClientApp.Label(agent));
 
+    [Fact]
+    public async Task An_account_sending_feedback_as_fast_as_it_can_is_told_to_wait()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Signup(h, "ada@example.com", "Ada Obi");
+        var bob = Signup(h, "bob@example.com", "Bob Eze");
+        SubmitFeedbackCommandHandler Handler(Guid userId) => new(h.Db, new StubCurrentUser(userId), h.Clock, new StubClientApp("app"));
+        var help = new SubmitFeedbackCommand(UserFeedback.FeedbackKind, Message: "Please help, my payment did not go through");
+
+        for (var i = 0; i < FeedbackLimits.PerHour; i++)
+            Assert.True((await Handler(ada).Handle(help, default)).IsSuccess);
+
+        Assert.Equal("FEEDBACK_TOO_MANY", (await Handler(ada).Handle(help, default)).Error.Code);
+        Assert.Equal(FeedbackLimits.PerHour, h.Db.UserFeedback.Count(f => f.UserId == ada));
+        // Someone else's is their own count, and an hour on the first account is heard again.
+        Assert.True((await Handler(bob).Handle(help, default)).IsSuccess);
+        h.Clock.UtcNow = Now.AddHours(1).AddMinutes(1);
+        Assert.True((await Handler(ada).Handle(help, default)).IsSuccess);
+    }
+
     private static async Task<FeedbackPromptsDto> Prompts(TestHarness h, Guid userId, string client)
         => (await new GetFeedbackPromptsQueryHandler(h.Db, new StubCurrentUser(userId), h.Clock)
             .Handle(new GetFeedbackPromptsQuery(client), default)).Value;
