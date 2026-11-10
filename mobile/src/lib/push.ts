@@ -29,6 +29,8 @@ const ASKED_KEY = '@notefusion_push_asked';
 
 /** Android channel for the daily practice nudge. See {@link ensureRemindersChannel}. */
 export const REMINDER_CHANNEL_ID = 'reminders';
+/** The Android channel tip notifications arrive on (C# `TipPushRules.Channel`). */
+export const TIPS_CHANNEL_ID = 'tips';
 
 /**
  * The same reminders without a sound, for someone who switched notification sounds off: the server sends on
@@ -252,6 +254,14 @@ export async function registerForPushAsync(
       lightColor: colors.accent,
     });
     await ensureRemindersChannel();
+    // "Tips for you" as notifications (C# `TipPushRules.Channel`): their own channel, so they can be muted apart from
+    // the transcriptions and the practice reminders. Made before the registration below tells the server (`tips`).
+    await Notifications.setNotificationChannelAsync(TIPS_CHANNEL_ID, {
+      name: 'Tips for you',
+      description: 'A suggestion now and then, from what you have done in NoteFusion.',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lightColor: colors.accent,
+    });
   }
 
   const projectId =

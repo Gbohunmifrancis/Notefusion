@@ -104,10 +104,18 @@ public class DeviceToken : BaseEntity
     public void MutePaymentAlerts(DateTime? untilUtc, DateTime utcNow)
         => PaymentAlertsMutedUntilUtc = untilUtc is { } until && until > utcNow ? until : null;
 
+    /// <summary>
+    /// This phone's app code knows the "tips" channel and where a tip's tap goes, so it may be sent tip notifications
+    /// (<c>Application/Me/Tips/TipPushes.cs</c>). Said by the code at every registration, as <see cref="ServerReminders"/>
+    /// is; false from code older than them, which is never sent one.
+    /// </summary>
+    public bool TipPushes { get; private set; }
+
     public static DeviceToken Create(
-        Guid userId, string token, string platform, int appBuild, DateTime utcNow, bool serverReminders = false)
+        Guid userId, string token, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
         => new()
         {
+            TipPushes = tipPushes,
             Id = Guid.NewGuid(),
             UserId = Guard.AgainstEmpty(userId),
             Token = Guard.NotNullOrWhiteSpace(token),
@@ -128,10 +136,11 @@ public class DeviceToken : BaseEntity
     /// it only has to stop the notice for a given release repeating, and the next release moves past
     /// it regardless.
     /// </remarks>
-    public void ReportBuild(int appBuild, DateTime utcNow, bool serverReminders = false)
+    public void ReportBuild(int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
     {
         AppBuild = appBuild;
         ServerReminders = serverReminders;
+        TipPushes = tipPushes;
         UpdatedAt = utcNow;
     }
 

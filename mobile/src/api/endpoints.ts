@@ -237,9 +237,12 @@ export const devicesApi = {
    * `serverReminders: true` tells the server this code takes its practice reminders by push and no longer
    * schedules its own (`lib/practiceReminder`). The native build cannot say that — the change ships over the
    * air and leaves `appBuild` as it was — so a phone still on older code (which leaves it out) is skipped.
+   *
+   * `tips: true` says the same of tip notifications: this code has their channel (`lib/push`) and opens where a
+   * tip's tap goes (`lib/navTargets`), so the server may send them here.
    */
   register: (token: string, platform: "ios" | "android" | "web", appBuild = 0) =>
-    api.post("/api/devices", { token, platform, appBuild, serverReminders: true }).then(() => undefined),
+    api.post("/api/devices", { token, platform, appBuild, serverReminders: true, tips: true }).then(() => undefined),
   unregister: (token: string) =>
     api.delete("/api/devices", { data: { token } }).then(() => undefined),
 };

@@ -152,6 +152,63 @@ public static class UserTipRules
     private static string Clip(string s, int max) => s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
 }
 
+/// <summary>
+/// Reads <see cref="TipFacts"/> for one account: its newest job, its sheets, whether it ever practised, and for a free
+/// account what it may still transcribe. <paramref name="device"/> is the phone asking (null from a worker, where only
+/// the account and its inbox are counted, and the trial, which wants a device, reads as none left).
+/// </summary>
+public static class UserTipFacts
+{
+    private const int SheetsRead = 500;
+
+    public static async Task<TipFacts> ReadAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, string? country, string? device, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        var last = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
+            .OrderByDescending(j => j.CreatedAtUtc)
+            .Select(j => new { j.JobId, j.CreatedAtUtc, j.FailureCode, Failed = j.SettledAtUtc != null && j.ResultJson == null })
+            .FirstOrDefaultAsync(ct);
+        var everFinished = last is not null && await db.TranscriptionJobs.AnyAsync(j => j.UserId == userId && j.ResultJson != null, ct);
+        var waitingSince = now.AddDays(-UserTipRules.WaitingDays);
+        var waiting = await db.Transcriptions.AsNoTracking()
+            .Where(t => t.UserId == userId && t.SavedAutomatically && t.OpenedAtUtc == null && t.CreatedAtUtc > waitingSince)
+            .OrderByDescending(t => t.CreatedAtUtc).Select(t => new { t.Id, t.Title }).FirstOrDefaultAsync(ct);
+        var sheets = await db.Transcriptions.AsNoTracking().Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAtUtc).Take(SheetsRead)
+            .Select(t => new
+            {
+                Kept = !t.SavedAutomatically || t.OpenedAtUtc != null,
+                Parts = t.PartsMusicXml != null,
+                Shared = t.ShareToken != null || t.ChoirId != null,
+            })
+            .ToListAsync(ct);
+        var shared = sheets.Any(s => s.Shared) || await db.FolderShares.AnyAsync(f => f.UserId == userId, ct);
+        var practised = await db.PracticeSessions.AnyAsync(p => p.UserId == userId, ct);
+        var isPro = await ProStatus.IsProAsync(db, clock, userId, ct);
+        var allowance = isPro ? null : await TrialUsage.ReadAsync(db, userId, device, country, now, ct);
+        var weekStart = FreeTier.WeekStart(now);
+
+        return new TipFacts(
+            now,
+            isPro,
+            EverSent: last is not null,
+            EverFinished: everFinished,
+            LastFailed: last is { Failed: true } && now - last.CreatedAtUtc <= TimeSpan.FromDays(UserTipRules.RescueDays)
+                ? (last.JobId, last.FailureCode)
+                : null,
+            Waiting: waiting is null ? null : (waiting.Id, waiting.Title),
+            KeptSheets: sheets.Count(s => s.Kept),
+            HasParts: sheets.Any(s => s.Parts),
+            Shared: shared,
+            Practised: practised,
+            TrialRemaining: allowance?.TrialRemaining ?? 0,
+            FreeRemaining: allowance?.FreeRemaining ?? 0,
+            SentThisWeek: last is not null && last.CreatedAtUtc >= weekStart,
+            LastSentUtc: last?.CreatedAtUtc);
+    }
+}
+
 public sealed record GetMyTipQuery : IRequest<Result<UserTipStateDto>>;
 
 /// <summary><c>PUT /api/me/tip</c>: turns "Tips for you" on or off for the account, everywhere it signs in.</summary>
@@ -161,8 +218,6 @@ public sealed class UserTipHandlers :
     IRequestHandler<GetMyTipQuery, Result<UserTipStateDto>>,
     IRequestHandler<SetMyTipsCommand, Result<UserTipStateDto>>
 {
-    private const int SheetsRead = 500;
-
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _user;
     private readonly IDateTimeProvider _clock;
@@ -190,47 +245,7 @@ public sealed class UserTipHandlers :
             return new UserTipStateDto(false, null);
 
         var now = _clock.UtcNow;
-        var last = await _db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
-            .OrderByDescending(j => j.CreatedAtUtc)
-            .Select(j => new { j.JobId, j.CreatedAtUtc, j.FailureCode, Failed = j.SettledAtUtc != null && j.ResultJson == null })
-            .FirstOrDefaultAsync(ct);
-        var everFinished = last is not null && await _db.TranscriptionJobs.AnyAsync(j => j.UserId == userId && j.ResultJson != null, ct);
-        var waitingSince = now.AddDays(-UserTipRules.WaitingDays);
-        var waiting = await _db.Transcriptions.AsNoTracking()
-            .Where(t => t.UserId == userId && t.SavedAutomatically && t.OpenedAtUtc == null && t.CreatedAtUtc > waitingSince)
-            .OrderByDescending(t => t.CreatedAtUtc).Select(t => new { t.Id, t.Title }).FirstOrDefaultAsync(ct);
-        var sheets = await _db.Transcriptions.AsNoTracking().Where(t => t.UserId == userId)
-            .OrderByDescending(t => t.CreatedAtUtc).Take(SheetsRead)
-            .Select(t => new
-            {
-                Kept = !t.SavedAutomatically || t.OpenedAtUtc != null,
-                Parts = t.PartsMusicXml != null,
-                Shared = t.ShareToken != null || t.ChoirId != null,
-            })
-            .ToListAsync(ct);
-        var shared = sheets.Any(s => s.Shared) || await _db.FolderShares.AnyAsync(f => f.UserId == userId, ct);
-        var practised = await _db.PracticeSessions.AnyAsync(p => p.UserId == userId, ct);
-        var isPro = await ProStatus.IsProAsync(_db, _clock, userId, ct);
-        var allowance = isPro ? null : await TrialUsage.ReadAsync(_db, userId, _device.Current, account.Country, now, ct);
-        var weekStart = FreeTier.WeekStart(now);
-
-        var facts = new TipFacts(
-            now,
-            isPro,
-            EverSent: last is not null,
-            EverFinished: everFinished,
-            LastFailed: last is { Failed: true } && now - last.CreatedAtUtc <= TimeSpan.FromDays(UserTipRules.RescueDays)
-                ? (last.JobId, last.FailureCode)
-                : null,
-            Waiting: waiting is null ? null : (waiting.Id, waiting.Title),
-            KeptSheets: sheets.Count(s => s.Kept),
-            HasParts: sheets.Any(s => s.Parts),
-            Shared: shared,
-            Practised: practised,
-            TrialRemaining: allowance?.TrialRemaining ?? 0,
-            FreeRemaining: allowance?.FreeRemaining ?? 0,
-            SentThisWeek: last is not null && last.CreatedAtUtc >= weekStart,
-            LastSentUtc: last?.CreatedAtUtc);
+        var facts = await UserTipFacts.ReadAsync(_db, _clock, userId, account.Country, _device.Current, ct);
         // What is already measured, never a fresh read: a person's Home does not wait on the Advisor's three months of rows.
         return new UserTipStateDto(true, UserTipRules.Pick(facts, UserTipRules.SureOf(_drivers.Get(now))));
     }

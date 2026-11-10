@@ -76,6 +76,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<EngineSample> EngineSamples => Set<EngineSample>();
     public DbSet<AdvisorNote> AdvisorNotes => Set<AdvisorNote>();
     public DbSet<AdvisorAlert> AdvisorAlerts => Set<AdvisorAlert>();
+    public DbSet<TipPush> TipPushes => Set<TipPush>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

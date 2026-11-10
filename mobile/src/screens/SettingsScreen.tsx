@@ -453,7 +453,7 @@ export function SettingsScreen({ navigation }: Props) {
         <Row
           icon="reward"
           label="Tips for you"
-          hint="One suggestion on Home, from what you've done"
+          hint="On Home, and a notification now and then"
           dim={tipsOn === null}
           toggle={{ value: tipsOn ?? false, onChange: (on) => void toggleTips(on), disabled: tipsOn === null }}
         />

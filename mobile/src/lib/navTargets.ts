@@ -91,6 +91,8 @@ const NOTIFICATION_TARGETS: Record<string, Entry> = {
   Record: { target: () => ({ kind: "tab", tab: "Record" }) },
   /** Every practice reminder the server pushes (C# `PracticeReminderService.Message`): the Practice tab. */
   Practice: { target: () => ({ kind: "tab", tab: "Practice" }) },
+  /** A tip about the saved sheets (C# `TipPushRules.Message`: four parts, sharing, a sheet with no job to open): the Library tab. */
+  Library: { target: () => ({ kind: "tab", tab: "Library" }) },
 };
 
 /**

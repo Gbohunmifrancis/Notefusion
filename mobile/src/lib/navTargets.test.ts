@@ -19,6 +19,8 @@ test("the admin's own bar: Overview, Payments, Users, Health, More", () => {
 
 test("a practice reminder opens the Practice tab, and the record nudge the Record tab", () => {
   assert.deepEqual(notificationTarget("Practice"), { kind: "tab", tab: "Practice" });
+  // A tip about the saved sheets (the server's tip notifications).
+  assert.deepEqual(notificationTarget("Library"), { kind: "tab", tab: "Library" });
   assert.deepEqual(notificationTarget("Record"), { kind: "tab", tab: "Record" });
 });
 
