@@ -186,15 +186,17 @@ function LockScreen({ open, reason }: { open: boolean; reason: LockReason }) {
                 )}
                 Unlock with passkey
               </Button>
-              <Button
-                type="button"
-                variant="link"
-                onClick={() => choose("password")}
-                disabled={pending}
-                className="h-auto px-1.5 py-1"
-              >
-                Use your password
-              </Button>
+              {check.canPassword && (
+                <Button
+                  type="button"
+                  variant="link"
+                  onClick={() => choose("password")}
+                  disabled={pending}
+                  className="h-auto px-1.5 py-1"
+                >
+                  Use your password
+                </Button>
+              )}
             </div>
           ) : (
             <form onSubmit={unlock}>

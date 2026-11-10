@@ -91,6 +91,10 @@ public static class AdminPhoneLockErrors
 
     public static readonly Error BadPurpose = Error.Validation(
         "ADMIN_CODE_PURPOSE", "Ask for a code to set Admin up or to open it.");
+
+    /// <summary>The console's refusal of the password once the admin has a passkey (<see cref="ConsolePasskeyRule"/>).</summary>
+    public static readonly Error PasskeyRequired = Error.Forbidden(
+        "ADMIN_PASSKEY_REQUIRED", "The console opens with your passkey. Use the passkey on this device or your phone.");
 }
 
 /// <summary>

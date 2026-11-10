@@ -46,7 +46,9 @@ public sealed class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearer
         // deleted since it was issued, and an access token lives for up to an hour.
         options.Events = new JwtBearerEvents
         {
-            OnTokenValidated = ActiveAccountChecks.RejectInactiveAccountAsync
+            OnTokenValidated = ActiveAccountChecks.RejectInactiveAccountAsync,
+            // An admin's token that has only run out still gets its 401 from an admin route (AdminRouteGuard).
+            OnAuthenticationFailed = AdminRouteGuard.NoteExpiredAdminTokenAsync
         };
     }
 }

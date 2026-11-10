@@ -120,8 +120,9 @@ public sealed class UnlockConsoleWithPasskeyCommandHandler
 // ── With the password ───────────────────────────────────────────────────────────────────────────────────────────
 
 /// <summary>
-/// Opens a console pass with the account password, for a computer with no passkey. The sign-in form's lockout applies
-/// (<see cref="AdminPassword"/>), so it is no way round it.
+/// Opens a console pass with the account password, for an admin with no passkey yet (<see cref="ConsolePasskeyRule"/>:
+/// with one, 403 <c>ADMIN_PASSKEY_REQUIRED</c>). The sign-in form's lockout applies (<see cref="AdminPassword"/>), so it
+/// is no way round it.
 /// </summary>
 public sealed record UnlockConsoleWithPasswordCommand(string Password, string? Session = null)
     : IRequest<Result<AdminPhoneSessionDto>>;
@@ -143,10 +144,11 @@ public sealed class UnlockConsoleWithPasswordCommandHandler
     private readonly IAdminPhoneLock _lock;
     private readonly IDateTimeProvider _clock;
     private readonly IQuotaGate _gate;
+    private readonly ConsolePasskeyRule _passkeys;
 
     public UnlockConsoleWithPasswordCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock passes,
-        IDateTimeProvider clock, IQuotaGate gate)
+        IDateTimeProvider clock, IQuotaGate gate, ConsolePasskeyRule? passkeys = null)
     {
         _db = db;
         _caller = caller;
@@ -154,12 +156,15 @@ public sealed class UnlockConsoleWithPasswordCommandHandler
         _lock = passes;
         _clock = clock;
         _gate = gate;
+        _passkeys = passkeys ?? new ConsolePasskeyRule(db);
     }
 
     public async Task<Result<AdminPhoneSessionDto>> Handle(UnlockConsoleWithPasswordCommand request, CancellationToken ct)
     {
         if (_caller.UserId is not { } userId)
             return AdminErrors.NotAuthenticated;
+        if (!await _passkeys.PasswordOpensConsoleAsync(userId, ct))
+            return AdminPhoneLockErrors.PasskeyRequired;
 
         // One guess at a time per account, sharing the sign-in form's count (QuotaGateExtensions.SignInKey).
         var email = await _db.Users.Where(u => u.Id == userId).Select(u => u.Email).FirstOrDefaultAsync(ct);

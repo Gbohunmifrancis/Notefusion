@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
 using NoteFusion.Api.RateLimiting;
+using NoteFusion.Application.Admin.PhoneLock;
 using NoteFusion.Application.Auth.Commands;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Api.Controllers;
 
@@ -22,12 +24,15 @@ public sealed class AuthController : ApiControllerBase
     private readonly IAdminPhoneLock _passes;
     private readonly IClientApp _client;
     private readonly IDateTimeProvider _clock;
+    private readonly ConsolePasskeyRule _passkeys;
 
-    public AuthController(ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock)
+    public AuthController(
+        ISender sender, IAdminPhoneLock passes, IClientApp client, IDateTimeProvider clock, ConsolePasskeyRule passkeys)
     {
         _sender = sender;
         _passes = passes;
         _client = client;
+        _passkeys = passkeys;
         _clock = clock;
     }
 
@@ -76,7 +81,9 @@ public sealed class AuthController : ApiControllerBase
     public async Task<IActionResult> Login(LoginCommand command, CancellationToken ct)
     {
         var result = await _sender.Send(command, ct);
-        if (result.IsSuccess)
+        // The password is the console's key only until the admin has a passkey (ConsolePasskeyRule).
+        if (result.IsSuccess && result.Value.User.Role == nameof(UserRole.Admin)
+            && await _passkeys.PasswordOpensConsoleAsync(result.Value.User.Id, ct))
             AdminConsolePass.Attach(HttpContext, result.Value, _passes, _client, _clock);
         return HandleResult(result);
     }

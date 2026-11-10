@@ -135,6 +135,10 @@ builder.Services.AddSingleton<UserAccessCache>();
 builder.Services.AddSingleton<NoteFusion.Api.Blog.BlogReadsCache>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, CurrentAdminHandler>();
 builder.Services.AddSingleton(builder.Configuration.GetSection("AdminPhoneLock").Get<AdminPhoneLockSettings>() ?? new AdminPhoneLockSettings());
+// AdminPhoneLock__RequirePasskey: once an admin has a passkey, the password alone no longer opens the console.
+builder.Services.AddSingleton(builder.Configuration.GetSection("AdminPhoneLock").Get<NoteFusion.Application.Admin.PhoneLock.ConsolePasskeySettings>()
+    ?? new NoteFusion.Application.Admin.PhoneLock.ConsolePasskeySettings());
+builder.Services.AddScoped<NoteFusion.Application.Admin.PhoneLock.ConsolePasskeyRule>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, UnlockedPhoneHandler>();
 builder.Services.AddSingleton<Microsoft.AspNetCore.Authorization.IAuthorizationMiddlewareResultHandler, UnlockedPhoneResultHandler>();
 
@@ -175,12 +179,8 @@ originsSet.Add("https://notefusion.studio");
 // The admin dashboard's own subdomain. It is a separate origin from the marketing site, so
 // listing the apex is not enough — without this line every call from the console is blocked.
 originsSet.Add("https://admin.notefusion.studio");
-originsSet.Add("https://notefusion-web.vercel.app");
-// Vercel's generated alias for the dashboard project. `<project>.vercel.app` was already taken
-// globally, so the production URL carries a random suffix — it is the origin the browser actually
-// sends, and it is stable for the life of the project.
-originsSet.Add("https://web-admin-blue-two.vercel.app");
-originsSet.Add("https://notefusion-privacy.vercel.app");
+// No *.vercel.app origin: the site and the console moved to Cloudflare, and a Vercel project name that is given up
+// can be taken by anyone.
 
 var allowedOrigins = originsSet.ToArray();
 
@@ -301,6 +301,8 @@ if (MaintenanceModeMiddleware.IsEnabled(app.Configuration))
 // message the browser refuses to hand over.
 app.UseRateLimiter();
 
+// Before authentication so it sees the answer every later step settled on (it reads the caller after they ran).
+app.UseMiddleware<AdminProbeMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 

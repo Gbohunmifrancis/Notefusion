@@ -29,6 +29,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   only, 30 days, ten per admin; `lib/consoleTrust`, `POST …/console-lock/trust`) and trades it for a pass whenever it finds itself
   locked (`…/trusted`; a reload, a new tab, the hour, an API restart). That pass is never fresh, so the confirmations above still
   ask; sign-out forgets the browser, and Settings › Remembered browsers lists and forgets them.
+  The password is the console's key only until the admin has a passkey (`ConsolePasskeyRule`, `AdminPhoneLock__RequirePasskey`,
+  default on; variable `ADMIN_CONSOLE_REQUIRE_PASSKEY=false` lets back in an admin who lost every one): with one, a password
+  sign-in gets no pass and `…/console-lock/password` answers `ADMIN_PASSKEY_REQUIRED`, and the console offers no password
+  (`IdentityCheck` `canPassword`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
+  `AdminRouteGuard`): no token, a forged one or an account the database does not call an admin gets the bare 404 of a made-up
+  route; only an admin's own expired token keeps its 401 (so it is refreshed), and a locked admin their 403. Each such 404 under
+  `/api/admin` is counted per address (`AdminProbeMiddleware`, `AdminProbeLog`, in memory), and `AdminSecurityAlertWorker`
+  (30 s, `SendAdminSecurityAlertsCommand`, `AdminSecurityAlerts__Enabled`) tells every admin's console and phone of an admin
+  sign-in, a newly remembered browser, an added passkey, and 10 refused requests in 10 minutes from one address (once an
+  hour each; the address goes to the log). The console is served with a content policy and HSTS (`web-admin/public/_headers`:
+  scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
+  avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
   Web push (the web app with its tab closed): `WebPushSubscription` rows (unique endpoint, known push services only,
   `/api/push/web/key|subscriptions`), sent beside the Expo push by `NotifyTranscriptionReadyCommand` via `WebPushSender`
   (Lib.Net.Http.WebPush over `OutboundResilience.WebPush`, a breaker per push service; 404/410 deletes the row, 5 refusals
