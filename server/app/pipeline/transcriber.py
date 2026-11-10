@@ -5378,11 +5378,13 @@ PICKUP_PRIOR = 0.05
 # How much more of the line's held weight must fall on the downbeats of a three-beat bar than
 # chance allows (``_meter_and_pickup``) before the sheet is written in 3/4 rather than 4/4.
 # On the dev half, at the right tempo level, every 4/4 take measured at most 1.03 and every 3/4
-# take at least 1.08; 1.2 leaves the 4/4s a margin and still finds 29 of 38 3/4 takes (1.1
-# found 34).  A take read at a dotted tempo level can measure 1.7-2.8 whatever its meter,
-# which is why the level is settled first (``_PLAIN_NOTE_BEATS``).
-# The API tunes it per job from the meters users change (``tuning``).
-TRIPLE_LIFT = 1.2
+# take at least 1.08.  On the whole hymn corpus (752 takes) 1.2 left 22 dev 3/4 takes at the
+# right level in 4/4 with lifts of 1.05-1.19, while no 4/4 take at the right level passed
+# 1.03 on dev or 1.08 held out: 1.1 writes 3/4 right on 54 of 70 dev takes (44 at 1.2) and 29
+# of 48 held out (26), every held-out 4/4 still 4/4.  A take read at a dotted tempo level can
+# measure 1.7-2.8 whatever its meter, which is why the level is settled first
+# (``_PLAIN_NOTE_BEATS``).  The API tunes it per job from the meters users change (``tuning``).
+TRIPLE_LIFT = 1.1
 
 # Fewer notes than this and the bar is not ours to move.
 METER_MIN_NOTES = 12
