@@ -284,6 +284,31 @@ export const readAdvisorPerson = (id: string, fresh = false) =>
     method: "POST",
   });
 
+/** Claude's answer to a question (C# `AdvisorAnswerDto`): plain words, the figures behind it, and what the numbers lack. */
+export interface AdvisorAnswer {
+  answer: string;
+  points: string[];
+  actions: { title: string; why: string }[];
+  /** Questions worth asking next. */
+  next: string[];
+  confidence: "high" | "medium" | "low";
+  /** Empty when the numbers answered it. */
+  missing: string;
+}
+
+export interface AdvisorAsked {
+  id: string;
+  question: string;
+  answer: AdvisorAnswer;
+  atUtc: string;
+}
+
+export const getAdvisorAsks = (signal?: AbortSignal) =>
+  request<AdvisorAsked[]>("/api/admin/advisor/asks", signal ? { signal } : {});
+
+export const askAdvisor = (question: string) =>
+  request<AdvisorAsked>("/api/admin/advisor/ask", { method: "POST", body: { question } });
+
 export const getAdvisorDrivers = (signal?: AbortSignal) =>
   request<AdvisorDrivers>("/api/admin/advisor/drivers", signal ? { signal } : {});
 

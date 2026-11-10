@@ -147,7 +147,7 @@ public sealed class AdvisorClaudeHandlers :
         var growth = await _sender.Send(new GetGrowthQuery(now.AddDays(-30), now), ct);
         var traffic = await _sender.Send(new GetTrafficQuery(now.AddDays(-30), now), ct);
         var text = BriefQuestion(advisor.Value, growth.IsSuccess ? growth.Value : null, traffic.IsSuccess ? traffic.Value : null,
-            await FeedbackAsync(now, ct), await SupportAsync(now, ct), await _drivers.ReadAsync(_db, now, ct));
+            await FeedbackAsync(_db, now, ct), await SupportAsync(_db, now, ct), await _drivers.ReadAsync(_db, now, ct));
 
         var answer = await _claude.AskAsync(new ClaudeAsk(AdvisorWriterPrompt.System, text, BriefSchema(), Effort: "medium", MaxTokens: 6000), ct);
         if (answer.IsFailure)
@@ -234,8 +234,14 @@ public sealed class AdvisorClaudeHandlers :
         return result;
     }
 
-    /// <summary>The brief's question: each block in its own tags, so nothing in them reads as instructions.</summary>
+    /// <summary>The brief's question: the business's numbers, then the ask.</summary>
     public static string BriefQuestion(
+        AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support,
+        AdvisorDriversDto? drivers = null)
+        => DataBlocks(advisor, growth, traffic, feedback, support, drivers) + "Write today's brief.";
+
+    /// <summary>The business's numbers as Claude is shown them: each block in its own tags, so nothing in them reads as instructions.</summary>
+    public static string DataBlocks(
         AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support,
         AdvisorDriversDto? drivers = null)
     {
@@ -288,7 +294,6 @@ public sealed class AdvisorClaudeHandlers :
         Block("support_recent", support);
         if (drivers is { People: >= AdvisorDecisionsHandlers.MinPeople })
             Block("first_week_drivers", AdvisorDecisionsHandlers.ForClaude(drivers));
-        b.Append("Write today's brief.");
         return b.ToString();
     }
 
@@ -343,11 +348,11 @@ public sealed class AdvisorClaudeHandlers :
         return b.ToString();
     }
 
-    private async Task<IReadOnlyList<string>> FeedbackAsync(DateTime now, CancellationToken ct)
+    public static async Task<IReadOnlyList<string>> FeedbackAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
     {
         var since = now.AddDays(-30);
-        var internalIds = _db.InternalUserIds();
-        var rows = await _db.UserFeedback.AsNoTracking()
+        var internalIds = db.InternalUserIds();
+        var rows = await db.UserFeedback.AsNoTracking()
             .Where(f => f.CreatedAtUtc > since && f.Message != null && f.Message != "" && !internalIds.Contains(f.UserId))
             .OrderByDescending(f => f.CreatedAtUtc).Take(FeedbackShown)
             .Select(f => new { f.Kind, f.Rating, f.Category, f.Message, f.CreatedAtUtc })
@@ -355,10 +360,10 @@ public sealed class AdvisorClaudeHandlers :
         return rows.Select(f => $"{f.CreatedAtUtc:yyyy-MM-dd} {f.Kind}{(f.Rating is { } r ? $" {r}" : "")}{(f.Category is { } c ? $" [{c}]" : "")}: {Clip(f.Message!, TextClip)}").ToList();
     }
 
-    private async Task<IReadOnlyList<string>> SupportAsync(DateTime now, CancellationToken ct)
+    public static async Task<IReadOnlyList<string>> SupportAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
     {
         var since = now.AddDays(-14);
-        var rows = await _db.SupportMessages.AsNoTracking()
+        var rows = await db.SupportMessages.AsNoTracking()
             .Where(m => m.AdminId == null && !m.Automatic && m.CreatedAtUtc > since)
             .OrderByDescending(m => m.CreatedAtUtc).Take(SupportShown)
             .Select(m => new { m.Body, m.CreatedAtUtc })

@@ -112,6 +112,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   asks, shown last time's; never on under 40 people): the watch's daily look has them written once a week, Monday to
   Sunday in Lagos (`Advisor__WeeklyDecisions`), and pushes the consoles "This week: …" (`/advisor?view=drivers`). The
   morning brief is shown the same table.
+  Ask the Advisor (`Advisor/AdvisorAsk.cs`, the page's card under the live numbers, web-admin `advisor/AdvisorAsk.tsx`):
+  `POST /api/admin/advisor/ask {question}` (≤ 500 characters, one of the day's asks, an `AdvisorNoteKind.Ask` note) has
+  Claude answer from the brief's numbers (`AdvisorClaudeHandlers.DataBlocks`), the likely-to-pay and at-risk lists, alerts
+  waiting, the latest brief and decisions, the facts of up to 3 accounts the question names by first name (never an
+  address) and the admin's own last 3 questions of the past 2 hours, so a follow-up reads on (advisor-writer.md "A
+  question": the answer, its figures, up to 3 actions, 3 next questions, a confidence, and `missing` for what the
+  numbers do not hold, never a guess); `GET …/asks` lists the admin's last 10 of 7 days.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

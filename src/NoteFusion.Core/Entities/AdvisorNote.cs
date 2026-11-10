@@ -1,6 +1,6 @@
 namespace NoteFusion.Core.Entities;
 
-/// <summary>What one Advisor note holds: the day's brief, one account's reading and email, a follow-up sent, or the week's decisions.</summary>
+/// <summary>What one Advisor note holds: the day's brief, one account's reading and email, a follow-up sent, the week's decisions, or a question answered.</summary>
 public enum AdvisorNoteKind
 {
     /// <summary>Claude's brief on the business: what is happening, what to do next, per traffic source.</summary>
@@ -14,6 +14,9 @@ public enum AdvisorNoteKind
 
     /// <summary>Claude's decisions for the week, written on what the people who pay and stay did in their first week.</summary>
     Decisions = 3,
+
+    /// <summary>A question an admin asked the Advisor, and Claude's answer from the business's numbers.</summary>
+    Ask = 4,
 }
 
 /// <summary>
