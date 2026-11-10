@@ -3381,10 +3381,10 @@ def _doh_from_band_notes(
     """A song's events written in the doh a fifth below the voice's, when the band plays in it.
 
     A sung line that never touches its fa lies as well in the scale a fifth up, where that fa
-    would be a ta, and the voice alone often picks that one: of 264 store previews of popular
-    Afrobeats songs, 50 of the 93 dohs that did not match the song's listed key were a fifth
-    above it.  The two scales differ in one note, and the band plays it where the singer does
-    not.  ``band`` is how much of the backing's harmony sounds on each pitch class
+    would be a ta, and the voice alone often picks that one: of 264 store previews of 165
+    popular Afrobeats songs, 55 of the 106 dohs that did not match the song's listed key were a
+    fifth above it.  The two scales differ in one note, and the band plays it where the singer
+    does not.  ``band`` is how much of the backing's harmony sounds on each pitch class
     (``chords.pitch_class_shares``): when it holds the voice's scale's ta ``BAND_NOTE_LEAD``
     times as much as its ti, and the voice could be written in the scale a fifth below
     (``_rewrite_in_root``, ``DOH_MAX_COST_RATIO``), that doh is taken, the notes written in it
@@ -3393,12 +3393,18 @@ def _doh_from_band_notes(
 
     Only downwards.  The other way, a fe over the fa, was measured and left out: the dominant
     chord's own overtones sound it (its third's third partial, its fifth's fifth), and on the
-    studio songs, whose keys are known, all five such moves left a right doh (the three moves
-    down all reached it).  Measured on the previews against their listed keys: the doh
-    matches on 186 of 264 where it was 158 (the 50 songs whose key a second source confirms:
-    64 of 82 clips from 58), 46 moved, 34 to the listed key and 6 off it, which is why a moved
-    doh is still asked about (``_band_doubt``'s cap); a song's two previews are given the same
-    doh more often.  ``shift`` is the keyboard transpose the events already carry (step 6c).
+    studio songs, whose keys are known, all five such moves left a right doh.
+
+    Measured on the previews against their listed keys: the doh matches on 186 of 264 where it
+    was 158 (dev half 81 -> 96 of 132, held out 77 -> 90; the 50 songs whose key a second
+    source confirms: 58 -> 64 of 82 clips), 49 moved, 35 to the listed key and 7 off it, which
+    is why a moved doh is still asked about (``_band_doubt``'s cap); a song's two previews are
+    given the same doh on 82 of 99 songs where it was 71; no note moves on a clip whose doh
+    did not.  Where the keys are known (``report --songs``): the studio songs 123 -> 126 of 127,
+    none moved off a right doh; the composed Afrobeats songs 28 of 40 as before, two put right
+    and two minor-key ones moved off (a loud lah sounding in the semitone above it).  No guard
+    on the band's shares told those two from the previews' right moves.  ``shift`` is the
+    keyboard transpose the events already carry (step 6c).
     """
     ta, ti = (fit.root + 10) % 12, (fit.root + 11) % 12
     if not band[ta] > BAND_NOTE_LEAD * band[ti]:

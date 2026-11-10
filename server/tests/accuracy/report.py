@@ -593,9 +593,10 @@ def _main_songs(args, parser) -> int:
     document = {
         "schema": SCHEMA_VERSION,
         # The song path's own switches beside the shared ones (``settings.song_doh``/``song_scoops``/
-        # ``band_bars``/``song_bleed``).
+        # ``band_bars``/``song_bleed``/``song_band_notes``).
         "flags": {**_effective_flags(), "song_doh": settings.song_doh, "song_scoops": settings.song_scoops,
-                  "band_bars": settings.band_bars, "song_bleed": settings.song_bleed},
+                  "band_bars": settings.band_bars, "song_bleed": settings.song_bleed,
+                  "song_band_notes": settings.song_band_notes},
         "corpus": {
             "kind": "studio_songs",
             "n_cases": len(cases),
