@@ -107,13 +107,16 @@ public sealed class AdvisorClaudeHandlers :
     private readonly ISender _sender;
     private readonly IJobEvents _events;
     private readonly IWebPushSender _push;
+    private readonly AdvisorDriversCache _drivers;
 
     public AdvisorClaudeHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, ICurrentUser currentUser,
-        AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender, IJobEvents events, IWebPushSender push)
+        AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender, IJobEvents events, IWebPushSender push,
+        AdvisorDriversCache drivers)
     {
         _events = events;
         _push = push;
+        _drivers = drivers;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -144,7 +147,7 @@ public sealed class AdvisorClaudeHandlers :
         var growth = await _sender.Send(new GetGrowthQuery(now.AddDays(-30), now), ct);
         var traffic = await _sender.Send(new GetTrafficQuery(now.AddDays(-30), now), ct);
         var text = BriefQuestion(advisor.Value, growth.IsSuccess ? growth.Value : null, traffic.IsSuccess ? traffic.Value : null,
-            await FeedbackAsync(now, ct), await SupportAsync(now, ct));
+            await FeedbackAsync(now, ct), await SupportAsync(now, ct), await _drivers.ReadAsync(_db, now, ct));
 
         var answer = await _claude.AskAsync(new ClaudeAsk(AdvisorWriterPrompt.System, text, BriefSchema(), Effort: "medium", MaxTokens: 6000), ct);
         if (answer.IsFailure)
@@ -233,7 +236,8 @@ public sealed class AdvisorClaudeHandlers :
 
     /// <summary>The brief's question: each block in its own tags, so nothing in them reads as instructions.</summary>
     public static string BriefQuestion(
-        AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support)
+        AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support,
+        AdvisorDriversDto? drivers = null)
     {
         var b = new StringBuilder();
         void Block(string tag, object? value)
@@ -282,6 +286,8 @@ public sealed class AdvisorClaudeHandlers :
         Block("follow_ups_sent", advisor.Sent.Select(s => new { s.Reason, s.Subject, s.SentAtUtc, s.CameBack, s.PaidSince }));
         Block("feedback_recent", feedback);
         Block("support_recent", support);
+        if (drivers is { People: >= AdvisorDecisionsHandlers.MinPeople })
+            Block("first_week_drivers", AdvisorDecisionsHandlers.ForClaude(drivers));
         b.Append("Write today's brief.");
         return b.ToString();
     }

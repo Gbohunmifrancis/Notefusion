@@ -43,6 +43,16 @@ public sealed class AdminAdvisorController : ApiControllerBase
         => HandleNoContent(await _sender.Send(
             new SendAdvisorFollowUpCommand(id, body.Reason ?? "", body.Subject ?? "", body.Paragraphs ?? [], body.Cta ?? "none"), ct));
 
+    /// <summary>What the people who pay, and who come back, did in their first week that the others did not, and the decisions written on it.</summary>
+    [HttpGet("drivers")]
+    public async Task<IActionResult> Drivers(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAdvisorDriversQuery(), ct));
+
+    /// <summary>Claude writes the week's decisions from the drivers (or the ones written in the last day come back).</summary>
+    [HttpPost("drivers/decisions")]
+    public async Task<IActionResult> Decisions(CancellationToken ct)
+        => HandleResult(await _sender.Send(new WriteAdvisorDecisionsCommand(), ct));
+
     /// <summary>Puts one of the watch's alerts away: it leaves the page and the badge.</summary>
     [HttpPost("alerts/{id:guid}/dismiss")]
     public async Task<IActionResult> DismissAlert(Guid id, CancellationToken ct)

@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
@@ -47,6 +47,8 @@ import { formatCount, formatMoney, formatPercent, formatRelative } from "@/lib/f
 import { followLiveFeed } from "@/lib/liveFeed";
 import { cn } from "@/lib/utils";
 
+import { Drivers } from "./AdvisorDrivers";
+
 /* The Advisor: the business read for the founder on a phone. Live numbers first, then Claude's brief, then the payment
  * forecast, then the people: who to write to and why (each with a ready email to read and send), who is likely to pay,
  * who may not buy again, and which sources bring paying people. The scores are the API's, worked out in code and checked
@@ -57,6 +59,7 @@ const TABS = [
   { value: "likely", label: "Likely to pay" },
   { value: "risk", label: "At risk" },
   { value: "sources", label: "Sources" },
+  { value: "drivers", label: "What drives paying" },
 ] as const;
 type Tab = (typeof TABS)[number]["value"];
 
@@ -119,6 +122,17 @@ export function AdvisorView() {
     return () => window.clearInterval(t);
   }, []);
 
+  // Arriving for the week's decisions: bring the lists into view once the page has drawn.
+  const lists = useRef<HTMLDivElement>(null);
+  const [jump, setJump] = useState(false);
+  const loaded = state.data !== undefined;
+  useEffect(() => {
+    if (!jump || !loaded) return;
+    lists.current?.scrollIntoView({ block: "start" });
+    lists.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+    setJump(false);
+  }, [jump, loaded]);
+
   /** Opens an account's sheet by its id: an alert's person is not always on one of the lists. */
   async function openPerson(userId: string) {
     const a = state.data;
@@ -133,12 +147,19 @@ export function AdvisorView() {
       toast.error(errorText(e));
     }
   }
-  // A notification's tap lands on /advisor?person=<id>: open that person once, then tidy the address.
+  // A notification's tap lands on /advisor?person=<id> (open that person) or ?view=drivers (the week's decisions):
+  // act on it once, then tidy the address.
   useEffect(() => {
-    const person = new URLSearchParams(window.location.search).get("person");
-    if (!person) return;
+    const query = new URLSearchParams(window.location.search);
+    const person = query.get("person");
+    const drivers = query.get("view") === "drivers";
+    if (!person && !drivers) return;
     window.history.replaceState(null, "", window.location.pathname);
-    void openPerson(person);
+    if (drivers) {
+      setTab("drivers");
+      setJump(true);
+    }
+    if (person) void openPerson(person);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -170,7 +191,7 @@ export function AdvisorView() {
               <BriefCard a={a} now={now} />
               <ForecastCard a={a} now={now} />
             </div>
-            <div className="sticky top-0 z-10 -mx-4 bg-background/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:px-0">
+            <div ref={lists} className="sticky top-0 z-10 -mx-4 scroll-mt-16 bg-background/95 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:px-0">
               <Pills
                 label="List"
                 value={tab}
@@ -196,6 +217,7 @@ export function AdvisorView() {
             {tab === "likely" && <People rows={a.likelyToPay} onOpen={setOpen} empty="No one stands out as likely to pay yet." />}
             {tab === "risk" && <People rows={a.atRisk} onOpen={setOpen} empty="No memberships end in the next 45 days." />}
             {tab === "sources" && <Sources a={a} />}
+            {tab === "drivers" && <Drivers ai={a.ai.ready} asksLeft={Math.max(0, a.ai.asksPerDay - a.ai.asksToday)} now={now} />}
             <div className="grid gap-4 lg:grid-cols-2">
               <SentCard a={a} now={now} />
               <BacktestCard a={a} />

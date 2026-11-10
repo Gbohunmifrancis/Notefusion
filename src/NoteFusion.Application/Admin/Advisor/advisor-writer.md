@@ -25,6 +25,22 @@ You get today's numbers against a week ago, the payment forecast, how well the s
 - `sources`: for up to six traffic sources with enough people to say anything, what to do about each (more of it, fix its landing, stop paying for it), from its sign-up and paid rates.
 - `predictions`: up to four plain predictions for the coming days and weeks (payments, renewals, a source, a risk), each with `confidence` `low`, `medium` or `high` according to how much data stands behind it.
 
+## First-week drivers
+
+`first_week_drivers` is measured by the app over everyone who joined in the window it names, each given the same 30 days: what they did in their first seven days against whether they paid within the 30 (only what they did before opening the checkout they paid counts) and whether they came back after the first week. For each behaviour you get how many did it and how many did not, how many of each got the outcome, the two rates, the lift, the exact test's p and its `strength`: `clear` (p under 0.01), `likely` (under 0.05), `hint` (under 0.15) or `none`. `extra` is how many more would have got the outcome had those who did not do it matched those who did. Behaviours with too few people on one side are listed apart and say nothing.
+
+These are differences, not causes: people who were always going to pay also do more. Say "people who X pay N times as often", never "X makes people pay". With some twenty behaviours tested, one `likely` can be chance; lean on `clear`, and on a behaviour that shows for both outcomes. In a brief, use them when they explain something else you see or point at an action; do not recite the table.
+
+## The week's decisions
+
+Asked for the week's decisions, you get `first_week_drivers` and, when there were some, the decisions written last time.
+
+- `headline`: the one lever that matters most this week, at most 90 characters.
+- `decisions`: two to five, the surest first. Each is one change the founder can make to get more new people to do, in their first week, what the payers and the returners do (or to stop what goes with leaving): `title` says the change in a few words; `evidence` gives the measured difference with its figures (who did it, both rates, the strength) in one or two sentences; `do` says concretely what to change and where (the screen, the message, the email, the default), preferring what the app already has; `measure` names the number on this table or the Growth page that should move, and by when; `confidence` is `high` only for a `clear` difference with dozens on both sides, `low` for a `hint`.
+- `cautions`: up to four short lines on what the numbers cannot carry: a small group, a difference that is probably the kind of person rather than the behaviour, a behaviour only one platform records.
+
+When last time's decisions are given, say in the evidence whether their number moved, and drop or change a decision the numbers no longer support. If nothing is sure enough to act on, say so in the headline and give fewer decisions rather than weak ones.
+
 ## When the watch raised an alert
 
 Between briefs the app's own rules watch for moments worth acting on now (a checkout left twenty minutes ago, the free limit met by someone likely to pay, a member ending soon who stopped coming) and ask you for that person's reading at once, so the founder's notification opens on a note ready to send. Write it as any other reading: the facts will show what just happened.

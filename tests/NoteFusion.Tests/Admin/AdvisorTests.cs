@@ -607,7 +607,7 @@ public class AdvisorTests
 
     private static AdvisorClaudeHandlers Claude(TestHarness h, FakeClaude claude, AdvisorSettings? settings = null)
         => new(h.Db, h.Clock, claude, new StubCurrentUser(Guid.NewGuid(), UserRole.Admin), settings ?? new AdvisorSettings(),
-            new AdvisorBacktestCache(), new AdvisorSender(h, claude, settings), new InMemoryJobEvents(), h.WebPush);
+            new AdvisorBacktestCache(), new AdvisorSender(h, claude, settings), new InMemoryJobEvents(), h.WebPush, new AdvisorDriversCache());
 
     private static SendAdvisorFollowUpCommandHandler Send(TestHarness h, User admin)
         => new(h.Db, h.Clock, new StubCurrentUser(admin.Id, UserRole.Admin, admin.Email, admin.FullName), h.Email, h.AuditAs(admin),
@@ -623,6 +623,9 @@ public class AdvisorTests
                 GetAdvisorQuery q => (Task<TResponse>)(object)Handler(h, claude, settings).Handle(q, cancellationToken),
                 GetAdvisorPersonQuery q => (Task<TResponse>)(object)Handler(h, claude, settings).Handle(q, cancellationToken),
                 DraftAdvisorReadingCommand q => (Task<TResponse>)(object)Claude(h, (FakeClaude)claude!, settings).Handle(q, cancellationToken),
+                WriteAdvisorDecisionsCommand q => (Task<TResponse>)(object)new AdvisorDecisionsHandlers(h.Db, h.Clock, claude!,
+                    new StubCurrentUser(Guid.NewGuid(), UserRole.Admin), settings ?? new AdvisorSettings(), new AdvisorDriversCache(), h.WebPush)
+                    .Handle(q, cancellationToken),
                 GetTrafficQuery q => (Task<TResponse>)(object)new GetTrafficQueryHandler(h.Db, h.Clock).Handle(q, cancellationToken),
                 GetTrafficLiveQuery q => (Task<TResponse>)(object)new GetTrafficQueryHandler(h.Db, h.Clock).Handle(q, cancellationToken),
                 GetGrowthQuery q => (Task<TResponse>)(object)new GetGrowthQueryHandler(h.Db, h.Clock, new AppReleaseSettings()).Handle(q, cancellationToken),

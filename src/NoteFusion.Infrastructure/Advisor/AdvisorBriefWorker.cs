@@ -30,8 +30,10 @@ public static class AdvisorDependencyInjection
             WatchMinutes = int.TryParse(section["WatchMinutes"], out var watch) && watch >= 0 ? watch : defaults.WatchMinutes,
             AlertPushesPerDay = int.TryParse(section["AlertPushesPerDay"], out var pushes) && pushes >= 0 ? pushes : defaults.AlertPushesPerDay,
             AlertDraftsPerDay = int.TryParse(section["AlertDraftsPerDay"], out var drafts) && drafts >= 0 ? drafts : defaults.AlertDraftsPerDay,
+            WeeklyDecisions = bool.TryParse(section["WeeklyDecisions"], out var weekly) ? weekly : defaults.WeeklyDecisions,
         });
         services.AddSingleton<AdvisorBacktestCache>();
+        services.AddSingleton<AdvisorDriversCache>();
         services.AddHostedService<AdvisorBriefWorker>();
         services.AddHostedService<AdvisorWatchWorker>();
         return services;
@@ -105,7 +107,8 @@ internal sealed class AdvisorBriefWorker : BackgroundService
 /// <summary>
 /// The Advisor on watch: every <see cref="AdvisorSettings.WatchMinutes"/> it looks for what needs an admin now
 /// (<see cref="WatchAdvisorCommand"/>: a person ready to pay, a member going quiet, transcriptions failing) and tells
-/// their consoles and phones; once a day, after the morning brief's hour, it also reads the traffic sources. 0 turns it off.
+/// their consoles and phones; once a day, after the morning brief's hour, it also reads the traffic sources and, once a
+/// week, has the week's decisions written. 0 turns it off.
 /// </summary>
 internal sealed class AdvisorWatchWorker : BackgroundService
 {
