@@ -270,6 +270,14 @@ public class User : BaseEntity
         HelpImproveChangedAtUtc = utcNow;
     }
 
+    /// <summary>
+    /// "Tips for you" turned off by its owner: Home's one suggestion card (<c>GET /api/me/tip</c>) is then never offered,
+    /// on the phone or the web. Off is the stored word so every account that never chose has them on.
+    /// </summary>
+    public bool TipsOff { get; private set; }
+
+    public void SetTips(bool on) => TipsOff = !on;
+
     /// <summary>The range card's two switches; a null leaves that one as it is.</summary>
     public void SetRangeSettings(bool? practiceInRange, bool? learnPartFromRange)
     {

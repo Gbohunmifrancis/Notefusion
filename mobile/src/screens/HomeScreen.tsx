@@ -25,6 +25,7 @@ import { Button } from '../components/Button';
 import { ProblemNote } from '../components/ProblemNote';
 import { Mark, Wordmark } from '../components/night/NightUI';
 import { DohCard } from '../components/doh/DohCard';
+import { TipCard } from '../components/TipCard';
 import { FoldAway } from '../components/FoldAway';
 import { useSheetActions } from '../components/library/useSheetActions';
 import { LibraryRow, LibraryRowSkeleton } from '../components/library/LibraryRow';
@@ -61,6 +62,10 @@ import {
   type DohMemory,
 } from '../lib/dohSuggestion';
 import { loadDohMemory, saveDohMemory, useDohSuggestions } from '../lib/dohPrefs';
+import { logAppEvent } from '../lib/appEvents';
+import { shownTip } from '../lib/userTip';
+import { loadUserTip, putUserTipAway, tipsAwayFor } from '../lib/userTipStore';
+import type { UserTip } from '../api/types';
 import { parseUtc } from '../lib/sheetMeta';
 import { REFRESH_FAILED, isUnopened, unsavedStillShown } from '../lib/savedSheet';
 import { PROGRESS_WAIT_MS, recentReveal, type RecentReveal } from '../lib/homeReveal';
@@ -427,6 +432,42 @@ export function HomeScreen({ navigation }: Props) {
     // Read when `revealed` or `visit` changes: every return to Home chooses again, once.
   }, [revealed, visit, dohOn, user, memoryFor, listReady, practice, all, joinedAt, freeLeft, trialLeft, canTranscribe, known, isPro]);
 
+  // ── "Tips for you" (lib/userTip): the API's one suggestion, in the card's place when Doh has none ───────────
+  // Read on each visit (the store asks the API at most every ten minutes), once Recent has shown, so it never takes
+  // the place Doh's card is about to take. × or its action puts its key away on this phone.
+  const [tip, setTip] = useState<UserTip | null>(null);
+  const [tipGoing, setTipGoing] = useState(false);
+  useEffect(() => {
+    if (!user || revealed === null) {
+      setTip(null);
+      return;
+    }
+    let live = true;
+    void Promise.all([loadUserTip(user.id), tipsAwayFor(user.id)]).then(([state, away]) => {
+      if (live) setTip(shownTip(state, away));
+    });
+    return () => {
+      live = false;
+    };
+  }, [user?.id, revealed, visit]);
+
+  function putTipCardAway(t: UserTip, taken: boolean) {
+    setTip(null);
+    setTipGoing(false);
+    if (!user) return;
+    void putUserTipAway(user.id, t.key);
+    logAppEvent(taken ? 'tip_taken' : 'tip_hidden', { tip: t.key.split(':')[0] });
+  }
+
+  function actOnTip(t: UserTip) {
+    putTipCardAway(t, true);
+    const sheet = t.target === 'sheet' ? all.find((s) => s.id === t.sheetId) : undefined;
+    if (sheet) void openRecent(sheet);
+    else if (t.target === 'practice') navigation.navigate('Practice');
+    else if (t.target === 'library' || t.target === 'sheet') navigation.navigate('Library');
+    else navigation.navigate('Record');
+  }
+
   /** × or the card's action: it leaves Home, and does not come back for this context. */
   function putCardAway(c: DohSuggestion) {
     if (!user) return;
@@ -701,6 +742,12 @@ export function HomeScreen({ navigation }: Props) {
                       onAction={() => actOnCard(card)}
                       onClose={() => setCardGoing(true)}
                     />
+                  </FoldAway>
+                </Animated.View>
+              ) : tip ? (
+                <Animated.View style={{ opacity: revealFade }}>
+                  <FoldAway key={tip.key} gone={tipGoing} onGone={() => putTipCardAway(tip, false)}>
+                    <TipCard tip={tip} onAction={() => actOnTip(tip)} onClose={() => setTipGoing(true)} />
                   </FoldAway>
                 </Animated.View>
               ) : null}

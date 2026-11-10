@@ -307,11 +307,14 @@ public sealed class AdvisorWatchHandlers :
     private readonly IWebPushSender _webPush;
     private readonly IPushSender _push;
     private readonly ILogger<AdvisorWatchHandlers> _logger;
+    private readonly AdvisorDriversCache? _drivers;
 
     public AdvisorWatchHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, AdvisorSettings settings, AdvisorBacktestCache backtest,
-        ISender sender, IJobEvents events, IWebPushSender webPush, IPushSender push, ILogger<AdvisorWatchHandlers> logger)
+        ISender sender, IJobEvents events, IWebPushSender webPush, IPushSender push, ILogger<AdvisorWatchHandlers> logger,
+        AdvisorDriversCache? drivers = null)
     {
+        _drivers = drivers;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -327,6 +330,10 @@ public sealed class AdvisorWatchHandlers :
     public async Task<Result<AdvisorWatchRun>> Handle(WatchAdvisorCommand request, CancellationToken ct)
     {
         var now = _clock.UtcNow;
+        // Keeps the first-week measurement in hand (read again when its six hours are up): people's Home tips quote it
+        // and never read it themselves.
+        if (_drivers is not null)
+            await _drivers.ReadAsync(_db, now, ct);
         var drafts = new List<AlertDraft>();
         drafts.AddRange(await PeopleAsync(now, ct));
         if (await FailuresAsync(now, ct) is { } failing)

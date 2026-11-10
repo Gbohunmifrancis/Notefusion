@@ -35,6 +35,7 @@ import type {
   Drill,
   EmailPreferences,
   HelpImprove,
+  UserTipState,
   ChoirMember,
   ChoirSheet,
   ChordSymbol,
@@ -183,6 +184,10 @@ export const meApi = {
   helpImprove: () => api.get<HelpImprove>("/api/me/help-improve").then((r) => r.data),
   setHelpImprove: (helpImprove: boolean) =>
     api.put<HelpImprove>("/api/me/help-improve", { helpImprove }).then((r) => r.data),
+
+  /** "Tips for you": Home's one suggestion from the account's own activity, and the account's switch for it. */
+  tip: () => api.get<UserTipState>("/api/me/tip").then((r) => r.data),
+  setTips: (enabled: boolean) => api.put<UserTipState>("/api/me/tip", { enabled }).then((r) => r.data),
 };
 
 /** The answers to "where did you hear about us?" the API accepts (UserFeedback.HeardAboutSources). */

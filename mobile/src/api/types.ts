@@ -60,6 +60,26 @@ export interface HelpImprove {
   kept: number;
 }
 
+/**
+ * Home's one suggestion (C# `UserTipDto`): `key` names what it is about, so a tip put away stays away until the key
+ * changes; `target` is "record", "sheet" (with `sheetId`), "practice" or "library" (a string, so a newer API's target
+ * this build does not know is left out, not a crash).
+ */
+export interface UserTip {
+  key: string;
+  title: string;
+  body: string;
+  action: string;
+  target: string;
+  sheetId: string | null;
+}
+
+/** "Tips for you" (GET/PUT /api/me/tip): the account's switch, and the tip when there is one to give. */
+export interface UserTipState {
+  enabled: boolean;
+  tip: UserTip | null;
+}
+
 // --- Transcriptions -----------------------------------------------------
 
 export type TranscriptionStatus = "pending" | "processing" | "done" | "failed";

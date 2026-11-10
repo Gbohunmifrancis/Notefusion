@@ -18,6 +18,7 @@ import { meApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { setDataSaver, useDataSaver } from "../lib/dataSaver";
 import { setDohSuggestions, useDohSuggestions } from "../lib/dohPrefs";
+import { knownTipsEnabled, rememberTips } from "../lib/userTipStore";
 import { clearAutomaticCopies, setKeepAllOffline, useOfflineLibrary } from "../lib/offlineLibrary";
 import { usePackState } from "../lib/hymnPackStore";
 import { formatBytes } from "../lib/hymnPack";
@@ -105,6 +106,28 @@ export function SettingsScreen({ navigation }: Props) {
     // Once per opening; the setter only writes state and the run's copy.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // "Tips for you" (the account's, on the server): Home's one suggestion card; null until read.
+  const [tipsOn, setTipsOn] = useState<boolean | null>(user ? knownTipsEnabled(user.id) : null);
+  useEffect(() => {
+    let live = true;
+    meApi.tip().then((t) => live && setTipsOn(t.enabled), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function toggleTips(on: boolean) {
+    const before = tipsOn;
+    setTipsOn(on);
+    try {
+      const saved = await meApi.setTips(on);
+      setTipsOn(saved.enabled);
+      if (user) rememberTips(user.id, saved);
+      logAppEvent("setting_changed", { setting: "tips", on });
+    } catch {
+      setTipsOn(before);
+      showToast("That didn't save. Check your connection and try again.");
+    }
+  }
   async function toggleHelpImprove(on: boolean) {
     const before = helpImprove;
     setHelpImproveState(on);
@@ -425,6 +448,14 @@ export function SettingsScreen({ navigation }: Props) {
           label="Doh's suggestions"
           hint="A card on Home now and then"
           toggle={{ value: dohSuggestions, onChange: toggleDohSuggestions }}
+        />
+        {/* Home's one suggestion from the account's own activity (GET/PUT /api/me/tip); the account's, on every device. */}
+        <Row
+          icon="reward"
+          label="Tips for you"
+          hint="One suggestion on Home, from what you've done"
+          dim={tipsOn === null}
+          toggle={{ value: tipsOn ?? false, onChange: (on) => void toggleTips(on), disabled: tipsOn === null }}
         />
       </Group>
 
