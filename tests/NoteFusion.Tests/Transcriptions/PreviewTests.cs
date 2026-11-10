@@ -127,6 +127,27 @@ public class PreviewTests
     }
 
     [Fact]
+    public async Task A_whole_ipv6_block_is_one_address_however_many_addresses_it_sends_from()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        for (var i = 0; i < PreviewLimits.PerAddressPerDay; i++)
+        {
+            h.ClientIp.Current = $"2001:db8:1:2::{i + 1:x}";
+            Assert.True((await Upload(h, api, $"browser-{i}").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+            await Settle(h);
+        }
+
+        // One subscriber is handed the whole /64: a new address inside it is the same visitor.
+        h.ClientIp.Current = "2001:db8:1:2:ffff::9";
+        Assert.Equal("PREVIEW_LIMIT_REACHED",
+            (await Upload(h, api, "browser-new").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).Error.Code);
+        // The next block along is someone else.
+        h.ClientIp.Current = "2001:db8:1:3::1";
+        Assert.True((await Upload(h, api, "browser-other").Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default)).IsSuccess);
+    }
+
+    [Fact]
     public async Task Visitors_previews_are_capped_together_so_they_never_crowd_out_the_accounts()
     {
         using var h = new TestHarness(Now);

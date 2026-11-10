@@ -10,7 +10,14 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Admin.PhoneLock;
 
 /// <summary>A code was emailed: name it back with <paramref name="CodeId"/>. <paramref name="SentTo"/> is masked.</summary>
-public sealed record AdminCodeSentDto(string CodeId, string SentTo, DateTime ExpiresAtUtc);
+/// <param name="InConsole">
+/// The code was not emailed: the admin has a passkey, so it is shown in the console's Settings to whoever unlocks it
+/// with that passkey (<see cref="GetAdminPhoneCodesQuery"/>). <paramref name="SentTo"/> then names the console.
+/// </param>
+public sealed record AdminCodeSentDto(string CodeId, string SentTo, DateTime ExpiresAtUtc, bool InConsole = false);
+
+/// <summary>One code a phone is waiting for, as the console shows it: what it is for ("setup" or "unlock") and until when.</summary>
+public sealed record AdminPhoneCodeDto(string Purpose, string Code, DateTime ExpiresAtUtc);
 
 /// <summary>An open Admin pass for the phone to send as <c>X-Admin-Session</c>.</summary>
 public sealed record AdminPhoneSessionDto(string Session, DateTime ExpiresAtUtc);
@@ -47,11 +54,13 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
     private readonly IEmailSender _email;
     private readonly IDateTimeProvider _clock;
     private readonly IQuotaGate? _gate;
+    private readonly ConsolePasskeyRule _passkeys;
 
     public RequestAdminCodeCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock phoneLock,
-        IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null)
+        IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null)
     {
+        _passkeys = passkeys ?? new ConsolePasskeyRule(db);
         _db = db;
         _caller = caller;
         _hasher = hasher;
@@ -79,10 +88,46 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
         if (_lock.IssueCode(userId, request.Purpose, now) is not { } code)
             return AdminPhoneLockErrors.TooManyCodes;
 
+        // With a passkey, the password and the inbox together are still not the admin: a password that was phished
+        // or reset through the inbox comes with the inbox. The code waits in the console instead, where only the
+        // passkey shows it, so a phone is added by someone who holds the passkey.
+        if (!await _passkeys.PasswordOpensConsoleAsync(userId, ct))
+            return new AdminCodeSentDto(code.CodeId, AdminPhoneLockRules.ShownInConsole, code.ExpiresAtUtc, InConsole: true);
+
         await _email.SendAdminCodeAsync(
             new EmailRecipient(user.Value.Email, user.Value.FullName), code.Code,
             setup: request.Purpose == AdminPhoneLockRules.PurposeSetup, ct);
         return new AdminCodeSentDto(code.CodeId, AdminPhoneLockRules.MaskEmail(user.Value.Email), code.ExpiresAtUtc);
+    }
+}
+
+// ── The code, in the console ────────────────────────────────────────────────────────────────────────────────────
+
+/// <summary>
+/// The codes the caller's phones are waiting for, for the console's Settings › Admin on a phone. The route wants a
+/// fresh unlock, which for an admin with a passkey is the passkey: that is the proof an emailed code cannot give.
+/// </summary>
+public sealed record GetAdminPhoneCodesQuery : IRequest<Result<List<AdminPhoneCodeDto>>>;
+
+public sealed class GetAdminPhoneCodesQueryHandler : IRequestHandler<GetAdminPhoneCodesQuery, Result<List<AdminPhoneCodeDto>>>
+{
+    private readonly ICurrentUser _caller;
+    private readonly IAdminPhoneLock _lock;
+    private readonly IDateTimeProvider _clock;
+
+    public GetAdminPhoneCodesQueryHandler(ICurrentUser caller, IAdminPhoneLock phoneLock, IDateTimeProvider clock)
+    {
+        _caller = caller;
+        _lock = phoneLock;
+        _clock = clock;
+    }
+
+    public Task<Result<List<AdminPhoneCodeDto>>> Handle(GetAdminPhoneCodesQuery request, CancellationToken ct)
+    {
+        Result<List<AdminPhoneCodeDto>> result = _caller.UserId is { } userId
+            ? _lock.WaitingCodes(userId, _clock.UtcNow).Select(c => new AdminPhoneCodeDto(c.Purpose, c.Code, c.ExpiresAtUtc)).ToList()
+            : AdminErrors.NotAuthenticated;
+        return Task.FromResult(result);
     }
 }
 

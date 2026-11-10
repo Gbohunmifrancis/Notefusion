@@ -51,6 +51,15 @@ public sealed class SubmitFeedbackCommandValidator : AbstractValidator<SubmitFee
     }
 }
 
+/// <summary>How much feedback one account sends: twenty rows an hour is every verdict and rating a busy singer leaves.</summary>
+public static class FeedbackLimits
+{
+    public const int PerHour = 20;
+
+    public static readonly Error TooMany = Error.Validation(
+        "FEEDBACK_TOO_MANY", "That's a lot of feedback at once. Try again in a little while.");
+}
+
 public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbackCommand, Result>
 {
     private readonly IApplicationDbContext _db;
@@ -76,6 +85,12 @@ public sealed class SubmitFeedbackCommandHandler : IRequestHandler<SubmitFeedbac
 
         var now = _clock.UtcNow;
         var client = request.Client is "web" or "app" ? request.Client : _clientApp.Current ?? "app";
+
+        // Each row that wants an answer has the assistant read it and can email the admins: an account sending
+        // them as fast as it can is a script, and is told to wait rather than have the rest dropped unsaid.
+        var hourAgo = now.AddHours(-1);
+        if (await _db.UserFeedback.CountAsync(f => f.UserId == userId && f.CreatedAtUtc > hourAgo, ct) >= FeedbackLimits.PerHour)
+            return FeedbackLimits.TooMany;
 
         if (request.Kind == UserFeedback.HeardAboutKind
             && await _db.UserFeedback.AnyAsync(f => f.UserId == userId && f.Kind == UserFeedback.HeardAboutKind, ct))

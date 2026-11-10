@@ -34,6 +34,7 @@ public sealed class PreviewController : ApiControllerBase
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxAudioBytes)]
+    [EnableRateLimiting(AuthRateLimiting.Submit)]
     [NoActivity]
     public async Task<IActionResult> Submit([FromForm] PreviewUploadRequest request, CancellationToken ct)
     {
@@ -49,6 +50,7 @@ public sealed class PreviewController : ApiControllerBase
 
     /// <summary>A song behind a link; the first thirty seconds of the lead vocal.</summary>
     [HttpPost("link")]
+    [EnableRateLimiting(AuthRateLimiting.LinkInfo)] // a section given is looked up on the worker, as link/info is
     [NoActivity]
     public async Task<IActionResult> SubmitLink([FromBody] PreviewLinkRequest request, CancellationToken ct)
     {

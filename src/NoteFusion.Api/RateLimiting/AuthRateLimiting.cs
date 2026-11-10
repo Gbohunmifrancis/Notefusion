@@ -65,6 +65,13 @@ public static class AuthRateLimiting
     /// <summary>Live support: a customer's messages (open to website visitors, so per address).</summary>
     public const string Support = "support";
 
+    /// <summary>
+    /// Work handed to the transcriber: an upload, a preview, a take to grade, parts to write. Each is metered per
+    /// account or device further in; this is the ceiling on one address sending them as fast as it can, which
+    /// filled the worker's queue (and a 25 MB body each) before any of those counts was read.
+    /// </summary>
+    public const string Submit = "submit";
+
     public static IServiceCollection AddNoteFusionRateLimiting(
         this IServiceCollection services, IConfiguration configuration)
     {
@@ -113,6 +120,9 @@ public static class AuthRateLimiting
 
             options.AddPolicy(Support, context => SlidingWindow(
                 context, settings, settings.SupportPermits, settings.SupportWindowSeconds));
+
+            options.AddPolicy(Submit, context => SlidingWindow(
+                context, settings, settings.SubmitPermits, settings.SubmitWindowSeconds));
 
             options.OnRejected = (context, cancellationToken) => new ValueTask(WriteRejectedAsync(
                 context.HttpContext, context.Lease, seconds => $"Too many attempts from this device. Try again in {Describe(seconds)}.",
@@ -325,6 +335,14 @@ public sealed class RateLimitSettings
 
     public int SupportWindowSeconds { get; set; } = 60;
 
+    /// <summary>
+    /// Uploads, previews, graded takes and harmonies from one address: a choir on one Wi-Fi sends a few a minute
+    /// between them; thirty is room for that and a ceiling on a script.
+    /// </summary>
+    public int SubmitPermits { get; set; } = 30;
+
+    public int SubmitWindowSeconds { get; set; } = 60;
+
     /// <summary>Linked-song lookups: a person checks a song or two before choosing a section.</summary>
     public int LinkInfoPermits { get; set; } = 20;
 
@@ -376,6 +394,7 @@ public sealed class RateLimitSettings
         LinkInfoPermits = int.MaxValue,
         BillingPermits = int.MaxValue,
         SupportPermits = int.MaxValue,
+        SubmitPermits = int.MaxValue,
         HymnIdentifyPermits = int.MaxValue,
         HymnIdentifyDailyPermits = int.MaxValue,
         PracticeDrillPermits = int.MaxValue,

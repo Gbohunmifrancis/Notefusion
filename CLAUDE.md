@@ -33,7 +33,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   The password is the console's key only until the admin has a passkey (`ConsolePasskeyRule`, `AdminPhoneLock__RequirePasskey`,
   default on; variable `ADMIN_CONSOLE_REQUIRE_PASSKEY=false` lets back in an admin who lost every one): with one, a password
   sign-in gets no pass and `…/console-lock/password` answers `ADMIN_PASSKEY_REQUIRED`, and the console offers no password
-  (`IdentityCheck` `canPassword`), nor does it confirm an action for them (`POST /api/admin/lock/password`). A password reset or
+  (`IdentityCheck` `canPassword`), nor does it confirm an action for them (`POST /api/admin/lock/password`), and a phone's
+  6-digit code is not emailed to them (a reset password comes with its inbox): `POST /api/admin/phone-lock/code` answers
+  `inConsole`, and the code is read in the console's Settings › Admin on a phone (`POST /api/admin/phones/codes`, a fresh
+  unlock, so the passkey; `PhoneCodePanel`), then typed on the phone. A password reset or
   change, or a suspension, forgets an admin's remembered browsers and retires their phone keys, and a demotion their passkeys
   too (`AdminCredentials`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
   `AdminRouteGuard`): no token, a forged one or an account the database does not call an admin gets the bare 404 of a made-up
@@ -1151,7 +1154,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the account's own set, "See Pro" → `/app?upgrade=1`, the push opens Upgrade), active free user, tried once then quiet 5 days, never transcribed after
   2 days — once per segment per account ever, at most one a week, 09:00–19:00 in the account's own `users.TimeZone` (WAT when unknown), `Outreach__BatchSize` (5) per run.
   `OutreachMessage` rows are the claim (unique user+segment+channel) and the audit trail (`GET /api/admin/outreach`);
-  a failed send is retried once. Email respects `EmailOptOut` (signed one-click `GET/POST /api/email/unsubscribe`, or the
+  a failed send is retried once. Email respects `EmailOptOut` (a signed link: `GET /api/email/unsubscribe` only asks, as mail scanners open every link, its
+  button POSTs `…/unsubscribe/confirm`, and the mail app's own one-click is `POST /api/email/unsubscribe`; or the
   app's "Notes from the founder" switch, `GET/PUT /api/me/email-preferences`);
   push respects the app's switch (it unregisters the device). Off unless `Outreach__Enabled` + `FounderName` +
   `ReplyTo` are set (prod defaults them on; the code default is off).
@@ -1298,6 +1302,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Verovio (US Letter, Liberation Serif, the title block, credits and copyright footer drawn word for word, the bottom 3/8"
   clear for ArrangeMe's watermark; `server/THIRD_PARTY.md`) and checks it against ArrangeMe's rules (`checks.py`). The admin
   downloads the PDF and uploads it on ArrangeMe by hand; copyrighted arrangements are ArrangeMe-only.
+- Rate limits (`Api/RateLimiting/AuthRateLimiting`: sliding windows per address, an IPv6 /64 as one, answered 429
+  `RATE_LIMITED`, which the phone's outbox waits out and resends): credentials 15 a minute, the email routes 5 in 15
+  minutes, registration 10 an hour, `submit` 30 a minute on uploads, previews, graded takes and harmonies (each metered
+  per account or device further in; this is the ceiling on one address filling the worker's queue), `link-info` 20 a
+  minute on link lookups and on link submits (a section given is looked up on the worker too), `support` 20 a minute on
+  chat messages and feedback. Counted in the handlers besides: feedback 20 an hour an account (`FEEDBACK_TOO_MANY`),
+  new chats from website visitors 30 an hour in all (`SUPPORT_BUSY`; a visitor is only a key its browser made up, an
+  account's thread is never refused), and a visitor's previews per subscriber (`NetworkAddress.Subscriber`).
 - Wire contract is **camelCase**; the C# `ApiError` envelope is `{code, message, details?}`.
   The mobile `src/api/types.ts` mirrors the C# DTOs exactly — change both together.
 - No secret ever in the repository: `.github/workflows/secret-scan.yml` (gitleaks, `.gitleaks.toml`) fails pull requests,

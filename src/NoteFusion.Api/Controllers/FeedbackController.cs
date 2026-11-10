@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Feedback;
 
 namespace NoteFusion.Api.Controllers;
@@ -17,6 +19,7 @@ public sealed class FeedbackController : ApiControllerBase
     public FeedbackController(ISender sender) => _sender = sender;
 
     [HttpPost]
+    [EnableRateLimiting(AuthRateLimiting.Support)]
     public async Task<IActionResult> Submit([FromBody] SubmitFeedbackCommand command, CancellationToken ct)
         => HandleNoContent(await _sender.Send(command, ct));
 

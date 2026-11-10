@@ -1651,11 +1651,15 @@ export interface PaymentAlertSettings {
   mutedUntilUtc: string | null;
 }
 
-/** C# `AdminCodeSentDto`: a code went to `sentTo` (masked); name it back with `codeId`. */
+/**
+ * C# `AdminCodeSentDto`: a code went to `sentTo` (masked); name it back with `codeId`. `inConsole`: the admin has a
+ * passkey, so nothing was emailed and the code is shown in the console's Settings (an older server never sends it).
+ */
 export interface AdminCodeSent {
   codeId: string;
   sentTo: string;
   expiresAtUtc: string;
+  inConsole?: boolean;
 }
 
 /** C# `AdminPhoneSessionDto`: the open pass this phone sends as `X-Admin-Session`. */

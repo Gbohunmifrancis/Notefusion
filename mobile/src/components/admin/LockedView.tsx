@@ -95,7 +95,7 @@ function CodeSteps({ method, onBack }: { method: LockMethod; onBack: () => void 
   const setup = method !== "code";
   const [step, setStep] = useState<Step>(setup && setupPending() ? "fingerprint" : "password");
   const [password, setPassword] = useState("");
-  const [sent, setSent] = useState<{ codeId: string; sentTo: string } | null>(null);
+  const [sent, setSent] = useState<{ codeId: string; sentTo: string; inConsole: boolean } | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +105,7 @@ function CodeSteps({ method, onBack }: { method: LockMethod; onBack: () => void 
     setError(null);
     try {
       const answer = await requestCode(password, setup ? "setup" : "unlock");
-      setSent({ codeId: answer.codeId, sentTo: answer.sentTo });
+      setSent({ codeId: answer.codeId, sentTo: answer.sentTo, inConsole: answer.inConsole === true });
       setPassword("");
       setCode("");
       setStep("code");
@@ -149,10 +149,12 @@ function CodeSteps({ method, onBack }: { method: LockMethod; onBack: () => void 
   const line =
     step === "password"
       ? setup
-        ? "First, your NoteFusion password. Then we email you a code."
+        ? "First, your NoteFusion password. Then a 6-digit code."
         : lockedLine("code")
       : step === "code"
-        ? `We emailed a 6-digit code to ${sent?.sentTo ?? "your email"}. It works for 10 minutes.`
+        ? sent?.inConsole
+          ? "Your account has a passkey, so the code is not emailed. Open the console on your computer: Settings, Admin on a phone, Show the code. It works for 10 minutes."
+          : `We emailed a 6-digit code to ${sent?.sentTo ?? "your email"}. It works for 10 minutes.`
         : "Last, your fingerprint or face keeps this phone's key. Only it can open Admin from now on.";
 
   return (
@@ -184,7 +186,7 @@ function CodeSteps({ method, onBack }: { method: LockMethod; onBack: () => void 
               />
             </SecretField>
             <ErrorLine text={error} />
-            <Button label="Email me a code" onPress={() => void sendCode()} loading={busy} disabled={!password} block />
+            <Button label="Get a code" onPress={() => void sendCode()} loading={busy} disabled={!password} block />
           </View>
         ) : step === "code" ? (
           <View style={s.form}>
@@ -206,13 +208,13 @@ function CodeSteps({ method, onBack }: { method: LockMethod; onBack: () => void 
   );
 }
 
-/** ✓ Password · 2 Email code · 3 Fingerprint. */
+/** ✓ Password · 2 Code · 3 Fingerprint. */
 function StepDots({ step }: { step: Step }) {
   const a = useAdminColors();
   const s = useAdminStyles(makeStyles);
   const order: Step[] = ["password", "code", "fingerprint"];
   const at = order.indexOf(step);
-  const labels = ["Password", "Email code", "Fingerprint"];
+  const labels = ["Password", "Code", "Fingerprint"];
   return (
     <View style={s.steps} accessibilityLabel={`Step ${at + 1} of 3: ${labels[at]}`}>
       {labels.map((label, i) => (
@@ -245,7 +247,7 @@ function CodeBoxes({
   const s = useAdminStyles(makeStyles);
   const input = useRef<TextInput>(null);
   return (
-    <Touchable onPress={() => input.current?.focus()} ripple={false} accessibilityLabel="Code from the email">
+    <Touchable onPress={() => input.current?.focus()} ripple={false} accessibilityLabel="The 6-digit code">
       <View style={s.code}>
         {Array.from({ length: 6 }, (_, i) => (
           <View key={i} style={[s.box, i === value.length && s.boxCurrent]}>

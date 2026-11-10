@@ -58,6 +58,43 @@ public class AdminPhoneLockTests
     }
 
     [Fact]
+    public async Task With_a_passkey_the_code_is_never_emailed_it_is_shown_in_the_console_to_the_admin_alone()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        var other = User.CreateAdmin("Ada", "ada@notefusion.studio", h.Hasher.Hash(Password), Now.AddDays(-9));
+        h.Db.Users.Add(other);
+        h.Db.Passkeys.Add(Passkey.Register(admin.Id, [1, 2, 3], [4, 5, 6], 0, Guid.Empty, [], "Laptop", Now));
+        h.Db.SaveChanges();
+        var phoneLock = new InMemoryAdminPhoneLock();
+        Task<NoteFusion.Shared.Results.Result<List<AdminPhoneCodeDto>>> Shown(User who)
+            => new GetAdminPhoneCodesQueryHandler(new StubCurrentUser(who.Id, UserRole.Admin), phoneLock, h.Clock)
+                .Handle(new GetAdminPhoneCodesQuery(), default);
+
+        // The password and the inbox together are not the admin: whoever reset the one holds the other.
+        var sent = await RequestCode(h, admin, phoneLock, Password, AdminPhoneLockRules.PurposeSetup);
+        Assert.True(sent.Value.InConsole);
+        Assert.Equal(AdminPhoneLockRules.ShownInConsole, sent.Value.SentTo);
+        Assert.Empty(h.Email.AdminCodes);
+
+        // The console shows it to this admin, and nothing of it to another.
+        var code = Assert.Single((await Shown(admin)).Value);
+        Assert.Equal((AdminPhoneLockRules.PurposeSetup, sent.Value.ExpiresAtUtc), (code.Purpose, code.ExpiresAtUtc));
+        Assert.Empty((await Shown(other)).Value);
+
+        // Typed on the phone it sets the phone up, once; then nothing is waiting.
+        Assert.True((await SetUp(h, admin, phoneLock, sent.Value.CodeId, code.Code)).IsSuccess);
+        Assert.Empty((await Shown(admin)).Value);
+
+        // An expired code is not shown, and an admin without a passkey is still emailed theirs.
+        await RequestCode(h, admin, phoneLock, Password, AdminPhoneLockRules.PurposeUnlock);
+        h.Clock.UtcNow = Now + AdminPhoneLockRules.CodeLifetime;
+        Assert.Empty((await Shown(admin)).Value);
+        Assert.False((await RequestCode(h, other, phoneLock, Password, AdminPhoneLockRules.PurposeSetup)).Value.InConsole);
+        Assert.Single(h.Email.AdminCodes);
+    }
+
+    [Fact]
     public async Task A_wrong_password_sends_no_code()
     {
         using var h = new TestHarness(Now);
@@ -297,7 +334,7 @@ public class AdminPhoneLockTests
             ["AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
              "AdminController.GiftPro", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
              "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
-             "AdminOffersController.SetEnabled", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
+             "AdminOffersController.SetEnabled", "AdminPhonesController.Codes", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
              "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send"],
             fresh);
 
