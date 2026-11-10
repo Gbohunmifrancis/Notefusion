@@ -496,6 +496,42 @@ public class AdvisorTests
             Microsoft.Extensions.Logging.Abstractions.NullLogger<AdvisorWatchHandlers>.Instance);
 
     [Fact]
+    public async Task The_watch_counts_every_failed_transcription_whatever_the_reason()
+    {
+        using var h = new TestHarness(Now);
+        AlertAdmin(h);
+        var ada = Seed(h, "ada@example.com", "Ada Obi", Now.AddDays(-9));
+        void Log(DateTime at, string? stage = null, string? code = null, bool failed = true)
+        {
+            var log = TranscriptionLog.Accept($"job-{Guid.NewGuid():N}",
+                new TranscriptionLog.Request(TranscriptionLog.AccountOrigin, ada.Id, null, "app", "upload", "melody"), at);
+            if (failed)
+                log.Fail(at.AddMinutes(2), "It did not come out.", stage, code);
+            else
+                log.Finish(at.AddMinutes(2), 30, "C major", 90, 20, 0.9, null, null, false);
+            h.Db.TranscriptionLogs.Add(log);
+        }
+        // A calm week: forty came out. Then, in the last hour, a link refused twice and three recordings that failed
+        // with no code on their job rows at all; one came out. One was sent 61 minutes ago and failed inside the hour.
+        for (var i = 0; i < 40; i++)
+            Log(Now.AddDays(-2).AddMinutes(i), failed: false);
+        Log(Now.AddMinutes(-61), "decode");
+        Log(Now.AddMinutes(-40), "decode");
+        Log(Now.AddMinutes(-30), "decode");
+        Log(Now.AddMinutes(-20), "download", "refused");
+        Log(Now.AddMinutes(-10), "download", "refused");
+        Log(Now.AddMinutes(-15), failed: false);
+        h.Db.SaveChanges();
+
+        var run = (await Watch(h).Handle(new WatchAdvisorCommand(), default)).Value;
+
+        Assert.Equal(1, run.Raised);
+        var alert = Assert.Single(h.Db.AdvisorAlerts);
+        Assert.Equal((AdvisorAlert.FailureSpike, "Transcriptions are failing"), (alert.Kind, alert.Title));
+        Assert.StartsWith("5 of 6 in the last hour failed (83%), against 11% this week. Most: decode (3).", alert.Detail);
+    }
+
+    [Fact]
     public async Task The_watch_tells_the_admins_once_of_a_checkout_left_and_has_the_note_drafted()
     {
         using var h = new TestHarness(Now);

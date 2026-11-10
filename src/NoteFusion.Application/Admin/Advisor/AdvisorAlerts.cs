@@ -475,17 +475,19 @@ public sealed class AdvisorWatchHandlers :
 
     private async Task<AlertDraft?> FailuresAsync(DateTime now, CancellationToken ct)
     {
+        // The log knows every ending and why (a job's own row carries a code only when it was lost or its link refused).
         var hour = now.AddHours(-1);
         var week = now.AddDays(-7);
-        var ended = await _db.RealJobs().AsNoTracking()
-            .Where(j => j.CreatedAtUtc >= week && (j.FailureCode != null || j.ResultJson != null))
-            .Select(j => new { j.CreatedAtUtc, j.FailureCode }).ToListAsync(ct);
-        var lastHour = ended.Where(j => j.CreatedAtUtc >= hour).ToList();
-        var codes = lastHour.Where(j => j.FailureCode != null).GroupBy(j => j.FailureCode!)
+        var ended = (await _db.RealLogs().AsNoTracking()
+                .Where(l => l.CreatedAtUtc >= week && (l.Status == TranscriptionLog.Done || l.Status == TranscriptionLog.Failed))
+                .Select(l => new { l.CreatedAtUtc, l.FinishedAtUtc, l.Status, l.FailureCode, l.FailureStage }).ToListAsync(ct))
+            .Select(l => new { At = l.FinishedAtUtc ?? l.CreatedAtUtc, Failed = l.Status == TranscriptionLog.Failed, Code = l.FailureCode ?? l.FailureStage ?? "" })
+            .ToList();
+        var lastHour = ended.Where(l => l.At >= hour).ToList();
+        var codes = lastHour.Where(l => l.Failed && l.Code.Length > 0).GroupBy(l => l.Code)
             .Select(g => (Code: g.Key, Count: g.Count())).OrderByDescending(x => x.Count).ToList();
         return AdvisorSignals.FailureSpike(
-            lastHour.Count(j => j.FailureCode != null), lastHour.Count,
-            ended.Count(j => j.FailureCode != null), ended.Count, codes, now);
+            lastHour.Count(l => l.Failed), lastHour.Count, ended.Count(l => l.Failed), ended.Count, codes, now);
     }
 
     /// <summary>Claude's note for the people just raised, so their alert opens on it: up to the day's cap, and never past the day's asks.</summary>
