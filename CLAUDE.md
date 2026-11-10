@@ -166,7 +166,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   so a wrong key can only relabel what was heard clearly); a song's backing chords never override a sure voice (taking
   their key was measured wrong on real songs), but settle an unsure one: on a song's separated vocal, a doh under
   `KEY_ALTERNATIVES_BELOW` gives way to the band's when that is one of the fit's own `alternatives` (`_doh_from_band`, step
-  7c; the backing re-read for its key when its chords are too unclear to show; `NF_SONG_DOH=0` off). A band a fourth or a
+  7c; the backing re-read for its key when its chords are too unclear to show; `NF_SONG_DOH=0` off). A song's doh a fifth
+  above the scale its band plays in gives way to it (`transcriber._doh_from_band_notes`, step 7c, sure voice or not: the
+  backing sounds the voice's scale's ta 1.3 times as much as its ti, `chords.pitch_class_shares`, `BAND_NOTE_LEAD`, and
+  the voice can be written in the scale a fifth below; the question is still asked, the voice's own doh first on offer;
+  never upwards, where the dominant chord's overtones sound the fe; `NF_SONG_BAND_NOTES=0` off). Measured on 264 store
+  previews of 165 popular Afrobeats songs against their listed keys: doh 158 → 186, both previews of a song the same doh
+  on 71 → 82 of 99 songs; studio songs 123 → 126 of 127, the composed Afrobeats set 28 of 40 as before (two right, two
+  minor-key ones wrong; both baselines re-recorded). A band a fourth or a
   fifth from a song's voice never takes the doh but leaves it in doubt (`transcriber._band_doubt`, step 7c; every wrong doh
   on the song sets is a fourth or fifth out): when the voice could be written in the band's doh (`DOH_MAX_COST_RATIO`), the
   key confidence reported is capped at `BAND_DOUBT_SHARE` (0.9) of the ask threshold and the band's doh is first among

@@ -539,19 +539,28 @@ def clarity(ev: BeatEvidence) -> float:
     return float(np.median(margin[sounding])) if sounding.any() else 0.0
 
 
+def pitch_class_shares(ev: BeatEvidence) -> np.ndarray:
+    """How much of the harmony the audio sounds on each of the twelve pitch classes, summing
+    to 1 (all zeros for silence): every sounding beat's chroma, each beat counting alike."""
+    histogram = ev.chroma.sum(axis=0)
+    total = float(histogram.sum())
+    return histogram / total if total > 0.0 else histogram
+
+
 def read_chords(
     y: np.ndarray, sr: int, bpm: float, beat_origin: float,
     notes: Sequence | None = None, key: tuple[int, str] | None = None,
-    min_clarity: float = 0.0,
+    min_clarity: float = 0.0, evidence: BeatEvidence | None = None,
 ) -> tuple[list[ChordSpan], tuple[int, str] | None, float]:
     """(spans, key, key confidence) for audio on a beat grid, in sounding pitch.
 
     With ``key`` the chords are read under that key and it comes back with confidence 1.
     Without, a first pass reads the chords with no prior, the key is estimated from them,
     and the chords are read again under it. The key is None when there is no chord at all,
-    or when the evidence is less clear than ``min_clarity`` (see ``clarity``).
+    or when the evidence is less clear than ``min_clarity`` (see ``clarity``).  ``evidence``
+    is the audio's ``beat_evidence`` on this grid when the caller already has it.
     """
-    ev = beat_evidence(y, sr, bpm, beat_origin, notes)
+    ev = evidence if evidence is not None else beat_evidence(y, sr, bpm, beat_origin, notes)
     if min_clarity > 0.0 and clarity(ev) < min_clarity:
         return [], None, 0.0
     if key is not None:

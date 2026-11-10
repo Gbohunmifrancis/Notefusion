@@ -4,8 +4,9 @@ The voice engine decides the doh from the sung notes alone and snaps them into t
 When the user knows the key better — they typed it — the notes are written again in that
 scale from the same sung pitches, unless the voice is plainly not in it.  A song's backing
 names its chords and leaves the doh to the voice, unless the voice is unsure and the band's
-doh is one it could as well be in (``_doh_from_band``); a band a fourth or a fifth from the
-voice's doh has it asked about, the band's on offer (``_band_doubt``).  And the melody-floor gate,
+doh is one it could as well be in (``_doh_from_band``); a band that plays in the scale a fifth
+below the voice's takes the doh there (``_doh_from_band_notes``); a band a fourth or a fifth from
+the voice's doh has it asked about, the band's on offer (``_band_doubt``).  And the melody-floor gate,
 which hands a mixture's melody to Basic Pitch's top line, is declined when pyin was following a voice.
 
 The sung line throughout is a G major tune whose F#s are sung 55 cents flat, nearer F than
@@ -14,6 +15,7 @@ F#: alone, the voice fits C major and writes them as F (``tests.test_vocal.FLAT_
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -301,6 +303,78 @@ def test_a_band_a_fifth_from_a_sure_voice_has_the_doh_asked_about(tmp_path, monk
     monkeypatch.setenv("NF_SONG_DOH", "0")
     off = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing, tempo_source=mix)
     assert off.key_confidence == hum.key_confidence and off.key_alternatives is None
+
+
+# A C major line whose Fs are sung 55 cents sharp, nearer F# than F: alone, the voice fits G
+# major and is sure of it.
+SHARP_FA_TUNE = [60, 62, 64, 65, 67, 69, 67, 65, 64, 62, 60, 67, 65, 64, 62, 64, 60]
+SHARP_FA_SUNG = [
+    p + 0.55 if p % 12 == 5 else p + wobble
+    for p, wobble in zip(
+        SHARP_FA_TUNE, [0.12, -0.1, 0.15, 0, 0.1, -0.15, 0.12, 0, 0.15, -0.12, 0.1, -0.15, 0, 0.12, -0.1, 0.1, 0])
+]
+
+
+def test_a_songs_band_takes_the_doh_down_a_fifth_when_it_plays_the_note_that_tells(tmp_path, monkeypatch):
+    # G's scale and C's differ in one note, and the band in C plays C's F (G's ta) and never G's
+    # F#.  The voice could be written in C, so as a song C it is (``_doh_from_band_notes``), the
+    # sharp Fs written F again; the doh is still asked about, the voice's own G on offer.  A hum
+    # over the same chords keeps the voice's G.
+    case = bench.Case("song_C", "C major", 90, [("C", 4), ("F", 4), ("G", 4), ("C", 4)], style="bass", lead_in=LEAD_IN)
+    backing = _backing(tmp_path / "backing.wav", case)
+    voice = _sing(tmp_path / "vocal.wav", SHARP_FA_SUNG, seconds=sf.info(str(backing)).duration)
+    mix = _mixed(tmp_path / "mix.wav", voice, backing)
+    hum = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing)
+    song = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing, tempo_source=mix)
+    assert hum.key == "G major" and hum.key_confidence == pytest.approx(1.0)
+    assert _pitches(hum) != SHARP_FA_TUNE
+    assert song.key == "C major"
+    assert _pitches(song) == SHARP_FA_TUNE
+    assert song.key_confidence == pytest.approx(transcriber.BAND_DOUBT_SHARE * transcriber.KEY_ALTERNATIVES_BELOW)
+    assert {k.key: k.pitches for k in song.key_alternatives} == {"G major": _pitches(hum)}
+    # Switched off, the doh stays the voice's and the band's is only offered (``_band_doubt``).
+    monkeypatch.setenv("NF_SONG_BAND_NOTES", "0")
+    kept = transcribe(voice, mode="melody", audio_preview=False, fast=True, chord_source=backing, tempo_source=mix)
+    assert kept.key == "G major"
+    assert _pitches(kept) == _pitches(hum)
+    assert {k.key: k.pitches for k in kept.key_alternatives} == {"C major": SHARP_FA_TUNE}
+
+
+def _band(**shares: float) -> np.ndarray:
+    """Pitch-class shares of a backing: an even floor, with the named notes (of doh G) set."""
+    names = {"fa": 0, "fe": 1, "ta": 5, "ti": 6}
+    out = np.full(12, 0.05)
+    for name, share in shares.items():
+        out[names[name]] = share
+    return out
+
+
+def test_doh_from_band_notes_follows_the_bands_ta_down_a_fifth_and_nothing_else():
+    durations = [0.45] * len(SHARP_FA_SUNG)
+    fit = vocal.fit_scale_detail(SHARP_FA_SUNG, durations)
+    assert fit.root == 7 and fit.confidence > transcriber.KEY_ALTERNATIVES_BELOW  # the voice is sure of G
+    snapped = vocal.snap_to_scale([m - fit.offset for m in SHARP_FA_SUNG], fit.root)
+    events = [Event(i * 0.5, i * 0.5 + 0.45, p, 0.8, pyin_midi=m - fit.offset, stability=1.0)
+              for i, (m, p) in enumerate(zip(SHARP_FA_SUNG, snapped))]
+    # The band plays F well over F#: the doh a fifth down, C, the notes as C writes them, and the
+    # voice's own doh first among the others.
+    written, moved = transcriber._doh_from_band_notes(events, replace(fit, alternatives=(2,)), _band(ta=0.10, ti=0.02))
+    assert moved.root == 0 and moved.alternatives == (7, 2)
+    assert [e.pitch for e in written] == SHARP_FA_TUNE
+    # Not by enough, or the other way round: the voice keeps its doh.
+    assert transcriber._doh_from_band_notes(events, fit, _band(ta=0.06, ti=0.05)) is None
+    assert transcriber._doh_from_band_notes(events, fit, _band(ta=0.02, ti=0.10)) is None
+    # Never upwards: a C# over the C would say D, but a dominant chord's overtones sound it too.
+    assert transcriber._doh_from_band_notes(events, fit, _band(fe=0.10, fa=0.02)) is None
+    assert transcriber._doh_from_band_notes(events, fit, np.zeros(12)) is None  # a silent backing
+    # A voice that is plainly not in the scale a fifth down keeps its doh whatever the band plays:
+    # the flat-ti tune read in C, with its Bs, is not in F.
+    in_c = vocal.ScaleFit(offset=0.1, root=0, cost_margin=0.4, tonal_margin=1.0)
+    flat = [Event(i * 0.5, i * 0.5 + 0.45, p, 0.8, pyin_midi=m - in_c.offset, stability=1.0)
+            for i, (m, p) in enumerate(zip(FLAT_TI_SUNG, vocal.snap_to_scale([m - in_c.offset for m in FLAT_TI_SUNG], 0)))]
+    b_flat_over_b = np.full(12, 0.05)
+    b_flat_over_b[10], b_flat_over_b[11] = 0.10, 0.02
+    assert transcriber._doh_from_band_notes(flat, in_c, b_flat_over_b) is None
 
 
 # ── The melody floor ──────────────────────────────────────────────────────────
