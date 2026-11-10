@@ -3055,6 +3055,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool>("TipsOff")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("VoiceRangeHighMidi")
                         .HasColumnType("integer");
 

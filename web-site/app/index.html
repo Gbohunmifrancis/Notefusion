@@ -26,7 +26,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=48">
+<link rel="stylesheet" href="/assets/app.css?v=49">
 <link rel="stylesheet" href="/assets/night.css?v=17">
 </head>
 <body class="guest">
@@ -525,6 +525,18 @@
 
       <!-- Out of the form's row and still its submit button: shown on the Song link tab only (app.js selectSource). -->
       <button class="btn btn-primary studio-go" id="link-submit" type="submit" form="form-link" hidden>Transcribe</button>
+    </div>
+
+    <!-- "Tips for you" (GET /api/me/tip, user-tip.js): Home's one suggestion from the account's own activity, under the
+         studio so nothing above it moves when it comes. app.js fills it; it leaves with the studio (app.css). -->
+    <div class="home-tip hidden" id="home-tip" role="note" aria-labelledby="home-tip-title">
+      <svg class="ic home-tip-mark" aria-hidden="true"><use href="/assets/icons.svg#i-sparkle"/></svg>
+      <div class="home-tip-text">
+        <strong id="home-tip-title"></strong>
+        <span id="home-tip-body"></span>
+        <button class="btn btn-sm btn-ghost" id="home-tip-action" type="button"></button>
+      </div>
+      <button class="home-tip-close" id="home-tip-close" type="button" aria-label="Hide this tip"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
     </div>
 
     <!-- ── Working on it: the engine at work, not a grey bar ─────────── -->
@@ -1111,6 +1123,15 @@
             </div>
           </section>
 
+          <!-- "Tips for you" (GET/PUT /api/me/tip): Home's one suggestion; the account's choice, on every device. -->
+          <section aria-labelledby="acct-tips-title">
+            <h2 class="group-title" id="acct-tips-title">Suggestions</h2>
+            <div class="list-card">
+              <div class="lrow"><span class="k" id="acct-tips-label"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sparkle"/></svg>Tips for you</span><span class="v"><button class="switch" id="acct-tips" type="button" role="switch" aria-checked="false" aria-labelledby="acct-tips-label" aria-describedby="acct-tips-note" disabled></button></span></div>
+              <div class="lrow lrow-block"><p class="lrow-note" id="acct-tips-note">One suggestion on Home, from what you've done in NoteFusion: a take to try again, a sheet waiting for you, something worth trying next. Never an email or a notification.</p></div>
+            </div>
+          </section>
+
           <!-- "Help improve NoteFusion" (GET/PUT /api/me/help-improve): off unless turned on; off deletes what was kept. -->
           <section aria-labelledby="acct-improve-title">
             <h2 class="group-title" id="acct-improve-title">Your recordings</h2>
@@ -1205,11 +1226,12 @@
 <script src="/assets/practice.js?v=2" defer></script>
 <script src="/assets/notify.js?v=2" defer></script>
 <script src="/assets/freeweek.js?v=3" defer></script>
+<script src="/assets/user-tip.js?v=1" defer></script>
 <script src="/assets/sse.js?v=1" defer></script>
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=1" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=101" defer></script>
+<script src="/assets/app.js?v=102" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=5" defer></script>

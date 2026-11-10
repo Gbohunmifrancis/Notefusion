@@ -109,6 +109,19 @@ public sealed class MeController : ApiControllerBase
         => HandleResult(await _sender.Send(command, ct));
 
     /// <summary>
+    /// "Tips for you": <c>{enabled, tip}</c>, Home's one suggestion for this account from its own activity (a failed take
+    /// to try again, a sheet waiting, the week's free one, a habit worth starting), or no tip when there is nothing to say.
+    /// </summary>
+    [HttpGet("tip")]
+    public async Task<IActionResult> Tip(CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Me.Tips.GetMyTipQuery(), ct));
+
+    /// <summary>Turns the tips on or off for the account, on every device.</summary>
+    [HttpPut("tip")]
+    public async Task<IActionResult> SetTips(Application.Me.Tips.SetMyTipsCommand command, CancellationToken ct)
+        => HandleResult(await _sender.Send(command, ct));
+
+    /// <summary>
     /// Closes the authenticated user's account, taking their library with it. Irreversible;
     /// the current password is re-checked in the handler before anything is removed.
     /// </summary>

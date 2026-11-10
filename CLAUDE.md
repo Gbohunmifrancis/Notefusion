@@ -843,6 +843,22 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   day, paths replayed through `PracticePath.Read`'s observer, streak breaks from `PracticeMath.StreakBreaks`) and `…/analytics/growth`
   (`GetGrowthQuery`, `/growth`: the trial's funnel (`TrialFunnelReport`: first trial transcription → counted → spent → again →
   locked-playback tap, web "Tapped locked playback" / phone `locked_playback_tap` → checkout → paid, and the low-accuracy passes), renewals rebuilt from membership charges, free-to-paid by price set via the shared `FreeLimitReach`, failures by kind, phones by build).
+- Tips for you (`Application/Me/Tips/UserTips.cs`, `GET/PUT /api/me/tip` → `{enabled, tip}`): Home's one suggestion for an
+  account, in the app only (never a push or an email), chosen in code from its own rows (`UserTipRules.Candidates`, the first
+  that applies): the newest job when it failed in the last 3 days (a refused link: record or upload it; a lost job: not
+  your recording; else what makes a good take), a sheet filed by itself in the last 7 days and never opened ("… is waiting
+  for you", `target` "sheet"), no job ever (the first take, and what the trial holds while one is left), the week's free
+  one back for a free account that used one within 35 days, then the habits not yet begun: a practice take, four parts
+  (Pro alone), a shared sheet (two kept). The habits come in the order the Advisor's first-week measurement is sure goes
+  with coming back (`UserTipRules.SureOf`, the drivers' "stayed" rows that are clear or likely) and say so from a lift of
+  1.5 ("People who do come back about twice as often."); only what `AdvisorDriversCache` already holds is read (the watch
+  keeps it in hand), never a fresh read on a person's request. A tip's `key` names what it is about (`failed:<job>`,
+  `open:<sheet>`, `first`, `week:<yyyymmdd>`, `practise|parts|share:<yyyy-mm>`): × or its action puts the key away on that
+  device (web `nf.web.tips.away`, phone `nf.tips.away`, per account, newest 30) until the tip is about something else.
+  The switch is the account's (`users.TipsOff`, on unless turned off): web Account › Suggestions, phone Settings › Tips for
+  you. Web: `assets/user-tip.js` (pure) and the card under the studio (`#home-tip`, gone with the studio); phone:
+  `lib/userTip.ts` (the same tests), `lib/userTipStore` (asked at most every 10 min, stale on a sheet event) and
+  `components/TipCard` in Doh's card's place when Doh has none (never Doh, never two cards).
 - The season flag (`Core/Entities/FeatureFlag`, `Application/Flags`): a `feature_flags` row per key (`christmas`, `halloween`), off until an
   admin turns it on in the console (System › Feature flags, `GET/PUT /api/admin/features[/{key}]`, every change in the audit
   log as `SetFeatureFlag`). On for everyone while enabled and before its switch-off (the midnight WAT after its last day, the

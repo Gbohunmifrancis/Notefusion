@@ -448,7 +448,7 @@
   /** Signed out here or in another tab, or the session ran out: nothing of the account stays on screen. */
   function forgetAccount() {
     me = null; sub = null; libraryCache = null; libFolder = null; choir = null; pendingDelete = null; dropToast();
-    founderNotes = null; renderFounder(); helpImprove = null; renderImprove(); closeDialog(); resetChoirPanel(); forgetOffer();
+    founderNotes = null; renderFounder(); helpImprove = null; renderImprove(); tipState = null; renderTip(); renderTipsSwitch(); closeDialog(); resetChoirPanel(); forgetOffer();
     stopPaymentWatch(); hide($("top-nav")); showTabbar(false); document.body.classList.remove("is-pro");
     $("recents-list").innerHTML = "";
     hide($("practice-chip")); hide($("practice-slot")); hide($("season-carols")); if (window.NfPracticeView) window.NfPracticeView.reset();
@@ -1721,6 +1721,7 @@
     google ? show($("acct-password-google")) : hide($("acct-password-google"));
     loadEmailPrefs();
     loadHelpImprove();
+    if (tipState === null) loadTip(); else renderTipsSwitch();
   }
 
   // ── Account: the name, the password, the founder's notes (board m-ux-medium W3d) ──
@@ -1838,6 +1839,65 @@
       founderNotes = !!p.founderNotes; renderFounder();
     }, function () { /* the switch keeps what it showed */ });
   }
+  // ── "Tips for you": Home's one suggestion (GET/PUT /api/me/tip, user-tip.js) ──
+  // The API chooses it from the account's own activity; this draws it under the studio, remembers what was put away
+  // on this browser (per account), and keeps the Account switch, which is the account's on every device.
+  var TIPS_AWAY_KEY = "nf.web.tips.away";
+  /** `{enabled, tip}` as the API last said; null until it has answered (the switch waits, no card is drawn). */
+  var tipState = null;
+  function tipsAway() { try { return window.NfUserTip.read(localStorage.getItem(TIPS_AWAY_KEY), me ? me.id : null); } catch (_) { return []; } }
+  function renderTip() {
+    var box = $("home-tip"), tip = me && !guest && window.NfUserTip ? window.NfUserTip.shown(tipState, tipsAway()) : null;
+    if (!tip) { hide(box); box.removeAttribute("data-key"); return; }
+    $("home-tip-title").textContent = tip.title;
+    $("home-tip-body").textContent = tip.body || "";
+    $("home-tip-action").textContent = tip.action || "Open";
+    if (box.getAttribute("data-key") !== tip.key) track("Tip shown", tip.key.split(":")[0]);
+    box.setAttribute("data-key", tip.key);
+    show(box);
+  }
+  function renderTipsSwitch() {
+    var s = $("acct-tips");
+    s.disabled = tipState === null;
+    s.setAttribute("aria-checked", String(!!(tipState && tipState.enabled)));
+  }
+  function loadTip() {
+    var at = epoch;
+    if (guest || !tokens()) return;
+    request("/api/me/tip").then(function (state) {
+      if (at !== epoch || !state) return;
+      tipState = state; renderTip(); renderTipsSwitch();
+    }, function () { /* no card; the switch keeps what it showed */ });
+  }
+  /** Puts the tip on Home away on this browser: it does not come back until the API's tip is about something else. */
+  function putTipAway() {
+    var tip = window.NfUserTip.shown(tipState, tipsAway());
+    if (!tip) return null;
+    try { localStorage.setItem(TIPS_AWAY_KEY, window.NfUserTip.write(window.NfUserTip.putAway(tipsAway(), tip.key), me ? me.id : null)); } catch (_) { /* private mode: it is hidden for this visit */ }
+    tipState = { enabled: true, tip: null };
+    renderTip();
+    return tip;
+  }
+  $("home-tip-close").addEventListener("click", function () { var tip = putTipAway(); if (tip) track("Tip hidden", tip.key.split(":")[0]); });
+  $("home-tip-action").addEventListener("click", function () {
+    var tip = putTipAway();
+    if (!tip) return;
+    track("Tip taken", tip.key.split(":")[0]);
+    if (tip.target === "sheet") openSaved(tip.sheetId);
+    else if (tip.target === "practice") setView("practice");
+    else if (tip.target === "library") setView("library");
+    else { setView("transcribe"); selectSource("record", true); $("studio").scrollIntoView({ block: "start", behavior: "smooth" }); }
+  });
+  $("acct-tips").addEventListener("click", function () {
+    if (tipState === null) return;
+    var want = !tipState.enabled, before = tipState;
+    tipState = { enabled: want, tip: null }; renderTip(); renderTipsSwitch(); $("acct-tips").disabled = true;
+    request("/api/me/tip", { method: "PUT", body: { enabled: want } })
+      .then(function (state) { tipState = state || { enabled: want, tip: null }; track(want ? "Tips on" : "Tips off"); })
+      .catch(function () { tipState = before; showToast("That didn't save. Check your connection and try again."); })
+      .finally(function () { renderTip(); renderTipsSwitch(); });
+  });
+
   /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): null until Account has read it. */
   var helpImprove = null;
   function renderImprove() {
@@ -2427,6 +2487,7 @@
       // A link to a view (/app?view=practice, or a reload on the Library): that view, once signed in.
       openAskedView();
       loadPracticeChip();
+      loadTip();
       // A recording that did not get in last time (a closed tab, a lost connection) is offered again.
       if (!readCheckout()) readKeptTake().then(function (k) { if (k && !submitting) offerResend(k, "A recording from earlier didn't send. It's kept on this browser.", "info"); });
       syncPush();
