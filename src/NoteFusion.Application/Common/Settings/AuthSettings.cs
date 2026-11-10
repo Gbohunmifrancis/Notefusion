@@ -3,7 +3,14 @@ namespace NoteFusion.Application.Common.Settings;
 /// <summary>Auth token lifetimes, bound from configuration (JWT_* / Auth section).</summary>
 public sealed class AuthSettings
 {
-    public int AccessTokenMinutes { get; set; } = 60;
+    /// <summary>
+    /// <c>Auth__AccessTokenMinutes</c>: how long an access token works. It is a bearer token with no revocation
+    /// list, so this is also how long a copied one, or a suspended account's last one, stays good. Every client
+    /// swaps its refresh token for a new pair when it runs out, so a short life signs nobody out.
+    /// </summary>
+    public int AccessTokenMinutes { get; set; } = 15;
+
+    /// <summary><c>Auth__RefreshTokenDays</c>: a refresh token's life. Single use: each refresh hands back a new one.</summary>
     public int RefreshTokenDays { get; set; } = 7;
 
     /// <summary>

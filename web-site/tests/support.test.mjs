@@ -8,7 +8,7 @@ import vm from "node:vm";
 const src = readFileSync(new URL("../assets/support.js", import.meta.url), "utf8");
 const window = {};
 vm.runInNewContext(src, { window });
-const { sourceOf, liveToken, hasUnread } = window.NfSupport;
+const { sourceOf, liveToken, needsRenewing, hasUnread } = window.NfSupport;
 
 const decode = (b64) => Buffer.from(b64, "base64").toString("binary");
 const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
@@ -27,6 +27,17 @@ test("the chat carries the web app's token only while it is good for another min
   assert.equal(liveToken({ accessToken: jwt({ exp: now / 1000 + 30 }) }, now, decode), null);
   assert.equal(liveToken({ accessToken: "not-a-jwt" }, now, decode), null);
   assert.equal(liveToken(null, now, decode), null);
+});
+
+test("a signed-in person's token that has run out is renewed before the chat speaks, a visitor's nothing", () => {
+  const now = 1_000_000_000_000;
+  const good = jwt({ exp: now / 1000 + 600 }), spent = jwt({ exp: now / 1000 - 5 }), nearly = jwt({ exp: now / 1000 + 30 });
+  assert.equal(needsRenewing({ accessToken: good, refreshToken: "r" }, now, decode), false);
+  assert.equal(needsRenewing({ accessToken: spent, refreshToken: "r" }, now, decode), true);
+  assert.equal(needsRenewing({ accessToken: nearly, refreshToken: "r" }, now, decode), true);
+  // Nothing to renew with, or nobody signed in: the chat goes on as a visitor.
+  assert.equal(needsRenewing({ accessToken: spent }, now, decode), false);
+  assert.equal(needsRenewing(null, now, decode), false);
 });
 
 test("a dot only for an answer newer than the last message shown", () => {

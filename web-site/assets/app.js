@@ -130,6 +130,11 @@
     }).finally(function () { refreshing = null; });
     return refreshing;
   }
+  // The support chat (support.js) speaks as the account only with a token that is still good, and an access token
+  // lasts minutes: it asks here for a new one rather than refresh by itself, so the single-use refresh token is
+  // never spent twice at once. It never ends the session: that is this file's call, on its own next request.
+  window.NfSession = { renew: function () { return refresh(); } };
+
   /** After a refresh that failed: the session ends only when the API refused the token. */
   function refreshFailed(err) {
     if (err && err.status === 401) sessionEnded();

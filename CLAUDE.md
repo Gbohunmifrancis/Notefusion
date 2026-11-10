@@ -12,7 +12,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - **`src/` — C# .NET 10 Web API** (main backend): modular monolith, clean architecture,
   headless (same image serves mobile now, web later). Layers point inward:
   `Shared ← Core ← Application ← Infrastructure ← Api`. Postgres via EF Core; JWT access +
-  rotating refresh tokens. Every outside HTTP client goes through `Infrastructure/Http/OutboundResilience`
+  rotating refresh tokens (access 15 minutes, `Auth__AccessTokenMinutes`: a bearer token nothing revokes, so that is how
+  long a copied one works; refresh 7 days, single use, a reused chain signs every session out). Every outside HTTP client goes through `Infrastructure/Http/OutboundResilience`
   (total + per-attempt timeout, retry only GETs or Idempotency-Key sends, circuit breaker); an open breaker or
   timeout is the client's "unavailable" result, and batches ask `IProviderHealth` and stop for the run.
   Admin-console passkeys (WebAuthn, Fido2NetLib `Fido2` pinned; `/api/auth/passkeys/*`, `Passkey` rows): only an
@@ -1332,7 +1333,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   server answers, and everything that reads the plan waits for it. Google's sign-in script is asked for only when the
   sign-in screen shows (app-boot.js signed out, else app.js `loadGoogle`). A yes-or-no is `confirmDialog`
   (`#confirm-dialog`, last in <main>, over any tool), never the browser's confirm(). On Data saver or 2G/3G (`savingData`)
-  a sheet's backing is fetched on the first Play. support.js: the 10 s poll asks nothing while the tab is hidden; a stream
+  a sheet's backing is fetched on the first Play. support.js: the 10 s poll asks nothing while the tab is hidden; a
+  signed-in person's access token that has run out is renewed before the chat speaks, by asking app.js (`window.NfSession.renew`,
+  the one place the single-use refresh token is spent), so a quiet spell does not turn them into a visitor; a stream
   that ends as it opens is retried after 2 s and 4 s, then left to the poll (`reopenAfter`).
 
 ## Commands

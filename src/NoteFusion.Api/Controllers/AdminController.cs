@@ -197,7 +197,7 @@ public sealed class AdminController : ApiControllerBase
     /// </summary>
     /// <remarks>
     /// Not instant. An access token already in that account's hands keeps working until it expires, up to
-    /// <c>Auth:AccessTokenMinutes</c> (60 by default) — there is no server-side session to tear down. The
+    /// <c>Auth:AccessTokenMinutes</c> (15 by default) — there is no server-side session to tear down. The
     /// console states that window rather than implying the account is cut off the moment this returns.
     /// </remarks>
     [HttpPost("users/{id:guid}/suspend")]
