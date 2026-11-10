@@ -20,7 +20,7 @@ from typing import Any
 LIMITS: dict[str, tuple[float, float]] = {
     # Below this doh confidence the clients ask "which doh is it?" (transcriber.KEY_ALTERNATIVES_BELOW, 0.5).
     "key_ask_below": (0.35, 0.75),
-    # A three-beat bar must carry this much more of the held length on its downbeats than four (transcriber.TRIPLE_LIFT, 1.2).
+    # A three-beat bar must carry this much more of the held length on its downbeats than four (transcriber.TRIPLE_LIFT, 1.1).
     "triple_lift": (1.05, 1.4),
 }
 

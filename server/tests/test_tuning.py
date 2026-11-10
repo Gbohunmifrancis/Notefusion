@@ -18,7 +18,7 @@ def test_a_job_reads_its_own_settings_and_the_constants_otherwise():
     assert tuning.value("key_ask_below", transcriber.KEY_ALTERNATIVES_BELOW) == 0.5
     with tuning.applied({"key_ask_below": 0.6}):
         assert tuning.value("key_ask_below", transcriber.KEY_ALTERNATIVES_BELOW) == 0.6
-        assert tuning.value("triple_lift", transcriber.TRIPLE_LIFT) == 1.2
+        assert tuning.value("triple_lift", transcriber.TRIPLE_LIFT) == 1.1
     assert tuning.value("key_ask_below", 0.5) == 0.5
 
 

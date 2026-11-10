@@ -174,7 +174,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   commonest note dotted and one a dotted ratio away writes it plain (`_PLAIN_NOTE_BEATS`). The grid is eighths, but a line with a fifth of its onsets between them (Afrobeats' "e" and "a") is written on sixteenths, tempo and phase refined on that grid (`_sixteenths`, `NF_SIXTEENTHS=0` off); a sheet with sixteenths gets four cells a beat in every solfa grid and quarters in Curwen (`d,r . m,f`, `d . ,r`; `solfa_render.divisions_for` ↔ mobile `divisionsFor` ↔ `choir.js`, same tests), and one on eighths reads as it always has. Bars
   (melody mode, `_meter_and_pickup`): a time signature given always wins (the API passes None for
   "auto"); otherwise 3/4 only when a three-beat bar puts clearly more of the held length on its
-  downbeats than four does (`TRIPLE_LIFT`), else 4/4 — never 2, 6 or compound — and the first bar
+  downbeats than four does (`TRIPLE_LIFT` 1.1, the API's `EngineSettings.TripleLift` default with it; the stored
+  `triple_lift` was lowered to it, never raised, by migration `LowerTripleLift`: 1.2 left 3/4 hymns with lifts of
+  1.05–1.19 in 4/4), else 4/4 — never 2, 6 or compound — and the first bar
   line is placed by the same durational accent, so an upbeat is written as a pickup
   (`TranscriptionResult.pickup_beats`, not on the wire; `beat_origin_sec` moves with it). A separated song's
   band decides both instead when it marks its downbeats plainly (`app/pipeline/downbeats.py`: onsets under 180 Hz,
