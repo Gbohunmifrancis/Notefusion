@@ -251,7 +251,8 @@ public static class AdvisorDriversReader
 
         var jobs = await db.TranscriptionJobs.AsNoTracking()
             .Where(j => ids.Contains(j.UserId) && j.CreatedAtUtc >= from && j.CreatedAtUtc < now)
-            .Select(j => new { j.UserId, j.CreatedAtUtc, j.Kind, Failed = j.FailureCode != null, Done = j.ResultJson != null })
+            // Settled without a result is a failure, whatever the reason: the row keeps a code only for a lost job or a refused link.
+            .Select(j => new { j.UserId, j.CreatedAtUtc, j.Kind, Failed = j.SettledAtUtc != null && j.ResultJson == null, Done = j.ResultJson != null })
             .ToListAsync(ct);
         seen.AddRange(jobs.Select(j => (j.UserId, j.CreatedAtUtc)));
         marks.AddRange(jobs.Where(j => j.Kind == TranscriptionJobKind.Link).Select(j => (j.UserId, "link", j.CreatedAtUtc)));
