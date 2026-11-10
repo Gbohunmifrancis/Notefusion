@@ -55,6 +55,16 @@ public static class AdvisorModel
         return facts.TryGetValue(userId, out var f) ? Score(f, now, past.Calibration, past.RenewalRate) : null;
     }
 
+    /// <summary>Scores these accounts now, on the calibration the full run uses (the watch's look at a few people).</summary>
+    public static async Task<IReadOnlyList<ScoredPerson>> ScoreManyAsync(
+        IApplicationDbContext db, DateTime now, IReadOnlyCollection<Guid> userIds, AdvisorBacktestCache? backtest, CancellationToken ct)
+    {
+        var past = backtest?.Get(now) ?? await BacktestAsync(db, now, ct);
+        backtest?.Set(past, now);
+        var facts = await AdvisorFactsReader.ReadAsync(db, now, userIds, ct);
+        return facts.Values.Select(f => Score(f, now, past.Calibration, past.RenewalRate)).ToList();
+    }
+
     public static ScoredPerson Score(PersonFacts f, DateTime now, AdvisorCalibration calibration, double renewalRate)
     {
         var stage = AdvisorScoring.Stage(f, now);

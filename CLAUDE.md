@@ -86,6 +86,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   and `GET /api/admin/attention` carries it as `advisor` (+ `advisorNew` for the nav badge) until this admin opens the
   Advisor (`AdminSeen` "advisor") or it is 2 days old; web-admin `components/AdvisorBriefCard` shows it on entering any
   other page (headline, three actions, who waits; "Not now" hides it for the tab only).
+  The Advisor is on watch between briefs (`Advisor/AdvisorAlerts.cs`, `AdvisorWatchWorker` every `Advisor__WatchMinutes` 15, 0
+  off): rules in code (`AdvisorSignals`, never Claude) raise an `AdvisorAlert` (unique `Key`, so each is told once) for a
+  person ready to pay (a checkout left 20 min ago and not paid since; or the free limit met or locked playback tapped
+  twice within 6 h by someone with ≥ 10% chance of paying; once in 3 days a person, never an opted-out one or one written
+  to in 3 days), a paying member going quiet (ends within 14 days, unseen 7, under 50% to buy again; not Google Play's;
+  once a period), transcriptions failing (≥ 4 and half of the hour's, twice the week's share; once in 3 hours, naming the
+  commonest code) and, once a day, a source whose sign-ups pay at twice the overall rate (≥ 10 sign-ups, ≥ 2 paid; once
+  in 14 days). Claude drafts the person's reading at once (`Advisor__AlertDraftsPerDay` 6, within the day's asks), and
+  the admins' consoles and phones are told (`AdvisorAlertCopy`: up to 2 one by one, more as "n things need you";
+  `Advisor__AlertPushesPerDay` 8; never 22:00–07:00 Lagos, when alerts wait for the morning; an alert 12 h old is no
+  longer pushed). The page lists them first ("Needs you now": Open, which opens the person from `/advisor?person=<id>`
+  too, and Put away, `POST …/alerts/{id}/dismiss`; one whose person paid since is gone), `AdvisorDto.alerts`, and they
+  count on the Advisor's badge (`advisorNew`).
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

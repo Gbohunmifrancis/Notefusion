@@ -383,6 +383,217 @@ public class AdvisorTests
         return result.Value;
     }
 
+    // ---------------------------------------------------------------- the watch: alerts
+
+    private static ScoredPerson Scored(PersonFacts facts, double? pay = null, double? renew = null)
+        => new(facts, pay is null ? "member" : "free", pay, renew, [], [], null, null, null);
+
+    [Fact]
+    public void A_checkout_left_twenty_minutes_ago_is_someone_who_may_pay_now()
+    {
+        var facts = Facts(activeDays14: 3, daysSinceCheckout: 0, exits: [CheckoutExitReason.CardDeclined]);
+        var person = Scored(facts, pay: 0.34);
+        AdvisorMoment Left(int minutesAgo) => new(facts.UserId, AdvisorSignals.Checkout, Now.AddMinutes(-minutesAgo), "Pro Monthly");
+
+        var alert = AdvisorSignals.ReadyToPay(person, [Left(30)], Now)!;
+
+        Assert.Equal(AdvisorAlert.ReadyToPay, alert.Kind);
+        Assert.Equal("Ada may pay now", alert.Title);
+        Assert.Equal("Opened a checkout for Pro Monthly 30 minutes ago and left without paying (their card was declined). 34% chance of paying this month.", alert.Detail);
+        Assert.Equal($"/advisor?person={facts.UserId}", alert.Url);
+        // Still on the page (ten minutes), long gone (seven hours), a member, or someone who asked for no email: nothing.
+        Assert.Null(AdvisorSignals.ReadyToPay(person, [Left(10)], Now));
+        Assert.Null(AdvisorSignals.ReadyToPay(person, [Left(7 * 60)], Now));
+        Assert.Null(AdvisorSignals.ReadyToPay(Scored(facts, renew: 0.5), [Left(30)], Now));
+        Assert.Null(AdvisorSignals.ReadyToPay(Scored(facts with { EmailOptedOut = true }, pay: 0.34), [Left(30)], Now));
+        // The same person an hour on is the same alert; three days on it may be told again.
+        Assert.Equal(alert.Key, AdvisorSignals.ReadyToPay(person, [Left(30)], Now.AddHours(1))!.Key);
+        Assert.NotEqual(alert.Key, AdvisorSignals.ReadyToPay(person, [new(facts.UserId, AdvisorSignals.Checkout, Now.AddDays(3).AddMinutes(-30))], Now.AddDays(3))!.Key);
+    }
+
+    [Fact]
+    public void Meeting_the_paywall_counts_only_with_a_real_chance_of_paying()
+    {
+        var facts = Facts(activeDays14: 4, limit: true, finished: 3);
+        var limit = new AdvisorMoment(facts.UserId, AdvisorSignals.Limit, Now.AddHours(-2));
+        var taps = new AdvisorMoment(facts.UserId, AdvisorSignals.Locked, Now.AddMinutes(-40), Count: 3);
+
+        Assert.Equal("Ada hit the free limit", AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.2), [limit], Now)!.Title);
+        Assert.Contains("2 hours ago", AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.2), [limit], Now)!.Detail);
+        Assert.Equal("Ada wants playback", AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.2), [taps], Now)!.Title);
+        Assert.Null(AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.04), [limit, taps], Now));   // unlikely to pay: not worth a ring
+        Assert.Null(AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.2), [taps with { Count = 1 }], Now));   // one tap is a look
+        Assert.Null(AdvisorSignals.ReadyToPay(Scored(facts, pay: 0.2), [], Now));
+    }
+
+    [Fact]
+    public void A_paying_member_ending_soon_who_stopped_coming_is_going_quiet()
+    {
+        var quiet = Facts(activeDaysPrev14: 6, membership: Member(5)) with { DaysSinceActive = 16 };
+
+        var alert = AdvisorSignals.GoingQuiet(Scored(quiet, renew: 0.12), Now)!;
+
+        Assert.Equal("Ada’s Pro Monthly ends in 5 days", alert.Title);
+        Assert.Equal("Not seen for 16 days; 12% chance they buy again.", alert.Detail);
+        Assert.Equal(alert.Key, AdvisorSignals.GoingQuiet(Scored(quiet, renew: 0.12), Now.AddDays(2))!.Key);   // once per period
+        Assert.Null(AdvisorSignals.GoingQuiet(Scored(quiet with { DaysSinceActive = 2 }, renew: 0.12), Now));   // still coming
+        Assert.Null(AdvisorSignals.GoingQuiet(Scored(quiet, renew: 0.8), Now));   // likely to buy again
+        Assert.Null(AdvisorSignals.GoingQuiet(Scored(Facts(membership: Member(30)), renew: 0.1), Now));   // a month off
+        Assert.Null(AdvisorSignals.GoingQuiet(Scored(Facts(membership: Member(5, play: true)), renew: 0.1), Now));   // Google Play renews it
+        Assert.Null(AdvisorSignals.GoingQuiet(Scored(Facts(membership: Member(5, paid: false)), renew: 0.1), Now));   // a gift
+    }
+
+    [Fact]
+    public void Failures_ring_when_the_hour_is_far_worse_than_the_week()
+    {
+        IReadOnlyList<(string, int)> codes = [("TRANS_LINK_REFUSED", 4), ("JOB_LOST", 1)];
+
+        var alert = AdvisorSignals.FailureSpike(5, 8, 10, 100, codes, Now)!;
+
+        Assert.Equal("Transcriptions are failing", alert.Title);
+        Assert.Equal("5 of 8 in the last hour failed (62%), against 10% this week. Most: YouTube refused the song (4).", alert.Detail);
+        Assert.Contains("cookies", alert.NextStep);
+        Assert.Equal("/transcriptions", alert.Url);
+        Assert.Null(AdvisorSignals.FailureSpike(3, 4, 10, 100, codes, Now));     // three failures are not a spike
+        Assert.Null(AdvisorSignals.FailureSpike(5, 20, 10, 100, codes, Now));    // a quarter failing is an ordinary hour
+        Assert.Null(AdvisorSignals.FailureSpike(6, 10, 40, 100, codes, Now));    // a bad week already: not twice it
+        Assert.NotNull(AdvisorSignals.FailureSpike(9, 10, 40, 100, codes, Now));
+        Assert.Equal(alert.Key, AdvisorSignals.FailureSpike(5, 8, 10, 100, codes, Now.AddHours(1))!.Key);   // once in three hours
+        Assert.NotEqual(alert.Key, AdvisorSignals.FailureSpike(5, 8, 10, 100, codes, Now.AddHours(3))!.Key);
+    }
+
+    [Fact]
+    public void A_source_whose_sign_ups_pay_twice_as_often_is_worth_more_of_the_same()
+    {
+        AdvisorSourceDto Source(string name, int signups, int paid) => new(name, signups * 10, signups, signups, paid, 0.1, (double)paid / signups);
+
+        var alerts = AdvisorSignals.SourcesThatConvert([Source("tiktok.com", 20, 6), Source("Google", 40, 1), Source("Unknown", 50, 20)], Now);
+
+        var alert = Assert.Single(alerts);
+        Assert.Equal("tiktok.com brings paying customers", alert.Title);
+        Assert.Equal("6 of 20 sign-ups from tiktok.com paid (30%), against 12% overall in the last 60 days.", alert.Detail);
+        Assert.Equal("/traffic", alert.Url);
+        // Too few sign-ups overall, too few from the source, or one lucky payer: nothing to read.
+        Assert.Empty(AdvisorSignals.SourcesThatConvert([Source("tiktok.com", 12, 6), Source("Google", 10, 1)], Now));
+        Assert.Empty(AdvisorSignals.SourcesThatConvert([Source("tiktok.com", 8, 6), Source("Google", 40, 1)], Now));
+        Assert.Empty(AdvisorSignals.SourcesThatConvert([Source("tiktok.com", 20, 1), Source("Google", 40, 0)], Now));
+    }
+
+    private static User AlertAdmin(TestHarness h)
+    {
+        var admin = User.CreateAdmin("Francis", "francis@notefusion.studio", "hash", Now.AddDays(-90));
+        h.Db.Users.Add(admin);
+        h.Db.WebPushSubscriptions.Add(WebPushSubscription.Create(admin.Id, "https://fcm.googleapis.com/fcm/send/console-1",
+            "p", "a", null, Now, WebPushSubscription.ConsoleAudience));
+        h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
+        h.Db.SaveChanges();
+        return admin;
+    }
+
+    private static AdvisorWatchHandlers Watch(TestHarness h, FakeClaude? claude = null, AdvisorSettings? settings = null)
+        => new(h.Db, h.Clock, claude ?? new FakeClaude("{}", ready: false), settings ?? new AdvisorSettings(), new AdvisorBacktestCache(),
+            new AdvisorSender(h, claude, settings), new InMemoryJobEvents(), h.WebPush, h.Push,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AdvisorWatchHandlers>.Instance);
+
+    [Fact]
+    public async Task The_watch_tells_the_admins_once_of_a_checkout_left_and_has_the_note_drafted()
+    {
+        using var h = new TestHarness(Now);
+        AlertAdmin(h);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        var ada = Seed(h, "ada@example.com", "Ada Obi", Now.AddDays(-9));
+        Active(h, ada, 0, 1, 3);
+        Checkout(h, ada, plan, Now.AddMinutes(-30));
+        var ben = Seed(h, "ben@example.com", "Ben Eze", Now.AddDays(-9));
+        Checkout(h, ben, plan, Now.AddMinutes(-5));   // still on the page
+        h.Db.SaveChanges();
+        var claude = new FakeClaude(ReadingJson);
+
+        var run = (await Watch(h, claude).Handle(new WatchAdvisorCommand(), default)).Value;
+
+        Assert.Equal(new AdvisorWatchRun(1, 1, 1), run);
+        var alert = Assert.Single(h.Db.AdvisorAlerts);
+        Assert.Equal((AdvisorAlert.ReadyToPay, ada.Id, "Ada may pay now"), (alert.Kind, alert.UserId, alert.Title));
+        Assert.NotNull(alert.DraftedAtUtc);
+        var (_, console) = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(("Ada may pay now", $"/advisor?person={ada.Id}", "advisor"), (console.Title, console.Url, console.Kind));
+        var phone = Assert.Single(h.Push.DeviceSends);
+        Assert.Equal((console.Title, "admin-activity"), (phone.Message.Title, phone.Message.ChannelId));
+        Assert.DoesNotContain("ada@example.com", claude.Asks[0].Text, StringComparison.Ordinal);
+
+        // The page shows it, drafted; the badge counts it; a second look tells nothing twice.
+        var shown = Assert.Single(await AdvisorWatchHandlers.OpenAsync(h.Db, Now, default));
+        Assert.True(shown.Drafted);
+        Assert.Equal(new AdvisorWatchRun(0, 0, 0), (await Watch(h, claude).Handle(new WatchAdvisorCommand(), default)).Value);
+        Assert.Single(h.WebPush.SentToConsole);
+
+        // Ben's checkout is twenty minutes old by the next look: his turn.
+        h.Clock.UtcNow = Now.AddMinutes(15);
+        Assert.Equal(1, (await Watch(h, claude).Handle(new WatchAdvisorCommand(), default)).Value.Raised);
+
+        // Put away, it leaves the page; and one who has paid since needs no alert.
+        Assert.True((await Watch(h).Handle(new DismissAdvisorAlertCommand(alert.Id), default)).IsSuccess);
+        Pay(h, ben, plan, Now.AddMinutes(20));
+        h.Db.SaveChanges();
+        Assert.Empty(await AdvisorWatchHandlers.OpenAsync(h.Db, Now.AddMinutes(30), default));
+    }
+
+    [Fact]
+    public async Task At_night_an_alert_waits_and_the_morning_tells_what_gathered()
+    {
+        using var h = new TestHarness(Now);
+        AlertAdmin(h);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        // 23:30 in Lagos: three people leave a checkout.
+        h.Clock.UtcNow = new DateTime(2026, 11, 25, 22, 30, 0, DateTimeKind.Utc);
+        foreach (var name in new[] { "Ada", "Ben", "Chi" })
+        {
+            var user = Seed(h, $"{name.ToLowerInvariant()}@example.com", $"{name} Obi", Now.AddDays(-9));
+            Checkout(h, user, plan, h.Clock.UtcNow.AddMinutes(-30));
+        }
+        h.Db.SaveChanges();
+
+        var night = (await Watch(h).Handle(new WatchAdvisorCommand(), default)).Value;
+
+        Assert.Equal(new AdvisorWatchRun(3, 0, 0), night);   // raised, nobody woken, and no Claude to draft
+        Assert.Empty(h.WebPush.SentToConsole);
+
+        // 07:15 in Lagos: one notification for the three.
+        h.Clock.UtcNow = new DateTime(2026, 11, 26, 6, 15, 0, DateTimeKind.Utc);
+        var morning = (await Watch(h).Handle(new WatchAdvisorCommand(), default)).Value;
+
+        Assert.Equal(3, morning.Pushed);
+        var (_, summary) = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal("3 things need you", summary.Title);
+        Assert.Contains("Ada may pay now", summary.Body);
+        Assert.Equal("/advisor", summary.Url);
+        Assert.All(h.Db.AdvisorAlerts, a => Assert.NotNull(a.PushedAtUtc));
+    }
+
+    [Fact]
+    public async Task The_days_notifications_are_capped_and_the_rest_wait_on_the_page()
+    {
+        using var h = new TestHarness(Now);
+        AlertAdmin(h);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+        var settings = new AdvisorSettings { AlertPushesPerDay = 1 };
+        Checkout(h, Seed(h, "ada@example.com", "Ada Obi", Now.AddDays(-9)), plan, Now.AddMinutes(-30));
+        h.Db.SaveChanges();
+        Assert.Equal(1, (await Watch(h, settings: settings).Handle(new WatchAdvisorCommand(), default)).Value.Pushed);
+
+        h.Clock.UtcNow = Now.AddHours(1);
+        Checkout(h, Seed(h, "ben@example.com", "Ben Eze", Now.AddDays(-9)), plan, Now.AddMinutes(20));
+        h.Db.SaveChanges();
+        var second = (await Watch(h, settings: settings).Handle(new WatchAdvisorCommand(), default)).Value;
+
+        Assert.Equal((1, 0), (second.Raised, second.Pushed));
+        Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(2, (await AdvisorWatchHandlers.OpenAsync(h.Db, h.Clock.UtcNow, default)).Count);
+    }
+
     private static async Task<AdvisorPersonDto> Person(TestHarness h, Guid id)
     {
         var result = await Handler(h).Handle(new GetAdvisorPersonQuery(id), default);
@@ -411,6 +622,7 @@ public class AdvisorTests
             {
                 GetAdvisorQuery q => (Task<TResponse>)(object)Handler(h, claude, settings).Handle(q, cancellationToken),
                 GetAdvisorPersonQuery q => (Task<TResponse>)(object)Handler(h, claude, settings).Handle(q, cancellationToken),
+                DraftAdvisorReadingCommand q => (Task<TResponse>)(object)Claude(h, (FakeClaude)claude!, settings).Handle(q, cancellationToken),
                 GetTrafficQuery q => (Task<TResponse>)(object)new GetTrafficQueryHandler(h.Db, h.Clock).Handle(q, cancellationToken),
                 GetTrafficLiveQuery q => (Task<TResponse>)(object)new GetTrafficQueryHandler(h.Db, h.Clock).Handle(q, cancellationToken),
                 GetGrowthQuery q => (Task<TResponse>)(object)new GetGrowthQueryHandler(h.Db, h.Clock, new AppReleaseSettings()).Handle(q, cancellationToken),

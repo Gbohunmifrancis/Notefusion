@@ -42,6 +42,11 @@ public sealed class AdminAdvisorController : ApiControllerBase
     public async Task<IActionResult> Send(Guid id, AdvisorSendRequest body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(
             new SendAdvisorFollowUpCommand(id, body.Reason ?? "", body.Subject ?? "", body.Paragraphs ?? [], body.Cta ?? "none"), ct));
+
+    /// <summary>Puts one of the watch's alerts away: it leaves the page and the badge.</summary>
+    [HttpPost("alerts/{id:guid}/dismiss")]
+    public async Task<IActionResult> DismissAlert(Guid id, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new DismissAdvisorAlertCommand(id), ct));
 }
 
 public sealed record AdvisorSendRequest(string? Reason, string? Subject, IReadOnlyList<string>? Paragraphs, string? Cta);

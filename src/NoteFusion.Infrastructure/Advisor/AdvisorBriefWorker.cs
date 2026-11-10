@@ -27,9 +27,13 @@ public static class AdvisorDependencyInjection
             MorningBriefHourLagos = int.TryParse(section["MorningBriefHourLagos"], out var hour) && hour is >= -1 and <= 23
                 ? hour
                 : defaults.MorningBriefHourLagos,
+            WatchMinutes = int.TryParse(section["WatchMinutes"], out var watch) && watch >= 0 ? watch : defaults.WatchMinutes,
+            AlertPushesPerDay = int.TryParse(section["AlertPushesPerDay"], out var pushes) && pushes >= 0 ? pushes : defaults.AlertPushesPerDay,
+            AlertDraftsPerDay = int.TryParse(section["AlertDraftsPerDay"], out var drafts) && drafts >= 0 ? drafts : defaults.AlertDraftsPerDay,
         });
         services.AddSingleton<AdvisorBacktestCache>();
         services.AddHostedService<AdvisorBriefWorker>();
+        services.AddHostedService<AdvisorWatchWorker>();
         return services;
     }
 }
@@ -93,6 +97,79 @@ internal sealed class AdvisorBriefWorker : BackgroundService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "The Advisor's morning brief failed.");
+            }
+        }
+    }
+}
+
+/// <summary>
+/// The Advisor on watch: every <see cref="AdvisorSettings.WatchMinutes"/> it looks for what needs an admin now
+/// (<see cref="WatchAdvisorCommand"/>: a person ready to pay, a member going quiet, transcriptions failing) and tells
+/// their consoles and phones; once a day, after the morning brief's hour, it also reads the traffic sources. 0 turns it off.
+/// </summary>
+internal sealed class AdvisorWatchWorker : BackgroundService
+{
+    private readonly IServiceScopeFactory _scopes;
+    private readonly IDateTimeProvider _clock;
+    private readonly AdvisorSettings _settings;
+    private readonly ILogger<AdvisorWatchWorker> _logger;
+    private readonly IWorkerHeartbeatTracker? _heartbeats;
+
+    public AdvisorWatchWorker(
+        IServiceScopeFactory scopes, IDateTimeProvider clock, AdvisorSettings settings, ILogger<AdvisorWatchWorker> logger,
+        IWorkerHeartbeatTracker? heartbeats = null)
+    {
+        _scopes = scopes;
+        _clock = clock;
+        _settings = settings;
+        _logger = logger;
+        _heartbeats = heartbeats;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (_settings.WatchMinutes <= 0)
+            return;
+        DateTime? dailyFor = null;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromMinutes(_settings.WatchMinutes), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                var now = _clock.UtcNow;
+                var day = GetAdvisorQueryHandler.ReportingDayStart(now);
+                var daily = dailyFor != day && (now + FreeTier.WestAfricaOffset).Hour >= Math.Max(0, _settings.MorningBriefHourLagos) + 1;
+                using var scope = _scopes.CreateScope();
+                var run = await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new WatchAdvisorCommand(daily), stoppingToken);
+                sw.Stop();
+                if (run.IsFailure)
+                {
+                    _logger.LogWarning("The Advisor's watch was refused: {Code} {Message}", run.Error.Code, run.Error.Message);
+                    continue;
+                }
+                if (daily)
+                    dailyFor = day;
+                _heartbeats?.RecordHeartbeat("AdvisorWatch", sw.ElapsedMilliseconds, "Healthy",
+                    run.Value.Raised == 0 ? "Nothing new" : $"{run.Value.Raised} raised, {run.Value.Drafted} drafted, {run.Value.Pushed} told");
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                sw.Stop();
+                _heartbeats?.RecordHeartbeat("AdvisorWatch", sw.ElapsedMilliseconds, "Failed", ex.Message);
+                _logger.LogError(ex, "The Advisor's watch failed.");
             }
         }
     }
