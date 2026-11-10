@@ -194,7 +194,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   band decides both instead when it marks its downbeats plainly (`app/pipeline/downbeats.py`: onsets under 180 Hz,
   chord and bass changes, z-scored per half beat; clear = salience 1.0 and 3 standard errors over chance; 3/4 when
   three-beat downbeats stand out more; a bar line where the music starts when the clip starts at the song's start,
-  `transcribe(song_start=…)`, false for a link's section or the store's preview; `NF_BAND_BARS=0` off). Accuracy is
+  `transcribe(song_start=…)`, false for a link's section or the store's preview; `NF_BAND_BARS=0` off); a song whose band
+  does not leaves both to the singer, who must then measure `SONG_TRIPLE_LIFT` (1.5) for 3/4: of 264 store previews of 165
+  popular Afrobeats songs, all in 4/4, the singer's line alone wrote 19 in 3/4 (lifts 1.11–1.40) and now none, while every
+  3/4 song of the song sets is its band's call. Accuracy is
   measured four times: the sung corpus, intended notes known, including untrained-singer styles
   (`python -m tests.accuracy.report --vocal`, baseline in `tests/accuracy/vocal_baseline.json`;
   `--slices` scores the long-drift, wide-detune, first-phrase and legato stress slices), and real
