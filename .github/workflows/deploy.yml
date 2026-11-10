@@ -249,8 +249,9 @@ jobs:
           PUSH__USEEXPO: ${{ secrets.PUSH__USEEXPO }}
           # Only once enhanced push security is on for the Expo project (expo.dev › Credentials): an access token.
           PUSH__EXPOACCESSTOKEN: ${{ secrets.PUSH__EXPOACCESSTOKEN }}
-          # The phone's Admin lock, checked by the server: off until the store build with the fingerprint lock is on the
-          # admins' phones (an older app cannot get the pass), then set the ADMIN_PHONE_LOCK_ENFORCE variable to true.
+          # The phone's Admin lock, checked by the server: on unless this variable says false. Off, a sign-in that only
+          # calls itself the phone app (any User-Agent that is not a browser's) reaches every admin route with no pass,
+          # so false is an emergency switch for an admin whose phone runs an app from before the fingerprint lock.
           ADMIN_PHONE_LOCK_ENFORCE: ${{ vars.ADMIN_PHONE_LOCK_ENFORCE || secrets.ADMIN_PHONE_LOCK_ENFORCE }}
           # The console's lock ships with the console, so it is on unless this variable says false (an emergency switch).
           ADMIN_CONSOLE_LOCK_ENFORCE: ${{ vars.ADMIN_CONSOLE_LOCK_ENFORCE }}
@@ -508,7 +509,7 @@ jobs:
             R2__UseR2="${R2__USER2}"
             Push__UseExpo="${PUSH__USEEXPO:-true}"
             Push__ExpoAccessToken="${PUSH__EXPOACCESSTOKEN}"
-            AdminPhoneLock__Enforce="${ADMIN_PHONE_LOCK_ENFORCE:-false}"
+            AdminPhoneLock__Enforce="${ADMIN_PHONE_LOCK_ENFORCE:-true}"
             AdminPhoneLock__EnforceConsole="${ADMIN_CONSOLE_LOCK_ENFORCE:-true}"
             AdminPhoneLock__RequirePasskey="${ADMIN_CONSOLE_REQUIRE_PASSKEY:-true}"
             WebPush__Enabled="${WEBPUSH_ENABLED:-true}"

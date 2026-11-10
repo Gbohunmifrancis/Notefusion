@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.PhoneLock;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
@@ -60,8 +61,12 @@ public sealed class SetUserRoleCommandHandler : IRequestHandler<SetUserRoleComma
 
         // Every session the account holds was issued as an admin, and a refresh would hand it a new access
         // token with the role it no longer has. Signing it out everywhere is the simple, certain answer.
+        // Its passkeys, remembered browsers and phone keys go too: they were an admin's, and would be again.
         if (request.Role != UserRole.Admin)
+        {
             await RefreshTokenRevocation.RevokeAllAsync(_db, user.Id, _clock.UtcNow, ct);
+            await AdminCredentials.RevokeAllAsync(_db, user.Id, _clock.UtcNow, ct);
+        }
 
         _audit.Record(
             AdminAuditAction.ChangeRole,

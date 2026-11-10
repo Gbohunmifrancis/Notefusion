@@ -46,10 +46,11 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
     private readonly IAdminPhoneLock _lock;
     private readonly IEmailSender _email;
     private readonly IDateTimeProvider _clock;
+    private readonly IQuotaGate? _gate;
 
     public RequestAdminCodeCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock phoneLock,
-        IEmailSender email, IDateTimeProvider clock)
+        IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null)
     {
         _db = db;
         _caller = caller;
@@ -57,6 +58,7 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
         _lock = phoneLock;
         _email = email;
         _clock = clock;
+        _gate = gate;
     }
 
     public async Task<Result<AdminCodeSentDto>> Handle(RequestAdminCodeCommand request, CancellationToken ct)
@@ -70,7 +72,7 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
         if (_lock.IsLockedOut(userId, now))
             return AdminPhoneLockErrors.TooManyTries;
 
-        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct);
+        var user = await AdminPassword.CheckAsync(_db, _hasher, userId, request.Password, now, ct, _gate);
         if (user.IsFailure)
             return user.Error;
 

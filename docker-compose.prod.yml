@@ -159,8 +159,8 @@ services:
       Push__UseExpo: ${Push__UseExpo:-true}
       # Only once enhanced push security is on for the Expo project; the receipts worker reads it too.
       Push__ExpoAccessToken: ${Push__ExpoAccessToken:-}
-      # The phone's Admin lock, checked by the server: off until the admins' phones run the app that can unlock it.
-      AdminPhoneLock__Enforce: ${AdminPhoneLock__Enforce:-false}
+      # The phone's Admin lock, checked by the server. Off, any sign-in that calls itself the phone app skips the lock.
+      AdminPhoneLock__Enforce: ${AdminPhoneLock__Enforce:-true}
       AdminPhoneLock__EnforceConsole: ${AdminPhoneLock__EnforceConsole:-true}
       # Once an admin has a passkey the password alone no longer opens the console; false only to let an admin who lost
       # every passkey back in.

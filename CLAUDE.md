@@ -20,7 +20,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   single-use, 5 min, in memory (`InMemoryPasskeyChallengeStore`, single instance). RP: `Passkeys__RpId`
   (`notefusion.studio`; `localhost` in Development) and `Passkeys__Origins` (`https://admin.notefusion.studio`).
   The console has the phone's lock (board i-console-lock): every admin route wants an open `X-Admin-Session` pass from
-  any non-app token (`AdminPhoneLock__EnforceConsole`, default on; the phone's own is `__Enforce`); a console sign-in
+  any non-app token (`AdminPhoneLock__EnforceConsole`, default on; the phone's own is `__Enforce`, on in production too: a token is
+  "app" only by its sign-in's User-Agent, so with it off a password alone reaches every admin route); a console sign-in
   hands an Admin the first pass in that header (CORS-exposed), and `/api/admin/console-lock` opens a fresh one with one
   of the admin's own passkeys (challenge kind `Unlock`, bound to them) or the password (the sign-in lockout's count).
   web-admin `lib/adminLock` keeps the pass in memory only, locks after an hour idle (the server's pass: an hour idle, an hour at most), and confirms Suspend, End
@@ -32,12 +33,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   The password is the console's key only until the admin has a passkey (`ConsolePasskeyRule`, `AdminPhoneLock__RequirePasskey`,
   default on; variable `ADMIN_CONSOLE_REQUIRE_PASSKEY=false` lets back in an admin who lost every one): with one, a password
   sign-in gets no pass and `…/console-lock/password` answers `ADMIN_PASSKEY_REQUIRED`, and the console offers no password
-  (`IdentityCheck` `canPassword`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
+  (`IdentityCheck` `canPassword`), nor does it confirm an action for them (`POST /api/admin/lock/password`). A password reset or
+  change, or a suspension, forgets an admin's remembered browsers and retires their phone keys, and a demotion their passkeys
+  too (`AdminCredentials`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
   `AdminRouteGuard`): no token, a forged one or an account the database does not call an admin gets the bare 404 of a made-up
-  route; only an admin's own expired token keeps its 401 (so it is refreshed), and a locked admin their 403. Each such 404 under
-  `/api/admin` is counted per address (`AdminProbeMiddleware`, `AdminProbeLog`, in memory), and `AdminSecurityAlertWorker`
+  route, the wrong verb on a real one included; only an admin's own expired token keeps its 401 (so it is refreshed), and a locked
+  admin their 403. Each such 404 under `/api/admin` is counted per address (an IPv6 /64 as one; `AdminProbeMiddleware`,
+  `AdminProbeLog`, in memory), and `AdminSecurityAlertWorker`
   (30 s, `SendAdminSecurityAlertsCommand`, `AdminSecurityAlerts__Enabled`) tells every admin's console and phone of an admin
-  sign-in, a newly remembered browser, an added passkey, and 10 refused requests in 10 minutes from one address (once an
+  sign-in, a newly remembered browser, an added passkey, an admin account locked by 5 wrong passwords, and 10 refused requests in 10 minutes from one address (once an
   hour each; the address goes to the log). The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.

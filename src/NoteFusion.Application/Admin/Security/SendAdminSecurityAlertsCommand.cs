@@ -11,17 +11,17 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Admin.Security;
 
 /// <summary>What one run of the security alert told the admins.</summary>
-public sealed record AdminSecurityRun(int SignIns, int Browsers, int Passkeys, int Probes)
+public sealed record AdminSecurityRun(int SignIns, int Browsers, int Passkeys, int Probes, int Lockouts = 0)
 {
     public static readonly AdminSecurityRun Nothing = new(0, 0, 0, 0);
-    public int Total => SignIns + Browsers + Passkeys + Probes;
+    public int Total => SignIns + Browsers + Passkeys + Probes + Lockouts;
 }
 
 /// <summary>
 /// Tells every admin, on the console and on their phones, what an intruder would have to do to get in, as it happens:
 /// an admin signed in, a browser was remembered, a passkey was added (rows created in
 /// (<paramref name="AfterUtc"/>, <paramref name="UntilUtc"/>], the worker keeping the window moving so each is told
-/// once), and admin routes being probed (<see cref="AdminProbeLog"/>). The admin's own are told too: that it was them is
+/// once), an admin account locked by wrong passwords, and admin routes being probed (<see cref="AdminProbeLog"/>). The admin's own are told too: that it was them is
 /// theirs to say. Best effort: a push that fails is not tried again, and the audit log and activity log hold it anyway.
 /// </summary>
 public sealed record SendAdminSecurityAlertsCommand(DateTime AfterUtc, DateTime UntilUtc) : IRequest<Result<AdminSecurityRun>>
@@ -79,12 +79,21 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
                 orderby p.CreatedAtUtc
                 select new { u.FullName, p.Name })
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
+        // Five wrong passwords lock an account's sign-in until LockoutEndAt: the moment it locked is that less the
+        // lockout's length. On an admin's account that is someone guessing (or the admin, who then knows).
+        var (lockedAfter, lockedUntil) = (after + User.LockoutDuration, until + User.LockoutDuration);
+        var lockouts = await admins.AsNoTracking()
+            .Where(u => u.LockoutEndAt > lockedAfter && u.LockoutEndAt <= lockedUntil)
+            .OrderBy(u => u.LockoutEndAt)
+            .Select(u => u.FullName)
+            .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
         var probes = _probes.Drain(_clock.UtcNow);
 
         var alerts = new List<WebPushNotification>();
         alerts.AddRange(signIns.Select(s => AdminSecurityAlertCopy.SignIn(s.FullName, s.Detail, s.Client)));
         alerts.AddRange(browsers.Select(b => AdminSecurityAlertCopy.BrowserRemembered(b.FullName, b.Label)));
         alerts.AddRange(passkeys.Select(p => AdminSecurityAlertCopy.PasskeyAdded(p.FullName, p.Name)));
+        alerts.AddRange(lockouts.Select(AdminSecurityAlertCopy.LockedOut));
         if (probes.Count > 0)
         {
             // The addresses go to the log, not to a lock screen.
@@ -103,7 +112,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
                     alert.Title, alert.Body, new Dictionary<string, string> { ["kind"] = "security" },
                     Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: SendAdminSecurityAlertsCommand.TimeToLiveSeconds), ct);
         }
-        return new AdminSecurityRun(signIns.Count, browsers.Count, passkeys.Count, probes.Count);
+        return new AdminSecurityRun(signIns.Count, browsers.Count, passkeys.Count, probes.Count, lockouts.Count);
     }
 }
 
@@ -140,6 +149,11 @@ public static class AdminSecurityAlertCopy
         => New("Passkey added",
             $"“{(string.IsNullOrWhiteSpace(name) ? "Passkey" : name.Trim())}” now opens {First(fullName)}’s console. Not you? Remove it in Settings.",
             "nf-security-passkey");
+
+    public static WebPushNotification LockedOut(string? fullName)
+        => New("Wrong passwords on an admin account",
+            $"{User.MaxFailedLoginAttempts} wrong passwords: {First(fullName)}’s sign-in is locked for {(int)User.LockoutDuration.TotalMinutes} minutes. Was it you?",
+            "nf-security-lockout");
 
     public static WebPushNotification Probed(int requests, int addresses)
         => New("Admin routes are being probed",

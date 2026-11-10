@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Admin.PhoneLock;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
@@ -71,6 +72,9 @@ public sealed class SuspendUserCommandHandler : IRequestHandler<SuspendUserComma
         {
             token.Revoke(_clock.UtcNow);
         }
+
+        if (user.Role == UserRole.Admin)
+            await AdminCredentials.RevokeDevicesAsync(_db, user.Id, _clock.UtcNow, ct);
 
         _audit.Record(
             AdminAuditAction.SuspendUser,

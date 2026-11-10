@@ -28,10 +28,10 @@ public sealed class AllowLockedPhoneAttribute : Attribute;
 public sealed class FreshPhoneUnlockAttribute : Attribute;
 
 /// <summary>
-/// <c>AdminPhoneLock__Enforce</c>: whether the server asks the phone for its pass. Off while the phones still run an app
-/// that cannot get one (the deploy keeps it off until the store build with the fingerprint lock is installed); the
-/// app gets and sends a pass either way, so turning it on needs nothing else. <c>AdminPhoneLock__EnforceConsole</c>:
-/// the same for the console, on from the start because the console ships with the lock (a switch-off for emergencies).
+/// <c>AdminPhoneLock__Enforce</c>: whether the server asks the phone for its pass. On everywhere: a token is the
+/// phone's only because its sign-in's User-Agent was not a browser's, which anyone can send, so with this off a
+/// password alone reaches every admin route, the console's lock and passkey rule skipped. Off only as an emergency
+/// switch for a phone whose app predates the lock. <c>AdminPhoneLock__EnforceConsole</c>: the same for the console.
 /// </summary>
 public sealed class AdminPhoneLockSettings
 {
