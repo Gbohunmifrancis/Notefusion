@@ -420,7 +420,12 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent(options.Tempo.Value.ToString()), "tempo");
         if (!string.IsNullOrWhiteSpace(options.TimeSignature) && !options.TimeSignature.Equals("Auto", StringComparison.OrdinalIgnoreCase))
             form.Add(new StringContent(options.TimeSignature), "time_signature");
-        form.Add(new StringContent(options.Priority == TranscribePriority.High ? "high" : "normal"), "priority");
+        form.Add(new StringContent(options.Priority switch
+        {
+            TranscribePriority.High => "high",
+            TranscribePriority.Preview => "preview",
+            _ => "normal",
+        }), "priority");
         if (options.Separate)
             form.Add(new StringContent("true"), "separate");
         if (!options.AudioPreview)

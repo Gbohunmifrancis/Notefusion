@@ -94,7 +94,10 @@ public sealed record TranscribeOptions
 public enum TranscribePriority
 {
     Normal = 0,
-    High = 1
+    High = 1,
+
+    /// <summary>A website visitor's preview: behind every signed-in account's job, Pro or free.</summary>
+    Preview = 2
 }
 
 /// <summary>A note of the part a take is judged against, in beats.</summary>

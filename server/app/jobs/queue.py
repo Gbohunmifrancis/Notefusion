@@ -65,10 +65,13 @@ STATUS_FAILED = "failed"
 
 PRIORITY_HIGH = "high"
 PRIORITY_NORMAL = "normal"
+#: A website visitor's preview (no account): behind every account's job, Pro or free, so a wave of
+#: visitors never makes a signed-in user wait.  The API caps how many wait at once.
+PRIORITY_PREVIEW = "preview"
 #: The publishing studio's songs (app/studio, admin only): behind every user's job, and started only
 #: while no other job is waiting or running (``_take``), so a user's transcription never queues behind one.
 PRIORITY_STUDIO = "studio"
-_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1, PRIORITY_STUDIO: 2}
+_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1, PRIORITY_PREVIEW: 2, PRIORITY_STUDIO: 3}
 
 STAGE_QUEUED = "queued"
 STAGE_FETCHING = "fetching"

@@ -308,8 +308,8 @@ def _keyboard_transpose(value: int) -> int:
 
 def _priority(value: str) -> str:
     value = (value or "normal").strip().lower()
-    if value not in ("normal", "high", "studio"):
-        raise HTTPException(422, "priority must be 'normal', 'high' or 'studio'")
+    if value not in ("normal", "high", "preview", "studio"):
+        raise HTTPException(422, "priority must be 'normal', 'high', 'preview' or 'studio'")
     return value
 
 

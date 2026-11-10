@@ -12,8 +12,12 @@ export const GUEST_MAX_SECONDS = 30;
 /** How long before the stop the line under the clock counts down. */
 export const GUEST_WARN_SECONDS = 10;
 
-/** The largest file the preview takes (`PreviewController.MaxAudioBytes`). */
-export const PREVIEW_MAX_BYTES = 25 * 1024 * 1024;
+/** The largest file the preview takes (`PreviewLimits.MaxUploadBytes`): a signed-in account's is 25 MB. */
+export const PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
+
+/** What a guest is told of a file over it. */
+export const PREVIEW_TOO_LARGE =
+  "That file is over 10 MB, the free preview's limit. Create a free account to upload up to 25 MB, or choose a shorter recording.";
 
 /** What the guest's sheet is called until an account keeps it. */
 export const GUEST_PREVIEW_TITLE = "Your preview";
