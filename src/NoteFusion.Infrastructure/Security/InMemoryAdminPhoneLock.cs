@@ -46,6 +46,13 @@ public sealed class InMemoryAdminPhoneLock : IAdminPhoneLock
         return new AdminCodeIssued(codeId, value, expires);
     }
 
+    public IReadOnlyList<AdminCodeWaiting> WaitingCodes(Guid userId, DateTime utcNow)
+        => _codes.Values
+            .Where(c => c.UserId == userId && c.ExpiresAtUtc > utcNow)
+            .OrderByDescending(c => c.ExpiresAtUtc)
+            .Select(c => new AdminCodeWaiting(c.Purpose, c.Value, c.ExpiresAtUtc))
+            .ToList();
+
     public AdminCodeCheck CheckCode(Guid userId, string codeId, string code, string purpose, DateTime utcNow)
     {
         if (IsLockedOut(userId, utcNow))

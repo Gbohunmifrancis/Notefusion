@@ -3,9 +3,10 @@
 import { PageHeader } from "@/components/PageHeader";
 import { ConsoleNotificationsPanel } from "@/components/ConsoleNotificationsPanel";
 import { PasskeysPanel } from "@/components/PasskeysPanel";
+import { PhoneCodePanel } from "@/components/PhoneCodePanel";
 import { RememberedBrowsersPanel } from "@/components/RememberedBrowsersPanel";
 
-/** The signed-in admin's own settings: notifications, passkeys and the browsers the console remembers. */
+/** The signed-in admin's own settings: notifications, passkeys, the browsers the console remembers and a phone's code. */
 export function SettingsView() {
   return (
     <>
@@ -18,6 +19,7 @@ export function SettingsView() {
         <ConsoleNotificationsPanel />
         <PasskeysPanel />
         <RememberedBrowsersPanel />
+        <PhoneCodePanel />
       </div>
     </>
   );

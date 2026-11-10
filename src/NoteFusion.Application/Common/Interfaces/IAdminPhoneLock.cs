@@ -11,6 +11,9 @@ public sealed record AdminPhoneSession(
 /// <summary>A six-digit code to email, and how to name it back.</summary>
 public sealed record AdminCodeIssued(string CodeId, string Code, DateTime ExpiresAtUtc);
 
+/// <summary>A code issued and not yet typed or expired: what the console shows an admin with a passkey, in the email's place.</summary>
+public sealed record AdminCodeWaiting(string Purpose, string Code, DateTime ExpiresAtUtc);
+
 public enum AdminCodeCheck
 {
     Ok,
@@ -30,6 +33,9 @@ public interface IAdminPhoneLock
     AdminCodeIssued? IssueCode(Guid userId, string purpose, DateTime utcNow);
 
     /// <summary>Checks a typed code. A right one is spent; a wrong one counts as a failed try.</summary>
+    /// <summary>The codes issued to <paramref name="userId"/> that are still waiting to be typed (at most one per purpose).</summary>
+    IReadOnlyList<AdminCodeWaiting> WaitingCodes(Guid userId, DateTime utcNow);
+
     AdminCodeCheck CheckCode(Guid userId, string codeId, string code, string purpose, DateTime utcNow);
 
     /// <summary>Whether too many tries have failed lately for this account to try again yet.</summary>

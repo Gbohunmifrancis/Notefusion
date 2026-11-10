@@ -9,6 +9,7 @@ import type {
   SupportMessage,
   SupportRow,
   SupportThread,
+  AdminPhoneCode,
   TrustedBrowser,
   Insights,
   LiveActivity,
@@ -159,6 +160,12 @@ export const getConsoleBrowsers = (token: string | null) =>
 
 export const forgetConsoleBrowserById = (id: string) =>
   request<void>(`/api/admin/console-lock/browsers/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/**
+ * The codes this admin's phones are waiting for. With a passkey the code is never emailed: it is read here, and the
+ * API asks for a fresh unlock first (the client's confirm prompt), so a phone joins only with the passkey.
+ */
+export const getAdminPhoneCodes = () => request<AdminPhoneCode[]>("/api/admin/phones/codes", { method: "POST" });
 
 /** Ends a pass the console has let go of (5 minutes away, signing out). */
 export const lockConsoleSession = (pass: string) =>

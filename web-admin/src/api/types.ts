@@ -85,6 +85,13 @@ export interface ConsoleTrust {
 }
 
 /** A browser the console remembers, for Settings. */
+/** A code a phone is waiting for (Settings › Admin on a phone): what it is for and until when it works. */
+export interface AdminPhoneCode {
+  purpose: "setup" | "unlock";
+  code: string;
+  expiresAtUtc: string;
+}
+
 export interface TrustedBrowser {
   id: string;
   label: string;

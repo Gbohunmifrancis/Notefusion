@@ -53,6 +53,12 @@ public static class AdminPhoneLockRules
             Encoding.ASCII.GetBytes(key.SecretHash), Encoding.ASCII.GetBytes(Hash(secret)));
 
     /// <summary>"fr•••@gmail.com": enough to know which inbox, not enough to read it off a shoulder.</summary>
+    /// <summary>
+    /// Where the code is for an admin with a passkey, in the "sent to" field's place: an older app's sentence reads
+    /// "We emailed a 6-digit code to …", so it names the place plainly enough to be found.
+    /// </summary>
+    public const string ShownInConsole = "the console: Settings, Admin on a phone";
+
     public static string MaskEmail(string email)
     {
         var at = email.IndexOf('@');

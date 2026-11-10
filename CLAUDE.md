@@ -33,7 +33,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   The password is the console's key only until the admin has a passkey (`ConsolePasskeyRule`, `AdminPhoneLock__RequirePasskey`,
   default on; variable `ADMIN_CONSOLE_REQUIRE_PASSKEY=false` lets back in an admin who lost every one): with one, a password
   sign-in gets no pass and `…/console-lock/password` answers `ADMIN_PASSKEY_REQUIRED`, and the console offers no password
-  (`IdentityCheck` `canPassword`), nor does it confirm an action for them (`POST /api/admin/lock/password`). A password reset or
+  (`IdentityCheck` `canPassword`), nor does it confirm an action for them (`POST /api/admin/lock/password`), and a phone's
+  6-digit code is not emailed to them (a reset password comes with its inbox): `POST /api/admin/phone-lock/code` answers
+  `inConsole`, and the code is read in the console's Settings › Admin on a phone (`POST /api/admin/phones/codes`, a fresh
+  unlock, so the passkey; `PhoneCodePanel`), then typed on the phone. A password reset or
   change, or a suspension, forgets an admin's remembered browsers and retires their phone keys, and a demotion their passkeys
   too (`AdminCredentials`). An admin route does not exist for anyone else (`UnlockedPhoneResultHandler`,
   `AdminRouteGuard`): no token, a forged one or an account the database does not call an admin gets the bare 404 of a made-up
