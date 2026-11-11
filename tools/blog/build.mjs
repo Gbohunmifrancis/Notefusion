@@ -45,6 +45,7 @@ import { handWrittenEntries, sitemapXml, feedXml } from "./lib/sitemap-feed.mjs"
 import { DEFAULT_API_URL, fetchPublished, postsFromApi } from "./lib/api-posts.mjs";
 import { catalogueJson, sitePages } from "./lib/catalogue.mjs";
 import { hymnIndexJson, HYMN_INDEX_PATH } from "./lib/hymn-index.mjs";
+import { assistantCatalogueJson, ASSISTANT_CATALOGUE_PATH } from "./lib/assistant-catalogue.mjs";
 import { hymnPackFiles, PACK_PATH, PACK_VERSION_PATH } from "./lib/hymn-pack.mjs";
 import { spriteSvg, licenseText } from "./icons.mjs";
 import { renderHomeSheet, SHEET_START, SHEET_END, SAMPLE_HYMN, SEASON_SAMPLE_HYMN, HALLOWEEN_SAMPLE_TUNE } from "./lib/render-home.mjs";
@@ -175,7 +176,7 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
   // The worker's hymn index: published hymns, then published tune pages (tunes without words), then incipits.
   const indexTunes = tunePages.filter((t) => !t.draft);
   return {
-    files, pdfs, hymnIndex: hymnIndexJson(hymns, undefined, indexTunes),
+    files, pdfs, hymnIndex: hymnIndexJson(hymns, undefined, indexTunes), assistantCatalogue: assistantCatalogueJson(hymns),
     summary: { posts: posts.length, hymns: hymns.length, tunes: tunePages.length, tags: tags.length, occasions: occasions.length, people: people.length, firstLines: firstLines.length, pages: files.size, skipped },
   };
 }
@@ -189,11 +190,12 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
  * hundred binary files that change whenever a hymn, the layout or a font does would grow the repository with
  * every edit, and a PDF is rebuilt from the same content and code as its page, so it cannot go stale.
  */
-export async function writeSite({ siteDir = SITE_DIR, includeDrafts = false, api = null, indexPath = siteDir === SITE_DIR && !includeDrafts ? HYMN_INDEX_PATH : null, pdfs = true } = {}) {
-  const { files, pdfs: jobs, hymnIndex, summary } = buildSite({ siteDir, includeDrafts, api });
+export async function writeSite({ siteDir = SITE_DIR, includeDrafts = false, api = null, indexPath = siteDir === SITE_DIR && !includeDrafts ? HYMN_INDEX_PATH : null, cataloguePath = siteDir === SITE_DIR && !includeDrafts ? ASSISTANT_CATALOGUE_PATH : null, pdfs = true } = {}) {
+  const { files, pdfs: jobs, hymnIndex, assistantCatalogue, summary } = buildSite({ siteDir, includeDrafts, api });
   for (const dir of GENERATED_DIRS) fs.rmSync(path.join(siteDir, dir), { recursive: true, force: true });
   for (const [rel, content] of files) writeFile(path.join(siteDir, rel), content);
   if (indexPath) writeFile(indexPath, hymnIndex);
+  if (cataloguePath) writeFile(cataloguePath, assistantCatalogue);
   summary.pdfs = 0;
   if (pdfs) for (const j of jobs) { writeFile(path.join(siteDir, j.rel), await buildSolfaPdf(j.item)); summary.pdfs++; }
   return summary;

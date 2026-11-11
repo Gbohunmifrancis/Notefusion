@@ -146,3 +146,13 @@ test("the words under the staff stay with their notes through an edit, and throu
   assert.equal(X.wordsFor(grace.slice(1), hymn.musicXml), null);
   assert.equal(X.wordsFor(grace, X.build(grace, KEY, TS)), null);
 });
+
+// The same file the C# Notes tool reads (SheetBars): both must number bars as Fix a note does.
+test("bar numbers match the shared fixture", () => {
+  const cases = JSON.parse(readFileSync(new URL("./fixtures/bar-numbers.json", import.meta.url), "utf8"));
+  assert.ok(cases.length >= 5);
+  for (const c of cases) {
+    const bar = E.barCounter(c.starts.map((startBeat) => ({ startBeat })), E.beatsPerBar(c.timeSignature));
+    assert.deepEqual(c.starts.map((startBeat) => bar({ startBeat })), c.bars, c.name);
+  }
+});

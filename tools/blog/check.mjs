@@ -24,6 +24,7 @@ import { SITE_DIR, ORIGIN } from "./lib/site.mjs";
 import { writeSite, GENERATED_DIRS } from "./build.mjs";
 import { GENERATED_NOTE } from "./lib/layout.mjs";
 import { HYMN_INDEX_PATH } from "./lib/hymn-index.mjs";
+import { ASSISTANT_CATALOGUE_PATH } from "./lib/assistant-catalogue.mjs";
 import { pdfText, pdfInfo, PDF_MAX_BYTES, PDF_MAX_PAGES } from "./lib/render-pdf.mjs";
 import { packErrors, PACK_PATH, PACK_VERSION_PATH } from "./lib/hymn-pack.mjs";
 
@@ -236,10 +237,13 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href && process.argv.incl
   try {
     fs.cpSync(SITE_DIR, tmp, { recursive: true });
     const freshIndex = path.join(tmp, ".hymn_index.json");
-    const summary = await writeSite({ siteDir: tmp, indexPath: freshIndex });
+    const freshCatalogue = path.join(tmp, ".hymn-catalogue.json");
+    const summary = await writeSite({ siteDir: tmp, indexPath: freshIndex, cataloguePath: freshCatalogue });
     const stale = staleFiles(tmp, SITE_DIR);
     if (!fs.existsSync(HYMN_INDEX_PATH)) stale.push("server/app/data/hymn_index.json (missing — not committed)");
     else if (!fs.readFileSync(freshIndex).equals(fs.readFileSync(HYMN_INDEX_PATH))) stale.push("server/app/data/hymn_index.json (differs)");
+    if (!fs.existsSync(ASSISTANT_CATALOGUE_PATH)) stale.push("src/NoteFusion.Application/Assistant/Catalogue/hymn-catalogue.json (missing — not committed)");
+    else if (!fs.readFileSync(freshCatalogue).equals(fs.readFileSync(ASSISTANT_CATALOGUE_PATH))) stale.push("src/NoteFusion.Application/Assistant/Catalogue/hymn-catalogue.json (differs)");
     if (stale.length) {
       failed = true;
       console.error(`The committed pages are out of date. Run \`node tools/blog/build.mjs\` and commit the result:\n  - ${stale.join("\n  - ")}`);

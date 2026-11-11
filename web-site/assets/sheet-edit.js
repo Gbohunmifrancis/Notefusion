@@ -259,5 +259,5 @@
     return request.ok ? apply(notes, keyText, timeSignature, request) : { error: request.error };
   }
 
-  window.NfSheetEdit = { read: read, apply: apply, edit: edit, EXAMPLE: EXAMPLE };
+  window.NfSheetEdit = { read: read, apply: apply, edit: edit, EXAMPLE: EXAMPLE, beatsPerBar: beatsPerBar, barCounter: barCounter };
 })();

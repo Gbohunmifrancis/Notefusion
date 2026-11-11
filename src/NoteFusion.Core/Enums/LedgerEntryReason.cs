@@ -11,5 +11,8 @@ public enum LedgerEntryReason
     /// one row: the account's bought transcriptions are counted from these entries, so the unique
     /// (transaction, reason) index that stops a payment being credited twice also stops it granting two.
     /// </summary>
-    TranscriptionPurchase = 3
+    TranscriptionPurchase = 3,
+
+    /// <summary>A purchase of Notes (assistant) credits.</summary>
+    AssistantCredits = 4
 }
