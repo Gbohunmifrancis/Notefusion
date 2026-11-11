@@ -65,4 +65,11 @@ public static class AiErrors
 
     public static Error Failed(string reason) =>
         Error.Failure("AI_FAILED", $"That didn't work: {reason}");
+
+    /// <summary>
+    /// Claude declined the request (its <c>refusal</c> stop). Only a conversation's reply reads it so (<c>ChatAsync</c>, Notes),
+    /// where it is counted towards the account's pause; every other caller keeps <see cref="Failed"/>.
+    /// </summary>
+    public static readonly Error Declined =
+        Error.Failure("AI_DECLINED", "That request was declined.");
 }

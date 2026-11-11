@@ -188,17 +188,18 @@ public class AssistantTurnRunnerTests
     }
 
     [Fact]
-    public async Task A_refusal_fails_the_turn_and_charges_nothing()
+    public async Task A_refusal_fails_the_turn_as_declined_and_charges_nothing()
     {
         using var rig = new Rig();
         var turn = rig.Ask("Tell me something you won't.");
-        rig.Script(AiErrors.Failed("it was declined."));
+        rig.Script(AiErrors.Declined);
 
         await rig.RunAsync(turn);
 
         var row = await rig.TurnAsync(turn);
         Assert.Equal(AssistantTurnStatus.Failed, row.Status);
-        Assert.Equal("AI_FAILED", row.ErrorCode);
+        // Its own code, so a declined request can be counted (AssistantAbuse) apart from one that broke.
+        Assert.Equal("AI_DECLINED", row.ErrorCode);
         Assert.Equal(0, row.CreditsCharged);
         Assert.Null(row.AnswerJson);
         Assert.Null(row.Stage);

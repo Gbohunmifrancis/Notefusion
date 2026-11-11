@@ -303,6 +303,114 @@ public class AssistantCommandsTests
     }
 
     [Fact]
+    public async Task The_61st_message_of_a_day_is_refused_whatever_the_first_60_cost()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        rig.GoPro(femi);
+        var conversation = rig.Conversation(femi);
+        // Yesterday's do not count; today's count answered or not, charged or not.
+        rig.Turn(conversation, "Yesterday", AssistantTurnStatus.Answered, AssistantCreditPool.Pro, 0, Now.Date.AddHours(-2));
+        for (var i = 0; i < 59; i++)
+            rig.Turn(conversation, $"Today {i}", i % 2 == 0 ? AssistantTurnStatus.Failed : AssistantTurnStatus.Answered,
+                AssistantCreditPool.Pro, 0, Now.Date.AddMinutes(i + 1), failedWith: i % 4 == 0 ? "AI_FAILED" : null);
+        var calls = rig.As(femi);
+
+        Assert.True((await calls.SendAsync(conversation.Id, "The sixtieth")).IsSuccess);
+        var refused = await calls.SendAsync(conversation.Id, "The sixty-first");
+
+        Assert.Equal(("ASSISTANT_DAILY_LIMIT", ErrorType.Forbidden), (refused.Error.Code, refused.Error.Type));
+        Assert.Equal(61, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        // The credits' ceiling was nowhere near (the sixtieth holds two): the count of messages refused it.
+        Assert.Equal(38, (await calls.HomeAsync()).Value.Credits.DailyLeft);
+        // MessagesPerDay 0 turns the count off.
+        Assert.True((await rig.As(femi, new AssistantSettings { Enabled = true, MessagesPerDay = 0 }).SendAsync(conversation.Id, "No cap")).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_blocked_account_cannot_send_but_still_reads_and_deletes_its_conversations()
+    {
+        using var rig = new Rig();
+        var open = new AssistantSettings { Enabled = true, AdminsOnly = false };
+        var ada = rig.Member("ada@example.com");
+        var hers = rig.Conversation(ada);
+        rig.Turn(hers, "Earlier", AssistantTurnStatus.Answered);
+        var another = rig.Conversation(ada);
+        var calls = rig.As(ada, open);
+        Assert.Null((await calls.HomeAsync()).Value.Restriction);
+        rig.Block(ada, "Spamming the chat");
+
+        var refused = await calls.SendAsync(hers.Id, "Hello?");
+        var page = await calls.SendAsync(hers.Id, "Check this page", Page.Png(), "hymn.png", "staff");
+
+        Assert.Equal(("ASSISTANT_BLOCKED", ErrorType.Forbidden), (refused.Error.Code, refused.Error.Type));
+        Assert.Equal(AssistantErrors.Blocked, page.Error);
+        Assert.Equal(1, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+        // Home says so, and what she wrote is still hers to read and delete.
+        Assert.Equal(new AssistantRestrictionDto(true, false, null), (await calls.HomeAsync()).Value.Restriction);
+        Assert.True((await calls.ThreadAsync(hers.Id)).IsSuccess);
+        Assert.True((await calls.DeleteAsync(another.Id)).IsSuccess);
+
+        // An admin can be blocked too.
+        var femi = rig.Admin("femi@example.com");
+        rig.Block(femi, "Trying it out");
+        Assert.Equal(AssistantErrors.Blocked, (await rig.As(femi).SendAsync(rig.Conversation(femi).Id, "Hello?")).Error);
+    }
+
+    [Fact]
+    public async Task A_block_written_just_before_a_message_takes_its_lease_refuses_it()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        await using var another = new ApplicationDbContext(rig.H.Options);
+        // The block, from the console, is written after the message was checked and before it takes the account's lease.
+        rig.Gate.BeforeAcquire = async () =>
+        {
+            var restriction = AssistantRestriction.For(femi.Id);
+            restriction.Block("Spamming the chat", Guid.NewGuid(), Now);
+            another.AssistantRestrictions.Add(restriction);
+            await another.SaveChangesAsync();
+        };
+
+        var sent = await rig.As(femi).SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.png", "staff");
+
+        Assert.Equal(AssistantErrors.Blocked, sent.Error);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+    }
+
+    [Fact]
+    public async Task A_paused_member_cannot_send_and_an_admin_with_as_many_declined_still_can()
+    {
+        using var rig = new Rig();
+        var open = new AssistantSettings { Enabled = true, AdminsOnly = false };
+        var ada = rig.Member("ada@example.com");
+        var hers = rig.Conversation(ada);
+        for (var i = 0; i < 3; i++)
+            rig.Turn(hers, $"Declined {i}", AssistantTurnStatus.Failed, at: Now.AddHours(-i - 1), failedWith: AiErrors.Declined.Code);
+        var calls = rig.As(ada, open);
+
+        var refused = await calls.SendAsync(hers.Id, "Hello?");
+
+        Assert.Equal(("ASSISTANT_PAUSED", ErrorType.Forbidden), (refused.Error.Code, refused.Error.Type));
+        Assert.Equal(3, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        // Home says until when: the oldest of the three a day old.
+        Assert.Equal(new AssistantRestrictionDto(false, true, Now.AddHours(21)), (await calls.HomeAsync()).Value.Restriction);
+
+        var femi = rig.Admin("femi@example.com");
+        var his = rig.Conversation(femi);
+        for (var i = 0; i < 3; i++)
+            rig.Turn(his, $"Declined {i}", AssistantTurnStatus.Failed, at: Now.AddHours(-i - 1), failedWith: AiErrors.Declined.Code);
+        var admin = rig.As(femi, open);
+        Assert.True((await admin.SendAsync(his.Id, "Hello?")).IsSuccess);
+        Assert.Null((await admin.HomeAsync()).Value.Restriction);
+    }
+
+    [Fact]
     public async Task Someone_elses_conversation_or_proposal_is_not_found()
     {
         using var rig = new Rig();
@@ -859,7 +967,8 @@ public class AssistantCommandsTests
         /// <summary>A turn at the end of the conversation, in the state asked; with a page, its file kept in the store.</summary>
         public AssistantTurn Turn(
             AssistantConversation conversation, string text, AssistantTurnStatus status,
-            AssistantCreditPool pool = AssistantCreditPool.Free, int credits = 2, DateTime? at = null, bool page = false)
+            AssistantCreditPool pool = AssistantCreditPool.Free, int credits = 2, DateTime? at = null, bool page = false,
+            string? failedWith = null)
         {
             var when = at ?? Now.AddMinutes(-30);
             var index = H.Db.AssistantTurns.AsNoTracking().Count(t => t.ConversationId == conversation.Id);
@@ -877,7 +986,7 @@ public class AssistantCommandsTests
             if (status == AssistantTurnStatus.Answered)
                 turn.Answer("""{"answer":"Yes.","bars":[],"pictures":[],"proposals":[],"sources":[],"followUps":[]}""", credits, when);
             if (status == AssistantTurnStatus.Failed)
-                turn.Fail(AssistantErrors.Stalled.Code, when);
+                turn.Fail(failedWith ?? AssistantErrors.Stalled.Code, when);
             H.Db.AssistantTurns.Add(turn);
             H.Db.SaveChanges();
             return turn;
@@ -905,6 +1014,15 @@ public class AssistantCommandsTests
             H.Db.Transcriptions.Add(sheet);
             H.Db.SaveChanges();
             return sheet;
+        }
+
+        /// <summary>Notes switched off on <paramref name="user"/>'s account by an admin.</summary>
+        public void Block(User user, string reason)
+        {
+            var restriction = AssistantRestriction.For(user.Id);
+            restriction.Block(reason, Guid.NewGuid(), Now);
+            H.Db.AssistantRestrictions.Add(restriction);
+            H.Db.SaveChanges();
         }
 
         public Task<AssistantBalance> BalanceAsync(User user)

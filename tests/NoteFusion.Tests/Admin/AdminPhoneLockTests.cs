@@ -331,7 +331,9 @@ public class AdminPhoneLockTests
         var fresh = actions.Where(a => a.Method.GetCustomAttribute<FreshPhoneUnlockAttribute>() is not null)
             .Select(a => $"{a.Type.Name}.{a.Method.Name}").OrderBy(n => n).ToList();
         Assert.Equal(
-            ["AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
+            ["AdminAssistantController.Block", "AdminAssistantController.ClearPause", "AdminAssistantController.Declined",
+             "AdminAssistantController.Unblock",
+             "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
              "AdminController.GiftPro", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
              "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminPhonesController.Codes", "AdminSocialController.Connect", "AdminSocialController.Disconnect",

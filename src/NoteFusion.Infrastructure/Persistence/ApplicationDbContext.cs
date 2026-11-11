@@ -80,6 +80,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
     public DbSet<AssistantProposal> AssistantProposals => Set<AssistantProposal>();
+    public DbSet<AssistantRestriction> AssistantRestrictions => Set<AssistantRestriction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

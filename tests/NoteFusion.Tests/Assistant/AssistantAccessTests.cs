@@ -53,6 +53,8 @@ public class AssistantAccessTests
         Assert.Equal(6, defaults.MaxToolRounds);
         Assert.Equal(240, defaults.PageWaitSeconds);
         Assert.Equal(7, defaults.UploadDays);
+        Assert.Equal(3, defaults.DeclinedPausesAt);
+        Assert.Equal(60, defaults.MessagesPerDay);
         Assert.False(defaults.HandwrittenSolfa);
         Assert.Equal(4m, defaults.InputUsdPerMTok);
         Assert.Equal(20m, defaults.OutputUsdPerMTok);
@@ -69,6 +71,8 @@ public class AssistantAccessTests
             ["Assistant:HandwrittenSolfa"] = "true",
             ["Assistant:InputUsdPerMTok"] = "4.5",
             ["Assistant:CacheReadUsdPerMTok"] = "",
+            ["Assistant:DeclinedPausesAt"] = "5",
+            ["Assistant:MessagesPerDay"] = "0",  // 0 turns the cap off
         }).Build();
         var read = AssistantSettingsResolver.Resolve(config);
         Assert.True(read.Enabled);
@@ -80,11 +84,13 @@ public class AssistantAccessTests
         Assert.Equal(4.5m, read.InputUsdPerMTok);
         Assert.Equal(0.2m, read.CacheReadUsdPerMTok);
         Assert.Equal(7, read.UploadDays);
+        Assert.Equal((5, 0), (read.DeclinedPausesAt, read.MessagesPerDay));
 
         var blank = AssistantSettingsResolver.Resolve(new ConfigurationBuilder().Build());
         Assert.False(blank.Enabled);
         Assert.True(blank.AdminsOnly);
         Assert.Equal(10, blank.FreeOnce);
+        Assert.Equal((3, 60), (blank.DeclinedPausesAt, blank.MessagesPerDay));
     }
 
     [Fact]

@@ -181,6 +181,60 @@ public class AdminConsoleAlertTests
     }
 
     [Fact]
+    public async Task An_account_Notes_paused_rings_the_consoles_and_phones_once_a_day_and_admins_never_count()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
+        var ada = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("pw"), Now.AddDays(-5));
+        var bola = User.Create("Bola Ade", "bola@example.com", h.Hasher.Hash("pw"), Now.AddDays(-5));
+        h.Db.Users.AddRange(ada, bola);
+        await h.Db.SaveChangesAsync();
+        void Declined(User user, int count)
+        {
+            var conversation = AssistantConversation.Start(user.Id, null, Now.AddDays(-1));
+            h.Db.AssistantConversations.Add(conversation);
+            for (var i = 0; i < count; i++)
+            {
+                var turn = AssistantTurn.Queue(conversation.Id, user.Id, i, $"Request {i}", AssistantCreditPool.Free, 2, "low", null, Now.AddHours(-i - 1));
+                turn.Start(Now.AddHours(-i - 1));
+                turn.Fail(AssistantTurn.DeclinedCode, Now.AddHours(-i - 1));
+                h.Db.AssistantTurns.Add(turn);
+            }
+            h.Db.SaveChanges();
+        }
+        Declined(ada, 3);
+        Declined(bola, 2);  // under the line
+        Declined(admin, 5); // an admin's own never count
+        Task<Result<AdminConsoleAlertRun>> Ring(IReadOnlyDictionary<string, DateTime>? last = null)
+            => new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush, Settings, phones: h.Push)
+                .Handle(new SendAdminConsoleAlertsCommand(Now.AddMinutes(-1), Now, last ?? NoneYet), default);
+
+        var run = (await Ring()).Value;
+
+        Assert.Equal([$"notes-paused:{ada.Id}"], run.Alerted);
+        var (to, push) = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(admin.Id, to);
+        Assert.Equal(("Notes paused for Ada", "3 requests declined today. Open Notes to look.", "/notes"), (push.Title, push.Body, push.Url));
+        var phone = Assert.Single(h.Push.DeviceSends);
+        Assert.Equal(["ExponentPushToken[admin]"], phone.Tokens);
+        Assert.Equal((push.Title, push.Body, "admin-activity"), (phone.Message.Title, phone.Message.Body, phone.Message.ChannelId));
+
+        // Rang an hour ago: quiet. A day on, still paused: once more.
+        var rang = new Dictionary<string, DateTime> { [$"notes-paused:{ada.Id}"] = Now.AddHours(-1) };
+        Assert.Empty((await Ring(rang)).Value.Alerted);
+        rang[$"notes-paused:{ada.Id}"] = Now - SendAdminConsoleAlertsCommandHandler.NotesPausedCooldown;
+        Assert.Equal([$"notes-paused:{ada.Id}"], (await Ring(rang)).Value.Alerted);
+
+        // Her pause cleared by an admin: the same declined requests ring nothing.
+        var restriction = AssistantRestriction.For(ada.Id);
+        restriction.ClearPause(admin.Id, Now);
+        h.Db.AssistantRestrictions.Add(restriction);
+        await h.Db.SaveChangesAsync();
+        Assert.Empty((await Ring()).Value.Alerted);
+    }
+
+    [Fact]
     public async Task Nothing_unusual_sends_nothing()
     {
         using var h = new TestHarness(Now);

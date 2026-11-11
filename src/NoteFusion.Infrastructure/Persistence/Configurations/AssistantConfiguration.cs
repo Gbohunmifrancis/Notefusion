@@ -69,3 +69,16 @@ public sealed class AssistantProposalConfiguration : IEntityTypeConfiguration<As
         builder.HasIndex(p => p.TurnId);
     }
 }
+
+/// <summary>Maps <see cref="AssistantRestriction"/>: one row per account, gone with the account.</summary>
+public sealed class AssistantRestrictionConfiguration : IEntityTypeConfiguration<AssistantRestriction>
+{
+    public void Configure(EntityTypeBuilder<AssistantRestriction> builder)
+    {
+        builder.ToTable("assistant_restrictions");
+        builder.HasKey(r => r.UserId);
+        builder.Property(r => r.UserId).ValueGeneratedNever();
+        builder.Property(r => r.Reason).HasMaxLength(AssistantRestriction.ReasonMaxLength);
+        builder.HasOne<User>().WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}

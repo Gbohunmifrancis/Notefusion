@@ -25,6 +25,15 @@ public sealed class AssistantSettings
     /// <summary>The most credits one account may spend in a UTC day, across every pool.</summary>
     public int DailyCeiling { get; init; } = 40;
 
+    /// <summary>
+    /// Requests Claude declined in 24 hours that pause an account's Notes (<see cref="AssistantAbuse"/>); an admin is never
+    /// paused. 0 turns the pause off.
+    /// </summary>
+    public int DeclinedPausesAt { get; init; } = 3;
+
+    /// <summary>Messages one account may send in a UTC day, answered or not, charged or not. 0 turns the cap off.</summary>
+    public int MessagesPerDay { get; init; } = 60;
+
     /// <summary>A message: a chat question or an explanation.</summary>
     public int MessageCredits { get; init; } = 1;
 

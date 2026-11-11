@@ -2223,10 +2223,21 @@ export interface AssistantTurn {
   createdAtUtc: string;
 }
 
-/** C# `AssistantHomeDto` (`GET /api/assistant`). */
+/**
+ * C# `AssistantRestrictionDto`: why this account cannot send now, an admin's block or the automatic pause (until
+ * `pausedUntilUtc`). Reading and deleting conversations go on either way.
+ */
+export interface AssistantRestriction {
+  blocked: boolean;
+  paused: boolean;
+  pausedUntilUtc: string | null;
+}
+
+/** C# `AssistantHomeDto` (`GET /api/assistant`): `restriction` while the account may not send, else null. */
 export interface AssistantHome {
   credits: AssistantCredits;
   conversations: AssistantConversation[];
+  restriction: AssistantRestriction | null;
 }
 
 /** C# `AssistantThreadDto` (`GET /api/assistant/conversations/{id}`): turns oldest first. */

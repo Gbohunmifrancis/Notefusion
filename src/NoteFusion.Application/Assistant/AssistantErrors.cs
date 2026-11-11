@@ -11,6 +11,14 @@ public static class AssistantErrors
     public static readonly Error DailyLimit = Error.Forbidden(
         "ASSISTANT_DAILY_LIMIT", "That's as much as Notes answers in one day. Please ask again tomorrow.");
 
+    /// <summary>An admin switched Notes off on this account (<c>AssistantRestriction</c>): no message is taken.</summary>
+    public static readonly Error Blocked = Error.Forbidden(
+        "ASSISTANT_BLOCKED", "Notes is switched off on your account. If you think that's a mistake, chat with us.");
+
+    /// <summary>Claude declined too many of this account's requests lately (<see cref="AssistantAbuse"/>): no message is taken for now.</summary>
+    public static readonly Error Paused = Error.Forbidden(
+        "ASSISTANT_PAUSED", "Notes is paused on your account for now. If you think that's a mistake, chat with us.");
+
     public static readonly Error NotFound = Error.NotFound("ASSISTANT_NOT_FOUND", "We couldn't find that.");
 
     public static readonly Error PageType = Error.Validation(
