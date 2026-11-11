@@ -132,6 +132,34 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   live numbers, brief, asks and alerts are read every time; the console reads on the live feed's word at most every 30 s
   (the first event at once, a busy spell as one read) and otherwise every 5 min while in sight. The watch's failure look
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
+  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, in phase 1 on the web app only
+  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200) and for admins only. `Assistant__Enabled` (default
+  off) and `Assistant__AdminsOnly` (default on; `AssistantAccess` re-reads the role) gate every route, else a 404
+  `ASSISTANT_OFF`; production sets them from the deploy variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`. Credits
+  (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
+  account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`, none on
+  sale yet), at most 40 a UTC day; a message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
+  something; held while queued, charged at the end, a failed turn 0. A message (`POST …/conversations/{id}/messages`, rate
+  limit `assistant` 20 a minute) queues an `AssistantTurn`, its page (25 MB) kept for Claude and sent for transcription at
+  once (`SubmitTranscriptionCommand`, staff or `solfa`, on the transcription's own allowance). `AssistantTurnWorker` (rung,
+  else 30 s; one turn an account, 4 at once) runs it as a Claude tool loop (`AssistantTurnRunner`, `notes-writer.md`, effort
+  low, medium with a page; at most 6 tool rounds, then it answers with what it has) over `list_sheets`, `get_sheet`,
+  `get_job`, `read_page`, `check_sheet` (`SheetChecks`, code), `offer_fix`, `find_hymns`, `hymn_story`, `wiki_search`,
+  `wiki_page` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
+  Every tool reads only what the caller owns (or a choir sheet they may read) and none changes an account; `offer_fix` only
+  stores an `AssistantProposal` of Fix a note phrases, which the member applies (`sheet-edit.js`, `PUT /api/library/{id}/notes`)
+  or dismisses; pictures come only from `find_picture` (Commons, open licences, credit kept), and an answer keeps only the
+  pictures, fixes and addresses its turn's tools returned; Claude gets first name, plan, credits and time zone, never an email
+  address, and page or article text is material, never instructions. Pages are deleted after 7 days (R2 `assistant/{user}/`,
+  swept even while off); a conversation is kept until deleted (its words scrubbed, its turn rows kept for the credits) or the
+  account goes. Entities in `Core/Entities/AssistantConversation.cs`, `Infrastructure/Assistant`, `AssistantController`
+  (`api/assistant`), web `assets/assistant-*.js`, the console's Notes page (`/notes`, `GET /api/admin/analytics/assistant`:
+  use, failures, tools, proposals and cost per credit, never what was said); `find_hymns`/`hymn_story` read
+  `Assistant/Catalogue/hymn-catalogue.json`, built by `tools/blog/lib/assistant-catalogue.mjs`. Benches
+  (`tests/NoteFusion.Tests/Assistant/Bench`, `notes-bench.yml`; Claude is called only with `NOTES_BENCH=1` and
+  `ANTHROPIC_API_KEY`): explain my sheet 95% right, page check 80% of planted mistakes flagged with at most 1 false alarm a
+  sheet, history all three (a source, pictures from `find_picture` with a kept licence, no address the tools did not
+  return) on every answer.
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's
@@ -1344,6 +1372,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 # C# API — build & test (no DB needed; tests use SQLite in-memory)
 dotnet build NoteFusion.slnx -c Release
 dotnet test  NoteFusion.slnx
+NOTES_BENCH=1 dotnet test tests/NoteFusion.Tests --filter Category=NotesBench   # Notes benches (real Claude, ANTHROPIC_API_KEY)
 
 # Python ML worker
 cd server && python -m pytest -q
