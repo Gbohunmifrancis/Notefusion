@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Assistant;
 using NoteFusion.Application.Assistant.Tools;
@@ -11,6 +12,7 @@ using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.Solfa;
+using NoteFusion.Infrastructure.Persistence;
 using NoteFusion.Infrastructure.Transcriptions;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Ai;
@@ -55,12 +57,14 @@ public class AssistantTurnRunnerTests
             ["list_sheets", "get_sheet", "get_job", "read_page", "check_sheet", "offer_fix", "find_hymns", "hymn_story",
              "wiki_search", "wiki_page", "find_picture"],
             chat.Tools.Select(t => t.Name));
-        Assert.StartsWith(AssistantPrompt.Writer, chat.System);
-        Assert.Contains("Time zone: Africa/Lagos", chat.System);
-        Assert.Contains("Plan: free", chat.System);
+        Assert.Equal(AssistantPrompt.Writer, chat.System);
         var only = Assert.Single(chat.Messages);
         Assert.Equal("user", (string?)only!["role"]);
-        Assert.Contains(question, only.ToJsonString());
+        var member = (string)only["content"]![0]!["text"]!;
+        Assert.StartsWith("<member>", member);
+        Assert.Contains("Time zone: Africa/Lagos", member);
+        Assert.Contains("Plan: free", member);
+        Assert.Equal(question, (string?)only["content"]!.AsArray()[^1]!["text"]);
 
         var conversation = await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync();
         Assert.Equal(question[..60].Trim(), conversation.Title);
@@ -215,13 +219,13 @@ public class AssistantTurnRunnerTests
 
         await rig.RunAsync(turn);
 
-        // Claude saw the pictures only as short ids with their credits, never an address or a Commons title.
+        // Claude saw the pictures as short ids with their Commons titles and credits, never an address.
         var results = rig.Claude.Chats[1].Messages[^1]!["content"]!.AsArray();
         var pictures = (string)results[0]!["content"]!;
         Assert.Contains("\"p1\"", pictures);
+        Assert.Contains("Watts portrait.jpg", pictures);
         Assert.Contains("CC BY-SA 4.0", pictures);
         Assert.DoesNotContain("http", pictures);
-        Assert.DoesNotContain("File:", pictures);
         var offered = await rig.H.Db.AssistantProposals.AsNoTracking().SingleAsync();
         Assert.Equal(offered.Id.ToString(), (string?)JsonNode.Parse((string)results[2]!["content"]!)!["proposalId"]);
         Assert.Equal(turn.Id, offered.TurnId);
@@ -400,13 +404,124 @@ public class AssistantTurnRunnerTests
             Assert.DoesNotContain("Ada Obi", sent);
         }
 
-        // What it is given: the first name, the plan, the credits left, the time zone and the sheet.
-        var system = rig.Claude.Chats[0].System;
-        Assert.Contains("First name: Ada", system);
-        Assert.Contains("Plan: Pro", system);
-        Assert.Contains("Credits left: 98", system);
-        Assert.Contains("Time zone: Europe/London", system);
-        Assert.Contains(sheet.Id.ToString(), system);
+        // What it is given, at the start of the newest message: the first name, the plan, the credits left, the time zone
+        // and the sheet. The system prompt holds none of it.
+        var member = (string)rig.Claude.Chats[0].Messages[^1]!["content"]![0]!["text"]!;
+        Assert.StartsWith("<member>", member);
+        Assert.Contains("First name: Ada\n", member);
+        Assert.Contains("Plan: Pro", member);
+        Assert.Contains("Credits left: 98", member);
+        Assert.Contains("Time zone: Europe/London", member);
+        Assert.Contains(sheet.Id.ToString(), member);
+        Assert.Equal(AssistantPrompt.Writer, rig.Claude.Chats[0].System);
+
+        // The next turn's credits differ, but the system prompt is byte for byte the same, so it stays cached.
+        var next = rig.Ask("And the second bar?");
+        rig.Script(Answer("Bar 2 is s m."));
+        await rig.RunAsync(next);
+        Assert.Equal(3, rig.Claude.Chats.Count);
+        Assert.Equal(rig.Claude.Chats[0].System, rig.Claude.Chats[2].System);
+        Assert.Contains("Credits left: 97", (string)rig.Claude.Chats[2].Messages[^1]!["content"]![0]!["text"]!);
+        Assert.DoesNotContain("<member>", rig.Claude.Chats[2].Messages[0]!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_name_that_is_an_email_address_is_not_given_as_the_first_name()
+    {
+        using var rig = new Rig(email: Email, fullName: Email);
+        var turn = rig.Ask("Hello?");
+        rig.Script(Answer("Hello."));
+
+        await rig.RunAsync(turn);
+
+        var chat = Assert.Single(rig.Claude.Chats);
+        Assert.DoesNotContain("@", chat.System + chat.Messages.ToJsonString());
+        Assert.Contains("First name: \n", (string)chat.Messages[^1]!["content"]![0]!["text"]!);
+    }
+
+    [Fact]
+    public async Task A_tool_that_throws_is_an_error_result_and_the_turn_still_answers()
+    {
+        using var rig = new Rig(failProposalSaves: true);
+        rig.Reference.Throws = true;
+        var sheet = rig.Sheet("Grace");
+        var turn = rig.Ask("Show me Watts and fix my second m.");
+        rig.Script(
+            Calls(("find_picture", new JsonObject { ["subject"] = "Isaac Watts" }),
+                  ("offer_fix", new JsonObject { ["sheet_id"] = sheet.Id.ToString(), ["edits"] = new JsonArray("make the second m an f"), ["reason"] = "The page has f." }),
+                  ("get_sheet", new JsonObject { ["sheet_id"] = sheet.Id.ToString() })),
+            Answer("I couldn't do all of that just now.", proposals: [Rig.Offered]));
+
+        await rig.RunAsync(turn);
+
+        var results = rig.Claude.Chats[1].Messages[^1]!["content"]!.AsArray();
+        Assert.Equal(3, results.Count);
+        Assert.True((bool?)results[0]!["is_error"]);
+        Assert.Equal(AssistantErrors.ToolFailed.Message, (string?)results[0]!["content"]);
+        Assert.True((bool?)results[1]!["is_error"]);
+        Assert.Equal(AssistantErrors.ToolFailed.Message, (string?)results[1]!["content"]);
+        Assert.Null(results[2]!["is_error"]);
+        Assert.Contains("Doh is G", (string?)results[2]!["content"]);
+
+        // The failed proposal was not left to be saved again: every later save, the last one included, went through.
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal(AssistantTurnStatus.Answered, row.Status);
+        Assert.Equal(1, row.CreditsCharged);
+        Assert.Equal("find_picture,offer_fix,get_sheet", row.ToolsUsed);
+        Assert.Empty(AssistantAnswer.Deserialize(row.AnswerJson!).Proposals);
+        Assert.False(await rig.H.Db.AssistantProposals.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Tool_results_keep_octave_marks_and_Yoruba_letters_readable()
+    {
+        using var rig = new Rig();
+        var sheet = rig.Sheet("Ọlọrun ni – Grace", [(55, 0.0), (59, 1.0), (62, 2.0), (67, 3.0)]);
+        var turn = rig.Ask("Read it.");
+        rig.Script(Calls(("get_sheet", new JsonObject { ["sheet_id"] = sheet.Id.ToString() })), Answer("Done."));
+
+        await rig.RunAsync(turn);
+
+        var content = (string)rig.Claude.Chats[1].Messages[^1]!["content"]![0]!["content"]!;
+        Assert.Contains("Ọlọrun ni – Grace", content);
+        Assert.Contains("\"octaveMark\":\"'\"", content);
+        Assert.DoesNotContain("\\u", content);
+    }
+
+    [Fact]
+    public void Addresses_written_in_the_answer_text_are_taken_out()
+    {
+        var text = ReadText(
+            "Isaac Watts wrote it (https://en.wikipedia.org/wiki/Abide_with_Me_(hymn)). He wrote [many hymns](https://example.com/hymns), " +
+            "see http://hymnary.org/person/Watts_Isaac.\n\nAsk me about the tune.");
+
+        Assert.DoesNotContain("http", text);
+        Assert.DoesNotContain("hymn)", text);
+        Assert.Contains("He wrote many hymns,", text);
+        Assert.EndsWith("\n\nAsk me about the tune.", text);
+        // An answer without an address is kept exactly as written.
+        Assert.Equal("Plain words, kept  as they are .", ReadText("Plain words, kept  as they are ."));
+    }
+
+    private static string ReadText(string answer)
+        => AssistantAnswer.Read(new JsonObject
+        {
+            ["answer"] = answer,
+            ["bars"] = new JsonArray(),
+            ["pictures"] = new JsonArray(),
+            ["proposals"] = new JsonArray(),
+            ["sources"] = new JsonArray(),
+            ["followUps"] = new JsonArray(),
+        }.ToJsonString(), new TurnLedger()).Answer;
+
+    [Fact]
+    public void A_title_is_never_cut_through_a_character()
+    {
+        var question = new string('a', 59) + "🎵 and the rest of the question";
+        var title = AssistantTurnRunner.TitleFrom(question)!;
+        Assert.Equal(new string('a', 59), title);
+        Assert.False(char.IsHighSurrogate(title[^1]));
+        Assert.Equal("Short one", AssistantTurnRunner.TitleFrom("  Short \n one "));
     }
 
     [Fact]
@@ -478,11 +593,17 @@ public class AssistantTurnRunnerTests
         private readonly Queue<Result<ClaudeReply>> _replies = new();
         private readonly Spy _spy;
 
-        public Rig(AssistantSettings? settings = null, string email = "ada@example.com", string? timeZone = null, bool pro = false)
+        public Rig(AssistantSettings? settings = null, string email = "ada@example.com", string? timeZone = null, bool pro = false,
+            string fullName = "Ada Obi", bool failProposalSaves = false)
         {
             H = new TestHarness(Now);
             Settings = settings ?? new AssistantSettings { Enabled = true };
-            User = NoteFusion.Core.Entities.User.Create("Ada Obi", email, "hash", Now.AddDays(-30));
+            // The runner's own context on the same database; with failProposalSaves, a save holding a new proposal throws.
+            RunDb = failProposalSaves
+                ? new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>(H.Options)
+                    .AddInterceptors(new FailProposalSaves()).Options)
+                : H.Db;
+            User = NoteFusion.Core.Entities.User.Create(fullName, email, "hash", Now.AddDays(-30));
             H.Db.Users.Add(User);
             H.Db.SaveChanges();
             if (timeZone is not null)
@@ -502,6 +623,7 @@ public class AssistantTurnRunnerTests
         }
 
         public TestHarness H { get; }
+        public ApplicationDbContext RunDb { get; }
         public AssistantSettings Settings { get; }
         public User User { get; }
         public AssistantCreditPool Pool { get; }
@@ -564,11 +686,11 @@ public class AssistantTurnRunnerTests
             H.Db.SaveChanges();
         }
 
-        public Transcription Sheet(string title)
+        /// <summary>A sheet in G major, 3/4; by default a two-beat pickup, d s m.</summary>
+        public Transcription Sheet(string title, (int Pitch, double Start)[]? notes = null)
         {
-            // G major, 3/4, a two-beat pickup: d s m.
             var sheet = new Transcription(User.Id, title, new MusicalKey(7, KeyMode.Major), 90, "3/4", "<score/>",
-                new[] { (55, 2.0), (62, 3.0), (59, 4.0) }.Select(n => new NoteEvent { PitchMidi = n.Item1, StartBeat = n.Item2, DurationBeats = 1, Confidence = 0.9 }), 0.8);
+                (notes ?? [(55, 2.0), (62, 3.0), (59, 4.0)]).Select(n => new NoteEvent { PitchMidi = n.Pitch, StartBeat = n.Start, DurationBeats = 1, Confidence = 0.9 }), 0.8);
             H.Db.Transcriptions.Add(sheet);
             H.Db.SaveChanges();
             return sheet;
@@ -589,15 +711,32 @@ public class AssistantTurnRunnerTests
         {
             _running = turn.Id;
             var claude = new OfferedProposalClaude(Claude, H);
-            var tools = new AssistantTools(new SheetTools(H.Db, H.Clock), new FixTools(H.Db, H.Clock), HymnCatalogue.Load(), Reference);
-            var runner = new AssistantTurnRunner(H.Db, H.Clock, claude, tools, Uploads, _spy, Settings, NullLogger<AssistantTurnRunner>.Instance);
+            var tools = new AssistantTools(new SheetTools(RunDb, H.Clock), new FixTools(RunDb, H.Clock), HymnCatalogue.Load(), Reference);
+            var runner = new AssistantTurnRunner(RunDb, H.Clock, claude, tools, Uploads, _spy, Settings, NullLogger<AssistantTurnRunner>.Instance);
             await runner.RunAsync(turn.Id, CancellationToken.None);
         }
 
         public Task<AssistantTurn> TurnAsync(AssistantTurn turn)
             => H.Db.AssistantTurns.AsNoTracking().SingleAsync(t => t.Id == turn.Id);
 
-        public void Dispose() => H.Dispose();
+        public void Dispose()
+        {
+            if (!ReferenceEquals(RunDb, H.Db))
+                RunDb.Dispose();
+            H.Dispose();
+        }
+
+        /// <summary>The database refusing any save that holds a new proposal, as a lost connection or a constraint would.</summary>
+        private sealed class FailProposalSaves : SaveChangesInterceptor
+        {
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                if (eventData.Context!.ChangeTracker.Entries<AssistantProposal>().Any(e => e.State == EntityState.Added))
+                    throw new DbUpdateException("The database refused the proposal.");
+                return base.SavingChangesAsync(eventData, result, cancellationToken);
+            }
+        }
 
         /// <summary>Hands every event on, and notes the turn as the database holds it at that moment.</summary>
         private sealed class Spy(InMemoryJobEvents inner, Rig rig) : IJobEvents
@@ -646,6 +785,9 @@ public class AssistantTurnRunnerTests
 
         public bool Down { get; set; }
 
+        /// <summary>The client itself throws, as a bug in it would.</summary>
+        public bool Throws { get; set; }
+
         public Task<Result<IReadOnlyList<WikiHit>>> SearchAsync(string query, CancellationToken ct)
             => Task.FromResult(Down
                 ? Result.Failure<IReadOnlyList<WikiHit>>(AiErrors.Busy)
@@ -657,7 +799,7 @@ public class AssistantTurnRunnerTests
                 : Result.Success(new WikiPage("Isaac Watts", WattsUrl, "Isaac Watts (1674–1748) was an English hymn writer.")));
 
         public Task<Result<IReadOnlyList<Picture>>> PicturesAsync(string subject, CancellationToken ct)
-            => Task.FromResult(Down
+            => Throws ? throw new InvalidOperationException("The picture client broke.") : Task.FromResult(Down
                 ? Result.Failure<IReadOnlyList<Picture>>(AiErrors.Busy)
                 : Result.Success<IReadOnlyList<Picture>>([Watts]));
     }

@@ -32,6 +32,9 @@ public static class AssistantErrors
     /// <summary><c>read_page</c> in a conversation no page was sent in.</summary>
     public static readonly Error NoPage = Error.NotFound("ASSISTANT_NO_PAGE", "No photo or PDF was sent in this conversation.");
 
+    /// <summary>A tool that broke (threw) rather than answering; Claude is told and the turn goes on.</summary>
+    public static readonly Error ToolFailed = Error.Failure("ASSISTANT_TOOL_FAILED", "That tool failed; try another way.");
+
     public static readonly Error Stalled = Error.Failure(
         "ASSISTANT_STALLED", "That answer didn't finish. Nothing was charged; please ask again.");
 

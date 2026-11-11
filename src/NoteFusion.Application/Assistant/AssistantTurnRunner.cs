@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +41,9 @@ public sealed class AssistantTurnRunner(
     public const int TitleLength = 60;
 
     private const string DefaultTimeZone = "Africa/Lagos";
+
+    // Tool results as Claude reads them: d', ọ and – as themselves rather than \u escapes, which cost tokens and read badly.
+    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>How hard Claude thinks: a page is read and checked at medium effort, everything else at low.</summary>
     public static string EffortFor(bool hasPage) => hasPage ? "medium" : "low";
@@ -90,8 +95,9 @@ public sealed class AssistantTurnRunner(
     private async Task<Result<StoredAnswer>> ConverseAsync(
         AssistantTurn turn, AssistantConversation conversation, TurnLedger ledger, CancellationToken ct)
     {
-        var system = AssistantPrompt.Writer + "\n\n" + await MemberAsync(turn, conversation, ct);
-        var messages = await MessagesAsync(turn, conversation, ct);
+        // The system prompt is the same bytes on every call so it stays cached; who is asking opens the newest message.
+        var system = AssistantPrompt.Writer;
+        var messages = await MessagesAsync(turn, conversation, await MemberAsync(turn, conversation, ct), ct);
         var effort = EffortFor(HasPage(turn));
         var schema = AssistantAnswer.Schema();
         var scope = new ToolScope(turn.UserId, turn.Id, ledger, c => ReadPageAsync(turn, c));
@@ -134,12 +140,22 @@ public sealed class AssistantTurnRunner(
             var name = (string?)call["name"] ?? "";
             turn.UsedTool(name);
             await StageAsync(turn, AssistantTools.StageFor(name), ct);
-            var outcome = await tools.RunAsync(name, call["input"] as JsonObject ?? new JsonObject(), scope, ct);
+            Result<JsonNode> outcome;
+            try
+            {
+                outcome = await tools.RunAsync(name, call["input"] as JsonObject ?? new JsonObject(), scope, ct);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                // One broken tool is Claude's to work around, not the end of the turn.
+                log.LogError(ex, "Notes tool {Tool} threw in turn {TurnId}", name, turn.Id);
+                outcome = AssistantErrors.ToolFailed;
+            }
             var result = new JsonObject
             {
                 ["type"] = "tool_result",
                 ["tool_use_id"] = (string?)call["id"],
-                ["content"] = outcome.IsSuccess ? outcome.Value.ToJsonString() : outcome.Error.Message,
+                ["content"] = outcome.IsSuccess ? outcome.Value.ToJsonString(Readable) : outcome.Error.Message,
             };
             if (outcome.IsFailure)
                 result["is_error"] = true;
@@ -161,7 +177,10 @@ public sealed class AssistantTurnRunner(
             db, turn.UserId, jobId, TimeSpan.FromSeconds(settings.PageWaitSeconds), stage => StageAsync(turn, stage, ct), ct);
     }
 
-    /// <summary>Who is asking: first name, plan, credits left, time zone and the sheet the conversation is about. Never an address.</summary>
+    /// <summary>
+    /// Who is asking: first name, plan, credits left, time zone and the sheet the conversation is about. Never an address: a
+    /// name whose first word is an email address gives no first name.
+    /// </summary>
     private async Task<string> MemberAsync(AssistantTurn turn, AssistantConversation conversation, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking()
@@ -171,7 +190,8 @@ public sealed class AssistantTurnRunner(
         var balance = await AssistantCredits.ReadAsync(db, clock, settings, turn.UserId, turn.DeviceFingerprint, ct);
 
         var b = new StringBuilder("<member>\n");
-        b.Append("First name: ").Append(AdvisorFactsReader.FirstName(user?.FullName ?? "")).Append('\n');
+        var firstName = AdvisorFactsReader.FirstName(user?.FullName ?? "");
+        b.Append("First name: ").Append(firstName.Contains('@') ? "" : firstName).Append('\n');
         b.Append("Plan: ").Append(balance.Pro ? "Pro" : "free").Append('\n');
         b.Append("Credits left: ").Append(balance.Remaining).Append('\n');
         b.Append("Time zone: ").Append(string.IsNullOrWhiteSpace(user?.TimeZone) ? DefaultTimeZone : user.TimeZone).Append('\n');
@@ -181,10 +201,12 @@ public sealed class AssistantTurnRunner(
     }
 
     /// <summary>
-    /// The summary of older turns, the last <see cref="HistoryTurns"/> answered turns as plain question and answer, then this turn.
-    /// A page goes with its own turn and the turn after it; after that Claude has the sheet it became.
+    /// The summary of older turns, the last <see cref="HistoryTurns"/> answered turns as plain question and answer, then this turn,
+    /// opened by the <paramref name="member"/> block. A page goes with its own turn and the turn after it; after that Claude has
+    /// the sheet it became.
     /// </summary>
-    private async Task<JsonArray> MessagesAsync(AssistantTurn turn, AssistantConversation conversation, CancellationToken ct)
+    private async Task<JsonArray> MessagesAsync(
+        AssistantTurn turn, AssistantConversation conversation, string member, CancellationToken ct)
     {
         var history = await db.AssistantTurns.AsNoTracking()
             .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Status == AssistantTurnStatus.Answered)
@@ -206,7 +228,7 @@ public sealed class AssistantTurnRunner(
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = new JsonArray(Text(answer)) });
         }
 
-        var now = new JsonArray();
+        var now = new JsonArray(Text(member));
         await AddPageAsync(now, turn, ct);
         now.Add(Question(turn));
         messages.Add(new JsonObject { ["role"] = "user", ["content"] = now });
@@ -274,10 +296,17 @@ public sealed class AssistantTurnRunner(
 
     private static bool HasPage(AssistantTurn turn) => turn.PageJobId is not null || turn.PageUploadKey is not null;
 
-    internal static string? TitleFrom(string question)
+    /// <summary>At most <see cref="TitleLength"/> characters of the question, whitespace collapsed, never cut inside a character.</summary>
+    public static string? TitleFrom(string question)
     {
         var words = string.Join(' ', question.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return words.Length == 0 ? null : (words.Length <= TitleLength ? words : words[..TitleLength]).Trim();
+        if (words.Length == 0)
+            return null;
+        var end = 0;
+        var characters = StringInfo.GetTextElementEnumerator(words);
+        while (characters.MoveNext() && characters.ElementIndex + characters.GetTextElement().Length <= TitleLength)
+            end = characters.ElementIndex + characters.GetTextElement().Length;
+        return words[..end].Trim();
     }
 
     private static JsonObject Text(string text) => new() { ["type"] = "text", ["text"] = text };

@@ -78,7 +78,8 @@ public sealed class AssistantTools(SheetTools sheets, FixTools fixes, HymnCatalo
             ("title", Text("The article's title, as wiki_search gave it."))),
         Tool("find_picture",
             "Finds up to 3 pictures on Wikimedia Commons whose licence lets NoteFusion show them, each as an id (p1, p2…) with its " +
-            "author, licence and the credit to print under it. To show one, put its id in the answer's pictures.",
+            "file title (what it shows), author, licence and the credit to print under it. To show one, put its id in the answer's " +
+            "pictures.",
             ("subject", Text("Who or what the picture is of."))),
     ];
 
@@ -203,7 +204,7 @@ public sealed class AssistantTools(SheetTools sheets, FixTools fixes, HymnCatalo
         return JsonSerializer.SerializeToNode(page.Value, Wire)!;
     }
 
-    // Claude sees a picture only as its short id, author, licence and credit: never an address or the Commons file title.
+    // Claude sees a picture as its short id, its Commons file title (without "File:"), author, licence and credit: never an address.
     private async Task<Result<JsonNode>> FindPictureAsync(JsonObject input, TurnLedger ledger, CancellationToken ct)
     {
         if (Str(input, "subject") is not { } subject)
@@ -216,6 +217,7 @@ public sealed class AssistantTools(SheetTools sheets, FixTools fixes, HymnCatalo
             list.Add(new JsonObject
             {
                 ["id"] = ledger.AddPicture(picture),
+                ["title"] = picture.Id.StartsWith("File:", StringComparison.OrdinalIgnoreCase) ? picture.Id[5..] : picture.Id,
                 ["author"] = picture.Author,
                 ["licence"] = picture.Licence,
                 ["credit"] = picture.Credit,

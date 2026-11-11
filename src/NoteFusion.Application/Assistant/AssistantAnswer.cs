@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using NoteFusion.Application.Assistant.Tools;
 
 namespace NoteFusion.Application.Assistant;
@@ -17,7 +18,7 @@ public sealed record StoredAnswer(
     IReadOnlyList<string> FollowUps);
 
 /// <summary>The schema Notes answers in, and the reader that keeps only what the turn's tools returned.</summary>
-public static class AssistantAnswer
+public static partial class AssistantAnswer
 {
     public const int MaxFollowUps = 3;
 
@@ -45,15 +46,16 @@ public static class AssistantAnswer
     };
 
     /// <summary>
-    /// Claude's answer, keeping only pictures, proposals and sources <paramref name="seen"/> recorded; bars below 0 and repeats
-    /// are dropped. Throws <see cref="JsonException"/> when it is not an answer at all.
+    /// Claude's answer, keeping only pictures, proposals and sources <paramref name="seen"/> recorded; web addresses written in
+    /// the text are taken out (the sources carry the links), and bars below 0 and repeats are dropped. Throws
+    /// <see cref="JsonException"/> when it is not an answer at all.
     /// </summary>
     public static StoredAnswer Read(string json, TurnLedger seen)
     {
         if (JsonNode.Parse(json) is not JsonObject answer)
             throw new JsonException("The answer is not an object.");
-        var text = Text(answer["answer"]);
-        if (text is null)
+        var text = WithoutAddresses(Text(answer["answer"]));
+        if (string.IsNullOrEmpty(text))
             throw new JsonException("The answer has no text.");
 
         var bars = Items(answer["bars"])
@@ -90,6 +92,37 @@ public static class AssistantAnswer
             return null;
         }
     }
+
+    /// <summary>
+    /// The text with every http(s) address taken out: a Markdown link keeps its words, a bare address goes, and the spaces and
+    /// empty brackets it leaves are tidied. Text without an address is returned exactly as it was.
+    /// </summary>
+    private static string? WithoutAddresses(string? text)
+    {
+        if (text is null || !Address().IsMatch(text))
+            return text;
+        var plain = Address().Replace(MarkdownLink().Replace(text, "$1"), "");
+        plain = EmptyBrackets().Replace(plain, "");
+        plain = SpaceBeforeStop().Replace(plain, "$1");
+        return Spaces().Replace(plain, " ").Trim();
+    }
+
+    // An address runs to the first space or bracket, with whole (…) pairs inside it (Wikipedia's "Abide_with_Me_(hymn)"),
+    // and never ends on a full stop or comma that closes the sentence.
+    [GeneratedRegex(@"https?://(?:\([^\s()]*\)|[^\s<>()\[\]])+(?<![.,;:!?'""])", RegexOptions.IgnoreCase)]
+    private static partial Regex Address();
+
+    [GeneratedRegex(@"\[([^\]]*)\]\(\s*https?://(?:\([^\s()]*\)|[^\s()])*\)", RegexOptions.IgnoreCase)]
+    private static partial Regex MarkdownLink();
+
+    [GeneratedRegex(@"[(<]\s*[)>]")]
+    private static partial Regex EmptyBrackets();
+
+    [GeneratedRegex(@"[ \t]+([.,;:!?])")]
+    private static partial Regex SpaceBeforeStop();
+
+    [GeneratedRegex(@"[ \t]{2,}")]
+    private static partial Regex Spaces();
 
     private static JsonObject List(string type, string description) => new()
     {
