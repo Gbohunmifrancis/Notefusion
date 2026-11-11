@@ -44,6 +44,8 @@ public static class OutboundProviders
     public const string SentryApi = "sentry-api";
     /// <summary>Google's keys for AdMob's rewarded-ad callbacks (gstatic.com).</summary>
     public const string AdMobKeys = "admob-keys";
+    /// <summary>Wikipedia and Wikimedia Commons (Notes' reference tools).</summary>
+    public const string Wikimedia = "wikimedia";
     /// <summary>The file store (R2) the backings kept with sheets live in.</summary>
     public const string FileStore = "file-store";
 

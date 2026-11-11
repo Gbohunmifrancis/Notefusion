@@ -245,6 +245,15 @@ internal static class OutboundResilience
         MaxRetryAttempts = 1,
     };
 
+    /// <summary>Wikipedia and Commons for Notes: GETs only, so the retry is safe.</summary>
+    public static readonly OutboundResilienceOptions Wikimedia = new()
+    {
+        Provider = OutboundProviders.Wikimedia,
+        AttemptTimeout = TimeSpan.FromSeconds(8),
+        TotalTimeout = TimeSpan.FromSeconds(20),
+        MaxRetryAttempts = 1,
+    };
+
     public static readonly OutboundResilienceOptions SentryApi = new()
     {
         Provider = OutboundProviders.SentryApi,
