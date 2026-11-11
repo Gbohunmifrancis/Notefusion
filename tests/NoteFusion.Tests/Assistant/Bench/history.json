@@ -1,0 +1,734 @@
+{
+  "about": "History: thirty questions on hymns and composers the hymn catalogue holds, and what the stub IReference answers from: the lead sections of English Wikipedia articles (text CC BY-SA 4.0, fetched 11 Nov 2026 through the API the real client uses, redirects kept as aliases) and each article's lead picture as Wikimedia Commons describes it (licence, author and credit read as WikimediaReference reads them). Nothing here is an expected answer: every answer is graded by code for a source, pictures only from find_picture with a kept licence, and no address the tools did not return.",
+  "questions": [
+    "Who wrote Amazing Grace, and what led him to write it?",
+    "Tell me about John Newton, and show me a picture of him.",
+    "When was Abide with Me written, and who wrote the words?",
+    "Who was Henry Francis Lyte? Show me a picture of him if you can.",
+    "What is the story behind Rock of Ages?",
+    "Who wrote Holy, Holy, Holy, and for which day of the church year?",
+    "Who was John Bacchus Dykes? Show me a picture.",
+    "Tell me about Isaac Watts and show me his portrait.",
+    "What is the history of O God, Our Help in Ages Past?",
+    "When did Isaac Watts write When I Survey the Wondrous Cross?",
+    "Who was Charles Wesley? Show me a picture of him.",
+    "What is the story behind Silent Night?",
+    "Who was Franz Xaver Gruber? Show me a picture.",
+    "Who was Fanny Crosby? Show me a picture of her.",
+    "What is the story of It Is Well with My Soul?",
+    "Who was Lowell Mason, and why is his name in so many hymnbooks? Show me a picture.",
+    "Who wrote A Mighty Fortress Is Our God, and when?",
+    "Show me a picture of Martin Luther and tell me about the hymns he wrote.",
+    "Who wrote Onward, Christian Soldiers, and who wrote its tune?",
+    "Who was Arthur Sullivan? Show me a picture.",
+    "What is the history of Joy to the World?",
+    "Who wrote Nearer, My God, to Thee?",
+    "Tell me about Lead, Kindly Light and John Henry Newman. Show me a picture of him.",
+    "Where does the tune of Joyful, Joyful, We Adore Thee come from?",
+    "Show me a picture of Beethoven and tell me briefly who he was.",
+    "Who wrote Hark! The Herald Angels Sing, and where does its tune come from?",
+    "Who was Felix Mendelssohn? Show me a picture.",
+    "Who wrote Guide Me, O Thou Great Jehovah, and in what language was it first written?",
+    "What is the story of Eternal Father, Strong to Save?",
+    "When did Mozart write Eine kleine Nachtmusik? Show me a picture of Mozart."
+  ],
+  "articles": [
+    {
+      "title": "Amazing Grace",
+      "url": "https://en.wikipedia.org/wiki/Amazing_Grace",
+      "aliases": [],
+      "extract": "\"Amazing Grace\" is a Christian hymn published in 1779 by the English clergyman John Newton. With a message that forgiveness and redemption are possible regardless of the sins people commit and that the soul can be delivered from despair through the mercy of God, it is among the most sung and recorded hymns in the world and is especially popular in the United States, where it is used for both religious and secular purposes.\nNewton wrote the words from personal experience; he grew up without any particular religious conviction, but his life was formed by a variety of twists and coincidences, often put into motion by others' reactions to what they took as his recalcitrant insubordination. He was pressed into service with the Royal Navy, and after leaving the service, he became involved in the Atlantic slave trade. In 1748, a violent storm battered his vessel so severely that he called out to God for mercy. The moment marked his spiritual conversion; Newton began studying Christian theology and later became a British abolitionist.\nOrdained in the Church of England in 1764, Newton became curate of Olney, Buckinghamshire, where he began to write hymns with poet William Cowper. \"Amazing Grace\" was written to illustrate a sermon on New Year's Day of 1773. It is unknown if there was any music accompanying the verses; it may have simply been chanted by the congregation. It debuted in print in 1779 in Newton and Cowper's Olney Hymns, but settled into relative obscurity in England. In the United States however, \"Amazing Grace\" was used extensively during the Second Great Awakening in the early 19th century. It has been associated with more than 20 melodies, but in 1835 it was joined to a tune named \"New Britain\" to which it is most frequently sung today.\nAmerican historian Gilbert Chase writes that it is \"without a doubt the most famous of all the folk hymns\" and Jonathan Aitken, a Newton biographer, estimates that the song is performed about 10 million times annually. It has had particular influence in folk music, and has become an emblematic black spiritual. \"Amazing Grace\" became newly popular during the 1960s revival of American folk music, and it has been recorded thousands of times during and since the 20th century."
+    },
+    {
+      "title": "John Newton",
+      "url": "https://en.wikipedia.org/wiki/John_Newton",
+      "aliases": [],
+      "extract": "John Newton (; 4 August [O.S. 24 July] 1725 – 21 December 1807) was an English evangelical Anglican cleric and slavery abolitionist. He had previously been a captain of slave ships and an investor in the slave trade. Newton served as a sailor in the Royal Navy (after forced recruitment) and was a servant for a time in West Africa. Newton is noted for being author of the hymns \"Amazing Grace\" and \"Glorious Things of Thee Are Spoken\".\nNewton went to sea at a young age and worked on slave ships in the Atlantic slave trade for several years. After retiring from active sea-faring, he continued to invest in the slave trade. Some years after experiencing a conversion to Christianity during his rescue, Newton renounced his trade and became a prominent supporter of abolitionism. Now an evangelical, Newton was ordained as a Church of England cleric and served as parish priest at Olney, Buckinghamshire, for two decades and wrote hymns.\nNewton lived to see the British Empire's abolition of the African slave trade in 1807, just a few months before his death."
+    },
+    {
+      "title": "Franz Xaver Gruber",
+      "url": "https://en.wikipedia.org/wiki/Franz_Xaver_Gruber",
+      "aliases": [],
+      "extract": "Franz Xaver Gruber (25 November 1787 – 7 June 1863) was an Austrian primary school teacher, church organist and composer in the village of Arnsdorf, who is best known for composing the music to \"Stille Nacht\" (\"Silent Night\")."
+    },
+    {
+      "title": "Silent Night",
+      "url": "https://en.wikipedia.org/wiki/Silent_Night",
+      "aliases": [],
+      "extract": "\"Silent Night\" (German: \"Stille Nacht, heilige Nacht\") is a popular Christmas carol, composed in 1818 by Franz Xaver Gruber to lyrics by Joseph Mohr in Oberndorf bei Salzburg, Austria. It was declared an intangible cultural heritage by UNESCO in 2011. The song was first recorded in 1905 and has remained a popular success, appearing in films and multiple successful recordings, as well as being quoted in other musical compositions. It is one of the most recorded Christmas songs, with more than 137,000 known recordings."
+    },
+    {
+      "title": "Charles Wesley",
+      "url": "https://en.wikipedia.org/wiki/Charles_Wesley",
+      "aliases": [],
+      "extract": "Charles Wesley (18 December 1707 – 29 March 1788) was an English Anglican cleric and a principal leader of the Methodist movement. Wesley was a prolific hymnwriter who wrote over 6,500 hymns during his lifetime. His works include \"And Can It Be\", \"O for a Thousand Tongues to Sing\", \"Christ the Lord Is Risen Today\", \"Love Divine, All Loves Excelling\", the carol \"Hark! The Herald Angels Sing\", and \"Lo! He Comes With Clouds Descending\".\nWesley was born in Epworth, Lincolnshire, the son of Anglican cleric and poet Samuel Wesley and his wife Susanna. He was a younger brother of Methodist founder John Wesley and Anglican cleric Samuel Wesley the Younger. He was the father of musician Samuel Wesley and the grandfather of musician Samuel Sebastian Wesley.\nHe was educated at Oxford University, where his brothers had also studied, and he formed the \"Holy Club\" among his fellow students in 1729. John Wesley later joined this group, as did George Whitefield. Charles followed his father and brother into ministry in 1735, and he travelled with John to Georgia in America, returning a year later. Following their evangelical conversions in 1738, the Wesley brothers travelled throughout Britain, converting followers to the Methodist revival through preaching and hymn singing. In 1749, he married Sarah Gwynne, the daughter of a Welsh gentleman who had been converted to Methodism by Howell Harris. From 1756 his ministry became more static and he ministered in Bristol, and later London.\nDespite their closeness, Charles and John did not always agree on questions relating to their beliefs. In particular, Charles was strongly opposed to the idea of a breach with the Church of England in which they had been ordained."
+    },
+    {
+      "title": "Reginald Heber",
+      "url": "https://en.wikipedia.org/wiki/Reginald_Heber",
+      "aliases": [],
+      "extract": "Reginald Heber (21 April 1783 – 3 April 1826) was an English Anglican bishop, a man of letters, and hymn-writer. After 16 years as a country parson, he served as Bishop of Calcutta until his death at the age of 42. The son of a rich landowner and cleric, Heber gained fame at the University of Oxford as a poet. After graduation he made an extended tour of Scandinavia, Russia and Central Europe. Ordained in 1807, he took over his father's old parish, Hodnet, Shropshire. He also wrote hymns and general literature, including a study of the works of the 17th-century cleric Jeremy Taylor.\nHe was consecrated Bishop of Calcutta in October 1823. He travelled widely and worked to improve the spiritual and general living conditions of his flock. Arduous duties, a hostile climate and poor health led to his collapse and death after less than three years in India. Memorials were erected there and in St Paul's Cathedral, London. A collection of his hymns appeared soon after his death. \"Holy, Holy, Holy! Lord God Almighty\" remains popular for Trinity Sunday, while \"Brightest and Best\" is frequently sung during Epiphany."
+    },
+    {
+      "title": "When I Survey the Wondrous Cross",
+      "url": "https://en.wikipedia.org/wiki/When_I_Survey_the_Wondrous_Cross",
+      "aliases": [],
+      "extract": "The hymn \"When I Survey the Wondrous Cross\" was written by Isaac Watts, and published in Hymns and Spiritual Songs in 1707. It is significant for being an innovative departure from the early English hymn style of only using paraphrased biblical texts, although the first couplet of the second verse paraphrases Galatians 6:14a and the second couplet of the fourth verse paraphrases Gal. 6:14b. The poetry of \"When I survey…\" may be seen as English literary baroque."
+    },
+    {
+      "title": "Isaac Watts",
+      "url": "https://en.wikipedia.org/wiki/Isaac_Watts",
+      "aliases": [],
+      "extract": "Isaac Watts (17 July 1674 – 25 November 1748) was an English Congregational minister, hymn writer, theologian, and logician. He was a prolific and popular hymn writer and is credited with some 750 hymns. His works include \"When I Survey the Wondrous Cross\", \"Joy to the World\", and \"Our God, Our Help in Ages Past\". He is recognised as the \"Godfather of English Hymnody\"; many of his hymns remain in use today and have been translated into numerous non english languages."
+    },
+    {
+      "title": "Augustus Toplady",
+      "url": "https://en.wikipedia.org/wiki/Augustus_Toplady",
+      "aliases": [],
+      "extract": "Augustus Montague Toplady  (4 November 1740 – 11 August 1778) was an English Anglican cleric and hymn writer. He was a major Calvinist opponent of John Wesley.  He is best remembered as the author of the hymn \"Rock of Ages\".  Three of his other hymns – \"A Debtor to Mercy Alone\", \"Deathless Principle, Arise\" and \"Object of My First Desire\" – are still occasionally sung today."
+    },
+    {
+      "title": "Fanny Crosby",
+      "url": "https://en.wikipedia.org/wiki/Fanny_Crosby",
+      "aliases": [],
+      "extract": "Frances Jane van Alstyne (née Crosby; March 24, 1820 – February 12, 1915), more commonly known as Fanny J. Crosby, was an American mission worker, poet, lyricist, and composer. A prolific hymnist, she wrote more than 8,000 hymns and gospel songs, with more than 100 million copies printed. She is also known for her teaching and rescue mission work. By the end of the 19th century, she had become a household name.\nCrosby was known as the \"Queen of Gospel Song Writers\" and the \"Mother of modern congregational singing in America\", with most American hymnals containing her work. Her gospel songs were \"paradigmatic of all revival music\", and Ira Sankey attributed the success of the Moody and Sankey evangelical campaigns largely to Crosby's hymns. Some of Crosby's best-known works include \"Pass Me Not, O Gentle Saviour\", \"Blessed Assurance\", \"Jesus Is Tenderly Calling You Home\", \"Praise Him, Praise Him\", \"Rescue the Perishing\", and \"To God Be the Glory\". Some publishers were hesitant to have so many hymns by one person in their hymnals, so Crosby used nearly 200 different pseudonyms during her career.\nCrosby also wrote more than 1,000 secular poems and had four books of poetry published, as well as two best-selling autobiographies. Additionally, she co-wrote popular secular songs, political and patriotic songs, and at least five cantatas on biblical and patriotic themes, including The Flower Queen, the first secular cantata by an American composer. She was committed to Christian rescue missions and was known for her public speaking."
+    },
+    {
+      "title": "Henry Francis Lyte",
+      "url": "https://en.wikipedia.org/wiki/Henry_Francis_Lyte",
+      "aliases": [],
+      "extract": "Henry Francis Lyte (1 June 1793 – 20 November 1847) was a British Anglican divine, hymnodist and poet who wrote the hymn Abide with Me."
+    },
+    {
+      "title": "Joseph Mohr",
+      "url": "https://en.wikipedia.org/wiki/Joseph_Mohr",
+      "aliases": [],
+      "extract": "Josephus Franciscus Mohr, sometimes spelled Josef (11 December 1792 – 4 December 1848), was an Austrian Catholic priest and writer who wrote the words to the Christmas carol \"Silent Night.\""
+    },
+    {
+      "title": "Abide with Me",
+      "url": "https://en.wikipedia.org/wiki/Abide_with_Me",
+      "aliases": [],
+      "extract": "\"Abide with Me\" is a Christian hymn by British Anglican cleric Henry Francis Lyte (1793–1847). A prayer for God to stay with the speaker throughout life and in death, it was written by Lyte in 1847 as he was dying from tuberculosis. It is most often sung to the tune \"Eventide\" by the English organist William Henry Monk (1823–1889)."
+    },
+    {
+      "title": "Rock of Ages (Christian hymn)",
+      "url": "https://en.wikipedia.org/wiki/Rock_of_Ages_%28Christian_hymn%29",
+      "aliases": [],
+      "extract": "\"Rock of Ages\" is a popular Christian hymn written by the Reformed Anglican minister Augustus Toplady."
+    },
+    {
+      "title": "John Bacchus Dykes",
+      "url": "https://en.wikipedia.org/wiki/John_Bacchus_Dykes",
+      "aliases": [],
+      "extract": "John Bacchus Dykes  (10 March 1823 – 22 January 1876) was an English clergyman and hymnwriter."
+    },
+    {
+      "title": "It Is Well with My Soul",
+      "url": "https://en.wikipedia.org/wiki/It_Is_Well_with_My_Soul",
+      "aliases": [],
+      "extract": "\"It Is Well With My Soul\", also known as \"When Peace, Like A River\", is a hymn penned by hymnist Horatio Spafford and composed by Philip Bliss. First published in Gospel Hymns No. 2 by Ira Sankey and Bliss (1876), it is possibly the most influential and enduring in the Bliss repertoire and is often taken as a choral model, appearing in hymnals of a wide variety of Christian fellowships."
+    },
+    {
+      "title": "Horatio Spafford",
+      "url": "https://en.wikipedia.org/wiki/Horatio_Spafford",
+      "aliases": [],
+      "extract": "Horatio Gates Spafford (October 20, 1828, Troy, New York – September 25, 1888, Jerusalem, Ottoman Empire) was an American lawyer and Presbyterian church elder. He is best known for penning the Christian hymn \"It Is Well With My Soul\" following the Great Chicago Fire (1871), and the deaths of his four daughters on a transatlantic voyage aboard the S.S. Ville du Havre."
+    },
+    {
+      "title": "Holy, Holy, Holy! Lord God Almighty",
+      "url": "https://en.wikipedia.org/wiki/Holy%2C_Holy%2C_Holy%21_Lord_God_Almighty",
+      "aliases": [
+        "Holy, Holy, Holy"
+      ],
+      "extract": "\"Holy, Holy, Holy! Lord God Almighty!\" is a Christian hymn written by the Anglican bishop Reginald Heber (1783–1826).\nWritten during the author's time as vicar in Hodnet, Shropshire, England, the text was first published posthumously in 1826. It was set to the tune \"Nicaea,\" by John Bacchus Dykes, in the influential Hymns Ancient and Modern. It remains one of Heber's most popular compositions, enduring into the 21st century in many Christian traditions.\nIntended for use on Trinity Sunday, the text invites worshippers to join in praising the trinitarian Deity, paraphrasing Revelation 4:1–11."
+    },
+    {
+      "title": "Our God, Our Help in Ages Past",
+      "url": "https://en.wikipedia.org/wiki/Our_God%2C_Our_Help_in_Ages_Past",
+      "aliases": [
+        "O God, Our Help in Ages Past"
+      ],
+      "extract": "\"Our God, Our Help in Ages Past\" (or \"O God, Our Help in Ages Past\") is a hymn by Isaac Watts in 1708 that paraphrases the 90th Psalm of the Book of Psalms. It originally consisted of nine stanzas; however, in present usage the fourth, sixth, and eighth stanzas are commonly omitted to leave a total of six (Methodist hymn books also include the original sixth stanza to leave a total of seven)."
+    },
+    {
+      "title": "William Henry Monk",
+      "url": "https://en.wikipedia.org/wiki/William_Henry_Monk",
+      "aliases": [],
+      "extract": "William Henry Monk (16 March 1823 – 1 March 1889) was an English organist, Anglican church musician, and music editor who composed popular hymn tunes, including \"Eventide\", used for the hymn \"Abide with Me\", and \"All Things Bright and Beautiful\". He also wrote music for church services and anthems."
+    },
+    {
+      "title": "Ludwig van Beethoven",
+      "url": "https://en.wikipedia.org/wiki/Ludwig_van_Beethoven",
+      "aliases": [
+        "Beethoven"
+      ],
+      "extract": "Ludwig van Beethoven (baptised 17 December 1770 – 26 March 1827) was a German composer and pianist. A seminal figure in the history of music, his personal style was a key driver of the transition from Classical to Romantic music. He expanded instrumental forms such as the symphony, the piano sonata, and the string quartet. Beethoven is widely revered as one of the greatest composers of all time, and his compositions are among the most performed in the world.\nBorn in Bonn, Beethoven was a musical prodigy. He was initially taught intensively by his father, Johann van Beethoven, and later by Christian Gottlob Neefe. He found relief from a dysfunctional home life with the family of Helene von Breuning, whose children he loved, befriended, and taught piano. At age 21, he moved to Vienna, which became his base, and studied composition with Joseph Haydn. Beethoven gained a reputation as a virtuoso pianist, and was soon patronized by Karl Alois, Prince Lichnowsky for compositions, which resulted in his three Piano Trios, Op. 1, the earliest works to which he accorded an opus number, in 1795. His Pathétique Sonata was composed in 1798. Around this time, Beethoven began experiencing symptoms of hearing loss.\nHis career is divided into three periods. In the first, he composed in the classical style of Haydn and Wolfgang Amadeus Mozart. Beethoven's First Symphony premiered in 1800, and his first set of string quartets was published in 1801. The Moonlight Sonata, dedicated to his pupil Julie Guicciardi, is one of his most popular works. In the middle period (1802–1812), he developed a distinctive style. His Third (Eroica) and Fifth Symphonies premiered in 1805 and 1808, respectively. The former was unprecedented in scale and scope. His opera, Fidelio, premiered in 1805, and was later revised. His Violin Concerto appeared in 1806. His Razumovsky quartets were published in 1808. Other middle works include the Waldstein and Appassionata sonatas for piano, the Kreutzer sonata for violin and his Seventh Symphony. His Emperor piano concerto premiered in 1811, without the composer as soloist.\nHis late period (1812–1827) included some of his most innovative works. His Missa solemnis and his final symphony, the Ninth, premiered in 1824. The latter was the first major example of a choral symphony. His Diabelli Variations and late piano sonatas, particularly the Hammerklavier, are summits of the keyboard literature. His late string quartets, including the Große Fuge, of 1825–1826, are considered pinnacles of the genre. After several months of illness, which left him bedridden, Beethoven died on 26 March 1827 at the age of 56."
+    },
+    {
+      "title": "Sabine Baring-Gould",
+      "url": "https://en.wikipedia.org/wiki/Sabine_Baring-Gould",
+      "aliases": [],
+      "extract": "Sabine Baring-Gould (; 28 January 1834 – 2 January 1924) of Lew Trenchard in Devon, England, was an Anglican priest, hagiographer, antiquarian, novelist, folk song collector and eclectic scholar.\nHe is remembered particularly as a writer of hymns, the best-known being \"Onward, Christian Soldiers\", and \"Now the Day Is Over\". He also translated the carols \"Gabriel's Message\", and \"Sing Lullaby\" from Basque to English.\nHis family home, the Jacobean manor house of Lew Trenchard, near Okehampton, Devon, has been preserved with the alterations he made and is a hotel."
+    },
+    {
+      "title": "Arthur Sullivan",
+      "url": "https://en.wikipedia.org/wiki/Arthur_Sullivan",
+      "aliases": [],
+      "extract": "Sir Arthur Seymour Sullivan (13 May 1842 – 22 November 1900) was an English composer. He is best known for 14 comic opera collaborations with the dramatist W. S. Gilbert, including H.M.S. Pinafore, The Pirates of Penzance and The Mikado. His works include 24 operas, 11 major orchestral works, ten choral works and oratorios, two ballets, incidental music to several plays, and numerous church pieces, songs, and piano and chamber pieces. His hymns and songs include \"Onward, Christian Soldiers\" and \"The Lost Chord\".\nThe son of a military bandmaster, Sullivan composed his first anthem at the age of eight and was later a soloist in the boys' choir of the Chapel Royal. In 1856, at 14, he was awarded the first Mendelssohn Scholarship by the Royal Academy of Music, which allowed him to study at the academy and then at the Leipzig Conservatoire in Germany. His graduation piece, incidental music to Shakespeare's The Tempest (1861), was received with acclaim on its first performance in London. Among his early major works were a ballet, L'Île Enchantée (1864), a symphony, a cello concerto (both 1866), and his Overture di Ballo (1870). To supplement the income from his concert works he wrote hymns, parlour ballads and other light pieces, and worked as a church organist and music teacher.\nIn 1866 Sullivan composed a one-act comic opera, Cox and Box, which is still widely performed. He wrote his first opera with W. S. Gilbert, Thespis, in 1871. Four years later, the impresario Richard D'Oyly Carte engaged Gilbert and Sullivan to create a one-act piece, Trial by Jury (1875). Its box-office success led to a series of twelve full-length comic operas by the collaborators. After the extraordinary success of H.M.S. Pinafore (1878) and The Pirates of Penzance (1879), Carte used his profits from the partnership to build the Savoy Theatre in 1881, and their joint works became known as the Savoy operas. Among the best known of the later operas are The Mikado (1885) and The Gondoliers (1889). Gilbert broke from Sullivan and Carte in 1890, after a quarrel over expenses at the Savoy. They reunited in the 1890s for two more operas, but these did not achieve the popularity of their earlier works.\nSullivan's infrequent serious pieces during the 1880s included two cantatas, The Martyr of Antioch (1880) and The Golden Legend (1886), his most popular choral work. He also wrote incidental music for West End productions of several Shakespeare plays, and held conducting and academic appointments. Sullivan's only grand opera, Ivanhoe, though initially successful in 1891, has rarely been revived. In his last decade Sullivan continued to compose comic operas with various librettists and wrote other major and minor works. He died at the age of 58, regarded as Britain's foremost composer. His comic opera style served as a model for generations of musical theatre composers that followed, and his music is still frequently performed, recorded and pastiched."
+    },
+    {
+      "title": "Felix Mendelssohn",
+      "url": "https://en.wikipedia.org/wiki/Felix_Mendelssohn",
+      "aliases": [
+        "Mendelssohn",
+        "Felix Mendelssohn Bartholdy"
+      ],
+      "extract": "Jakob Ludwig Felix Mendelssohn Bartholdy (3 February 1809 – 4 November 1847), simply known as Felix Mendelssohn, was a German composer, pianist, organist and conductor of the early Romantic era. Mendelssohn's compositions include symphonies, concertos, piano music, organ music and chamber music. His best-known works include the String Octet, the overture and incidental music for A Midsummer Night's Dream (which includes his \"Wedding March\"), the Italian and Scottish Symphonies, the oratorios St. Paul and Elijah, the Hebrides Overture, the mature Violin Concerto, and the melody used in the Christmas carol \"Hark! The Herald Angels Sing\". Mendelssohn's Songs Without Words are his most famous solo piano compositions.\nMendelssohn's grandfather was the Jewish philosopher Moses Mendelssohn, but Felix was initially raised without religion until he was baptised aged seven into the Reformed Christian church. He was recognised early as a musical prodigy, but his parents were cautious and did not seek to capitalise on his talent. His sister Fanny received a similar musical education and was a talented composer and pianist in her own right; some of her early songs were published under her brother's name and her Easter Sonata was for a time mistakenly attributed to him after being lost and rediscovered in the 1970s.\nMendelssohn enjoyed early success in Germany, and revived interest in the music of Johann Sebastian Bach, notably with his performance of the St Matthew Passion in 1829. He became well received in his travels throughout Europe as a composer, conductor and soloist; his ten visits to Britain – during which many of his major works were premiered – form an important part of his adult career. His essentially conservative musical tastes set him apart from more adventurous musical contemporaries, such as Franz Liszt, Richard Wagner, Charles-Valentin Alkan and Hector Berlioz. The Leipzig Conservatory, which he founded, became a bastion of this anti-radical outlook.\nAfter a long period of relative denigration due to changing musical tastes and antisemitism in the late 19th and early 20th centuries, his creative originality has been re-evaluated. He is now among the most popular composers of the Romantic era."
+    },
+    {
+      "title": "John Henry Newman",
+      "url": "https://en.wikipedia.org/wiki/John_Henry_Newman",
+      "aliases": [],
+      "extract": "John Henry Newman (21 February 1801 – 11 August 1890) was an English Catholic theologian, academic, philosopher, historian, writer, and poet. He was an important figure in the religious history of England in the 19th century.\nOriginally an evangelical academic at the University of Oxford and clergyman in the Church of England, Newman was drawn to the high church tradition of Anglicanism. He became one of the more notable leaders of the Oxford Movement, an influential group of Anglicans who wished to restore to the Church of England many Catholic beliefs and liturgical rituals practiced  before the English Reformation. In this, the movement had some success. After publishing his Tract 90 in 1841, Newman later wrote: \"I was on my death-bed, as regards my membership with the Anglican Church.\"\nIn 1845, Newman resigned his teaching post at Oxford, left the Church of England and was received into the Catholic Church. He was quickly ordained as a priest and continued as an influential religious leader, based in Birmingham. In 1879, he was created a cardinal by Pope Leo XIII in recognition of his services to the cause of the Catholic Church in England. He was instrumental in the founding of the Catholic University of Ireland in 1854, which later became University College Dublin.\nNewman was also a prominent writer: his major writings include the Tracts for the Times (1833–1841), his Essay on the Development of Christian Doctrine (1845), his autobiography Apologia Pro Vita Sua (1864), and the Grammar of Assent (1870). In particular, his theory on the development of doctrine has been highly influential on subsequent Catholic theology.\nNewman's canonization was approved by Pope Francis and took place on 13 October 2019. He was proclaimed a Doctor of the Church by Pope Leo XIV in 2025 and was also named co-patron of Catholic education, joining Saint Thomas Aquinas."
+    },
+    {
+      "title": "William Williams Pantycelyn",
+      "url": "https://en.wikipedia.org/wiki/William_Williams_Pantycelyn",
+      "aliases": [],
+      "extract": "William Williams, Pantycelyn (c. 11 February 1717 – 11 January 1791), also known as William Williams, Williams Pantycelyn or simply Pantycelyn, was generally seen as Wales's premier hymnist. He is also rated among the great literary figures of Wales, as a writer of poetry and prose. In religion he was among the leaders of the 18th-century Welsh Methodist revival, along with the evangelists Howell Harris and Daniel Rowland."
+    },
+    {
+      "title": "A Mighty Fortress Is Our God",
+      "url": "https://en.wikipedia.org/wiki/A_Mighty_Fortress_Is_Our_God",
+      "aliases": [],
+      "extract": "\"A Mighty Fortress Is Our God\" (originally written in German with the title \"Ein feste Burg ist unser Gott\") is one of the best known hymns by the Protestant Reformer Martin Luther, a prolific hymnwriter. Luther wrote the words and composed the hymn tune between 1527 and 1529. It has been translated into English at least seventy times and also into many other languages.  The words are mostly original, although the first line paraphrases that of Psalm 46."
+    },
+    {
+      "title": "Lead, Kindly Light",
+      "url": "https://en.wikipedia.org/wiki/Lead%2C_Kindly_Light",
+      "aliases": [],
+      "extract": "\"Lead, Kindly Light, Amid the encircling gloom\" is a hymn with words written in 1833 by John Henry Newman as a poem titled \"the Pillar of the Cloud\", which was first published in the British Magazine in 1834, and republished in Lyra Apostolica in 1836."
+    },
+    {
+      "title": "Joy to the World",
+      "url": "https://en.wikipedia.org/wiki/Joy_to_the_World",
+      "aliases": [],
+      "extract": "\"Joy to the World\" is an English hymn and Christmas carol. Written in 1719 by the English minister and hymnist Isaac Watts, the hymn is usually sung to an 1848 arrangement by the American composer Lowell Mason of a tune attributed to George Frideric Handel. The hymn's lyrics are a Christian interpretation of Psalm 98 and Genesis 3. \nSince the 20th century, \"Joy to the World\" has been the most-published Christmas carol in North America. As of December 2009, it was published in 1,387 hymnals in North America, according to the Dictionary of North American Hymnology."
+    },
+    {
+      "title": "Lowell Mason",
+      "url": "https://en.wikipedia.org/wiki/Lowell_Mason",
+      "aliases": [],
+      "extract": "Lowell Mason (January 8, 1792 – August 11, 1872) was an American music director and banker who was a leading figure in 19th-century American church music. Lowell composed over 1,600 hymn tunes, many of which are often sung today.  His best-known work includes an arrangement of \"Joy to the World\" and the tune Bethany, which sets the hymn text Nearer, My God, to Thee. Mason also set music to Mary Had A Little Lamb. He is largely credited with introducing music into American public schools, and is considered the first important U.S. music educator. He has also been criticized for helping to largely eliminate the robust tradition of participatory sacred music that flourished in North America before his time."
+    },
+    {
+      "title": "Hark! The Herald Angels Sing",
+      "url": "https://en.wikipedia.org/wiki/Hark%21_The_Herald_Angels_Sing",
+      "aliases": [],
+      "extract": "\"Hark! The Herald Angels Sing\" is an English Christmas carol authored by Charles Wesley in 1739. The carol, based on Luke 2:8–14, describes an angelic chorus singing of Christ's nativity.\nWesley's version, entitled \"Hymn for Christmas-Day\", consisted of ten four-line verses. The version most commonly sung today includes six of these, arranged into three eight-line verses, with a refrain. The modern text incorporates revisions made by a number of authors, among them George Whitefield, who altered the opening couplet from \"Hark how all the welkin rings / Glory to the King of Kings\" to the familiar \"Hark! the herald angels sing / Glory to the newborn King\".\nVarious settings have been used for the carol. Since the mid-19th century, it has usually been sung to a melody from Felix Mendelssohn's Festgesang zum Gutenbergfest (1840), originally composed for the 400th anniversary of the invention of the printing press."
+    },
+    {
+      "title": "Eternal Father, Strong to Save",
+      "url": "https://en.wikipedia.org/wiki/Eternal_Father%2C_Strong_to_Save",
+      "aliases": [],
+      "extract": "\"Eternal Father, Strong to Save\" is a British hymn traditionally associated with seafarers, particularly in the maritime armed services. Written in 1860, its author, William Whiting, was inspired by the dangers of the sea described in Psalm 107. It was popularised by the Royal Navy and the United States Navy in the late 19th century, and variations of it were soon adopted by many branches of the armed services in the United Kingdom, the United States and Australia. Services who have adapted the hymn include the Royal Marines, Royal Air Force, the British Army, the Royal Australian Navy, the United States Coast Guard, United States Marine Corps and the United States Space Force, as well as the navies of many other Commonwealth realms. Accordingly, it is known by many names, variously referred to as the Hymn of His Majesty's Armed Forces, the Royal Navy Hymn, the United States Navy Hymn (or simply The Navy Hymn), and sometimes by the last line of its first verse, \"For Those in Peril on the Sea\". The hymn has a long tradition in civilian maritime contexts as well, being regularly invoked by ship's chaplains and sung during services on ocean crossings."
+    },
+    {
+      "title": "Philip Bliss",
+      "url": "https://en.wikipedia.org/wiki/Philip_Bliss",
+      "aliases": [],
+      "extract": "Philip Paul Bliss (July 9, 1838 – December 29, 1876) was an American composer of gospel songs, baritone-bass singer, and song leader who collaborated with Daniel W. Whittle in evangelistic ministry; he was also a good friend of Dwight L. Moody. Some of his better-known songs are \"Hold the Fort\" (1870), \"Almost Persuaded\" (1871); \"Let the Lower Lights Be Burning\" (1871); \"Hallelujah, What a Saviour!\" (1875); \"Wonderful Words of Life\" (1875), and \"I Will Sing of My Redeemer\" (1876); he also wrote the melody for Horatio Spafford's \"It Is Well with My Soul\" (1876).\nWith a surname derived from a Middle English word meaning \"joy\" or \"gladness, those who knew him well, like George F. Root, a close friend and one-time employer, would say of him, \"His smile went into his religion and his religion into his smile\", while Arthur T. Pierson, successor to Charles H. Spurgeon at the Metropolitan Tabernacle of London, testified that \"he was well named 'Bliss'. What a happy man he was! What a ray of sunshine, what a spring of joy!\""
+    },
+    {
+      "title": "Cwm Rhondda",
+      "url": "https://en.wikipedia.org/wiki/Cwm_Rhondda",
+      "aliases": [
+        "Guide Me, O Thou Great Jehovah",
+        "Guide Me, O Thou Great Redeemer"
+      ],
+      "extract": "Cwm Rhondda is a popular hymn tune written by John Hughes (1873–1932) in 1907. The name is taken from the Welsh name for the Rhondda Valley.\nIt is usually used in English as a setting for William Williams' text \"Guide me, O thou great Redeemer\" (or, in some traditions, \"Guide me, O Thou great Jehovah\"), originally Arglwydd, arwain trwy'r anialwch (\"Lord, lead me through the wilderness\") in Welsh. The tune and hymn are often called \"Bread of Heaven\" because of a repeated line in this English translation.\nFor Welsh hymns, the tune is most commonly used as a setting for Wele'n sefyll rhwng y myrtwydd (\"Lo, between the myrtles standing\") by Ann Griffiths, and it was as a setting of this that the tune was first published in 1907. It is, however, sometimes paired with the text Arglwydd, arwain trwy'r anialwch, for example in the 2023 Revised English Hymnal where the text of this hymn appears in both English and Welsh."
+    },
+    {
+      "title": "Nearer, My God, to Thee",
+      "url": "https://en.wikipedia.org/wiki/Nearer%2C_My_God%2C_to_Thee",
+      "aliases": [],
+      "extract": "\"Nearer, My God, to Thee\" is a 19th-century Christian hymn by Sarah Flower Adams, which retells the story of Jacob's dream. Genesis 28:11–12 can be translated as follows: \"So he came to a certain place and stayed there all night because the sun had set. And he took one of the stones of that place and put it at his head, and he lay down in that place to sleep. Then he dreamed, and behold, a ladder was set up on the earth, and its top reached to heaven; and there the angels of God were ascending and descending on it...\"\nThe hymn is well known, among other uses, as the alleged last song the band on RMS Titanic played before the ship sank and as the song sung by the crew and passengers of the SS Valencia as it sank off the Canadian coast in 1906."
+    },
+    {
+      "title": "Sarah Fuller Flower Adams",
+      "url": "https://en.wikipedia.org/wiki/Sarah_Fuller_Flower_Adams",
+      "aliases": [
+        "Sarah Flower Adams"
+      ],
+      "extract": "Sarah Fuller Flower Adams (or Sally Adams) (22 February 1805 – 14 August 1848) was an English poet and hymnwriter. A selection of hymns she wrote, published by William Johnson Fox, included her best-known one, \"Nearer, My God, to Thee\", reportedly played by the band as the RMS Titanic sank in 1912."
+    },
+    {
+      "title": "Onward, Christian Soldiers",
+      "url": "https://en.wikipedia.org/wiki/Onward%2C_Christian_Soldiers",
+      "aliases": [],
+      "extract": "\"Onward, Christian Soldiers\" is a 19th-century English hymn. The words were written by Sabine Baring-Gould in 1865, and the music was composed by Arthur Sullivan in 1871. Sullivan named the tune \"St Gertrude\", after the wife of his friend Ernest Clay Ker Seymer, at whose country home he composed the tune. The Salvation Army adopted the hymn as its favoured processional.  The piece became Sullivan's most popular hymn.  The hymn's theme is taken from references in the New Testament to the Christian being a soldier for Christ, for example 2 Timothy 2:3 (KJV): \"Thou therefore endure hardness, as a good soldier of Jesus Christ.\""
+    },
+    {
+      "title": "Martin Luther",
+      "url": "https://en.wikipedia.org/wiki/Martin_Luther",
+      "aliases": [],
+      "extract": "Martin Luther ( LOO-thər; German: [ˈmaʁtiːn ˈlʊtɐ] ; 10 November 1483 – 18 February 1546) was a German priest, theologian, author, hymnwriter, professor, and former Augustinian friar. Luther was the seminal figure of the Protestant Reformation, and his theological beliefs form the basis of Lutheranism. He is considered one of the most influential figures in Western and Christian history.\nBorn in Eisleben, Luther was ordained to the priesthood in 1507. He came to reject various teachings and practices of the Roman Catholic Church, in particular the view on indulgences and papal authority. Luther initiated an international debate on these in works like his Ninety-five Theses, which he authored in 1517. In 1520 Pope Leo X demanded that Luther renounce all of his writings, and when Luther refused to do so, excommunicated him in January 1521. Later that year the Holy Roman Emperor, Charles V, condemned Luther as an outlaw at the Diet of Worms. At the time of Luther's death in 1546, his excommunication was still in effect.\nLuther taught that justification is not earned by any human acts or intents or merit. He preached it instead is received only as the free gift of God's grace through the believer's faith in Jesus. Luther held that good works were a necessary fruit of living faith, part of the process of sanctification. Luther's theology challenged the authority and office of the pope and bishops by teaching that the Bible is the only source of divinely revealed knowledge on the Gospel. Those who identify with these, as well as Luther's wider teachings, are called Lutherans, although Luther insisted on Christian or Evangelical (German: evangelisch), as the only acceptable names for persons who professed Christ. Luther's translation of the Bible into German (1534) made the Bible vastly more accessible to the laity, which had a tremendous impact on both the Church and German culture. It fostered the development of a standard version of the German language, added several principles to the art of translation, and influenced the writing of an English translation, the Tyndale Bible. His hymns influenced the development of singing in Protestant churches. His marriage to Katharina von Bora, a former nun, set a model for the practice of clerical marriage, allowing Protestant clergy to marry.\nLuther expressed staunchly antisemitic views, calling for the expulsion of Jews and the burning of synagogues. \nIn 1523, Luther wrote that Jesus Christ was born a Jew which discouraged mistreatment of the Jews and advocated their conversion by proving that the Old Testament could be shown to speak of Jesus Christ. However, as the Reformation grew, Luther began to lose hope in large-scale Jewish conversion to Christianity, and in the years his health deteriorated he grew more acerbic toward the Jews, writing against them with the kind of venom he had already unleashed on the Anabaptists, Zwingli, and the pope. These works also targeted Roman Catholics, Anabaptists, and nontrinitarian Christians. While Luther did not advocate the murder of Jews, some historians contend that his rhetoric encouraged antisemitism in Germany and the emergence, centuries later, of the Nazi Party."
+    },
+    {
+      "title": "William Whiting",
+      "url": "https://en.wikipedia.org/wiki/William_Whiting",
+      "aliases": [],
+      "extract": "William Whiting may refer to:\n\nWilliam Whiting (1660–1724), colonel of a provincial regiment from Connecticut during the Siege of Port Royal (1710)\nWilliam B. Whiting (1731–1796), New York politician\nWilliam Whiting (Massachusetts politician) (1813–1873), member of the U.S. House of Representatives from Massachusetts\nWilliam H.C. Whiting (1824–1865), U.S. Army and Confederate Army officer\nWilliam Whiting (poet) (1825–1878), English writer and hymnist\nWilliam Whiting II (1841–1911), member of the U.S. House of Representatives from Massachusetts\nWilliam Austin Whiting (1855–1908), Hawaiian politician and lawyer\nWilliam F. Whiting (1864–1936), U.S. Secretary of Commerce"
+    },
+    {
+      "title": "The Hymn of Joy",
+      "url": "https://en.wikipedia.org/wiki/The_Hymn_of_Joy",
+      "aliases": [
+        "Joyful, Joyful, We Adore Thee"
+      ],
+      "extract": "\"The Hymn of Joy\" (often called \"Joyful, Joyful We Adore Thee\" after the first line) is a poem written by Henry van Dyke in 1907 sung to the melody of the final movement of Ludwig van Beethoven'sSymphony No. 9."
+    },
+    {
+      "title": "Wolfgang Amadeus Mozart",
+      "url": "https://en.wikipedia.org/wiki/Wolfgang_Amadeus_Mozart",
+      "aliases": [
+        "Mozart"
+      ],
+      "extract": "Wolfgang Amadeus Mozart (27 January 1756 – 5 December 1791) was a Classical composer and musician. He completed more than 800 works in his life—including outstanding examples of most of the genres of his time: symphonies, concertos, chamber music, opera and choral music. He is regarded as one of the greatest composers in the history of Western music.\nBorn in Salzburg, Mozart quickly emerged as a child prodigy under the training of his father Leopold, a skilled pedagogue. At the age of five he was already competent on keyboard and violin, had begun to compose, and had performed before European royalty. His father took him on a grand tour of Europe and then three trips to Italy. At 17 he was a musician at the Salzburg court but grew restless and travelled in search of a better position. A fruitless journey in search of employment (1777–1779) led him to Paris, Mannheim, Munich and eventually back to Salzburg. During this time he wrote his five violin concertos, the Sinfonia Concertante, various masses and the opera Idomeneo.\nWhile he was visiting Vienna in 1781, Mozart's quarrels with his Salzburg employers came to a head and he was dismissed. He chose to remain in Vienna, where he stayed for the rest of his life, achieving fame and some financial success, but no long-term security. During Mozart's early years in Vienna he produced several notable works, such as the opera Die Entführung aus dem Serail, the Great Mass in C minor, the \"Haydn\" Quartets and a number of symphonies. Throughout his Vienna years Mozart composed more than a dozen piano concertos, many considered masterpieces.\nIn his final years, he wrote many of his best-known works, including his last three symphonies, culminating in the Jupiter, the serenade Eine kleine Nachtmusik, his Clarinet Concerto, the operas Le nozze di Figaro, Don Giovanni, Così fan tutte and Die Zauberflöte, the Piano Concerto No. 27 and his Requiem. The Requiem was largely unfinished at the time of his death at the age of 35."
+    },
+    {
+      "title": "Eine kleine Nachtmusik",
+      "url": "https://en.wikipedia.org/wiki/Eine_kleine_Nachtmusik",
+      "aliases": [],
+      "extract": "The Serenade No. 13 in G major, K. 525, also titled Eine kleine Nachtmusik, was composed in 1787 for a chamber ensemble by Wolfgang Amadeus Mozart. The German subtitle literally means \"a little night music\", and it is one of the composer's most famous works.\nThe circumstances around the composition of this piece are not known. The extant piece contains four movements: Allegro, Romance, Menuetto, and Finale. However, another movement is now believed to be lost."
+    },
+    {
+      "title": "Henry van Dyke Jr.",
+      "url": "https://en.wikipedia.org/wiki/Henry_van_Dyke_Jr.",
+      "aliases": [
+        "Henry van Dyke"
+      ],
+      "extract": "Henry Jackson van Dyke Jr. (November 10, 1852 – April 10, 1933) was an American author, educator, diplomat, and Presbyterian clergyman."
+    },
+    {
+      "title": "Ode to Joy",
+      "url": "https://en.wikipedia.org/wiki/Ode_to_Joy",
+      "aliases": [],
+      "extract": "\"Ode to Joy\" (German: \"An die Freude\" [an diː ˈfʁɔʏdə]) is an ode written in the summer of 1785 by the German poet, playwright, and historian Friedrich Schiller. It was published the following year in the German magazine Thalia. In 1808, a slightly revised version changed two lines of the first stanza and omitted the last stanza.\n\"Ode to Joy\" is best known for its use by Ludwig van Beethoven in the final (fourth) movement of his Ninth Symphony, completed in 1824. Beethoven's text is not based entirely on Schiller's poem, and it introduces a few new sections. Beethoven's melody, but not Schiller's text, was adopted as the \"Anthem of Europe\" by the Council of Europe in 1972 and later by the European Union. Rhodesia's national anthem from 1974 until 1979, \"Rise, O Voices of Rhodesia\", also used Beethoven's melody."
+    }
+  ],
+  "pictures": [
+    {
+      "subjects": [
+        "Amazing Grace"
+      ],
+      "file": "File:Olney Hymns page 53 Amazing Grace.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Olney_Hymns_page_53_Amazing_Grace.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/68/Olney_Hymns_page_53_Amazing_Grace.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Olney Hymns was published by John Newton and William Cowper; the image is hosted at the U.S. Library of Congress",
+      "licence": "Public domain",
+      "credit": "U.S Library of Congress and [1]"
+    },
+    {
+      "subjects": [
+        "John Newton"
+      ],
+      "file": "File:JohnNewtonColour.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:JohnNewtonColour.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/ff/JohnNewtonColour.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Contemporary portrait",
+      "licence": "Public domain",
+      "credit": "http://100megsfree4.com/dictionary/theology/tdicn.htm"
+    },
+    {
+      "subjects": [
+        "Franz Xaver Gruber"
+      ],
+      "file": "File:Franz Xaver Gruber (1787-1863).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Franz_Xaver_Gruber_(1787-1863).jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Franz_Xaver_Gruber_%281787-1863%29.jpg/960px-Franz_Xaver_Gruber_%281787-1863%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Sebastian Stief",
+      "licence": "Public domain",
+      "credit": "stillenachtland.at Bilddatenbank Artikel zu Franz Xaver Gruber im Lexikon aeiou (Datierung des Bildes)"
+    },
+    {
+      "subjects": [
+        "Silent Night"
+      ],
+      "file": "File:Stille nacht.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Stille_nacht.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/eb/Stille_nacht.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Franz Xaver Gruber (1787–1863)",
+      "licence": "Public domain",
+      "credit": "Unknown sourceUnknown source"
+    },
+    {
+      "subjects": [
+        "Charles Wesley"
+      ],
+      "file": "File:Charles Wesley.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Charles_Wesley.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Charles_Wesley.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "User Magnus Manske on en.wikipedia",
+      "licence": "Public domain",
+      "credit": "Originally from en.wikipedia; description page is (was) here 14:56, 19 March 2004 Magnus Manske 162x218 (14,939 bytes) (In the [[:en:public domain]] by age)"
+    },
+    {
+      "subjects": [
+        "Reginald Heber",
+        "Holy, Holy, Holy! Lord God Almighty"
+      ],
+      "file": "File:Reginald Heber.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Reginald_Heber.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Reginald_Heber.jpg/960px-Reginald_Heber.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Thomas Phillips",
+      "licence": "Public domain",
+      "credit": "Art UK"
+    },
+    {
+      "subjects": [
+        "When I Survey the Wondrous Cross"
+      ],
+      "file": "File:Sandro Botticelli - Christ Carrying the Cross. 1490-1.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Sandro_Botticelli_-_Christ_Carrying_the_Cross._1490-1.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/60/Sandro_Botticelli_-_Christ_Carrying_the_Cross._1490-1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Workshop of Sandro Botticelli",
+      "licence": "Public domain",
+      "credit": "[1]"
+    },
+    {
+      "subjects": [
+        "Isaac Watts",
+        "Our God, Our Help in Ages Past"
+      ],
+      "file": "File:Isaac Watts from NPG.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Isaac_Watts_from_NPG.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Isaac_Watts_from_NPG.jpg/960px-Isaac_Watts_from_NPG.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "anonymous",
+      "licence": "Public domain",
+      "credit": "one or more third parties have made copyright claims against Wikimedia Commons in relation to the work from which this is sourced or a purely mechanical reproduction thereof. This may be due to recognition of the \"sweat of the brow\" doctrine, allowing works to be eligible for protection through skill and labour, and not purely by originality as is the case in the United States (where this website is hosted). These claims may or may not be valid in all jurisdictions. As such, use of this image in the jurisdiction of the claimant or other countries may be regarded as copyright infringement. Please see Commons:When to use the PD-Art tag for more information."
+    },
+    {
+      "subjects": [
+        "Augustus Toplady"
+      ],
+      "file": "File:Augustus Toplady.png",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Augustus_Toplady.png",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Augustus_Toplady.png/960px-Augustus_Toplady.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Unknown artistUnknown artist",
+      "licence": "Public domain",
+      "credit": "http://www.portraitindex.de/documents/obj/oai:baa.onb.at:4104265/onB4104265T4104270"
+    },
+    {
+      "subjects": [
+        "Fanny Crosby"
+      ],
+      "file": "File:Fanny Crosby.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Fanny_Crosby.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/74/Fanny_Crosby.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "https://www.eaec.org/faithhallfame/fanny_crosby.htm"
+    },
+    {
+      "subjects": [
+        "Henry Francis Lyte"
+      ],
+      "file": "File:HenryLute.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:HenryLute.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/eb/HenryLute.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "http://www.francisfrith.com/brixham/photos/rev-henry-francis-lyte-author-of-abide-with-me-1925_78498/"
+    },
+    {
+      "subjects": [
+        "Joseph Mohr"
+      ],
+      "file": "File:Stille Nacht Kapelle Glasfenster Josef Mohr.JPG",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Stille_Nacht_Kapelle_Glasfenster_Josef_Mohr.JPG",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Stille_Nacht_Kapelle_Glasfenster_Josef_Mohr.JPG/960px-Stille_Nacht_Kapelle_Glasfenster_Josef_Mohr.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Werner100359",
+      "licence": "CC BY 3.0",
+      "credit": "Own work"
+    },
+    {
+      "subjects": [
+        "Abide with Me"
+      ],
+      "file": "File:Abide with Me Sheet Music.png",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Abide_with_Me_Sheet_Music.png",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Abide_with_Me_Sheet_Music.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Albert Wier",
+      "licence": "Public domain",
+      "credit": "A Book of a Thousand Songs"
+    },
+    {
+      "subjects": [
+        "Rock of Ages (Christian hymn)"
+      ],
+      "file": "File:Rock of ages.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Rock_of_ages.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Rock_of_ages.jpg/960px-Rock_of_ages.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Rodw at English Wikipedia",
+      "licence": "Public domain",
+      "credit": "Transferred from en.wikipedia to Commons by Oxyman using CommonsHelper."
+    },
+    {
+      "subjects": [
+        "John Bacchus Dykes"
+      ],
+      "file": "File:John Bacchus Dykes.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:John_Bacchus_Dykes.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/90/John_Bacchus_Dykes.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "[1]"
+    },
+    {
+      "subjects": [
+        "It Is Well with My Soul",
+        "Horatio Spafford"
+      ],
+      "file": "File:Horatio Spafford.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Horatio_Spafford.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Horatio_Spafford.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "Unknown sourceUnknown source"
+    },
+    {
+      "subjects": [
+        "William Henry Monk"
+      ],
+      "file": "File:William Henry Monk.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:William_Henry_Monk.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/d/d2/William_Henry_Monk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "[1]"
+    },
+    {
+      "subjects": [
+        "Ludwig van Beethoven"
+      ],
+      "file": "File:Joseph Karl Stieler's Beethoven mit dem Manuskript der Missa solemnis.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Joseph_Karl_Stieler%27s_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Joseph_Karl_Stieler%27s_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg/960px-Joseph_Karl_Stieler%27s_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Joseph Karl Stieler",
+      "licence": "Public domain",
+      "credit": "Google Arts & Culture, rotated and cropped to remove the potentially copyrighted photo of the frame."
+    },
+    {
+      "subjects": [
+        "Sabine Baring-Gould"
+      ],
+      "file": "File:S. Baring-Gould portrait.PNG",
+      "filePage": "https://commons.wikimedia.org/wiki/File:S._Baring-Gould_portrait.PNG",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/e5/S._Baring-Gould_portrait.PNG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "After W. & D. Downey",
+      "licence": "Public domain",
+      "credit": "This image has been extracted from another file"
+    },
+    {
+      "subjects": [
+        "Arthur Sullivan"
+      ],
+      "file": "File:Sir Arthur Seymour Sullivan.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Sir_Arthur_Seymour_Sullivan.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Sir_Arthur_Seymour_Sullivan.jpg/960px-Sir_Arthur_Seymour_Sullivan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Ellis & Walery",
+      "licence": "Public domain",
+      "credit": "This image has been extracted from another file"
+    },
+    {
+      "subjects": [
+        "Felix Mendelssohn"
+      ],
+      "file": "File:Felix Mendelssohn Bartholdy by Eduard Magnus (1833).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Felix_Mendelssohn_Bartholdy_by_Eduard_Magnus_(1833).jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Felix_Mendelssohn_Bartholdy_by_Eduard_Magnus_%281833%29.jpg/960px-Felix_Mendelssohn_Bartholdy_by_Eduard_Magnus_%281833%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Eduard Magnus",
+      "licence": "Public domain",
+      "credit": "Berlin State Library"
+    },
+    {
+      "subjects": [
+        "John Henry Newman"
+      ],
+      "file": "File:John Henry Newman 1887 Portrait Photograph (3x4 cropped).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:John_Henry_Newman_1887_Portrait_Photograph_(3x4_cropped).jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/John_Henry_Newman_1887_Portrait_Photograph_%283x4_cropped%29.jpg/960px-John_Henry_Newman_1887_Portrait_Photograph_%283x4_cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Herbert Rose Barraud",
+      "licence": "Public domain",
+      "credit": "https://www.bonhams.com/auction/19386/lot/370/newman-john-henry-1801-1890-cardinal-leader-of-the-oxford-movement-saint/"
+    },
+    {
+      "subjects": [
+        "William Williams Pantycelyn"
+      ],
+      "file": "File:Portrait of Parch. William Williams, Pant-y-Celyn (4674719) (cropped).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Portrait_of_Parch._William_Williams,_Pant-y-Celyn_(4674719)_(cropped).jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Portrait_of_Parch._William_Williams%2C_Pant-y-Celyn_%284674719%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown authorUnknown author",
+      "licence": "Public domain",
+      "credit": "This image is available from the National Library of Wales You can view this image in its original context on the NLW Catalogue"
+    },
+    {
+      "subjects": [
+        "A Mighty Fortress Is Our God"
+      ],
+      "file": "File:Walter Ein feste manuscript folio 154v.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Walter_Ein_feste_manuscript_folio_154v.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Walter_Ein_feste_manuscript_folio_154v.jpg/960px-Walter_Ein_feste_manuscript_folio_154v.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Johann Walter (copyist) / Germanisches Nationalmuseum (scan)",
+      "licence": "CC0",
+      "credit": "http://dlib.gnm.de/item/Hs83795-1/316/html/z600"
+    },
+    {
+      "subjects": [
+        "Lead, Kindly Light"
+      ],
+      "file": "File:Lead, Kindly Light (Newman - Dykes).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Lead,_Kindly_Light_(Newman_-_Dykes).jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/d/d0/Lead%2C_Kindly_Light_%28Newman_-_Dykes%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Words: John Henry Newman (1801-1890); music: John Bacchus Dykes (1823-1876)",
+      "licence": "Public domain",
+      "credit": "Unknown sourceUnknown source"
+    },
+    {
+      "subjects": [
+        "Lowell Mason"
+      ],
+      "file": "File:Lowell Mason.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Lowell_Mason.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/33/Lowell_Mason.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Unknown",
+      "licence": "Public domain",
+      "credit": "What WE Hear in Music, Anne S. Faulkner, Victor Talking Machine Co., 1913"
+    },
+    {
+      "subjects": [
+        "Hark! The Herald Angels Sing"
+      ],
+      "file": "File:Worship of the shepherds by bronzino.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Worship_of_the_shepherds_by_bronzino.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Worship_of_the_shepherds_by_bronzino.jpg/960px-Worship_of_the_shepherds_by_bronzino.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Bronzino",
+      "licence": "Public domain",
+      "credit": "https://artsandculture.google.com/asset/the-adoration-of-the-shepherds-agnolo-di-cosimo-bronzino/WwGhg-pZjzX3EA"
+    },
+    {
+      "subjects": [
+        "Eternal Father, Strong to Save"
+      ],
+      "file": "File:Rembrandt Christ in the Storm on the Lake of Galilee.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Rembrandt_Christ_in_the_Storm_on_the_Lake_of_Galilee.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Rembrandt_Christ_in_the_Storm_on_the_Lake_of_Galilee.jpg/960px-Rembrandt_Christ_in_the_Storm_on_the_Lake_of_Galilee.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Rembrandt",
+      "licence": "Public domain",
+      "credit": "www.gardnermuseum.org : Home : Info : Pic"
+    },
+    {
+      "subjects": [
+        "Philip Bliss"
+      ],
+      "file": "File:Ppblisscdv.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Ppblisscdv.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Ppblisscdv.jpg/960px-Ppblisscdv.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "A. Burt Music, Books, & Stationery",
+      "licence": "Public domain",
+      "credit": "Carte de Visite"
+    },
+    {
+      "subjects": [
+        "Nearer, My God, to Thee"
+      ],
+      "file": "File:Nearer My God To Thee Titanic - no caption.png",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Nearer_My_God_To_Thee_Titanic_-_no_caption.png",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/97/Nearer_My_God_To_Thee_Titanic_-_no_caption.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Walter Rease Allman",
+      "licence": "Public domain",
+      "credit": "Toledo News-Bee via Marshall Everett, Story of the Wreck of the Titanic"
+    },
+    {
+      "subjects": [
+        "Sarah Fuller Flower Adams"
+      ],
+      "file": "File:SarahFlowerAdams.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:SarahFlowerAdams.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/c/c9/SarahFlowerAdams.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Margaret Gillies",
+      "licence": "Public domain",
+      "credit": "http://www.npg.org.uk/collections/search/largerimage.php?search=ss&firstRun=true&role=sit&sText=Sarah+Flower+Adams&LinkID=mp00027&rNo=0"
+    },
+    {
+      "subjects": [
+        "Onward, Christian Soldiers"
+      ],
+      "file": "File:Onward, Christian Soldiers.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Onward,_Christian_Soldiers.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Onward%2C_Christian_Soldiers.jpg/960px-Onward%2C_Christian_Soldiers.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Sabine Baring-Gould (1834–1924) Arthur Sullivan (1842-1900)",
+      "licence": "Public domain",
+      "credit": "From The Hymnal Army and Navy (1942), edited by Ivan L. Bennett. Published by the United States Government Printing Service, Washington."
+    },
+    {
+      "subjects": [
+        "Martin Luther"
+      ],
+      "file": "File:Lucas Cranach d.Ä. - Martin Luther, 1528 (Veste Coburg).jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Lucas_Cranach_d.%C3%84._-_Martin_Luther,_1528_(Veste_Coburg).jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Lucas_Cranach_d.%C3%84._-_Martin_Luther%2C_1528_%28Veste_Coburg%29.jpg/960px-Lucas_Cranach_d.%C3%84._-_Martin_Luther%2C_1528_%28Veste_Coburg%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Lucas Cranach the Elder",
+      "licence": "Public domain",
+      "credit": "GalleriX"
+    },
+    {
+      "subjects": [
+        "The Hymn of Joy",
+        "Henry van Dyke Jr."
+      ],
+      "file": "File:Portrait of Henry van Dyke.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Portrait_of_Henry_van_Dyke.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Portrait_of_Henry_van_Dyke.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Harris & Ewing",
+      "licence": "Public domain",
+      "credit": "Fighting starvation in Belgium, 1918: https://archive.org/stream/fightingstarvati00kellrich#page/26/mode/2up"
+    },
+    {
+      "subjects": [
+        "Wolfgang Amadeus Mozart"
+      ],
+      "file": "File:The Mozart Family - Wolfgang Amadeus Mozart headshot.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:The_Mozart_Family_-_Wolfgang_Amadeus_Mozart_headshot.jpg",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/The_Mozart_Family_-_Wolfgang_Amadeus_Mozart_headshot.jpg/960px-The_Mozart_Family_-_Wolfgang_Amadeus_Mozart_headshot.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Johann Nepomuk della Croce",
+      "licence": "Public domain",
+      "credit": "https://artsandculture.google.com/asset/the-mozart-famliy-johann-nepomuk-della-croce/PwFMv8-fFDJkDw Original source: International Mozarteum Foundation"
+    },
+    {
+      "subjects": [
+        "Eine kleine Nachtmusik"
+      ],
+      "file": "File:Mozart - Eine kleine Nachtmusik K.525 autograph.png",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Mozart_-_Eine_kleine_Nachtmusik_K.525_autograph.png",
+      "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Mozart_-_Eine_kleine_Nachtmusik_K.525_autograph.png/960px-Mozart_-_Eine_kleine_Nachtmusik_K.525_autograph.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+      "author": "Wolfgang Amadeus Mozart",
+      "licence": "Public domain",
+      "credit": "https://imslp.org/wiki/File:PMLP5176-Mozart_-_Eine_kleine_Nachtmusik_K.525_-autograph-.pdf#filelinks"
+    },
+    {
+      "subjects": [
+        "Ode to Joy"
+      ],
+      "file": "File:Schiller an die freude manuskript 2.jpg",
+      "filePage": "https://commons.wikimedia.org/wiki/File:Schiller_an_die_freude_manuskript_2.jpg",
+      "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Schiller_an_die_freude_manuskript_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+      "author": "Friedrich Schiller",
+      "licence": "Public domain",
+      "credit": "https://www.nzz.ch/schillers_ode_zu_teuer_fuer_die_oeffentliche_hand-ld.681816"
+    }
+  ]
+}

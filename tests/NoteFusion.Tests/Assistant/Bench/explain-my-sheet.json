@@ -1,0 +1,22 @@
+{
+  "about": "Explain my sheet: four questions on each of these ten hymns from web-site/hymns/pack.json, each seeded as the member's saved sheet. The questions are written from the templates; every expected answer (the bar asked about, its syllable, the first chromatic note's bar, the doh, the number of bars) is computed by NotesBench.cs from the sheet's summary, never written here. A minor-key sheet, or one with no chromatic note, is asked the 'ends' question in place of 'chromatic'.",
+  "templates": {
+    "starts": "Which syllable starts bar {bar}?",
+    "chromatic": "In which bar does the first chromatic note come?",
+    "ends": "Which syllable ends bar {bar}?",
+    "doh": "What is the doh?",
+    "bars": "How many bars does the tune have, not counting a pickup?"
+  },
+  "sheets": [
+    "abide-with-me",
+    "o-god-our-help-in-ages-past",
+    "what-a-friend-we-have-in-jesus",
+    "eternal-father-strong-to-save",
+    "all-things-bright-and-beautiful",
+    "holy-holy-holy",
+    "praise-to-the-lord-the-almighty",
+    "a-charge-to-keep-i-have",
+    "forty-days-and-forty-nights",
+    "take-time-to-be-holy"
+  ]
+}
