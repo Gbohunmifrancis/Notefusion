@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Assistant;
 using NoteFusion.Core.Entities;
 
@@ -8,10 +10,11 @@ namespace NoteFusion.Infrastructure.Persistence;
 
 /// <summary>
 /// A photo or PDF sent to Notes lives no longer than the turn that carried it: whichever command deletes an
-/// <see cref="AssistantTurn"/> (its conversation's delete, which loads its turns), the turn's page is deleted from the store
-/// once that delete commits; and a closed account's whole Notes folder goes with the <see cref="User"/>, a page whose own
-/// delete once failed included. The same one place for every delete path as <see cref="BackingCleanupInterceptor"/> is for
-/// backings. The 7-day sweep (<c>AssistantWork.SweepAsync</c>) deletes the rest.
+/// <see cref="AssistantTurn"/> it has loaded, the turn's page is deleted from the store once that delete commits; and a closed
+/// account's whole Notes folder goes with the <see cref="User"/>, a page whose own delete once failed included. The same one
+/// place for every delete path as <see cref="BackingCleanupInterceptor"/> is for backings. A deleted conversation keeps its
+/// turns (they count its credits), so its delete deletes their pages itself (<c>DeleteAssistantConversationCommand</c>), and the
+/// 7-day sweep (<c>AssistantWork.SweepAsync</c>) deletes the rest.
 /// </summary>
 /// <remarks>
 /// Only after the commit: a delete that rolls back keeps its turn, and the turn its page. The store's calls are best effort
@@ -22,8 +25,13 @@ public sealed class AssistantUploadCleanupInterceptor : SaveChangesInterceptor
     private static readonly ConditionalWeakTable<DbContext, Staged> Pending = new();
 
     private readonly IAssistantUploads _uploads;
+    private readonly ILogger _logger;
 
-    public AssistantUploadCleanupInterceptor(IAssistantUploads uploads) => _uploads = uploads;
+    public AssistantUploadCleanupInterceptor(IAssistantUploads uploads, ILogger<AssistantUploadCleanupInterceptor>? logger = null)
+    {
+        _uploads = uploads;
+        _logger = logger ?? (ILogger)NullLogger.Instance;
+    }
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -96,8 +104,11 @@ public sealed class AssistantUploadCleanupInterceptor : SaveChangesInterceptor
 
         // A closed account's folder sweep takes its turns' pages with it.
         var keys = staged.Pages.Where(p => !staged.Accounts.Contains(p.UserId)).Select(p => p.Key).ToList();
-        if (keys.Count > 0)
-            await _uploads.DeleteAsync(keys, CancellationToken.None);
+        if (keys.Count > 0 && (await _uploads.DeleteAsync(keys, CancellationToken.None)).Count is > 0 and var left)
+        {
+            // The turns are gone, so nothing will name these again; the account's own folder sweep still finds them.
+            _logger.LogWarning("{Count} Notes pages of deleted turns were left in the store.", left);
+        }
         foreach (var account in staged.Accounts)
             await _uploads.DeleteAllForUserAsync(account, CancellationToken.None);
     }

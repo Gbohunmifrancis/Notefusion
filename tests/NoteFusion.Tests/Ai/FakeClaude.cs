@@ -19,7 +19,7 @@ public sealed class FakeClaude : IClaude
     private readonly Queue<Result<ClaudeReply>> _replies = new();
 
     /// <summary>A fake for conversation calls: each <see cref="ChatAsync"/> takes the next scripted reply.</summary>
-    public FakeClaude(Queue<Result<ClaudeReply>> replies) : this(_ => "{}")
+    public FakeClaude(Queue<Result<ClaudeReply>> replies, Func<ClaudeAsk, Result<string>>? answer = null) : this(answer ?? (_ => "{}"))
     {
         _replies = replies;
     }

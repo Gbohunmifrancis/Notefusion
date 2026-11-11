@@ -388,6 +388,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("SheetId")
                         .HasColumnType("uuid");
 
@@ -551,6 +554,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConversationId", "Index")
                         .IsUnique();
+
+                    b.HasIndex("Pool", "DeviceFingerprint");
 
                     b.HasIndex("Status", "CreatedAtUtc");
 

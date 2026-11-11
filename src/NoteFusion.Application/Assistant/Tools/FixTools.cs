@@ -26,7 +26,9 @@ public sealed class FixTools(IApplicationDbContext db, IDateTimeProvider clock)
         if (!await db.Transcriptions.AsNoTracking().AnyAsync(t => t.Id == sheetId && t.UserId == userId, ct))
             return AssistantErrors.NotFound;
 
-        var proposal = AssistantProposal.Offer(turnId, userId, sheetId, JsonSerializer.Serialize(phrases), reason, clock.UtcNow);
+        // The reason is shown on the card as Claude wrote it, less any web address (as the answer's text is).
+        var proposal = AssistantProposal.Offer(
+            turnId, userId, sheetId, JsonSerializer.Serialize(phrases), AssistantAnswer.WithoutAddresses(reason) ?? "", clock.UtcNow);
         db.AssistantProposals.Add(proposal);
         try
         {

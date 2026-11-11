@@ -65,6 +65,9 @@ public static class AuthRateLimiting
     /// <summary>Live support: a customer's messages (open to website visitors, so per address).</summary>
     public const string Support = "support";
 
+    /// <summary>Notes: messages, new conversations and proposals decided, per address beside each account's credits.</summary>
+    public const string Assistant = "assistant";
+
     /// <summary>
     /// Work handed to the transcriber: an upload, a preview, a take to grade, parts to write. Each is metered per
     /// account or device further in; this is the ceiling on one address sending them as fast as it can, which
@@ -123,6 +126,9 @@ public static class AuthRateLimiting
 
             options.AddPolicy(Submit, context => SlidingWindow(
                 context, settings, settings.SubmitPermits, settings.SubmitWindowSeconds));
+
+            options.AddPolicy(Assistant, context => SlidingWindow(
+                context, settings, settings.AssistantPermits, settings.AssistantWindowSeconds));
 
             options.OnRejected = (context, cancellationToken) => new ValueTask(WriteRejectedAsync(
                 context.HttpContext, context.Lease, seconds => $"Too many attempts from this device. Try again in {Describe(seconds)}.",
@@ -335,6 +341,11 @@ public sealed class RateLimitSettings
 
     public int SupportWindowSeconds { get; set; } = 60;
 
+    /// <summary>Notes: twenty a minute is more than a person types and a ceiling on a script; each message also spends credits.</summary>
+    public int AssistantPermits { get; set; } = 20;
+
+    public int AssistantWindowSeconds { get; set; } = 60;
+
     /// <summary>
     /// Uploads, previews, graded takes and harmonies from one address: a choir on one Wi-Fi sends a few a minute
     /// between them; thirty is room for that and a ceiling on a script.
@@ -394,6 +405,7 @@ public sealed class RateLimitSettings
         LinkInfoPermits = int.MaxValue,
         BillingPermits = int.MaxValue,
         SupportPermits = int.MaxValue,
+        AssistantPermits = int.MaxValue,
         SubmitPermits = int.MaxValue,
         HymnIdentifyPermits = int.MaxValue,
         HymnIdentifyDailyPermits = int.MaxValue,

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -122,18 +123,24 @@ public class AssistantTurnWorkerTests
         await using var rig = new Rig();
         var (ada, bola, chi, dayo) = (rig.Account("ada@example.com"), rig.Account("bola@example.com"),
             rig.Account("chi@example.com"), rig.Account("dayo@example.com"));
-        // The longest a turn can rightly take is about 23 minutes (a page's wait and seven Claude calls).
+        // A turn's own run is stopped at twenty minutes, so one still running at twenty-five has stalled.
         var stuck = rig.Ask(ada, "Stuck?", at: Now.AddMinutes(-30), startedAt: Now.AddMinutes(-26));
         var busy = rig.Ask(bola, "Busy?", at: Now.AddMinutes(-25), startedAt: Now.AddMinutes(-24));
         // Queued for over an hour (the worker off, say): released too, so its held credits come back.
         var forgotten = rig.Ask(chi, "Never ran?", at: Now.AddMinutes(-61));
         var waiting = rig.Ask(dayo, "Waiting?", at: Now.AddMinutes(-59));
         Assert.Equal(2, await rig.UsedAsync(ada));
+        using var adaWatches = rig.Events.Watch(AssistantEvents.Key(rig.ConversationOf(ada)), "ada")!;
+        using var bolaWatches = rig.Events.Watch(AssistantEvents.Key(rig.ConversationOf(bola)), "bola")!;
 
         await using var db = rig.Db();
-        var swept = await AssistantWork.SweepAsync(db, rig.Uploads, rig.Settings, rig.Clock, default);
+        var swept = await AssistantWork.SweepAsync(db, rig.Uploads, rig.Settings, rig.Clock, default, rig.Events);
 
         Assert.Equal(2, swept);
+        // A client watching a released turn's conversation is told at once; one watching a turn still running is not.
+        Assert.True(adaWatches.Events.TryRead(out var told));
+        Assert.Equal(AssistantEvents.Turn, told.Name);
+        Assert.False(bolaWatches.Events.TryRead(out _));
         foreach (var turn in new[] { stuck, forgotten })
         {
             var row = await rig.TurnAsync(turn);
@@ -199,6 +206,117 @@ public class AssistantTurnWorkerTests
     }
 
     [Fact]
+    public async Task A_turn_that_runs_past_its_deadline_is_failed_uncharged_and_the_next_one_runs()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Account("ada@example.com");
+        var stuck = rig.Ask(ada, "Stuck?");
+        var next = rig.Ask(ada, "And then?");
+        rig.Claude.OnChat = async question =>
+        {
+            // Claude never answers this one in time.
+            if (question == "Stuck?")
+                await Task.Delay(TimeSpan.FromSeconds(30), rig.Claude.Token);
+            return Answer("Here it is.");
+        };
+
+        var ran = await AssistantWork.RunDueAsync(rig.Scopes, rig.Settings, rig.Clock, default, turnDeadline: TimeSpan.FromMilliseconds(300));
+
+        Assert.Equal(2, ran);
+        var row = await rig.TurnAsync(stuck);
+        Assert.Equal((AssistantTurnStatus.Failed, AssistantErrors.Stalled.Code, 0), (row.Status, row.ErrorCode, row.CreditsCharged));
+        Assert.Null(row.AnswerJson);
+        // Not a shutdown: the worker goes on, and the account's next turn is answered.
+        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(next)).Status);
+        Assert.Equal(1, await rig.UsedAsync(ada));
+        Assert.Equal(TimeSpan.FromMinutes(20), AssistantWork.TurnDeadline);
+        Assert.True(AssistantWork.TurnDeadline < AssistantWork.StalledAfter);
+    }
+
+    [Fact]
+    public async Task A_turn_stopped_by_shutdown_is_failed_uncharged_and_nothing_more_starts()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Account("ada@example.com");
+        var stopped = rig.Ask(ada, "Stopped?");
+        var next = rig.Ask(ada, "And then?");
+        using var shutdown = new CancellationTokenSource();
+        rig.Claude.OnChat = async _ =>
+        {
+            shutdown.Cancel();
+            await Task.Delay(TimeSpan.FromSeconds(30), rig.Claude.Token);
+            return Answer("Here it is.");
+        };
+
+        try
+        {
+            await AssistantWork.RunDueAsync(rig.Scopes, rig.Settings, rig.Clock, shutdown.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // A look under way when the stop came ends with it; the turn it ran is failed all the same.
+        }
+
+        var row = await rig.TurnAsync(stopped);
+        Assert.Equal((AssistantTurnStatus.Failed, AssistantErrors.Stalled.Code, 0), (row.Status, row.ErrorCode, row.CreditsCharged));
+        Assert.Equal(AssistantTurnStatus.Queued, (await rig.TurnAsync(next)).Status);
+        Assert.Equal(1, rig.Claude.Chats);
+    }
+
+    [Fact]
+    public async Task A_conflict_on_its_answer_save_still_ends_the_turn_uncharged()
+    {
+        await using var rig = new Rig(interceptors: [new ConflictOnAnswer()]);
+        var ada = rig.Account("ada@example.com");
+        var turn = rig.Ask(ada, "What is a fe?");
+
+        Assert.Equal(1, await AssistantWork.RunDueAsync(rig.Scopes, rig.Settings, rig.Clock, default));
+
+        // The conflict was another row's, not the turn's: the turn is not left running.
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal(AssistantTurnStatus.Failed, row.Status);
+        Assert.Equal(AssistantErrors.Stalled.Code, row.ErrorCode);
+        Assert.Equal(0, row.CreditsCharged);
+        Assert.Equal(0, await rig.UsedAsync(ada));
+    }
+
+    [Fact]
+    public async Task A_page_is_forgotten_only_once_its_file_is_deleted()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Account("ada@example.com");
+        var first = rig.Ask(ada, "Is this right?", at: Now.AddDays(-9), page: "job-1", answered: true);
+        var second = rig.Ask(ada, "And this one?", at: Now.AddDays(-8), page: "job-2", answered: true);
+        var (firstKey, secondKey) = (first.PageUploadKey!, second.PageUploadKey!);
+
+        // The file store's breaker is open: this run is skipped, nothing deleted or forgotten.
+        await using (var db = rig.Db())
+            Assert.Equal(0, await AssistantWork.DeleteOldPagesAsync(db, rig.Uploads, rig.Settings, rig.Clock, default,
+                new Down(OutboundProviders.FileStore)));
+        Assert.Empty(rig.Uploads.Deleted);
+        Assert.Equal(firstKey, (await rig.TurnAsync(first)).PageUploadKey);
+
+        // The store deletes one and refuses the other: only the deleted one is forgotten.
+        rig.Uploads.RefuseToDelete[firstKey] = true;
+        await using (var db = rig.Db())
+            Assert.Equal(1, await AssistantWork.DeleteOldPagesAsync(db, rig.Uploads, rig.Settings, rig.Clock, default,
+                new Down(OutboundProviders.Email)));
+        Assert.Equal(firstKey, (await rig.TurnAsync(first)).PageUploadKey);
+        Assert.True(rig.Uploads.Files.ContainsKey(firstKey));
+        Assert.Null((await rig.TurnAsync(second)).PageUploadKey);
+
+        // The next run deletes and forgets it.
+        rig.Uploads.RefuseToDelete.Clear();
+        await using (var db = rig.Db())
+            Assert.Equal(1, await AssistantWork.DeleteOldPagesAsync(db, rig.Uploads, rig.Settings, rig.Clock, default));
+        var gone = await rig.TurnAsync(first);
+        Assert.Null(gone.PageUploadKey);
+        Assert.Null(gone.PageJobId);
+        Assert.Empty(rig.Uploads.Files);
+        Assert.Equal([secondKey, firstKey], rig.Uploads.Deleted);
+    }
+
+    [Fact]
     public async Task Pages_older_than_seven_days_are_deleted_and_forgotten()
     {
         await using var rig = new Rig();
@@ -231,7 +349,8 @@ public class AssistantTurnWorkerTests
         var old = rig.Ask(ada, "Is this right?", at: Now.AddDays(-8), page: "job-old", answered: true);
         var oldKey = old.PageUploadKey!;
         var waiting = rig.Ask(ada, "And now?");
-        var worker = new AssistantTurnWorker(rig.Scopes, rig.Settings, rig.Clock, NullLogger<AssistantTurnWorker>.Instance)
+        var heartbeats = new WorkerHeartbeatTracker(rig.Clock);
+        var worker = new AssistantTurnWorker(rig.Scopes, rig.Settings, rig.Clock, NullLogger<AssistantTurnWorker>.Instance, heartbeats)
         {
             FirstRunDelay = TimeSpan.Zero,
         };
@@ -240,7 +359,7 @@ public class AssistantTurnWorkerTests
         try
         {
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            while ((await rig.TurnAsync(old)).PageUploadKey is not null && DateTime.UtcNow < deadline)
+            while (heartbeats.GetAll().Count < 2 && DateTime.UtcNow < deadline)
                 await Task.Delay(50);
         }
         finally
@@ -257,6 +376,10 @@ public class AssistantTurnWorkerTests
         // Off means no answers: the queued question is neither run nor (under an hour old) released.
         Assert.Equal(AssistantTurnStatus.Queued, (await rig.TurnAsync(waiting)).Status);
         Assert.Equal(0, rig.Claude.Chats);
+        // Each sweep reports under its own name, and the turn loop (off) under none.
+        Assert.Equal(
+            [(AssistantTurnWorker.PagesHeartbeat, "Healthy"), (AssistantTurnWorker.StalledHeartbeat, "Healthy")],
+            heartbeats.GetAll().Select(h => (h.WorkerName, h.Status)));
     }
 
     [Fact]
@@ -388,7 +511,7 @@ public class AssistantTurnWorkerTests
         private readonly ServiceProvider _services;
         private readonly Dictionary<Guid, Guid> _conversations = [];
 
-        public Rig(bool enabled = true)
+        public Rig(bool enabled = true, IInterceptor[]? interceptors = null)
         {
             _keeper = new SqliteConnection(_database);
             _keeper.Open();
@@ -397,7 +520,7 @@ public class AssistantTurnWorkerTests
                 .Build();
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_database));
+            services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(_database).AddInterceptors(interceptors ?? []));
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
             services.AddAssistant(configuration);
             services.AddSingleton<IDateTimeProvider>(Clock);
@@ -494,11 +617,15 @@ public class AssistantTurnWorkerTests
         /// <summary>How many chats it was sent.</summary>
         public int Chats => Volatile.Read(ref _chats);
 
+        /// <summary>The token the newest chat was sent with (the turn's: its deadline and the shutdown).</summary>
+        public CancellationToken Token { get; private set; }
+
         public Task<Result<string>> AskAsync(ClaudeAsk ask, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
         {
             Interlocked.Increment(ref _chats);
+            Token = ct;
             return OnChat((string)chat.Messages[^1]!["content"]!.AsArray()[^1]!["text"]!);
         }
     }
@@ -516,6 +643,25 @@ public class AssistantTurnWorkerTests
 
         public int Publish(string jobId, JobEvent jobEvent)
             => jobId == Broken ? throw new InvalidOperationException("The event stream broke.") : _inner.Publish(jobId, jobEvent);
+    }
+
+    /// <summary>The providers whose breakers are open.</summary>
+    private sealed class Down(params string[] providers) : IProviderHealth
+    {
+        public bool IsUnavailable(string provider) => providers.Contains(provider);
+    }
+
+    /// <summary>The database refusing a save that answers a turn, as a conflict on another row in that save would.</summary>
+    private sealed class ConflictOnAnswer : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<AssistantTurn>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.Status == AssistantTurnStatus.Answered))
+                throw new DbUpdateConcurrencyException("Another row in the save changed underneath it.");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     /// <summary>Wikipedia and Commons, unreachable: none of these turns looks anything up.</summary>

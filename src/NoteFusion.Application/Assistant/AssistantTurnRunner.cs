@@ -20,7 +20,8 @@ namespace NoteFusion.Application.Assistant;
 /// Runs one queued turn: the conversation and the tools go to Claude, every tool it asks for runs and its result goes back, until
 /// it answers with the JSON (<see cref="AssistantAnswer"/>) or <see cref="AssistantSettings.MaxToolRounds"/> run out. The turn's
 /// progress is told on the conversation's stream after each save, and its credits are charged from what it did: a message or a
-/// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing. Every save of the turn
+/// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing, and so is a page turn
+/// whose page the engine could not read, or had not read by the end of <c>read_page</c>'s wait. Every save of the turn
 /// lands only on the status it was read with: once the sweep has failed it, the next save throws
 /// <see cref="DbUpdateConcurrencyException"/> out of <see cref="RunAsync"/> rather than overwrite it.
 /// </summary>
@@ -37,7 +38,7 @@ public sealed class AssistantTurnRunner(
     public const string AnswerNow = "Answer now with what you have.";
 
     /// <summary>Answered turns sent whole; older ones live in the conversation's summary.</summary>
-    public const int HistoryTurns = 20;
+    public const int HistoryTurns = AssistantSummary.KeepWhole;
 
     /// <summary>An untitled conversation is named after the first characters of its first answered question.</summary>
     public const int TitleLength = 60;
@@ -58,6 +59,16 @@ public sealed class AssistantTurnRunner(
         var conversation = await db.AssistantConversations.FirstOrDefaultAsync(c => c.Id == turn.ConversationId, ct);
         if (conversation is null)
             return;
+        if (conversation.DeletedAtUtc is not null)
+        {
+            // Deleted as it waited (its delete ends a waiting turn; this is the backstop): never run, charged nothing, and
+            // cleared as the delete clears its turns, the page deleted from the store.
+            turn.Fail(AssistantErrors.NotFound.Code, clock.UtcNow);
+            turn.Scrub();
+            await SaveAndTellAsync(turn, ct);
+            await AssistantPages.DeleteAsync(db, uploads, [turn]);
+            return;
+        }
 
         if (turn.Status == AssistantTurnStatus.Queued)
             turn.Start(clock.UtcNow);
@@ -84,7 +95,10 @@ public sealed class AssistantTurnRunner(
         }
         else
         {
-            var credits = (HasPage(turn) ? settings.PageCredits : settings.MessageCredits) + (ledger.LookedUp ? settings.LookupCredits : 0);
+            // A page the engine could not read, or had not read by the end of the wait, costs nothing at all, lookups included.
+            var credits = HasPage(turn) && ledger.PageUnread
+                ? 0
+                : (HasPage(turn) ? settings.PageCredits : settings.MessageCredits) + (ledger.LookedUp ? settings.LookupCredits : 0);
             turn.Answer(AssistantAnswer.Serialize(answer.Value), credits, clock.UtcNow);
             conversation.Touch(clock.UtcNow);
             if (string.IsNullOrWhiteSpace(conversation.Title) && TitleFrom(turn.Text) is { } title)
@@ -101,10 +115,13 @@ public sealed class AssistantTurnRunner(
     {
         // The system prompt is the same bytes on every call so it stays cached; who is asking opens the newest message.
         var system = AssistantPrompt.Writer;
+        await SummariseAsync(turn, conversation, ct);
         var messages = await MessagesAsync(turn, conversation, await MemberAsync(turn, conversation, ct), ct);
         var effort = EffortFor(HasPage(turn));
         var schema = AssistantAnswer.Schema();
-        var scope = new ToolScope(turn.UserId, turn.Id, ledger, c => ReadPageAsync(turn, c));
+        // read_page waits for the page once a turn: a later call answers from what the first got.
+        Task<Result<SheetSummary>>? page = null;
+        var scope = new ToolScope(turn.UserId, turn.Id, ledger, c => page ??= ReadPageAsync(turn, ledger, c));
 
         for (var round = 0; ; round++)
         {
@@ -135,12 +152,36 @@ public sealed class AssistantTurnRunner(
         }
     }
 
-    /// <summary>Every call of one reply, each announced on the turn's stage first; their results go back in one user message.</summary>
+    /// <summary>
+    /// Folds the waiting answered turns (all but the newest <see cref="HistoryTurns"/>, once more than <see cref="AssistantSummary.FoldAbove"/> wait) into the conversation's summary before the messages are
+    /// built, so each turn is either in the summary or sent whole. A failure keeps the old summary and the turn goes on. (The
+    /// summary call's own tokens are not added to the turn: <see cref="IClaude.AskAsync"/> does not report them.)
+    /// </summary>
+    private async Task SummariseAsync(AssistantTurn turn, AssistantConversation conversation, CancellationToken ct)
+    {
+        var from = AssistantSummary.FirstWaiting(conversation);
+        var answered = await db.AssistantTurns.AsNoTracking()
+            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Index >= from
+                        && t.Status == AssistantTurnStatus.Answered)
+            .OrderBy(t => t.Index)
+            .ToListAsync(ct);
+        await AssistantSummary.UpdateAsync(db, claude, conversation, answered, clock.UtcNow, ct, log);
+    }
+
+    /// <summary>
+    /// Every call of one reply, each announced on the turn's stage first; their results go back in one user message. Past
+    /// <see cref="AssistantSettings.MaxCallsPerReply"/> a call is not run, and its result says so.
+    /// </summary>
     private async Task<JsonArray> RunToolsAsync(AssistantTurn turn, List<JsonObject> calls, ToolScope scope, CancellationToken ct)
     {
         var results = new JsonArray();
         foreach (var call in calls)
         {
+            if (results.Count >= AssistantSettings.MaxCallsPerReply)
+            {
+                results.Add(ToolResult(call, AssistantErrors.TooManyCalls));
+                continue;
+            }
             var name = (string?)call["name"] ?? "";
             turn.UsedTool(name);
             await StageAsync(turn, AssistantTools.StageFor(name), ct);
@@ -155,20 +196,26 @@ public sealed class AssistantTurnRunner(
                 log.LogError(ex, "Notes tool {Tool} threw in turn {TurnId}", name, turn.Id);
                 outcome = AssistantErrors.ToolFailed;
             }
-            var result = new JsonObject
-            {
-                ["type"] = "tool_result",
-                ["tool_use_id"] = (string?)call["id"],
-                ["content"] = outcome.IsSuccess ? outcome.Value.ToJsonString(Readable) : outcome.Error.Message,
-            };
-            if (outcome.IsFailure)
-                result["is_error"] = true;
-            results.Add(result);
+            results.Add(ToolResult(call, outcome));
         }
         return results;
     }
 
-    private async Task<Result<SheetSummary>> ReadPageAsync(AssistantTurn turn, CancellationToken ct)
+    private static JsonObject ToolResult(JsonObject call, Result<JsonNode> outcome)
+    {
+        var result = new JsonObject
+        {
+            ["type"] = "tool_result",
+            ["tool_use_id"] = (string?)call["id"],
+            ["content"] = outcome.IsSuccess ? outcome.Value.ToJsonString(Readable) : outcome.Error.Message,
+        };
+        if (outcome.IsFailure)
+            result["is_error"] = true;
+        return result;
+    }
+
+    /// <summary>The page's wait; the <paramref name="ledger"/> notes a page the engine could not read or had not read in time.</summary>
+    private async Task<Result<SheetSummary>> ReadPageAsync(AssistantTurn turn, TurnLedger ledger, CancellationToken ct)
     {
         var jobId = turn.PageJobId ?? await db.AssistantTurns.AsNoTracking()
             .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.PageJobId != null)
@@ -177,8 +224,11 @@ public sealed class AssistantTurnRunner(
             .FirstOrDefaultAsync(ct);
         if (jobId is null)
             return AssistantErrors.NoPage;
-        return await AssistantPages.WaitAsync(
+        var read = await AssistantPages.WaitAsync(
             db, turn.UserId, jobId, TimeSpan.FromSeconds(settings.PageWaitSeconds), stage => StageAsync(turn, stage, ct), ct);
+        if (read.IsFailure && (read.Error.Code == AssistantErrors.NotRead.Code || read.Error.Code == AssistantErrors.StillReading.Code))
+            ledger.PageNotRead();
+        return read;
     }
 
     /// <summary>
@@ -205,18 +255,27 @@ public sealed class AssistantTurnRunner(
     }
 
     /// <summary>
-    /// The summary of older turns, the last <see cref="HistoryTurns"/> answered turns as plain question and answer, then this turn,
+    /// The summary of older turns, the answered turns after it as plain question and answer, then this turn,
     /// opened by the <paramref name="member"/> block. A page goes with its own turn and the turn after it; after that Claude has
     /// the sheet it became.
     /// </summary>
     private async Task<JsonArray> MessagesAsync(
         AssistantTurn turn, AssistantConversation conversation, string member, CancellationToken ct)
     {
+        // Every answered turn after the summary's place, newest MaxWhole at most (folds failing for long leaves older ones out).
+        var from = AssistantSummary.FirstWaiting(conversation);
         var history = await db.AssistantTurns.AsNoTracking()
-            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Status == AssistantTurnStatus.Answered)
+            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Index >= from
+                        && t.Status == AssistantTurnStatus.Answered)
             .OrderByDescending(t => t.Index)
-            .Take(HistoryTurns)
+            .Take(AssistantSummary.MaxWhole + 1)
             .ToListAsync(ct);
+        if (history.Count > AssistantSummary.MaxWhole)
+        {
+            history.RemoveAt(history.Count - 1);
+            log.LogWarning("Notes conversation {Id} has more than {Max} turns the summary lacks; older ones are left out",
+                conversation.Id, AssistantSummary.MaxWhole);
+        }
         history.Reverse();
 
         var messages = new JsonArray();
@@ -322,15 +381,32 @@ public sealed class AssistantTurnRunner(
 
 /// <summary>
 /// What one turn's tools returned that its answer may point at: pictures by the short id Claude was shown (p1, p2…, the same id
-/// for the same file), proposals offered, and source addresses; and whether a Wikipedia or Commons lookup found anything.
+/// for the same file), proposals offered, and source addresses; whether a Wikipedia or Commons lookup found anything, whether the
+/// page went unread, and how often the turn called each tool it may call only so often.
 /// </summary>
 public sealed class TurnLedger
 {
     private readonly Dictionary<string, Picture> _pictures = new(StringComparer.Ordinal);
     private readonly HashSet<Guid> _proposals = [];
     private readonly HashSet<string> _sources = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _calls = new(StringComparer.Ordinal);
 
     public bool LookedUp { get; private set; }
+
+    /// <summary><c>read_page</c> found the page could not be read, or had not been read by the end of its wait.</summary>
+    public bool PageUnread { get; private set; }
+
+    /// <summary>Counts a call of <paramref name="tool"/>; false, and not counted, once the turn has made <paramref name="limit"/> of them.</summary>
+    public bool Call(string tool, int limit)
+    {
+        var made = _calls.GetValueOrDefault(tool);
+        if (made >= limit)
+            return false;
+        _calls[tool] = made + 1;
+        return true;
+    }
+
+    public void PageNotRead() => PageUnread = true;
 
     public string AddPicture(Picture picture)
     {

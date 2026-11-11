@@ -31,10 +31,16 @@ public static class AssistantWork
     public const int MaxAtOnce = 4;
 
     /// <summary>
-    /// A turn running this long has stalled (a process stopped mid-turn, or a call that never came back). The longest a turn
-    /// can rightly take is about 23 minutes: the page's 240 s wait and 7 Claude calls of up to 160 s each.
+    /// A turn running this long has stalled (a process stopped mid-turn): every turn's own run is stopped at
+    /// <see cref="TurnDeadline"/>, before this.
     /// </summary>
     public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(25);
+
+    /// <summary>
+    /// The longest one turn runs. Past it its work is stopped and the turn failed, charging nothing, so a turn never outlives
+    /// <see cref="StalledAfter"/>, when the sweep would let the account's next turn start beside it.
+    /// </summary>
+    public static readonly TimeSpan TurnDeadline = TimeSpan.FromMinutes(20);
 
     /// <summary>A turn still queued this long never ran (the worker off or failing): it is released so its credits come back.</summary>
     public static readonly TimeSpan NeverRanAfter = TimeSpan.FromHours(1);
@@ -48,10 +54,14 @@ public static class AssistantWork
     /// Runs every turn that is due, each in its own scope, until none runs and none is due: for each account with no turn
     /// running, its oldest queued one, at most <see cref="MaxAtOnce"/> at once. As a turn ends its account's next one (and any
     /// other waiting) is taken; while turns run, a turn queued meanwhile is looked for every <see cref="LookEvery"/>. A turn
-    /// that throws is failed and charged nothing, and the others go on. Nothing while Notes is off. Returns the turns run.
+    /// that throws, or runs past <paramref name="turnDeadline"/>, is failed and charged nothing, and the others go on. Nothing while
+    /// Notes is off. Returns the turns run.
     /// </summary>
-    public static async Task<int> RunDueAsync(IServiceScopeFactory scopes, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+    /// <param name="turnDeadline">How long one turn may run; <see cref="TurnDeadline"/> unless a test says otherwise.</param>
+    public static async Task<int> RunDueAsync(
+        IServiceScopeFactory scopes, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct, TimeSpan? turnDeadline = null)
     {
+        var deadline = turnDeadline ?? TurnDeadline;
         if (!s.Enabled)
             return 0;
         var running = new List<Task>();
@@ -66,7 +76,7 @@ public static class AssistantWork
                     foreach (var turnId in await ClaimAsync(scopes, clock, MaxAtOnce - running.Count, ct))
                     {
                         // On the thread pool, so a turn's synchronous stretches never hold up the others or the next look.
-                        running.Add(Task.Run(() => RunOneAsync(scopes, clock, turnId, ct), CancellationToken.None));
+                        running.Add(Task.Run(() => RunOneAsync(scopes, clock, turnId, deadline, ct), CancellationToken.None));
                         ran++;
                     }
                 }
@@ -87,15 +97,17 @@ public static class AssistantWork
     /// The whole sweep: <see cref="ReleaseStalledAsync"/>, then <see cref="DeleteOldPagesAsync"/>. Returns the turns it changed.
     /// </summary>
     public static async Task<int> SweepAsync(
-        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
-        => await ReleaseStalledAsync(db, clock, ct) + await DeleteOldPagesAsync(db, uploads, s, clock, ct);
+        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct,
+        IJobEvents? events = null, IProviderHealth? health = null)
+        => await ReleaseStalledAsync(db, clock, ct, events) + await DeleteOldPagesAsync(db, uploads, s, clock, ct, health);
 
     /// <summary>
     /// Fails, charging nothing, turns running longer than <see cref="StalledAfter"/> and turns queued longer than
-    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), so their accounts and held credits are free again.
-    /// Returns the turns it failed.
+    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), so their accounts and held credits are free again,
+    /// and tells each one's conversation (<paramref name="events"/>), so a client watching learns at once. Returns the turns it failed.
     /// </summary>
-    public static async Task<int> ReleaseStalledAsync(IApplicationDbContext db, IDateTimeProvider clock, CancellationToken ct)
+    public static async Task<int> ReleaseStalledAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, CancellationToken ct, IJobEvents? events = null)
     {
         var now = clock.UtcNow;
         var stalled = now - StalledAfter;
@@ -106,14 +118,14 @@ public static class AssistantWork
             .OrderBy(t => t.CreatedAtUtc)
             .Take(SweepBatch)
             .ToListAsync(ct);
-        var released = 0;
+        var released = new List<Guid>();
         foreach (var turn in stuck)
         {
             turn.Fail(AssistantErrors.Stalled.Code, now);
             try
             {
                 await db.SaveChangesAsync(ct);
-                released++;
+                released.Add(turn.ConversationId);
             }
             catch (DbUpdateConcurrencyException ex)
             {
@@ -122,16 +134,23 @@ public static class AssistantWork
                     entry.State = EntityState.Detached;
             }
         }
-        return released;
+        // Told once every failure is saved, so a stream that breaks cannot stop a release.
+        foreach (var conversation in released.Distinct())
+            events?.Publish(AssistantEvents.Key(conversation), new JobEvent(AssistantEvents.Turn));
+        return released.Count;
     }
 
     /// <summary>
     /// Deletes the pages of settled turns older than <see cref="AssistantSettings.UploadDays"/> from the store and forgets them
-    /// on the turn. Returns the turns it changed.
+    /// on the turn, only once the store has deleted the file: a page the store could not delete keeps its key and is tried
+    /// again on the next run. Nothing at all while <paramref name="health"/> says the file store is down. Returns the turns it changed.
     /// </summary>
     public static async Task<int> DeleteOldPagesAsync(
-        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct,
+        IProviderHealth? health = null)
     {
+        if (health?.IsUnavailable(OutboundProviders.FileStore) == true)
+            return 0;
         // Only settled turns: a page is never taken from under a turn still to read it.
         var cutoff = clock.UtcNow.AddDays(-s.UploadDays);
         var forgotten = 0;
@@ -146,12 +165,14 @@ public static class AssistantWork
             if (old.Count == 0)
                 break;
             // Deleted first: should the save then fail, the keys are still there to delete next time.
-            await uploads.DeleteAsync(old.Select(t => t.PageUploadKey!).ToList(), ct);
-            foreach (var turn in old)
+            var kept = (await uploads.DeleteAsync(old.Select(t => t.PageUploadKey!).ToList(), ct)).ToHashSet(StringComparer.Ordinal);
+            var deleted = old.Where(t => !kept.Contains(t.PageUploadKey!)).ToList();
+            foreach (var turn in deleted)
                 turn.ForgetPage();
             await db.SaveChangesAsync(ct);
-            forgotten += old.Count;
-            if (old.Count < SweepBatch)
+            forgotten += deleted.Count;
+            // A store refusing some is struggling: the rest wait for the next run rather than be asked again now.
+            if (kept.Count > 0 || old.Count < SweepBatch)
                 break;
         }
         return forgotten;
@@ -199,23 +220,34 @@ public static class AssistantWork
         return claimed;
     }
 
-    /// <summary>Runs one claimed turn in a scope of its own; anything it throws fails the turn, charging nothing. Never throws.</summary>
-    private static async Task RunOneAsync(IServiceScopeFactory scopes, IDateTimeProvider clock, Guid turnId, CancellationToken ct)
+    /// <summary>
+    /// Runs one claimed turn in a scope of its own, stopped at <paramref name="deadline"/>; anything it throws, a stop included,
+    /// fails the turn, charging nothing. Never throws.
+    /// </summary>
+    private static async Task RunOneAsync(
+        IServiceScopeFactory scopes, IDateTimeProvider clock, Guid turnId, TimeSpan deadline, CancellationToken ct)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(deadline);
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<AssistantTurnRunner>().RunAsync(turnId, ct);
+            await scope.ServiceProvider.GetRequiredService<AssistantTurnRunner>().RunAsync(turnId, timeout.Token);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The sweep failed the turn, or its conversation was deleted, while it ran: the late answer is dropped.
+            // The sweep failed the turn, or its conversation was deleted, while it ran: the late answer is dropped. Failing it
+            // here is a no-op then (it is no longer running), and ends it when the conflict was another row in the same save.
             Logger(scopes).LogWarning("Notes turn {TurnId} was closed while it ran; its late answer was dropped.", turnId);
+            await FailAsync(scopes, clock, turnId);
         }
         catch (Exception ex)
         {
             if (ex is OperationCanceledException && ct.IsCancellationRequested)
                 Logger(scopes).LogInformation("Notes turn {TurnId} was stopped by shutdown; it is failed and charged nothing.", turnId);
+            else if (ex is OperationCanceledException && timeout.IsCancellationRequested)
+                Logger(scopes).LogWarning("Notes turn {TurnId} ran past its {Deadline} deadline; it is failed and charged nothing.",
+                    turnId, deadline);
             else
                 Logger(scopes).LogError(ex, "Notes turn {TurnId} stopped on an error; it is failed and charged nothing.", turnId);
             await FailAsync(scopes, clock, turnId);
@@ -271,7 +303,10 @@ public static class AssistantWork
 /// </summary>
 internal sealed class AssistantTurnWorker : BackgroundService
 {
-    public const string HeartbeatName = "AssistantTurns";
+    /// <summary>Each loop's own heartbeat, so a failing sweep is never hidden by a healthy turn run.</summary>
+    public const string TurnsHeartbeat = "AssistantTurns";
+    public const string StalledHeartbeat = "AssistantStalled";
+    public const string PagesHeartbeat = "AssistantPages";
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan StalledEvery = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan PagesEvery = TimeSpan.FromHours(1);
@@ -311,11 +346,13 @@ internal sealed class AssistantTurnWorker : BackgroundService
         // Loops of their own: a busy spell of turns never holds up the sweep that releases a stalled one.
         var loops = new List<Task>
         {
-            SweepEveryAsync(StalledEvery, "Released {Count} stalled Notes turns.",
-                sp => AssistantWork.ReleaseStalledAsync(sp.GetRequiredService<IApplicationDbContext>(), _clock, stoppingToken), stoppingToken),
-            SweepEveryAsync(PagesEvery, "Deleted {Count} week-old Notes pages.",
+            SweepEveryAsync(StalledEvery, StalledHeartbeat, "Released {Count} stalled Notes turns.",
+                sp => AssistantWork.ReleaseStalledAsync(sp.GetRequiredService<IApplicationDbContext>(), _clock, stoppingToken,
+                    sp.GetService<IJobEvents>()), stoppingToken),
+            SweepEveryAsync(PagesEvery, PagesHeartbeat, "Deleted {Count} week-old Notes pages.",
                 sp => AssistantWork.DeleteOldPagesAsync(sp.GetRequiredService<IApplicationDbContext>(),
-                    sp.GetRequiredService<IAssistantUploads>(), _settings, _clock, stoppingToken), stoppingToken),
+                    sp.GetRequiredService<IAssistantUploads>(), _settings, _clock, stoppingToken, sp.GetService<IProviderHealth>()),
+                stoppingToken),
         };
         if (_settings.Enabled)
             loops.Add(TurnsAsync(stoppingToken));
@@ -330,7 +367,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             try
             {
                 var ran = await AssistantWork.RunDueAsync(_scopes, _settings, _clock, ct);
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Ran {ran} turns");
+                _heartbeats?.RecordHeartbeat(TurnsHeartbeat, sw.ElapsedMilliseconds, "Healthy", $"Ran {ran} turns");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -338,7 +375,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Failed", ex.Message);
+                _heartbeats?.RecordHeartbeat(TurnsHeartbeat, sw.ElapsedMilliseconds, "Failed", ex.Message);
                 _logger.LogError(ex, "Notes turn worker: a run failed.");
             }
 
@@ -354,7 +391,8 @@ internal sealed class AssistantTurnWorker : BackgroundService
     }
 
     /// <summary>Runs one part of the sweep in a scope of its own, now and then every <paramref name="every"/>.</summary>
-    private async Task SweepEveryAsync(TimeSpan every, string done, Func<IServiceProvider, Task<int>> sweep, CancellationToken ct)
+    private async Task SweepEveryAsync(
+        TimeSpan every, string heartbeat, string done, Func<IServiceProvider, Task<int>> sweep, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -365,7 +403,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
                 var count = await sweep(scope.ServiceProvider);
                 if (count > 0)
                     _logger.LogInformation(done, count);
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Swept {count} turns");
+                _heartbeats?.RecordHeartbeat(heartbeat, sw.ElapsedMilliseconds, "Healthy", $"Swept {count} turns");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -373,7 +411,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Failed", ex.Message);
+                _heartbeats?.RecordHeartbeat(heartbeat, sw.ElapsedMilliseconds, "Failed", ex.Message);
                 _logger.LogError(ex, "Notes sweep failed.");
             }
 
@@ -393,8 +431,8 @@ public static class AssistantDependencyInjection
 {
     /// <summary>
     /// Notes: its settings (<see cref="AssistantSettingsResolver"/>), the turn runner and its tools, Wikipedia and Commons on
-    /// <see cref="OutboundResilience.Wikimedia"/>, the page store (R2 beside the backings when it is set up, else one that keeps
-    /// nothing), and the turn worker.
+    /// <see cref="OutboundResilience.Wikimedia"/>, a sent page's preparation for Claude, the page store (R2 beside the backings
+    /// when it is set up, else one that keeps nothing), and the turn worker.
     /// </summary>
     public static IServiceCollection AddAssistant(this IServiceCollection services, IConfiguration configuration)
     {
@@ -405,6 +443,7 @@ public static class AssistantDependencyInjection
         services.AddHttpClient<IReference, WikimediaReference>().AddOutboundResilience(OutboundResilience.Wikimedia);
         services.AddScoped<AssistantTools>();
         services.AddScoped<AssistantTurnRunner>();
+        services.AddSingleton<IPageImages, Ai.PageImages>();
 
         var r2 = R2Settings.Resolve(configuration);
         if (r2.IsConfigured)

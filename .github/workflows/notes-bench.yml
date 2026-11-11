@@ -1,0 +1,96 @@
+# How well Notes, the in-app assistant, does its work before Pro members get it: the benches of spec §9
+# (tests/NoteFusion.Tests/Assistant/Bench/NotesBench.cs). Each runs Notes' turns the way the worker does, against the real
+# Claude, with the sheets, the hymn records and saved Wikipedia and Commons answers seeded, and grades every answer in code:
+#   Explain my sheet  40 questions on 10 seeded sheets (bars, syllables, chromatics, the doh)   pass: 95% right
+#   Page check        20 transcriptions with 1-3 planted mistakes, checked against the hymnbook pass: 80% flagged, at most 1
+#                                                                                                      false alarm a sheet
+#   History           30 questions on hymns and composers                                       pass: a source, pictures
+#                                                                                                      only from find_picture
+#                                                                                                      with a kept licence and no
+#                                                                                                      address the tools did not
+#                                                                                                      give, on every answer
+# CI leaves them out (Category!=NotesBench), and they call Claude only with NOTES_BENCH=1 and the key, which this sets. The
+# report is the job's artifact; a bench under its mark fails the run.
+#
+# Runs by hand, and on a pull request that changes Notes' prompt, tools or Wikimedia client, or the benches (about 90 turns).
+#   Secrets:   ANTHROPIC_API_KEY (the key the API and the promo videos use)
+#   Variables: ANTHROPIC_MODEL (default claude-opus-5-5)
+name: Notes bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: "Which benches"
+        type: choice
+        options: [all, explain, page-check, history]
+        default: all
+  pull_request:
+    paths:
+      - "src/NoteFusion.Application/Assistant/**"
+      - "src/NoteFusion.Infrastructure/Assistant/**"
+      - "tests/NoteFusion.Tests/Assistant/Bench/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notes-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    # Secrets reach only this repository's own branches.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build
+        run: dotnet build tests/NoteFusion.Tests -c Release
+
+      - name: Run the benches
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          NOTES_BENCH: "1"
+          NOTES_BENCH_OUT: ${{ github.workspace }}/notes-bench.json
+          BENCH: ${{ inputs.bench || 'all' }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not set; without it the benches return without calling Claude."
+            exit 1
+          fi
+          case "$BENCH" in
+            explain)    filter="Category=NotesBench&FullyQualifiedName~NotesBench.Explain_my_sheet" ;;
+            page-check) filter="Category=NotesBench&FullyQualifiedName~NotesBench.Page_check" ;;
+            history)    filter="Category=NotesBench&FullyQualifiedName~NotesBench.History" ;;
+            *)          filter="Category=NotesBench" ;;
+          esac
+          dotnet test tests/NoteFusion.Tests -c Release --no-build --filter "$filter" --logger "console;verbosity=detailed"
+
+      - name: Scores
+        if: always()
+        run: |
+          [ -f notes-bench.json ] || exit 0
+          jq -r '
+            def mark(p): if p then "passed" else "missed" end;
+            "## Notes bench (\(.model))",
+            (.explain // empty | "- Explain my sheet: \(.right) of \(.questions) right (\(.score * 100 | floor)%, mark 95%): \(mark(.passed))"),
+            (.pageCheck // empty | "- Page check: \(.found) of \(.planted) planted mistakes flagged (\(.flagged * 100 | floor)%, mark 80%), at most \(.falseAlarmsMostOnASheet) false alarms on a sheet (mark 1): \(mark(.passed))"),
+            (.history // empty | "- History: all three on \(.allThree) of \(.questions) answers (a source \(.withASource), pictures kept \(.picturesFromFindPictureKeptLicence), no stray address \(.noAddressTheToolsDidNotReturn)): \(mark(.passed))")
+          ' notes-bench.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: notes-bench
+          path: notes-bench.json
+          if-no-files-found: ignore

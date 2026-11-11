@@ -93,7 +93,23 @@ public sealed class AssistantTools(SheetTools sheets, FixTools fixes, HymnCatalo
         _ => "Reading the sheet…",
     };
 
-    public Task<Result<JsonNode>> RunAsync(string name, JsonObject input, ToolScope scope, CancellationToken ct) => name switch
+    /// <summary>How often one turn may call <paramref name="tool"/>; null when it is not limited.</summary>
+    public static int? TurnLimit(string tool) => tool switch
+    {
+        "wiki_search" => AssistantSettings.MaxWikiSearches,
+        "wiki_page" => AssistantSettings.MaxWikiPages,
+        "find_picture" => AssistantSettings.MaxPictureSearches,
+        "offer_fix" => AssistantSettings.MaxFixOffers,
+        _ => null,
+    };
+
+    /// <summary>One call, unless the turn has already made as many of it as it may (<see cref="TurnLimit"/>).</summary>
+    public Task<Result<JsonNode>> RunAsync(string name, JsonObject input, ToolScope scope, CancellationToken ct)
+        => TurnLimit(name) is { } limit && !scope.Ledger.Call(name, limit)
+            ? Done(AssistantErrors.EnoughOf(name))
+            : RunCallAsync(name, input, scope, ct);
+
+    private Task<Result<JsonNode>> RunCallAsync(string name, JsonObject input, ToolScope scope, CancellationToken ct) => name switch
     {
         "list_sheets" => ListSheetsAsync(input, scope, ct),
         "get_sheet" => Guid.TryParse(Str(input, "sheet_id"), out var sheetId)

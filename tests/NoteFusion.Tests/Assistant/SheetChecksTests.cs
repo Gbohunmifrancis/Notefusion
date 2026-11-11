@@ -86,6 +86,26 @@ public class SheetChecksTests
     }
 
     [Fact]
+    public void A_lost_beat_says_the_notes_agree_and_how_each_holds_them()
+    {
+        // s m m r on the beats in the book's bar 5; the sheet lost half a beat of the second m, and the r kept its place.
+        SummaryBar[] Around(SummaryBar five) => [Full(3), Full(4), five, Full(6)];
+        var sheet = Around(Bar(5, N(67, "s", 1), N(64, "m", 1, 1), N(64, "m", 0.5, 2), N(62, "r", 1, 3)));
+        var book = new HymnMatchSummary("x", "X", Around(Bar(5, N(67, "s", 1), N(64, "m", 1, 1), N(64, "m", 1, 2), N(62, "r", 1, 3))));
+
+        var found = Assert.Single(SheetChecks.Run(Sheet(sheet, book: book)));
+
+        Assert.Equal(new SheetFinding("hymnbook_differs", 5,
+            "In bar 5 the hymnbook and the sheet have the same notes, s m m r, but held differently: the hymnbook 1 1 1 1 beats, the sheet 1 1 ½ 1."),
+            found);
+
+        // A beat and a half and three quarters are written as a player says them.
+        var longer = SheetChecks.Run(Sheet(Around(Bar(5, N(60, "d", 1.5), N(62, "r", 0.75, 2))),
+            book: new HymnMatchSummary("x", "X", Around(Bar(5, N(60, "d", 2), N(62, "r", 2, 2))))));
+        Assert.EndsWith("the hymnbook 2 2 beats, the sheet 1½ ¾.", Assert.Single(longer).Detail);
+    }
+
+    [Fact]
     public void Key_alternatives_mean_the_doh_is_unsettled()
     {
         var found = Assert.Single(SheetChecks.Run(Sheet([Full(1), Full(2)], alternatives: ["D major"])));

@@ -68,6 +68,7 @@ import type {
   TranscriptionLogPage,
   WebhookStatus,
   ListenAnalytics,
+  NotesAnalytics,
   RecognisedHymns,
   UnpaidCheckouts,
 } from "@/api/types";
@@ -569,6 +570,10 @@ export const getGrowth = (from?: string, to?: string, signal?: AbortSignal) =>
 /** The Unpaid checkouts page: every checkout opened and not paid, with the person, what the page saw and their answer. */
 export const getUnpaidCheckouts = (from?: string, to?: string, signal?: AbortSignal) =>
   request<UnpaidCheckouts>(`/api/admin/analytics/unpaid-checkouts${query({ from, to })}`, signal ? { signal } : {});
+
+/** The Notes page: conversations, turns, credits, token cost and cost per credit over a window (numbers only). */
+export const getNotesAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>
+  request<NotesAnalytics>(`/api/admin/analytics/assistant${query({ from, to })}`, signal ? { signal } : {});
 
 /** The Listen from anywhere page: takes, ways in, endings, reminders, settings and Pro locks over a window. */
 export const getListenAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>

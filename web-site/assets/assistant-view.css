@@ -1,0 +1,197 @@
+/* Notes on the web (/app?view=assistant, assets/assistant-view.js), and its way in from a sheet ("Ask Notes about this
+ * sheet"). Loaded once the API says Notes is open to this account, never with the app.
+ * Phone first: these are the 360–414 px styles, min-width queries go upward; tap targets 44 px, the box's text 16 px.
+ * Colours are the app's tokens (app.css, night.css), so Day and Night follow the theme switch: one blue, flat, no
+ * gradients or glows; the music and the words are what catch the eye. */
+
+/* ── The way in, on the result: a quiet row across the tools on a phone, a tile beside them above ── */
+.result-actions .act-notes .nt-glyph { color: var(--blue-dark); }
+@media (max-width: 640px) {
+  .result-actions .act-notes { grid-column: 1 / -1; flex-direction: row; gap: 8px; min-height: 48px; padding: 8px 14px; font-size: 14px; }
+}
+
+/* ── The view ────────────────────────────────────────────────────────────── */
+.nt { display: flex; flex-direction: column; gap: 16px; max-width: 760px; min-width: 0; }
+.nt .ic { width: 18px; height: 18px; }
+.nt-glyph { stroke-width: 1.75; }
+.nt p { margin: 0; }
+
+.nt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.nt-credits { flex: 1 1 200px; min-width: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.nt-credits.is-error { color: var(--danger-text); }
+
+/* The conversations: one row that scrolls sideways inside itself; the open one is blue. */
+.nt-convs { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px 0 4px; min-width: 0; }
+.nt-convs::-webkit-scrollbar { display: none; }
+.nt-conv { flex: none; max-width: 220px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--copy); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-tap-highlight-color: transparent;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out, color 150ms ease-out; }
+.nt-conv[aria-current="true"] { border-color: var(--blue); background: var(--blue-tint); color: var(--blue-dark); }
+.nt-conv-new { display: inline-flex; align-items: center; gap: 4px; padding: 0 14px 0 10px; }
+.nt-conv-new .ic { width: 16px; height: 16px; }
+@media (hover: hover) { .nt-conv:hover { border-color: var(--line-strong); } .nt-conv[aria-current="true"]:hover { border-color: var(--blue); } }
+.nt-conv:focus-visible, .nt-bar:focus-visible, .nt-follow:focus-visible, .nt-about:focus-visible, .nt-pagedrop:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.nt-convhead { display: flex; align-items: flex-start; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.nt-convhead-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nt-convtitle { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.nt-about { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -6px 0 -10px; padding: 0;
+  border: 0; background: none; color: var(--blue-dark); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; text-align: left; }
+.nt-about .ic { width: 16px; height: 16px; }
+@media (hover: hover) { .nt-about:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.nt-del { width: 44px; min-height: 44px; color: var(--muted); }
+
+/* ── The conversation ────────────────────────────────────────────────────── */
+.nt-thread { display: flex; flex-direction: column; gap: 28px; min-width: 0; }
+.nt-loading { color: var(--muted); font-size: 0.9rem; }
+.nt-loading.is-error { color: var(--danger-text); }
+.nt-turn { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* What the member said: a soft note on the right, never blue (blue is for what can be tapped). */
+.nt-ask { align-self: flex-end; max-width: 86%; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px;
+  border-radius: 16px 16px 4px 16px; background: var(--wash); border: 1px solid var(--line); color: var(--ink); }
+.nt-ask p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.nt-pagesent { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.nt-pagesent .ic { width: 15px; height: 15px; }
+
+/* What Notes said: on the page itself, under its name, with the room of a printed note. */
+.nt-reply { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.nt-who { display: flex; align-items: center; gap: 7px; font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.01em; color: var(--blue-dark); }
+.nt-who .nt-glyph { width: 20px; height: 20px; }
+.nt-text { display: flex; flex-direction: column; gap: 12px; }
+.nt-text p { color: var(--ink); line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* A bar the sheet has: a chip in the line, set in the solfa's type; its tap area reaches past it to 44 px. */
+.nt-bar { position: relative; display: inline; padding: 2px 7px; margin: 0 1px; border: 1px solid var(--blue-soft); border-radius: 6px;
+  background: var(--blue-tint); color: var(--blue-dark); font: inherit; font-family: var(--font-mono); font-size: 0.86em; font-weight: 600;
+  line-height: 1.3; cursor: pointer; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-tap-highlight-color: transparent; }
+.nt-bar::after { content: ""; position: absolute; left: -2px; right: -2px; top: 50%; height: 44px; transform: translateY(-50%); }
+@media (hover: hover) { .nt-bar:hover { border-color: var(--blue); } }
+
+/* Still being answered: three notes climbing d m s, and what it is doing in words. */
+.nt-stage { display: flex; align-items: center; gap: 10px; color: var(--copy); font-size: 0.925rem; }
+.nt-dots { display: inline-flex; align-items: flex-end; gap: 4px; height: 16px; flex: none; }
+.nt-dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); opacity: 0.35; }
+.nt-dots i:nth-child(2) { margin-bottom: 4px; }
+.nt-dots i:nth-child(3) { margin-bottom: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .nt-dots i { animation: nt-note 1.5s ease-in-out infinite; }
+  .nt-dots i:nth-child(2) { animation-delay: 0.2s; }
+  .nt-dots i:nth-child(3) { animation-delay: 0.4s; }
+}
+@keyframes nt-note { 0%, 60%, 100% { opacity: 0.3; } 25% { opacity: 1; } }
+.nt-failed { color: var(--muted); font-size: 0.925rem; line-height: 1.5; padding-left: 12px; border-left: 2px solid var(--line-strong); }
+
+/* Pictures, each with its credit under it. */
+.nt-pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nt-pics.is-one { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
+.nt-pic { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.nt-pic img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 12px; background: var(--wash); border: 1px solid var(--line); }
+.nt-pic-credit { font-size: 0.75rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.nt-pic-link { display: block; border-radius: 12px; }
+.nt-pic-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Sources: small links, each a full row to tap. */
+.nt-sources { display: flex; flex-direction: column; gap: 2px; }
+.nt-sources-label { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.nt-sources ul { list-style: none; margin: 0; padding: 0; }
+.nt-sources a { display: flex; align-items: center; min-height: 44px; font-size: 0.8125rem; font-weight: 600; color: var(--blue-dark);
+  text-decoration: none; overflow-wrap: anywhere; }
+.nt-sources li + li a { border-top: 1px solid var(--line); }
+@media (hover: hover) { .nt-sources a:hover { text-decoration: underline; text-underline-offset: 3px; } }
+
+/* Questions to ask next: they fill the box, never send by themselves. */
+.nt-follows { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-follow { min-height: 44px; max-width: 100%; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); font: inherit; font-size: 0.875rem; line-height: 1.35; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+  transition: border-color 150ms ease-out; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .nt-follow:hover { border-color: var(--blue); } }
+@media (prefers-reduced-motion: no-preference) { .nt-follow:active, .nt-conv:active { transform: scale(0.97); } }
+
+/* ── A change Notes suggests ─────────────────────────────────────────────── */
+.nt-fix { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface); }
+.nt-fix-eyebrow { display: flex; align-items: center; gap: 6px; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue-dark); }
+.nt-fix-eyebrow .ic { width: 15px; height: 15px; }
+.nt-fix-reason { color: var(--ink); line-height: 1.55; overflow-wrap: anywhere; }
+.nt-fix-list, .nt-fix-phrases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.nt-fix-list li { position: relative; padding: 9px 12px 9px 26px; border-radius: 10px; background: var(--wash); color: var(--ink); font-size: 0.9rem; line-height: 1.45; }
+.nt-fix-list li::before { content: ""; position: absolute; left: 12px; top: 1.05em; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+.nt-fix-phrases li { font-family: var(--font-mono); font-size: 0.85rem; color: var(--copy); padding-left: 12px; border-left: 2px solid var(--line-strong); }
+.nt-fix-note { color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
+.nt-fix-why { color: var(--muted); font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+.nt-fix-error { color: var(--danger-text); font-size: 0.875rem; }
+.nt-fix-state { display: flex; align-items: center; gap: 6px; font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.nt-fix.is-applied .nt-fix-state { color: var(--success-text); }
+.nt-fix.is-applied, .nt-fix.is-dismissed, .nt-fix.is-na { border-color: var(--line); }
+.nt-fix.is-dismissed .nt-fix-reason, .nt-fix.is-dismissed .nt-fix-phrases { opacity: 0.6; }
+.nt-fix-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.nt-fix-acts .btn { flex: 1 1 auto; min-height: 46px; }
+
+/* ── Before the first message ────────────────────────────────────────────── */
+.nt-intro { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.nt-intro-head { display: flex; align-items: center; gap: 10px; color: var(--blue-dark); }
+.nt-intro-head .nt-glyph { width: 26px; height: 26px; }
+.nt-intro-title { font-weight: 700; font-size: 1rem; color: var(--ink); }
+.nt-intro-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.nt-intro-list li { position: relative; padding-left: 18px; color: var(--copy); line-height: 1.5; font-size: 0.925rem; }
+.nt-intro-list li::before { content: ""; position: absolute; left: 2px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); opacity: 0.6; }
+.nt-intro-note { color: var(--muted); font-size: 0.875rem; }
+
+/* ── Out of credits ──────────────────────────────────────────────────────── */
+.nt-out { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--wash); }
+/* The free account's way on is Pro, and amber is Pro's alone. */
+.nt-out.is-upsell { border-color: var(--premium-line, var(--line)); background: var(--premium-soft, var(--wash)); }
+.nt-out h3 { margin: 0; font-size: 1rem; }
+.nt-out p { color: var(--copy); line-height: 1.5; }
+.nt-pro { min-height: 46px; margin-top: 4px; }
+
+/* ── The message box: held at the foot of the screen, above the phone's tab bar ── */
+.nt-compose { position: sticky; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 10px 0 12px; background: var(--bg); }
+.nt-note { color: var(--muted); font-size: 0.875rem; }
+.nt-alert { padding: 10px 12px; border-radius: 10px; background: var(--danger-soft); color: var(--danger-text); font-size: 0.875rem; line-height: 1.45; }
+.nt-box { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 16px; border: 1px solid var(--input-line, var(--line-strong)); background: var(--surface);
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out; }
+.nt-box:focus-within { border-color: var(--blue); box-shadow: var(--ring); }
+.nt-box textarea, .nt-box textarea:focus, :root[data-theme="dark"] .nt-box textarea { display: block; width: 100%; min-height: 44px; max-height: 40vh; padding: 10px 10px 6px; border: 0; border-radius: 10px;
+  background: transparent; box-shadow: none; outline: none; resize: none; font: inherit; font-size: 16px; line-height: 1.45; color: var(--ink); }
+.nt-box-row { display: flex; align-items: center; gap: 8px; }
+.nt-attach { position: relative; min-height: 44px; padding: 8px 12px; gap: 6px; font-size: 0.875rem; cursor: pointer; }
+.nt-attach.is-disabled { opacity: 0.5; pointer-events: none; }
+.nt-attach:focus-within { box-shadow: var(--ring); }
+.nt-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.nt-send { margin-left: auto; min-height: 44px; padding: 8px 20px; }
+
+/* The page going with the message: its name, and whether it is written on a staff or in tonic solfa. */
+.nt-pagerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.nt-pagefile { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding-left: 12px; border-radius: 12px; background: var(--wash);
+  border: 1px solid var(--line); color: var(--ink); font-size: 0.875rem; font-weight: 600; }
+.nt-pagefile .ic { width: 16px; height: 16px; color: var(--blue-dark); }
+.nt-pagename { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-pagedrop { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 12px; }
+.nt-notation { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.nt-notation-label { float: left; padding: 0; margin: 0; font-size: 0.8125rem; color: var(--muted); }
+.nt-seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--wash); border: 1px solid var(--line); }
+.nt-seg label { position: relative; display: inline-flex; }
+.nt-seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.nt-seg span { display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px; border-radius: 9px; font-size: 0.875rem; font-weight: 600; color: var(--copy); }
+.nt-seg input:checked + span { background: var(--surface); color: var(--blue-dark); box-shadow: 0 0 0 1px var(--line-strong); }
+.nt-seg input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 1px; }
+.nt-progress { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.nt-offcard p { margin: 0; color: var(--muted); }
+
+/* Notes is a conversation of its own: the support chat's button steps aside while it is open. */
+body.nf-in-notes .nf-support-btn { display: none !important; }
+
+@media (max-width: 640px) {
+  /* Above the tab bar, which sits over the page's foot. */
+  body.has-tabbar .nt-compose { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 641px) {
+  .nt { gap: 18px; }
+  .nt-thread { gap: 32px; }
+  .nt-ask { max-width: 75%; }
+  .nt-fix-acts .btn { flex: 0 0 auto; }
+  .nt-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

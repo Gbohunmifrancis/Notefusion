@@ -49,6 +49,8 @@ public sealed class AssistantTurnConfiguration : IEntityTypeConfiguration<Assist
         builder.HasIndex(t => new { t.UserId, t.CreatedAtUtc });
         // The worker's looks (queued and running turns, every few seconds while any runs) and the sweep's stalled ones.
         builder.HasIndex(t => new { t.Status, t.CreatedAtUtc });
+        // A free account's credits are counted per phone too (AssistantCredits): the Free pool's turns on one device.
+        builder.HasIndex(t => new { t.Pool, t.DeviceFingerprint });
     }
 }
 

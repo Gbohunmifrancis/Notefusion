@@ -1,0 +1,26 @@
+{
+  "about": "Page check: twenty transcriptions whose result carries the hymnbook version (hymn_match) of a hymn from web-site/hymns/pack.json, and the engine's reading with 1 to 3 mistakes planted by NotesBench.cs: wrong_note (a note moved to the next scale tone), lost_beat (a note a beat short, half a beat when it is only one long) and octave_slip (a note an octave from both its neighbours). Where each goes is drawn from a fixed seed and kept only when check_sheet sees exactly the planted bars; the planted bars are computed, never written here. Real photographed pages are measured in Plan 2.",
+  "question": "Check the page I sent against the hymnbook.",
+  "jobs": [
+    { "slug": "all-people-that-on-earth-do-dwell", "mistakes": ["wrong_note"] },
+    { "slug": "jesus-loves-me", "mistakes": ["lost_beat", "octave_slip"] },
+    { "slug": "more-love-to-thee", "mistakes": ["octave_slip", "wrong_note", "lost_beat"] },
+    { "slug": "i-surrender-all", "mistakes": ["lost_beat"] },
+    { "slug": "o-perfect-love", "mistakes": ["wrong_note", "octave_slip"] },
+    { "slug": "the-churchs-one-foundation", "mistakes": ["wrong_note", "lost_beat", "octave_slip"] },
+    { "slug": "immortal-invisible-god-only-wise", "mistakes": ["octave_slip"] },
+    { "slug": "jesus-calls-us-oer-the-tumult", "mistakes": ["wrong_note", "lost_beat"] },
+    { "slug": "my-faith-looks-up-to-thee", "mistakes": ["lost_beat", "wrong_note", "octave_slip"] },
+    { "slug": "rejoice-the-lord-is-king", "mistakes": ["wrong_note"] },
+    { "slug": "come-ye-thankful-people-come", "mistakes": ["octave_slip", "lost_beat"] },
+    { "slug": "lead-us-heavenly-father-lead-us", "mistakes": ["wrong_note", "octave_slip", "lost_beat"] },
+    { "slug": "o-jesus-i-have-promised", "mistakes": ["lost_beat"] },
+    { "slug": "saviour-again-to-thy-dear-name-we-raise", "mistakes": ["wrong_note", "lost_beat"] },
+    { "slug": "tis-so-sweet-to-trust-in-jesus", "mistakes": ["octave_slip", "wrong_note", "lost_beat"] },
+    { "slug": "near-the-cross", "mistakes": ["octave_slip"] },
+    { "slug": "leaning-on-the-everlasting-arms", "mistakes": ["wrong_note", "octave_slip"] },
+    { "slug": "breathe-on-me-breath-of-god", "mistakes": ["lost_beat", "wrong_note", "octave_slip"] },
+    { "slug": "lord-jesus-think-on-me", "mistakes": ["wrong_note"] },
+    { "slug": "how-sweet-the-name-of-jesus-sounds", "mistakes": ["lost_beat", "octave_slip"] }
+  ]
+}

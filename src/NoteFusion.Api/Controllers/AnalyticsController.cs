@@ -91,6 +91,14 @@ public sealed class AnalyticsController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetListenAnalyticsQuery(from, to), ct));
 
     /// <summary>
+    /// The Notes page: conversations, turns, credits by pool, packs bought, token cost and cost per credit, failures by code,
+    /// tool use and proposals. Numbers only, never conversation text (see <see cref="GetAssistantAnalyticsQuery"/>).
+    /// </summary>
+    [HttpGet("assistant")]
+    public async Task<IActionResult> Assistant([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAssistantAnalyticsQuery(from, to), ct));
+
+    /// <summary>
     /// The Hymns recognised page: which hymns people's takes matched, how often, by how many accounts, and how many
     /// kept the hymnbook version (see <see cref="GetRecognisedHymnsQuery"/>). <paramref name="internal"/> counts the
     /// team's own accounts too.

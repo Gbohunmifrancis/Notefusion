@@ -171,6 +171,19 @@
       });
     });
   }
+  /**
+   * A text/event-stream GET (Notes' conversation stream): the same headers as request() and its one refresh-and-retry on a
+   * 401; the Response is handed back for the caller to read, `signal` to let it go.
+   */
+  function openEventStream(path, signal) {
+    function send() {
+      var headers = baseHeaders(), t = tokens();
+      headers.Accept = "text/event-stream";
+      if (t && t.accessToken) headers.Authorization = "Bearer " + t.accessToken;
+      return fetch(API + path, { headers: headers, signal: signal, cache: "no-store" });
+    }
+    return send().then(function (r) { return r.status === 401 ? refresh().then(send, refreshFailed) : r; });
+  }
   /** A GET of bytes rather than JSON (a song's backing): the same headers, token refresh and ApiError as request(). */
   function requestBytes(path) {
     function send() {
@@ -457,6 +470,7 @@
     stopPaymentWatch(); hide($("top-nav")); showTabbar(false); document.body.classList.remove("is-pro");
     $("recents-list").innerHTML = "";
     hide($("practice-chip")); hide($("practice-slot")); hide($("season-carols")); if (window.NfPracticeView) window.NfPracticeView.reset();
+    assistantCheck = null; showAssistant(false); if (window.NfAssistantView) window.NfAssistantView.reset();
   }
   /** The API refused the refresh token: back to the sign-in screen. */
   function sessionEnded() { clearTokens(); forgetAccount(); showAuth(); }
@@ -948,6 +962,7 @@
     var focusSearch = name === "search";
     if (focusSearch) name = "library";
     if (name === "practice" && (guest || !tokens())) name = "transcribe"; // practice is for a signed-in account
+    if (name === "assistant" && (guest || !tokens() || !assistantOn)) name = "transcribe"; // Notes: the accounts it is open to
     if (name !== viewNow) track("Opened view", name);
     viewNow = name;
     try {
@@ -956,9 +971,11 @@
       name === "transcribe" ? url.searchParams.delete("view") : url.searchParams.set("view", name);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (e) { /* the address keeps the old view; nothing depends on it */ }
-    ["transcribe", "library", "practice", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
+    ["transcribe", "library", "practice", "assistant", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
+    // A sheet Notes changed while it was out of sight is drawn now, in a frame the engraver can measure.
+    if (name === "transcribe" && current && current.redraw) { current.redraw = false; showResult(current.result); }
     // A phone's top bar names the section (app.css, under 641 px); Home keeps the logo's name.
-    var section = { library: "Library", practice: "Practice", account: "Account" }[name] || "";
+    var section = { library: "Library", practice: "Practice", assistant: "Notes", account: "Account" }[name] || "";
     $("topbar-title").textContent = section;
     $("topbar-title").parentNode.classList.toggle("has-title", !!section);
     // The nav says where you are, to the eye and to a screen reader; Search lights itself, not Library.
@@ -972,6 +989,7 @@
     if (name === "library") loadLibrary().then(function () { if (focusSearch) $("lib-search").focus(); });
     if (name === "account") renderAccount();
     name === "practice" ? openPracticeView() : leavePracticeView();
+    name === "assistant" ? openAssistantView() : leaveAssistantView();
     closeDrawer(); closeUserMenu();
     window.scrollTo({ top: 0, behavior: glide() });
   }
@@ -1087,6 +1105,132 @@
   function leavePracticeView() {
     practiceViewOpen = false;
     if (window.NfPracticeView) window.NfPracticeView.leave();
+  }
+
+  // ── Notes (assets/assistant-view.js): questions about a sheet, a page of music or a hymn ──
+  // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
+  // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
+  // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
+  var ASSISTANT_CSS = "/assets/assistant-view.css?v=1";
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=1", "/assets/assistant-view.js?v=2"];
+  var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
+  /** The sheet "Ask Notes about this sheet" opens the view on, once. */
+  var assistantAsk = null;
+  function checkAssistant() {
+    if (guest || !tokens()) return Promise.resolve(false);
+    var at = epoch;
+    assistantCheck = request("/api/assistant").then(function () {
+      return loadAsset(ASSISTANT_CSS).then(function () { return true; }, function () { return false; });
+    }, function () { return false; }).then(function (on) {
+      if (at !== epoch) return false;
+      showAssistant(on);
+      if (!on && viewNow === "assistant") setView("transcribe");
+      return on;
+    });
+    return assistantCheck;
+  }
+  function showAssistant(on) {
+    assistantOn = on;
+    document.querySelectorAll('[data-view="assistant"]').forEach(function (b) { b.classList.toggle("hidden", !on); });
+    renderAskNotes();
+  }
+  /** The Library sheet the result shows: a saved one's, or the copy filed when its job finished; none for a guest's preview. */
+  function resultSheetId() {
+    return !guest && current && current.result ? current.savedId || current.filedId || null : null;
+  }
+  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && resultSheetId()); }
+  $("r-ask-notes").addEventListener("click", function () {
+    var id = resultSheetId();
+    if (!id || !assistantOn) return;
+    var r = current.result;
+    assistantAsk = {
+      id: id, title: current.title || current.filedTitle || $("r-title").textContent || "",
+      notes: r.notes || [], key: r.key, timeSignature: r.timeSignature, musicXml: r.musicXml || "", tempo: r.tempo
+    };
+    track("Notes: asked about a sheet");
+    goView("assistant");
+  });
+  function openAssistantView() {
+    assistantViewOpen = true;
+    var at = epoch, root = $("assistant-root"), ask = assistantAsk;
+    assistantAsk = null;
+    var go = function () {
+      if (at !== epoch || !assistantViewOpen) return;
+      window.NfAssistantView.open(root, {
+        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask,
+        onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
+        onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
+        openUpgrade: function () { openUpgrade(); }
+      });
+    };
+    if (window.NfAssistantView) { go(); return; }
+    Promise.all(ASSISTANT_ASSETS.map(loadAsset)).then(go, function () {
+      if (at !== epoch || !assistantViewOpen) return;
+      root.innerHTML = "";
+      var card = document.createElement("div"); card.className = "card";
+      var p = document.createElement("p"); p.textContent = "Notes didn't load. Check your connection and try again.";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; label(b, "restart", "Try again");
+      b.addEventListener("click", function () { assistantAsk = ask; openAssistantView(); });
+      card.appendChild(p); card.appendChild(b); root.appendChild(card);
+    });
+  }
+  function leaveAssistantView() {
+    assistantViewOpen = false;
+    if (window.NfAssistantView) window.NfAssistantView.leave();
+  }
+  /**
+   * The result on screen as Notes makes a change on it, when it is that sheet and not yet saved: a fresh result keeps its
+   * own fixes (and a key or metre moved here) on the page until Save, so the Library's copy alone would miss them. A saved
+   * sheet's are on the server already: null, and Notes reads the Library.
+   */
+  function assistantLiveSheet(id) {
+    if (!current || !current.result || current.savedId || resultSheetId() !== id) return null;
+    var r = current.result;
+    return { id: id, notes: r.notes || [], key: r.key, timeSignature: r.timeSignature, musicXml: r.musicXml || "", tempo: r.tempo };
+  }
+  /**
+   * A change Notes offered, applied to a sheet (the view has kept it, as Fix a note keeps one): the result takes it when
+   * that sheet is the one on screen, drawn when the result is next in sight. A saved sheet's Undo (Fix a note's) takes it
+   * back on the server too; a fresh result's copy carries it to Save, as its own fixes do.
+   */
+  function assistantApplied(sheet) {
+    libraryCache = null;
+    if (!sheet || resultSheetId() !== sheet.id) return;
+    var r = current.result;
+    if (current.savedId === sheet.id) (current.fixUndo = current.fixUndo || []).push({ result: r, said: sheet.said });
+    // A sheet corrected by hand is not asked which doh or which hymn it is: either answer would undo the correction.
+    current.dohAnswered = true; current.hymnAnswered = true;
+    current.result = Object.assign({}, r, {
+      notes: sheet.notes, musicXml: sheet.musicXml || r.musicXml,
+      solfaLines: C.renderLines(sheet.notes, C.keyHeader(r.key), r.timeSignature)
+    });
+    if ($("view-transcribe").classList.contains("hidden")) current.redraw = true; else showResult(current.result);
+  }
+  /**
+   * A bar chip in an answer (or "About …", `bar` null): the sheet it is about, on its staff, that bar in sight. The sheet on
+   * screen is shown again (Back returns to Notes); another is opened from the Library first.
+   */
+  function assistantShowBar(sheetId, bar) {
+    if (!sheetId) return;
+    if (resultSheetId() === sheetId) {
+      if (window.NfBack) NfBack.push(function () { setView("assistant"); });
+      setView("transcribe");
+    } else openSaved(sheetId);
+    if (bar === null || bar === undefined) return;
+    var tries = 0, at = epoch;
+    // The staff is drawn (or the sheet opened) in a moment: looked for until it is, for 8 s at most.
+    (function look() {
+      if (at !== epoch) return;
+      if (viewNow === "transcribe" && resultSheetId() === sheetId) {
+        if ($("r-staff").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
+        var measure = $("sheet").querySelector('g.vf-measure[id="' + bar + '"]');
+        if (measure && measure.getBoundingClientRect().height > 0) {
+          measure.scrollIntoView({ block: "center", inline: "nearest", behavior: glide() });
+          return;
+        }
+      }
+      if (++tries < 40) setTimeout(look, 200);
+    })();
   }
   /**
    * The home chip: the streak and the XP, a tap from today's drill (the phone's Home chip); "Start practising" for an
@@ -2438,6 +2582,10 @@
     /** A link to a view (/app?view=practice, or a reload on the Library): that view, once. */
     function openAskedView() {
       var viewToOpen = viewAsked; viewAsked = null;
+      if (viewToOpen === "assistant") {
+        (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
+        return;
+      }
       if (["library", "practice", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
     }
     // The account as this browser last saw it paints the shell now, instead of a skeleton until /api/me and the
@@ -2491,6 +2639,7 @@
       if (jobToOpen) { dropParam("job"); openJob(jobToOpen); }
       // A link to a view (/app?view=practice, or a reload on the Library): that view, once signed in.
       openAskedView();
+      if (!assistantCheck) checkAssistant();
       loadPracticeChip();
       loadTip();
       // A recording that did not get in last time (a closed tab, a lost connection) is offered again.
@@ -4807,6 +4956,7 @@
         if (lock) lock.classList.toggle("hidden", !locked);
       }
     });
+    renderAskNotes();
     label($("play"), playLocked() ? "lock" : "play", "Play");
     $("play").setAttribute("aria-label", playLocked() ? "Play (Pro)" : "Play");
     playLocked() ? show($("r-play-locked")) : hide($("r-play-locked"));

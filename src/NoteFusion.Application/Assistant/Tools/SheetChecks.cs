@@ -86,8 +86,14 @@ public static class SheetChecks
             return;
         }
         foreach (var number in differing)
-            found.Add(new SheetFinding("hymnbook_differs", number,
-                $"In bar {number} the hymnbook has {Read(theirs.GetValueOrDefault(number))}, the sheet has {Read(mine.GetValueOrDefault(number))}."));
+        {
+            SummaryBar? printed = theirs.GetValueOrDefault(number), ours = mine.GetValueOrDefault(number);
+            // The same notes held for different lengths read alike as syllables, so the lengths say where they differ.
+            found.Add(new SheetFinding("hymnbook_differs", number, Read(printed) == Read(ours) && printed is { Notes.Count: > 0 }
+                ? $"In bar {number} the hymnbook and the sheet have the same notes, {Read(printed)}, but held differently: " +
+                  $"the hymnbook {Lengths(printed)} beats, the sheet {Lengths(ours!)}."
+                : $"In bar {number} the hymnbook has {Read(printed)}, the sheet has {Read(ours)}."));
+        }
     }
 
     private static bool Same(SummaryBar? a, SummaryBar? b)
@@ -103,4 +109,19 @@ public static class SheetChecks
         => bar is null || bar.Notes.Count == 0 ? "no notes" : string.Join(' ', bar.Notes.Select(n => n.Syllable + n.OctaveMark));
 
     private static string Beats(double beats) => beats.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Lengths(SummaryBar bar) => string.Join(' ', bar.Notes.Select(n => Length(n.Beats)));
+
+    // A length as a hymn book's player says it: 1, ½, 1½, ¾; anything else in figures.
+    private static string Length(double beats)
+    {
+        var whole = Math.Floor(beats + Tolerance);
+        var part = beats - whole;
+        var fraction = Math.Abs(part) <= Tolerance ? ""
+            : Math.Abs(part - 0.25) <= Tolerance ? "¼"
+            : Math.Abs(part - 0.5) <= Tolerance ? "½"
+            : Math.Abs(part - 0.75) <= Tolerance ? "¾"
+            : null;
+        return fraction is null ? Beats(beats) : whole == 0 && fraction.Length > 0 ? fraction : Beats(whole) + fraction;
+    }
 }

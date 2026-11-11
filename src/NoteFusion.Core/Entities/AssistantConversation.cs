@@ -22,6 +22,12 @@ public class AssistantConversation : BaseEntity
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 
+    /// <summary>
+    /// When the owner deleted it. The row stays so its turns keep counting the credits they held or were charged (credits are
+    /// counted from turn rows), but what was said is gone and every route treats it as not found.
+    /// </summary>
+    public DateTime? DeletedAtUtc { get; private set; }
+
     public static AssistantConversation Start(Guid userId, Guid? sheetId, DateTime utcNow)
         => new()
         {
@@ -47,6 +53,16 @@ public class AssistantConversation : BaseEntity
     }
 
     public void Touch(DateTime utcNow) => UpdatedAtUtc = utcNow;
+
+    /// <summary>The owner deleted it: hidden for good, its title and summary cleared.</summary>
+    public void Delete(DateTime utcNow)
+    {
+        Title = string.Empty;
+        Summary = null;
+        SummarisedThrough = 0;
+        DeletedAtUtc = utcNow;
+        UpdatedAtUtc = utcNow;
+    }
 }
 
 /// <summary>One question to Notes and its answer, in order within its conversation.</summary>
@@ -150,6 +166,18 @@ public class AssistantTurn : BaseEntity
         Status = AssistantTurnStatus.Failed;
         Stage = null;
         EndedAtUtc = utcNow;
+    }
+
+    /// <summary>
+    /// Its conversation was deleted: what was asked and answered is cleared, while the pool, the credits held and charged, the
+    /// token counts, the device and the time stay, so the credits and the console still count it. The page goes separately.
+    /// </summary>
+    public void Scrub()
+    {
+        Text = string.Empty;
+        AnswerJson = null;
+        Stage = null;
+        ErrorCode = null;
     }
 
     /// <summary>The photo or PDF behind the question is gone from the store; the turn no longer points at it.</summary>

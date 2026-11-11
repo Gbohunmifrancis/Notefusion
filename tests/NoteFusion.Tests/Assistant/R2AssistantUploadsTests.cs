@@ -12,7 +12,7 @@ namespace NoteFusion.Tests.Assistant;
 /// <summary>
 /// The photos and PDFs sent to Notes, in R2 beside the backings, through the real S3 client and the file store's resilience
 /// pipeline, against the scripted bucket the backing tests use: where each is kept, that only pages are taken, that they read
-/// back, and that a closed account's folder goes and nothing else.
+/// back, that a page the store would not delete is handed back, and that a closed account's folder goes and nothing else.
 /// </summary>
 public class R2AssistantUploadsTests
 {
@@ -68,8 +68,14 @@ public class R2AssistantUploadsTests
         var backing = $"backing/{ada:N}/{Guid.NewGuid():N}.mp3";
         bucket.Objects[backing] = Page;
 
-        await rig.Uploads.DeleteAsync([first], default);
+        Assert.Empty(await rig.Uploads.DeleteAsync([first], default));
         Assert.Equal(new[] { second, bolas, backing }.Order(), bucket.Objects.Keys.Order());
+
+        // A store refusing the delete hands the key back, and the page is still there.
+        bucket.RefuseWrites = true;
+        Assert.Equal([second], await rig.Uploads.DeleteAsync([second], default));
+        Assert.Contains(second, bucket.Objects.Keys);
+        bucket.RefuseWrites = false;
 
         await rig.Uploads.DeleteAllForUserAsync(ada, default);
 

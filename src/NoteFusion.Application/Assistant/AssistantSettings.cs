@@ -37,6 +37,15 @@ public sealed class AssistantSettings
     /// <summary>Tool rounds one turn may take before it is asked to answer with what it has.</summary>
     public int MaxToolRounds { get; init; } = 6;
 
+    /// <summary>Tool calls one reply may make; any more in that reply are answered with an error and not run.</summary>
+    public const int MaxCallsPerReply = 4;
+
+    /// <summary>
+    /// What one turn may call of the tools that cost tokens or rows: Wikipedia searches, articles read, Commons searches and
+    /// fixes offered. A call past it is answered with an error and not run. (<c>read_page</c> waits for the page once a turn.)
+    /// </summary>
+    public const int MaxWikiSearches = 2, MaxWikiPages = 3, MaxPictureSearches = 3, MaxFixOffers = 3;
+
     /// <summary>How long a turn waits for its page's transcription.</summary>
     public int PageWaitSeconds { get; init; } = 240;
 

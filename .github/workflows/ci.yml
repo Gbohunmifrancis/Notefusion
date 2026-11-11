@@ -47,8 +47,9 @@ jobs:
       - name: Build
         run: dotnet build NoteFusion.slnx -c Release --no-restore
 
+      # The Notes benches call the Claude API; they run in notes-bench.yml.
       - name: Test
-        run: dotnet test NoteFusion.slnx -c Release --no-build --verbosity minimal
+        run: dotnet test NoteFusion.slnx -c Release --no-build --verbosity minimal --filter "Category!=NotesBench"
 
   python:
     name: Python transcription API

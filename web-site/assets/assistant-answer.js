@@ -1,0 +1,196 @@
+/* How a Notes answer reads on the web (/app?view=assistant, assets/assistant-view.js).
+ *
+ * Pure, so it is tested (tests/assistant-answer.test.mjs):
+ *   segments()       an answer's text cut into words and bar chips: a chip only for a bar the answer lists and the
+ *                    sheet has (bars as the staff numbers them, the pickup bar 0). The text stays text: nothing in it
+ *                    is ever read as markup or a link.
+ *   sheetBars()      a sheet's last bar and whether it opens with a pickup, counted as Fix a note counts them.
+ *   creditsLine()    the header's credits: Pro's month, or a free account's one-time ten; backOn() when Pro's comes back.
+ *   proposalPreview() a change Notes offered, made on the sheet in the browser before it is applied: its phrases in
+ *                    order through Fix a note (assets/sheet-edit.js); the first it cannot follow makes the whole
+ *                    proposal one that does not apply; asChange() words each step as the change it would make.
+ *   pictureCredit()  "Photo: {author} · {licence}" under a picture.
+ *   source(), https() a source as a small link and a picture's addresses: web addresses only, never a script.
+ *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
+ *
+ * Plain script, no build step. Reads window.NfSheetEdit. Exposes window.NfAssistantAnswer.
+ */
+(function () {
+  "use strict";
+
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  // "bar 3", "Bars 5", then the rest of a list or a range: ", 4", " and 6", "–7", " to 9".
+  var BAR = /\b(bars?)(\s+)(\d+)|\b(pickup)\b/gi;
+  var MORE = /^(\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|to\s+|through\s+|&\s*|[–—-]\s*))(\d+)/i;
+
+  /**
+   * `text` as [{text}] and [{bar, text}] pieces in order, the pieces' text joined being `text` itself. A bar becomes a
+   * chip only when the answer lists it in `barNumbers` and the sheet has it: 1 to `sheetBarCount`, or 0 (the pickup)
+   * when `hasPickup`. With no sheet known (`sheetBarCount` 0) nothing is a chip.
+   */
+  function segments(text, barNumbers, sheetBarCount, hasPickup) {
+    text = text == null ? "" : String(text);
+    var listed = {};
+    (barNumbers || []).forEach(function (b) { if (typeof b === "number" && isFinite(b)) listed[b] = true; });
+    var last = Math.max(0, Number(sheetBarCount) || 0);
+    function has(n) { return listed[n] === true && ((n >= 1 && n <= last) || (n === 0 && !!hasPickup && last > 0)); }
+
+    var out = [], at = 0;
+    function words(end) {
+      if (end <= at) return;
+      var piece = text.slice(at, end), prev = out[out.length - 1];
+      if (prev && prev.bar === undefined) prev.text += piece; else out.push({ text: piece });
+      at = end;
+    }
+    function chip(start, end, n) { words(start); out.push({ bar: n, text: text.slice(start, end) }); at = end; }
+
+    BAR.lastIndex = 0;
+    var m;
+    while ((m = BAR.exec(text))) {
+      var end = m.index + m[0].length;
+      if (m[4]) { if (has(0)) chip(m.index, end, 0); continue; }
+      var n = Number(m[3]);
+      if (has(n)) chip(m.index, end, n);
+      var more;
+      while ((more = MORE.exec(text.slice(end)))) {
+        var from = end + more[1].length, to = end + more[0].length, k = Number(more[2]);
+        if (has(k)) chip(from, to, k);
+        end = to;
+      }
+      BAR.lastIndex = end;
+    }
+    words(text.length);
+    return out;
+  }
+
+  /**
+   * {last, pickup}: the number of a sheet's last bar and whether bar 0 (a pickup) opens it; {0, false} with no notes, or with
+   * a cached sheet-edit.js from before it counted bars.
+   */
+  function sheetBars(notes, timeSignature) {
+    var E = window.NfSheetEdit;
+    if (!E || typeof E.beatsPerBar !== "function" || typeof E.barCounter !== "function" || !notes || !notes.length) {
+      return { last: 0, pickup: false };
+    }
+    var perBar = E.beatsPerBar(timeSignature), barOf = E.barCounter(notes, perBar), last = 0, pickup = false;
+    notes.forEach(function (n) {
+      var b = barOf(n);
+      if (b > last) last = b;
+      if (b === 0) pickup = true;
+    });
+    return { last: last, pickup: pickup };
+  }
+
+  /** An API time as a Date in UTC: one written without its zone (as .NET writes some) is UTC all the same. */
+  function utc(value) {
+    if (!value) return null;
+    var s = String(value), d = new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(s) ? s : s + "Z");
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  /**
+   * "12 of 100 credits left this month · back on 1 Dec" for Pro, "3 of your 10 free credits left" for a free account,
+   * with " · 100 bought" when bought credits are left (they are spent after the allowance and never expire).
+   */
+  function creditsLine(credits) {
+    if (!credits) return "";
+    var bought = Math.max(0, credits.boughtLeft | 0);
+    var left = Math.max(0, (credits.remaining | 0) - bought), allowance = Math.max(0, credits.allowance | 0);
+    var line = credits.pro
+      ? left + " of " + allowance + " credits left this month"
+      : left + " of your " + allowance + " free credits left";
+    var back = backOn(credits);
+    if (back) line += " · back on " + back;
+    if (bought) line += " · " + bought + " bought";
+    return line;
+  }
+
+  /** When Pro's month of credits comes back, as "1 Dec" (the first of the month, UTC); null for a free account. */
+  function backOn(credits) {
+    var d = credits && credits.pro ? utc(credits.resetsAtUtc) : null;
+    return d ? d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] : null;
+  }
+
+  /**
+   * The proposal's `edits` (Fix a note phrases) made in order on `notes` (labelled, as a sheet carries them):
+   * {ok: true, notes, said[], from} — `said` what each phrase did, `from[i]` the index in `notes` of the note now at i —
+   * or {ok: false, failed, error} at the first phrase that cannot be followed on the sheet as it now is. `notes` is
+   * never changed.
+   */
+  function proposalPreview(notes, keyText, timeSignature, edits) {
+    var E = window.NfSheetEdit;
+    if (!E || !edits || !edits.length) return { ok: false, failed: 0, error: "There's nothing to change." };
+    var now = notes || [], from = now.map(function (_, i) { return i; }), said = [];
+    for (var i = 0; i < edits.length; i++) {
+      var out = E.edit(now, keyText, timeSignature, String(edits[i] == null ? "" : edits[i]));
+      if (!out || out.error) return { ok: false, failed: i, error: (out && out.error) || "That change can't be made." };
+      var before = from;
+      from = out.from.map(function (k) { return before[k]; });
+      now = out.notes;
+      said.push(out.said);
+    }
+    return { ok: true, notes: now, said: said, from: from };
+  }
+
+  var DOING = { Changed: "Change", Deleted: "Delete", Moved: "Move" };
+  /** What Fix a note said it did ("Changed note 5 …"), as the change a card offers before it is applied ("Change note 5 …"). */
+  function asChange(said) {
+    return String(said == null ? "" : said).replace(/^(Changed|Deleted|Moved)\b/, function (w) { return DOING[w]; });
+  }
+
+  /** The line under a picture: "Photo: {author} · {licence}", either left out when it is not known. */
+  function pictureCredit(picture) {
+    var p = picture || {};
+    var parts = [p.author, p.licence].map(function (s) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim(); })
+      .filter(function (s) { return s; });
+    return "Photo: " + (parts.length ? parts.join(" · ") : "Wikimedia Commons");
+  }
+
+  /** `url` when it is an https address (a picture's image and its page), else null. */
+  function https(url) {
+    try { var u = new URL(String(url)); return u.protocol === "https:" ? u.href : null; } catch (e) { return null; }
+  }
+
+  /**
+   * A source as a small link, {href, label}: "Wikipedia · Amazing Grace", "NoteFusion · amazing grace",
+   * "hymnary.org · how great thou art". Null for anything that is not a web address.
+   */
+  function source(url) {
+    var u;
+    try { u = new URL(String(url)); } catch (e) { return null; }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    var host = u.hostname.replace(/^www\./, ""), last = u.pathname.split("/").filter(Boolean).pop() || "", page;
+    try { page = decodeURIComponent(last); } catch (e) { page = last; }
+    page = page.replace(/_/g, " ");
+    if (/(^|\.)wikipedia\.org$/.test(host)) host = "Wikipedia";
+    else if (/(^|\.)notefusion\.studio$/.test(host)) { host = "NoteFusion"; page = page.replace(/-/g, " "); }
+    return { href: u.href, label: page ? host + " · " + page : host };
+  }
+
+  /** A turn not yet answered or failed. */
+  function waiting(turn) { return !!turn && (turn.status === "queued" || turn.status === "running"); }
+
+  /** What a turn in progress is doing: its stage (the server's words), else where it stands. */
+  function stageLine(turn) {
+    if (turn && turn.stage) return String(turn.stage);
+    return turn && turn.status === "queued" ? "Waiting to start…" : "Thinking it over…";
+  }
+
+  var FAILED = {
+    ASSISTANT_STALLED: "That answer didn't finish. Nothing was charged; please ask again.",
+    ASSISTANT_TOO_LONG: "That needed more steps than Notes takes for one answer. Nothing was charged; try asking in smaller parts.",
+    ASSISTANT_NOT_READ: "That page couldn't be read into a sheet. Nothing was charged; try a sharper photo.",
+    ASSISTANT_STILL_READING: "That page is still being read. Nothing was charged; the sheet will be in your Library when it's ready."
+  };
+  /** Why a turn ended without an answer, and that it cost nothing (a failed turn never does). */
+  function failedLine(turn) {
+    var code = turn && turn.errorCode;
+    return (code && FAILED[code]) || "Notes couldn't answer that. Nothing was charged; please ask again.";
+  }
+
+  window.NfAssistantAnswer = {
+    segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, proposalPreview: proposalPreview, asChange: asChange,
+    pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine
+  };
+})();

@@ -2158,3 +2158,79 @@ export interface SupportThread {
   closed: boolean;
   messages: SupportMessage[];
 }
+
+// ── Notes, the in-app assistant (C# Application/Assistant/AssistantDtos.cs) ─────────────────────────────────────────
+
+/** C# `AssistantCreditsDto`: `remaining` across every pool; `resetsAtUtc` when Pro's month comes back (null on a free account). */
+export interface AssistantCredits {
+  pro: boolean;
+  remaining: number;
+  allowance: number;
+  boughtLeft: number;
+  resetsAtUtc: string | null;
+  /** What the day's ceiling still allows today (UTC). */
+  dailyLeft: number;
+}
+
+/** C# `AssistantConversationDto`: `title` is empty until the first answer names it. */
+export interface AssistantConversation {
+  id: string;
+  title: string;
+  sheetId: string | null;
+  updatedAtUtc: string;
+}
+
+/** A picture in an answer, from Wikimedia Commons with its licence, under its short id in that answer (p1, p2…). */
+export interface AssistantPicture {
+  id: string;
+  thumbUrl: string;
+  filePage: string;
+  author: string;
+  licence: string;
+  credit: string;
+}
+
+/** A change to a saved sheet Notes offered: phrases Fix a note reads; nothing changes until the owner applies it. */
+export interface AssistantProposal {
+  id: string;
+  sheetId: string;
+  edits: string[];
+  reason: string;
+  status: 'offered' | 'applied' | 'dismissed';
+}
+
+/** A turn's answer (C# `AssistantTurnDto.Answer`, a JSON node): bars as the staff numbers them (the pickup is 0). */
+export interface AssistantAnswer {
+  answer: string;
+  bars: number[];
+  pictures: AssistantPicture[];
+  proposals: AssistantProposal[];
+  sources: string[];
+  followUps: string[];
+}
+
+/** C# `AssistantTurnDto`: `stage` says what it is doing while it runs; `answer` once answered. */
+export interface AssistantTurn {
+  id: string;
+  index: number;
+  text: string;
+  status: 'queued' | 'running' | 'answered' | 'failed';
+  stage: string | null;
+  pageJobId: string | null;
+  answer: AssistantAnswer | null;
+  errorCode: string | null;
+  creditsCharged: number;
+  createdAtUtc: string;
+}
+
+/** C# `AssistantHomeDto` (`GET /api/assistant`). */
+export interface AssistantHome {
+  credits: AssistantCredits;
+  conversations: AssistantConversation[];
+}
+
+/** C# `AssistantThreadDto` (`GET /api/assistant/conversations/{id}`): turns oldest first. */
+export interface AssistantThread {
+  conversation: AssistantConversation;
+  turns: AssistantTurn[];
+}

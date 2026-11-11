@@ -267,6 +267,10 @@ services:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Anthropic__Model: ${Anthropic__Model:-}
       Anthropic__Effort: ${Anthropic__Effort:-}
+      # Notes, the in-app assistant (Application/Assistant): off until ASSISTANT_ENABLED is true, then for admins only
+      # until ASSISTANT_ADMINS_ONLY is false. A blank value takes the default.
+      Assistant__Enabled: ${Assistant__Enabled:-false}
+      Assistant__AdminsOnly: ${Assistant__AdminsOnly:-true}
       # Meta's Conversions API: the dataset id and a system user's token (META_DATASET_ID / META_CAPI_TOKEN); off unless both.
       MetaConversions__DatasetId: ${MetaConversions__DatasetId:-}
       MetaConversions__AccessToken: ${MetaConversions__AccessToken:-}

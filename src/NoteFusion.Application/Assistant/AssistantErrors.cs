@@ -16,6 +16,23 @@ public static class AssistantErrors
     public static readonly Error PageType = Error.Validation(
         "ASSISTANT_PAGE_TYPE", "Send a photo (JPG, PNG or WebP) or a PDF.");
 
+    /// <summary>A PDF over 20 MB, which Claude could not be sent (the page type's code, in words that say why).</summary>
+    public static readonly Error PageTooLarge = Error.Validation(
+        PageType.Code, "A PDF can be at most 20 MB. Send a photo of the page, or a PDF of just that page.");
+
+    /// <summary>A free account's message names no phone, so its free credits could not be counted per phone.</summary>
+    public static readonly Error DeviceRequired = Error.Validation(
+        "ASSISTANT_DEVICE_REQUIRED", "Please update the app to keep using Notes' free credits.");
+
+    /// <summary>The code a refused request body has always answered with (the API's validation failures).</summary>
+    public const string ValidationCode = "Validation.Failed";
+
+    public static readonly Error EmptyMessage = Error.Validation(ValidationCode, "Write a message first.");
+
+    public static readonly Error MessageTooLong = Error.Validation(ValidationCode, "A message is at most 2,000 characters.");
+
+    public static readonly Error Notation = Error.Validation(ValidationCode, "Say whether the page is staff or tonic solfa.");
+
     public static readonly Error TooManyEdits = Error.Validation(
         "ASSISTANT_TOO_MANY_EDITS", "Offer at most 10 changes, each a short phrase.");
 
@@ -34,6 +51,18 @@ public static class AssistantErrors
 
     /// <summary>A tool that broke (threw) rather than answering; Claude is told and the turn goes on.</summary>
     public static readonly Error ToolFailed = Error.Failure("ASSISTANT_TOOL_FAILED", "That tool failed; try another way.");
+
+    /// <summary>A call past <see cref="AssistantSettings.MaxCallsPerReply"/> in one reply: not run.</summary>
+    public static readonly Error TooManyCalls = Error.Validation(
+        "ASSISTANT_TOO_MANY_CALLS", $"Too many calls at once; ask for at most {AssistantSettings.MaxCallsPerReply}.");
+
+    /// <summary>A call of <paramref name="tool"/> past what one turn may make of it (<see cref="AssistantTools.TurnLimit"/>): not run.</summary>
+    public static Error EnoughOf(string tool) => Error.Validation(
+        "ASSISTANT_TOOL_LIMIT", $"That is enough {tool} for this message; answer with what you have.");
+
+    /// <summary>A conversation is not deleted while one of its turns is being answered (or is claimed as the delete is written).</summary>
+    public static readonly Error Busy = Error.Conflict(
+        "ASSISTANT_BUSY", "Wait for Notes to finish answering, then delete it.");
 
     public static readonly Error Stalled = Error.Failure(
         "ASSISTANT_STALLED", "That answer didn't finish. Nothing was charged; please ask again.");

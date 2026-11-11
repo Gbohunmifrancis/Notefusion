@@ -221,6 +221,9 @@ public sealed class RecordingAssistantUploads : NoteFusion.Application.Assistant
 
     public System.Collections.Concurrent.ConcurrentQueue<Guid> SweptAccounts { get; } = new();
 
+    /// <summary>Keys the store refuses to delete, as an unreachable or failing R2 would: they are kept and handed back.</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, bool> RefuseToDelete { get; } = new();
+
     public Task<NoteFusion.Shared.Results.Result<string>> SaveAsync(Guid userId, byte[] data, string mediaType, CancellationToken ct)
     {
         var key = $"assistant/{userId:N}/{Guid.NewGuid():N}.{(mediaType == "application/pdf" ? "pdf" : "jpg")}";
@@ -233,14 +236,20 @@ public sealed class RecordingAssistantUploads : NoteFusion.Application.Assistant
             ? data
             : NoteFusion.Application.Assistant.AssistantErrors.NotFound);
 
-    public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    public Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
     {
+        var kept = new List<string>();
         foreach (var key in keys)
         {
+            if (RefuseToDelete.ContainsKey(key))
+            {
+                kept.Add(key);
+                continue;
+            }
             Deleted.Enqueue(key);
             _files.TryRemove(key, out _);
         }
-        return Task.CompletedTask;
+        return Task.FromResult<IReadOnlyCollection<string>>(kept);
     }
 
     public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct)

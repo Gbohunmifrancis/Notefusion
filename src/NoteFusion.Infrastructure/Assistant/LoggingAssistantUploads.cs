@@ -21,7 +21,9 @@ internal sealed class LoggingAssistantUploads(ILogger<LoggingAssistantUploads> l
     public Task<Result<byte[]>> ReadAsync(string key, CancellationToken ct)
         => Task.FromResult<Result<byte[]>>(AssistantErrors.NotFound);
 
-    public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct) => Task.CompletedTask;
+    // Nothing was ever kept, so there is nothing left behind.
+    public Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+        => Task.FromResult<IReadOnlyCollection<string>>([]);
 
     public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct) => Task.CompletedTask;
 }

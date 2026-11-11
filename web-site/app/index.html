@@ -63,6 +63,8 @@
       <button class="nav-item nav-new top-link on" type="button" data-view="transcribe"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg><span>New transcription</span></button>
       <button class="nav-item top-link" type="button" data-view="library"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg><span>Library</span></button>
       <button class="nav-item top-link" type="button" data-view="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg><span>Practice</span></button>
+      <!-- Notes: shown only once GET /api/assistant answers (app.js checkAssistant); its own mark, a bubble holding a quaver. -->
+      <button class="nav-item top-link hidden" type="button" data-view="assistant"><svg class="ic nt-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M12.6 14.4V7.4c1.3.3 2.8 1.1 3.2 2.7"/><ellipse cx="10.75" cy="14.6" rx="1.9" ry="1.45" transform="rotate(-22 10.75 14.6)" fill="currentColor" stroke="none"/></svg><span>Notes</span></button>
       <button class="nav-item top-link" type="button" data-view="search"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-search"/></svg><span>Search</span></button>
       <button class="nav-item top-link" type="button" data-view="account"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-gear"/></svg><span>Account &amp; settings</span></button>
     </nav>
@@ -95,6 +97,7 @@
       <span class="pill pill-free" id="menu-plan">Free</span>
     </div>
     <button class="user-menu-item" type="button" data-view="account" role="menuitem"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-gear"/></svg>Account &amp; settings</button>
+    <button class="user-menu-item hidden" type="button" data-view="assistant" role="menuitem"><svg class="ic nt-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M12.6 14.4V7.4c1.3.3 2.8 1.1 3.2 2.7"/><ellipse cx="10.75" cy="14.6" rx="1.9" ry="1.45" transform="rotate(-22 10.75 14.6)" fill="currentColor" stroke="none"/></svg>Notes</button>
     <button class="user-menu-item" type="button" id="menu-plans" role="menuitem"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-crown"/></svg><span id="menu-plans-label">View all plans</span></button>
     <a class="user-menu-item" href="/#how" id="menu-how" role="menuitem"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-help"/></svg>How it works</a>
     <div class="user-menu-sep" role="separator"></div>
@@ -686,6 +689,8 @@
         <button class="act" type="button" data-tool="chords-card"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg><span>See chords</span></button>
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act act-pro" type="button" data-tool="sing" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg><span>Mark my singing</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
+        <!-- Notes about this sheet (assets/assistant-view.js): only for an account Notes is open to, on a sheet in its Library. -->
+        <button class="act act-notes" type="button" id="r-ask-notes" hidden><svg class="ic nt-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M12.6 14.4V7.4c1.3.3 2.8 1.1 3.2 2.7"/><ellipse cx="10.75" cy="14.6" rx="1.9" ry="1.45" transform="rotate(-22 10.75 14.6)" fill="currentColor" stroke="none"/></svg><span>Ask Notes about this sheet</span></button>
       </div>
       <!-- A free account's sheet outside its trial: playback and Learn my part are Pro (app.js playLocked). -->
       <p class="small muted r-play-locked hidden" id="r-play-locked">Playback and Learn my part are Pro. <button class="btn-link" id="r-play-locked-go" type="button">See Pro</button></p>
@@ -986,6 +991,15 @@
       <div id="practice-root"></div>
     </div>
 
+    <!-- ── Notes: questions about a sheet, a page of music or a hymn (assets/assistant-view.js, loaded when opened) ── -->
+    <div id="view-assistant" class="hidden">
+      <div class="page-head">
+        <h1>Notes</h1>
+        <p>Ask about your sheets, a page of music, or the story of a hymn.</p>
+      </div>
+      <div id="assistant-root"></div>
+    </div>
+
     <!-- ── Account ──────────────────────────────────────────────────── -->
     <div id="view-account" class="hidden">
       <div class="page-head">
@@ -1229,9 +1243,9 @@
 <script src="/assets/user-tip.js?v=1" defer></script>
 <script src="/assets/sse.js?v=1" defer></script>
 <script src="/assets/library-groups.js?v=1" defer></script>
-<script src="/assets/sheet-edit.js?v=1" defer></script>
+<script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=103" defer></script>
+<script src="/assets/app.js?v=105" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=6" defer></script>
