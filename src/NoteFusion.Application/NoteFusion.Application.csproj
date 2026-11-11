@@ -18,6 +18,7 @@
     <EmbeddedResource Include="Support\support-writer.md" LogicalName="NoteFusion.SupportWriter.md" />
     <EmbeddedResource Include="Admin\Advisor\advisor-writer.md" LogicalName="NoteFusion.AdvisorWriter.md" />
     <EmbeddedResource Include="Transcriptions\HymnFinder\hymn-finder.md" LogicalName="NoteFusion.HymnFinder.md" />
+    <EmbeddedResource Include="Assistant\Catalogue\hymn-catalogue.json" LogicalName="NoteFusion.Assistant.HymnCatalogue.json" />
     <EmbeddedResource Include="Practice\Coach\coach-writer.md" LogicalName="NoteFusion.CoachWriter.md" />
     <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.md" LogicalName="NoteFusion.SolfaReader.md" />
     <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.schema.json" LogicalName="NoteFusion.SolfaReader.schema.json" />

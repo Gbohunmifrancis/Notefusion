@@ -1,0 +1,151 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using NoteFusion.Shared.Results;
+
+namespace NoteFusion.Application.Assistant.Tools;
+
+/// <summary>
+/// The hymns, words pages and pieces the website publishes, for Notes' <c>find_hymns</c> and <c>hymn_story</c>. The API
+/// image holds only <c>src/</c>, so <c>tools/blog/lib/assistant-catalogue.mjs</c> writes
+/// <c>Assistant/Catalogue/hymn-catalogue.json</c> at the site build, it is committed (the build's check fails when it is
+/// stale) and embedded here.
+/// </summary>
+public sealed class HymnCatalogue
+{
+    public const string ResourceName = "NoteFusion.Assistant.HymnCatalogue.json";
+    private const int TitleWeight = 3;
+    private const int OtherWeight = 1;
+
+    private static readonly Lazy<HymnCatalogue> Instance = new(ReadEmbedded);
+
+    private readonly List<Entry> _entries;
+    private readonly Dictionary<string, JsonObject> _bySlug;
+
+    private HymnCatalogue(JsonArray entries)
+    {
+        _entries = [];
+        _bySlug = new(StringComparer.Ordinal);
+        foreach (var node in entries.OfType<JsonObject>())
+        {
+            var slug = Text(node, "slug");
+            _bySlug[slug] = node;
+            _entries.Add(new Entry(
+                node,
+                slug,
+                Words(Text(node, "title")),
+                Words(Text(node, "firstLine")),
+                Words(Text(node, "tune") + " " + Text(node, "metre") + " " + string.Join(' ', Occasions(node))),
+                Fold(Text(node, "tune")),
+                Fold(Text(node, "metre")),
+                Occasions(node).Select(Fold).ToList()));
+        }
+    }
+
+    public static HymnCatalogue Load() => Instance.Value;
+
+    public int Count => _entries.Count;
+
+    /// <summary>
+    /// Entries whose title, first line, tune, metre or occasion words (every word of the query, case and accents ignored)
+    /// match, title and first-line matches ranked above the rest; <paramref name="occasion"/> (equals), <paramref name="metre"/>
+    /// and <paramref name="tune"/> (contain) filter. At most <paramref name="limit"/> (1 to 20) as
+    /// <c>{slug, title, firstLine, tune, metre, url}</c>.
+    /// </summary>
+    public JsonNode Find(string? query, string? occasion, string? metre, string? tune, int limit = 10)
+    {
+        limit = Math.Clamp(limit, 1, 20);
+        var words = Words(query);
+        var occ = Fold(occasion);
+        var met = Fold(metre);
+        var tun = Fold(tune);
+
+        var hits = new List<(Entry E, int Score)>();
+        foreach (var e in _entries)
+        {
+            if (occ.Length > 0 && !e.Occasions.Contains(occ)) continue;
+            if (met.Length > 0 && !e.Metre.Contains(met, StringComparison.Ordinal)) continue;
+            if (tun.Length > 0 && !e.Tune.Contains(tun, StringComparison.Ordinal)) continue;
+
+            var score = 0;
+            var all = true;
+            foreach (var w in words)
+            {
+                var s = Math.Max(Weight(e.Title, w, TitleWeight), Math.Max(Weight(e.FirstLine, w, TitleWeight), Weight(e.Other, w, OtherWeight)));
+                if (s == 0) { all = false; break; }
+                score += s;
+            }
+            if (all) hits.Add((e, score));
+        }
+
+        var result = new JsonArray();
+        foreach (var (e, _) in hits.OrderByDescending(h => h.Score).ThenBy(h => h.E.Slug, StringComparer.Ordinal).Take(limit))
+        {
+            result.Add(new JsonObject
+            {
+                ["slug"] = e.Slug,
+                ["title"] = Text(e.Node, "title"),
+                ["firstLine"] = Text(e.Node, "firstLine"),
+                ["tune"] = Text(e.Node, "tune"),
+                ["metre"] = Text(e.Node, "metre"),
+                ["url"] = Text(e.Node, "url"),
+            });
+        }
+        return result;
+    }
+
+    /// <summary>The whole entry (credits, when the words were published, about, address), or not found.</summary>
+    public Result<JsonNode> Story(string slug)
+        => !string.IsNullOrWhiteSpace(slug) && _bySlug.TryGetValue(slug.Trim(), out var node)
+            ? Result.Success<JsonNode>(node.DeepClone())
+            : Result.Failure<JsonNode>(AssistantErrors.NotFound);
+
+    // A word in the title or first line counts in full, a prefix of one a little less than a whole word.
+    private static int Weight(string[] haystack, string word, int weight)
+    {
+        var best = 0;
+        foreach (var h in haystack)
+        {
+            if (h == word) return weight * 2;
+            if (h.StartsWith(word, StringComparison.Ordinal)) best = Math.Max(best, weight);
+        }
+        return best;
+    }
+
+    private static string Text(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+
+    private static IEnumerable<string> Occasions(JsonObject o)
+        => o["occasions"] is JsonArray a ? a.Select(x => x?.GetValue<string>() ?? "").Where(x => x.Length > 0) : [];
+
+    private static string[] Words(string? text)
+    {
+        var folded = Fold(text);
+        var sb = new StringBuilder(folded.Length);
+        foreach (var c in folded) sb.Append(char.IsLetterOrDigit(c) ? c : ' ');
+        return sb.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    // Lower case, accents taken off, curly apostrophes dropped ("Twas").
+    private static string Fold(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        var sb = new StringBuilder(text.Length);
+        foreach (var c in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            if (c is '\'' or '’' or '‘') continue;
+            sb.Append(char.ToLowerInvariant(c));
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static HymnCatalogue ReadEmbedded()
+    {
+        using var stream = typeof(HymnCatalogue).Assembly.GetManifestResourceStream(ResourceName)
+            ?? throw new InvalidOperationException($"The embedded resource {ResourceName} is missing.");
+        return new HymnCatalogue(JsonNode.Parse(stream)!.AsArray());
+    }
+
+    private sealed record Entry(JsonObject Node, string Slug, string[] Title, string[] FirstLine, string[] Other, string Tune, string Metre, List<string> Occasions);
+}
