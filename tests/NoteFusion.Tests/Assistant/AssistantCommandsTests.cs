@@ -54,9 +54,13 @@ public class AssistantCommandsTests
             AssertOff(await calls.SendAsync(conversation.Id, "Hello?"));
             AssertOff(await calls.SendAsync(conversation.Id, "Read this.", Page.Png(), "page.png", "staff"));
             AssertOff(await calls.DecideAsync(proposal.Id, applied: true));
+            // A message Notes would refuse is still only "not here": nothing says the route exists.
+            AssertOff(await calls.SendAsync(conversation.Id, "  "));
+            AssertOff(await calls.SendAsync(conversation.Id, new string('x', 2001)));
+            AssertOff(await calls.SendAsync(conversation.Id, "Read this.", Page.Png(), "page.gif", "braille"));
         }
 
-        Assert.Equal(1, await rig.H.Db.AssistantConversations.AsNoTracking().CountAsync());
+        Assert.Null((await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync()).DeletedAtUtc);
         Assert.Equal(1, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
         Assert.Equal(AssistantProposalStatus.Offered, (await rig.H.Db.AssistantProposals.AsNoTracking().SingleAsync()).Status);
         Assert.Empty(rig.Submitted);
@@ -169,6 +173,8 @@ public class AssistantCommandsTests
         Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
         Assert.Equal(0, (await rig.BalanceAsync(femi)).AllowanceUsed);
         Assert.Equal(jobs, await rig.H.Db.TranscriptionJobs.AsNoTracking().CountAsync());
+        // Kept before it was sent, and deleted when the transcription was refused.
+        Assert.Single(rig.H.AssistantUploads.Deleted);
         Assert.Empty(rig.H.AssistantUploads.Files);
 
         // A page the engine itself refuses is refused with its code, and nothing is kept.
@@ -180,6 +186,7 @@ public class AssistantCommandsTests
 
         Assert.Equal(TranscriptionErrors.InvalidAudio.Code, rejected.Error.Code);
         Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Equal(2, rig.H.AssistantUploads.Deleted.Count);
         Assert.Empty(rig.H.AssistantUploads.Files);
 
         // A message without a page still goes: the week's transcriptions are not Notes' credits.
@@ -197,7 +204,41 @@ public class AssistantCommandsTests
 
         Assert.Equal("ASSISTANT_PAGE_TYPE", refused.Error.Code);
         Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
         Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task A_page_the_store_cannot_keep_is_refused_before_its_transcription_starts()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        rig.Uploads = new RefusingUploads();
+
+        var refused = await rig.As(femi).SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.png", "staff");
+
+        Assert.Equal(ProviderErrors.UnavailableCode, refused.Error.Code);
+        Assert.Empty(rig.Submitted);
+        Assert.Equal(0, await rig.H.Db.TranscriptionJobs.AsNoTracking().CountAsync());
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task A_message_whose_request_ends_once_its_page_is_sent_still_queues_its_turn()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        using var request = new CancellationTokenSource();
+        // The client hangs up just as the page's transcription has started.
+        rig.AfterSubmit = request.Cancel;
+
+        var sent = await rig.As(femi).SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.png", "staff", request.Token);
+
+        Assert.True(sent.IsSuccess);
+        var job = await rig.H.Db.TranscriptionJobs.AsNoTracking().SingleAsync();
+        Assert.Equal(job.JobId, (await rig.H.Db.AssistantTurns.AsNoTracking().SingleAsync()).PageJobId);
     }
 
     [Fact]
@@ -317,27 +358,91 @@ public class AssistantCommandsTests
     }
 
     [Fact]
-    public async Task Deleting_a_conversation_deletes_its_turns_and_page_files()
+    public async Task Deleting_a_conversation_hides_it_clears_its_turns_and_deletes_their_pages()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var calls = rig.As(femi);
+        var conversation = rig.Conversation(femi);
+        var withPage = rig.Turn(conversation, "Check this page", AssistantTurnStatus.Answered, credits: 4, page: true);
+        rig.Turn(conversation, "And bar 3?", AssistantTurnStatus.Failed);
+        var offered = rig.Proposal(withPage, Guid.NewGuid());
+        conversation.Rename("Check this page");
+        conversation.Summarised("Femi sent a page of Abide with Me.", 1, Now.AddMinutes(-20));
+        rig.H.Db.SaveChanges();
+        var other = rig.Conversation(femi);
+        var kept = rig.Turn(other, "Another?", AssistantTurnStatus.Answered, page: true);
+        rig.Proposal(kept, Guid.NewGuid());
+        var (page, keptPage) = (withPage.PageUploadKey!, kept.PageUploadKey!);
+        var before = (await rig.BalanceAsync(femi)).AllowanceUsed;
+
+        var deleted = await calls.DeleteAsync(conversation.Id);
+
+        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
+        // Hidden everywhere, its title and summary gone; the row stays for its turns' credits.
+        var row = await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync(c => c.Id == conversation.Id);
+        Assert.Equal(((DateTime?)Now, "", (string?)null), (row.DeletedAtUtc, row.Title, row.Summary));
+        Assert.Equal([other.Id], (await calls.HomeAsync()).Value.Conversations.Select(c => c.Id));
+        AssertNotFound(await calls.ThreadAsync(conversation.Id));
+        AssertNotFound(await calls.SendAsync(conversation.Id, "Hello again?"));
+        AssertNotFound(await calls.DeleteAsync(conversation.Id));
+        AssertNotFound(await calls.DecideAsync(offered.Id, applied: true));
+
+        // Its turns keep their credits and lose what was said and their pages.
+        var turns = await rig.H.Db.AssistantTurns.AsNoTracking().Where(t => t.ConversationId == conversation.Id).OrderBy(t => t.Index).ToListAsync();
+        Assert.Equal(
+            [(AssistantTurnStatus.Answered, 4, 4), (AssistantTurnStatus.Failed, 2, 0)],
+            turns.Select(t => (t.Status, t.CreditsHeld, t.CreditsCharged)));
+        Assert.All(turns, t => Assert.Equal(("", (string?)null, (string?)null, (string?)null), (t.Text, t.AnswerJson, t.Stage, t.ErrorCode)));
+        Assert.All(turns, t => Assert.Equal(((string?)null, (string?)null), (t.PageUploadKey, t.PageJobId)));
+        Assert.Equal(before, (await rig.BalanceAsync(femi)).AllowanceUsed);
+        Assert.Equal([page], rig.H.AssistantUploads.Deleted);
+        Assert.Equal([keptPage], rig.H.AssistantUploads.Files.Keys);
+        Assert.Equal([kept.Id], await rig.H.Db.AssistantProposals.AsNoTracking().Select(p => p.TurnId).ToListAsync());
+
+        // The other conversation is as it was; and the delete held the account's message lease.
+        var untouched = await rig.H.Db.AssistantTurns.AsNoTracking().SingleAsync(t => t.Id == kept.Id);
+        Assert.Equal(("Another?", keptPage), (untouched.Text, untouched.PageUploadKey));
+        Assert.Contains($"assistant-user:{femi.Id}", rig.Gate.Keys);
+    }
+
+    [Fact]
+    public async Task A_deleted_conversation_does_not_hand_its_credits_back()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var calls = rig.As(femi);
+        var conversation = rig.Conversation(femi);
+        // The ten free credits, spent over five days, the last today.
+        for (var day = 0; day < 5; day++)
+            rig.Turn(conversation, $"Question {day}", AssistantTurnStatus.Answered, AssistantCreditPool.Free, 2, Now.AddDays(day - 4));
+        var fresh = rig.Conversation(femi);
+        var before = (await calls.HomeAsync()).Value.Credits;
+        Assert.Equal("ASSISTANT_NO_CREDITS", (await calls.SendAsync(fresh.Id, "One more?")).Error.Code);
+
+        Assert.True((await calls.DeleteAsync(conversation.Id)).IsSuccess);
+
+        Assert.Equal(10, (await rig.BalanceAsync(femi)).AllowanceUsed);
+        Assert.Equal(before, (await calls.HomeAsync()).Value.Credits);
+        Assert.Equal((0, 38), (before.Remaining, before.DailyLeft));
+        Assert.Equal("ASSISTANT_NO_CREDITS", (await calls.SendAsync(fresh.Id, "One more?")).Error.Code);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync(t => t.ConversationId == fresh.Id));
+    }
+
+    [Fact]
+    public async Task A_message_still_waiting_in_a_deleted_conversation_never_runs_and_costs_nothing()
     {
         using var rig = new Rig();
         var femi = rig.Admin("femi@example.com");
         var conversation = rig.Conversation(femi);
-        var withPage = rig.Turn(conversation, "Check this page", AssistantTurnStatus.Answered, page: true);
-        rig.Turn(conversation, "And bar 3?", AssistantTurnStatus.Failed);
-        rig.Turn(conversation, "And bar 4?", AssistantTurnStatus.Queued);
-        rig.Proposal(withPage, Guid.NewGuid());
-        var other = rig.Conversation(femi);
-        var kept = rig.Turn(other, "Another?", AssistantTurnStatus.Answered, page: true);
-        rig.Proposal(kept, Guid.NewGuid());
+        var waiting = rig.Turn(conversation, "And bar 4?", AssistantTurnStatus.Queued);
+        Assert.Equal(2, (await rig.BalanceAsync(femi)).AllowanceUsed);
 
-        var deleted = await rig.As(femi).DeleteAsync(conversation.Id);
+        Assert.True((await rig.As(femi).DeleteAsync(conversation.Id)).IsSuccess);
 
-        Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
-        Assert.Equal([other.Id], await rig.H.Db.AssistantConversations.AsNoTracking().Select(c => c.Id).ToListAsync());
-        Assert.Equal([kept.Id], await rig.H.Db.AssistantTurns.AsNoTracking().Select(t => t.Id).ToListAsync());
-        Assert.Equal([kept.Id], await rig.H.Db.AssistantProposals.AsNoTracking().Select(p => p.TurnId).ToListAsync());
-        Assert.Equal([withPage.PageUploadKey!], rig.H.AssistantUploads.Deleted);
-        Assert.Equal([kept.PageUploadKey!], rig.H.AssistantUploads.Files.Keys);
+        var row = await rig.H.Db.AssistantTurns.AsNoTracking().SingleAsync(t => t.Id == waiting.Id);
+        Assert.Equal((AssistantTurnStatus.Failed, 0, ""), (row.Status, row.CreditsCharged, row.Text));
+        Assert.Equal(0, (await rig.BalanceAsync(femi)).AllowanceUsed);
     }
 
     [Fact]
@@ -346,15 +451,15 @@ public class AssistantCommandsTests
         using var rig = new Rig();
         var femi = rig.Admin("femi@example.com");
         var running = rig.Conversation(femi);
-        rig.Turn(running, "Check this page", AssistantTurnStatus.Running, page: true);
+        var answering = rig.Turn(running, "Check this page", AssistantTurnStatus.Running, page: true);
 
         var busy = await rig.As(femi).DeleteAsync(running.Id);
 
         Assert.Equal(("ASSISTANT_BUSY", ErrorType.Conflict), (busy.Error.Code, busy.Error.Type));
         Assert.Equal("Wait for Notes to finish answering, then delete it.", busy.Error.Message);
-        Assert.Equal(1, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Equal("Check this page", (await rig.H.Db.AssistantTurns.AsNoTracking().SingleAsync(t => t.Id == answering.Id)).Text);
 
-        // The worker claiming a queued turn as the delete is written: refused the same way, the turn and its page kept.
+        // The worker claiming a queued turn as the delete is written: refused the same way, nothing changed, the page kept.
         var queued = rig.Conversation(femi);
         var turn = rig.Turn(queued, "Check this page", AssistantTurnStatus.Queued, page: true);
         rig.Proposal(turn, Guid.NewGuid());
@@ -364,8 +469,9 @@ public class AssistantCommandsTests
         var raced = await rig.As(femi, db: racing).DeleteAsync(queued.Id);
 
         Assert.Equal("ASSISTANT_BUSY", raced.Error.Code);
-        Assert.Equal(2, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
-        Assert.Equal(2, await rig.H.Db.AssistantConversations.AsNoTracking().CountAsync());
+        Assert.All(await rig.H.Db.AssistantConversations.AsNoTracking().ToListAsync(), c => Assert.Null(c.DeletedAtUtc));
+        var claimed = await rig.H.Db.AssistantTurns.AsNoTracking().SingleAsync(t => t.Id == turn.Id);
+        Assert.Equal((AssistantTurnStatus.Running, "Check this page", turn.PageUploadKey), (claimed.Status, claimed.Text, claimed.PageUploadKey));
         Assert.Equal(1, await rig.H.Db.AssistantProposals.AsNoTracking().CountAsync());
         Assert.Empty(rig.H.AssistantUploads.Deleted);
     }
@@ -439,21 +545,29 @@ public class AssistantCommandsTests
     }
 
     [Fact]
-    public void A_message_is_words_or_a_page_and_a_page_is_a_photo_or_PDF_read_as_staff_or_solfa()
+    public async Task A_message_is_words_or_a_page_and_a_page_is_a_photo_or_PDF_read_as_staff_or_solfa()
     {
-        var validator = new SendAssistantMessageCommandValidator();
-        var id = Guid.NewGuid();
-        Assert.True(validator.Validate(new SendAssistantMessageCommand(id, "What is a fe?", null, null, null, null)).IsValid);
-        Assert.False(validator.Validate(new SendAssistantMessageCommand(id, "  ", null, null, null, null)).IsValid);
-        Assert.False(validator.Validate(new SendAssistantMessageCommand(id, new string('x', 2001), null, null, null, null)).IsValid);
-        Assert.True(validator.Validate(new SendAssistantMessageCommand(id, new string('x', 2000), null, null, null, null)).IsValid);
-        // A page may come with no words.
-        Assert.True(validator.Validate(new SendAssistantMessageCommand(id, "", new MemoryStream([1]), "page.JPG", "image/jpeg", "Solfa")).IsValid);
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        var calls = rig.As(femi);
+
+        Assert.Equal(AssistantErrors.EmptyMessage, (await calls.SendAsync(conversation.Id, "  ")).Error);
+        Assert.Equal(AssistantErrors.MessageTooLong, (await calls.SendAsync(conversation.Id, new string('x', 2001))).Error);
+        Assert.Equal(AssistantErrors.PageType, (await calls.SendAsync(conversation.Id, "Read it", Page.Png(), "page.gif", null)).Error);
+        Assert.Equal(AssistantErrors.PageType, (await calls.SendAsync(conversation.Id, "Read it", Page.Png(), null, null)).Error);
+        Assert.Equal(AssistantErrors.Notation, (await calls.SendAsync(conversation.Id, "Read it", Page.Png(), "page.png", "braille")).Error);
+        // A body Notes refuses is the API's validation failure, as a pipeline validator's was.
+        Assert.Equal(("Validation.Failed", ErrorType.Validation), (AssistantErrors.EmptyMessage.Code, AssistantErrors.EmptyMessage.Type));
+        Assert.Empty(rig.Submitted);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+
+        Assert.True((await calls.SendAsync(conversation.Id, new string('x', 2000))).IsSuccess);
+        // A page may come with no words, named in any case, read as staff or solfa.
+        Assert.True((await calls.SendAsync(conversation.Id, "", Page.Png(), "page.JPG", "Staff")).IsSuccess);
         foreach (var name in new[] { "a.jpeg", "a.png", "a.webp", "a.pdf" })
-            Assert.True(validator.Validate(new SendAssistantMessageCommand(id, "Read it", new MemoryStream([1]), name, null, "staff")).IsValid);
-        Assert.False(validator.Validate(new SendAssistantMessageCommand(id, "Read it", new MemoryStream([1]), "a.gif", null, null)).IsValid);
-        Assert.False(validator.Validate(new SendAssistantMessageCommand(id, "Read it", new MemoryStream([1]), null, null, null)).IsValid);
-        Assert.False(validator.Validate(new SendAssistantMessageCommand(id, "Read it", new MemoryStream([1]), "a.pdf", null, "braille")).IsValid);
+            Assert.NotNull(AssistantPageFiles.MediaTypeOf(name));
+        Assert.True(AssistantPageFiles.IsNotation(null) && AssistantPageFiles.IsNotation("solfa") && AssistantPageFiles.IsNotation(" SOLFA "));
     }
 
     [Fact]
@@ -522,7 +636,7 @@ public class AssistantCommandsTests
             => new GetAssistantThreadQueryHandler(db, _caller, settings).Handle(new GetAssistantThreadQuery(conversationId), default);
 
         public Task<Result> DeleteAsync(Guid conversationId)
-            => new DeleteAssistantConversationCommandHandler(db, _caller, settings)
+            => new DeleteAssistantConversationCommandHandler(db, _caller, rig.H.Clock, rig.Gate, rig.Uploads, settings)
                 .Handle(new DeleteAssistantConversationCommand(conversationId), default);
 
         public Task<Result> DecideAsync(Guid proposalId, bool applied)
@@ -530,13 +644,14 @@ public class AssistantCommandsTests
                 .Handle(new DecideAssistantProposalCommand(proposalId, applied), default);
 
         public Task<Result<AssistantTurnDto>> SendAsync(
-            Guid conversationId, string text, byte[]? page = null, string? fileName = null, string? notation = null)
+            Guid conversationId, string text, byte[]? page = null, string? fileName = null, string? notation = null,
+            CancellationToken ct = default)
             => new SendAssistantMessageCommandHandler(
                     db, _caller, rig.H.Clock, _device, rig.Gate, new TranscribingSender(rig, userId, device),
-                    rig.H.AssistantUploads, new PageImages(), settings)
+                    rig.Uploads, new PageImages(), settings)
                 .Handle(new SendAssistantMessageCommand(
                     conversationId, text, page is null ? null : new MemoryStream(page), fileName,
-                    page is null ? null : "application/octet-stream", notation), default);
+                    page is null ? null : "application/octet-stream", notation), ct);
 
         /// <summary>A transcription submitted on its own (the Record screen's), through the same handler a page goes through.</summary>
         public Task<Result<string>> TranscribeAsync(string fileName)
@@ -561,7 +676,9 @@ public class AssistantCommandsTests
             var handler = new SubmitTranscriptionCommandHandler(
                 rig.Api, rig.H.Db, new StubCurrentUser(userId), rig.H.Clock, new StubDeviceFingerprint(device),
                 rig.H.DeviceRegister, rig.H.Activity(userId, device), rig.H.QuotaGate, rig.Reader);
-            return (TResponse)(object)await handler.Handle(submit with { Audio = new MemoryStream(copy.ToArray()) }, cancellationToken);
+            var submitted = await handler.Handle(submit with { Audio = new MemoryStream(copy.ToArray()) }, cancellationToken);
+            rig.AfterSubmit?.Invoke();
+            return (TResponse)(object)submitted;
         }
 
         public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default) where TRequest : IRequest
@@ -578,12 +695,22 @@ public class AssistantCommandsTests
 
     private sealed class Rig : IDisposable
     {
-        public Rig() => Gate = new KeyRecordingGate(H.QuotaGate);
+        public Rig()
+        {
+            Gate = new KeyRecordingGate(H.QuotaGate);
+            Uploads = H.AssistantUploads;
+        }
 
         public TestHarness H { get; } = new(Now);
         public FakeApi Api { get; } = new();
         public KeyRecordingGate Gate { get; }
         public ISolfaPageReader? Reader { get; set; }
+
+        /// <summary>The page store the handlers use: the harness's (which its interceptor deletes from) unless a test says otherwise.</summary>
+        public IAssistantUploads Uploads { get; set; }
+
+        /// <summary>Run once a page's transcription has been submitted, before the send handler goes on.</summary>
+        public Action? AfterSubmit { get; set; }
         public List<(SubmitTranscriptionCommand Command, byte[] Bytes)> Submitted { get; } = [];
 
         public Calls As(User user, AssistantSettings? settings = null, IApplicationDbContext? db = null)
@@ -672,6 +799,20 @@ public class AssistantCommandsTests
             => AssistantCredits.ReadAsync(H.Db, H.Clock, On, user.Id, StubDeviceFingerprint.OwnPhone(user.Id), default);
 
         public void Dispose() => H.Dispose();
+    }
+
+    /// <summary>A page store that is down: it keeps nothing.</summary>
+    private sealed class RefusingUploads : IAssistantUploads
+    {
+        public Task<Result<string>> SaveAsync(Guid userId, byte[] data, string mediaType, CancellationToken ct)
+            => Task.FromResult<Result<string>>(ProviderErrors.Unavailable);
+
+        public Task<Result<byte[]>> ReadAsync(string key, CancellationToken ct) => throw new NotSupportedException();
+
+        public Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+            => throw new NotSupportedException();
+
+        public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
     }
 
     /// <summary>The handlers' gate, recording every key taken, over the harness's own (which the transcription's handler takes).</summary>

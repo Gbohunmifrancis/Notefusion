@@ -44,7 +44,10 @@ public sealed class AssistantController : ApiControllerBase
     public async Task<IActionResult> Thread(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetAssistantThreadQuery(id), ct));
 
-    /// <summary>The conversation, its turns and their pages; 409 <c>ASSISTANT_BUSY</c> while one is being answered.</summary>
+    /// <summary>
+    /// The conversation, hidden for good with what was said in it and its pages (its turns still count the credits they used);
+    /// 409 <c>ASSISTANT_BUSY</c> while one is being answered.
+    /// </summary>
     [HttpDelete("conversations/{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new DeleteAssistantConversationCommand(id), ct));

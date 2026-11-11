@@ -1,4 +1,3 @@
-using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Assistant.Tools;
@@ -14,7 +13,7 @@ namespace NoteFusion.Application.Assistant;
 // Notes' API (AssistantController): the home (credits and conversations), a conversation opened (on a sheet the caller may read),
 // its thread, its delete, a message (with a page sent for transcription as it goes) and a proposal applied or dismissed. Every one
 // asks AssistantAccess first, so while Notes is off or not allowed each answers 404 ASSISTANT_OFF; anything that is not the
-// caller's own is ASSISTANT_NOT_FOUND.
+// caller's own, or a conversation they deleted, is ASSISTANT_NOT_FOUND.
 
 /// <summary>
 /// The keys a message holds on the quota gate while it counts and holds its credits: the account's, and for a free account its
@@ -73,7 +72,7 @@ public sealed class GetAssistantHomeQueryHandler(
 
         var balance = await AssistantCredits.ReadAsync(db, clock, settings, userId, device.Current, ct);
         var conversations = await db.AssistantConversations.AsNoTracking()
-            .Where(c => c.UserId == userId)
+            .Where(c => c.UserId == userId && c.DeletedAtUtc == null)
             .OrderByDescending(c => c.UpdatedAtUtc)
             .Take(GetAssistantHomeQuery.Conversations)
             .Select(c => new AssistantConversationDto(c.Id, c.Title, c.SheetId, c.UpdatedAtUtc))
@@ -126,7 +125,7 @@ public sealed class GetAssistantThreadQueryHandler(IApplicationDbContext db, ICu
         var userId = user.UserId!.Value;
 
         var conversation = await db.AssistantConversations.AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId, ct);
+            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
         if (conversation is null)
             return AssistantErrors.NotFound;
 
@@ -148,24 +147,34 @@ public sealed class GetAssistantThreadQueryHandler(IApplicationDbContext db, ICu
 }
 
 /// <summary>
-/// Deletes a conversation of the caller's with its turns and their proposals; each turn's page leaves the store as the delete
-/// commits (<c>AssistantUploadCleanupInterceptor</c>, which sees only the turns loaded here). Refused with
-/// <see cref="AssistantErrors.Busy"/> while a turn is being answered, or when the worker claims one as the delete is written.
+/// Deletes a conversation of the caller's. Its row and its turns' rows stay, so the credits they held or were charged still count
+/// (credits are counted from turn rows; deleting them handed the credits back), but what was said goes: the conversation is
+/// hidden and its title and summary cleared, each turn's question and answer cleared (<see cref="AssistantTurn.Scrub"/>), a turn
+/// still waiting ended uncharged so it never runs, the proposals deleted, and the pages deleted from the store once that is saved
+/// (a page the store kept stays named for the 7-day sweep). Refused with <see cref="AssistantErrors.Busy"/> while a turn is being
+/// answered, or when the worker claims one as the delete is written. Holds the account's message lease
+/// (<see cref="AssistantGate.UserKey"/>), so a message and a delete never interleave.
 /// </summary>
 public sealed record DeleteAssistantConversationCommand(Guid ConversationId) : IRequest<Result>;
 
-public sealed class DeleteAssistantConversationCommandHandler(IApplicationDbContext db, ICurrentUser user, AssistantSettings settings)
+public sealed class DeleteAssistantConversationCommandHandler(
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IQuotaGate gate, IAssistantUploads uploads,
+    AssistantSettings settings)
     : IRequestHandler<DeleteAssistantConversationCommand, Result>
 {
+    /// <summary>A waiting turn's end when its conversation is deleted (cleared by the scrub with the rest).</summary>
+    private const string Deleted = "ASSISTANT_DELETED";
+
     public async Task<Result> Handle(DeleteAssistantConversationCommand request, CancellationToken ct)
     {
         var access = await AssistantAccess.CheckAsync(settings, user, db, ct);
         if (access.IsFailure)
             return access.Error;
         var userId = user.UserId!.Value;
+        await using var lease = await gate.AcquireAsync(AssistantGate.UserKey(userId), ct);
 
         var conversation = await db.AssistantConversations
-            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId, ct);
+            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
         if (conversation is null)
             return AssistantErrors.NotFound;
 
@@ -176,18 +185,38 @@ public sealed class DeleteAssistantConversationCommandHandler(IApplicationDbCont
         var turnIds = turns.Select(t => t.Id).ToList();
         var proposals = await db.AssistantProposals.Where(p => turnIds.Contains(p.TurnId)).ToListAsync(ct);
 
+        var now = clock.UtcNow;
         db.AssistantProposals.RemoveRange(proposals);
-        db.AssistantTurns.RemoveRange(turns);
-        db.AssistantConversations.Remove(conversation);
+        foreach (var turn in turns)
+        {
+            if (turn.Status == AssistantTurnStatus.Queued)
+                turn.Fail(Deleted, now);
+            turn.Scrub();
+        }
+        conversation.Delete(now);
         try
         {
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
-            // A turn's status is a concurrency token: the worker started a queued one as we deleted it. Nothing was deleted.
+            // A turn's status is a concurrency token: the worker started a queued one as we wrote. Nothing was changed.
             return AssistantErrors.Busy;
         }
+
+        // The pages, now the scrub is saved (a refused delete keeps them), whatever happens to the request from here.
+        var pages = turns.Select(t => t.PageUploadKey).OfType<string>().ToList();
+        IReadOnlyCollection<string> kept = pages.Count == 0 ? [] : await uploads.DeleteAsync(pages, CancellationToken.None);
+        var forgot = false;
+        foreach (var turn in turns.Where(t => t.PageJobId is not null || t.PageUploadKey is not null))
+        {
+            if (turn.PageUploadKey is { } key && kept.Contains(key))
+                continue;
+            turn.ForgetPage();
+            forgot = true;
+        }
+        if (forgot)
+            await db.SaveChangesAsync(CancellationToken.None);
         return Result.Success();
     }
 }
@@ -206,7 +235,12 @@ public sealed class DecideAssistantProposalCommandHandler(
             return access.Error;
         var userId = user.UserId!.Value;
 
-        var proposal = await db.AssistantProposals.FirstOrDefaultAsync(p => p.Id == request.ProposalId && p.UserId == userId, ct);
+        // Only while its conversation stands (a deleted one's proposals are deleted with it).
+        var proposal = await db.AssistantProposals.FirstOrDefaultAsync(
+            p => p.Id == request.ProposalId && p.UserId == userId
+                 && db.AssistantTurns.Any(t => t.Id == p.TurnId
+                                              && db.AssistantConversations.Any(c => c.Id == t.ConversationId && c.DeletedAtUtc == null)),
+            ct);
         if (proposal is null)
             return AssistantErrors.NotFound;
         proposal.Decide(request.Applied, clock.UtcNow);
@@ -221,29 +255,22 @@ public sealed class DecideAssistantProposalCommandHandler(
 /// A message to Notes in one of the caller's conversations, with a photo or PDF of a page when given (<paramref name="Notation"/>
 /// "staff", the default, or "solfa", as the Sheet music tab reads it). Queued for the turn worker, holding its credits.
 /// </summary>
+/// <remarks>
+/// Checked in the handler, after <see cref="AssistantAccess"/> (a pipeline validator would answer 422 before it, telling a caller
+/// Notes is hidden from that the route exists): words up to <see cref="AssistantTurn.TextMaxLength"/>, needed unless a page
+/// comes; a page named as a photo or PDF; the notation "staff", "solfa" or none.
+/// </remarks>
 public sealed record SendAssistantMessageCommand(
     Guid ConversationId, string Text, Stream? Page, string? PageFileName, string? PageContentType, string? Notation)
     : IRequest<Result<AssistantTurnDto>>;
 
-public sealed class SendAssistantMessageCommandValidator : AbstractValidator<SendAssistantMessageCommand>
-{
-    public SendAssistantMessageCommandValidator()
-    {
-        RuleFor(x => x.Text).MaximumLength(AssistantTurn.TextMaxLength);
-        // A page may come with no words (the runner asks Claude about the page); a message without one needs some.
-        RuleFor(x => x.Text).Must(t => !string.IsNullOrWhiteSpace(t)).When(x => x.Page is null).WithMessage("Write a message first.");
-        RuleFor(x => x.PageFileName).Must(n => AssistantPageFiles.MediaTypeOf(n) is not null).When(x => x.Page is not null)
-            .WithMessage(AssistantErrors.PageType.Message);
-        RuleFor(x => x.Notation).Must(AssistantPageFiles.IsNotation).WithMessage("Say whether the page is staff or tonic solfa.");
-    }
-}
-
 /// <summary>
-/// In order: access; the caller's conversation; the message's own gate lease (<see cref="AssistantGate"/>); the day's ceiling,
-/// then the credits (<see cref="AssistantErrors.DailyLimit"/> before <see cref="AssistantErrors.NoCredits"/>); with a page, the
-/// page made ready for Claude, then sent for transcription as it was uploaded (a refusal is the message's refusal, with the
-/// transcription's own code), then kept; and the turn queued holding its credits, which rings the turn worker as it is saved.
-/// Nothing is held, kept or queued for a message that is refused.
+/// In order: access; the message itself (<see cref="SendAssistantMessageCommand"/>'s rules); the caller's conversation; the
+/// message's own gate lease (<see cref="AssistantGate"/>); the day's ceiling, then the credits (<see cref="AssistantErrors.DailyLimit"/>
+/// before <see cref="AssistantErrors.NoCredits"/>); with a page, the page made ready for Claude and kept, then sent for
+/// transcription as it was uploaded (a refusal deletes the kept page and is the message's refusal, with the transcription's own
+/// code); and the turn queued holding its credits, which rings the turn worker as it is saved. Nothing is held, kept or queued for
+/// a message that is refused, and once the page's transcription has started the turn is saved whatever happens to the request.
 /// </summary>
 public sealed class SendAssistantMessageCommandHandler(
     IApplicationDbContext db,
@@ -262,10 +289,12 @@ public sealed class SendAssistantMessageCommandHandler(
         var access = await AssistantAccess.CheckAsync(settings, user, db, ct);
         if (access.IsFailure)
             return access.Error;
+        if (Check(request) is { } invalid)
+            return invalid;
         var userId = user.UserId!.Value;
 
         var conversation = await db.AssistantConversations
-            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId, ct);
+            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
         if (conversation is null)
             return AssistantErrors.NotFound;
 
@@ -290,13 +319,16 @@ public sealed class SendAssistantMessageCommandHandler(
         (string JobId, string Key, string MediaType)? page = null;
         if (request.Page is not null)
         {
-            var kept = await SendPageAsync(userId, request, ct);
-            if (kept.IsFailure)
-                return kept.Error;
-            page = kept.Value;
+            var sent = await SendPageAsync(userId, request, ct);
+            if (sent.IsFailure)
+                return sent.Error;
+            page = sent.Value;
         }
 
-        var index = (await db.AssistantTurns.Where(t => t.ConversationId == conversation.Id).MaxAsync(t => (int?)t.Index, ct) ?? -1) + 1;
+        // From here a page's transcription may be running: the turn is saved whatever the request does, so no job is ever left
+        // without the turn that asked for it.
+        var done = page is null ? ct : CancellationToken.None;
+        var index = (await db.AssistantTurns.Where(t => t.ConversationId == conversation.Id).MaxAsync(t => (int?)t.Index, done) ?? -1) + 1;
         var now = clock.UtcNow;
         var turn = AssistantTurn.Queue(
             conversation.Id, userId, index, request.Text ?? "", pool, hold, AssistantTurnRunner.EffortFor(hasPage), fingerprint, now);
@@ -304,19 +336,33 @@ public sealed class SendAssistantMessageCommandHandler(
             turn.AttachPage(attached.JobId, attached.Key, attached.MediaType);
         db.AssistantTurns.Add(turn);
         conversation.Touch(now);
-        await db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(done);
         return AssistantDtoMapping.Turn(turn, new Dictionary<Guid, AssistantProposal>());
     }
 
+    /// <summary>The message's own rules, or null when it keeps them.</summary>
+    private static Error? Check(SendAssistantMessageCommand request)
+    {
+        if (request.Text is { Length: > AssistantTurn.TextMaxLength })
+            return AssistantErrors.MessageTooLong;
+        if (request.Page is null && string.IsNullOrWhiteSpace(request.Text))
+            return AssistantErrors.EmptyMessage;
+        if (request.Page is not null && AssistantPageFiles.MediaTypeOf(request.PageFileName) is null)
+            return AssistantErrors.PageType;
+        if (!AssistantPageFiles.IsNotation(request.Notation))
+            return AssistantErrors.Notation;
+        return null;
+    }
+
     /// <summary>
-    /// The page made ready for Claude (refused before anything starts when it is no page), sent for transcription as it was
-    /// uploaded (the engine reads its own copy), then the ready copy kept. Returns the job, the kept page's key and its media type.
+    /// The page made ready for Claude (refused before anything starts when it is no page) and kept, then sent for transcription
+    /// as it was uploaded (the engine reads its own copy); when the transcription is refused, the kept page is deleted. Returns
+    /// the job, the kept page's key and its media type.
     /// </summary>
     private async Task<Result<(string JobId, string Key, string MediaType)>> SendPageAsync(
         Guid userId, SendAssistantMessageCommand request, CancellationToken ct)
     {
-        if (AssistantPageFiles.MediaTypeOf(request.PageFileName) is not { } mediaType)
-            return AssistantErrors.PageType;
+        var mediaType = AssistantPageFiles.MediaTypeOf(request.PageFileName)!;
         byte[] original;
         using (var buffer = new MemoryStream())
         {
@@ -326,17 +372,29 @@ public sealed class SendAssistantMessageCommandHandler(
         var ready = pages.Prepare(original, mediaType);
         if (ready.IsFailure)
             return ready.Error;
-
-        var job = await sender.Send(new SubmitTranscriptionCommand(
-            new MemoryStream(original, writable: false), request.PageFileName!, TranscriptionMode.Melody, null, null,
-            ContentType: request.PageContentType, SizeBytes: original.Length,
-            SolfaPage: AssistantPageFiles.IsSolfa(request.Notation)), ct);
-        if (job.IsFailure)
-            return job.Error;
-
+        // Kept first: a store that is down refuses the message before a transcription is spent on it.
         var key = await uploads.SaveAsync(userId, ready.Value.Data, ready.Value.MediaType, ct);
         if (key.IsFailure)
             return key.Error;
+
+        Result<string> job;
+        try
+        {
+            job = await sender.Send(new SubmitTranscriptionCommand(
+                new MemoryStream(original, writable: false), request.PageFileName!, TranscriptionMode.Melody, null, null,
+                ContentType: request.PageContentType, SizeBytes: original.Length,
+                SolfaPage: AssistantPageFiles.IsSolfa(request.Notation)), ct);
+        }
+        catch
+        {
+            await uploads.DeleteAsync([key.Value], CancellationToken.None);
+            throw;
+        }
+        if (job.IsFailure)
+        {
+            await uploads.DeleteAsync([key.Value], CancellationToken.None);
+            return job.Error;
+        }
         return (job.Value, key.Value, ready.Value.MediaType);
     }
 }

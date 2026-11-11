@@ -10,10 +10,11 @@ namespace NoteFusion.Infrastructure.Persistence;
 
 /// <summary>
 /// A photo or PDF sent to Notes lives no longer than the turn that carried it: whichever command deletes an
-/// <see cref="AssistantTurn"/> (its conversation's delete, which loads its turns), the turn's page is deleted from the store
-/// once that delete commits; and a closed account's whole Notes folder goes with the <see cref="User"/>, a page whose own
-/// delete once failed included. The same one place for every delete path as <see cref="BackingCleanupInterceptor"/> is for
-/// backings. The 7-day sweep (<c>AssistantWork.SweepAsync</c>) deletes the rest.
+/// <see cref="AssistantTurn"/> it has loaded, the turn's page is deleted from the store once that delete commits; and a closed
+/// account's whole Notes folder goes with the <see cref="User"/>, a page whose own delete once failed included. The same one
+/// place for every delete path as <see cref="BackingCleanupInterceptor"/> is for backings. A deleted conversation keeps its
+/// turns (they count its credits), so its delete deletes their pages itself (<c>DeleteAssistantConversationCommand</c>), and the
+/// 7-day sweep (<c>AssistantWork.SweepAsync</c>) deletes the rest.
 /// </summary>
 /// <remarks>
 /// Only after the commit: a delete that rolls back keeps its turn, and the turn its page. The store's calls are best effort

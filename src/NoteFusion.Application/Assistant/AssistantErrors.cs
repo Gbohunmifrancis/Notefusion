@@ -16,6 +16,15 @@ public static class AssistantErrors
     public static readonly Error PageType = Error.Validation(
         "ASSISTANT_PAGE_TYPE", "Send a photo (JPG, PNG or WebP) or a PDF.");
 
+    /// <summary>The code a refused request body has always answered with (the API's validation failures).</summary>
+    public const string ValidationCode = "Validation.Failed";
+
+    public static readonly Error EmptyMessage = Error.Validation(ValidationCode, "Write a message first.");
+
+    public static readonly Error MessageTooLong = Error.Validation(ValidationCode, "A message is at most 2,000 characters.");
+
+    public static readonly Error Notation = Error.Validation(ValidationCode, "Say whether the page is staff or tonic solfa.");
+
     public static readonly Error TooManyEdits = Error.Validation(
         "ASSISTANT_TOO_MANY_EDITS", "Offer at most 10 changes, each a short phrase.");
 

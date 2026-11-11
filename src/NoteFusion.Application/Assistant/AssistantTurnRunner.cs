@@ -58,6 +58,13 @@ public sealed class AssistantTurnRunner(
         var conversation = await db.AssistantConversations.FirstOrDefaultAsync(c => c.Id == turn.ConversationId, ct);
         if (conversation is null)
             return;
+        if (conversation.DeletedAtUtc is not null)
+        {
+            // Deleted as it waited (its delete ends a waiting turn; this is the backstop): never run, charged nothing.
+            turn.Fail(AssistantErrors.NotFound.Code, clock.UtcNow);
+            await SaveAndTellAsync(turn, ct);
+            return;
+        }
 
         if (turn.Status == AssistantTurnStatus.Queued)
             turn.Start(clock.UtcNow);

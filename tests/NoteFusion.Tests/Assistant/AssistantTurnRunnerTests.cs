@@ -72,6 +72,21 @@ public class AssistantTurnRunnerTests
     }
 
     [Fact]
+    public async Task A_turn_whose_conversation_was_deleted_is_never_run_and_costs_nothing()
+    {
+        using var rig = new Rig();
+        var turn = rig.Ask("Why is there a fe in bar 3?");
+        rig.Conversation.Delete(Now);
+        rig.H.Db.SaveChanges();
+
+        await rig.RunAsync(turn);
+
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal((AssistantTurnStatus.Failed, 0), (row.Status, row.CreditsCharged));
+        Assert.Empty(rig.Claude.Chats);
+    }
+
+    [Fact]
     public async Task A_tool_call_runs_and_its_result_goes_back_in_one_user_message()
     {
         using var rig = new Rig();
