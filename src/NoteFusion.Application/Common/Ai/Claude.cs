@@ -19,6 +19,27 @@ public sealed record ClaudeAsk(
     int MaxTokens = 4000,
     IReadOnlyList<ClaudeFile>? Files = null);
 
+/// <summary>A tool Claude may call in a conversation: its name, what it is for and the JSON schema of its input.</summary>
+public sealed record ClaudeTool(string Name, string Description, JsonObject InputSchema);
+
+/// <summary>
+/// One turn of a conversation: the system prompt, the tools, the messages so far (the API's own array), the schema the
+/// final text answer follows, how hard to think and the longest reply.
+/// </summary>
+public sealed record ClaudeChat(
+    string System,
+    IReadOnlyList<ClaudeTool> Tools,
+    JsonArray Messages,
+    JsonObject AnswerSchema,
+    string Effort,
+    int MaxTokens = 16000);
+
+/// <summary>The tokens a call used: new input, output, input read from the cache and input written to it.</summary>
+public sealed record ClaudeUsage(int Input, int Output, int CacheRead, int CacheWrite);
+
+/// <summary>A reply: why it stopped (<c>tool_use</c> or <c>end_turn</c>), its whole content array (thinking, text and tool_use blocks, to be sent back as the assistant turn) and its tokens.</summary>
+public sealed record ClaudeReply(string StopReason, JsonArray Content, ClaudeUsage Usage);
+
 /// <summary>
 /// Claude's Messages API, for the features that use it inside the app (the support reply drafts, the practice coach,
 /// the tonic solfa page reader). The answer is the JSON text that follows the ask's schema; the caller parses it.
@@ -29,6 +50,9 @@ public interface IClaude
     bool Ready { get; }
 
     Task<Result<string>> AskAsync(ClaudeAsk ask, CancellationToken ct);
+
+    /// <summary>One turn of a conversation with tools.</summary>
+    Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct);
 }
 
 public static class AiErrors

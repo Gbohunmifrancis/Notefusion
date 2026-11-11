@@ -43,11 +43,19 @@ internal sealed class ClaudeClient : IClaude
     }
 
     /// <summary>The whole response body of a 200 (the blog reads its token counts too), with the same retry and refusals.</summary>
-    internal async Task<Result<string>> AskRawAsync(ClaudeAsk ask, CancellationToken ct)
+    internal Task<Result<string>> AskRawAsync(ClaudeAsk ask, CancellationToken ct) =>
+        Ready ? SendBodyAsync(Body(ask, _settings.Model).ToJsonString(), ct) : Task.FromResult<Result<string>>(AiErrors.Off);
+
+    public async Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
     {
         if (!Ready)
             return AiErrors.Off;
-        var body = Body(ask, _settings.Model).ToJsonString();
+        var raw = await SendBodyAsync(ChatBody(chat, _settings.Model).ToJsonString(), ct);
+        return raw.IsFailure ? raw.Error : ReadReply(raw.Value);
+    }
+
+    private async Task<Result<string>> SendBodyAsync(string body, CancellationToken ct)
+    {
         for (var attempt = 1; ; attempt++)
         {
             var (status, text, wait) = await SendAsync(body, ct);
@@ -104,6 +112,79 @@ internal sealed class ClaudeClient : IClaude
             },
             ["fallbacks"] = "default",
         };
+    }
+
+    /// <summary>
+    /// A conversation turn's request: the cached system prompt and tools (strict, the last one marking the cache), the
+    /// chat's messages, the final answer's schema, and no <c>tool_choice</c> (a forced one is refused on Opus 5.5).
+    /// </summary>
+    public static JsonObject ChatBody(ClaudeChat chat, string model)
+    {
+        var tools = new JsonArray();
+        foreach (var tool in chat.Tools)
+        {
+            var schema = (JsonObject)tool.InputSchema.DeepClone();
+            schema.TryAdd("additionalProperties", false);
+            tools.Add(new JsonObject
+            {
+                ["name"] = tool.Name,
+                ["description"] = tool.Description,
+                ["strict"] = true,
+                ["input_schema"] = schema,
+            });
+        }
+        if (tools.Count > 0)
+            tools[^1]!["cache_control"] = new JsonObject { ["type"] = "ephemeral" };
+
+        var body = new JsonObject
+        {
+            ["model"] = model,
+            ["max_tokens"] = chat.MaxTokens,
+            ["cache_control"] = new JsonObject { ["type"] = "ephemeral" },
+            ["system"] = new JsonArray(new JsonObject
+            {
+                ["type"] = "text",
+                ["text"] = chat.System,
+                ["cache_control"] = new JsonObject { ["type"] = "ephemeral" },
+            }),
+        };
+        if (tools.Count > 0)
+            body["tools"] = tools;
+        body["messages"] = chat.Messages.DeepClone();
+        body["output_config"] = new JsonObject
+        {
+            ["effort"] = chat.Effort,
+            ["format"] = new JsonObject { ["type"] = "json_schema", ["schema"] = chat.AnswerSchema.DeepClone() },
+        };
+        body["fallbacks"] = "default";
+        return body;
+    }
+
+    /// <summary>A turn's reply: refusals and cut-off answers are failures; the whole content array is kept.</summary>
+    public static Result<ClaudeReply> ReadReply(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement;
+            var stop = root.TryGetProperty("stop_reason", out var s) ? s.GetString() : null;
+            if (stop == "refusal")
+                return AiErrors.Failed("it was declined.");
+            if (stop == "max_tokens")
+                return AiErrors.Failed("the answer ran too long.");
+            if (stop is null)
+                return AiErrors.Failed("the answer couldn't be read.");
+            var content = JsonNode.Parse(root.GetProperty("content").GetRawText())!.AsArray();
+            var usage = root.TryGetProperty("usage", out var u) ? u : default;
+            int Count(string name) =>
+                usage.ValueKind == JsonValueKind.Object && usage.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number ? n.GetInt32() : 0;
+            return new ClaudeReply(stop, content,
+                new ClaudeUsage(Count("input_tokens"), Count("output_tokens"), Count("cache_read_input_tokens"), Count("cache_creation_input_tokens")));
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return AiErrors.Failed("the answer couldn't be read.");
+        }
     }
 
     /// <summary>The answer: its stop reason checked, then its last text block (thinking blocks come first).</summary>

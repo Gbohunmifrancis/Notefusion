@@ -16,7 +16,23 @@ public sealed class FakeClaude : IClaude
         Ready = ready;
     }
 
+    private readonly Queue<Result<ClaudeReply>> _replies = new();
+
+    /// <summary>A fake for conversation calls: each <see cref="ChatAsync"/> takes the next scripted reply.</summary>
+    public FakeClaude(Queue<Result<ClaudeReply>> replies) : this(_ => "{}")
+    {
+        _replies = replies;
+    }
+
     public bool Ready { get; }
+
+    public List<ClaudeChat> Chats { get; } = [];
+
+    public Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
+    {
+        Chats.Add(chat);
+        return Task.FromResult(_replies.Count > 0 ? _replies.Dequeue() : AiErrors.Failed("no scripted reply"));
+    }
 
     public List<ClaudeAsk> Asks { get; } = [];
 
