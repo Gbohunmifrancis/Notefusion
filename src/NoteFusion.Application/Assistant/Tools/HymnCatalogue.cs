@@ -36,9 +36,9 @@ public sealed class HymnCatalogue
                 slug,
                 Words(Text(node, "title")),
                 Words(Text(node, "firstLine")),
-                Words(Text(node, "tune") + " " + Text(node, "metre") + " " + string.Join(' ', Occasions(node))),
+                Words(Text(node, "tune") + " " + Text(node, "metre") + " " + string.Join(' ', Occasions(node)) + " " + Text(node, "credits")),
                 Fold(Text(node, "tune")),
-                Fold(Text(node, "metre")),
+                MetreKey(Text(node, "metre")),
                 Occasions(node).Select(Fold).ToList()));
         }
     }
@@ -47,40 +47,39 @@ public sealed class HymnCatalogue
 
     public int Count => _entries.Count;
 
+    private static readonly HashSet<string> Stop = ["a", "an", "the", "of", "to", "in", "on", "for", "with", "about", "hymn", "hymns", "song", "songs", "by", "and"];
+
     /// <summary>
-    /// Entries whose title, first line, tune, metre or occasion words (every word of the query, case and accents ignored)
-    /// match, title and first-line matches ranked above the rest; <paramref name="occasion"/> (equals), <paramref name="metre"/>
-    /// and <paramref name="tune"/> (contain) filter. At most <paramref name="limit"/> (1 to 20) as
-    /// <c>{slug, title, firstLine, tune, metre, url}</c>.
+    /// Entries ranked by the query's words (stop words left out; case and accents ignored): a word in the title or
+    /// first line scores 3, in the tune, metre, occasion or credits 1, a whole word twice a prefix; at least one must
+    /// match, ties to hymns with their own melody before words pages, then by slug. <paramref name="occasion"/> (contains), <paramref name="metre"/> (the same digits, so
+    /// "8.7.8.7" is "8 7 8 7"; CM, LM, SM and their D forms are the numbers they stand for) and <paramref name="tune"/>
+    /// (contains) filter. At most <paramref name="limit"/> (1 to 20) as <c>{slug, title, firstLine, tune, metre, url}</c>.
     /// </summary>
     public JsonNode Find(string? query, string? occasion, string? metre, string? tune, int limit = 10)
     {
         limit = Math.Clamp(limit, 1, 20);
-        var words = Words(query);
+        var words = Words(query).Where(w => !Stop.Contains(w)).Distinct().ToArray();
         var occ = Fold(occasion);
-        var met = Fold(metre);
+        var met = MetreKey(metre);
         var tun = Fold(tune);
 
         var hits = new List<(Entry E, int Score)>();
         foreach (var e in _entries)
         {
-            if (occ.Length > 0 && !e.Occasions.Contains(occ)) continue;
-            if (met.Length > 0 && !e.Metre.Contains(met, StringComparison.Ordinal)) continue;
+            if (occ.Length > 0 && !e.Occasions.Any(o => o.Contains(occ, StringComparison.Ordinal))) continue;
+            if (met.Length > 0 && e.Metre != met) continue;
             if (tun.Length > 0 && !e.Tune.Contains(tun, StringComparison.Ordinal)) continue;
 
             var score = 0;
-            var all = true;
             foreach (var w in words)
-            {
-                var s = Math.Max(Weight(e.Title, w, TitleWeight), Math.Max(Weight(e.FirstLine, w, TitleWeight), Weight(e.Other, w, OtherWeight)));
-                if (s == 0) { all = false; break; }
-                score += s;
-            }
-            if (all) hits.Add((e, score));
+                score += Math.Max(Weight(e.Title, w, TitleWeight), Math.Max(Weight(e.FirstLine, w, TitleWeight), Weight(e.Other, w, OtherWeight)));
+            if (words.Length > 0 && score == 0) continue;
+            hits.Add((e, score));
         }
 
         var result = new JsonArray();
-        foreach (var (e, _) in hits.OrderByDescending(h => h.Score).ThenBy(h => h.E.Slug, StringComparer.Ordinal).Take(limit))
+        foreach (var (e, _) in hits.OrderByDescending(h => h.Score).ThenBy(h => Text(h.E.Node, "kind") == "words" ? 1 : 0).ThenBy(h => h.E.Slug, StringComparer.Ordinal).Take(limit))
         {
             result.Add(new JsonObject
             {
@@ -100,6 +99,21 @@ public sealed class HymnCatalogue
         => !string.IsNullOrWhiteSpace(slug) && _bySlug.TryGetValue(slug.Trim(), out var node)
             ? Result.Success<JsonNode>(node.DeepClone())
             : Result.Failure<JsonNode>(AssistantErrors.NotFound);
+
+    // A metre as its digits ("8.7.8.7" and "8 7 8 7" alike); CM, LM, SM are 8 6 8 6, 8 8 8 8, 6 6 8 6 and a trailing D
+    // (CMD, "8.7.8.7 D") says the line twice, as the records spell a double metre.
+    private static string MetreKey(string? text)
+    {
+        var t = (text ?? "").Trim().ToUpperInvariant();
+        if (t.Length == 0) return "";
+        var doubled = false;
+        if (t.EndsWith('D') && t.Length > 1 && (char.IsDigit(t[^2]) || t[^2] is ' ' or '.' or 'M')) { doubled = true; t = t[..^1].Trim(); }
+        t = t switch { "CM" => "8 6 8 6", "LM" => "8 8 8 8", "SM" => "6 6 8 6", _ => t };
+        var digits = System.Text.RegularExpressions.Regex.Matches(t, "[0-9]+").Select(m => m.Value).ToList();
+        if (digits.Count == 0) return "";
+        var key = string.Join(' ', digits);
+        return doubled ? key + " " + key : key;
+    }
 
     // A word in the title or first line counts in full, a prefix of one a little less than a whole word.
     private static int Weight(string[] haystack, string word, int weight)
