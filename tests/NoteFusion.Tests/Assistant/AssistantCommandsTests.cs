@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using NoteFusion.Application.Assistant;
 using NoteFusion.Application.Assistant.Tools;
+using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Hymns.Dtos;
@@ -19,6 +20,7 @@ using NoteFusion.Core.Solfa;
 using NoteFusion.Infrastructure.Ai;
 using NoteFusion.Infrastructure.Persistence;
 using NoteFusion.Shared.Results;
+using NoteFusion.Tests.Ai;
 using NoteFusion.Tests.Support;
 using SkiaSharp;
 
@@ -477,6 +479,108 @@ public class AssistantCommandsTests
     }
 
     [Fact]
+    public async Task A_delete_that_lands_just_before_a_message_takes_its_lease_leaves_no_turn()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        await using var another = new ApplicationDbContext(rig.H.Options);
+        // The delete, from another request, is written after the message was checked and before it takes the account's lease.
+        rig.Gate.BeforeAcquire = async () => Assert.True((await rig.As(femi, db: another).DeleteAsync(conversation.Id)).IsSuccess);
+
+        var sent = await rig.As(femi).SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.png", "staff");
+
+        AssertNotFound(sent);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+        Assert.Equal(0, (await rig.BalanceAsync(femi)).AllowanceUsed);
+    }
+
+    [Fact]
+    public async Task A_free_message_that_names_no_phone_is_refused_before_anything_is_held()
+    {
+        using var rig = new Rig();
+        var open = new AssistantSettings { Enabled = true, AdminsOnly = false };
+        var ada = rig.Member("ada@example.com");
+        var hers = rig.Conversation(ada);
+
+        var refused = await rig.As(ada, open, withDevice: false).SendAsync(hers.Id, "What is a fe?");
+        // A page too, before it is kept or sent for transcription.
+        var page = await rig.As(ada, open, withDevice: false).SendAsync(hers.Id, "Check this page", Page.Png(), "hymn.png", "staff");
+
+        Assert.Equal(("ASSISTANT_DEVICE_REQUIRED", ErrorType.Validation), (refused.Error.Code, refused.Error.Type));
+        Assert.Equal("Please update the app to keep using Notes' free credits.", refused.Error.Message);
+        Assert.Equal(AssistantErrors.DeviceRequired, page.Error);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+        Assert.Empty(rig.H.AssistantUploads.Deleted);
+        // Her phone named, it goes.
+        Assert.True((await rig.As(ada, open).SendAsync(hers.Id, "What is a fe?")).IsSuccess);
+
+        // Pro's month, bought credits and an admin are not asked for one.
+        var bola = rig.Member("bola@example.com");
+        rig.GoPro(bola);
+        Assert.True((await rig.As(bola, open, withDevice: false).SendAsync(rig.Conversation(bola).Id, "What is a fe?")).IsSuccess);
+        var chi = rig.Member("chi@example.com");
+        var chis = rig.Conversation(chi);
+        rig.Turn(chis, "Earlier", AssistantTurnStatus.Answered, AssistantCreditPool.Free, 10, Now.AddDays(-3));
+        rig.H.Db.LedgerEntries.Add(LedgerEntry.Create(
+            chi.Id, Guid.NewGuid(), LedgerDirection.Credit, LedgerEntryReason.AssistantCredits, 499, "USD", "Notes credits", Now.AddDays(-1)));
+        rig.H.Db.SaveChanges();
+        Assert.True((await rig.As(chi, open, withDevice: false).SendAsync(chis.Id, "What is a fe?")).IsSuccess);
+        var femi = rig.Admin("femi@example.com");
+        Assert.True((await rig.As(femi, open, withDevice: false).SendAsync(rig.Conversation(femi).Id, "What is a fe?")).IsSuccess);
+
+        var pools = await rig.H.Db.AssistantTurns.AsNoTracking().Where(t => t.Status == AssistantTurnStatus.Queued)
+            .ToDictionaryAsync(t => t.UserId, t => t.Pool);
+        Assert.Equal(
+            [(ada.Id, AssistantCreditPool.Free), (bola.Id, AssistantCreditPool.Pro), (chi.Id, AssistantCreditPool.Bought), (femi.Id, AssistantCreditPool.Free)],
+            new[] { ada.Id, bola.Id, chi.Id, femi.Id }.Select(id => (id, pools[id])));
+    }
+
+    [Fact]
+    public async Task A_message_while_Claude_is_not_set_up_is_refused_before_anything_is_held()
+    {
+        using var rig = new Rig { Claude = new FakeClaude("{}", ready: false) };
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        var calls = rig.As(femi);
+
+        Assert.Equal(AiErrors.Off, (await calls.SendAsync(conversation.Id, "What is a fe?")).Error);
+        Assert.Equal(AiErrors.Off, (await calls.SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.png", "staff")).Error);
+
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+        Assert.Equal(0, await rig.H.Db.TranscriptionJobs.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task A_PDF_over_20_MB_or_one_that_is_not_a_PDF_is_refused_before_its_transcription_starts()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        var conversation = rig.Conversation(femi);
+        var calls = rig.As(femi);
+        var large = new byte[20 * 1024 * 1024 + 1];
+        "%PDF-1.7\n"u8.CopyTo(large);
+
+        var tooLarge = await calls.SendAsync(conversation.Id, "Check this book", large, "hymns.pdf", "staff");
+        var notPdf = await calls.SendAsync(conversation.Id, "Check this page", Page.Png(), "hymn.pdf", "staff");
+
+        Assert.Equal(("ASSISTANT_PAGE_TYPE", "A PDF can be at most 20 MB. Send a photo of the page, or a PDF of just that page."),
+            (tooLarge.Error.Code, tooLarge.Error.Message));
+        Assert.Equal(AssistantErrors.PageType, notPdf.Error);
+        Assert.Empty(rig.Submitted);
+        Assert.Empty(rig.H.AssistantUploads.Files);
+        Assert.Equal(0, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
+        // Twenty megabytes is still a page.
+        Assert.True((await calls.SendAsync(conversation.Id, "Check this book", large[..^1], "hymns.pdf", "staff")).IsSuccess);
+    }
+
+    [Fact]
     public async Task A_thread_shows_each_turn_and_its_answer_with_pictures_and_proposals()
     {
         using var rig = new Rig();
@@ -585,7 +689,11 @@ public class AssistantCommandsTests
 
         var pdf = Page.Pdf();
         Assert.Equal(("application/pdf", pdf), (pages.Prepare(pdf, "application/pdf").Value.MediaType, pages.Prepare(pdf, "application/pdf").Value.Data));
-        Assert.Equal(AssistantErrors.PageType, pages.Prepare(new byte[PageImages.MaxPdfBytes + 1], "application/pdf").Error);
+        var large = new byte[PageImages.MaxPdfBytes + 1];
+        "%PDF-"u8.CopyTo(large);
+        Assert.Equal(AssistantErrors.PageTooLarge, pages.Prepare(large, "application/pdf").Error);
+        Assert.Equal(AssistantErrors.PageType, pages.Prepare(Page.Png(), "application/pdf").Error);
+        Assert.Equal(AssistantErrors.PageType, pages.Prepare([], "application/pdf").Error);
         Assert.Equal(AssistantErrors.PageType, pages.Prepare([1, 2, 3], "image/jpeg").Error);
         Assert.Equal(AssistantErrors.PageType, pages.Prepare([], "image/png").Error);
     }
@@ -648,7 +756,7 @@ public class AssistantCommandsTests
             CancellationToken ct = default)
             => new SendAssistantMessageCommandHandler(
                     db, _caller, rig.H.Clock, _device, rig.Gate, new TranscribingSender(rig, userId, device),
-                    rig.Uploads, new PageImages(), settings)
+                    rig.Uploads, new PageImages(), rig.Claude, settings)
                 .Handle(new SendAssistantMessageCommand(
                     conversationId, text, page is null ? null : new MemoryStream(page), fileName,
                     page is null ? null : "application/octet-stream", notation), ct);
@@ -713,8 +821,12 @@ public class AssistantCommandsTests
         public Action? AfterSubmit { get; set; }
         public List<(SubmitTranscriptionCommand Command, byte[] Bytes)> Submitted { get; } = [];
 
-        public Calls As(User user, AssistantSettings? settings = null, IApplicationDbContext? db = null)
-            => new(this, user.Id, settings ?? On, StubDeviceFingerprint.OwnPhone(user.Id), db ?? H.Db);
+        /// <summary>Claude as the send handler sees it: set up, unless a test says otherwise.</summary>
+        public IClaude Claude { get; init; } = new FakeClaude("{}");
+
+        /// <summary>One account's calls, naming its own phone unless <paramref name="withDevice"/> is false (no X-Device-Id).</summary>
+        public Calls As(User user, AssistantSettings? settings = null, IApplicationDbContext? db = null, bool withDevice = true)
+            => new(this, user.Id, settings ?? On, withDevice ? StubDeviceFingerprint.OwnPhone(user.Id) : null, db ?? H.Db);
 
         public User Admin(string email) => Add(User.CreateAdmin("Femi Ade", email, "hash", Now.AddDays(-30)));
 
@@ -815,15 +927,24 @@ public class AssistantCommandsTests
         public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct) => throw new NotSupportedException();
     }
 
-    /// <summary>The handlers' gate, recording every key taken, over the harness's own (which the transcription's handler takes).</summary>
+    /// <summary>
+    /// The handlers' gate, recording every key taken, over the harness's own (which the transcription's handler takes); when a
+    /// test sets <see cref="BeforeAcquire"/>, it runs once, just before the next key is taken.
+    /// </summary>
     private sealed class KeyRecordingGate(IQuotaGate inner) : IQuotaGate
     {
+        private Func<Task>? _before;
+
         public ConcurrentQueue<string> Keys { get; } = new();
 
-        public Task<IAsyncDisposable> AcquireAsync(string key, CancellationToken ct = default)
+        public Func<Task>? BeforeAcquire { set => _before = value; }
+
+        public async Task<IAsyncDisposable> AcquireAsync(string key, CancellationToken ct = default)
         {
+            if (Interlocked.Exchange(ref _before, null) is { } before)
+                await before();
             Keys.Enqueue(key);
-            return inner.AcquireAsync(key, ct);
+            return await inner.AcquireAsync(key, ct);
         }
     }
 

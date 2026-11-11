@@ -31,10 +31,16 @@ public static class AssistantWork
     public const int MaxAtOnce = 4;
 
     /// <summary>
-    /// A turn running this long has stalled (a process stopped mid-turn, or a call that never came back). The longest a turn
-    /// can rightly take is about 23 minutes: the page's 240 s wait and 7 Claude calls of up to 160 s each.
+    /// A turn running this long has stalled (a process stopped mid-turn): every turn's own run is stopped at
+    /// <see cref="TurnDeadline"/>, before this.
     /// </summary>
     public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(25);
+
+    /// <summary>
+    /// The longest one turn runs. Past it its work is stopped and the turn failed, charging nothing, so a turn never outlives
+    /// <see cref="StalledAfter"/>, when the sweep would let the account's next turn start beside it.
+    /// </summary>
+    public static readonly TimeSpan TurnDeadline = TimeSpan.FromMinutes(20);
 
     /// <summary>A turn still queued this long never ran (the worker off or failing): it is released so its credits come back.</summary>
     public static readonly TimeSpan NeverRanAfter = TimeSpan.FromHours(1);
@@ -48,10 +54,14 @@ public static class AssistantWork
     /// Runs every turn that is due, each in its own scope, until none runs and none is due: for each account with no turn
     /// running, its oldest queued one, at most <see cref="MaxAtOnce"/> at once. As a turn ends its account's next one (and any
     /// other waiting) is taken; while turns run, a turn queued meanwhile is looked for every <see cref="LookEvery"/>. A turn
-    /// that throws is failed and charged nothing, and the others go on. Nothing while Notes is off. Returns the turns run.
+    /// that throws, or runs past <paramref name="turnDeadline"/>, is failed and charged nothing, and the others go on. Nothing while
+    /// Notes is off. Returns the turns run.
     /// </summary>
-    public static async Task<int> RunDueAsync(IServiceScopeFactory scopes, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+    /// <param name="turnDeadline">How long one turn may run; <see cref="TurnDeadline"/> unless a test says otherwise.</param>
+    public static async Task<int> RunDueAsync(
+        IServiceScopeFactory scopes, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct, TimeSpan? turnDeadline = null)
     {
+        var deadline = turnDeadline ?? TurnDeadline;
         if (!s.Enabled)
             return 0;
         var running = new List<Task>();
@@ -66,7 +76,7 @@ public static class AssistantWork
                     foreach (var turnId in await ClaimAsync(scopes, clock, MaxAtOnce - running.Count, ct))
                     {
                         // On the thread pool, so a turn's synchronous stretches never hold up the others or the next look.
-                        running.Add(Task.Run(() => RunOneAsync(scopes, clock, turnId, ct), CancellationToken.None));
+                        running.Add(Task.Run(() => RunOneAsync(scopes, clock, turnId, deadline, ct), CancellationToken.None));
                         ran++;
                     }
                 }
@@ -210,13 +220,19 @@ public static class AssistantWork
         return claimed;
     }
 
-    /// <summary>Runs one claimed turn in a scope of its own; anything it throws fails the turn, charging nothing. Never throws.</summary>
-    private static async Task RunOneAsync(IServiceScopeFactory scopes, IDateTimeProvider clock, Guid turnId, CancellationToken ct)
+    /// <summary>
+    /// Runs one claimed turn in a scope of its own, stopped at <paramref name="deadline"/>; anything it throws, a stop included,
+    /// fails the turn, charging nothing. Never throws.
+    /// </summary>
+    private static async Task RunOneAsync(
+        IServiceScopeFactory scopes, IDateTimeProvider clock, Guid turnId, TimeSpan deadline, CancellationToken ct)
     {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(deadline);
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<AssistantTurnRunner>().RunAsync(turnId, ct);
+            await scope.ServiceProvider.GetRequiredService<AssistantTurnRunner>().RunAsync(turnId, timeout.Token);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -229,6 +245,9 @@ public static class AssistantWork
         {
             if (ex is OperationCanceledException && ct.IsCancellationRequested)
                 Logger(scopes).LogInformation("Notes turn {TurnId} was stopped by shutdown; it is failed and charged nothing.", turnId);
+            else if (ex is OperationCanceledException && timeout.IsCancellationRequested)
+                Logger(scopes).LogWarning("Notes turn {TurnId} ran past its {Deadline} deadline; it is failed and charged nothing.",
+                    turnId, deadline);
             else
                 Logger(scopes).LogError(ex, "Notes turn {TurnId} stopped on an error; it is failed and charged nothing.", turnId);
             await FailAsync(scopes, clock, turnId);

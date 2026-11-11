@@ -139,11 +139,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
   account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`, none on
   sale yet), at most 40 a UTC day; a message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
-  something; held while queued, charged at the end, a failed turn 0. A message (`POST …/conversations/{id}/messages`, rate
-  limit `assistant` 20 a minute) queues an `AssistantTurn`, its page (25 MB) kept for Claude and sent for transcription at
-  once (`SubmitTranscriptionCommand`, staff or `solfa`, on the transcription's own allowance). `AssistantTurnWorker` (rung,
-  else 30 s; one turn an account, 4 at once) runs it as a Claude tool loop (`AssistantTurnRunner`, `notes-writer.md`, effort
-  low, medium with a page; at most 6 tool rounds, then it answers with what it has) over `list_sheets`, `get_sheet`,
+  something; held while queued, charged at the end, a failed turn 0, as is a page turn whose page the engine could not read
+  or had not read by the end of `read_page`'s wait. A message (`POST …/conversations/{id}/messages`, rate limit `assistant`
+  20 a minute; `AI_OFF` while Claude is not set up, and a free account's that names no device `ASSISTANT_DEVICE_REQUIRED`,
+  an admin's excepted) queues an `AssistantTurn`, its page (25 MB; a PDF 20 MB and opening `%PDF-`) kept for Claude and sent
+  for transcription at once (`SubmitTranscriptionCommand`, staff or `solfa`, on the transcription's own allowance).
+  `AssistantTurnWorker` (rung, else 30 s; one turn an account, 4 at once, each stopped at 20 minutes) runs it as a Claude
+  tool loop (`AssistantTurnRunner`, `notes-writer.md`, effort low, medium with a page; at most 6 tool rounds, then it answers
+  with what it has; 4 calls a reply, and a turn 2 `wiki_search`, 3 `wiki_page`, 3 `find_picture` and 3 `offer_fix`, past
+  which a call is answered with an error, and `read_page` waiting once) over `list_sheets`, `get_sheet`,
   `get_job`, `read_page`, `check_sheet` (`SheetChecks`, code), `offer_fix`, `find_hymns`, `hymn_story`, `wiki_search`,
   `wiki_page` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
   Every tool reads only what the caller owns (or a choir sheet they may read) and none changes an account; `offer_fix` only

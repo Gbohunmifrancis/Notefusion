@@ -47,7 +47,7 @@ public static partial class AssistantAnswer
 
     /// <summary>
     /// Claude's answer, keeping only pictures, proposals and sources <paramref name="seen"/> recorded; web addresses written in
-    /// the text are taken out (the sources carry the links), and bars below 0 and repeats are dropped. Throws
+    /// the text and the follow-ups are taken out (the sources carry the links), and bars below 0 and repeats are dropped. Throws
     /// <see cref="JsonException"/> when it is not an answer at all.
     /// </summary>
     public static StoredAnswer Read(string json, TurnLedger seen)
@@ -70,7 +70,8 @@ public static partial class AssistantAnswer
             .Distinct()
             .ToList();
         var sources = Strings(answer["sources"]).Where(seen.Cited).Distinct().ToList();
-        return new StoredAnswer(text, bars, pictures, proposals, sources, [.. Strings(answer["followUps"]).Take(MaxFollowUps)]);
+        var followUps = Strings(answer["followUps"]).Select(WithoutAddresses).OfType<string>().Where(f => f.Length > 0).Take(MaxFollowUps);
+        return new StoredAnswer(text, bars, pictures, proposals, sources, [.. followUps]);
     }
 
     public static string Serialize(StoredAnswer answer) => JsonSerializer.Serialize(answer, Wire);
@@ -95,9 +96,10 @@ public static partial class AssistantAnswer
 
     /// <summary>
     /// The text with every http(s) address taken out: a Markdown link keeps its words, a bare address goes, and the spaces and
-    /// empty brackets it leaves are tidied. Text without an address is returned exactly as it was.
+    /// empty brackets it leaves are tidied. Text without an address is returned exactly as it was. The answer's text and
+    /// follow-ups, and a fix's reason (<see cref="Tools.FixTools"/>).
     /// </summary>
-    private static string? WithoutAddresses(string? text)
+    internal static string? WithoutAddresses(string? text)
     {
         if (text is null || !Address().IsMatch(text))
             return text;

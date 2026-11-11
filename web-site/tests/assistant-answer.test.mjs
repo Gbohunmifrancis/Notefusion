@@ -26,6 +26,16 @@ test("the sheet's bars are counted as the staff numbers them", () => {
   assert.deepEqual(plain(A.sheetBars([], TS)), { last: 0, pickup: false });
 });
 
+test("an older sheet-edit.js, cached without the bar counter, leaves the bars unknown instead of breaking the answer", () => {
+  const E = window.NfSheetEdit;
+  window.NfSheetEdit = { read: E.read, apply: E.apply, edit: E.edit, EXAMPLE: E.EXAMPLE };
+  try {
+    assert.deepEqual(plain(A.sheetBars(grace, TS)), { last: 0, pickup: false });
+  } finally {
+    window.NfSheetEdit = E;
+  }
+});
+
 test("a bar number the sheet has becomes a chip; one it lacks stays text", () => {
   const text = "Bar 3 has r on the page, but the sheet has m. Bars 5 and 40 differ from the hymnbook; the pickup is fine.";
   const parts = plain(A.segments(text, [3, 5, 40, 0], 15, true));

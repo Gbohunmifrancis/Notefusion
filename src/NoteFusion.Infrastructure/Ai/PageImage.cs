@@ -43,16 +43,25 @@ internal static class PageImage
     }
 }
 
-/// <summary><see cref="IPageImages"/> on <see cref="PageImage"/>, with the API's PDF limit.</summary>
+/// <summary><see cref="IPageImages"/> on <see cref="PageImage"/>, with Notes' PDF limit.</summary>
 internal sealed class PageImages : IPageImages
 {
-    /// <summary>The most a PDF sent to Claude may be (the Messages API's request limit).</summary>
-    public const int MaxPdfBytes = 32 * 1024 * 1024;
+    /// <summary>
+    /// The most a PDF sent to Claude may be: it goes as base64, a third larger, and is sent again with the next turn, while the
+    /// Messages API takes 32 MB a request.
+    /// </summary>
+    public const int MaxPdfBytes = 20 * 1024 * 1024;
 
     public Result<PreparedPage> Prepare(byte[] data, string mediaType)
     {
-        if (string.Equals(mediaType, PageImage.Pdf, StringComparison.OrdinalIgnoreCase) && (data.Length == 0 || data.Length > MaxPdfBytes))
-            return AssistantErrors.PageType;
+        if (string.Equals(mediaType, PageImage.Pdf, StringComparison.OrdinalIgnoreCase))
+        {
+            // Read for what it is, as a photo is decoded: a file named .pdf that is not one is no page.
+            if (!data.AsSpan().StartsWith("%PDF-"u8))
+                return AssistantErrors.PageType;
+            if (data.Length > MaxPdfBytes)
+                return AssistantErrors.PageTooLarge;
+        }
         return PageImage.Prepare(data, mediaType) is { } page ? new PreparedPage(page.Data, page.MediaType) : AssistantErrors.PageType;
     }
 }

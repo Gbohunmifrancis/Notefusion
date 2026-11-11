@@ -123,7 +123,7 @@ public class AssistantTurnWorkerTests
         await using var rig = new Rig();
         var (ada, bola, chi, dayo) = (rig.Account("ada@example.com"), rig.Account("bola@example.com"),
             rig.Account("chi@example.com"), rig.Account("dayo@example.com"));
-        // The longest a turn can rightly take is about 23 minutes (a page's wait and seven Claude calls).
+        // A turn's own run is stopped at twenty minutes, so one still running at twenty-five has stalled.
         var stuck = rig.Ask(ada, "Stuck?", at: Now.AddMinutes(-30), startedAt: Now.AddMinutes(-26));
         var busy = rig.Ask(bola, "Busy?", at: Now.AddMinutes(-25), startedAt: Now.AddMinutes(-24));
         // Queued for over an hour (the worker off, say): released too, so its held credits come back.
@@ -203,6 +203,64 @@ public class AssistantTurnWorkerTests
         Assert.Equal(0, row.CreditsCharged);
         Assert.Equal(0, await rig.UsedAsync(ada));
         Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(his)).Status);
+    }
+
+    [Fact]
+    public async Task A_turn_that_runs_past_its_deadline_is_failed_uncharged_and_the_next_one_runs()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Account("ada@example.com");
+        var stuck = rig.Ask(ada, "Stuck?");
+        var next = rig.Ask(ada, "And then?");
+        rig.Claude.OnChat = async question =>
+        {
+            // Claude never answers this one in time.
+            if (question == "Stuck?")
+                await Task.Delay(TimeSpan.FromSeconds(30), rig.Claude.Token);
+            return Answer("Here it is.");
+        };
+
+        var ran = await AssistantWork.RunDueAsync(rig.Scopes, rig.Settings, rig.Clock, default, turnDeadline: TimeSpan.FromMilliseconds(300));
+
+        Assert.Equal(2, ran);
+        var row = await rig.TurnAsync(stuck);
+        Assert.Equal((AssistantTurnStatus.Failed, AssistantErrors.Stalled.Code, 0), (row.Status, row.ErrorCode, row.CreditsCharged));
+        Assert.Null(row.AnswerJson);
+        // Not a shutdown: the worker goes on, and the account's next turn is answered.
+        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(next)).Status);
+        Assert.Equal(1, await rig.UsedAsync(ada));
+        Assert.Equal(TimeSpan.FromMinutes(20), AssistantWork.TurnDeadline);
+        Assert.True(AssistantWork.TurnDeadline < AssistantWork.StalledAfter);
+    }
+
+    [Fact]
+    public async Task A_turn_stopped_by_shutdown_is_failed_uncharged_and_nothing_more_starts()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Account("ada@example.com");
+        var stopped = rig.Ask(ada, "Stopped?");
+        var next = rig.Ask(ada, "And then?");
+        using var shutdown = new CancellationTokenSource();
+        rig.Claude.OnChat = async _ =>
+        {
+            shutdown.Cancel();
+            await Task.Delay(TimeSpan.FromSeconds(30), rig.Claude.Token);
+            return Answer("Here it is.");
+        };
+
+        try
+        {
+            await AssistantWork.RunDueAsync(rig.Scopes, rig.Settings, rig.Clock, shutdown.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // A look under way when the stop came ends with it; the turn it ran is failed all the same.
+        }
+
+        var row = await rig.TurnAsync(stopped);
+        Assert.Equal((AssistantTurnStatus.Failed, AssistantErrors.Stalled.Code, 0), (row.Status, row.ErrorCode, row.CreditsCharged));
+        Assert.Equal(AssistantTurnStatus.Queued, (await rig.TurnAsync(next)).Status);
+        Assert.Equal(1, rig.Claude.Chats);
     }
 
     [Fact]
@@ -559,11 +617,15 @@ public class AssistantTurnWorkerTests
         /// <summary>How many chats it was sent.</summary>
         public int Chats => Volatile.Read(ref _chats);
 
+        /// <summary>The token the newest chat was sent with (the turn's: its deadline and the shutdown).</summary>
+        public CancellationToken Token { get; private set; }
+
         public Task<Result<string>> AskAsync(ClaudeAsk ask, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
         {
             Interlocked.Increment(ref _chats);
+            Token = ct;
             return OnChat((string)chat.Messages[^1]!["content"]!.AsArray()[^1]!["text"]!);
         }
     }

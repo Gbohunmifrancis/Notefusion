@@ -75,7 +75,9 @@ public class AssistantTurnRunnerTests
     public async Task A_turn_whose_conversation_was_deleted_is_never_run_and_costs_nothing()
     {
         using var rig = new Rig();
-        var turn = rig.Ask("Why is there a fe in bar 3?");
+        rig.PageJob("job-page");
+        var turn = rig.Ask("Is bar 3 of my page right?", page: "job-page");
+        var page = turn.PageUploadKey!;
         rig.Conversation.Delete(Now);
         rig.H.Db.SaveChanges();
 
@@ -84,6 +86,9 @@ public class AssistantTurnRunnerTests
         var row = await rig.TurnAsync(turn);
         Assert.Equal((AssistantTurnStatus.Failed, 0), (row.Status, row.CreditsCharged));
         Assert.Empty(rig.Claude.Chats);
+        // Cleared as the delete clears its turns: what was asked and the page go.
+        Assert.Equal(("", (string?)null, (string?)null), (row.Text, row.PageUploadKey, row.PageJobId));
+        Assert.DoesNotContain(page, rig.Uploads.Files.Keys);
     }
 
     [Fact]
@@ -286,15 +291,61 @@ public class AssistantTurnRunnerTests
     {
         using var rig = new Rig(new AssistantSettings { Enabled = true, PageWaitSeconds = 0 });
         rig.PageJob("job-slow", settled: false);
-        var turn = rig.Ask("Read this page.", page: "job-slow");
-        rig.Script(Calls(("read_page", new JsonObject())), Answer("It's still being read; it will be in your Library."));
+        var turn = rig.Ask("Read this page, and who wrote Abide with Me?", page: "job-slow");
+        rig.Script(
+            Calls(("read_page", new JsonObject()), ("wiki_search", new JsonObject { ["query"] = "Abide with Me" })),
+            Answer("It's still being read; it will be in your Library."));
 
         await rig.RunAsync(turn);
 
         var result = rig.Claude.Chats[1].Messages[^1]!["content"]![0]!;
         Assert.True((bool?)result["is_error"]);
         Assert.Equal(AssistantErrors.StillReading.Message, (string?)result["content"]);
-        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(turn)).Status);
+        // Answered in Claude's words, and nothing charged for a page the engine had not read, the lookup included.
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal((AssistantTurnStatus.Answered, 0), (row.Status, row.CreditsCharged));
+        Assert.Equal(0, (await AssistantCredits.ReadAsync(rig.H.Db, rig.H.Clock, rig.Settings, rig.User.Id, null, default)).AllowanceUsed);
+    }
+
+    [Fact]
+    public async Task A_page_the_engine_could_not_read_costs_nothing()
+    {
+        using var rig = new Rig();
+        rig.PageJob("job-failed", failed: true);
+        var turn = rig.Ask("Read this page.", page: "job-failed");
+        rig.Script(Calls(("read_page", new JsonObject())), Answer("I couldn't read that page; a sharper photo may help."));
+
+        await rig.RunAsync(turn);
+
+        var result = rig.Claude.Chats[1].Messages[^1]!["content"]![0]!;
+        Assert.True((bool?)result["is_error"]);
+        Assert.Equal(AssistantErrors.NotRead.Message, (string?)result["content"]);
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal((AssistantTurnStatus.Answered, 0), (row.Status, row.CreditsCharged));
+        Assert.Equal("I couldn't read that page; a sharper photo may help.", AssistantAnswer.Deserialize(row.AnswerJson!).Answer);
+    }
+
+    [Fact]
+    public async Task Read_page_waits_for_the_page_once_a_turn()
+    {
+        using var rig = new Rig(new AssistantSettings { Enabled = true, PageWaitSeconds = 0 });
+        var job = rig.PageJob("job-slow", settled: false);
+        var turn = rig.Ask("Read this page.", page: "job-slow");
+        rig.Script(Calls(("read_page", new JsonObject())), Calls(("read_page", new JsonObject())), Answer("It's still being read."));
+        // The engine finishes the page just after the first read_page gave up on it.
+        rig.BeforeChat = chat =>
+        {
+            if (chat == 1)
+                rig.SettlePage(job);
+        };
+
+        await rig.RunAsync(turn);
+
+        // The second call answers from what the first got, without waiting again.
+        var second = rig.Claude.Chats[2].Messages[^1]!["content"]![0]!;
+        Assert.True((bool?)second["is_error"]);
+        Assert.Equal(AssistantErrors.StillReading.Message, (string?)second["content"]);
+        Assert.Equal(0, (await rig.TurnAsync(turn)).CreditsCharged);
     }
 
     [Fact]
@@ -370,6 +421,95 @@ public class AssistantTurnRunnerTests
         var stored = AssistantAnswer.Deserialize(row.AnswerJson!);
         Assert.Equal([Reference.WattsUrl], stored.Sources);
         Assert.Single(stored.Pictures);
+    }
+
+    [Fact]
+    public async Task A_reply_asking_for_more_than_four_calls_has_four_run()
+    {
+        using var rig = new Rig();
+        var turn = rig.Ask("Find me Easter hymns in every metre.");
+        rig.Script(
+            Calls([.. Enumerable.Range(0, 6).Select(_ => ("find_hymns", new JsonObject
+                { ["query"] = "risen", ["occasion"] = "Easter", ["metre"] = null, ["tune"] = null }))]),
+            Answer("Here are the Easter hymns I found."));
+
+        await rig.RunAsync(turn);
+
+        // Every call is answered, as the API needs; the two past the fourth are not run.
+        var results = rig.Claude.Chats[1].Messages[^1]!["content"]!.AsArray();
+        Assert.Equal(6, results.Count);
+        Assert.All(results.Take(4), r => Assert.Null(r!["is_error"]));
+        Assert.All(results.Skip(4), r =>
+        {
+            Assert.True((bool?)r!["is_error"]);
+            Assert.Equal("Too many calls at once; ask for at most 4.", (string?)r["content"]);
+        });
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal(AssistantTurnStatus.Answered, row.Status);
+        Assert.Equal("find_hymns,find_hymns,find_hymns,find_hymns", row.ToolsUsed);
+    }
+
+    [Fact]
+    public async Task Lookups_and_fixes_are_limited_in_one_turn()
+    {
+        using var rig = new Rig();
+        var sheet = rig.Sheet("Grace");
+        var turn = rig.Ask("Tell me all about Isaac Watts, and fix my second m.");
+        JsonObject Search() => new() { ["query"] = "Isaac Watts" };
+        JsonObject Article() => new() { ["title"] = "Isaac Watts" };
+        JsonObject Picture() => new() { ["subject"] = "Isaac Watts" };
+        JsonObject Fix() => new()
+            { ["sheet_id"] = sheet.Id.ToString(), ["edits"] = new JsonArray("make the second m an f"), ["reason"] = "The hymnbook has f." };
+        rig.Script(
+            Calls(("wiki_search", Search()), ("wiki_search", Search()), ("wiki_search", Search())),
+            Calls(("wiki_page", Article()), ("wiki_page", Article()), ("wiki_page", Article()), ("wiki_page", Article())),
+            Calls(("find_picture", Picture()), ("find_picture", Picture()), ("find_picture", Picture()), ("find_picture", Picture())),
+            Calls(("offer_fix", Fix()), ("offer_fix", Fix()), ("offer_fix", Fix()), ("offer_fix", Fix())),
+            Answer("Isaac Watts wrote it, and here is the fix."));
+
+        await rig.RunAsync(turn);
+
+        // Two searches, three articles, three picture searches and three fixes a turn; the rest are told no and not run.
+        void Limited(int chat, string tool, int allowed)
+        {
+            var results = rig.Claude.Chats[chat].Messages[^1]!["content"]!.AsArray();
+            Assert.All(results.Take(allowed), r => Assert.Null(r!["is_error"]));
+            Assert.All(results.Skip(allowed), r =>
+            {
+                Assert.True((bool?)r!["is_error"]);
+                Assert.Equal($"That is enough {tool} for this message; answer with what you have.", (string?)r["content"]);
+            });
+            Assert.Equal(allowed + 1, results.Count);
+        }
+        Limited(1, "wiki_search", 2);
+        Limited(2, "wiki_page", 3);
+        Limited(3, "find_picture", 3);
+        Limited(4, "offer_fix", 3);
+        Assert.Equal(3, await rig.H.Db.AssistantProposals.AsNoTracking().CountAsync());
+        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(turn)).Status);
+    }
+
+    [Fact]
+    public async Task Addresses_are_taken_out_of_the_follow_ups_and_a_fixs_reason()
+    {
+        using var rig = new Rig();
+        var sheet = rig.Sheet("Grace");
+        var turn = rig.Ask("Fix my second m.");
+        rig.Script(
+            Calls(("offer_fix", new JsonObject
+            {
+                ["sheet_id"] = sheet.Id.ToString(), ["edits"] = new JsonArray("make the second m an f"),
+                ["reason"] = "The hymnbook has f (https://hymnary.org/text/amazing_grace).",
+            })),
+            Answer("Here is the fix.", proposals: [Rig.Offered],
+                followUps: ["Who wrote it? See https://example.com/watts", "https://example.com/only-an-address", "Sing it?"]));
+
+        await rig.RunAsync(turn);
+
+        var offered = await rig.H.Db.AssistantProposals.AsNoTracking().SingleAsync();
+        Assert.Equal("The hymnbook has f.", offered.Reason);
+        var stored = AssistantAnswer.Deserialize((await rig.TurnAsync(turn)).AnswerJson!);
+        Assert.Equal(["Who wrote it? See", "Sing it?"], stored.FollowUps);
     }
 
     [Fact]
@@ -713,21 +853,36 @@ public class AssistantTurnRunnerTests
             return sheet;
         }
 
-        public TranscriptionJob PageJob(string jobId, bool settled = true)
+        /// <summary>A page's job: read into a sheet, still being read, or (<paramref name="failed"/>) ended without one.</summary>
+        public TranscriptionJob PageJob(string jobId, bool settled = true, bool failed = false)
         {
             var job = TranscriptionJob.Record(jobId, User.Id, Now);
-            if (settled)
-                job.Settle(TranscriptionResultCache.Serialize(new TranscriptionResultDto("G major", 0.9, 90, "3/4", "<score/>", "",
-                    [new NoteEventDto(55, 2, 1, 5, "s", ",", 0.9), new NoteEventDto(60, 3, 1, 1, "d", "", 0.9)], [], 0.8)), Now);
+            if (failed)
+                job.Settle(null, Now, "TRANS_FAILED");
+            else if (settled)
+                job.Settle(PageResult, Now);
             H.Db.TranscriptionJobs.Add(job);
             H.Db.SaveChanges();
             return job;
         }
 
+        /// <summary>The engine finishing a page's job.</summary>
+        public void SettlePage(TranscriptionJob job)
+        {
+            job.Settle(PageResult, Now);
+            H.Db.SaveChanges();
+        }
+
+        private static string PageResult => TranscriptionResultCache.Serialize(new TranscriptionResultDto("G major", 0.9, 90, "3/4", "<score/>", "",
+            [new NoteEventDto(55, 2, 1, 5, "s", ",", 0.9), new NoteEventDto(60, 3, 1, 1, "d", "", 0.9)], [], 0.8));
+
+        /// <summary>Run before each chat reaches Claude, with how many it was sent before it.</summary>
+        public Action<int>? BeforeChat { get; set; }
+
         public async Task RunAsync(AssistantTurn turn)
         {
             _running = turn.Id;
-            var claude = new OfferedProposalClaude(Claude, H);
+            var claude = new OfferedProposalClaude(Claude, H, () => BeforeChat?.Invoke(Claude.Chats.Count));
             var tools = new AssistantTools(new SheetTools(RunDb, H.Clock), new FixTools(RunDb, H.Clock), HymnCatalogue.Load(), Reference);
             var runner = new AssistantTurnRunner(RunDb, H.Clock, claude, tools, Uploads, _spy, Settings, NullLogger<AssistantTurnRunner>.Instance);
             await runner.RunAsync(turn.Id, CancellationToken.None);
@@ -784,7 +939,7 @@ public class AssistantTurnRunnerTests
     }
 
     /// <summary>Claude that names the proposal offered in the turn where its scripted answer says <see cref="Rig.Offered"/>.</summary>
-    private sealed class OfferedProposalClaude(FakeClaude inner, TestHarness h) : IClaude
+    private sealed class OfferedProposalClaude(FakeClaude inner, TestHarness h, Action before) : IClaude
     {
         public bool Ready => true;
 
@@ -792,8 +947,9 @@ public class AssistantTurnRunnerTests
 
         public async Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
         {
+            before();
             var reply = await inner.ChatAsync(chat, ct);
-            if (reply.IsFailure || reply.Value.StopReason != "end_turn")
+            if (reply.IsFailure || reply.Value.StopReason != "end_turn" || !reply.Value.Content.ToJsonString().Contains(Rig.Offered))
                 return reply;
             var offered = h.Db.AssistantProposals.AsNoTracking().Select(p => p.Id).SingleOrDefault();
             var content = new JsonArray([.. reply.Value.Content.Select(b =>

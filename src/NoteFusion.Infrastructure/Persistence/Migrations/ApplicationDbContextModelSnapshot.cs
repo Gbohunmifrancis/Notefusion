@@ -555,6 +555,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasIndex("ConversationId", "Index")
                         .IsUnique();
 
+                    b.HasIndex("Pool", "DeviceFingerprint");
+
                     b.HasIndex("Status", "CreatedAtUtc");
 
                     b.HasIndex("UserId", "CreatedAtUtc");

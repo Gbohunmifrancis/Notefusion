@@ -3,13 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
+using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Assistant;
 
 /// <summary>
 /// <c>read_page</c>'s wait: the page was sent for transcription with the message (the send command), so the tool only waits for
-/// that job to settle, reading its row again every few seconds.
+/// that job to settle, reading its row again every few seconds. And the pages of turns whose conversation was deleted, deleted.
 /// </summary>
 public static class AssistantPages
 {
@@ -51,5 +52,26 @@ public static class AssistantPages
             }
             await Task.Delay(left < Every ? left : Every, ct);
         }
+    }
+
+    /// <summary>
+    /// Deletes the pages of <paramref name="turns"/>, whose scrub is already saved, from the store and forgets them on each turn,
+    /// whatever happens to the request from here; a page the store kept stays named for the 7-day sweep. The conversation
+    /// delete's, and the turn runner's for a turn it finds in a deleted conversation.
+    /// </summary>
+    public static async Task DeleteAsync(IApplicationDbContext db, IAssistantUploads uploads, IReadOnlyCollection<AssistantTurn> turns)
+    {
+        var pages = turns.Select(t => t.PageUploadKey).OfType<string>().ToList();
+        IReadOnlyCollection<string> kept = pages.Count == 0 ? [] : await uploads.DeleteAsync(pages, CancellationToken.None);
+        var forgot = false;
+        foreach (var turn in turns.Where(t => t.PageJobId is not null || t.PageUploadKey is not null))
+        {
+            if (turn.PageUploadKey is { } key && kept.Contains(key))
+                continue;
+            turn.ForgetPage();
+            forgot = true;
+        }
+        if (forgot)
+            await db.SaveChangesAsync(CancellationToken.None);
     }
 }

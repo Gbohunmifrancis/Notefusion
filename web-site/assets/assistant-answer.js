@@ -64,10 +64,15 @@
     return out;
   }
 
-  /** {last, pickup}: the number of a sheet's last bar and whether bar 0 (a pickup) opens it; {0, false} with no notes. */
+  /**
+   * {last, pickup}: the number of a sheet's last bar and whether bar 0 (a pickup) opens it; {0, false} with no notes, or with
+   * a cached sheet-edit.js from before it counted bars.
+   */
   function sheetBars(notes, timeSignature) {
     var E = window.NfSheetEdit;
-    if (!E || !notes || !notes.length) return { last: 0, pickup: false };
+    if (!E || typeof E.beatsPerBar !== "function" || typeof E.barCounter !== "function" || !notes || !notes.length) {
+      return { last: 0, pickup: false };
+    }
     var perBar = E.beatsPerBar(timeSignature), barOf = E.barCounter(notes, perBar), last = 0, pickup = false;
     notes.forEach(function (n) {
       var b = barOf(n);

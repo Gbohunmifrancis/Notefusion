@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Common;
+using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Core.Entities;
@@ -205,18 +206,7 @@ public sealed class DeleteAssistantConversationCommandHandler(
         }
 
         // The pages, now the scrub is saved (a refused delete keeps them), whatever happens to the request from here.
-        var pages = turns.Select(t => t.PageUploadKey).OfType<string>().ToList();
-        IReadOnlyCollection<string> kept = pages.Count == 0 ? [] : await uploads.DeleteAsync(pages, CancellationToken.None);
-        var forgot = false;
-        foreach (var turn in turns.Where(t => t.PageJobId is not null || t.PageUploadKey is not null))
-        {
-            if (turn.PageUploadKey is { } key && kept.Contains(key))
-                continue;
-            turn.ForgetPage();
-            forgot = true;
-        }
-        if (forgot)
-            await db.SaveChangesAsync(CancellationToken.None);
+        await AssistantPages.DeleteAsync(db, uploads, turns);
         return Result.Success();
     }
 }
@@ -265,12 +255,14 @@ public sealed record SendAssistantMessageCommand(
     : IRequest<Result<AssistantTurnDto>>;
 
 /// <summary>
-/// In order: access; the message itself (<see cref="SendAssistantMessageCommand"/>'s rules); the caller's conversation; the
-/// message's own gate lease (<see cref="AssistantGate"/>); the day's ceiling, then the credits (<see cref="AssistantErrors.DailyLimit"/>
-/// before <see cref="AssistantErrors.NoCredits"/>); with a page, the page made ready for Claude and kept, then sent for
-/// transcription as it was uploaded (a refusal deletes the kept page and is the message's refusal, with the transcription's own
-/// code); and the turn queued holding its credits, which rings the turn worker as it is saved. Nothing is held, kept or queued for
-/// a message that is refused, and once the page's transcription has started the turn is saved whatever happens to the request.
+/// In order: access; the message itself (<see cref="SendAssistantMessageCommand"/>'s rules); Claude set up (<see cref="AiErrors.Off"/>);
+/// the message's own gate lease (<see cref="AssistantGate"/>); the caller's conversation, read under the lease (a delete holds it
+/// too); the day's ceiling, then the credits (<see cref="AssistantErrors.DailyLimit"/> before <see cref="AssistantErrors.NoCredits"/>);
+/// a phone named for a free account's credits (<see cref="AssistantErrors.DeviceRequired"/>); with a page, the page made ready for
+/// Claude and kept, then sent for transcription as it was uploaded (a refusal deletes the kept page and is the message's refusal,
+/// with the transcription's own code); and the turn queued holding its credits, which rings the turn worker as it is saved.
+/// Nothing is held, kept or queued for a message that is refused, and once the page's transcription has started the turn is saved
+/// whatever happens to the request.
 /// </summary>
 public sealed class SendAssistantMessageCommandHandler(
     IApplicationDbContext db,
@@ -281,6 +273,7 @@ public sealed class SendAssistantMessageCommandHandler(
     ISender sender,
     IAssistantUploads uploads,
     IPageImages pages,
+    IClaude claude,
     AssistantSettings settings)
     : IRequestHandler<SendAssistantMessageCommand, Result<AssistantTurnDto>>
 {
@@ -291,12 +284,10 @@ public sealed class SendAssistantMessageCommandHandler(
             return access.Error;
         if (Check(request) is { } invalid)
             return invalid;
+        // Without Claude every turn would fail: nothing is held, kept or sent for transcription for one.
+        if (!claude.Ready)
+            return AiErrors.Off;
         var userId = user.UserId!.Value;
-
-        var conversation = await db.AssistantConversations
-            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
-        if (conversation is null)
-            return AssistantErrors.NotFound;
 
         // Read once: the gate and the turn must name the same phone.
         var fingerprint = device.Current;
@@ -308,6 +299,12 @@ public sealed class SendAssistantMessageCommandHandler(
                 : [AssistantGate.UserKey(userId), AssistantGate.DeviceKey(fingerprint), AssistantGate.MailboxKey(mailbox)],
             ct);
 
+        // Under the lease, which a delete holds too: the conversation cannot be deleted between this read and the turn's save.
+        var conversation = await db.AssistantConversations
+            .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
+        if (conversation is null)
+            return AssistantErrors.NotFound;
+
         var hasPage = request.Page is not null;
         var hold = AssistantCredits.HoldFor(hasPage, settings);
         var balance = await AssistantCredits.ReadAsync(db, clock, settings, userId, fingerprint, ct);
@@ -315,6 +312,11 @@ public sealed class SendAssistantMessageCommandHandler(
             return AssistantErrors.DailyLimit;
         if (balance.PoolFor(hold, settings) is not { } pool)
             return AssistantErrors.NoCredits(balance.ResetsAtUtc);
+        // A free account's credits are counted per phone as well as per account and inbox, as the trial's are: with no phone named
+        // only the inbox could be, and every new account would bring its ten again. An admin is not asked for one.
+        if (pool == AssistantCreditPool.Free && fingerprint is null
+            && !await db.Users.AnyAsync(u => u.Id == userId && u.Role == UserRole.Admin && u.IsActive, ct))
+            return AssistantErrors.DeviceRequired;
 
         (string JobId, string Key, string MediaType)? page = null;
         if (request.Page is not null)
