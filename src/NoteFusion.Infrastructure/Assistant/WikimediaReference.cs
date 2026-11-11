@@ -35,7 +35,8 @@ internal sealed partial class WikimediaReference : IReference
             if (root.Value.TryGetProperty("query", out var q) && q.TryGetProperty("search", out var search))
                 foreach (var h in search.EnumerateArray().Take(5))
                 {
-                    var title = h.GetProperty("title").GetString() ?? "";
+                    var title = Str(h, "title");
+                    if (title.Length == 0) continue;
                     hits.Add(new WikiHit(title, ArticleUrl(title), Strip(Str(h, "snippet"))));
                 }
             return hits;
@@ -45,7 +46,7 @@ internal sealed partial class WikimediaReference : IReference
 
     public async Task<Result<WikiPage>> PageAsync(string title, CancellationToken ct)
     {
-        var url = $"{Wikipedia}/w/api.php?action=query&prop=extracts&explaintext=1&exintro=0&titles={Uri.EscapeDataString(title)}&redirects=1&format=json&formatversion=2";
+        var url = $"{Wikipedia}/w/api.php?action=query&prop=extracts&explaintext=1&titles={Uri.EscapeDataString(title)}&redirects=1&format=json&formatversion=2";
         var root = await GetAsync(url, ct);
         if (root is null) return AiErrors.Busy;
         try
@@ -73,7 +74,7 @@ internal sealed partial class WikimediaReference : IReference
         {
             var pics = new List<Picture>();
             if (root.Value.TryGetProperty("query", out var q) && q.TryGetProperty("pages", out var pages))
-                foreach (var p in pages.EnumerateArray())
+                foreach (var p in pages.EnumerateArray().OrderBy(x => x.TryGetProperty("index", out var i) && i.ValueKind == JsonValueKind.Number ? i.GetInt32() : int.MaxValue))
                 {
                     if (!p.TryGetProperty("imageinfo", out var infos) || infos.GetArrayLength() == 0) continue;
                     var info = infos[0];
@@ -115,8 +116,10 @@ internal sealed partial class WikimediaReference : IReference
     internal static bool IsOpenLicence(string licence)
     {
         var l = licence.Trim();
-        if (l.Contains("NC", StringComparison.OrdinalIgnoreCase) && l.StartsWith("CC", StringComparison.OrdinalIgnoreCase)) return false;
-        if (l.Contains("ND", StringComparison.OrdinalIgnoreCase) && l.StartsWith("CC", StringComparison.OrdinalIgnoreCase)) return false;
+        var tokens = Regex.Split(l, "[^A-Za-z0-9]+");
+        if (l.StartsWith("CC", StringComparison.OrdinalIgnoreCase)
+            && tokens.Any(t => t.Equals("NC", StringComparison.OrdinalIgnoreCase) || t.Equals("ND", StringComparison.OrdinalIgnoreCase)))
+            return false;
         return l.StartsWith("Public domain", StringComparison.OrdinalIgnoreCase)
             || l.StartsWith("PD", StringComparison.OrdinalIgnoreCase)
             || l.Equals("CC0", StringComparison.OrdinalIgnoreCase)

@@ -49,11 +49,14 @@ public class WikimediaReferenceTests
     public async Task A_page_extract_is_capped_at_6000_characters()
     {
         var long_ = string.Concat(Enumerable.Repeat("A sentence of words. ", 500));
-        var (r, _) = Make(Fixture("wiki-page.json").Replace("__EXTRACT__", long_));
+        var (r, stub) = Make(Fixture("wiki-page.json").Replace("__EXTRACT__", long_));
         var page = (await r.PageAsync("Isaac Watts", default)).Value;
         Assert.True(page.Extract.Length <= 6000);
         Assert.EndsWith(".", page.Extract);
         Assert.Equal("https://en.wikipedia.org/wiki/Isaac_Watts", page.Url);
+        var query = stub.Requests[0].Uri!.Query;
+        Assert.DoesNotContain("exintro", query);
+        Assert.Contains("explaintext", query);
     }
 
     [Fact]
@@ -83,5 +86,32 @@ public class WikimediaReferenceTests
         Assert.Equal(AiErrors.Busy, (await r.PicturesAsync("x", default)).Error);
         var (bad, _) = Make("not json");
         Assert.Equal(AiErrors.Busy, (await bad.SearchAsync("x", default)).Error);
+    }
+
+    [Fact]
+    public async Task A_hit_without_a_title_is_skipped()
+    {
+        var (r, _) = Make("""{"query":{"search":[{"snippet":"x"},{"title":"Amazing Grace","snippet":"a"}]}}""");
+        var hits = (await r.SearchAsync("g", default)).Value;
+        Assert.Equal(["Amazing Grace"], hits.Select(h => h.Title));
+    }
+
+    [Theory]
+    [InlineData("CC BY 3.0 Poland", true)]
+    [InlineData("CC BY-ND 4.0", false)]
+    [InlineData("CC BY-NC-SA 2.0", false)]
+    [InlineData("CC0", true)]
+    [InlineData("Public domain", true)]
+    [InlineData("", false)]
+    [InlineData("Fair use", false)]
+    public void Licence_tokens(string licence, bool kept) =>
+        Assert.Equal(kept, WikimediaReference.IsOpenLicence(licence));
+
+    [Fact]
+    public async Task Pictures_come_in_search_index_order()
+    {
+        static string P(string t, int i) => "{\"title\":\"" + t + "\",\"index\":" + i + ",\"imageinfo\":[{\"thumburl\":\"https://u/" + t + "\",\"descriptionurl\":\"https://c/" + t + "\",\"extmetadata\":{\"LicenseShortName\":{\"value\":\"CC0\"}}}]}";
+        var (r, _) = Make("{\"query\":{\"pages\":[" + string.Join(",", P("B", 2), P("C", 3), P("A", 1)) + "]}}");
+        Assert.Equal(["A", "B", "C"], (await r.PicturesAsync("x", default)).Value.Select(p => p.Id));
     }
 }
