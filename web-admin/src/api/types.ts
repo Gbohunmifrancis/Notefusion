@@ -1918,6 +1918,43 @@ export interface ListenAnalytics {
   days: ListenDay[];
 }
 
+// ── Notes (GET /api/admin/analytics/assistant; mirrors AssistantAnalyticsDto) ──────────────────────
+
+export interface NotesCount {
+  key: string;
+  count: number;
+}
+
+export interface NotesDay {
+  date: string;
+  conversations: number;
+  answered: number;
+  failed: number;
+  freeCredits: number;
+  proCredits: number;
+  boughtCredits: number;
+  packs: number;
+}
+
+export interface NotesAnalytics {
+  fromUtc: string;
+  toUtc: string;
+  conversations: number;
+  turnsAnswered: number;
+  turnsFailed: number;
+  creditsCharged: number;
+  packsBought: number;
+  costUsd: number;
+  /** Cost over credits charged; null when none were charged. */
+  costPerCreditUsd: number | null;
+  /** What the cost leaves out (the summaries of long conversations). */
+  costNote: string;
+  failures: NotesCount[];
+  tools: NotesCount[];
+  proposals: { offered: number; applied: number; dismissed: number };
+  days: NotesDay[];
+}
+
 // ── Live support (`/api/admin/support`) ─────────────────────────────────────────────────────────────────────────────
 
 export interface SupportMessage {

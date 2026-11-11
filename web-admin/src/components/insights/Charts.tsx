@@ -259,6 +259,8 @@ export function MetricRow({
     /** What the figure counts, behind an ⓘ beside the label (readable on touch, unlike `hint`). */
     info?: string | undefined;
     tone?: "up" | "down" | undefined;
+    /** Draws the value in the warning colour (a figure past its target). */
+    warn?: boolean | undefined;
   }[];
   className?: string;
 }) {
@@ -273,7 +275,7 @@ export function MetricRow({
               <span className="truncate">{m.label}</span>
               {m.info && <InfoHint text={m.info} size={12} />}
             </div>
-            <div className="mt-1.5 text-xl font-semibold tracking-[-0.01em] text-foreground tabular-nums">
+            <div className={`mt-1.5 text-xl font-semibold tracking-[-0.01em] tabular-nums ${m.warn ? "text-warning-deep" : "text-foreground"}`}>
               {m.value}
               {m.share && <span className="ml-1.5 text-xs font-medium tracking-normal text-muted-foreground">{m.share}</span>}
             </div>
