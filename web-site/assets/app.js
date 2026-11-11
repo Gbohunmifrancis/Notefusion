@@ -1112,7 +1112,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=1";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=1", "/assets/assistant-view.js?v=1"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=1", "/assets/assistant-view.js?v=2"];
   var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -1158,7 +1158,7 @@
       if (at !== epoch || !assistantViewOpen) return;
       window.NfAssistantView.open(root, {
         request: request, upload: upload, stream: openEventStream, track: track, sheet: ask,
-        onApplied: assistantApplied, onBar: assistantShowBar, confirm: confirmDialog,
+        onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
         onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
         openUpgrade: function () { openUpgrade(); }
       });
@@ -1177,6 +1177,16 @@
   function leaveAssistantView() {
     assistantViewOpen = false;
     if (window.NfAssistantView) window.NfAssistantView.leave();
+  }
+  /**
+   * The result on screen as Notes makes a change on it, when it is that sheet and not yet saved: a fresh result keeps its
+   * own fixes (and a key or metre moved here) on the page until Save, so the Library's copy alone would miss them. A saved
+   * sheet's are on the server already: null, and Notes reads the Library.
+   */
+  function assistantLiveSheet(id) {
+    if (!current || !current.result || current.savedId || resultSheetId() !== id) return null;
+    var r = current.result;
+    return { id: id, notes: r.notes || [], key: r.key, timeSignature: r.timeSignature, musicXml: r.musicXml || "", tempo: r.tempo };
   }
   /**
    * A change Notes offered, applied to a sheet (the view has kept it, as Fix a note keeps one): the result takes it when

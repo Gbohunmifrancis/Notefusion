@@ -5,14 +5,15 @@
  * opener, so every call carries the session's token and its refresh, and the sheet on screen when "Ask Notes about
  * this sheet" opened it.
  *
- *   NfAssistantView.open(root, { request, upload, stream, track, sheet, onApplied, onBar, onOff, confirm, openUpgrade })
+ *   NfAssistantView.open(root, { request, upload, stream, track, sheet, liveSheet, onApplied, onBar, onOff, confirm, openUpgrade })
  *   NfAssistantView.leave()    the view is left: the live stream stops, the conversation is kept for coming back
  *   NfAssistantView.reset()    signed out: nothing of the account stays
  *
  * Everything an answer says is put on screen as text (textContent), never as markup: links come only from an answer's
  * `sources` and pictures only from its `pictures`, each checked to be a web address (assistant-answer.js). A change
- * Notes offers is made on the sheet here, through Fix a note (sheet-edit.js), and kept as Fix a note keeps one
- * (PUT /api/library/{id}/notes), before the API is told it was applied. Plain script, no build step.
+ * Notes offers is made on the sheet as it is at that moment (read again just before, never a copy kept from earlier),
+ * through Fix a note (sheet-edit.js), and kept as Fix a note keeps one (PUT /api/library/{id}/notes), before the API is
+ * told it was applied. Plain script, no build step.
  */
 (function () {
   "use strict";
@@ -254,15 +255,32 @@
     }
   }
 
-  /** A sheet a conversation or a proposal is about: the one handed in, else the Library's copy, read once. */
+  var SAVE_FIRST = "This sheet has changes on this page that aren't in your Library yet. Save it first, then apply this.";
+
+  /**
+   * The sheet as it is now, for a change to be made on: the Library's copy, read afresh, with the notes of the result on
+   * screen when that is this sheet not yet saved (a fresh result keeps its own fixes on the page until Save). A result
+   * moved to another key or metre on the page only cannot take a change onto the Library's copy: {blocked} says save first.
+   */
+  function readSheet(id) {
+    return ctx.request("/api/library/" + encodeURIComponent(id)).then(function (t) {
+      var s = { id: id, title: t.title || "", notes: t.notes || [], key: t.key, timeSignature: t.timeSignature, musicXml: t.musicXml || "", tempo: t.tempoBpm };
+      var live = ctx.liveSheet ? ctx.liveSheet(id) : null;
+      if (!live) return s;
+      if (live.key !== s.key || live.timeSignature !== s.timeSignature) { s.blocked = SAVE_FIRST; return s; }
+      s.notes = live.notes || s.notes; s.musicXml = live.musicXml || s.musicXml;
+      return s;
+    });
+  }
+  /** A sheet a conversation or a proposal is about, for drawing (chips, a card's preview): read once per opening of the view. */
   function sheetFor(id) {
     if (!id) return null;
     if (sheets[id]) return sheets[id];
     var g = gen;
     sheets[id] = { state: "loading", v: ++sheetStamp };
-    ctx.request("/api/library/" + encodeURIComponent(id)).then(function (t) {
+    readSheet(id).then(function (sheet) {
       if (g !== gen) return;
-      keepSheet({ id: id, title: t.title || "", notes: t.notes || [], key: t.key, timeSignature: t.timeSignature, musicXml: t.musicXml || "", tempo: t.tempoBpm });
+      keepSheet(sheet);
       renderConvHead(); renderThread();
     }, function (err) {
       if (g !== gen) return;
@@ -498,6 +516,9 @@
         var sig = signature(t), had = turnEls[t.id];
         var node = had && had.sig === sig ? had.el : renderTurn(t);
         keep[t.id] = { sig: sig, el: node };
+        // A turn still being answered keeps its one live line, and only its words change, so each new stage is read out.
+        var line = A.waiting(t) && node.querySelector(".nt-stage-text");
+        if (line && line.textContent !== A.stageLine(t)) line.textContent = A.stageLine(t);
         return node;
       });
       turnEls = keep;
@@ -507,8 +528,17 @@
     nodes.forEach(function (n, i) { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] || null); });
   }
 
-  /** What a turn's drawing depends on: the turn, the sheets its chips and proposals read, and the proposals' local state. */
+  /**
+   * What a turn's drawing depends on: the turn, the sheets its chips and proposals read, and the proposals' local state.
+   * A turn still being answered is the same drawing from queued to running and through every stage (its line is
+   * updated in place, renderThread), so the live line that reads its stage out stays in the page.
+   */
   function signature(t) {
+    if (A.waiting(t)) {
+      var still = {};
+      Object.keys(t).forEach(function (k) { if (k !== "status" && k !== "stage") still[k] = t[k]; });
+      return "waiting|" + JSON.stringify(still);
+    }
     var parts = [JSON.stringify(t)], sheetId = conversationSheetId();
     if (sheetId && sheets[sheetId]) parts.push(sheetId + ":" + sheets[sheetId].v);
     ((t.answer && t.answer.proposals) || []).forEach(function (p) {
@@ -531,12 +561,15 @@
     iconText(who, GLYPH, "Notes");
     reply.appendChild(who);
     if (A.waiting(t)) {
+      // A live line: a screen reader hears each stage as it changes ("Reading the page…", "Looking it up…").
       var stage = el("p", "nt-stage");
+      stage.setAttribute("role", "status");
+      stage.setAttribute("aria-live", "polite");
       var dots = el("span", "nt-dots");
       dots.setAttribute("aria-hidden", "true");
       for (var i = 0; i < 3; i++) dots.appendChild(el("i"));
       stage.appendChild(dots);
-      stage.appendChild(el("span", null, A.stageLine(t)));
+      stage.appendChild(el("span", "nt-stage-text", A.stageLine(t)));
       reply.appendChild(stage);
     } else if (t.status !== "answered" || !t.answer) {
       reply.appendChild(el("p", "nt-failed", A.failedLine(t)));
@@ -618,6 +651,7 @@
   // ── A change Notes offers ────────────────────────────────────────────────
   function proposalCard(p) {
     var card = el("section", "nt-fix");
+    card.dataset.proposal = p.id;
     card.setAttribute("aria-label", "A change Notes suggests");
     card.appendChild(iconText(el("p", "nt-fix-eyebrow"), ICON_SWAP, "Suggested change"));
     if (p.reason) card.appendChild(el("p", "nt-fix-reason", p.reason));
@@ -637,11 +671,11 @@
     if (!entry || entry.state === "loading") {
       card.appendChild(phrases(edits));
       card.appendChild(el("p", "nt-fix-note", "Checking it against the sheet…"));
-    } else if (entry.state === "failed") {
+    } else if (entry.state === "failed" || entry.sheet.blocked) {
       card.classList.add("is-na");
       card.dataset.applicable = "false";
       card.appendChild(phrases(edits));
-      card.appendChild(el("p", "nt-fix-note", "That sheet couldn't be opened here, so this can't be applied."));
+      card.appendChild(el("p", "nt-fix-note", entry.state === "failed" ? "That sheet couldn't be opened here, so this can't be applied." : entry.sheet.blocked));
     } else {
       var s = entry.sheet;
       preview = A.proposalPreview(s.notes, s.key, s.timeSignature, edits);
@@ -687,39 +721,46 @@
    * notes), kept as Fix a note keeps one (PUT /api/library/{id}/notes), and only then the API told it was applied.
    */
   function applyProposal(p) {
-    var s = readySheet(p.sheetId);
-    if (!s || applying[p.id]) return;
-    var preview = A.proposalPreview(s.notes, s.key, s.timeSignature, (p.edits || []).map(String));
-    if (!preview.ok) { renderThread(); return; }
-    var X = window.NfMusicXml, words = X && X.wordsFor(s.notes, s.musicXml);
-    var xml = (X && X.build(preview.notes, s.key, s.timeSignature, s.tempo,
-      words && preview.from.map(function (k) { return words[k]; }))) || s.musicXml;
-    var g = gen;
+    if (!readySheet(p.sheetId) || applying[p.id]) return;
+    var g = gen, edits = (p.edits || []).map(String);
     applying[p.id] = true; delete cardError[p.id];
     renderThread();
-    ctx.request("/api/library/" + encodeURIComponent(p.sheetId) + "/notes", { method: "PUT", body: { notes: preview.notes, musicXml: xml } })
-      .then(function () {
-        if (g !== gen) return;
-        var next = {};
-        Object.keys(s).forEach(function (k) { next[k] = s[k]; });
-        next.notes = preview.notes; next.musicXml = xml;
-        keepSheet(next);
-        decided[p.id] = "applied";
-        track("Notes: applied a change", String(preview.said.length));
-        if (ctx.onApplied) ctx.onApplied({ id: p.sheetId, notes: preview.notes, musicXml: xml, said: preview.said.join(" ") });
-        // The sheet has changed whatever this answers; a lost answer is put right by the next read of the thread.
-        return ctx.request("/api/assistant/proposals/" + encodeURIComponent(p.id) + "/applied", { method: "POST" })
-          .catch(function () { /* the sheet is changed; the card says so */ });
-      }, function (err) {
-        if (g !== gen) return;
-        cardError[p.id] = "Couldn't change the sheet. " + message(err);
-      })
-      .then(function () {
-        if (g !== gen) return;
-        delete applying[p.id];
-        renderThread();
-        if (decided[p.id] === "applied") readThread();
-      });
+    // Read again right before saving: the sheet may have changed since the card was drawn (Fix a note, Transpose, the
+    // phone), and the change is made on the sheet as it is now, never on an older copy that would undo those edits.
+    readSheet(p.sheetId).then(function (s) {
+      if (g !== gen) return null;
+      keepSheet(s);
+      var preview = s.blocked ? null : A.proposalPreview(s.notes, s.key, s.timeSignature, edits);
+      if (!preview || !preview.ok) return null; // the card is drawn again from the fresh sheet, as not applying
+      var X = window.NfMusicXml, words = X && X.wordsFor(s.notes, s.musicXml);
+      var xml = (X && X.build(preview.notes, s.key, s.timeSignature, s.tempo,
+        words && preview.from.map(function (k) { return words[k]; }))) || s.musicXml;
+      return ctx.request("/api/library/" + encodeURIComponent(p.sheetId) + "/notes", { method: "PUT", body: { notes: preview.notes, musicXml: xml } })
+        .then(function () {
+          if (g !== gen) return null;
+          var next = {};
+          Object.keys(s).forEach(function (k) { next[k] = s[k]; });
+          next.notes = preview.notes; next.musicXml = xml;
+          keepSheet(next);
+          decided[p.id] = "applied";
+          track("Notes: applied a change", String(preview.said.length));
+          if (ctx.onApplied) ctx.onApplied({ id: p.sheetId, notes: preview.notes, musicXml: xml, said: preview.said.join(" ") });
+          // The sheet has changed whatever this answers; a lost answer is put right by the next read of the thread.
+          return ctx.request("/api/assistant/proposals/" + encodeURIComponent(p.id) + "/applied", { method: "POST" })
+            .catch(function () { /* the sheet is changed; the card says so */ });
+        }, function (err) {
+          if (g !== gen) return;
+          cardError[p.id] = "Couldn't change the sheet. " + message(err);
+        });
+    }, function (err) {
+      if (g !== gen) return;
+      cardError[p.id] = "Couldn't read the sheet just now. " + message(err);
+    }).then(function () {
+      if (g !== gen) return;
+      delete applying[p.id];
+      renderThread();
+      if (decided[p.id] === "applied") readThread();
+    });
   }
 
   function decide(p, how) {
@@ -869,9 +910,11 @@
     if (stream) { var s = stream; stream = null; try { s.abort(); } catch (e) { /* gone already */ } }
     if (reopen) { clearTimeout(reopen); reopen = null; }
   }
+  /** Every stream let go of, the 10 s read too, and the count of failed opens back to nothing (startDraft and openConversation call it first). */
   function stopListening() {
     stopStream();
     if (poll) { clearInterval(poll); poll = null; }
+    failures = 0;
   }
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && opened && convId && waitingTurns().length) readThread();
@@ -883,6 +926,8 @@
     opened = true;
     if (root !== r || !ui || !r.firstChild) build(r);
     document.body.classList.add("nf-in-notes");
+    // What the sheets held when the view was last open may have changed since (edited on the result, or elsewhere).
+    sheets = {};
     var sheet = ctx.sheet && ctx.sheet.id ? ctx.sheet : null;
     if (sheet) startDraft(sheet);          // "Ask Notes about this sheet": a new conversation about it
     else renderAll();                      // back again: where it was left
