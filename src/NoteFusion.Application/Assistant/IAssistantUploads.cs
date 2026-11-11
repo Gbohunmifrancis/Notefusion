@@ -12,7 +12,11 @@ public interface IAssistantUploads
 
     Task<Result<byte[]>> ReadAsync(string key, CancellationToken ct);
 
-    Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
+    /// <summary>
+    /// Deletes the named pages and returns the keys it could not delete (the store refusing or unreachable), so a caller never
+    /// forgets a page whose file is still there. A key that was already gone counts as deleted.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct);
 
     Task DeleteAllForUserAsync(Guid userId, CancellationToken ct);
 }

@@ -148,6 +148,8 @@ public class R2BackingStorageTests
             }
             if (request.Method == HttpMethod.Delete)
             {
+                if (RefuseWrites)
+                    return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = Xml(Error("InternalError")) };
                 Objects.Remove(key);
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             }

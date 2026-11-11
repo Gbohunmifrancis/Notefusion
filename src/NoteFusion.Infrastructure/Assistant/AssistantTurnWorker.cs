@@ -87,15 +87,17 @@ public static class AssistantWork
     /// The whole sweep: <see cref="ReleaseStalledAsync"/>, then <see cref="DeleteOldPagesAsync"/>. Returns the turns it changed.
     /// </summary>
     public static async Task<int> SweepAsync(
-        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
-        => await ReleaseStalledAsync(db, clock, ct) + await DeleteOldPagesAsync(db, uploads, s, clock, ct);
+        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct,
+        IJobEvents? events = null, IProviderHealth? health = null)
+        => await ReleaseStalledAsync(db, clock, ct, events) + await DeleteOldPagesAsync(db, uploads, s, clock, ct, health);
 
     /// <summary>
     /// Fails, charging nothing, turns running longer than <see cref="StalledAfter"/> and turns queued longer than
-    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), so their accounts and held credits are free again.
-    /// Returns the turns it failed.
+    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), so their accounts and held credits are free again,
+    /// and tells each one's conversation (<paramref name="events"/>), so a client watching learns at once. Returns the turns it failed.
     /// </summary>
-    public static async Task<int> ReleaseStalledAsync(IApplicationDbContext db, IDateTimeProvider clock, CancellationToken ct)
+    public static async Task<int> ReleaseStalledAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, CancellationToken ct, IJobEvents? events = null)
     {
         var now = clock.UtcNow;
         var stalled = now - StalledAfter;
@@ -106,14 +108,14 @@ public static class AssistantWork
             .OrderBy(t => t.CreatedAtUtc)
             .Take(SweepBatch)
             .ToListAsync(ct);
-        var released = 0;
+        var released = new List<Guid>();
         foreach (var turn in stuck)
         {
             turn.Fail(AssistantErrors.Stalled.Code, now);
             try
             {
                 await db.SaveChangesAsync(ct);
-                released++;
+                released.Add(turn.ConversationId);
             }
             catch (DbUpdateConcurrencyException ex)
             {
@@ -122,16 +124,23 @@ public static class AssistantWork
                     entry.State = EntityState.Detached;
             }
         }
-        return released;
+        // Told once every failure is saved, so a stream that breaks cannot stop a release.
+        foreach (var conversation in released.Distinct())
+            events?.Publish(AssistantEvents.Key(conversation), new JobEvent(AssistantEvents.Turn));
+        return released.Count;
     }
 
     /// <summary>
     /// Deletes the pages of settled turns older than <see cref="AssistantSettings.UploadDays"/> from the store and forgets them
-    /// on the turn. Returns the turns it changed.
+    /// on the turn, only once the store has deleted the file: a page the store could not delete keeps its key and is tried
+    /// again on the next run. Nothing at all while <paramref name="health"/> says the file store is down. Returns the turns it changed.
     /// </summary>
     public static async Task<int> DeleteOldPagesAsync(
-        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct,
+        IProviderHealth? health = null)
     {
+        if (health?.IsUnavailable(OutboundProviders.FileStore) == true)
+            return 0;
         // Only settled turns: a page is never taken from under a turn still to read it.
         var cutoff = clock.UtcNow.AddDays(-s.UploadDays);
         var forgotten = 0;
@@ -146,12 +155,14 @@ public static class AssistantWork
             if (old.Count == 0)
                 break;
             // Deleted first: should the save then fail, the keys are still there to delete next time.
-            await uploads.DeleteAsync(old.Select(t => t.PageUploadKey!).ToList(), ct);
-            foreach (var turn in old)
+            var kept = (await uploads.DeleteAsync(old.Select(t => t.PageUploadKey!).ToList(), ct)).ToHashSet(StringComparer.Ordinal);
+            var deleted = old.Where(t => !kept.Contains(t.PageUploadKey!)).ToList();
+            foreach (var turn in deleted)
                 turn.ForgetPage();
             await db.SaveChangesAsync(ct);
-            forgotten += old.Count;
-            if (old.Count < SweepBatch)
+            forgotten += deleted.Count;
+            // A store refusing some is struggling: the rest wait for the next run rather than be asked again now.
+            if (kept.Count > 0 || old.Count < SweepBatch)
                 break;
         }
         return forgotten;
@@ -209,8 +220,10 @@ public static class AssistantWork
         }
         catch (DbUpdateConcurrencyException)
         {
-            // The sweep failed the turn, or its conversation was deleted, while it ran: the late answer is dropped.
+            // The sweep failed the turn, or its conversation was deleted, while it ran: the late answer is dropped. Failing it
+            // here is a no-op then (it is no longer running), and ends it when the conflict was another row in the same save.
             Logger(scopes).LogWarning("Notes turn {TurnId} was closed while it ran; its late answer was dropped.", turnId);
+            await FailAsync(scopes, clock, turnId);
         }
         catch (Exception ex)
         {
@@ -271,7 +284,10 @@ public static class AssistantWork
 /// </summary>
 internal sealed class AssistantTurnWorker : BackgroundService
 {
-    public const string HeartbeatName = "AssistantTurns";
+    /// <summary>Each loop's own heartbeat, so a failing sweep is never hidden by a healthy turn run.</summary>
+    public const string TurnsHeartbeat = "AssistantTurns";
+    public const string StalledHeartbeat = "AssistantStalled";
+    public const string PagesHeartbeat = "AssistantPages";
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan StalledEvery = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan PagesEvery = TimeSpan.FromHours(1);
@@ -311,11 +327,13 @@ internal sealed class AssistantTurnWorker : BackgroundService
         // Loops of their own: a busy spell of turns never holds up the sweep that releases a stalled one.
         var loops = new List<Task>
         {
-            SweepEveryAsync(StalledEvery, "Released {Count} stalled Notes turns.",
-                sp => AssistantWork.ReleaseStalledAsync(sp.GetRequiredService<IApplicationDbContext>(), _clock, stoppingToken), stoppingToken),
-            SweepEveryAsync(PagesEvery, "Deleted {Count} week-old Notes pages.",
+            SweepEveryAsync(StalledEvery, StalledHeartbeat, "Released {Count} stalled Notes turns.",
+                sp => AssistantWork.ReleaseStalledAsync(sp.GetRequiredService<IApplicationDbContext>(), _clock, stoppingToken,
+                    sp.GetService<IJobEvents>()), stoppingToken),
+            SweepEveryAsync(PagesEvery, PagesHeartbeat, "Deleted {Count} week-old Notes pages.",
                 sp => AssistantWork.DeleteOldPagesAsync(sp.GetRequiredService<IApplicationDbContext>(),
-                    sp.GetRequiredService<IAssistantUploads>(), _settings, _clock, stoppingToken), stoppingToken),
+                    sp.GetRequiredService<IAssistantUploads>(), _settings, _clock, stoppingToken, sp.GetService<IProviderHealth>()),
+                stoppingToken),
         };
         if (_settings.Enabled)
             loops.Add(TurnsAsync(stoppingToken));
@@ -330,7 +348,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             try
             {
                 var ran = await AssistantWork.RunDueAsync(_scopes, _settings, _clock, ct);
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Ran {ran} turns");
+                _heartbeats?.RecordHeartbeat(TurnsHeartbeat, sw.ElapsedMilliseconds, "Healthy", $"Ran {ran} turns");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -338,7 +356,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Failed", ex.Message);
+                _heartbeats?.RecordHeartbeat(TurnsHeartbeat, sw.ElapsedMilliseconds, "Failed", ex.Message);
                 _logger.LogError(ex, "Notes turn worker: a run failed.");
             }
 
@@ -354,7 +372,8 @@ internal sealed class AssistantTurnWorker : BackgroundService
     }
 
     /// <summary>Runs one part of the sweep in a scope of its own, now and then every <paramref name="every"/>.</summary>
-    private async Task SweepEveryAsync(TimeSpan every, string done, Func<IServiceProvider, Task<int>> sweep, CancellationToken ct)
+    private async Task SweepEveryAsync(
+        TimeSpan every, string heartbeat, string done, Func<IServiceProvider, Task<int>> sweep, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -365,7 +384,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
                 var count = await sweep(scope.ServiceProvider);
                 if (count > 0)
                     _logger.LogInformation(done, count);
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Swept {count} turns");
+                _heartbeats?.RecordHeartbeat(heartbeat, sw.ElapsedMilliseconds, "Healthy", $"Swept {count} turns");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -373,7 +392,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Failed", ex.Message);
+                _heartbeats?.RecordHeartbeat(heartbeat, sw.ElapsedMilliseconds, "Failed", ex.Message);
                 _logger.LogError(ex, "Notes sweep failed.");
             }
 

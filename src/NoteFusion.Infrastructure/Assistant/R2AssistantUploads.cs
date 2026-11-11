@@ -111,8 +111,9 @@ internal sealed class R2AssistantUploads : IAssistantUploads
         }
     }
 
-    public async Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    public async Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
     {
+        var kept = new System.Collections.Concurrent.ConcurrentBag<string>();
         await Parallel.ForEachAsync(keys, new ParallelOptions { MaxDegreeOfParallelism = DeletesAtOnce, CancellationToken = ct },
             async (key, token) =>
             {
@@ -123,10 +124,12 @@ internal sealed class R2AssistantUploads : IAssistantUploads
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
-                    // The account's own sweep (DeleteAllForUserAsync) still finds it when the account closes.
+                    // Handed back, so the caller keeps the key to try again; the account's own sweep also finds it.
                     _logger.LogWarning(ex, "[r2] a Notes page was not deleted.");
+                    kept.Add(key);
                 }
             });
+        return kept.ToList();
     }
 
     public async Task DeleteAllForUserAsync(Guid userId, CancellationToken ct)

@@ -819,11 +819,11 @@ public class AssistantTurnRunnerTests
         public Task<Result<byte[]>> ReadAsync(string key, CancellationToken ct)
             => Task.FromResult(Files.TryGetValue(key, out var data) ? Result.Success(data) : Result.Failure<byte[]>(AssistantErrors.NotFound));
 
-        public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+        public Task<IReadOnlyCollection<string>> DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
         {
             foreach (var key in keys)
                 Files.Remove(key);
-            return Task.CompletedTask;
+            return Task.FromResult<IReadOnlyCollection<string>>([]);
         }
 
         public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct)
