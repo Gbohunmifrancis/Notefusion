@@ -48,27 +48,67 @@ public sealed class SheetTools(IApplicationDbContext db, IDateTimeProvider clock
         return new JsonObject { ["sheets"] = list };
     }
 
-    public async Task<Result<JsonNode>> GetSheetAsync(Guid userId, Guid sheetId, CancellationToken ct = default)
+    /// <summary>
+    /// The sheet (<paramref name="sheetId"/>, when given) or the job's result (<paramref name="jobId"/>) the caller may read, as
+    /// Notes reads it. Someone else's, or nothing named, is <see cref="AssistantErrors.NotFound"/>; a job with no result yet is
+    /// <see cref="AssistantErrors.StillReading"/>, and one that ended without one <see cref="AssistantErrors.NotRead"/>.
+    /// </summary>
+    public async Task<Result<SheetSummary>> SummaryAsync(Guid userId, Guid? sheetId, string? jobId, CancellationToken ct = default)
     {
-        var sheet = await db.Transcriptions.AsNoTracking().FirstOrDefaultAsync(t => t.Id == sheetId, ct);
-        if (sheet is null || (sheet.UserId != userId && !await InCallersChoirAsync(userId, sheet.ChoirId, sheet.UserId, ct)))
+        if (sheetId is { } id)
+        {
+            var sheet = await db.Transcriptions.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
+            if (sheet is null || (sheet.UserId != userId && !await InCallersChoirAsync(userId, sheet.ChoirId, sheet.UserId, ct)))
+                return AssistantErrors.NotFound;
+            return SheetSummary.FromSheet(sheet);
+        }
+
+        if (string.IsNullOrWhiteSpace(jobId))
             return AssistantErrors.NotFound;
-
-        return JsonSerializer.SerializeToNode(SheetSummary.FromSheet(sheet), Wire)!;
-    }
-
-    public async Task<Result<JsonNode>> GetJobAsync(Guid userId, string jobId, CancellationToken ct = default)
-    {
         var job = await db.TranscriptionJobs.AsNoTracking().FirstOrDefaultAsync(j => j.JobId == jobId && j.UserId == userId, ct);
         if (job is null)
             return AssistantErrors.NotFound;
-
         var result = job.ResultJson is null ? null : TranscriptionResultCache.Deserialize(job.ResultJson);
         if (result is null)
-            return new JsonObject { ["id"] = job.JobId, ["status"] = job.SettledAtUtc is null ? "running" : "failed" };
-
-        return JsonSerializer.SerializeToNode(SheetSummary.FromJob(job, result), Wire)!;
+            return job.SettledAtUtc is null ? AssistantErrors.StillReading : AssistantErrors.NotRead;
+        return SheetSummary.FromJob(job, result);
     }
+
+    public async Task<Result<JsonNode>> GetSheetAsync(Guid userId, Guid sheetId, CancellationToken ct = default)
+    {
+        var summary = await SummaryAsync(userId, sheetId, null, ct);
+        return summary.IsSuccess ? ToJson(summary.Value) : summary.Error;
+    }
+
+    /// <summary>A job's result as <see cref="GetSheetAsync"/> gives a sheet, or <c>{id, status}</c> while it has none.</summary>
+    public async Task<Result<JsonNode>> GetJobAsync(Guid userId, string jobId, CancellationToken ct = default)
+    {
+        var summary = await SummaryAsync(userId, null, jobId, ct);
+        if (summary.IsSuccess)
+            return await JobJsonAsync(userId, summary.Value, ct);
+        if (summary.Error == AssistantErrors.StillReading || summary.Error == AssistantErrors.NotRead)
+            return new JsonObject { ["id"] = jobId, ["status"] = summary.Error == AssistantErrors.StillReading ? "running" : "failed" };
+        return summary.Error;
+    }
+
+    /// <summary>
+    /// A job's summary with <c>savedSheetId</c>, the Library sheet the finished job was filed as (null when there is none), so a fix
+    /// can be offered on it.
+    /// </summary>
+    public async Task<JsonNode> JobJsonAsync(Guid userId, SheetSummary job, CancellationToken ct = default)
+    {
+        var saved = await db.Transcriptions.AsNoTracking()
+            .Where(t => t.UserId == userId && t.SourceJobId == job.Id)
+            .OrderBy(t => t.CreatedAtUtc)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+        var json = ToJson(job);
+        json["savedSheetId"] = saved?.ToString();
+        return json;
+    }
+
+    /// <summary>A summary as the tools send it: camelCase, nulls left out.</summary>
+    public static JsonNode ToJson(SheetSummary summary) => JsonSerializer.SerializeToNode(summary, Wire)!;
 
     /// <summary>The choir's rule (<c>GetChoirSheetQuery</c>): the caller sits in a choir whose plan runs, the sheet is shared with it and its owner is still in it.</summary>
     private async Task<bool> InCallersChoirAsync(Guid userId, Guid? sheetChoirId, Guid ownerId, CancellationToken ct)

@@ -22,6 +22,16 @@ public static class AssistantErrors
     public static readonly Error TooLong = Error.Failure(
         "ASSISTANT_TOO_LONG", "That needed more steps than Notes takes for one answer. Try asking in smaller parts.");
 
+    /// <summary>A page (or any transcription) the engine has not finished; the sheet goes to the Library when it has.</summary>
+    public static readonly Error StillReading = Error.Failure(
+        "ASSISTANT_STILL_READING", "That is still being read. The sheet will be in the Library when it's ready.");
+
+    /// <summary>A transcription that ended without a sheet.</summary>
+    public static readonly Error NotRead = Error.Failure("ASSISTANT_NOT_READ", "That couldn't be read into a sheet.");
+
+    /// <summary><c>read_page</c> in a conversation no page was sent in.</summary>
+    public static readonly Error NoPage = Error.NotFound("ASSISTANT_NO_PAGE", "No photo or PDF was sent in this conversation.");
+
     public static readonly Error Stalled = Error.Failure(
         "ASSISTANT_STALLED", "That answer didn't finish. Nothing was charged; please ask again.");
 
