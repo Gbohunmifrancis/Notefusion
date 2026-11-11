@@ -35,6 +35,10 @@ public static class AssistantErrors
     /// <summary>A tool that broke (threw) rather than answering; Claude is told and the turn goes on.</summary>
     public static readonly Error ToolFailed = Error.Failure("ASSISTANT_TOOL_FAILED", "That tool failed; try another way.");
 
+    /// <summary>A conversation is not deleted while one of its turns is being answered (or is claimed as the delete is written).</summary>
+    public static readonly Error Busy = Error.Conflict(
+        "ASSISTANT_BUSY", "Wait for Notes to finish answering, then delete it.");
+
     public static readonly Error Stalled = Error.Failure(
         "ASSISTANT_STALLED", "That answer didn't finish. Nothing was charged; please ask again.");
 

@@ -412,8 +412,8 @@ public static class AssistantDependencyInjection
 {
     /// <summary>
     /// Notes: its settings (<see cref="AssistantSettingsResolver"/>), the turn runner and its tools, Wikipedia and Commons on
-    /// <see cref="OutboundResilience.Wikimedia"/>, the page store (R2 beside the backings when it is set up, else one that keeps
-    /// nothing), and the turn worker.
+    /// <see cref="OutboundResilience.Wikimedia"/>, a sent page's preparation for Claude, the page store (R2 beside the backings
+    /// when it is set up, else one that keeps nothing), and the turn worker.
     /// </summary>
     public static IServiceCollection AddAssistant(this IServiceCollection services, IConfiguration configuration)
     {
@@ -424,6 +424,7 @@ public static class AssistantDependencyInjection
         services.AddHttpClient<IReference, WikimediaReference>().AddOutboundResilience(OutboundResilience.Wikimedia);
         services.AddScoped<AssistantTools>();
         services.AddScoped<AssistantTurnRunner>();
+        services.AddSingleton<IPageImages, Ai.PageImages>();
 
         var r2 = R2Settings.Resolve(configuration);
         if (r2.IsConfigured)
