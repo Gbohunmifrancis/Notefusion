@@ -658,6 +658,28 @@ public class AssistantTurnRunnerTests
         Assert.Equal("Plain words, kept  as they are .", ReadText("Plain words, kept  as they are ."));
     }
 
+    [Fact]
+    public void The_bars_said_to_be_wrong_are_kept_apart_from_the_bars_mentioned()
+    {
+        var kept = AssistantAnswer.Read(new JsonObject
+        {
+            ["answer"] = "Bar 4 holds its d a beat short; bar 8, which repeats the line, holds it for two.",
+            ["bars"] = new JsonArray(4, 8),
+            ["flagged"] = new JsonArray(4, 4, -1),
+            ["pictures"] = new JsonArray(),
+            ["proposals"] = new JsonArray(),
+            ["sources"] = new JsonArray(),
+            ["followUps"] = new JsonArray(),
+        }.ToJsonString(), new TurnLedger());
+
+        Assert.Equal([4, 8], kept.Bars);
+        Assert.Equal([4], kept.Flagged);
+        // An answer kept before `flagged` was asked for reads back without it.
+        var old = AssistantAnswer.Deserialize("""{"answer":"Yes.","bars":[3],"pictures":[],"proposals":[],"sources":[],"followUps":[]}""");
+        Assert.Null(old.Flagged);
+        Assert.Contains("flagged", AssistantAnswer.Schema()["required"]!.AsArray().Select(n => (string?)n));
+    }
+
     private static string ReadText(string answer)
         => AssistantAnswer.Read(new JsonObject
         {
@@ -712,13 +734,14 @@ public class AssistantTurnRunnerTests
 
     internal static Result<ClaudeReply> Answer(
         string answer, int[]? bars = null, string[]? pictures = null, string[]? proposals = null, string[]? sources = null,
-        string[]? followUps = null)
+        string[]? followUps = null, int[]? flagged = null)
     {
         static JsonArray Of<T>(IEnumerable<T>? items) => new([.. (items ?? []).Select(i => (JsonNode?)JsonValue.Create(i))]);
         var json = new JsonObject
         {
             ["answer"] = answer,
             ["bars"] = Of(bars),
+            ["flagged"] = Of(flagged),
             ["pictures"] = Of(pictures),
             ["proposals"] = Of(proposals),
             ["sources"] = Of(sources),

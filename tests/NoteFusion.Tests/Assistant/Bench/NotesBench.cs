@@ -111,7 +111,9 @@ public class NotesBench(ITestOutputHelper output)
             var offered = edits.Where(p => run.Answer?.Proposals.Contains(p.Id) == true)
                 .SelectMany(p => JsonSerializer.Deserialize<List<string>>(p.EditsJson) ?? [])
                 .ToList();
-            var named = (run.Answer?.Bars ?? []).Concat(offered.SelectMany(e => BenchSeeds.ProposalBars(e, sheet))).ToHashSet();
+            // A bar is flagged when the answer says it may be wrong (its `flagged` list) or offers a fix in it; `bars` is every bar
+            // the answer mentions, for the links, so a bar named only to compare is never a false alarm.
+            var named = (run.Answer?.Flagged ?? []).Concat(offered.SelectMany(e => BenchSeeds.ProposalBars(e, sheet))).ToHashSet();
             var planted = job.Mistakes.Select(m => m.Bar).ToHashSet();
             var found = planted.Count(named.Contains);
             var falseAlarms = named.Count(b => !planted.Contains(b));
@@ -122,6 +124,7 @@ public class NotesBench(ITestOutputHelper output)
                 ["found"] = found,
                 ["falseAlarms"] = falseAlarms,
                 ["bars"] = Ints(run.Answer?.Bars ?? []),
+                ["flagged"] = Ints(run.Answer?.Flagged ?? []),
                 ["fixes"] = new JsonArray([.. offered.Select(e => (JsonNode?)e)]),
                 ["answer"] = run.Answer?.Answer,
                 ["status"] = run.Status,

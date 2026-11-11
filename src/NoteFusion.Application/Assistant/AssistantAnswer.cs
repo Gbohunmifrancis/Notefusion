@@ -7,7 +7,8 @@ namespace NoteFusion.Application.Assistant;
 
 /// <summary>
 /// A turn's answer as it is kept (<c>AssistantTurn.AnswerJson</c>): the text, the bars it points at, and only the pictures,
-/// proposals and sources this turn's own tools returned, pictures resolved to their records.
+/// proposals and sources this turn's own tools returned, pictures resolved to their records. <see cref="Flagged"/> is the
+/// bars the answer says may be wrong on the sheet (null in answers kept before it was asked for).
 /// </summary>
 public sealed record StoredAnswer(
     string Answer,
@@ -15,7 +16,8 @@ public sealed record StoredAnswer(
     IReadOnlyList<Picture> Pictures,
     IReadOnlyList<Guid> Proposals,
     IReadOnlyList<string> Sources,
-    IReadOnlyList<string> FollowUps);
+    IReadOnlyList<string> FollowUps,
+    IReadOnlyList<int>? Flagged = null);
 
 /// <summary>The schema Notes answers in, and the reader that keeps only what the turn's tools returned.</summary>
 public static partial class AssistantAnswer
@@ -36,18 +38,21 @@ public static partial class AssistantAnswer
                 ["description"] = "The answer, in the member's language: plain text in short paragraphs, no web addresses.",
             },
             ["bars"] = List("integer", "The bar numbers the answer talks about, as the tools number them (the pickup is 0)."),
+            ["flagged"] = List("integer",
+                "The bars where the answer says the sheet may be wrong: a bar you ask the member to check on the page, or offer a fix for. Not a bar you mention only to compare, to place a note, or to say it agrees."),
             ["pictures"] = List("string", "Ids of pictures find_picture returned in this turn to show with the answer (p1, p2…)."),
             ["proposals"] = List("string", "Ids of fixes offer_fix returned in this turn."),
             ["sources"] = List("string", "Addresses that wiki_search, wiki_page or hymn_story returned in this turn and the answer draws on."),
             ["followUps"] = List("string", "Up to three short questions the member might ask next, in their words."),
         },
-        ["required"] = new JsonArray("answer", "bars", "pictures", "proposals", "sources", "followUps"),
+        ["required"] = new JsonArray("answer", "bars", "flagged", "pictures", "proposals", "sources", "followUps"),
         ["additionalProperties"] = false,
     };
 
     /// <summary>
     /// Claude's answer, keeping only pictures, proposals and sources <paramref name="seen"/> recorded; web addresses written in
-    /// the text and the follow-ups are taken out (the sources carry the links), and bars below 0 and repeats are dropped. Throws
+    /// the text and the follow-ups are taken out (the sources carry the links), and bars (and flagged bars) below 0 and repeats
+    /// are dropped. Throws
     /// <see cref="JsonException"/> when it is not an answer at all.
     /// </summary>
     public static StoredAnswer Read(string json, TurnLedger seen)
@@ -58,11 +63,8 @@ public static partial class AssistantAnswer
         if (string.IsNullOrEmpty(text))
             throw new JsonException("The answer has no text.");
 
-        var bars = Items(answer["bars"])
-            .Select(b => b is JsonValue v && v.TryGetValue<int>(out var n) ? n : -1)
-            .Where(n => n >= 0)
-            .Distinct()
-            .ToList();
+        var bars = BarNumbers(answer["bars"]);
+        var flagged = BarNumbers(answer["flagged"]);
         var pictures = Strings(answer["pictures"]).Select(seen.PictureFor).OfType<Picture>().Distinct().ToList();
         var proposals = Strings(answer["proposals"])
             .Select(p => Guid.TryParse(p, out var id) ? id : Guid.Empty)
@@ -71,7 +73,7 @@ public static partial class AssistantAnswer
             .ToList();
         var sources = Strings(answer["sources"]).Where(seen.Cited).Distinct().ToList();
         var followUps = Strings(answer["followUps"]).Select(WithoutAddresses).OfType<string>().Where(f => f.Length > 0).Take(MaxFollowUps);
-        return new StoredAnswer(text, bars, pictures, proposals, sources, [.. followUps]);
+        return new StoredAnswer(text, bars, pictures, proposals, sources, [.. followUps], flagged);
     }
 
     public static string Serialize(StoredAnswer answer) => JsonSerializer.Serialize(answer, Wire);
@@ -134,6 +136,12 @@ public static partial class AssistantAnswer
     };
 
     private static IEnumerable<JsonNode?> Items(JsonNode? node) => node as JsonArray ?? [];
+
+    private static List<int> BarNumbers(JsonNode? node) => Items(node)
+        .Select(b => b is JsonValue v && v.TryGetValue<int>(out var n) ? n : -1)
+        .Where(n => n >= 0)
+        .Distinct()
+        .ToList();
 
     private static IEnumerable<string> Strings(JsonNode? node) => Items(node).Select(Text).OfType<string>();
 
