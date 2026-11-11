@@ -26,18 +26,28 @@ public static class SheetChecks
         return found;
     }
 
+    // The engine writes a rest as a gap between notes, so a bar is never "short"; what is wrong is a bar with no notes in
+    // the middle of the sheet, or notes that overlap.
     private static void BarLengths(SheetSummary sheet, List<SheetFinding> found)
     {
-        var perBar = SheetBars.BeatsPerBar(sheet.TimeSignature);
-        var last = sheet.Bars.Count == 0 ? -1 : sheet.Bars.Max(b => b.Number);
+        if (sheet.Bars.Count == 0)
+            return;
+        var last = sheet.Bars.Max(b => b.Number);
+        var have = sheet.Bars.Where(b => b.Notes.Count > 0).Select(b => b.Number).ToHashSet();
+        for (var number = Math.Max(1, sheet.Bars.Min(b => b.Number)); number < last; number++)
+            if (!have.Contains(number))
+                found.Add(new SheetFinding("bar_length", number, $"Bar {number} has no notes."));
+
         foreach (var bar in sheet.Bars)
         {
-            if (bar.Number == 0 || bar.Number == last)
-                continue;
-            var beats = bar.Notes.Sum(n => n.Beats);
-            if (Math.Abs(beats - perBar) > Tolerance)
-                found.Add(new SheetFinding("bar_length", bar.Number,
-                    $"Bar {bar.Number} has {Beats(beats)} beats, but {sheet.TimeSignature} wants {Beats(perBar)}."));
+            var ordered = bar.Notes.OrderBy(n => n.At).ToList();
+            for (var i = 1; i < ordered.Count; i++)
+                if (ordered[i].At < ordered[i - 1].At + ordered[i - 1].Beats - Tolerance)
+                {
+                    found.Add(new SheetFinding("bar_length", bar.Number,
+                        $"In bar {bar.Number} the note at beat {Beats(ordered[i].At + 1)} starts before the one before it ends."));
+                    break;
+                }
         }
     }
 
@@ -67,15 +77,17 @@ public static class SheetChecks
     {
         var mine = sheet.Bars.ToDictionary(b => b.Number);
         var theirs = book.Bars.ToDictionary(b => b.Number);
-        foreach (var number in mine.Keys.Union(theirs.Keys).Order())
+        var numbers = mine.Keys.Union(theirs.Keys).Order().ToList();
+        var differing = numbers.Where(n => !Same(mine.GetValueOrDefault(n), theirs.GetValueOrDefault(n))).ToList();
+        if (differing.Count * 2 > numbers.Count)
         {
-            mine.TryGetValue(number, out var have);
-            theirs.TryGetValue(number, out var want);
-            if (Same(have, want))
-                continue;
-            found.Add(new SheetFinding("hymnbook_differs", number,
-                $"In bar {number} the hymnbook has {Read(want)}, the sheet has {Read(have)}."));
+            found.Add(new SheetFinding("hymnbook_differs", differing[0],
+                $"The sheet and the hymnbook disagree from bar {differing[0]} on; the bar lines may be shifted, for example a pickup read differently."));
+            return;
         }
+        foreach (var number in differing)
+            found.Add(new SheetFinding("hymnbook_differs", number,
+                $"In bar {number} the hymnbook has {Read(theirs.GetValueOrDefault(number))}, the sheet has {Read(mine.GetValueOrDefault(number))}."));
     }
 
     private static bool Same(SummaryBar? a, SummaryBar? b)

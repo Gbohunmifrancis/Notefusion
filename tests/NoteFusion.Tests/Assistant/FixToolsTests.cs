@@ -36,9 +36,14 @@ public class FixToolsTests
         var row = await h.Db.AssistantProposals.AsNoTracking().SingleAsync(p => p.Id == id);
         Assert.Equal(AssistantProposalStatus.Offered, row.Status);
         Assert.Equal(sheet.Id, row.SheetId);
-        Assert.Contains("make the second m an f", row.EditsJson);
-        Assert.Equal(55, (await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.Id == sheet.Id)).Notes[0].PitchMidi);
-        Assert.Single((await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.Id == sheet.Id)).Notes);
+        Assert.Equal(owner, row.UserId);
+        Assert.Equal(turn, row.TurnId);
+        Assert.Equal(["make the second m an f", "delete note 6"], System.Text.Json.JsonSerializer.Deserialize<string[]>(row.EditsJson));
+        Assert.Equal("Fix the slips", row.Reason);
+        var after = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.Id == sheet.Id);
+        var note = Assert.Single(after.Notes);
+        Assert.Equal((55, 0d, 1d), (note.PitchMidi, note.StartBeat, note.DurationBeats));
+        Assert.Equal(("Grace", new MusicalKey(7, KeyMode.Major).ToString(), 90), (after.Title, after.Key.ToString(), after.TempoBpm));
     }
 
     [Fact]

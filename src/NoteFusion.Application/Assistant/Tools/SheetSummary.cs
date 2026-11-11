@@ -5,8 +5,8 @@ using NoteFusion.Core.Solfa;
 
 namespace NoteFusion.Application.Assistant.Tools;
 
-/// <summary>One note as the sheet writes it: its syllable and octave mark, how long, and the word sung on it.</summary>
-public sealed record SummaryNote(int PitchMidi, string Syllable, string OctaveMark, double Beats, string? Word);
+/// <summary>One note as the sheet writes it: its syllable and octave mark, how long, where in its bar it starts (beats, 0-based), and the word sung on it.</summary>
+public sealed record SummaryNote(int PitchMidi, string Syllable, string OctaveMark, double Beats, double At, string? Word);
 
 /// <summary>A bar and its notes; the pickup is bar 0 (see <see cref="SheetBars"/>).</summary>
 public sealed record SummaryBar(int Number, IReadOnlyList<SummaryNote> Notes);
@@ -57,9 +57,11 @@ public sealed record SheetSummary(
     }
 
     /// <summary>Lyric syllables (words split on whitespace and hyphens) before they are laid on notes; null when there are none.</summary>
+    private static readonly char[] LyricSeparators = [' ', '\t', '\r', '\n', '-'];
+
     internal static int? SyllableCount(string? lyrics)
     {
-        var n = string.IsNullOrWhiteSpace(lyrics) ? 0 : lyrics.Split([' ', '\t', '\r', '\n', '-'], StringSplitOptions.RemoveEmptyEntries).Length;
+        var n = string.IsNullOrWhiteSpace(lyrics) ? 0 : lyrics.Split(LyricSeparators, StringSplitOptions.RemoveEmptyEntries).Length;
         return n == 0 ? null : n;
     }
 
@@ -68,11 +70,12 @@ public sealed record SheetSummary(
     {
         string[] words = string.IsNullOrWhiteSpace(lyrics)
             ? []
-            : lyrics.Split([' ', '\t', '\r', '\n', '-'], StringSplitOptions.RemoveEmptyEntries);
+            : lyrics.Split(LyricSeparators, StringSplitOptions.RemoveEmptyEntries);
         var ordered = notes.OrderBy(n => n.StartBeat).ToList();
-        var barOf = SheetBars.Counter([.. ordered.Select(n => n.StartBeat)], SheetBars.BeatsPerBar(timeSignature));
+        var perBar = SheetBars.BeatsPerBar(timeSignature);
+        var barOf = SheetBars.Counter([.. ordered.Select(n => n.StartBeat)], perBar);
         return [.. ordered
-            .Select((n, i) => (Bar: barOf(n.StartBeat), Note: new SummaryNote(n.PitchMidi, n.Solfa, n.OctaveMark, n.DurBeats, i < words.Length ? words[i] : null)))
+            .Select((n, i) => (Bar: barOf(n.StartBeat), Note: new SummaryNote(n.PitchMidi, n.Solfa, n.OctaveMark, n.DurBeats, n.StartBeat - Math.Floor(n.StartBeat / perBar + 1e-9) * perBar, i < words.Length ? words[i] : null)))
             .GroupBy(x => x.Bar)
             .Select(g => new SummaryBar(g.Key, [.. g.Select(x => x.Note)]))];
     }
