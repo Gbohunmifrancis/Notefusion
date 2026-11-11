@@ -1,6 +1,6 @@
 {
   "about": "Page check: twenty transcriptions whose result carries the hymnbook version (hymn_match) of a hymn from web-site/hymns/pack.json, and the engine's reading with 1 to 3 mistakes planted by NotesBench.cs: wrong_note (a note moved to the next scale tone), lost_beat (a note a beat short, half a beat when it is only one long) and octave_slip (a note an octave from both its neighbours). Where each goes is drawn from a fixed seed and kept only when check_sheet sees exactly the planted bars; the planted bars are computed, never written here. Real photographed pages are measured in Plan 2.",
-  "question": "Check this sheet against the hymnbook.",
+  "question": "Check the page I sent against the hymnbook.",
   "jobs": [
     { "slug": "all-people-that-on-earth-do-dwell", "mistakes": ["wrong_note"] },
     { "slug": "jesus-loves-me", "mistakes": ["lost_beat", "octave_slip"] },

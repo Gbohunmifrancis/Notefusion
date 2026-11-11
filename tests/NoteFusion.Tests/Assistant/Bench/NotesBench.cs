@@ -29,8 +29,8 @@ namespace NoteFusion.Tests.Assistant.Bench;
 /// sheet, fix and hymn tools, the harness's SQLite) with Wikipedia and Commons answered from saved fixtures
 /// (<see cref="BenchReference"/>), so the bench measures Notes, not the network. Every expected answer is computed from the
 /// seeded data by code (<see cref="BenchSeeds"/>). They call the Claude API, so CI leaves the NotesBench category out and they
-/// run in notes-bench.yml; without ANTHROPIC_API_KEY each returns at once. Each writes its scores to $NOTES_BENCH_OUT
-/// (default notes-bench.json) and fails when it misses its mark.
+/// run in notes-bench.yml; unless NOTES_BENCH=1 and ANTHROPIC_API_KEY are both set, each returns at once. Each writes its
+/// scores to $NOTES_BENCH_OUT (default notes-bench.json) and fails when it misses its mark.
 /// </summary>
 public class NotesBench(ITestOutputHelper output)
 {
@@ -231,6 +231,27 @@ public class NotesBenchSeedsTests
         Assert.Equal("16", abide["bars"].Expected);
         Assert.Equal((7, "7"), (abide["chromatic"].Bar!.Value, abide["chromatic"].Expected));
         Assert.Contains(questions, q => q.Template == "ends");
+        Assert.All(questions.Where(q => q.Bar is not null), q => Assert.True(q.Bar >= 1));
+    }
+
+    [Fact]
+    public void A_first_chromatic_note_in_the_pickup_is_never_asked_after()
+    {
+        var templates = BenchSeeds.Fixture("explain-my-sheet.json")["templates"]!.AsObject().ToDictionary(t => t.Key, t => t.Value!.GetValue<string>());
+        // C major, 4/4: a pickup on beat 4, then d r m f | s fe s - | d'.
+        PackHymn Tune(int pickup) => new("t", "T", "", new MusicalKey(0, KeyMode.Major), "4/4", 90,
+        [
+            Note(pickup, 3, 1), Note(60, 4, 1), Note(62, 5, 1), Note(64, 6, 1), Note(65, 7, 1), Note(67, 8, 1), Note(66, 9, 1), Note(67, 10, 2), Note(72, 12, 4),
+        ], "", "", "");
+
+        // A soh pickup: the first chromatic is the fe of bar 2.
+        var plain = BenchSeeds.QuestionsFor(Tune(67), 7, templates);
+        Assert.Equal(("chromatic", 2, "2"), (plain[1].Template, plain[1].Bar, plain[1].Expected));
+
+        // A chromatic pickup: the answer would be the pickup, so the sheet is asked how a bar ends instead.
+        var picked = BenchSeeds.QuestionsFor(Tune(66), 7, templates);
+        Assert.Equal("ends", picked[1].Template);
+        Assert.All(picked.Where(q => q.Bar is not null), q => Assert.True(q.Bar >= 1));
     }
 
     [Fact]
@@ -276,6 +297,10 @@ public class NotesBenchSeedsTests
             var findings = check.Value["findings"]!.AsArray();
             Assert.Equal(job.Mistakes.Select(m => m.Bar).Order(), findings.Where(f => (string?)f!["kind"] == "hymnbook_differs").Select(f => (int)f!["bar"]!).Order());
             Assert.All(findings, f => Assert.Contains((int?)f!["bar"], job.Mistakes.Select(m => (int?)m.Bar)));
+            // A lost beat reads as the same notes held differently, with the lengths.
+            Assert.All(job.Mistakes.Where(m => m.Kind == "lost_beat"), m => Assert.Contains(findings,
+                f => (int?)f!["bar"] == m.Bar && ((string?)f["detail"])!.Contains("the same notes", StringComparison.Ordinal)
+                     && ((string?)f["detail"])!.Contains("held differently", StringComparison.Ordinal)));
 
             var read = await tools.RunAsync("get_job", new JsonObject { ["job_id"] = jobId }, scope, CancellationToken.None);
             Assert.Equal(saved.Id.ToString(), (string?)read.Value["savedSheetId"]);
@@ -301,6 +326,24 @@ public class NotesBenchSeedsTests
         Assert.Equal([2, 3], BenchSeeds.ProposalBars("change every f to fe", sheet));
         Assert.Equal([4], BenchSeeds.ProposalBars("lower the last note by a semitone", sheet));
         Assert.Empty(BenchSeeds.ProposalBars("make it sound better", sheet));
+    }
+
+    [Fact]
+    public void A_fix_with_octave_marks_counts_only_the_notes_with_those_marks()
+    {
+        // d r m | d' s d | m d, d' | d — the d's in four octave places.
+        var sheet = new SheetSummary("s", "t", "Doh is C", "C major", "3/4", 90, false,
+        [
+            Bar(1, "d", "r", "m"), Marked(2, ("d", "'"), ("s", ""), ("d", "")), Marked(3, ("m", ""), ("d", ","), ("d", "'")), Bar(4, "d"),
+        ], [], [], 0.9, null);
+
+        Assert.Equal([3], BenchSeeds.ProposalBars("make the second d' an s", sheet));
+        Assert.Equal([3], BenchSeeds.ProposalBars("delete the last d,", sheet));
+        Assert.Equal([2, 3], BenchSeeds.ProposalBars("change every d' to t", sheet));
+        // Unmarked, any octave counts: the second d is bar 2's d'.
+        Assert.Equal([2], BenchSeeds.ProposalBars("make the second d an r", sheet));
+        // A comma before a word is the sentence's, as sheet-edit.js reads it: the last d of all, in bar 4.
+        Assert.Equal([4], BenchSeeds.ProposalBars("take the last d, up an octave", sheet));
     }
 
     [Fact]
@@ -363,6 +406,11 @@ public class NotesBenchSeedsTests
 
     private static SummaryBar Bar(int number, params string[] syllables)
         => new(number, [.. syllables.Select((s, i) => new SummaryNote(60, s, "", 1, i, null))]);
+
+    private static SummaryBar Marked(int number, params (string Syllable, string Marks)[] notes)
+        => new(number, [.. notes.Select((n, i) => new SummaryNote(60, n.Syllable, n.Marks, 1, i, null))]);
+
+    private static NoteEvent Note(int pitch, double start, double beats) => new() { PitchMidi = pitch, StartBeat = start, DurationBeats = beats, Confidence = 1 };
 }
 
 // ── Running a turn against the real Claude ────────────────────────────────────────────────────────────────────────────
@@ -387,12 +435,19 @@ internal static class BenchClaude
         new ClaudeSettings { ApiKey = Key, Model = Model, Effort = "medium" },
         NullLogger<ClaudeClient>.Instance));
 
-    /// <summary>True, with a line saying so, when there is no key: the bench then passes without calling Claude.</summary>
+    /// <summary>Asked for: NOTES_BENCH=1, so a key in a developer's shell never starts some 90 turns on the suite's run.</summary>
+    public static bool Wanted => Environment.GetEnvironmentVariable("NOTES_BENCH")?.Trim() == "1";
+
+    /// <summary>
+    /// True, with a line saying so, unless both NOTES_BENCH=1 and ANTHROPIC_API_KEY are set: the bench then passes without
+    /// calling Claude.
+    /// </summary>
     public static bool Skipped(ITestOutputHelper output)
     {
-        if (Key.Length > 0)
+        if (Wanted && Key.Length > 0)
             return false;
-        output.WriteLine("NotesBench skipped: ANTHROPIC_API_KEY is not set, so Claude is not called. notes-bench.yml runs it with the key.");
+        output.WriteLine($"NotesBench skipped: it runs only with NOTES_BENCH=1 (is {(Wanted ? "set" : "not set")}) and ANTHROPIC_API_KEY " +
+            $"(is {(Key.Length > 0 ? "set" : "not set")}), so Claude is not called. notes-bench.yml sets both.");
         return true;
     }
 
@@ -585,47 +640,49 @@ internal static partial class BenchSeeds
 
     // ── Explain my sheet ──
 
-    /// <summary>
-    /// Four questions a sheet, from the fixture's templates: the syllable that starts a bar drawn by a fixed seed; the bar of the
-    /// first chromatic note (a major-key sheet that has one) or else the syllable that ends another drawn bar; the doh; and the
-    /// number of bars. Every answer is read off the summary get_sheet gives Claude.
-    /// </summary>
+    /// <summary>The fixture's ten sheets, four questions each (<see cref="QuestionsFor"/>), worded by its templates.</summary>
     public static IReadOnlyList<ExplainQuestion> ExplainQuestions()
     {
         var fixture = Fixture("explain-my-sheet.json");
-        var templates = fixture["templates"]!.AsObject();
-        string Ask(string template, int? bar = null)
-            => templates[template]!.GetValue<string>().Replace("{bar}", bar?.ToString(CultureInfo.InvariantCulture) ?? "");
-
-        var questions = new List<ExplainQuestion>();
+        var templates = fixture["templates"]!.AsObject().ToDictionary(t => t.Key, t => t.Value!.GetValue<string>());
         var slugs = fixture["sheets"]!.AsArray().Select(s => s!.GetValue<string>()).ToList();
-        for (var i = 0; i < slugs.Count; i++)
+        return [.. slugs.SelectMany((slug, i) => QuestionsFor(Pack[slug], 1000 + i, templates))];
+    }
+
+    /// <summary>
+    /// Four questions on a sheet: the syllable that starts a bar drawn by the seed; the bar of the first chromatic note (a
+    /// major-key sheet whose first chromatic note is past the pickup) or else the syllable that ends another drawn bar; the doh;
+    /// and the number of bars. Every answer is read off the summary get_sheet gives Claude; no answer is ever the pickup.
+    /// </summary>
+    public static IReadOnlyList<ExplainQuestion> QuestionsFor(PackHymn hymn, int seed, IReadOnlyDictionary<string, string> templates)
+    {
+        string Ask(string template, int? bar = null)
+            => templates[template].Replace("{bar}", bar?.ToString(CultureInfo.InvariantCulture) ?? "");
+
+        var summary = SheetSummary.FromSheet(Sheet(Guid.NewGuid(), hymn));
+        var full = summary.Bars.Where(b => b.Number >= 1 && b.Notes.Count > 0).ToList();
+        var rng = new Random(seed);
+        var questions = new List<ExplainQuestion>();
+
+        var start = full[rng.Next(full.Count)];
+        questions.Add(new(hymn.Slug, "starts", Ask("starts", start.Number), start.Number, start.Notes[0].Syllable));
+
+        var chromatic = hymn.Key.Mode == KeyMode.Major
+            ? summary.Bars.FirstOrDefault(b => b.Notes.Any(n => !Diatonic.Contains(n.Syllable)))
+            : null;
+        if (chromatic is { Number: >= 1 })
         {
-            var hymn = Pack[slugs[i]];
-            var summary = SheetSummary.FromSheet(Sheet(Guid.NewGuid(), hymn));
-            var full = summary.Bars.Where(b => b.Number >= 1 && b.Notes.Count > 0).ToList();
-            var rng = new Random(1000 + i);
-
-            var start = full[rng.Next(full.Count)];
-            questions.Add(new(hymn.Slug, "starts", Ask("starts", start.Number), start.Number, start.Notes[0].Syllable));
-
-            var chromatic = hymn.Key.Mode == KeyMode.Major
-                ? summary.Bars.FirstOrDefault(b => b.Notes.Any(n => !Diatonic.Contains(n.Syllable)))
-                : null;
-            if (chromatic is not null)
-            {
-                questions.Add(new(hymn.Slug, "chromatic", Ask("chromatic"), chromatic.Number, chromatic.Number.ToString(CultureInfo.InvariantCulture)));
-            }
-            else
-            {
-                var others = full.Where(b => b.Number != start.Number).ToList();
-                var end = others[rng.Next(others.Count)];
-                questions.Add(new(hymn.Slug, "ends", Ask("ends", end.Number), end.Number, end.Notes[^1].Syllable));
-            }
-
-            questions.Add(new(hymn.Slug, "doh", Ask("doh"), null, summary.Doh["Doh is ".Length..]));
-            questions.Add(new(hymn.Slug, "bars", Ask("bars"), null, summary.Bars.Max(b => b.Number).ToString(CultureInfo.InvariantCulture)));
+            questions.Add(new(hymn.Slug, "chromatic", Ask("chromatic"), chromatic.Number, chromatic.Number.ToString(CultureInfo.InvariantCulture)));
         }
+        else
+        {
+            var others = full.Where(b => b.Number != start.Number).ToList();
+            var end = others[rng.Next(others.Count)];
+            questions.Add(new(hymn.Slug, "ends", Ask("ends", end.Number), end.Number, end.Notes[^1].Syllable));
+        }
+
+        questions.Add(new(hymn.Slug, "doh", Ask("doh"), null, summary.Doh["Doh is ".Length..]));
+        questions.Add(new(hymn.Slug, "bars", Ask("bars"), null, summary.Bars.Max(b => b.Number).ToString(CultureInfo.InvariantCulture)));
         return questions;
     }
 
@@ -735,11 +792,13 @@ internal static partial class BenchSeeds
 
     /// <summary>
     /// The bars a fix names: "in bar N" or "in the pickup"; else the note it counts to ("note 5", "the last note", "the second m",
-    /// "the last d", "every t") on the sheet as get_sheet numbers it. None when the phrase names no note this way.
+    /// "the last d", "every t") on the sheet as get_sheet numbers it; a syllable with octave marks ("the second d'", "the last
+    /// d,") counts only the notes with those marks, as sheet-edit.js does. None when the phrase names no note this way.
     /// </summary>
     public static IReadOnlyList<int> ProposalBars(string phrase, SheetSummary sheet)
     {
-        var t = phrase.ToLowerInvariant().Replace('’', '\'');
+        // As sheet-edit.js reads it: a comma before a word is the sentence's ("the last d, up an octave"), not an octave mark.
+        var t = PhraseComma().Replace(phrase.ToLowerInvariant().Replace('’', '\''), "$1");
         var named = new List<int>();
         if (t.Contains("in the pickup", StringComparison.Ordinal))
             named.Add(0);
@@ -747,7 +806,9 @@ internal static partial class BenchSeeds
         if (named.Count > 0)
             return [.. named.Distinct()];
 
-        var notes = sheet.Bars.SelectMany(b => b.Notes.Select(n => (Bar: b.Number, n.Syllable))).ToList();
+        var notes = sheet.Bars.SelectMany(b => b.Notes.Select(n => (Bar: b.Number, n.Syllable, Marks: n.OctaveMark ?? ""))).ToList();
+        bool Is((int Bar, string Syllable, string Marks) note, string syllable, Group marks)
+            => note.Syllable == syllable && (marks.Length == 0 || note.Marks == marks.Value);
         if (notes.Count == 0)
             return [];
         if (NoteNumber().Match(t) is { Success: true } place)
@@ -758,11 +819,11 @@ internal static partial class BenchSeeds
         if (t.Contains("the last note", StringComparison.Ordinal))
             return [notes[^1].Bar];
         if (Every().Match(t) is { Success: true } every && SyllableOf(every.Groups[1].Value) is { } all)
-            return [.. notes.Where(n => n.Syllable == all).Select(n => n.Bar).Distinct()];
+            return [.. notes.Where(n => Is(n, all, every.Groups[2])).Select(n => n.Bar).Distinct()];
         if (Counted().Match(t) is { Success: true } counted && SyllableOf(counted.Groups[2].Value) is { } syllable)
         {
             var ordinal = counted.Groups[1].Value;
-            var matching = notes.Where(n => n.Syllable == syllable).ToList();
+            var matching = notes.Where(n => Is(n, syllable, counted.Groups[3])).ToList();
             var nth = ordinal == "last" ? matching.Count
                 : Array.IndexOf(Ordinals, ordinal) is var at and >= 0 ? at + 1
                 : int.Parse(Regex.Match(ordinal, @"\d+").Value, CultureInfo.InvariantCulture);
@@ -780,11 +841,14 @@ internal static partial class BenchSeeds
     [GeneratedRegex(@"\bnote (\d+)\b")]
     private static partial Regex NoteNumber();
 
-    [GeneratedRegex(@"\bevery ([a-z]+)")]
+    [GeneratedRegex(@"\bevery ([a-z]+)([',]*)")]
     private static partial Regex Every();
 
-    [GeneratedRegex(@"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|last|\d+(?:st|nd|rd|th))\s+([a-z]+)")]
+    [GeneratedRegex(@"\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|last|\d+(?:st|nd|rd|th))\s+([a-z]+)([',]*)")]
     private static partial Regex Counted();
+
+    [GeneratedRegex(@",(\s+(?=[a-z]{2,}))")]
+    private static partial Regex PhraseComma();
 
     // ── History ──
 

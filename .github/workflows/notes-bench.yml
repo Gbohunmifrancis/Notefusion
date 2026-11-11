@@ -9,9 +9,10 @@
 #                                                                                                      with a kept licence and no
 #                                                                                                      address the tools did not
 #                                                                                                      give, on every answer
-# CI leaves them out (Category!=NotesBench). The report is the job's artifact; a bench under its mark fails the run.
+# CI leaves them out (Category!=NotesBench), and they call Claude only with NOTES_BENCH=1 and the key, which this sets. The
+# report is the job's artifact; a bench under its mark fails the run.
 #
-# Runs by hand, and on a pull request that changes Notes' prompt or tools (about 90 turns on the key).
+# Runs by hand, and on a pull request that changes Notes' prompt, tools or Wikimedia client, or the benches (about 90 turns).
 #   Secrets:   ANTHROPIC_API_KEY (the key the API and the promo videos use)
 #   Variables: ANTHROPIC_MODEL (default claude-opus-5-5)
 name: Notes bench
@@ -27,6 +28,8 @@ on:
   pull_request:
     paths:
       - "src/NoteFusion.Application/Assistant/**"
+      - "src/NoteFusion.Infrastructure/Assistant/**"
+      - "tests/NoteFusion.Tests/Assistant/Bench/**"
 
 permissions:
   contents: read
@@ -56,6 +59,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          NOTES_BENCH: "1"
           NOTES_BENCH_OUT: ${{ github.workspace }}/notes-bench.json
           BENCH: ${{ inputs.bench || 'all' }}
         run: |
