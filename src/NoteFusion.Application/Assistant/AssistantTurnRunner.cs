@@ -108,6 +108,7 @@ public sealed class AssistantTurnRunner(
     {
         // The system prompt is the same bytes on every call so it stays cached; who is asking opens the newest message.
         var system = AssistantPrompt.Writer;
+        await SummariseAsync(turn, conversation, ct);
         var messages = await MessagesAsync(turn, conversation, await MemberAsync(turn, conversation, ct), ct);
         var effort = EffortFor(HasPage(turn));
         var schema = AssistantAnswer.Schema();
@@ -140,6 +141,22 @@ public sealed class AssistantTurnRunner(
             messages.Add(new JsonObject { ["role"] = "assistant", ["content"] = reply.Content.DeepClone() });
             messages.Add(new JsonObject { ["role"] = "user", ["content"] = await RunToolsAsync(turn, calls, scope, ct) });
         }
+    }
+
+    /// <summary>
+    /// Folds the answered turns beyond the last <see cref="HistoryTurns"/> into the conversation's summary before the messages are
+    /// built, so each turn is either in the summary or sent whole. A failure keeps the old summary and the turn goes on. (The
+    /// summary call's own tokens are not added to the turn: <see cref="IClaude.AskAsync"/> does not report them.)
+    /// </summary>
+    private async Task SummariseAsync(AssistantTurn turn, AssistantConversation conversation, CancellationToken ct)
+    {
+        var from = conversation.Summary is null ? 0 : conversation.SummarisedThrough + 1;
+        var answered = await db.AssistantTurns.AsNoTracking()
+            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Index >= from
+                        && t.Status == AssistantTurnStatus.Answered)
+            .OrderBy(t => t.Index)
+            .ToListAsync(ct);
+        await AssistantSummary.UpdateAsync(db, claude, conversation, answered, ct, log);
     }
 
     /// <summary>Every call of one reply, each announced on the turn's stage first; their results go back in one user message.</summary>

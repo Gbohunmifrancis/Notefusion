@@ -570,7 +570,7 @@ public class AssistantTurnRunnerTests
 
     // ── Scripted replies ─────────────────────────────────────────────────────────────────────────────────────────────
 
-    private static Result<ClaudeReply> Answer(
+    internal static Result<ClaudeReply> Answer(
         string answer, int[]? bars = null, string[]? pictures = null, string[]? proposals = null, string[]? sources = null,
         string[]? followUps = null)
     {
@@ -601,7 +601,7 @@ public class AssistantTurnRunnerTests
     // ── The rig ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>One member (Ada) with one conversation, scripted Claude, fake references and uploads, and a live event stream.</summary>
-    private sealed class Rig : IDisposable
+    internal sealed class Rig : IDisposable
     {
         public static readonly byte[] PageBytes = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
 
@@ -633,7 +633,7 @@ public class AssistantTurnRunnerTests
             Conversation = AssistantConversation.Start(User.Id, null, Now.AddHours(-1));
             H.Db.AssistantConversations.Add(Conversation);
             H.Db.SaveChanges();
-            Claude = new FakeClaude(_replies);
+            Claude = new FakeClaude(_replies, a => OnAsk(a));
             _spy = new Spy(Events, this);
         }
 
@@ -644,6 +644,8 @@ public class AssistantTurnRunnerTests
         public AssistantCreditPool Pool { get; }
         public AssistantConversation Conversation { get; private set; }
         public FakeClaude Claude { get; }
+        /// <summary>What <c>AskAsync</c> (the summary) answers.</summary>
+        public Func<ClaudeAsk, Result<string>> OnAsk { get; set; } = _ => "{}";
         public Reference Reference { get; } = new();
         public Uploads Uploads { get; } = new();
         public InMemoryJobEvents Events { get; } = new();
@@ -791,7 +793,7 @@ public class AssistantTurnRunnerTests
     }
 
     /// <summary>Wikipedia and Commons for the tests: one page, one search hit and one picture, or all of it unreachable.</summary>
-    private sealed class Reference : IReference
+    internal sealed class Reference : IReference
     {
         public const string WattsUrl = "https://en.wikipedia.org/wiki/Isaac_Watts";
 
@@ -820,7 +822,7 @@ public class AssistantTurnRunnerTests
     }
 
     /// <summary>The page store, in memory.</summary>
-    private sealed class Uploads : IAssistantUploads
+    internal sealed class Uploads : IAssistantUploads
     {
         public Dictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
 
