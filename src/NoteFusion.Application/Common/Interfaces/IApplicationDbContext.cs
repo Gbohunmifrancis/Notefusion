@@ -149,6 +149,9 @@ public interface IApplicationDbContext
     DbSet<AdvisorNote> AdvisorNotes { get; }
     DbSet<AdvisorAlert> AdvisorAlerts { get; }
     DbSet<TipPush> TipPushes { get; }
+    DbSet<AssistantConversation> AssistantConversations { get; }
+    DbSet<AssistantTurn> AssistantTurns { get; }
+    DbSet<AssistantProposal> AssistantProposals { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -77,6 +77,9 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AdvisorNote> AdvisorNotes => Set<AdvisorNote>();
     public DbSet<AdvisorAlert> AdvisorAlerts => Set<AdvisorAlert>();
     public DbSet<TipPush> TipPushes => Set<TipPush>();
+    public DbSet<AssistantConversation> AssistantConversations => Set<AssistantConversation>();
+    public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
+    public DbSet<AssistantProposal> AssistantProposals => Set<AssistantProposal>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
