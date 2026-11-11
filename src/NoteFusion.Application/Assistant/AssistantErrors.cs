@@ -16,6 +16,9 @@ public static class AssistantErrors
     public static readonly Error PageType = Error.Validation(
         "ASSISTANT_PAGE_TYPE", "Send a photo (JPG, PNG or WebP) or a PDF.");
 
+    public static readonly Error TooManyEdits = Error.Validation(
+        "ASSISTANT_TOO_MANY_EDITS", "Offer at most 10 changes, each a short phrase.");
+
     public static readonly Error TooLong = Error.Failure(
         "ASSISTANT_TOO_LONG", "That needed more steps than Notes takes for one answer. Try asking in smaller parts.");
 

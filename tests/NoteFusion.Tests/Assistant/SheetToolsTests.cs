@@ -49,6 +49,8 @@ public class SheetToolsTests
         var json = got.Value;
         Assert.Equal("Doh is G", (string?)json["doh"]);
         Assert.True((bool?)json["hasPickup"]);
+        Assert.Equal(3, (int?)json["syllables"]);
+        Assert.Equal(55, (int?)json["bars"]![0]!["notes"]![0]!["pitchMidi"]);
         var bars = json["bars"]!.AsArray();
         Assert.Equal(0, (int?)bars[0]!["number"]);
         Assert.Equal("d", (string?)bars[0]!["notes"]![0]!["syllable"]);
