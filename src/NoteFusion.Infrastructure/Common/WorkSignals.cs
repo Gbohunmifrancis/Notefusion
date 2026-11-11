@@ -29,6 +29,9 @@ public enum Work
     /// <c>SupportAssistantWorker</c>, which answers it within a minute.
     /// </summary>
     SupportReplies,
+
+    /// <summary>A member asked Notes something (<see cref="AssistantTurn"/>): <c>AssistantTurnWorker</c>, which runs it at once.</summary>
+    AssistantTurns,
 }
 
 /// <summary>

@@ -160,6 +160,44 @@ public class SheetToolsTests
         Assert.Null(got.Value["bars"]![0]!["notes"]![0]!["word"]);
     }
 
+    [Fact]
+    public async Task A_job_still_running_or_failed_reads_as_such_not_as_missing()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Account(h, "ada@example.com");
+        h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("job-run", ada, Now));
+        var failed = TranscriptionJob.Record("job-fail", ada, Now);
+        failed.Settle(null, Now, "TRANS_NOT_SOLFA");
+        h.Db.TranscriptionJobs.Add(failed);
+        var sheet = Sheet(h, ada, "Mine", [(60, 0)], "4/4");
+        h.Db.SaveChanges();
+        var tools = new SheetTools(h.Db, h.Clock);
+
+        Assert.Equal("running", (string?)(await tools.GetJobAsync(ada, "job-run")).Value["status"]);
+        Assert.Equal("failed", (string?)(await tools.GetJobAsync(ada, "job-fail")).Value["status"]);
+        Assert.Equal(AssistantErrors.StillReading, (await tools.SummaryAsync(ada, null, "job-run")).Error);
+        Assert.Equal(AssistantErrors.NotRead, (await tools.SummaryAsync(ada, null, "job-fail")).Error);
+        Assert.Equal(sheet.Id.ToString(), (await tools.SummaryAsync(ada, sheet.Id, null)).Value.Id);
+        Assert.Equal(AssistantErrors.NotFound, (await tools.SummaryAsync(ada, null, null)).Error);
+    }
+
+    [Fact]
+    public async Task A_job_names_the_library_sheet_it_was_filed_as()
+    {
+        using var h = new TestHarness(Now);
+        var ada = Account(h, "ada@example.com");
+        var job = Job(h, ada, "job-1", Result("G major", "4/4", 90));
+        var filed = new Transcription(ada, "Recording · Wed 12:00", G, 90, "4/4", "<score/>",
+            [new NoteEvent { PitchMidi = 55, StartBeat = 0, DurationBeats = 1, Confidence = 0.9 }], 0.8, sourceJobId: job.JobId);
+        h.Db.Transcriptions.Add(filed);
+        Job(h, ada, "job-2", Result("G major", "4/4", 90));
+        h.Db.SaveChanges();
+        var tools = new SheetTools(h.Db, h.Clock);
+
+        Assert.Equal(filed.Id.ToString(), (string?)(await tools.GetJobAsync(ada, "job-1")).Value["savedSheetId"]);
+        Assert.Null((await tools.GetJobAsync(ada, "job-2")).Value["savedSheetId"]);
+    }
+
     private static Guid Account(TestHarness h, string email)
     {
         var user = User.Create("Ada", email, "hash", Now);

@@ -28,7 +28,16 @@ public sealed class FixTools(IApplicationDbContext db, IDateTimeProvider clock)
 
         var proposal = AssistantProposal.Offer(turnId, userId, sheetId, JsonSerializer.Serialize(phrases), reason, clock.UtcNow);
         db.AssistantProposals.Add(proposal);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // Taken back out of the change tracker, so the caller's next save does not try it again.
+            db.AssistantProposals.Remove(proposal);
+            throw;
+        }
         return new JsonObject { ["proposalId"] = proposal.Id.ToString() };
     }
 }

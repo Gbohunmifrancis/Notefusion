@@ -43,3 +43,16 @@ test("about is cut at a sentence end within 1200 characters", () => {
   assert.equal(cutAbout("headed “_Advent_” and **bold** [a link](http://x)"), "headed “Advent” and bold a link");
   for (const e of entries) assert.ok(e.about.length <= 1201, e.slug);
 });
+
+test("no text field says undefined or null; every piece has an about, no page of ours, and its source link apart", () => {
+  for (const e of entries) {
+    for (const k of ["title", "firstLine", "tune", "metre", "credits", "about", "url", "sourceUrl"]) {
+      assert.ok(typeof e[k] === "string" && !/\b(undefined|null)\b/.test(e[k]), `${e.slug}.${k}`);
+    }
+  }
+  const ps = entries.filter((e) => e.kind === "piece");
+  assert.equal(ps.length, pieces.length);
+  for (const e of ps) { assert.ok(e.about.length > 20, e.slug); assert.equal(e.url, ""); }
+  assert.ok(ps.some((e) => e.sourceUrl.startsWith("https://")));
+  assert.match(ps.find((e) => e.slug === "piece-after-the-ball").about, /^After the Ball is a popular piece by Charles K\. Harris \(1867–1930\) from United States\./);
+});

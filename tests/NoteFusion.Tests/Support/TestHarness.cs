@@ -30,11 +30,11 @@ public sealed class TestHarness : IDisposable
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
 
-        // With the backing clean-up production composes in, so a test that deletes a sheet or an account sees its
-        // stored backings go as they would.
+        // With the backing and Notes page clean-ups production composes in, so a test that deletes a sheet, a turn or an
+        // account sees its stored files go as they would.
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(new BackingCleanupInterceptor(Backing))
+            .AddInterceptors(new BackingCleanupInterceptor(Backing), new AssistantUploadCleanupInterceptor(AssistantUploads))
             .Options;
 
         Options = options;
@@ -113,6 +113,9 @@ public sealed class TestHarness : IDisposable
 
     /// <summary>The file store the backings kept with sheets go to, in memory, recording what was kept and deleted.</summary>
     public RecordingBackingStorage Backing { get; } = new();
+
+    /// <summary>The store the photos and PDFs sent to Notes go to, in memory, recording what was kept and deleted.</summary>
+    public RecordingAssistantUploads AssistantUploads { get; } = new();
 
     /// <summary>The submit handlers' per-subject lock, the same in-process one production registers.</summary>
     public InProcessQuotaGate QuotaGate { get; } = new();
@@ -199,6 +202,51 @@ public sealed class RecordingBackingStorage : IBackingStorage
     {
         SweptAccounts.Enqueue(userId);
         foreach (var key in _files.Keys.Where(k => k.StartsWith($"backing/{userId:N}/", StringComparison.Ordinal)))
+            _files.TryRemove(key, out _);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// An <see cref="NoteFusion.Application.Assistant.IAssistantUploads"/> in memory: the photos and PDFs sent to Notes, under the
+/// same per-account folder names the R2 store uses, and what was deleted.
+/// </summary>
+public sealed class RecordingAssistantUploads : NoteFusion.Application.Assistant.IAssistantUploads
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> _files = new();
+
+    public IReadOnlyDictionary<string, byte[]> Files => _files;
+
+    public System.Collections.Concurrent.ConcurrentQueue<string> Deleted { get; } = new();
+
+    public System.Collections.Concurrent.ConcurrentQueue<Guid> SweptAccounts { get; } = new();
+
+    public Task<NoteFusion.Shared.Results.Result<string>> SaveAsync(Guid userId, byte[] data, string mediaType, CancellationToken ct)
+    {
+        var key = $"assistant/{userId:N}/{Guid.NewGuid():N}.{(mediaType == "application/pdf" ? "pdf" : "jpg")}";
+        _files[key] = data;
+        return Task.FromResult<NoteFusion.Shared.Results.Result<string>>(key);
+    }
+
+    public Task<NoteFusion.Shared.Results.Result<byte[]>> ReadAsync(string key, CancellationToken ct)
+        => Task.FromResult<NoteFusion.Shared.Results.Result<byte[]>>(_files.TryGetValue(key, out var data)
+            ? data
+            : NoteFusion.Application.Assistant.AssistantErrors.NotFound);
+
+    public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        foreach (var key in keys)
+        {
+            Deleted.Enqueue(key);
+            _files.TryRemove(key, out _);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAllForUserAsync(Guid userId, CancellationToken ct)
+    {
+        SweptAccounts.Enqueue(userId);
+        foreach (var key in _files.Keys.Where(k => k.StartsWith($"assistant/{userId:N}/", StringComparison.Ordinal)))
             _files.TryRemove(key, out _);
         return Task.CompletedTask;
     }

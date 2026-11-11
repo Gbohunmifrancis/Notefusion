@@ -531,6 +531,7 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<string>("Text")
@@ -550,6 +551,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ConversationId", "Index")
                         .IsUnique();
+
+                    b.HasIndex("Status", "CreatedAtUtc");
 
                     b.HasIndex("UserId", "CreatedAtUtc");
 

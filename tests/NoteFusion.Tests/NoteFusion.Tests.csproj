@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <!-- The worker's chord names, for ChordSpellerTests; written by Solfa/chord_labels.py. -->
+    <None Update="Assistant\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Solfa\chord_labels.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

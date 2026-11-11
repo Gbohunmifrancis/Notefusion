@@ -19,7 +19,11 @@ public sealed class AssistantConversationConfiguration : IEntityTypeConfiguratio
     }
 }
 
-/// <summary>Maps <see cref="AssistantTurn"/>: gone with its conversation and the account.</summary>
+/// <summary>
+/// Maps <see cref="AssistantTurn"/>: gone with its conversation and the account. Its status is a concurrency token, so every
+/// write lands only on the status it was read with: the worker's claim takes a turn only while it is still queued, and a runner's
+/// late answer cannot overwrite a turn the sweep has already failed (the save throws instead).
+/// </summary>
 public sealed class AssistantTurnConfiguration : IEntityTypeConfiguration<AssistantTurn>
 {
     public void Configure(EntityTypeBuilder<AssistantTurn> builder)
@@ -36,13 +40,15 @@ public sealed class AssistantTurnConfiguration : IEntityTypeConfiguration<Assist
         builder.Property(t => t.ErrorCode).HasMaxLength(100);
         builder.Property(t => t.Effort).HasMaxLength(20).IsRequired();
         builder.Property(t => t.DeviceFingerprint).HasMaxLength(200);
-        builder.Property(t => t.Status).HasConversion<int>();
+        builder.Property(t => t.Status).HasConversion<int>().IsConcurrencyToken();
         builder.Property(t => t.Pool).HasConversion<int>();
         builder.HasOne<User>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<AssistantConversation>().WithMany().HasForeignKey(t => t.ConversationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(t => new { t.ConversationId, t.Index }).IsUnique();
         builder.HasIndex(t => new { t.UserId, t.Status });
         builder.HasIndex(t => new { t.UserId, t.CreatedAtUtc });
+        // The worker's looks (queued and running turns, every few seconds while any runs) and the sweep's stalled ones.
+        builder.HasIndex(t => new { t.Status, t.CreatedAtUtc });
     }
 }
 

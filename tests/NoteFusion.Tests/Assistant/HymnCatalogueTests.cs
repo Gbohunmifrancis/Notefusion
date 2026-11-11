@@ -16,13 +16,17 @@ public class HymnCatalogueTests
         // Every published hymn record (not a draft) has its page in web-site/hymns, and every piece is an entry too.
         var root = CarolPathTests.RepoRoot();
         var published = Directory.GetFiles(Path.Combine(root, "content", "hymns"), "*.json")
-            .Count(f => !JsonDocument.Parse(File.ReadAllText(f)).RootElement.GetProperty("draft").GetBoolean());
+            .Count(f => !(JsonDocument.Parse(File.ReadAllText(f)).RootElement is var r && r.TryGetProperty("draft", out var d) && d.GetBoolean()));
         var pieces = Directory.GetFiles(Path.Combine(root, "content", "pieces"), "*.json").Length;
         Assert.Equal(published + pieces, Catalogue.Count);
 
-        var hymns = Catalogue.Find(null, null, null, null, 20);
-        foreach (var h in hymns.AsArray().Where(h => (string)h!["url"]! is { Length: > 0 } u && u.Contains("/hymns/")))
-            Assert.True(File.Exists(Path.Combine(root, "web-site", "hymns", (string)h!["slug"]!, "index.html")), (string)h!["slug"]!);
+        foreach (var slug in Directory.GetFiles(Path.Combine(root, "content", "hymns"), "*.json")
+                     .Where(f => !(JsonDocument.Parse(File.ReadAllText(f)).RootElement is var r && r.TryGetProperty("draft", out var d) && d.GetBoolean()))
+                     .Select(f => Path.GetFileNameWithoutExtension(f)))
+        {
+            Assert.True(Catalogue.Story(slug).IsSuccess, slug);
+            Assert.True(File.Exists(Path.Combine(root, "web-site", "hymns", slug, "index.html")), slug);
+        }
     }
 
     [Fact]
@@ -57,5 +61,27 @@ public class HymnCatalogueTests
         Assert.True(story.IsSuccess);
         Assert.Equal("hymn", (string)story.Value["kind"]!);
         Assert.Contains("John Newton", (string)story.Value["credits"]!);
+    }
+
+    [Fact]
+    public void A_sentence_ranks_instead_of_demanding_every_word()
+    {
+        var cross = Catalogue.Find("a hymn about the cross for Good Friday", null, null, null).AsArray();
+        Assert.NotEmpty(cross);
+        Assert.Contains("cross", ((string)cross[0]!["title"]! + " " + (string)cross[0]!["firstLine"]!).ToLowerInvariant());
+        Assert.Contains(Catalogue.Find("John Newton", null, null, null).AsArray(), h => (string)h!["slug"]! == "amazing-grace");
+        var a = Catalogue.Find("Noël", null, null, null).AsArray().Select(h => (string)h!["slug"]!);
+        var b = Catalogue.Find("Noel", null, null, null).AsArray().Select(h => (string)h!["slug"]!);
+        Assert.Equal(b, a);
+    }
+
+    [Fact]
+    public void Metres_and_occasions_filter_as_people_write_them()
+    {
+        Assert.NotEmpty(Catalogue.Find(null, null, "8.7.8.7", null).AsArray());
+        Assert.All(Catalogue.Find(null, null, "8.7.8.7", null, 20).AsArray(), h => Assert.Equal("8 7 8 7", (string)h!["metre"]!));
+        Assert.All(Catalogue.Find(null, null, "CM", null, 20).AsArray(), h => Assert.Equal("8 6 8 6", (string)h!["metre"]!));
+        Assert.NotEmpty(Catalogue.Find(null, null, "CMD", null).AsArray());
+        Assert.NotEmpty(Catalogue.Find(null, "communion", null, null).AsArray());
     }
 }

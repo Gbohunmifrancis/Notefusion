@@ -48,6 +48,7 @@ public static class DependencyInjection
         services.AddOutreach(configuration);
         Advisor.AdvisorDependencyInjection.AddAdvisor(services, configuration);
         Support.SupportAssistantDependencyInjection.AddSupportAssistant(services, configuration);
+        Assistant.AssistantDependencyInjection.AddAssistant(services, configuration);
         Ads.MetaConversionsDependencyInjection.AddMetaConversions(services, configuration);
         services.AddOffers(configuration);
         services.AddPracticeReminders(configuration);
@@ -77,11 +78,14 @@ public static class DependencyInjection
         services.AddSingleton<WorkSignalInterceptor>();
         // A deleted sheet's (or closed account's) backings are deleted from the file store as the delete commits.
         services.AddSingleton<BackingCleanupInterceptor>();
+        // So are the photos and PDFs sent to Notes, with their turn or their account.
+        services.AddSingleton<AssistantUploadCleanupInterceptor>();
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseNpgsql(ConnectionStringResolver.Resolve(database))
             .AddInterceptors(
                 sp.GetRequiredService<WorkSignalInterceptor>(),
-                sp.GetRequiredService<BackingCleanupInterceptor>()));
+                sp.GetRequiredService<BackingCleanupInterceptor>(),
+                sp.GetRequiredService<AssistantUploadCleanupInterceptor>()));
 
         // Bridge the concrete context to the Application contract.
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
