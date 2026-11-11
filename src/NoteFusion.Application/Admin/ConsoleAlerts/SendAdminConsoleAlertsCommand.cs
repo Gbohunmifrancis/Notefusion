@@ -203,7 +203,9 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
         {
             var dayAgo = until - AssistantAbuse.PauseWindow;
             var paused = await _db.AssistantTurns.AsNoTracking()
-                .Where(t => t.ErrorCode == AssistantTurn.DeclinedCode && t.CreatedAtUtc > dayAgo && t.CreatedAtUtc <= until
+                // Failed first, so the (Status, CreatedAtUtc) index serves it: a declined turn is always a failed one.
+                .Where(t => t.Status == AssistantTurnStatus.Failed && t.ErrorCode == AssistantTurn.DeclinedCode
+                            && t.CreatedAtUtc > dayAgo && t.CreatedAtUtc <= until
                             && real.Any(u => u.Id == t.UserId)
                             && !_db.AssistantRestrictions.Any(r => r.UserId == t.UserId
                                                                    && (r.Blocked || r.ClearedDeclinesAtUtc >= t.CreatedAtUtc)))

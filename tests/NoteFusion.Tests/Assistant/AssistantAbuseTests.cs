@@ -171,8 +171,9 @@ public class AssistantAbuseTests
         using var rig = new Rig();
         var femi = rig.Admin("Femi Ade", "femi@example.com");
         var ada = rig.Member("Ada Obi", "ada@example.com");
-        var hymns = rig.Conversation(ada, "Hymns");
-        rig.Turn(hymns, "What is a fe?", Now.AddHours(-5), failedWith: null);
+        // Named, as the runner names it, after its first answered question: words Claude did not decline.
+        var hymns = rig.Conversation(ada, "Why does Abide with Me modulate in bar nine?", Now.AddDays(-2));
+        rig.Turn(hymns, "Why does Abide with Me modulate in bar nine?", Now.AddHours(-5), failedWith: null);
         var first = rig.Turn(hymns, "Something it would not do", Now.AddHours(-2), Declined);
         rig.Turn(hymns, "A request that broke", Now.AddHours(-1), "AI_FAILED");
         var newest = rig.Turn(hymns, "Something else it would not do", Now.AddMinutes(-30), Declined);
@@ -189,13 +190,15 @@ public class AssistantAbuseTests
 
         Assert.True(read.IsSuccess, read.IsFailure ? read.Error.Message : null);
         Assert.Equal(
-            [(newest.Id, Now.AddMinutes(-30), "Hymns", "Something else it would not do", false),
-             (first.Id, Now.AddHours(-2), "Hymns", "Something it would not do", false),
-             (removed.Id, Now.AddHours(-3), (string?)null, (string?)null, true)],
-            read.Value.Select(d => (d.TurnId, d.AtUtc, d.ConversationTitle, d.Text, d.Removed)));
+            [(newest.Id, Now.AddMinutes(-30), Now.AddDays(-2), "Something else it would not do", false),
+             (first.Id, Now.AddHours(-2), Now.AddDays(-2), "Something it would not do", false),
+             (removed.Id, Now.AddHours(-3), Now.AddDays(-40), (string?)null, true)],
+            read.Value.Select(d => (d.TurnId, d.AtUtc, d.ConversationStartedAtUtc, d.Text, d.Removed)));
         var json = JsonSerializer.Serialize(read.Value);
-        foreach (var never in new[] { "What is a fe?", "Yes.", "broke", "Words she deleted", "Deleted one", "Too old", "Not hers" })
+        // No title (it is an answered question's words), no answered question, no answer.
+        foreach (var never in new[] { "Abide", "modulate", "bar nine", "Yes.", "broke", "Words she deleted", "Deleted one", "Too old", "Not hers" })
             Assert.DoesNotContain(never, json);
+        Assert.DoesNotContain("itle", json);
 
         var audit = await rig.H.Db.AdminAuditLogs.AsNoTracking().SingleAsync();
         Assert.Equal((AdminAuditAction.ReadNotesDeclined, femi.Id, (Guid?)ada.Id), (audit.Action, audit.ActorUserId, audit.TargetUserId));
@@ -279,9 +282,9 @@ public class AssistantAbuseTests
             return user;
         }
 
-        public AssistantConversation Conversation(User user, string title = "")
+        public AssistantConversation Conversation(User user, string title = "", DateTime? startedAt = null)
         {
-            var conversation = AssistantConversation.Start(user.Id, null, Now.AddDays(-40));
+            var conversation = AssistantConversation.Start(user.Id, null, startedAt ?? Now.AddDays(-40));
             if (title.Length > 0)
                 conversation.Rename(title);
             H.Db.AssistantConversations.Add(conversation);

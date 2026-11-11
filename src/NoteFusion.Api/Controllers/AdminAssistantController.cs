@@ -30,8 +30,9 @@ public sealed class AdminAssistantController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetAssistantFlagsQuery(), ct));
 
     /// <summary>
-    /// The account's requests Claude declined in the last 30 days, newest first, at most 50: when, the conversation's title and
-    /// the words asked; one whose conversation was deleted shows as removed. Nothing else of any conversation, never an answer.
+    /// The account's requests Claude declined in the last 30 days, newest first, at most 50: when, the words asked and when their
+    /// conversation was started; one whose conversation was deleted shows as removed. Nothing else of any conversation (not its
+    /// title), never an answer.
     /// </summary>
     [HttpGet("flags/{userId:guid}/declined")]
     [FreshPhoneUnlock]

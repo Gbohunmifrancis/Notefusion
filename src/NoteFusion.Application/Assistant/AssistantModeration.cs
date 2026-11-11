@@ -22,10 +22,11 @@ public sealed record AssistantFlagDto(
     bool Paused, DateTime? PausedUntilUtc, bool Blocked, string? Reason);
 
 /// <summary>
-/// One request Claude declined: when, in which conversation (its title is empty until an answer names it) and what was asked.
-/// <c>Removed</c> when its owner deleted the conversation: the title and words are gone, and none are shown.
+/// One request Claude declined: when, what was asked, and when its conversation was started (which tells requests of one
+/// conversation together; never its title, which is the words of a question that was answered). <c>Removed</c> when its owner
+/// deleted the conversation: the words are gone, and none are shown.
 /// </summary>
-public sealed record AssistantDeclinedDto(Guid TurnId, DateTime AtUtc, string? ConversationTitle, string? Text, bool Removed);
+public sealed record AssistantDeclinedDto(Guid TurnId, DateTime AtUtc, DateTime ConversationStartedAtUtc, string? Text, bool Removed);
 
 /// <summary>The numbers and rules the console's Notes routes share.</summary>
 public static class AssistantModeration
@@ -68,7 +69,9 @@ public sealed class GetAssistantFlagsQueryHandler(IApplicationDbContext db, IDat
         var monthAgo = now - AssistantModeration.Lookback;
         var dayAgo = now - AssistantAbuse.PauseWindow;
         var declined = await db.AssistantTurns.AsNoTracking()
-            .Where(t => t.ErrorCode == AssistantTurn.DeclinedCode && t.CreatedAtUtc > monthAgo && t.CreatedAtUtc <= now)
+            // Failed first, so the (Status, CreatedAtUtc) index serves it: a declined turn is always a failed one.
+            .Where(t => t.Status == AssistantTurnStatus.Failed && t.ErrorCode == AssistantTurn.DeclinedCode
+                        && t.CreatedAtUtc > monthAgo && t.CreatedAtUtc <= now)
             .Select(t => new { t.UserId, t.CreatedAtUtc })
             .ToListAsync(ct);
         var restrictions = await db.AssistantRestrictions.AsNoTracking().ToDictionaryAsync(r => r.UserId, ct);
@@ -124,7 +127,7 @@ public sealed class GetAssistantDeclinedQueryHandler(IApplicationDbContext db, I
             .Select(x => new AssistantDeclinedDto(
                 x.t.Id,
                 x.t.CreatedAtUtc,
-                x.c.DeletedAtUtc == null ? x.c.Title : null,
+                x.c.CreatedAtUtc,
                 x.c.DeletedAtUtc == null ? x.t.Text : null,
                 x.c.DeletedAtUtc != null))
             .ToListAsync(ct);
