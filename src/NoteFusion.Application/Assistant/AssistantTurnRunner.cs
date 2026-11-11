@@ -37,7 +37,7 @@ public sealed class AssistantTurnRunner(
     public const string AnswerNow = "Answer now with what you have.";
 
     /// <summary>Answered turns sent whole; older ones live in the conversation's summary.</summary>
-    public const int HistoryTurns = 20;
+    public const int HistoryTurns = AssistantSummary.KeepWhole;
 
     /// <summary>An untitled conversation is named after the first characters of its first answered question.</summary>
     public const int TitleLength = 60;
@@ -144,19 +144,19 @@ public sealed class AssistantTurnRunner(
     }
 
     /// <summary>
-    /// Folds the answered turns beyond the last <see cref="HistoryTurns"/> into the conversation's summary before the messages are
+    /// Folds the waiting answered turns (all but the newest <see cref="HistoryTurns"/>, once more than <see cref="AssistantSummary.FoldAbove"/> wait) into the conversation's summary before the messages are
     /// built, so each turn is either in the summary or sent whole. A failure keeps the old summary and the turn goes on. (The
     /// summary call's own tokens are not added to the turn: <see cref="IClaude.AskAsync"/> does not report them.)
     /// </summary>
     private async Task SummariseAsync(AssistantTurn turn, AssistantConversation conversation, CancellationToken ct)
     {
-        var from = conversation.Summary is null ? 0 : conversation.SummarisedThrough + 1;
+        var from = AssistantSummary.FirstWaiting(conversation);
         var answered = await db.AssistantTurns.AsNoTracking()
             .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Index >= from
                         && t.Status == AssistantTurnStatus.Answered)
             .OrderBy(t => t.Index)
             .ToListAsync(ct);
-        await AssistantSummary.UpdateAsync(db, claude, conversation, answered, ct, log);
+        await AssistantSummary.UpdateAsync(db, claude, conversation, answered, clock.UtcNow, ct, log);
     }
 
     /// <summary>Every call of one reply, each announced on the turn's stage first; their results go back in one user message.</summary>
@@ -229,18 +229,27 @@ public sealed class AssistantTurnRunner(
     }
 
     /// <summary>
-    /// The summary of older turns, the last <see cref="HistoryTurns"/> answered turns as plain question and answer, then this turn,
+    /// The summary of older turns, the answered turns after it as plain question and answer, then this turn,
     /// opened by the <paramref name="member"/> block. A page goes with its own turn and the turn after it; after that Claude has
     /// the sheet it became.
     /// </summary>
     private async Task<JsonArray> MessagesAsync(
         AssistantTurn turn, AssistantConversation conversation, string member, CancellationToken ct)
     {
+        // Every answered turn after the summary's place, newest MaxWhole at most (folds failing for long leaves older ones out).
+        var from = AssistantSummary.FirstWaiting(conversation);
         var history = await db.AssistantTurns.AsNoTracking()
-            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Status == AssistantTurnStatus.Answered)
+            .Where(t => t.ConversationId == turn.ConversationId && t.Index < turn.Index && t.Index >= from
+                        && t.Status == AssistantTurnStatus.Answered)
             .OrderByDescending(t => t.Index)
-            .Take(HistoryTurns)
+            .Take(AssistantSummary.MaxWhole + 1)
             .ToListAsync(ct);
+        if (history.Count > AssistantSummary.MaxWhole)
+        {
+            history.RemoveAt(history.Count - 1);
+            log.LogWarning("Notes conversation {Id} has more than {Max} turns the summary lacks; older ones are left out",
+                conversation.Id, AssistantSummary.MaxWhole);
+        }
         history.Reverse();
 
         var messages = new JsonArray();

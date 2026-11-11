@@ -9,13 +9,26 @@ using NoteFusion.Core.Entities;
 namespace NoteFusion.Application.Assistant;
 
 /// <summary>
-/// A long conversation keeps its last <see cref="AssistantTurnRunner.HistoryTurns"/> answered turns whole; the ones before them
-/// are folded into the conversation's summary, once, with a single low-effort Claude call. Failing to fold keeps the old summary
-/// (the turn runs without it, and the same turns are folded on the next try).
+/// A conversation sends every answered turn after <see cref="AssistantConversation.SummarisedThrough"/> whole (at most
+/// <see cref="MaxWhole"/>, the newest). When more than <see cref="FoldAbove"/> wait, all but the newest <see cref="KeepWhole"/>
+/// are folded once into the summary with one low-effort Claude call, so a fold happens about every ten turns. Failing to fold
+/// keeps the old summary and its place: the turns stay waiting and are sent whole (or folded on a later try).
 /// </summary>
 public static class AssistantSummary
 {
     public const int MaxTokens = 1500;
+
+    /// <summary>More waiting answered turns than this are folded.</summary>
+    public const int FoldAbove = 30;
+
+    /// <summary>A fold leaves this many newest turns whole.</summary>
+    public const int KeepWhole = 20;
+
+    /// <summary>The most turns ever sent whole, when folds keep failing.</summary>
+    public const int MaxWhole = 60;
+
+    /// <summary>The first turn index not yet in the summary (a fold never ends at turn 0, so 0 means none).</summary>
+    public static int FirstWaiting(AssistantConversation c) => c.SummarisedThrough == 0 ? 0 : c.SummarisedThrough + 1;
 
     // The same bytes every call, so Claude caches them.
     public const string System =
@@ -36,29 +49,26 @@ public static class AssistantSummary
     };
 
     /// <summary>
-    /// <paramref name="answered"/> is the conversation's answered turns in order. Those beyond the last twenty and after
-    /// <see cref="AssistantConversation.SummarisedThrough"/> are folded into the summary; nothing happens for twenty or fewer, or
-    /// for a deleted conversation.
+    /// <paramref name="waiting"/> is the conversation's answered turns from <see cref="FirstWaiting"/> on, in order. More than
+    /// <see cref="FoldAbove"/> of them are folded down to the newest <see cref="KeepWhole"/>; a deleted conversation is left alone.
+    /// Any failure keeps the old summary (the conversation's pending changes are undone) and the turn goes on.
     /// </summary>
     public static async Task UpdateAsync(
-        IApplicationDbContext db, IClaude claude, AssistantConversation c, IReadOnlyList<AssistantTurn> answered,
-        CancellationToken ct, ILogger? log = null)
+        IApplicationDbContext db, IClaude claude, AssistantConversation c, IReadOnlyList<AssistantTurn> waiting,
+        DateTime utcNow, CancellationToken ct, ILogger? log = null)
     {
-        if (c.DeletedAtUtc is not null || answered.Count <= AssistantTurnRunner.HistoryTurns)
+        if (c.DeletedAtUtc is not null || waiting.Count <= FoldAbove)
             return;
-        // Turn 0 is not "summarised through 0" until there is a summary.
-        var from = c.Summary is null ? 0 : c.SummarisedThrough + 1;
-        var fold = answered.Take(answered.Count - AssistantTurnRunner.HistoryTurns)
-            .Where(t => t.Index >= from && AssistantAnswer.TextOf(t.AnswerJson) is not null)
-            .ToList();
-        if (fold.Count == 0)
+        var fold = waiting.Take(waiting.Count - KeepWhole).ToList();
+        var folded = fold.Where(t => AssistantAnswer.TextOf(t.AnswerJson) is not null).ToList();
+        if (folded.Count == 0)
             return;
 
         var text = new StringBuilder();
         if (!string.IsNullOrWhiteSpace(c.Summary))
             text.Append("<summary>\n").Append(c.Summary).Append("\n</summary>\n");
         text.Append("<turns>\n");
-        foreach (var t in fold)
+        foreach (var t in folded)
             text.Append("Member: ").Append(t.Text).Append("\nNotes: ").Append(AssistantAnswer.TextOf(t.AnswerJson)).Append("\n\n");
         text.Append("</turns>");
 
@@ -73,11 +83,15 @@ public static class AssistantSummary
             var summary = (string?)(JsonNode.Parse(sent.Value) as JsonObject)?["summary"];
             if (string.IsNullOrWhiteSpace(summary))
                 return;
-            c.Summarised(summary, fold[^1].Index, c.UpdatedAtUtc);
+            c.Summarised(summary, fold[^1].Index, utcNow);
             await db.SaveChangesAsync(ct);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not DbUpdateConcurrencyException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            // Whatever went wrong, the conversation goes back to what the database holds so the turn's later saves are clean.
+            var entry = db.AssistantConversations.Entry(c);
+            entry.CurrentValues.SetValues(entry.OriginalValues);
+            entry.State = EntityState.Unchanged;
             log?.LogWarning(ex, "Notes summary of conversation {Id} stopped on an error; the old one stands", c.Id);
         }
     }

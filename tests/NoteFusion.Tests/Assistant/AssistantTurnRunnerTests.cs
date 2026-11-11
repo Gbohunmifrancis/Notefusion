@@ -609,14 +609,14 @@ public class AssistantTurnRunnerTests
         private readonly Spy _spy;
 
         public Rig(AssistantSettings? settings = null, string email = "ada@example.com", string? timeZone = null, bool pro = false,
-            string fullName = "Ada Obi", bool failProposalSaves = false)
+            string fullName = "Ada Obi", bool failProposalSaves = false, bool failSummarySaves = false)
         {
             H = new TestHarness(Now);
             Settings = settings ?? new AssistantSettings { Enabled = true };
             // The runner's own context on the same database; with failProposalSaves, a save holding a new proposal throws.
-            RunDb = failProposalSaves
+            RunDb = failProposalSaves || failSummarySaves
                 ? new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>(H.Options)
-                    .AddInterceptors(new FailProposalSaves()).Options)
+                    .AddInterceptors(failSummarySaves ? new FailSummarySaves() : new FailProposalSaves()).Options)
                 : H.Db;
             User = NoteFusion.Core.Entities.User.Create(fullName, email, "hash", Now.AddDays(-30));
             H.Db.Users.Add(User);
@@ -741,6 +741,18 @@ public class AssistantTurnRunnerTests
             if (!ReferenceEquals(RunDb, H.Db))
                 RunDb.Dispose();
             H.Dispose();
+        }
+
+        /// <summary>A save that writes a conversation's summary refused as a concurrent change would be.</summary>
+        private sealed class FailSummarySaves : SaveChangesInterceptor
+        {
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                if (eventData.Context!.ChangeTracker.Entries<AssistantConversation>().Any(e => e.Property(c => c.Summary).IsModified))
+                    throw new DbUpdateConcurrencyException("The conversation changed under the summary.");
+                return base.SavingChangesAsync(eventData, result, cancellationToken);
+            }
         }
 
         /// <summary>The database refusing any save that holds a new proposal, as a lost connection or a constraint would.</summary>

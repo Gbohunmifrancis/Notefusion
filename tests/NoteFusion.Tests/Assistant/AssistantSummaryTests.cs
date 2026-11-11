@@ -7,88 +7,130 @@ using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Tests.Assistant;
 
-/// <summary>Long conversations: the last twenty answered turns whole, the older ones folded once into the summary.</summary>
+/// <summary>Long conversations: every answered turn after the summary whole, folded to the newest twenty past thirty.</summary>
 public class AssistantSummaryTests
 {
     private static readonly DateTime Now = new(2026, 11, 11, 12, 0, 0, DateTimeKind.Utc);
 
     private static string Summary(string text) => new JsonObject { ["summary"] = text }.ToJsonString();
 
+    private static void Fill(AssistantTurnRunnerTests.Rig rig, int count)
+    {
+        for (var i = 0; i < count; i++)
+            rig.Answered(rig.Ask($"Question {i}"), $"Answer {i}");
+    }
+
+    private static string Sent(AssistantTurnRunnerTests.Rig rig, int chat = 0) => rig.Claude.Chats[chat].Messages.ToJsonString();
+
     [Fact]
-    public async Task Twenty_turns_are_kept_whole_and_the_older_ones_are_summarised_once()
+    public async Task Thirty_waiting_turns_are_all_sent_whole_with_no_fold()
     {
         using var rig = new AssistantTurnRunnerTests.Rig();
-        for (var i = 0; i < 23; i++)
-            rig.Answered(rig.Ask($"Question {i}"), $"Answer {i}");
-        rig.OnAsk = _ => Summary("They asked 0 to 2.");
-        var turn = rig.Ask("Question 23");
+        Fill(rig, 30);
+        var turn = rig.Ask("Question 30");
+        rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
+
+        await rig.RunAsync(turn);
+
+        Assert.Empty(rig.Claude.Asks);
+        Assert.Equal(61, rig.Claude.Chats[0].Messages.Count);
+        Assert.Contains("Question 0\"", Sent(rig));
+        Assert.Null((await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync()).Summary);
+    }
+
+    [Fact]
+    public async Task Thirty_one_waiting_turns_are_folded_once_down_to_the_newest_twenty()
+    {
+        using var rig = new AssistantTurnRunnerTests.Rig();
+        Fill(rig, 31);
+        rig.OnAsk = _ => Summary("They asked 0 to 10.");
+        var turn = rig.Ask("Question 31");
         rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
 
         await rig.RunAsync(turn);
 
         var ask = Assert.Single(rig.Claude.Asks);
         Assert.Equal("low", ask.Effort);
-        Assert.Equal(1500, ask.MaxTokens);
-        Assert.Contains("Question 0", ask.Text);
-        Assert.Contains("Answer 2", ask.Text);
-        Assert.DoesNotContain("Question 3", ask.Text);
+        Assert.Equal(AssistantSummary.MaxTokens, ask.MaxTokens);
+        Assert.Contains("Question 0\n", ask.Text);
+        Assert.Contains("Answer 10\n", ask.Text);
+        Assert.DoesNotContain("Question 11", ask.Text);
         var conversation = await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync();
-        Assert.Equal("They asked 0 to 2.", conversation.Summary);
-        Assert.Equal(2, conversation.SummarisedThrough);
+        Assert.Equal("They asked 0 to 10.", conversation.Summary);
+        Assert.Equal(10, conversation.SummarisedThrough);
 
-        var messages = rig.Claude.Chats[0].Messages;
-        var json = messages.ToJsonString();
-        Assert.Contains("They asked 0 to 2.", json);
-        Assert.DoesNotContain("Question 2\"", json);
-        Assert.Contains("Question 3", json);
-        Assert.Contains("Question 22", json);
-        Assert.Equal(41, messages.Count);
+        var json = Sent(rig);
+        Assert.Contains("They asked 0 to 10.", json);
+        Assert.DoesNotContain("Question 10\"", json);
+        Assert.Contains("Question 11\"", json);
+        Assert.Contains("Question 30\"", json);
+        Assert.Equal(41, rig.Claude.Chats[0].Messages.Count);
 
-        // The next turn folds only the one newly beyond twenty, on top of the summary.
+        // The next turns wait on the summary: no new fold until more than thirty wait again.
         rig.Answered(turn, "Fine.");
-        rig.OnAsk = _ => Summary("They asked 0 to 3.");
-        var next = rig.Ask("Question 24");
+        var next = rig.Ask("Question 32");
         rig.Script(AssistantTurnRunnerTests.Answer("Ok."));
         await rig.RunAsync(next);
-        Assert.Equal(2, rig.Claude.Asks.Count);
-        Assert.Contains("They asked 0 to 2.", rig.Claude.Asks[1].Text);
-        Assert.Contains("Question 3", rig.Claude.Asks[1].Text);
-        Assert.DoesNotContain("Question 4", rig.Claude.Asks[1].Text);
+        Assert.Single(rig.Claude.Asks);
+        Assert.Contains("Question 11\"", Sent(rig, 1));
     }
 
     [Fact]
-    public async Task Twenty_or_fewer_answered_turns_ask_for_no_summary()
+    public async Task A_failed_fold_keeps_the_old_summary_and_sends_every_turn_after_it()
     {
         using var rig = new AssistantTurnRunnerTests.Rig();
-        for (var i = 0; i < 20; i++)
-            rig.Answered(rig.Ask($"Question {i}"), $"Answer {i}");
-        var turn = rig.Ask("Question 20");
-        rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
-
-        await rig.RunAsync(turn);
-
-        Assert.Empty(rig.Claude.Asks);
-        Assert.Null((await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync()).Summary);
-    }
-
-    [Fact]
-    public async Task A_failed_summary_keeps_the_old_one_and_the_turn_still_runs()
-    {
-        using var rig = new AssistantTurnRunnerTests.Rig();
-        rig.Conversation.Summarised("Old summary.", 0, Now);
+        rig.Conversation.Summarised("Old summary.", 5, Now);
         rig.H.Db.SaveChanges();
-        for (var i = 0; i < 22; i++)
-            rig.Answered(rig.Ask($"Question {i}"), $"Answer {i}");
+        Fill(rig, 40);
         rig.OnAsk = _ => AiErrors.Failed("down");
-        var turn = rig.Ask("Question 22");
+        var turn = rig.Ask("Question 40");
         rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
 
         await rig.RunAsync(turn);
 
         Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(turn)).Status);
         var conversation = await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync();
-        Assert.Equal("Old summary.", conversation.Summary);
-        Assert.Equal(0, conversation.SummarisedThrough);
-        Assert.Single(rig.Claude.Asks);
+        Assert.Equal(("Old summary.", 5), (conversation.Summary, conversation.SummarisedThrough));
+        var json = Sent(rig);
+        // Turns 0..5 are in the old summary; 6..39 are all sent, none lost.
+        Assert.DoesNotContain("Question 5\"", json);
+        for (var i = 6; i < 40; i++)
+            Assert.Contains($"\"Question {i}\"", json);
+    }
+
+    [Fact]
+    public async Task With_every_fold_failing_only_the_newest_sixty_are_sent()
+    {
+        using var rig = new AssistantTurnRunnerTests.Rig();
+        Fill(rig, 70);
+        rig.OnAsk = _ => AiErrors.Failed("down");
+        var turn = rig.Ask("Question 70");
+        rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
+
+        await rig.RunAsync(turn);
+
+        var json = Sent(rig);
+        Assert.DoesNotContain("\"Question 9\"", json);
+        Assert.Contains("\"Question 10\"", json);
+        Assert.Contains("\"Question 69\"", json);
+        Assert.Equal(121, rig.Claude.Chats[0].Messages.Count);
+    }
+
+    [Fact]
+    public async Task A_summary_save_that_throws_keeps_the_old_summary_and_the_turn_answers()
+    {
+        using var rig = new AssistantTurnRunnerTests.Rig(failSummarySaves: true);
+        rig.Conversation.Summarised("Old summary.", 5, Now);
+        rig.H.Db.SaveChanges();
+        Fill(rig, 40);
+        rig.OnAsk = _ => Summary("A new one.");
+        var turn = rig.Ask("Question 40");
+        rig.Script(AssistantTurnRunnerTests.Answer("Fine."));
+
+        await rig.RunAsync(turn);
+
+        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(turn)).Status);
+        var conversation = await rig.H.Db.AssistantConversations.AsNoTracking().SingleAsync();
+        Assert.Equal(("Old summary.", 5), (conversation.Summary, conversation.SummarisedThrough));
     }
 }
