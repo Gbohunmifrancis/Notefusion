@@ -120,7 +120,7 @@ public class R2BackingStorageTests
     }
 
     /// <summary>The few S3 calls the store makes (PUT, GET, list, DELETE), against objects held in memory.</summary>
-    private sealed class FakeBucket : HttpMessageHandler
+    internal sealed class FakeBucket : HttpMessageHandler
     {
         public Dictionary<string, byte[]> Objects { get; } = [];
         public Dictionary<string, string?> ContentTypes { get; } = [];

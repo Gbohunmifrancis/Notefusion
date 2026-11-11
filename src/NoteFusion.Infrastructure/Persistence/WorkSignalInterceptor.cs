@@ -101,6 +101,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case SupportMessage or UserFeedback: // the assistant answers within a minute
                     staged.Work.Add(Work.SupportReplies);
                     break;
+                case AssistantTurn: // a question for Notes: the turn worker runs it at once
+                    staged.Work.Add(Work.AssistantTurns);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;

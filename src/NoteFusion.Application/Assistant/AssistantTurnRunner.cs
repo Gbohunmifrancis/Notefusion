@@ -20,7 +20,9 @@ namespace NoteFusion.Application.Assistant;
 /// Runs one queued turn: the conversation and the tools go to Claude, every tool it asks for runs and its result goes back, until
 /// it answers with the JSON (<see cref="AssistantAnswer"/>) or <see cref="AssistantSettings.MaxToolRounds"/> run out. The turn's
 /// progress is told on the conversation's stream after each save, and its credits are charged from what it did: a message or a
-/// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing.
+/// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing. Every save of the turn
+/// lands only on the status it was read with: once the sweep has failed it, the next save throws
+/// <see cref="DbUpdateConcurrencyException"/> out of <see cref="RunAsync"/> rather than overwrite it.
 /// </summary>
 public sealed class AssistantTurnRunner(
     IApplicationDbContext db,
@@ -67,7 +69,9 @@ public sealed class AssistantTurnRunner(
         {
             answer = await ConverseAsync(turn, conversation, ledger, ct);
         }
-        catch (Exception ex) when (!ct.IsCancellationRequested)
+        // A concurrency conflict is the turn closed under us (the sweep failed it, or its conversation went): it is not ours to
+        // fail again, so it goes up to the worker and the turn is left as it now is.
+        catch (Exception ex) when (!ct.IsCancellationRequested && ex is not DbUpdateConcurrencyException)
         {
             log.LogError(ex, "Notes turn {TurnId} stopped on an error", turn.Id);
             answer = AssistantErrors.Stalled;
