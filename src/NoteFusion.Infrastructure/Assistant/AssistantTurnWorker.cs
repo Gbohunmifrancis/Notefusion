@@ -30,8 +30,11 @@ public static class AssistantWork
     /// <summary>Turns run at once, across accounts; an account's own run one at a time.</summary>
     public const int MaxAtOnce = 4;
 
-    /// <summary>A turn running this long has stalled (a process stopped mid-turn, or a call that never came back).</summary>
-    public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(10);
+    /// <summary>
+    /// A turn running this long has stalled (a process stopped mid-turn, or a call that never came back). The longest a turn
+    /// can rightly take is about 23 minutes: the page's 240 s wait and 7 Claude calls of up to 160 s each.
+    /// </summary>
+    public static readonly TimeSpan StalledAfter = TimeSpan.FromMinutes(25);
 
     /// <summary>A turn still queued this long never ran (the worker off or failing): it is released so its credits come back.</summary>
     public static readonly TimeSpan NeverRanAfter = TimeSpan.FromHours(1);
@@ -81,12 +84,18 @@ public static class AssistantWork
     }
 
     /// <summary>
-    /// Fails, charging nothing, turns running longer than <see cref="StalledAfter"/> and turns queued longer than
-    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), then deletes the pages of turns older than
-    /// <see cref="AssistantSettings.UploadDays"/> and forgets them. Returns the turns it changed.
+    /// The whole sweep: <see cref="ReleaseStalledAsync"/>, then <see cref="DeleteOldPagesAsync"/>. Returns the turns it changed.
     /// </summary>
     public static async Task<int> SweepAsync(
         IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+        => await ReleaseStalledAsync(db, clock, ct) + await DeleteOldPagesAsync(db, uploads, s, clock, ct);
+
+    /// <summary>
+    /// Fails, charging nothing, turns running longer than <see cref="StalledAfter"/> and turns queued longer than
+    /// <see cref="NeverRanAfter"/> (<see cref="AssistantErrors.Stalled"/>), so their accounts and held credits are free again.
+    /// Returns the turns it failed.
+    /// </summary>
+    public static async Task<int> ReleaseStalledAsync(IApplicationDbContext db, IDateTimeProvider clock, CancellationToken ct)
     {
         var now = clock.UtcNow;
         var stalled = now - StalledAfter;
@@ -113,9 +122,18 @@ public static class AssistantWork
                     entry.State = EntityState.Detached;
             }
         }
+        return released;
+    }
 
+    /// <summary>
+    /// Deletes the pages of settled turns older than <see cref="AssistantSettings.UploadDays"/> from the store and forgets them
+    /// on the turn. Returns the turns it changed.
+    /// </summary>
+    public static async Task<int> DeleteOldPagesAsync(
+        IApplicationDbContext db, IAssistantUploads uploads, AssistantSettings s, IDateTimeProvider clock, CancellationToken ct)
+    {
         // Only settled turns: a page is never taken from under a turn still to read it.
-        var cutoff = now.AddDays(-s.UploadDays);
+        var cutoff = clock.UtcNow.AddDays(-s.UploadDays);
         var forgotten = 0;
         while (true)
         {
@@ -136,7 +154,7 @@ public static class AssistantWork
             if (old.Count < SweepBatch)
                 break;
         }
-        return released + forgotten;
+        return forgotten;
     }
 
     /// <summary>
@@ -245,16 +263,18 @@ public static class AssistantWork
 }
 
 /// <summary>
-/// Notes' turn worker: woken as a turn is queued (<see cref="Work.AssistantTurns"/>), and every 30 seconds besides, it runs the
-/// turns that are due (<see cref="AssistantWork.RunDueAsync"/>); every hour it sweeps (<see cref="AssistantWork.SweepAsync"/>).
-/// Nothing at all while Notes is off.
+/// Notes' turn worker. While Notes is on, woken as a turn is queued (<see cref="Work.AssistantTurns"/>) and every 30 seconds
+/// besides, it runs the turns that are due (<see cref="AssistantWork.RunDueAsync"/>). Whether Notes is on or off, every
+/// <see cref="StalledEvery"/> it releases stalled turns (<see cref="AssistantWork.ReleaseStalledAsync"/>) and every
+/// <see cref="PagesEvery"/> it deletes week-old pages (<see cref="AssistantWork.DeleteOldPagesAsync"/>), both once at start too:
+/// switching Notes off stops new answers, never the 7-day promise or the release of held credits.
 /// </summary>
 internal sealed class AssistantTurnWorker : BackgroundService
 {
     public const string HeartbeatName = "AssistantTurns";
-    private static readonly TimeSpan FirstRunDelay = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
-    public static readonly TimeSpan SweepEvery = TimeSpan.FromHours(1);
+    public static readonly TimeSpan StalledEvery = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan PagesEvery = TimeSpan.FromHours(1);
 
     private readonly IServiceScopeFactory _scopes;
     private readonly AssistantSettings _settings;
@@ -275,10 +295,11 @@ internal sealed class AssistantTurnWorker : BackgroundService
         _signals = signals;
     }
 
+    /// <summary>How long after start the first run waits (a test's worker starts at once).</summary>
+    internal TimeSpan FirstRunDelay { get; init; } = TimeSpan.FromSeconds(30);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!_settings.Enabled)
-            return;
         try
         {
             await Task.Delay(FirstRunDelay, stoppingToken);
@@ -287,8 +308,18 @@ internal sealed class AssistantTurnWorker : BackgroundService
         {
             return;
         }
-        // Two loops: a busy spell of turns never holds up the sweep that releases a stalled one.
-        await Task.WhenAll(TurnsAsync(stoppingToken), SweepsAsync(stoppingToken));
+        // Loops of their own: a busy spell of turns never holds up the sweep that releases a stalled one.
+        var loops = new List<Task>
+        {
+            SweepEveryAsync(StalledEvery, "Released {Count} stalled Notes turns.",
+                sp => AssistantWork.ReleaseStalledAsync(sp.GetRequiredService<IApplicationDbContext>(), _clock, stoppingToken), stoppingToken),
+            SweepEveryAsync(PagesEvery, "Deleted {Count} week-old Notes pages.",
+                sp => AssistantWork.DeleteOldPagesAsync(sp.GetRequiredService<IApplicationDbContext>(),
+                    sp.GetRequiredService<IAssistantUploads>(), _settings, _clock, stoppingToken), stoppingToken),
+        };
+        if (_settings.Enabled)
+            loops.Add(TurnsAsync(stoppingToken));
+        await Task.WhenAll(loops);
     }
 
     private async Task TurnsAsync(CancellationToken ct)
@@ -322,7 +353,8 @@ internal sealed class AssistantTurnWorker : BackgroundService
         }
     }
 
-    private async Task SweepsAsync(CancellationToken ct)
+    /// <summary>Runs one part of the sweep in a scope of its own, now and then every <paramref name="every"/>.</summary>
+    private async Task SweepEveryAsync(TimeSpan every, string done, Func<IServiceProvider, Task<int>> sweep, CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -330,12 +362,10 @@ internal sealed class AssistantTurnWorker : BackgroundService
             try
             {
                 await using var scope = _scopes.CreateAsyncScope();
-                var swept = await AssistantWork.SweepAsync(
-                    scope.ServiceProvider.GetRequiredService<IApplicationDbContext>(),
-                    scope.ServiceProvider.GetRequiredService<IAssistantUploads>(), _settings, _clock, ct);
-                if (swept > 0)
-                    _logger.LogInformation("Notes sweep: {Count} stalled turns released or week-old pages deleted.", swept);
-                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Swept {swept} turns");
+                var count = await sweep(scope.ServiceProvider);
+                if (count > 0)
+                    _logger.LogInformation(done, count);
+                _heartbeats?.RecordHeartbeat(HeartbeatName, sw.ElapsedMilliseconds, "Healthy", $"Swept {count} turns");
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -349,7 +379,7 @@ internal sealed class AssistantTurnWorker : BackgroundService
 
             try
             {
-                await Task.Delay(SweepEvery, ct);
+                await Task.Delay(every, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

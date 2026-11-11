@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Assistant;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Common.Ai;
@@ -23,7 +24,8 @@ namespace NoteFusion.Tests.Assistant;
 
 /// <summary>
 /// The turn worker: which queued turns run (one an account, side by side across accounts, four at most), the sweep that
-/// fails what stalled and deletes week-old pages, the bell a new turn rings, and the pages going with their turn or account.
+/// fails what stalled and deletes week-old pages (Notes on or off), the bell a new turn rings, and the pages going with their
+/// turn or account.
 /// The turns run through <see cref="AssistantDependencyInjection.AddAssistant"/>'s own registrations, each in its own scope
 /// on a connection of its own (a shared in-memory database), with Claude scripted.
 /// </summary>
@@ -115,13 +117,14 @@ public class AssistantTurnWorkerTests
     }
 
     [Fact]
-    public async Task A_turn_left_running_for_ten_minutes_fails_and_costs_nothing()
+    public async Task A_turn_left_running_for_twenty_five_minutes_fails_and_costs_nothing()
     {
         await using var rig = new Rig();
         var (ada, bola, chi, dayo) = (rig.Account("ada@example.com"), rig.Account("bola@example.com"),
             rig.Account("chi@example.com"), rig.Account("dayo@example.com"));
-        var stuck = rig.Ask(ada, "Stuck?", at: Now.AddMinutes(-15), startedAt: Now.AddMinutes(-11));
-        var busy = rig.Ask(bola, "Busy?", at: Now.AddMinutes(-10), startedAt: Now.AddMinutes(-9));
+        // The longest a turn can rightly take is about 23 minutes (a page's wait and seven Claude calls).
+        var stuck = rig.Ask(ada, "Stuck?", at: Now.AddMinutes(-30), startedAt: Now.AddMinutes(-26));
+        var busy = rig.Ask(bola, "Busy?", at: Now.AddMinutes(-25), startedAt: Now.AddMinutes(-24));
         // Queued for over an hour (the worker off, say): released too, so its held credits come back.
         var forgotten = rig.Ask(chi, "Never ran?", at: Now.AddMinutes(-61));
         var waiting = rig.Ask(dayo, "Waiting?", at: Now.AddMinutes(-59));
@@ -155,8 +158,8 @@ public class AssistantTurnWorkerTests
         var turn = rig.Ask(ada, "What is a fe?");
         rig.Claude.OnChat = async _ =>
         {
-            // Claude is so slow that the sweep finds the turn running for over ten minutes and fails it.
-            rig.Clock.UtcNow = Now.AddMinutes(11);
+            // Claude is so slow that the sweep finds the turn running for over twenty-five minutes and fails it.
+            rig.Clock.UtcNow = Now.AddMinutes(26);
             await using var db = rig.Db();
             Assert.Equal(1, await AssistantWork.SweepAsync(db, rig.Uploads, rig.Settings, rig.Clock, default));
             return Answer("A fe is fah raised a semitone.");
@@ -169,7 +172,7 @@ public class AssistantTurnWorkerTests
         Assert.Equal(AssistantErrors.Stalled.Code, row.ErrorCode);
         Assert.Equal(0, row.CreditsCharged);
         Assert.Null(row.AnswerJson);
-        Assert.Equal(Now.AddMinutes(11), row.EndedAtUtc);
+        Assert.Equal(Now.AddMinutes(26), row.EndedAtUtc);
         Assert.Equal(0, await rig.UsedAsync(ada));
         await using var check = rig.Db();
         Assert.Equal("", (await check.AssistantConversations.AsNoTracking().SingleAsync()).Title);
@@ -218,6 +221,42 @@ public class AssistantTurnWorkerTests
         var kept = await rig.TurnAsync(recent);
         Assert.Equal(recent.PageUploadKey, kept.PageUploadKey);
         Assert.Equal("job-recent", kept.PageJobId);
+    }
+
+    [Fact]
+    public async Task With_Notes_off_the_worker_runs_no_turn_but_still_deletes_week_old_pages()
+    {
+        await using var rig = new Rig(enabled: false);
+        var ada = rig.Account("ada@example.com");
+        var old = rig.Ask(ada, "Is this right?", at: Now.AddDays(-8), page: "job-old", answered: true);
+        var oldKey = old.PageUploadKey!;
+        var waiting = rig.Ask(ada, "And now?");
+        var worker = new AssistantTurnWorker(rig.Scopes, rig.Settings, rig.Clock, NullLogger<AssistantTurnWorker>.Instance)
+        {
+            FirstRunDelay = TimeSpan.Zero,
+        };
+
+        await worker.StartAsync(default);
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while ((await rig.TurnAsync(old)).PageUploadKey is not null && DateTime.UtcNow < deadline)
+                await Task.Delay(50);
+        }
+        finally
+        {
+            await worker.StopAsync(default);
+        }
+
+        Assert.False(rig.Settings.Enabled);
+        var gone = await rig.TurnAsync(old);
+        Assert.Null(gone.PageUploadKey);
+        Assert.Null(gone.PageJobId);
+        Assert.Equal([oldKey], rig.Uploads.Deleted);
+        Assert.Empty(rig.Uploads.Files);
+        // Off means no answers: the queued question is neither run nor (under an hour old) released.
+        Assert.Equal(AssistantTurnStatus.Queued, (await rig.TurnAsync(waiting)).Status);
+        Assert.Equal(0, rig.Claude.Chats);
     }
 
     [Fact]
@@ -349,12 +388,12 @@ public class AssistantTurnWorkerTests
         private readonly ServiceProvider _services;
         private readonly Dictionary<Guid, Guid> _conversations = [];
 
-        public Rig()
+        public Rig(bool enabled = true)
         {
             _keeper = new SqliteConnection(_database);
             _keeper.Open();
             var configuration = new ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string?> { ["Assistant:Enabled"] = "true" })
+                .AddInMemoryCollection(new Dictionary<string, string?> { ["Assistant:Enabled"] = enabled ? "true" : "false" })
                 .Build();
             var services = new ServiceCollection();
             services.AddLogging();
@@ -448,12 +487,20 @@ public class AssistantTurnWorkerTests
     {
         public Func<string, Task<Result<ClaudeReply>>> OnChat { get; set; } = _ => Task.FromResult(Answer("Here it is."));
 
+        private int _chats;
+
         public bool Ready => true;
+
+        /// <summary>How many chats it was sent.</summary>
+        public int Chats => Volatile.Read(ref _chats);
 
         public Task<Result<string>> AskAsync(ClaudeAsk ask, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Result<ClaudeReply>> ChatAsync(ClaudeChat chat, CancellationToken ct)
-            => OnChat((string)chat.Messages[^1]!["content"]!.AsArray()[^1]!["text"]!);
+        {
+            Interlocked.Increment(ref _chats);
+            return OnChat((string)chat.Messages[^1]!["content"]!.AsArray()[^1]!["text"]!);
+        }
     }
 
     /// <summary>The live event stream, broken for one key when a test says so, as a bug in it would be.</summary>
