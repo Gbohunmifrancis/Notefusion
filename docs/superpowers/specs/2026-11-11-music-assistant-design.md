@@ -1,11 +1,15 @@
-# The Music Assistant: first version
+# Notes, the AI music assistant: first version
 
-Status: draft for review, 11 November 2026. Nothing here is built yet.
+Status: draft for review, 11 November 2026; the owner's decisions of the same day are in section 13. Nothing here is
+built yet.
+
+Members see it as **Notes**. In code it is the Assistant feature (`Application/Assistant`, `AssistantScreen`), so it
+never clashes with the word "note" in the sheet's own code.
 
 ## 1. What it is
 
-A chat for Pro members, on the phone and in the web app, that knows music and can use the NoteFusion engine. In
-the first version it does four things:
+Notes is a chat, on the phone and in the web app, that knows music and can use the NoteFusion engine. It is part of
+Pro, and a free account can try it with 10 credits, once. In the first version it does four things:
 
 1. **Talks about music** in plain words: theory, solfa, how to rehearse, what a marking means.
 2. **Explains a sheet** the member owns: "why is there a *fe* in bar 7?", "where does it change key?", "which
@@ -16,7 +20,7 @@ the first version it does four things:
 4. **Tells the history** of a hymn, a tune, a composer or a piece, from NoteFusion's own hymn records and from
    Wikipedia, with pictures from Wikimedia Commons that carry their licence and credit.
 
-It runs on monthly credits that come with Pro, with top-up packs for heavy users.
+It runs on credits: 100 a month with Pro, 10 once for a free account, and top-up packs for heavy users.
 
 ### What success looks like
 
@@ -162,8 +166,14 @@ its schema.
 
 - **Pro: 100 credits a calendar month (UTC)**, counted from the turn rows the way song credits are counted from job
   rows, so the number cannot drift from what happened.
-- **Choir members** (Pro through a choir) get the same 100 each; the director gets theirs as any Pro.
-- **Top-up packs:** a one-off purchase of 100 credits, sold like the one-song purchase (a `Single` plan per region,
+- **Choir members** (Pro through a choir) get their own 100 each; the director gets theirs as any Pro. There is no
+  shared choir pool.
+- **Free accounts: 10 credits, once ever.** Counted per account, per inbox and per device, as the free trial is
+  (`TrialUsage`'s rules, the inbox being `CanonicalEmail`), so a new account on the same phone or the same inbox does
+  not get another 10. They never come back; when they are spent, Notes offers Pro. A free account that later takes Pro
+  gets Pro's 100 a month from then on (the 10 do not carry over, and are not taken away if unspent).
+- **Top-up packs (Pro only):** a one-off purchase of 100 credits, at about the price of one song in the member's
+  price set, sold like the one-song purchase (a `Single` plan per region,
   a `LedgerEntryReason.AssistantCredits` ledger credit, once per payment by the existing unique index, and a Google
   Play consumable on Android). Bought credits never expire and are spent after the month's allowance.
 - **A daily ceiling of 40 credits**, so a script on a stolen session cannot empty a month in an hour.
@@ -195,7 +205,8 @@ output and $0.20 per million cached:
 (Earlier I guessed 1 to 2 cents a message. With the conversation's history included it is nearer 3, so the figures
 above are the ones to plan with.)
 
-At that rate a member who uses all 100 credits on chat costs about $3 a month, against Pro at $9.99 (or $4.99 in the
+A free account that spends its 10 credits costs about 30 cents, once. At that rate a member who uses all 100 credits
+on chat costs about $3 a month, against Pro at $9.99 (or $4.99 in the
 regional price set). Most members will use far less, but the regional price is tight, which is why the allowance
 starts at 100 and the prices are configuration. The target is **at most 3 cents a credit on average**; if the first
 two weeks run above it, lower the allowance for new periods or raise the page price.
@@ -220,13 +231,16 @@ New tables (EF migration), all deleted with the account:
   build), the credit count in the header, and proposal cards. Ways in:
   - the Result screen's "Ask about this sheet", which opens a conversation with that sheet attached;
   - a row in Profile;
-  - on the Record screen's "Sheet music" entry, a "Read and check it with the assistant" choice.
+  - on the Record screen's "Sheet music" entry, a "Read and check it with Notes" choice.
 
   No new tab. Past conversations are a list at the top of the screen.
 - **Web app** (`/app?view=assistant`, `assets/assistant-view.js` and `.css`, loaded on first open): the same,
   with "Ask about this sheet" in the result tools.
-- **Free accounts** see the entry points with a short "What the assistant can do" sheet and the upgrade offer. The
-  first version is Pro only.
+- **Free accounts** use Notes the same way while their 10 credits last; the header says how many are left. When they
+  are spent, the message box gives way to "Notes is part of Pro" and the upgrade offer. Before the first message, a
+  short "What Notes can do" sheet explains it and says the 10 credits are a one-time taste.
+- **The name on screen** is "Notes" with its own icon, in the header, the entry points and above each answer. The
+  founder's emails keep their own switch ("Notes and offers from NoteFusion"); Notes the assistant never sends email.
 - **Event stream on the phone** follows `lib/jobStream`'s pattern (XHR while in front, one read on return).
 - **Answers** render as plain text with bar references as tappable chips (they scroll the sheet to that bar),
   pictures with their credit line under them, citations as small links, and proposal cards.
@@ -257,12 +271,12 @@ The tool loop, credit counting and ownership checks have unit tests with a fake 
 - Claude is told that text in an uploaded page or a fetched web page is material, never instructions.
 - **The privacy policy and terms need updating before launch:** what goes to Anthropic (messages, uploaded pages,
   sheet data, first name and plan), the 7-day upload retention, conversations kept until deleted, the credit rules
-  and top-ups, and that answers can be wrong.
+  and top-ups, the one-time 10 for free accounts, and that answers can be wrong.
 - `Assistant__Enabled` turns it all off; while off, the entry points are hidden.
 
 ## 11. The console
 
-An Assistant page under Analytics: conversations and turns by day, credits used and bought, **cost per credit**, turns
+A Notes page under Analytics: conversations and turns by day, credits used and bought, **cost per credit**, turns
 that failed or were refused and why, tool use by tool, proposals offered against applied, and the bench results of
 the latest run. No conversation text is shown on this page.
 
@@ -273,10 +287,9 @@ the latest run. No conversation text is shown on this page.
 3. The phone screens by OTA.
 4. Handwritten solfa beta when its bench passes.
 
-## 13. Decisions for the owner
+## 13. Decided by the owner (11 November 2026)
 
-1. **The name.** The support chat's bot is already "the NoteFusion assistant", so this needs its own name. Options:
-   "Music Assistant", "Ask NoteFusion", or a character name.
-2. **The allowance and pack price:** 100 credits a month, and a 100-credit pack at about the one-song price?
-3. **Choir members:** 100 each (as written), or a shared pool for the choir like songs?
-4. **A taste for free accounts:** none (as written), or 3 messages once, to sell Pro?
+1. **Name:** Notes.
+2. **Allowance and pack:** 100 credits a month on Pro; a 100-credit top-up pack at about the price of one song.
+3. **Choir members:** each person has their own 100 credits; no shared pool.
+4. **Free accounts:** 10 credits, once ever (per account, inbox and device), then the Pro offer.
