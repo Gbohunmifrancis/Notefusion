@@ -196,6 +196,47 @@ public class AdvisorTests
     }
 
     [Fact]
+    public async Task A_notes_pack_never_puts_away_a_member_going_quiet_nor_reads_as_paying_on_the_page()
+    {
+        // A pack buys Notes credits, not time: a member going quiet who bought one is still going quiet, a follow-up has not
+        // been answered with a payment, and the forecast's payers are the Pro payments alone.
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_ngn", "100 Notes credits", 450_000, "NGN", BillingInterval.NotesPack);
+        h.Db.Plans.AddRange(plan, pack);
+        var admin = User.CreateAdmin("Francis Admin", "admin@example.com", "hash", Now.AddDays(-400));
+        h.Db.Users.Add(admin);
+        var member = Seed(h, "member@example.com", "Chidi Member", Now.AddDays(-90));
+        Pay(h, member, plan, Now.AddDays(-25));
+        h.Db.Subscriptions.Add(Subscription.Start(member.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-25), Now.AddDays(5), null, Now.AddDays(-25)));
+        var alert = AdvisorAlert.Create(AdvisorAlert.GoingQuiet, $"quiet:{member.Id}", member.Id, "Chidi may not renew",
+            "Pro ends in 5 days.", "Write to them.", $"/advisor?person={member.Id}", Now.AddHours(-2));
+        h.Db.AdvisorAlerts.Add(alert);
+        h.Db.SaveChanges();
+        Assert.True((await Send(h, admin).Handle(
+            new SendAdvisorFollowUpCommand(member.Id, "renew", "About your Pro", ["Line."], "none"), default)).IsSuccess);
+
+        Pay(h, member, pack, Now.AddMinutes(10));
+        h.Db.SaveChanges();
+        h.Clock.UtcNow = Now.AddMinutes(30);
+
+        Assert.Equal(alert.Id, Assert.Single(await AdvisorWatchHandlers.OpenAsync(h.Db, h.Clock.UtcNow, default)).Id);
+        var page = await Read(h);
+        Assert.False(Assert.Single(page.Sent).PaidSince);
+        Assert.Equal(1, page.Forecast.PaidLast30Days);
+
+        // Pro bought again: that is paying.
+        Pay(h, member, plan, Now.AddMinutes(40));
+        h.Db.SaveChanges();
+        h.Clock.UtcNow = Now.AddHours(1);
+
+        Assert.Empty(await AdvisorWatchHandlers.OpenAsync(h.Db, h.Clock.UtcNow, default));
+        page = await Read(h);
+        Assert.True(Assert.Single(page.Sent).PaidSince);
+        Assert.Equal(2, page.Forecast.PaidLast30Days);
+    }
+
+    [Fact]
     public async Task A_reading_names_the_notes_pack_price_only_for_someone_pro_now()
     {
         using var h = new TestHarness(Now);

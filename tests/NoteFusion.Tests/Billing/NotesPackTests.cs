@@ -119,7 +119,7 @@ public class NotesPackTests
 
         Assert.Equal("BILLING_NOTES_PACK_WEB_ONLY", result.Error.Code);
         Assert.Equal(ErrorType.Forbidden, result.Error.Type);
-        Assert.Equal("Notes credit packs are sold on notefusion.studio.", result.Error.Message);
+        Assert.Equal("Notes credit packs can't be bought here.", result.Error.Message);
         Assert.Empty(h.Db.PaymentTransactions);
         Assert.Equal(0, gateway.Sessions);
     }
