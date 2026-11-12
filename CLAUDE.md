@@ -132,10 +132,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   live numbers, brief, asks and alerts are read every time; the console reads on the live feed's word at most every 30 s
   (the first event at once, a busy spell as one read) and otherwise every 5 min while in sight. The watch's failure look
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
-  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, in phase 1 on the web app only
-  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200) and for admins only. `Assistant__Enabled` (default
-  off) and `Assistant__AdminsOnly` (default on; `AssistantAccess` re-reads the role) gate every route, else a 404
-  `ASSISTANT_OFF`; production sets them from the deploy variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`. Credits
+  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app only
+  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200), open to every signed-in account in production
+  since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
+  `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
+  variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
+  it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
+  Wikimedia, the credits and the misuse rules. Credits
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
   account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`, none on
   sale yet), at most 40 a UTC day; a message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found

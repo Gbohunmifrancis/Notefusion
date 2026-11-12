@@ -304,8 +304,9 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT }}
-          # Notes, the in-app assistant (optional variables): off unless ASSISTANT_ENABLED is "true", and then for admins
-          # only unless ASSISTANT_ADMINS_ONLY is "false". It uses the ANTHROPIC_API_KEY above.
+          # Notes, the in-app assistant (optional variables): on for every signed-in account since 12 Nov 2026.
+          # ASSISTANT_ENABLED "false" switches it off; ASSISTANT_ADMINS_ONLY "true" keeps it to admins. It uses the
+          # ANTHROPIC_API_KEY above.
           ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED }}
           ASSISTANT_ADMINS_ONLY: ${{ vars.ASSISTANT_ADMINS_ONLY }}
           # Meta's Conversions API (optional: off unless both are set; the test code sends to Events Manager's Test events).
@@ -545,8 +546,8 @@ jobs:
             Anthropic__ApiKey="${ANTHROPIC_API_KEY}"
             Anthropic__Model="${ANTHROPIC_MODEL}"
             Anthropic__Effort="${ANTHROPIC_EFFORT}"
-            Assistant__Enabled="${ASSISTANT_ENABLED:-false}"
-            Assistant__AdminsOnly="${ASSISTANT_ADMINS_ONLY:-true}"
+            Assistant__Enabled="${ASSISTANT_ENABLED:-true}"
+            Assistant__AdminsOnly="${ASSISTANT_ADMINS_ONLY:-false}"
             MetaConversions__DatasetId="${META_DATASET_ID}"
             MetaConversions__AccessToken="${META_CAPI_TOKEN}"
             MetaConversions__TestEventCode="${META_TEST_EVENT_CODE}"
