@@ -1111,8 +1111,8 @@
   // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
-  var ASSISTANT_CSS = "/assets/assistant-view.css?v=1";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=3", "/assets/assistant-view.js?v=4"];
+  var ASSISTANT_CSS = "/assets/assistant-view.css?v=2";
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=6"];
   var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -1160,7 +1160,11 @@
         request: request, upload: upload, stream: openEventStream, track: track, sheet: ask,
         onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
         onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
-        openUpgrade: function () { openUpgrade(); }
+        openUpgrade: function () { openUpgrade(); },
+        // "Get 100 more": a Pro member's Notes pack, through the one song's checkout, return and watch (below). `bought` is
+        // the credits bought so far (the home's credits.boughtTotal), so the return knows the pack when it lands.
+        buyPack: function (plan, btn, bought, say) { checkout(plan, btn, { notesBought: bought, say: say }); },
+        money: money
       });
     };
     if (window.NfAssistantView) { go(); return; }
@@ -5845,6 +5849,8 @@
    * /api/billing/plans/single: an older copy of this page labels every plan in the main list "Monthly".
    */
   function isSinglePlan(plan) { return plan.interval === "single"; }
+  /** 100 Notes credits (GET /api/billing/plans/notes, Pro members only): bought from the Notes view, never in the plans. */
+  function isNotesPlan(plan) { return plan.interval === "notesPack"; }
   /**
    * The plan picker: one tile per plan, the yearly one chosen to start with, and a single button that
    * says what will be charged. One payment covers one period, so the copy never promises a renewal.
@@ -6079,7 +6085,13 @@
       return u.protocol === "https:" && /(^|\.)(paystack\.com|paystack\.co|bachs\.io|flutterwave\.com)$/i.test(u.hostname);
     } catch (e) { return false; }
   }
-  function checkout(plan, btn) {
+  /**
+   * opts (a Notes pack's): notesBought, the credits bought before this one (the return compares); say(text), where a
+   * checkout that does not open is told, and with no button on screen its "Opening secure checkout…" too (the app's alert
+   * is the studio's, out of sight in Notes).
+   */
+  function checkout(plan, btn, opts) {
+    opts = opts || {};
     btn.disabled = true;
     var label = btn.innerHTML;
     // Started with no button on screen (the pricing page's plan, "What stopped you?"'s Try again), the wait is said in
@@ -6087,6 +6099,7 @@
     var note = null;
     if (btn.isConnected) btn.textContent = "Opening secure checkout…";
     else if (!$("upgrade-panel").classList.contains("hidden")) { note = $("upgrade-reason"); $("upgrade-reason-text").textContent = "Opening secure checkout…"; show(note); }
+    else if (opts.say) opts.say("Opening secure checkout…");
     else { note = $("app-alert"); alertIn(note, "info", "Opening secure checkout…"); }
     track("Checkout started", plan.id);
     // At an offer's price the checkout names the offer; the API prices it again for this account and refuses it once
@@ -6110,7 +6123,9 @@
           single: isSinglePlan(plan), bought: (sub && sub.boughtTranscriptionsTotal) || 0,
           link: isSinglePlan(plan) ? ($("link-url").value || "").trim() : "",
           // A choir plan lands as the choir's own period moving on, whatever the account's own Pro does.
-          choir: isChoirPlan(plan), choirPeriodEnd: (sub && sub.choirPeriodEndUtc) || null
+          choir: isChoirPlan(plan), choirPeriodEnd: (sub && sub.choirPeriodEndUtc) || null,
+          // A Notes pack lands as Notes' count of credits bought moving on (its home's credits.boughtTotal), not on the plan.
+          notes: isNotesPlan(plan), notesBought: opts.notesBought || 0
         });
         return trackNow("Checkout opened", provider).then(function () { location.assign(session.checkoutUrl); });
       })
@@ -6119,7 +6134,7 @@
         if (note) hide(note);
         // An earlier checkout turned out to be paid: nothing to buy, so this is the welcome, not an error.
         if (err instanceof ApiError && err.code === "BILLING_PAYMENT_ALREADY_RECEIVED") {
-          var before = { wasActive: isPro(), periodEnd: (sub && sub.currentPeriodEndUtc) || null, single: isSinglePlan(plan), choir: isChoirPlan(plan) };
+          var before = { wasActive: isPro(), periodEnd: (sub && sub.currentPeriodEndUtc) || null, single: isSinglePlan(plan), choir: isChoirPlan(plan), notes: isNotesPlan(plan) };
           return request("/api/billing/my-subscription").then(function (s) { paymentDone(s, before); })
             .catch(function () { alertIn($("app-alert"), "success", err.message); });
         }
@@ -6132,7 +6147,8 @@
         }
         var text =(err instanceof ApiError && err.message) || "We couldn't open the payment page just now. Please try again in a minute.";
         var box = !$("upgrade-panel").classList.contains("hidden") && document.querySelector("#upgrade-panel .plans:not(.hidden) .pay-error");
-        if (box) { box.textContent = text; box.hidden = false; }
+        if (opts.say) opts.say(text);
+        else if (box) { box.textContent = text; box.hidden = false; }
         else alertIn($("app-alert"), "danger", text);
       })
       .finally(function () { btn.disabled = false; });
@@ -6166,8 +6182,13 @@
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (e) { /* the address keeps it; nothing depends on that */ }
   }
-  /** Active, and for someone who was already on Pro, something bought since the snapshot: more time, life, or a new plan. */
-  function paymentLanded(s, snap) {
+  /**
+   * Active, and for someone who was already on Pro, something bought since the snapshot: more time, life, or a new plan.
+   * `notes`: Notes' home read with the confirmation, for a Notes pack.
+   */
+  function paymentLanded(s, snap, notes) {
+    // 100 Notes credits bought: Notes' count of credits bought moves on; the plan does not change.
+    if (snap && snap.notes) return !!(notes && notes.credits) && (notes.credits.boughtTotal || 0) > (snap.notesBought || 0);
     // One song bought: the account's bought count moves on; Pro does not change.
     if (s && snap && snap.single) return (s.boughtTranscriptionsTotal || 0) > (snap.bought || 0);
     // A choir plan: the choir's period end moves on (a director may hold Pro of their own beside it).
@@ -6184,9 +6205,10 @@
     var toast = $("pay-toast");
     toast.classList.toggle("is-slow", slow);
     $("pay-toast-title").textContent = slow ? "Your payment is still being confirmed." : "Confirming your payment…";
-    var single = !!(payWatch && payWatch.snap && payWatch.snap.single);
+    var single = !!(payWatch && payWatch.snap && payWatch.snap.single), notes = !!(payWatch && payWatch.snap && payWatch.snap.notes);
     $("pay-toast-sub").textContent = slow
-      ? (single ? "Your song unlocks automatically the moment it lands — you can keep working." : "Pro unlocks automatically the moment it lands — you can keep working.")
+      ? (notes ? "Your Notes credits are added automatically the moment it lands — you can keep working."
+        : single ? "Your song unlocks automatically the moment it lands — you can keep working." : "Pro unlocks automatically the moment it lands — you can keep working.")
       : "This usually takes a few seconds.";
     show(toast);
   }
@@ -6206,6 +6228,10 @@
     // Back from the payment page, by the provider's return or Back: its own step, before anything is confirmed.
     if (!quiet || mayAsk) track("Checkout returned", (quiet ? "back" : "provider return") + (payWatch.snap && payWatch.snap.planId ? " · " + payWatch.snap.planId : ""));
     if (!quiet) showPayToast(false);
+    // A Notes pack was bought from Notes: back there (the provider returns to /app), where its credits will show.
+    if ((!quiet || mayAsk) && payWatch.snap && payWatch.snap.notes) {
+      (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
+    }
     checkPayment();
   }
   function stopPaymentWatch() {
@@ -6220,9 +6246,15 @@
     request("/api/billing/confirm", { method: "POST" })
       .catch(function (err) { if (err.status === 401) stopPaymentWatch(); return null; })
       .then(function (s) {
+        // A Notes pack is not on the plan: Notes' own home counts the credits bought (credits.boughtTotal).
+        if (!s || !w.snap || !w.snap.notes || payWatch !== w) return [s, null];
+        return request("/api/assistant").then(function (h) { return [s, h]; }, function () { return [s, null]; });
+      })
+      .then(function (got) {
+        var s = got[0];
         w.busy = false;
         if (payWatch !== w) return;
-        if (paymentLanded(s, w.snap)) { paymentDone(s, w.snap); return; }
+        if (paymentLanded(s, w.snap, got[1])) { paymentDone(s, w.snap); return; }
         // The quick check answered and nothing is paid: report the return, and ask if the API says so.
         if (s && w.mayAsk && !w.askedWhy) { w.askedWhy = true; askWhy(w); }
         var age = Date.now() - w.started;
@@ -6276,7 +6308,8 @@
           currency: reply.currency,
           price: X.formatPrice(reply.amountMinor, reply.currency),
           songPrice: song ? X.formatPrice(song.amountMinor, song.currency) : null,
-          buyingSong: !!snap.single,
+          // A pack is not Pro either: "It's here when you want it." (and no song offered to a Pro member).
+          buyingSong: !!snap.single || !!snap.notes,
           keptMinutes: reply.keptMinutes,
           onAnswer: function (reason, note) {
             var body = { secondsOpen: seconds, reason: reason };
@@ -6284,7 +6317,11 @@
             request(exitPath, { method: "POST", body: body }).catch(function () { /* a lost answer is only a missing row */ });
           },
           // The same plan: the API hands back the same checkout while it is kept.
-          onTryAgain: function () { if (snap.plan) checkout(snap.plan, document.createElement("button")); else openUpgrade(); },
+          // A pack's is said in a toast: it was bought from Notes, where the studio's alert is out of sight.
+          onTryAgain: function () {
+            if (!snap.plan) { openUpgrade(); return; }
+            checkout(snap.plan, document.createElement("button"), snap.notes ? { notesBought: snap.notesBought, say: function (t) { showToast(t); } } : null);
+          },
           onSong: function () { if (song) checkout(song, document.createElement("button")); }
         });
       });
@@ -6297,6 +6334,7 @@
 
   /** The payment landed: the account shows Pro everywhere it shows the plan, then the welcome. */
   function paymentDone(s, snap) {
+    if (snap && snap.notes) { notesBought(s, snap); return; }
     if (snap && snap.single) { songBought(s, snap); return; }
     if (snap && snap.choir) { choirBought(s, snap); return; }
     stopPaymentWatch(); clearCheckout();
@@ -6343,6 +6381,18 @@
     show($("pro-welcome"));
     $("pro-welcome-go").focus();
     sfx.play("saved");
+  }
+  /** 100 Notes credits paid for: Notes reads its credits again (the line counts them as bought) and a note says so. */
+  function notesBought(s, snap) {
+    stopPaymentWatch(); clearCheckout();
+    sub = s;
+    track("Bought Notes credits");
+    track("Payment confirmed", snap && snap.planId ? String(snap.planId) : null);
+    renderWho();
+    if (viewNow === "assistant") {
+      if (window.NfAssistantView) window.NfAssistantView.refresh();
+      showToast("100 Notes credits added");
+    } else showToast("100 Notes credits added", assistantOn ? { action: "Open Notes", onAction: function () { goView("assistant"); } } : null);
   }
   /** A choir plan paid for: on to My choir, where the invite link for the singers is. */
   function choirBought(s, snap) {

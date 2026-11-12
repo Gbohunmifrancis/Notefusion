@@ -183,7 +183,8 @@ export function readEdit(text: string): EditRequest {
   return { ok: true, target: found.target, change };
 }
 
-function beatsPerBar(ts: string): number {
+/** Beats (crotchets) in a bar of `ts`: 3 for 3/4, 3 for 6/8; 4 when it cannot be read. */
+export function beatsPerBar(ts: string): number {
   const p = String(ts || "4/4").split("/").map(Number);
   return p[0] && p[1] ? (p[0] * 4) / p[1] : 4;
 }
@@ -192,7 +193,7 @@ function beatsPerBar(ts: string): number {
  * Bars counted as the staff numbers them: a first bar the tune enters part-way through is the pickup (bar 0),
  * and bar 1 is the first full one, as a hymn book counts.
  */
-function barCounter(notes: readonly NoteEvent[], perBar: number): (note: NoteEvent) => number {
+export function barCounter(notes: readonly NoteEvent[], perBar: number): (note: NoteEvent) => number {
   const first = notes.reduce((m, n) => Math.min(m, n.startBeat), Infinity);
   const base = Math.floor(first / perBar + 1e-9), pickup = first - base * perBar > 1e-9;
   return (note) => Math.floor(note.startBeat / perBar + 1e-9) - base + (pickup ? 0 : 1);

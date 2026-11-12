@@ -40,7 +40,9 @@ import { FREE_TAKE_SECONDS } from "../lib/listenAnywhere";
 import { importKind, importKindAnswered, loadImportKind, setImportKind } from "../lib/importKind";
 import { setLeaveGuard } from "../lib/leaveGuard";
 import { audioRefused, canImport, isPageFile, isScoreFile, tooLarge, tooLargeLine } from "../lib/importFile";
-import { pickSheetPhoto } from "../lib/imagePicker";
+import { askPageNotation, pickSheetPage } from "../lib/sheetPage";
+import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
+import { useAuth } from "../lib/auth";
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
 import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
@@ -291,6 +293,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const tabNav = useNavigation<BottomTabNavigationProp<TabParams, "Record">>();
   /** The signed-out stack, for a guest (the same navigator as `nav`, typed for its routes). */
   const guestNav = useNavigation<NativeStackNavigationProp<AuthStackParams>>();
+  /** Notes is open to this account (lib/assistantAvailable): Sheet music offers its third way, the page read with Notes. */
+  const { user } = useAuth();
+  const notesOn = useAssistantAvailable(guest ? null : user?.id);
   /**
    * Every take goes through the send queue (lib/outbox): kept in app storage and queued before its upload
    * starts, followed here until its result is in. `direct` is the old way, straight from the recorder's
@@ -902,21 +907,6 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     });
   }
 
-  /** Is the page staff notation or tonic solfa? Null when the sheet is put away. */
-  function askPageNotation(): Promise<"staff" | "solfa" | null> {
-    return new Promise((resolve) => {
-      showDialog({
-        title: "What is the page written in?",
-        message: "We read the tune off the page and write it in both solfa and staff notation.",
-        choices: [
-          { label: "Staff notation", icon: "music", onPress: () => resolve("staff") },
-          { label: "Tonic solfa", icon: "doh", onPress: () => resolve("solfa") },
-        ],
-        actions: [{ label: "Cancel", style: "cancel", onPress: () => resolve(null) }],
-      });
-    });
-  }
-
   async function pickAudioFile() {
     setPermError(null);
     setPermSettings(false);
@@ -1035,7 +1025,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   /**
    * Record's "Sheet music": a photo of printed music from the gallery, or a PDF. Import takes the same files, but
    * nothing on the screen said so. From here on it is Import's own flow: staff or tonic solfa is asked, and the page
-   * is read (lib/importFile `isPageFile`).
+   * is read (lib/importFile `isPageFile`). While Notes is open to the account, a third way: the page read and checked
+   * with Notes, in a new conversation.
    */
   function pickSheetMusic() {
     setPermError(null);
@@ -1047,6 +1038,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       choices: [
         { label: "Photo from your gallery", icon: "image", onPress: () => void importPage("photo") },
         { label: "PDF file", icon: "pdf", onPress: () => void importPage("pdf") },
+        ...(notesOn
+          ? [{ label: "Read and check it with Notes", icon: NOTES_ICON, onPress: () => askNotesPage() }]
+          : []),
       ],
       actions: [{ label: "Cancel", style: "cancel" }],
     });
@@ -1054,25 +1048,42 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
 
   async function importPage(from: "photo" | "pdf") {
     try {
-      let page: { uri: string; name?: string | null; size?: number | null } | null = null;
-      if (from === "photo") {
-        page = await pickSheetPhoto();
-      } else {
-        const res = await withBusy("Getting the file…", () =>
-          DocumentPicker.getDocumentAsync({ type: "application/pdf", copyToCacheDirectory: true }),
-        );
-        const asset = res.canceled ? undefined : res.assets?.[0];
-        // A PDF some file apps name without its ending is still a PDF: named so, or it would be sent as a recording.
-        if (asset) {
-          const named = isPageFile(asset.name) || asset.mimeType !== "application/pdf";
-          page = { uri: asset.uri, name: named ? asset.name : `${asset.name || "sheet-music"}.pdf`, size: asset.size };
-        }
-      }
+      const page = await pickSheetPage(from);
       if (!page) return;
       logAppEvent("file_picked", { kind: isPageFile(page.name) ? "score" : "other", via: from, guest });
       await importPicked(page);
     } catch {
       setPhase("ready");
+      setPermError("Could not open that page. Please try again.");
+    }
+  }
+
+  /** "Read and check it with Notes": the page picked, what it is written in asked, then Notes sends it in a new conversation. */
+  function askNotesPage() {
+    showDialog({
+      title: "Read and check it with Notes",
+      message: "Choose a photo or a PDF of the page.",
+      choices: [
+        { label: "Photo from your gallery", icon: "image", onPress: () => void notesPage("photo") },
+        { label: "PDF file", icon: "pdf", onPress: () => void notesPage("pdf") },
+      ],
+      actions: [{ label: "Cancel", style: "cancel" }],
+    });
+  }
+
+  async function notesPage(from: "photo" | "pdf") {
+    try {
+      const page = await pickSheetPage(from);
+      if (!page) return;
+      // Over the API's 25 MB: said now, not after the whole upload.
+      if (tooLarge(page.size)) {
+        setPermError(tooLargeLine(page.name));
+        return;
+      }
+      const notation = await askPageNotation();
+      if (!notation) return;
+      nav.navigate("Assistant", { page: { ...page, notation } });
+    } catch {
       setPermError("Could not open that page. Please try again.");
     }
   }

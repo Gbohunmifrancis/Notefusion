@@ -5,7 +5,9 @@
  *                    sheet has (bars as the staff numbers them, the pickup bar 0). The text stays text: nothing in it
  *                    is ever read as markup or a link.
  *   sheetBars()      a sheet's last bar and whether it opens with a pickup, counted as Fix a note counts them.
- *   creditsLine()    the header's credits: Pro's month, or a free account's one-time ten; backOn() when Pro's comes back.
+ *   creditsLine()    the header's credits: Pro's month, or a free account's one-time ten; backOn() when Pro's comes back,
+ *                    in the reader's own time; usedUp() what the box gives way to when Pro's month is spent.
+ *   packToOffer(), packLabel()  "Get 100 more · $4.99": the Notes pack a Pro member may buy, and the button's words.
  *   proposalPreview() a change Notes offered, made on the sheet in the browser before it is applied: its phrases in
  *                    order through Fix a note (assets/sheet-edit.js); the first it cannot follow makes the whole
  *                    proposal one that does not apply; asChange() words each step as the change it would make.
@@ -14,6 +16,9 @@
  *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
  *   restriction()    what the message box gives way to while Notes is switched off or paused on the account.
  *   dayDone()        today is used up: the day's credits, or the day's messages.
+ *   pageRefused()    a message with a page refused by the transcription allowance (a BILLING_* code): a Notes sentence,
+ *                    never the server's offer to buy.
+ *   unreported()     changes applied here whose `applied` report was lost (the thread still says offered): sent again.
  *
  * Plain script, no build step. Reads window.NfSheetEdit. Exposes window.NfAssistantAnswer.
  */
@@ -108,11 +113,35 @@
     return line;
   }
 
-  /** When Pro's month of credits comes back, as "1 Dec" (the first of the month, UTC); null for a free account. */
+  /**
+   * When Pro's month of credits comes back, as "1 Dec", in the reader's own time: the month turns at midnight UTC, the
+   * evening before west of London ("30 Nov" in New York). Null for a free account.
+   */
   function backOn(credits) {
     var d = credits && credits.pro ? utc(credits.resetsAtUtc) : null;
-    return d ? d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] : null;
+    return d ? d.getDate() + " " + MONTHS[d.getMonth()] : null;
   }
+
+  /** What the message box gives way to when a Pro member has spent the month's credits (and has none bought left). */
+  function usedUp(credits) {
+    var back = backOn(credits);
+    return "You've used this month's credits. " + (back ? "They come back on " + back + "." : "They come back at the start of next month.");
+  }
+
+  /**
+   * The Notes pack to offer from `plans` (GET /api/billing/plans/notes, the region's pack, listed to Pro accounts only), or
+   * null: only to a Pro member, and not while Notes is switched off or paused on the account or today's limit is reached
+   * (dayDone: nothing more can be asked today, so nothing is sold; the box says so).
+   */
+  function packToOffer(home, plans, now) {
+    var credits = home && home.credits;
+    if (!credits || !credits.pro || restriction(home.restriction, now) || dayDone(home)) return null;
+    for (var i = 0; plans && i < plans.length; i++) if (plans[i] && plans[i].interval === "notesPack") return plans[i];
+    return null;
+  }
+
+  /** The pack's button: "Get 100 more · $4.99", the price as the plans sheet prints it (app.js money()). */
+  function packLabel(price) { return "Get 100 more" + (price ? " · " + price : ""); }
 
   /**
    * The proposal's `edits` (Fix a note phrases) made in order on `notes` (labelled, as a sheet carries them):
@@ -234,9 +263,35 @@
     return (!!credits && credits.dailyLeft <= 0) || (!!home && home.messagesLeftToday === 0);
   }
 
+  var PAGE_REFUSED = "Reading a page uses one of your transcriptions, and none is left this week.";
+  /**
+   * A message with a page refused with `code`: a page is also transcribed, on the transcription's own allowance, so a
+   * BILLING_* refusal (the week's free one spent) is said in Notes' words, never as the server's offer to buy a song.
+   * Null for any other code: the API's own sentence stands.
+   */
+  function pageRefused(code) {
+    return /^BILLING_/.test(String(code || "")) ? PAGE_REFUSED : null;
+  }
+
+  /**
+   * The proposals in `turns` this view applied (`decided[id]` "applied") whose report never reached the API: the thread
+   * still says "offered". Their `applied` is sent again on the read that finds them, so a later visit never offers Apply
+   * on a sheet already changed.
+   */
+  function unreported(turns, decided) {
+    var out = [];
+    (turns || []).forEach(function (t) {
+      ((t && t.answer && t.answer.proposals) || []).forEach(function (p) {
+        if (p && p.status === "offered" && decided && decided[p.id] === "applied") out.push(p.id);
+      });
+    });
+    return out;
+  }
+
   window.NfAssistantAnswer = {
-    segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, proposalPreview: proposalPreview, asChange: asChange,
+    segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, usedUp: usedUp, packToOffer: packToOffer,
+    packLabel: packLabel, proposalPreview: proposalPreview, asChange: asChange,
     pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine,
-    restriction: restriction, dayDone: dayDone
+    restriction: restriction, dayDone: dayDone, pageRefused: pageRefused, unreported: unreported
   };
 })();

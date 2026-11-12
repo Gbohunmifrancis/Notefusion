@@ -151,6 +151,19 @@ export type RootStackParams = {
   /** Live support: the account's thread, answered from the admin console; a support push opens it. */
   SupportChat: undefined;
   /**
+   * Notes, the music assistant (shown only while `GET /api/assistant` answers 200, lib/assistantAvailable): the
+   * conversations and a new one from Profile (no params); a new one about a saved sheet from Result › More (`sheetId`);
+   * one conversation (`conversationId`); or a page of music from Record › Sheet music (`page`), sent at once in a new
+   * conversation with "Read this page and check it.".
+   */
+  Assistant:
+    | {
+        sheetId?: string;
+        conversationId?: string;
+        page?: { uri: string; name: string; size: number | null; notation: "staff" | "solfa" };
+      }
+    | undefined;
+  /**
    * `reason: "limit"` when a free account has just been refused for having nothing left:
    * the one-song purchase is then the option already chosen. `planId` chooses a plan outright:
    * the limit sheet's rows each open the screen on the plan they priced.

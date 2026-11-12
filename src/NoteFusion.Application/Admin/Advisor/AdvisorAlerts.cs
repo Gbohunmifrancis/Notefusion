@@ -396,7 +396,10 @@ public sealed class AdvisorWatchHandlers :
         return Result.Success();
     }
 
-    /// <summary>The alerts the page shows: not put away, of the last week, without the people who have paid since.</summary>
+    /// <summary>
+    /// The alerts the page shows: not put away, of the last week, without the people who have paid since. A Notes pack is
+    /// not paying here (it buys credits, not time), so it never puts away a member going quiet.
+    /// </summary>
     public static async Task<IReadOnlyList<AdvisorAlertDto>> OpenAsync(IApplicationDbContext db, DateTime now, CancellationToken ct)
     {
         var since = now - Shown;
@@ -408,7 +411,8 @@ public sealed class AdvisorWatchHandlers :
             ? []
             : await db.PaymentTransactions.AsNoTracking()
                 .Where(p => people.Contains(p.UserId) && p.UpdatedAtUtc > since
-                            && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed))
+                            && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed)
+                            && !db.Plans.Any(plan => plan.Id == p.PlanId && plan.Interval == BillingInterval.NotesPack))
                 .Select(p => new { p.UserId, PaidAtUtc = p.UpdatedAtUtc }).ToListAsync(ct);
         return alerts
             .Where(a => a.UserId is null || !paid.Any(p => p.UserId == a.UserId && p.PaidAtUtc > a.CreatedAtUtc))

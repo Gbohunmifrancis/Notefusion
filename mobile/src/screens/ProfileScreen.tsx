@@ -21,6 +21,7 @@ import { getPushPermission, loadNotificationPrefs, pushEnabled } from "../lib/pu
 import { notificationsValue } from "../lib/pushStatus";
 import { useFeedback } from "../lib/feedback";
 import { useAdminLock } from "../lib/adminLockRuntime";
+import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { Icon } from "../components/Icon";
 import { fonts, radii, spacing, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
@@ -32,7 +33,7 @@ import type { RootStackParams } from "../navigation/types";
  * 1. The avatar (tap to change the photo), the name and the email
  * 2. MembershipCard: Pro sees the membership (songs left, the date Pro runs to); a free account the free week
  *    and the way to the plans
- * 3. My choir
+ * 3. My choir; then Notes, the music assistant, while the API lets the account in
  * 4. Notifications (On/Off) and Settings (its own pages), Help & support, Send feedback and Rate (Android); then
  *    Admin for admins
  *
@@ -48,6 +49,7 @@ export function ProfileScreen() {
   const styles = useThemedStyles(makeStyles);
   const { openFeedback } = useFeedback();
   const picture = useProfilePicture(user?.id);
+  const notesOn = useAssistantAvailable(user?.id);
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -217,6 +219,13 @@ export function ProfileScreen() {
           onPress={() => nav.navigate("Choir")}
         />
       </Group>
+
+      {/* Notes, the music assistant: only while the API lets this account in (lib/assistantAvailable). */}
+      {notesOn ? (
+        <Group style={styles.gap}>
+          <Row icon={NOTES_ICON} label="Notes" hint="Our music assistant" chevron onPress={() => nav.navigate("Assistant")} />
+        </Group>
+      ) : null}
 
       {/* ── 4. The rest of the account ──────────────────────────────────────── */}
       <Group style={styles.gap}>

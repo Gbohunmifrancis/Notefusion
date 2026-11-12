@@ -33,3 +33,20 @@ export function shouldFallBack(failuresInARow: number): boolean {
 export function isTerminalStatus(status: unknown): boolean {
   return status === 2 || status === 3 || status === "done" || status === "Done" || status === "failed" || status === "Failed";
 }
+
+// ── A Notes conversation's stream (`assistantStream.ts`: `GET /api/assistant/conversations/{id}/events`) ──────────────
+
+/** Once a conversation's stream fails to open, the conversation is read at once and then this often instead. */
+export const CONVERSATION_READ_MS = 15_000;
+
+/** A stream that ends sooner than this after it was asked for did not open: a refusal, not the server's ten minutes. */
+export const OPENED_AND_CLOSED_MS = 5_000;
+
+/**
+ * What follows the end of a conversation's stream: "reopen" for one the server closed after its ten minutes (200, and
+ * open a while), "read" (on the timer) for anything else: a refusal (404 while Notes is off, 429 `JOB_STREAMS_FULL`,
+ * 401), no answer (0), or a 200 that ended as it opened, which would otherwise be asked for again and again at once.
+ */
+export function afterConversationStream(status: number, openForMs: number): "reopen" | "read" {
+  return status === 200 && openForMs >= OPENED_AND_CLOSED_MS ? "reopen" : "read";
+}

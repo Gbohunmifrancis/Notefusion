@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, refreshIfDue } from "./client";
 import { emitSheetEvent, libraryChanged, sheetSaved } from "../lib/sheetEvents";
 import { practiceProgressFresh } from "../lib/freshness";
 import type { SeasonName } from "../lib/season";
@@ -75,6 +75,10 @@ import type {
   WarmUp,
   AppEventsRequest,
   AppEventsResult,
+  AssistantConversation,
+  AssistantHome,
+  AssistantThread,
+  AssistantTurn,
 } from "./types";
 
 /** Typed wrappers over the C# Web API endpoints. One function per route. */
@@ -226,6 +230,53 @@ export const supportApi = {
   thread: () => api.get<SupportThread>("/api/support/thread").then((r) => r.data),
   send: (body: string, path?: string) =>
     api.post<SupportMessage>("/api/support/messages", { body, source: "app", path: path ?? null }).then((r) => r.data),
+};
+
+/** A photo or PDF of a page for Notes, as a multipart part: the server reads its kind off the name (jpg, png, webp, pdf). */
+function pagePart(fileUri: string, fileName: string): Blob {
+  const ext = fileName.split(".").pop()?.toLowerCase() ?? "";
+  const mime =
+    ext === "pdf" ? "application/pdf" : ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  return { uri: fileUri, name: fileName, type: mime } as unknown as Blob;
+}
+
+/**
+ * Notes, the music assistant (`api/assistant`; 404 `ASSISTANT_OFF` on every route while it is off for this account): the
+ * credits and the newest conversations, a conversation (about a sheet or not), a message, and a proposal decided. The
+ * conversation's live stream is `lib/assistantStream`. Nothing here buys anything.
+ */
+export const assistantApi = {
+  home: () => api.get<AssistantHome>("/api/assistant").then((r) => r.data),
+  /** A new conversation, about `sheetId` when given (the caller's own sheet, or their choir's). */
+  start: (sheetId?: string | null) =>
+    api.post<AssistantConversation>("/api/assistant/conversations", { sheetId: sheetId ?? null }).then((r) => r.data),
+  thread: (id: string) =>
+    api.get<AssistantThread>(`/api/assistant/conversations/${encodeURIComponent(id)}`).then((r) => r.data),
+  /**
+   * A message, with a photo or PDF of a page (`{uri, name}`, 25 MB at most) written in `notation` ("staff", or "solfa"
+   * for tonic solfa): 202 with the turn, queued. Multipart as `transcriptionsApi.submit` sends it (no Content-Type of
+   * our own, so the boundary is set), the token renewed first when it is nearly out so a page is not uploaded twice,
+   * and five minutes to leave the phone.
+   */
+  send: async (id: string, text: string, page?: { uri: string; name: string } | null, notation?: "staff" | "solfa") => {
+    await refreshIfDue();
+    const form = new FormData();
+    form.append("text", text);
+    if (page) {
+      form.append("page", pagePart(page.uri, page.name));
+      form.append("notation", notation ?? "staff");
+    }
+    return api
+      .post<AssistantTurn>(`/api/assistant/conversations/${encodeURIComponent(id)}/messages`, form, { timeout: 300_000 })
+      .then((r) => r.data);
+  },
+  /** Gone for good, with what was said in it and its pages; 409 `ASSISTANT_BUSY` while a turn is being answered. */
+  remove: (id: string) => api.delete(`/api/assistant/conversations/${encodeURIComponent(id)}`).then(() => undefined),
+  /** The owner applied the proposal (the sheet saved through Fix a note first) or dismissed it. */
+  decide: (proposalId: string, applied: boolean) =>
+    api
+      .post(`/api/assistant/proposals/${encodeURIComponent(proposalId)}/${applied ? "applied" : "dismissed"}`)
+      .then(() => undefined),
 };
 
 export const devicesApi = {

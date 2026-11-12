@@ -120,6 +120,8 @@ import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/pl
 import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
 import { watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
+import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
+import { onSheetEvent } from "../lib/sheetEvents";
 import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
@@ -368,6 +370,8 @@ export function ResultScreen({ route, navigation }: Props) {
    * the server (signed, with this account and the sheet), which unlocks it; the phone asks the server until it says so.
    */
   const { user } = useAuth();
+  /** Notes is open to this account (lib/assistantAvailable): More offers "Ask Notes about this sheet". */
+  const notesOn = useAssistantAvailable(guest || example ? null : user?.id);
   const adUnit = guest || example ? null : rewardedUnit(
     { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
     { locked },
@@ -1042,6 +1046,47 @@ export function ResultScreen({ route, navigation }: Props) {
   }
   // Leaving the screen sends it: an Undo can only put back a sheet that is still open.
   useEffect(() => () => settleHeld(), []);
+
+  /**
+   * A change Notes applied to this sheet while this screen was behind it ("Ask Notes about this sheet"), taken in when
+   * it is back in front, so the sheet shows it and a later edit here never puts the old notes back. Notes changes only
+   * notes (Fix a note's phrases), so only while the key and meter are this screen's; a change held on this phone only
+   * (`movedOffline`) is left alone. Read through a ref, so the focus listener always sees the sheet as it is now.
+   */
+  const changedBehind = useRef<NoteEvent[] | null>(null);
+  const takeChangedBehind = useRef(() => {});
+  takeChangedBehind.current = () => {
+    const notes = changedBehind.current;
+    changedBehind.current = null;
+    if (!notes?.length || movedOffline.current) return;
+    const now = draft.notes;
+    const same = notes.length === now.length && notes.every((n, i) =>
+      n.pitchMidi === now[i]!.pitchMidi && n.startBeat === now[i]!.startBeat && n.durBeats === now[i]!.durBeats);
+    if (same) return;
+    settleHeld();
+    const next = realign(deriveSolfa(notes, key, timeSignature, result.chromaticSpelling ?? "direction").notes, draft);
+    persisted.current = next;
+    setFixUndo([]);
+    setFixSaid(null);
+    setDraft(next);
+    setPreview(renderMelody(next.notes, tempo));
+    // A sheet corrected by hand is not asked which doh or which hymn it is: either answer would undo the correction.
+    setDoubt([]);
+    setHymnAnswered(true);
+  };
+  useEffect(() => {
+    const offEvents = onSheetEvent((e) => {
+      if (e.type === "saved" && e.sheet.id === savedId && !navigation.isFocused()) {
+        changedBehind.current =
+          e.sheet.key === key && e.sheet.timeSignature === timeSignature ? e.sheet.notes ?? null : null;
+      }
+    });
+    const offFocus = navigation.addListener("focus", () => takeChangedBehind.current());
+    return () => {
+      offEvents();
+      offFocus();
+    };
+  }, [savedId, navigation, key, timeSignature]);
 
   /**
    * Keeps a sheet the server filed (Save to Library on a fresh result): marks it opened, so it joins the Library, under
@@ -2294,6 +2339,19 @@ export function ResultScreen({ route, navigation }: Props) {
       },
       { label: "Fix a note in words", icon: "chat", onPress: () => setPanel("fix") },
     ];
+    // Notes: a new conversation about this sheet as the Library has it (a fresh result's filed copy too), a change
+    // still held behind its Undo sent first.
+    if (notesOn && savedId) {
+      const id = savedId;
+      actions.push({
+        label: "Ask Notes about this sheet",
+        icon: NOTES_ICON,
+        onPress: () => {
+          settleHeld();
+          navigation.navigate("Assistant", { sheetId: id });
+        },
+      });
+    }
     if (edited) {
       actions.push({
         label: "Discard corrections",
