@@ -13,6 +13,12 @@ for (const file of ["choir.js", "sheet-edit.js", "musicxml.js", "assistant-answe
 const C = window.NfChoir, A = window.NfAssistantAnswer;
 // Objects made in the sandbox are of another realm: compared as plain data.
 const plain = (value) => JSON.parse(JSON.stringify(value));
+/** `fn` with the clock in `zone` (Date follows process.env.TZ as soon as it is set), the zone put back after. */
+function inZone(zone, fn) {
+  const was = process.env.TZ;
+  process.env.TZ = zone;
+  try { return fn(); } finally { if (was === undefined) delete process.env.TZ; else process.env.TZ = was; }
+}
 
 // Amazing Grace as its hymn page publishes it, in G major, 3/4: a pickup (bar 0), then bars 1 to 15.
 const page = readFileSync(new URL("../hymns/amazing-grace/index.html", import.meta.url), "utf8");
@@ -105,7 +111,7 @@ test("a proposal's phrases are made in order, each on the sheet the one before l
   assert.equal(A.asChange("Moved 4 m’s up an octave."), "Move 4 m’s up an octave.");
 });
 
-test("credits read as this month's allowance for Pro and as the one-time ten for free accounts", () => {
+test("credits read as this month's allowance for Pro and as the one-time ten for free accounts", () => inZone("Africa/Lagos", () => {
   assert.equal(A.creditsLine({ pro: true, remaining: 12, allowance: 100, boughtLeft: 0, resetsAtUtc: "2026-12-01T00:00:00Z", dailyLeft: 40 }),
     "12 of 100 credits left this month · back on 1 Dec");
   assert.equal(A.creditsLine({ pro: false, remaining: 3, allowance: 10, boughtLeft: 0, resetsAtUtc: null, dailyLeft: 40 }),
@@ -115,12 +121,53 @@ test("credits read as this month's allowance for Pro and as the one-time ten for
     "12 of 100 credits left this month · back on 1 Jan · 100 bought");
   assert.equal(A.creditsLine({ pro: false, remaining: 0, allowance: 10, boughtLeft: 0, resetsAtUtc: null, dailyLeft: 40 }),
     "0 of your 10 free credits left");
-  // A UTC time written without its zone is still UTC: the first of the month, wherever the browser is.
   assert.equal(A.creditsLine({ pro: true, remaining: 100, allowance: 100, boughtLeft: 0, resetsAtUtc: "2026-12-01T00:00:00", dailyLeft: 40 }),
     "100 of 100 credits left this month · back on 1 Dec");
   assert.equal(A.creditsLine(null), "");
   assert.equal(A.backOn({ pro: true, resetsAtUtc: "2026-12-01T00:00:00Z" }), "1 Dec");
   assert.equal(A.backOn({ pro: false, resetsAtUtc: null }), null);
+}));
+
+test("Pro's month comes back on its day in the member's own time, and running out says when", () => {
+  const credits = { pro: true, remaining: 0, allowance: 100, boughtLeft: 0, resetsAtUtc: "2026-12-01T00:00:00Z", dailyLeft: 40 };
+  // The month turns at midnight UTC: 1am on the 1st in Lagos, 7pm the evening before in New York.
+  inZone("Africa/Lagos", () => {
+    assert.equal(A.backOn(credits), "1 Dec");
+    assert.equal(A.usedUp(credits), "You've used this month's credits. They come back on 1 Dec.");
+  });
+  inZone("America/New_York", () => {
+    assert.equal(A.backOn(credits), "30 Nov");
+    assert.equal(A.creditsLine(credits), "0 of 100 credits left this month · back on 30 Nov");
+    assert.equal(A.usedUp(credits), "You've used this month's credits. They come back on 30 Nov.");
+    // A UTC time written without its zone is still UTC (read as New York's own, it would be the 1st).
+    assert.equal(A.backOn({ pro: true, resetsAtUtc: "2026-12-01T00:00:00" }), "30 Nov");
+  });
+  // Not known: the start of next month.
+  assert.equal(A.usedUp({ ...credits, resetsAtUtc: null }), "You've used this month's credits. They come back at the start of next month.");
+});
+
+test("Get 100 more is offered to a Pro member, at the price the plans sheet prints, and to nobody else", () => {
+  const pack = { id: "p1", code: "notes_100_usd", name: "100 Notes credits", amountMinor: 499, currency: "USD", interval: "notesPack", choirSeats: null };
+  const credits = { pro: true, remaining: 12, allowance: 100, boughtLeft: 0, resetsAtUtc: "2026-12-01T00:00:00Z", dailyLeft: 40, boughtTotal: 0 };
+  const now = new Date(Date.UTC(2026, 10, 12, 10));
+  const pro = { credits, conversations: [], restriction: null };
+  assert.equal(A.packToOffer(pro, [pack], now), pack);
+  // Out of this month's credits: still on offer (it is what the empty box offers).
+  assert.equal(A.packToOffer({ ...pro, credits: { ...credits, remaining: 0 } }, [pack], now), pack);
+  // A free account (its list is empty anyway), no pack on sale or not yet read, or a list without one: no button.
+  assert.equal(A.packToOffer({ ...pro, credits: { ...credits, pro: false } }, [pack], now), null);
+  assert.equal(A.packToOffer(pro, [], now), null);
+  assert.equal(A.packToOffer(pro, null, now), null);
+  assert.equal(A.packToOffer(pro, [{ ...pack, interval: "single" }], now), null);
+  assert.equal(A.packToOffer(null, [pack], now), null);
+  assert.equal(A.packToOffer({ conversations: [] }, [pack], now), null);
+  // Notes switched off or paused on the account: nothing to buy credits for.
+  assert.equal(A.packToOffer({ ...pro, restriction: { blocked: true, paused: false, pausedUntilUtc: null } }, [pack], now), null);
+  assert.equal(A.packToOffer({ ...pro, restriction: { blocked: false, paused: true, pausedUntilUtc: "2026-11-12T18:00:00Z" } }, [pack], now), null);
+  // The button's words, the price as the plans sheet prints it.
+  assert.equal(A.packLabel("$4.99"), "Get 100 more · $4.99");
+  assert.equal(A.packLabel("₦4,500"), "Get 100 more · ₦4,500");
+  assert.equal(A.packLabel(""), "Get 100 more");
 });
 
 test("a picture's credit names its author and licence", () => {

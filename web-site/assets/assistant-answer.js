@@ -5,7 +5,9 @@
  *                    sheet has (bars as the staff numbers them, the pickup bar 0). The text stays text: nothing in it
  *                    is ever read as markup or a link.
  *   sheetBars()      a sheet's last bar and whether it opens with a pickup, counted as Fix a note counts them.
- *   creditsLine()    the header's credits: Pro's month, or a free account's one-time ten; backOn() when Pro's comes back.
+ *   creditsLine()    the header's credits: Pro's month, or a free account's one-time ten; backOn() when Pro's comes back,
+ *                    in the reader's own time; usedUp() what the box gives way to when Pro's month is spent.
+ *   packToOffer(), packLabel()  "Get 100 more · $4.99": the Notes pack a Pro member may buy, and the button's words.
  *   proposalPreview() a change Notes offered, made on the sheet in the browser before it is applied: its phrases in
  *                    order through Fix a note (assets/sheet-edit.js); the first it cannot follow makes the whole
  *                    proposal one that does not apply; asChange() words each step as the change it would make.
@@ -108,11 +110,34 @@
     return line;
   }
 
-  /** When Pro's month of credits comes back, as "1 Dec" (the first of the month, UTC); null for a free account. */
+  /**
+   * When Pro's month of credits comes back, as "1 Dec", in the reader's own time: the month turns at midnight UTC, the
+   * evening before west of London ("30 Nov" in New York). Null for a free account.
+   */
   function backOn(credits) {
     var d = credits && credits.pro ? utc(credits.resetsAtUtc) : null;
-    return d ? d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] : null;
+    return d ? d.getDate() + " " + MONTHS[d.getMonth()] : null;
   }
+
+  /** What the message box gives way to when a Pro member has spent the month's credits (and has none bought left). */
+  function usedUp(credits) {
+    var back = backOn(credits);
+    return "You've used this month's credits. " + (back ? "They come back on " + back + "." : "They come back at the start of next month.");
+  }
+
+  /**
+   * The Notes pack to offer from `plans` (GET /api/billing/plans/notes, the region's pack, listed to Pro accounts only), or
+   * null: only to a Pro member, and not while Notes is switched off or paused on the account (nothing to spend it on).
+   */
+  function packToOffer(home, plans, now) {
+    var credits = home && home.credits;
+    if (!credits || !credits.pro || restriction(home.restriction, now)) return null;
+    for (var i = 0; plans && i < plans.length; i++) if (plans[i] && plans[i].interval === "notesPack") return plans[i];
+    return null;
+  }
+
+  /** The pack's button: "Get 100 more · $4.99", the price as the plans sheet prints it (app.js money()). */
+  function packLabel(price) { return "Get 100 more" + (price ? " · " + price : ""); }
 
   /**
    * The proposal's `edits` (Fix a note phrases) made in order on `notes` (labelled, as a sheet carries them):
@@ -235,7 +260,8 @@
   }
 
   window.NfAssistantAnswer = {
-    segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, proposalPreview: proposalPreview, asChange: asChange,
+    segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, usedUp: usedUp, packToOffer: packToOffer,
+    packLabel: packLabel, proposalPreview: proposalPreview, asChange: asChange,
     pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine,
     restriction: restriction, dayDone: dayDone
   };

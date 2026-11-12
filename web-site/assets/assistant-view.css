@@ -19,6 +19,10 @@
 .nt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .nt-credits { flex: 1 1 200px; min-width: 0; color: var(--muted); font-size: 0.875rem; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .nt-credits.is-error { color: var(--danger-text); }
+/* A Pro member's "Get 100 more · $4.99": a quiet button (never Pro's amber: it buys credits, not Pro). */
+.nt-pack { flex: none; min-height: 44px; padding: 8px 14px; font-size: 0.875rem; }
+.nt-out .nt-pack { min-height: 46px; margin-top: 4px; }
+.nt .nt-pack-error { flex-basis: 100%; color: var(--danger-text); font-size: 0.875rem; line-height: 1.45; }
 
 /* The conversations: one row that scrolls sideways inside itself; the open one is blue. */
 .nt-convs { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 2px 0 4px; min-width: 0; }

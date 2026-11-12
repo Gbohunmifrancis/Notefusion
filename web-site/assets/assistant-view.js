@@ -5,8 +5,10 @@
  * opener, so every call carries the session's token and its refresh, and the sheet on screen when "Ask Notes about
  * this sheet" opened it.
  *
- *   NfAssistantView.open(root, { request, upload, stream, track, sheet, liveSheet, onApplied, onBar, onOff, confirm, openUpgrade })
+ *   NfAssistantView.open(root, { request, upload, stream, track, sheet, liveSheet, onApplied, onBar, onOff, confirm, openUpgrade,
+ *                                buyPack, money })
  *   NfAssistantView.leave()    the view is left: the live stream stops, the conversation is kept for coming back
+ *   NfAssistantView.refresh()  the credits read again (a Notes pack landed while the view was open)
  *   NfAssistantView.reset()    signed out: nothing of the account stays
  *
  * Everything an answer says is put on screen as text (textContent), never as markup: links come only from an answer's
@@ -15,7 +17,9 @@
  * through Fix a note (sheet-edit.js), and kept as Fix a note keeps one (PUT /api/library/{id}/notes), before the API is
  * told it was applied. While Notes is switched off or paused on the account (the home's `restriction`, or a send refused
  * ASSISTANT_BLOCKED/ASSISTANT_PAUSED), the message box gives way to the API's sentence, when a pause lifts and "Chat with
- * us"; the conversations are still read and deleted. Plain script, no build step.
+ * us"; the conversations are still read and deleted. A Pro member is offered the Notes pack ("Get 100 more · $4.99",
+ * GET /api/billing/plans/notes) beside the credits and in the box's place when the month's are spent; `buyPack(plan, btn,
+ * boughtTotal, say)` is app.js's own checkout, whose return reads the credits again. Plain script, no build step.
  */
 (function () {
   "use strict";
@@ -51,6 +55,7 @@
   var stream = null, poll = null, reopen = null, failures = 0, reading = null, readAgain = false;
   var page = null, notation = "staff", sending = false, progress = null;
   var lift = null;                   // the read of home when a pause on the account runs out
+  var packs = null, packsRead = false, packError = null; // the Notes pack on sale (read once per opening), a checkout's refusal
 
   // ── Small DOM helpers ────────────────────────────────────────────────────
   function el(tag, cls, text) {
@@ -75,6 +80,11 @@
     var head = el("div", "nt-head");
     var credits = el("p", "nt-credits");
     head.appendChild(credits);
+    // A Pro member's "Get 100 more · $4.99" beside the credits, and the same in the box's place when the month's are spent.
+    // Kept, not drawn afresh, so a checkout opening ("Opening secure checkout…") keeps its words through a redraw.
+    var buy = packButton(), buyError = packErrorLine();
+    head.appendChild(buy); head.appendChild(buyError);
+    var outBuy = packButton(), outBuyError = packErrorLine();
 
     var convs = el("nav", "nt-convs hidden");
     convs.setAttribute("aria-label", "Your conversations");
@@ -89,8 +99,19 @@
 
     [head, convs, convHead, thread, status, out, compose.form].forEach(function (n) { wrap.appendChild(n); });
     root.appendChild(wrap);
-    ui = { credits: credits, convs: convs, convHead: convHead, thread: thread, status: status, out: out, c: compose };
+    ui = { credits: credits, buy: buy, buyError: buyError, outBuy: outBuy, outBuyError: outBuyError, convs: convs, convHead: convHead, thread: thread, status: status, out: out, c: compose };
     turnEls = {}; convsSig = null; headSig = null;
+  }
+
+  function packButton() {
+    var b = button("btn btn-ghost nt-pack hidden", null);
+    b.addEventListener("click", function () { buyPack(b); });
+    return b;
+  }
+  function packErrorLine() {
+    var p = el("p", "nt-pack-error hidden");
+    p.setAttribute("role", "alert");
+    return p;
   }
 
   function buildCompose() {
@@ -190,6 +211,7 @@
       if (thread && thread.conversation) mergeConversation(thread.conversation);
       liftAt(A.restriction(home.restriction, new Date()));
       renderHead(); renderConvs(); renderConvHead(); renderCompose();
+      readPacks();
     }, function (err) {
       if (g !== gen) return;
       if (err && err.code === "ASSISTANT_OFF") { off(); return; }
@@ -203,6 +225,42 @@
     if (!held || !held.until || !opened) return;
     var g = gen;
     lift = setTimeout(function () { lift = null; if (g === gen && opened) loadHome(); }, Math.max(0, held.until.getTime() - Date.now()) + 1000);
+  }
+
+  /** The Notes pack on sale to a Pro member (GET /api/billing/plans/notes, empty for anyone else): once per opening. */
+  function readPacks() {
+    if (packsRead || !ctx.buyPack || !home || !home.credits || !home.credits.pro) return;
+    packsRead = true;
+    var g = gen;
+    ctx.request("/api/billing/plans/notes").then(function (list) {
+      if (g !== gen) return;
+      packs = list || [];
+      renderHead(); renderCompose();
+    }, function () { if (g === gen) packsRead = false; }); // asked again with the next read of the credits
+  }
+  /** The pack on offer now (assistant-answer.js packToOffer), or null. */
+  function packNow() { return ctx && ctx.buyPack ? A.packToOffer(home, packs, new Date()) : null; }
+  /** A pack button drawn for `offer` (hidden without one); its words left alone while its checkout opens (app.js has it). */
+  function showPack(b, line, offer, on) {
+    b.classList.toggle("hidden", !(offer && on));
+    if (offer && !b.disabled) b.textContent = A.packLabel(ctx.money ? ctx.money(offer) : "");
+    line.textContent = packError || "";
+    line.classList.toggle("hidden", !(offer && on && packError));
+  }
+  /**
+   * "Get 100 more": the pack's checkout, the website's own (app.js checkout), with the credits bought so far so the return
+   * can tell when the pack has landed; a checkout that does not open says why under the button.
+   */
+  function buyPack(b) {
+    var offer = packNow();
+    if (!offer || b.disabled) return;
+    packError = null;
+    renderHead(); renderCompose();
+    track("Notes: get 100 more");
+    ctx.buyPack(offer, b, (home.credits && home.credits.boughtTotal) || 0, function (text) {
+      packError = text;
+      renderHead(); renderCompose();
+    });
   }
 
   /** Notes was switched off (or this account let out) while the view was open: it says so, and app.js hides the ways in. */
@@ -344,6 +402,8 @@
     if (!ui) return;
     ui.credits.textContent = home && home.credits ? A.creditsLine(home.credits) : homeError ? homeError : "";
     ui.credits.classList.toggle("is-error", !!homeError && !home);
+    // Out of credits the button is the box's (renderOut), so there is one on screen.
+    showPack(ui.buy, ui.buyError, packNow(), !(home && home.credits && home.credits.remaining <= 0));
   }
 
   function renderConvs() {
@@ -470,9 +530,9 @@
     }
     if (!credits) return;
     if (credits.pro) {
-      var back = A.backOn(credits);
-      box.appendChild(el("h3", null, "This month's credits are used"));
-      box.appendChild(el("p", null, back ? "They come back on " + back + "." : "They come back at the start of next month."));
+      box.appendChild(el("p", null, A.usedUp(credits)));
+      box.appendChild(ui.outBuy); box.appendChild(ui.outBuyError);
+      showPack(ui.outBuy, ui.outBuyError, packNow(), true);
       return;
     }
     box.classList.add("is-upsell");
@@ -976,8 +1036,9 @@
     opened = true;
     if (root !== r || !ui || !r.firstChild) build(r);
     document.body.classList.add("nf-in-notes");
-    // What the sheets held when the view was last open may have changed since (edited on the result, or elsewhere).
-    sheets = {};
+    // What the sheets held when the view was last open may have changed since (edited on the result, or elsewhere), and
+    // the pack on sale with the plan (Pro since, or no longer).
+    sheets = {}; packs = null; packsRead = false; packError = null;
     var sheet = ctx.sheet && ctx.sheet.id ? ctx.sheet : null;
     if (sheet) startDraft(sheet);          // "Ask Notes about this sheet": a new conversation about it
     else renderAll();                      // back again: where it was left
@@ -995,11 +1056,14 @@
     leave();
     gen++;
     home = null; homeError = null; convId = null; draftSheet = null; thread = null; threadError = null;
-    sheets = {}; decided = {}; applying = {}; cardError = {}; turnEls = {};
+    sheets = {}; decided = {}; applying = {}; cardError = {}; turnEls = {}; packs = null; packsRead = false; packError = null;
     page = null; notation = "staff"; sending = false; progress = null; failures = 0; reading = null; readAgain = false;
     if (root) root.innerHTML = "";
     ui = null;
   }
 
-  window.NfAssistantView = { open: open, leave: leave, reset: reset };
+  /** The credits read again, while the view is open: a Notes pack has landed (app.js says so after a checkout). */
+  function refresh() { if (opened && ctx) loadHome(); }
+
+  window.NfAssistantView = { open: open, leave: leave, refresh: refresh, reset: reset };
 })();

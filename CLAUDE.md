@@ -140,8 +140,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
   Wikimedia, the credits and the misuse rules. Credits
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
-  account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`, none on
-  sale yet), at most 40 a UTC day; a message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
+  account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`), at
+  most 40 a UTC day. A pack is 100 credits (`BillingInterval.NotesPack`, wire `notesPack`: `notes_100_usd` $4.99,
+  `notes_100_usd_regional` $2.99, `notes_100_ngn` ₦4,500), Pro only (listed at `GET /api/billing/plans/notes` to a Pro
+  account alone, never in another list; checkout refuses anyone else, `BILLING_NOTES_PACK_PRO_ONLY`) and on the website
+  only (a checkout without `client: "web"` is `BILLING_NOTES_PACK_WEB_ONLY`; the phone sells none and never points to the
+  website): the Notes view's "Get 100 more · $4.99" beside the credits, and in the box's place when the month's are spent
+  ("You've used this month's credits. They come back on 1 Dec.", in the member's own time), runs app.js's own checkout,
+  return and watch (`buyPack`; landed when the home's `credits.boughtTotal` passes the checkout's, then "100 Notes credits
+  added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
   something; held while queued, charged at the end, a failed turn 0, as is a page turn whose page the engine could not read
   or had not read by the end of `read_page`'s wait. A message (`POST …/conversations/{id}/messages`, rate limit `assistant`
   20 a minute; `AI_OFF` while Claude is not set up, and a free account's that names no device `ASSISTANT_DEVICE_REQUIRED`,
