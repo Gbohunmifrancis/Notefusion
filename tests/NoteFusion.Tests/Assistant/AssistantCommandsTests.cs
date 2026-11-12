@@ -758,7 +758,22 @@ public class AssistantCommandsTests
 
         Assert.True(home.IsSuccess);
         Assert.Equal([newer.Id, older.Id], home.Value.Conversations.Select(c => c.Id));
-        Assert.Equal(new AssistantCreditsDto(false, 7, 10, 0, null, 37), home.Value.Credits);
+        Assert.Equal(new AssistantCreditsDto(false, 7, 10, 0, null, 37, 0), home.Value.Credits);
+    }
+
+    [Fact]
+    public async Task Home_says_how_many_credits_were_bought_so_a_client_can_tell_a_pack_landed()
+    {
+        using var rig = new Rig();
+        var femi = rig.Admin("femi@example.com");
+        rig.H.Db.LedgerEntries.Add(LedgerEntry.Create(
+            femi.Id, Guid.NewGuid(), LedgerDirection.Credit, LedgerEntryReason.AssistantCredits, 499, "USD", "100 Notes credits", Now.AddDays(-1)));
+        rig.H.Db.SaveChanges();
+        rig.Turn(rig.Conversation(femi), "Why fe?", AssistantTurnStatus.Answered, AssistantCreditPool.Bought, 3, Now.AddHours(-2));
+
+        var credits = (await rig.As(femi).HomeAsync()).Value.Credits;
+
+        Assert.Equal((97, 100, 107), (credits.BoughtLeft, credits.BoughtTotal, credits.Remaining));
     }
 
     [Fact]

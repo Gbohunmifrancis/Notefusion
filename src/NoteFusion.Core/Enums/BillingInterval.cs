@@ -20,5 +20,13 @@ public enum BillingInterval
     /// overlook. <c>BillingPeriod.Advance</c> throws on it: fulfilment records a credit instead
     /// (<c>PaymentFulfillment</c>), and nothing may ever turn it into days of Pro.
     /// </summary>
-    Single = 4
+    Single = 4,
+
+    /// <summary>
+    /// A pack of Notes credits (<c>AssistantSettings.PackCredits</c>, 100), bought once by a Pro member: no period and no
+    /// membership, here for the reason <see cref="Single"/> is. Fulfilment records it as a
+    /// <c>LedgerEntryReason.AssistantCredits</c> credit, <c>BillingPeriod.Advance</c> throws on it, and it is listed only
+    /// apart (<c>GET api/billing/plans/notes</c>), never in a list an older client reads as Pro.
+    /// </summary>
+    NotesPack = 5
 }

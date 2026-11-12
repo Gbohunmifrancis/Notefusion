@@ -57,6 +57,25 @@ public class OutreachTests
     }
 
     [Fact]
+    public async Task A_notes_pack_checkout_is_never_the_one_asked_what_stopped_you_from_getting_Pro()
+    {
+        // A gifted member left a pack checkout, then the gift ran out: that note asks about Pro, which they never tried to buy.
+        using var h = new TestHarness(Now);
+        var ada = Account(h, "ada@example.com", "Ada Lovelace", Now.AddDays(-60));
+        var pro = AddPlan(h);
+        h.Db.Subscriptions.Add(Subscription.Grant(ada, pro.Id, Now.AddDays(-35), Now.AddDays(-2), Now.AddDays(-35)));
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_ngn", "100 Notes credits", 450_000, "NGN", BillingInterval.NotesPack);
+        h.Db.Plans.Add(pack);
+        h.Db.SaveChanges();
+        Checkout(h, ada, Now.AddDays(-4), pack);
+
+        await Run(h);
+
+        Assert.DoesNotContain(h.Email.Outreach, o => o.Email.Segment == OutreachSegment.CheckoutAbandoned);
+        Assert.DoesNotContain(h.Db.OutreachMessages, m => m.Segment == OutreachSegment.CheckoutAbandoned);
+    }
+
+    [Fact]
     public async Task No_checkout_outreach_for_a_recent_checkout_a_payment_or_Pro_and_the_account_is_held_for_it()
     {
         using var h = new TestHarness(Now);

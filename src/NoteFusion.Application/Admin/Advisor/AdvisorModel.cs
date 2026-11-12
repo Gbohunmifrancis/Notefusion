@@ -95,9 +95,11 @@ public static class AdvisorModel
         var asOf = now.AddDays(-BacktestDays);
         var until = asOf.AddDays(OutcomeDays);
         var facts = await AdvisorFactsReader.ReadAsync(db, asOf, null, ct);
+        // A Notes pack is neither a renewal nor a first payment for Pro: it buys credits, not time.
         var paidAfter = await db.RealPayments().AsNoTracking()
             .Where(p => p.CreatedAtUtc > asOf && p.CreatedAtUtc <= now
-                        && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed))
+                        && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed)
+                        && !db.Plans.Any(plan => plan.Id == p.PlanId && plan.Interval == BillingInterval.NotesPack))
             .Select(p => new { p.UserId, p.CreatedAtUtc })
             .ToListAsync(ct);
         var paidBy = paidAfter.ToLookup(p => p.UserId, p => p.CreatedAtUtc);

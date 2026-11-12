@@ -334,6 +334,10 @@ public sealed partial class BrandedEmailTemplate
         if (receipt.OneTranscription)
             return OneTranscriptionReceipt(to, receipt, amount);
 
+        // Notes credits bought, not Pro time: the same, for the pack.
+        if (receipt.NotesCredits)
+            return NotesCreditsReceipt(to, receipt, amount);
+
         // A one-off purchase has no next charge, so every line that would name one says so instead. The
         // two shapes are built together rather than in separate methods because they are the same
         // receipt — only the renewal fact differs.
@@ -408,6 +412,37 @@ public sealed partial class BrandedEmailTemplate
                 $"Reference:   {receipt.Reference}",
                 "",
                 "Use it on any recording or song link; it never expires.",
+                "Keep this email as your receipt. There is no subscription and nothing will be charged again."));
+    }
+
+    private EmailMessage NotesCreditsReceipt(EmailRecipient to, SubscriptionReceipt receipt, string amount)
+    {
+        var lead = $"Payment received — {receipt.PlanName} have been added to your NoteFusion account.";
+        const string closing = "Use them in Notes whenever you like: bought credits never expire, and they are spent after "
+            + "your month's credits. Keep this email as your receipt. There is no subscription and nothing will be charged again.";
+
+        var body = Paragraphs(Encode(lead))
+            + FactTable(
+                ("Bought", Encode(receipt.PlanName)),
+                ("Amount paid", Encode(amount)),
+                ("Reference", $"<span style=\"font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace\">{Encode(receipt.Reference)}</span>"))
+            + Paragraphs(closing);
+
+        return Compose(
+            to,
+            subject: $"Your NoteFusion receipt — {amount}",
+            preheader: $"{receipt.PlanName} are ready to use in Notes.",
+            heading: "Your Notes credits are in",
+            bodyHtml: body,
+            cta: new CallToAction("Open NoteFusion", _settings.AppUrl),
+            textBody: Text(
+                lead,
+                "",
+                $"Bought:      {receipt.PlanName}",
+                $"Amount paid: {amount}",
+                $"Reference:   {receipt.Reference}",
+                "",
+                "Use them in Notes whenever you like: bought credits never expire, and they are spent after your month's credits.",
                 "Keep this email as your receipt. There is no subscription and nothing will be charged again."));
     }
 

@@ -562,6 +562,8 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
             : await _db.PaymentTransactions.AsNoTracking()
                 .Where(p => hitters.Contains(p.UserId) && p.Status == PaymentStatus.Completed && p.UpdatedAtUtc >= earliest)
                 .Join(_db.Plans, p => p.PlanId, plan => plan.Id, (p, plan) => new { p.UserId, PaidAt = p.UpdatedAtUtc, plan.Interval })
+                // A Notes pack buys Notes credits, not the practice the limit held back: neither a membership nor a song.
+                .Where(p => p.Interval != BillingInterval.NotesPack)
                 .ToListAsync(ct);
 
         int bought = 0, membership = 0, single = 0, decided = 0;

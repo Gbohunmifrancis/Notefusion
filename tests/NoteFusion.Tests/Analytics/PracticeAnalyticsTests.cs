@@ -273,6 +273,24 @@ public class PracticeAnalyticsTests
     }
 
     [Fact]
+    public async Task A_notes_pack_bought_after_the_free_limit_is_not_a_conversion()
+    {
+        // A pack buys Notes credits, not the practice a free hitter ran out of: neither a membership nor a song.
+        using var h = new TestHarness(Now);
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_usd", "100 Notes credits", 499, "USD", BillingInterval.NotesPack);
+        h.Db.Plans.Add(pack);
+        var hitter = Seed(h, "hitter@example.com");
+        Drills(h, hitter, D(11, 5), 10);
+        Pay(h, hitter, pack, Utc(11, 7, 9)); // within the week
+        h.Db.SaveChanges();
+
+        var a = (await Read(h)).Allowance;
+
+        Assert.Equal(1, a.FreeHitters);
+        Assert.Equal((0, 0, 0), (a.Bought, a.BoughtMembership, a.BoughtSingle));
+    }
+
+    [Fact]
     public async Task A_reminder_converts_when_a_take_follows_within_two_hours_or_the_same_local_day()
     {
         using var h = new TestHarness(Now);

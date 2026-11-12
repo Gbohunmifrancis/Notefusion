@@ -11,7 +11,7 @@ using NoteFusion.Infrastructure.Persistence;
 namespace NoteFusion.Infrastructure.Billing;
 
 /// <summary>
-/// Seeds the fixed plans (Pro, and the one-song purchase) at startup. Plans are product-defined (not user- or config-created), so
+/// Seeds the fixed plans (Pro, the one-song purchase and the Notes pack) at startup. Plans are product-defined (not user- or config-created), so
 /// they live in code with deterministic ids derived from their code — re-running never duplicates a
 /// plan, and an existing plan is left untouched (price changes ship as new plan codes, so historical
 /// charges stay traceable to the price the user actually agreed to).
@@ -40,6 +40,10 @@ public sealed class BillingSeeder : IHostedService
     // One song (BillingInterval.Single) is one more transcription for a free account, bought once with no
     // membership: PaymentFulfillment records it as a ledger credit the free-tier gate counts.
     //
+    // A Notes pack (BillingInterval.NotesPack) is 100 more Notes credits for a Pro member, bought once on the website
+    // with no membership: PaymentFulfillment records it as the ledger credit AssistantCredits counts. Priced at about
+    // 3 cents a credit or more in each set (the owner's decision of 12 November 2026).
+    //
     // The choir plans (Seats set) are bought by a choir director: the payment opens or extends the director's
     // Choir, whose members — up to Seats singers besides the director — are Pro while it runs and share one
     // monthly song pool (SongCredits.ChoirMonthlyPool). Same three tiers and the same marker convention.
@@ -54,6 +58,9 @@ public sealed class BillingSeeder : IHostedService
         ("one_song_ngn_v2",          "One song",                 300_000,   "NGN", BillingInterval.Single, null),
         ("one_song_usd",             "One song",                 199,       "USD", BillingInterval.Single, null),
         ("one_song_usd_regional_v3", "One song",                 199,       "USD", BillingInterval.Single, null),
+        ("notes_100_ngn",            "100 Notes credits",        450_000,   "NGN", BillingInterval.NotesPack, null),
+        ("notes_100_usd",            "100 Notes credits",        499,       "USD", BillingInterval.NotesPack, null),
+        ("notes_100_usd_regional",   "100 Notes credits",        299,       "USD", BillingInterval.NotesPack, null),
         ("choir_monthly_ngn",          "NoteFusion Choir (Monthly)", 2_500_000,  "NGN", BillingInterval.Monthly, ChoirSeats),
         ("choir_yearly_ngn",           "NoteFusion Choir (Yearly)",  25_000_000, "NGN", BillingInterval.Yearly,  ChoirSeats),
         ("choir_monthly_usd",          "NoteFusion Choir (Monthly)", 1_999,      "USD", BillingInterval.Monthly, ChoirSeats),

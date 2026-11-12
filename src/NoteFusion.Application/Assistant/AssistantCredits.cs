@@ -13,9 +13,14 @@ namespace NoteFusion.Application.Assistant;
 /// </summary>
 /// <param name="Pro">Pro now, by its own subscription or a choir (<see cref="ProStatus"/>): the allowance is the month's.</param>
 /// <param name="Allowance"><see cref="AssistantSettings.ProMonthly"/> for Pro, else <see cref="AssistantSettings.FreeOnce"/>.</param>
+/// <param name="Bought">Bought credits still counted: every pack's, less what a refund took back unspent.</param>
+/// <param name="BoughtTotal">
+/// Every pack bought less every pack refunded, at <see cref="AssistantSettings.PackCredits"/> each: what has been bought, spent or
+/// not, so a client can tell a new pack has landed (unlike <paramref name="Bought"/>, which keeps a refunded pack's spent part).
+/// </param>
 /// <param name="ResetsAtUtc">The first of next month (UTC) for Pro; null for a free account, whose credits never come back.</param>
 public sealed record AssistantBalance(
-    bool Pro, int Allowance, int AllowanceUsed, int Bought, int BoughtUsed, int UsedToday, DateTime? ResetsAtUtc)
+    bool Pro, int Allowance, int AllowanceUsed, int Bought, int BoughtUsed, int BoughtTotal, int UsedToday, DateTime? ResetsAtUtc)
 {
     public int AllowanceLeft => Math.Max(0, Allowance - AllowanceUsed);
 
@@ -95,13 +100,13 @@ public static class AssistantCredits
             resetsAtUtc = null;
         }
 
-        var (bought, boughtUsed) = await BoughtAsync(db, s, userId, ct);
+        var (bought, boughtUsed, boughtTotal) = await BoughtAsync(db, s, userId, ct);
 
         var day = now.Date;
         var usedToday = await SumAsync(db.AssistantTurns.Where(
             t => t.UserId == userId && t.CreatedAtUtc >= day && t.CreatedAtUtc < day.AddDays(1)), ct);
 
-        return new AssistantBalance(pro, allowance, allowanceUsed, bought, boughtUsed, usedToday, resetsAtUtc);
+        return new AssistantBalance(pro, allowance, allowanceUsed, bought, boughtUsed, boughtTotal, usedToday, resetsAtUtc);
     }
 
     /// <summary>What answered turns were charged plus what queued or running ones hold; failed ones are charged nothing.</summary>
@@ -114,9 +119,10 @@ public static class AssistantCredits
     /// The account's bought credits and what its <c>Bought</c> turns used of them. Refunds are paired with packs as
     /// <see cref="TrialUsage.CountBoughtAsync"/> pairs them with bought transcriptions: a <see cref="LedgerEntryReason.Refund"/>
     /// debit counts only against a pack's own payment, and replayed in order with the spends it takes back up to a pack of
-    /// what was still unspent, so credits already spent stay spent and a later pack is never spent on them.
+    /// what was still unspent, so credits already spent stay spent and a later pack is never spent on them. <c>Total</c> is the
+    /// packs bought less those refunded, whatever was spent of them.
     /// </summary>
-    private static async Task<(int Bought, int Used)> BoughtAsync(
+    private static async Task<(int Bought, int Used, int Total)> BoughtAsync(
         IApplicationDbContext db, AssistantSettings s, Guid userId, CancellationToken ct)
     {
         var entries = await db.LedgerEntries
@@ -127,7 +133,7 @@ public static class AssistantCredits
             .ToListAsync(ct);
         var packs = entries.Where(e => e.Direction == LedgerDirection.Credit).ToList();
         if (packs.Count == 0)
-            return (0, 0);
+            return (0, 0, 0);
 
         var spends = await db.AssistantTurns
             .Where(t => t.UserId == userId && t.Pool == AssistantCreditPool.Bought && t.Status != AssistantTurnStatus.Failed)
@@ -145,8 +151,9 @@ public static class AssistantCredits
             .Select(e => e.CreatedAtUtc)
             .ToList();
         var bought = packs.Count * s.PackCredits;
+        var total = (packs.Count - refunds.Count) * s.PackCredits; // one refund a payment (the ledger's unique index)
         if (refunds.Count == 0)
-            return (bought, used);
+            return (bought, used, total);
 
         const int Purchase = 0, Spend = 1, Refund = 2; // the order at one instant
         var replay = packs.Select(e => (At: e.CreatedAtUtc, Kind: Purchase, Credits: s.PackCredits))
@@ -168,6 +175,6 @@ public static class AssistantCredits
                 takenBack += back;
             }
         }
-        return (bought - takenBack, used);
+        return (bought - takenBack, used, total);
     }
 }

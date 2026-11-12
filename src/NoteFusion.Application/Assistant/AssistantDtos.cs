@@ -6,9 +6,11 @@ namespace NoteFusion.Application.Assistant;
 
 /// <summary>
 /// An account's Notes credits as the header shows them: <c>Remaining</c> across every pool, the allowance (Pro's month or a free
-/// account's once-ever ten), bought credits left, when Pro's month comes back (null for a free account) and what today still allows.
+/// account's once-ever ten), bought credits left, when Pro's month comes back (null for a free account), what today still allows,
+/// and <c>BoughtTotal</c>, every pack bought less those refunded (100 a pack), which rises when a pack lands.
 /// </summary>
-public sealed record AssistantCreditsDto(bool Pro, int Remaining, int Allowance, int BoughtLeft, DateTime? ResetsAtUtc, int DailyLeft);
+public sealed record AssistantCreditsDto(
+    bool Pro, int Remaining, int Allowance, int BoughtLeft, DateTime? ResetsAtUtc, int DailyLeft, int BoughtTotal);
 
 /// <summary>A conversation in the list; <c>Title</c> is empty until its first answer names it.</summary>
 public sealed record AssistantConversationDto(Guid Id, string Title, Guid? SheetId, DateTime UpdatedAtUtc);
@@ -45,7 +47,8 @@ public sealed record AssistantThreadDto(AssistantConversationDto Conversation, I
 internal static class AssistantDtoMapping
 {
     public static AssistantCreditsDto Credits(AssistantBalance balance, AssistantSettings s)
-        => new(balance.Pro, balance.Remaining, balance.Allowance, balance.BoughtLeft, balance.ResetsAtUtc, balance.DailyLeft(s));
+        => new(balance.Pro, balance.Remaining, balance.Allowance, balance.BoughtLeft, balance.ResetsAtUtc, balance.DailyLeft(s),
+            balance.BoughtTotal);
 
     public static AssistantConversationDto Conversation(AssistantConversation c) => new(c.Id, c.Title, c.SheetId, c.UpdatedAtUtc);
 

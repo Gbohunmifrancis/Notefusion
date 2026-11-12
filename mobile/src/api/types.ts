@@ -1138,7 +1138,10 @@ export interface SharedSheet {
  */
 /**
  * `single` is the one-song purchase: one more transcription for a free account, bought once,
- * with no period and no membership (C# `BillingInterval.Single`).
+ * with no period and no membership (C# `BillingInterval.Single`). The C# enum also has `notesPack`
+ * (100 Notes credits for a Pro member), left out here on purpose: it is listed only at
+ * `GET /api/billing/plans/notes`, which the website reads and the app never does (the app sells no
+ * pack), so no plan the app is sent carries it.
  */
 export type BillingInterval = "monthly" | "yearly" | "lifetime" | "single";
 
@@ -2170,6 +2173,8 @@ export interface AssistantCredits {
   resetsAtUtc: string | null;
   /** What the day's ceiling still allows today (UTC). */
   dailyLeft: number;
+  /** Every pack bought less those refunded, 100 a pack, spent or not: it rises when a pack lands. */
+  boughtTotal: number;
 }
 
 /** C# `AssistantConversationDto`: `title` is empty until the first answer names it. */

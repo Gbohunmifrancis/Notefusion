@@ -296,3 +296,10 @@ at a time behind a fresh unlock.
 2. **Allowance and pack:** 100 credits a month on Pro; a 100-credit top-up pack at about the price of one song.
 3. **Choir members:** each person has their own 100 credits; no shared pool.
 4. **Free accounts:** 10 credits, once ever (per account, inbox and device), then the Pro offer.
+
+## 14. Decided by the owner (12 November 2026)
+
+1. **Pack price:** 100 credits for $4.99 (standard), $2.99 (regional), ₦4,500 (naira), replacing "about the price of
+   one song", which would sell below the estimated cost of about 3 cents a credit.
+2. **Packs on the website only for now:** the phone app sells none and, under Google Play's payments policy, never
+   points to buying them elsewhere.

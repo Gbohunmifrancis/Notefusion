@@ -47,7 +47,9 @@ public sealed class GetPublicPricingQueryHandler : IRequestHandler<GetPublicPric
 
         // The choir plans and the one-song purchase are not in Plans: the public page renders each plan there
         // as Pro Monthly or Pro Yearly. The one-song price rides apart, for the free card's wording, and the
-        // choir plans apart too, so the pricing note can say what a choir pays before anyone signs up.
+        // choir plans apart too, so the pricing note can say what a choir pays before anyone signs up. A Notes pack is
+        // nowhere here: it is sold to Pro members only, from their own list.
+        offered.RemoveAll(p => p.Interval == BillingInterval.NotesPack);
         return new PublicPricingDto(
             string.IsNullOrWhiteSpace(country) ? null : country,
             offered.Where(p => p.ChoirSeats == null && p.Interval != BillingInterval.Single).ToList(),

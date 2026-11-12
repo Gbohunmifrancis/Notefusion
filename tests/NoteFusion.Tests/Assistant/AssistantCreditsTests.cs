@@ -91,6 +91,7 @@ public class AssistantCreditsTests
         Assert.Equal(1, one.AllowanceLeft);
         Assert.Equal(100, one.Bought);
         Assert.Equal(100, one.BoughtLeft);
+        Assert.Equal(100, one.BoughtTotal);
         Assert.Equal(101, one.Remaining);
         Assert.Equal(AssistantCreditPool.Pro, one.PoolFor(1, Settings));
         Assert.Equal(AssistantCreditPool.Bought, one.PoolFor(2, Settings)); // one pool a turn: the allowance's 1 is not split
@@ -104,6 +105,7 @@ public class AssistantCreditsTests
         var after = await Read(h, ada);
         Assert.Equal(2, after.BoughtUsed);
         Assert.Equal(98, after.BoughtLeft);
+        Assert.Equal(100, after.BoughtTotal); // what was bought, spent or not
         Assert.Equal(98, after.Remaining);
     }
 
@@ -125,12 +127,14 @@ public class AssistantCreditsTests
         Assert.Equal(30, refunded.Bought); // the 70 unspent went back with the money; the 30 spent stay spent
         Assert.Equal(30, refunded.BoughtUsed);
         Assert.Equal(0, refunded.BoughtLeft);
+        Assert.Equal(0, refunded.BoughtTotal); // the refunded pack is no longer bought; the one-song refund took nothing
         Assert.Equal(100, refunded.Remaining); // the month's allowance is untouched
 
         Buy(h, ada, Guid.NewGuid(), new DateTime(2026, 11, 7, 9, 0, 0, DateTimeKind.Utc));
         var again = await Read(h, ada);
         Assert.Equal(130, again.Bought);
         Assert.Equal(100, again.BoughtLeft); // a later pack is never spent on the refunded one's turns
+        Assert.Equal(100, again.BoughtTotal); // so a client sees the new pack land
     }
 
     [Fact]
