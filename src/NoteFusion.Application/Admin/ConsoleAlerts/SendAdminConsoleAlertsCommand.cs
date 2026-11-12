@@ -52,7 +52,8 @@ public sealed record AdminConsoleAlertRun(IReadOnlyList<string> Alerted, int Fai
 /// YouTube turning the worker's sign-in cookies down rings too, on the admins' phones as well, once a day until fresh
 /// ones are in (<see cref="ITranscriptionApi.GetLinkHealthAsync"/>): linked songs fail from that moment. So does an account
 /// Notes paused (<see cref="AssistantAbuse"/>: Claude declined <see cref="AssistantSettings.DeclinedPausesAt"/> of its requests
-/// in 24 hours, counted since an admin last cleared its pause), once a day an account; one already blocked is left alone.
+/// in 24 hours, counted since an admin last cleared its pause), once a day an account; one already blocked is left alone. Its
+/// phone push keeps each phone's names-left-out, quiet hours and mute, as the activity alerts do.
 /// </summary>
 public sealed record SendAdminConsoleAlertsCommand(
     DateTime AfterUtc, DateTime UntilUtc, IReadOnlyDictionary<string, DateTime> LastAlerted)
@@ -187,6 +188,8 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 
         // The alerts the admins should hear of away from the console too: their phones, as the security alerts go.
         var forPhones = new List<(WebPushNotification Push, string Kind)>();
+        // Accounts Notes paused, for the phones as the activity alerts go: each phone's names, quiet hours and mute.
+        var notesForPhones = new List<(string? Name, int Declined, Guid UserId)>();
 
         // YouTube turned the worker's sign-in cookies down: linked songs are failing until fresh ones are in.
         var rangCookiesAt = request.LastAlerted.TryGetValue(CookiesKey, out var rang) ? rang : (DateTime?)null;
@@ -219,9 +222,8 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
                 if (request.LastAlerted.TryGetValue(key, out var at) && until - at < NotesPausedCooldown)
                     continue;
                 var name = await _db.Users.Where(u => u.Id == account.UserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-                var push = AdminConsoleAlertCopy.NotesPaused(name, account.Count, account.UserId);
-                alerts.Add((key, push));
-                forPhones.Add((push, "notes"));
+                alerts.Add((key, AdminConsoleAlertCopy.NotesPaused(name, account.Count, account.UserId)));
+                notesForPhones.Add((name, account.Count, account.UserId));
             }
         }
 
@@ -230,16 +232,48 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 
         foreach (var (_, push) in alerts)
             await AdminConsolePush.SendToAdminsAsync(_db, _push, push, ct);
-        if (forPhones.Count > 0 && _phones is not null)
+        if ((forPhones.Count > 0 || notesForPhones.Count > 0) && _phones is not null)
         {
             var phones = await AdminAlertDevices.ReadAsync(AdminAlertDevices.Query(_db), _db, ct);
             if (phones.Count > 0)
+            {
                 foreach (var (push, kind) in forPhones)
                     await _phones.SendToDevicesAsync(phones.Select(p => p.Token).ToList(), new PushMessage(
                         push.Title, push.Body, new Dictionary<string, string> { ["kind"] = kind },
                         Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: 3600), ct);
+                if (notesForPhones.Count > 0)
+                    await SendNotesToPhonesAsync(_phones, phones, notesForPhones, until, ct);
+            }
         }
         return new AdminConsoleAlertRun(alerts.Select(a => a.Key).ToList(), failed.Count);
+    }
+
+    /// <summary>
+    /// The Notes-paused alerts to the admins' phones, grouped as <c>SendAdminActivityAlertsCommand</c> groups them: silent on
+    /// the quiet channel while a phone is muted or in its quiet hours, and "Notes paused for an account" to a phone that
+    /// asked for names left out.
+    /// </summary>
+    private static async Task SendNotesToPhonesAsync(
+        IPushSender sender, IReadOnlyList<AdminAlertDevice> phones, IReadOnlyList<(string? Name, int Declined, Guid UserId)> notes,
+        DateTime now, CancellationToken ct)
+    {
+        foreach (var group in phones
+                     .Select(d => (Device: d, Quiet: PaymentAlertChannels.QuietFor(d.ChannelVersion), Hushed: PaymentAlertChannels.For(
+                         d.Sound, d.Vibrate, d.QuietAtNight, d.MutedUntilUtc, d.TimeZone, now, d.ChannelVersion).Channel
+                         == PaymentAlertChannels.QuietFor(d.ChannelVersion)))
+                     .GroupBy(x => (x.Hushed, x.Quiet, x.Device.HideNames)))
+        {
+            var tokens = group.Select(x => x.Device.Token).ToList();
+            foreach (var (name, declined, userId) in notes)
+            {
+                var push = AdminConsoleAlertCopy.NotesPaused(group.Key.HideNames ? null : name, declined, userId);
+                await sender.SendToDevicesAsync(tokens, new PushMessage(
+                    push.Title, push.Body, new Dictionary<string, string> { ["kind"] = "notes" },
+                    Sound: group.Key.Hushed ? null : "default",
+                    ChannelId: group.Key.Hushed ? group.Key.Quiet : "admin-activity",
+                    TimeToLiveSeconds: 3600), ct);
+            }
+        }
     }
 }
 

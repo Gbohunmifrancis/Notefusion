@@ -82,7 +82,8 @@ public sealed class GetAssistantHomeQueryHandler(
         var restriction = state.Blocked || state.Paused
             ? new AssistantRestrictionDto(state.Blocked, state.Paused, state.PausedUntilUtc)
             : null;
-        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations, restriction);
+        int? messagesLeft = settings.MessagesPerDay > 0 ? Math.Max(0, settings.MessagesPerDay - state.MessagesToday) : null;
+        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations, restriction, messagesLeft);
     }
 }
 

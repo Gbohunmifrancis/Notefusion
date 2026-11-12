@@ -161,15 +161,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   reason of 1–300 characters; an admin's too), `ASSISTANT_PAUSED` while Claude has declined `Assistant__DeclinedPausesAt` (3)
   of its requests in 24 h (`AI_DECLINED`, a chat's refusal only, kept through a delete; never an admin; Clear pause stamps
   `ClearedDeclinesAtUtc`, after which only new ones count) and `ASSISTANT_DAILY_LIMIT` past `Assistant__MessagesPerDay` (60)
-  turns a UTC day whatever came of them (0 turns either off), and a turn left waiting by a block or pause fails uncharged;
-  reading and deleting stay, and the web puts the API's sentence, a pause's end in the member's own time and Chat with us in
-  the message box's place (`assistant-answer.js` `restriction`). The console's Notes page leads with Needs a look
+  turns a UTC day whatever came of them (0 turns either off; the home's `messagesLeftToday`, null uncapped), and a turn left
+  waiting by a block or pause fails uncharged; reading and deleting stay, and the web puts the API's sentence, a pause's end
+  in the member's own time and Chat with us in the message box's place (`assistant-answer.js` `restriction`; such turns and a
+  declined one never say "ask again", `failedLine`). The console's Notes page leads with Needs a look
   (`AdminAssistantController`, `GET /api/admin/assistant/flags`: a declined request in 30 days or a restriction, names and
-  counts) and View declined (`…/flags/{id}/declined`: only the declined requests' words, 30 days, at most 50, never an
-  answer or a title, a deleted conversation's "Removed by the member"), Block/Unblock and Clear pause, as does an account's
-  Notes card, each behind a fresh unlock and in the audit log (`ReadNotesDeclined` on every read); an account Notes paused
-  (never an admin's or the team's) rings every admin's console and phone once a day ("Notes paused for …",
-  `SendAdminConsoleAlertsCommand`). Entities in `Core/Entities/AssistantConversation.cs`, `Infrastructure/Assistant`,
+  counts; the list itself wants no fresh unlock and is not audited), each row with View declined (`…/flags/{id}/declined`:
+  only the declined requests' words, 30 days, at most 50, never an answer or a title, a deleted conversation's "Removed by
+  the member"; on screen 2 minutes, gone when the console locks), Block/Unblock and Clear pause, as an account's Notes card
+  has Block/Unblock and Clear pause; View declined, Block/Unblock and Clear pause each want a fresh unlock and are in the
+  audit log (`ReadNotesDeclined` on every read, `BlockNotes` with its reason, `UnblockNotes`, `ClearNotesPause`); an account
+  Notes paused (never an admin's or the team's) rings every admin's console and phone once a day ("Notes paused for …",
+  `SendAdminConsoleAlertsCommand`; a phone's names left out, quiet hours and mute kept, as the activity alerts keep them).
+  Entities in `Core/Entities/AssistantConversation.cs`, `Infrastructure/Assistant`,
   `AssistantController` (`api/assistant`), web `assets/assistant-*.js`, the console's Notes page (`/notes`,
   `GET /api/admin/analytics/assistant`: use, failures, tools, proposals and cost per credit, never what was said beyond the
   declined requests); `find_hymns`/`hymn_story` read

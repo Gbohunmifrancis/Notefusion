@@ -2233,11 +2233,15 @@ export interface AssistantRestriction {
   pausedUntilUtc: string | null;
 }
 
-/** C# `AssistantHomeDto` (`GET /api/assistant`): `restriction` while the account may not send, else null. */
+/**
+ * C# `AssistantHomeDto` (`GET /api/assistant`): `restriction` while the account may not send, else null;
+ * `messagesLeftToday` the messages this UTC day still takes (null while there is no cap).
+ */
 export interface AssistantHome {
   credits: AssistantCredits;
   conversations: AssistantConversation[];
   restriction: AssistantRestriction | null;
+  messagesLeftToday: number | null;
 }
 
 /** C# `AssistantThreadDto` (`GET /api/assistant/conversations/{id}`): turns oldest first. */

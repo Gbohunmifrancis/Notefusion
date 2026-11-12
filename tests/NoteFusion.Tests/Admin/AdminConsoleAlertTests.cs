@@ -1,5 +1,6 @@
 using NSubstitute;
 using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Application.Admin.PaymentAlerts;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Push.Commands;
 using NoteFusion.Core.Entities;
@@ -232,6 +233,54 @@ public class AdminConsoleAlertTests
         h.Db.AssistantRestrictions.Add(restriction);
         await h.Db.SaveChangesAsync();
         Assert.Empty((await Ring()).Value.Alerted);
+    }
+
+    [Fact]
+    public async Task The_Notes_paused_phone_push_keeps_each_phones_names_quiet_hours_and_mute()
+    {
+        var night = new DateTime(2026, 10, 25, 22, 30, 0, DateTimeKind.Utc); // 23:30 in Lagos
+        using var h = new TestHarness(night);
+        void Phone(string email, string token, bool quietAtNight = false, bool hideNames = false, bool muted = false)
+        {
+            var admin = User.CreateAdmin("Francis", email, h.Hasher.Hash("pw"), night.AddDays(-90));
+            h.Db.Users.Add(admin);
+            var device = DeviceToken.Create(admin.Id, token, "android", 42, night.AddDays(-1));
+            device.SetPaymentAlerts(true, PaymentAlertSounds.Chime, true, quietAtNight, hideNames, problems: true, night.AddDays(-1));
+            if (muted)
+                device.MutePaymentAlerts(night.AddHours(1), night);
+            h.Db.DeviceTokens.Add(device);
+            h.Db.SaveChanges();
+        }
+        Phone("night@notefusion.studio", "ExponentPushToken[night]", quietAtNight: true);
+        Phone("muted@notefusion.studio", "ExponentPushToken[muted]", muted: true);
+        Phone("hidden@notefusion.studio", "ExponentPushToken[hidden]", hideNames: true);
+        Phone("plain@notefusion.studio", "ExponentPushToken[plain]");
+        var ada = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("pw"), night.AddDays(-5));
+        h.Db.Users.Add(ada);
+        var conversation = AssistantConversation.Start(ada.Id, null, night.AddDays(-1));
+        h.Db.AssistantConversations.Add(conversation);
+        for (var i = 0; i < 3; i++)
+        {
+            var turn = AssistantTurn.Queue(conversation.Id, ada.Id, i, $"Request {i}", AssistantCreditPool.Free, 2, "low", null, night.AddHours(-i - 1));
+            turn.Start(night.AddHours(-i - 1));
+            turn.Fail(AssistantTurn.DeclinedCode, night.AddHours(-i - 1));
+            h.Db.AssistantTurns.Add(turn);
+        }
+        await h.Db.SaveChangesAsync();
+
+        await new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush, Settings, phones: h.Push)
+            .Handle(new SendAdminConsoleAlertsCommand(night.AddMinutes(-1), night, NoneYet), default);
+
+        Assert.Equal(3, h.Push.DeviceSends.Count);
+        var hushed = h.Push.DeviceSends.Single(s => s.Tokens.Contains("ExponentPushToken[night]"));
+        Assert.Equal(["ExponentPushToken[muted]", "ExponentPushToken[night]"], hushed.Tokens.Order(StringComparer.Ordinal));
+        Assert.Equal((PaymentAlertChannels.Quiet, (string?)null, "Notes paused for Ada"),
+            (hushed.Message.ChannelId, hushed.Message.Sound, hushed.Message.Title));
+        var hidden = Assert.Single(h.Push.DeviceSends, s => s.Tokens.Contains("ExponentPushToken[hidden]")).Message;
+        Assert.Equal(("Notes paused for an account", "admin-activity", "default"), (hidden.Title, hidden.ChannelId, hidden.Sound));
+        Assert.DoesNotContain("Ada", hidden.Body);
+        var plain = Assert.Single(h.Push.DeviceSends, s => s.Tokens.Contains("ExponentPushToken[plain]")).Message;
+        Assert.Equal(("Notes paused for Ada", "admin-activity", "default"), (plain.Title, plain.ChannelId, plain.Sound));
     }
 
     [Fact]

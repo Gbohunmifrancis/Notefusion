@@ -13,6 +13,7 @@
  *   source(), https() a source as a small link and a picture's addresses: web addresses only, never a script.
  *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
  *   restriction()    what the message box gives way to while Notes is switched off or paused on the account.
+ *   dayDone()        today is used up: the day's credits, or the day's messages.
  *
  * Plain script, no build step. Reads window.NfSheetEdit. Exposes window.NfAssistantAnswer.
  */
@@ -182,7 +183,11 @@
     ASSISTANT_STALLED: "That answer didn't finish. Nothing was charged; please ask again.",
     ASSISTANT_TOO_LONG: "That needed more steps than Notes takes for one answer. Nothing was charged; try asking in smaller parts.",
     ASSISTANT_NOT_READ: "That page couldn't be read into a sheet. Nothing was charged; try a sharper photo.",
-    ASSISTANT_STILL_READING: "That page is still being read. Nothing was charged; the sheet will be in your Library when it's ready."
+    ASSISTANT_STILL_READING: "That page is still being read. Nothing was charged; the sheet will be in your Library when it's ready.",
+    // Never "ask again": a declined request counts toward a pause, and a blocked or paused account cannot send.
+    AI_DECLINED: "Notes can't help with that request. Nothing was charged.",
+    ASSISTANT_BLOCKED: "This message wasn't sent: Notes is switched off on your account. Nothing was charged.",
+    ASSISTANT_PAUSED: "This message wasn't sent: Notes is paused on your account for now. Nothing was charged."
   };
   /** Why a turn ended without an answer, and that it cost nothing (a failed turn never does). */
   function failedLine(turn) {
@@ -220,9 +225,18 @@
     return { text: PAUSED, when: "You can ask Notes again " + lifts + ".", until: until };
   }
 
+  /**
+   * Today is used up, so the box says so instead of sending: the day's credits (`credits.dailyLeft`) or the day's messages
+   * (the home's `messagesLeftToday`, null or absent while there is no cap) are gone.
+   */
+  function dayDone(home) {
+    var credits = home && home.credits;
+    return (!!credits && credits.dailyLeft <= 0) || (!!home && home.messagesLeftToday === 0);
+  }
+
   window.NfAssistantAnswer = {
     segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, proposalPreview: proposalPreview, asChange: asChange,
     pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine,
-    restriction: restriction
+    restriction: restriction, dayDone: dayDone
   };
 })();

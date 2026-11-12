@@ -42,6 +42,11 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   { value: "UpdateOffer", label: "Change offer", tone: "neutral" },
   { value: "SetOfferEnabled", label: "Offer on/off", tone: "blue" },
   { value: "SendOffer", label: "Send offer email", tone: "blue" },
+  // Notes misuse: reading a member's declined requests is the row that makes the read accountable.
+  { value: "ReadNotesDeclined", label: "Read declined Notes messages", tone: "warning" },
+  { value: "BlockNotes", label: "Block Notes", tone: "danger" },
+  { value: "UnblockNotes", label: "Unblock Notes", tone: "success" },
+  { value: "ClearNotesPause", label: "Clear Notes pause", tone: "blue" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));

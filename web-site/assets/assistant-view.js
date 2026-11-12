@@ -424,7 +424,8 @@
     var out = !held && !!credits && credits.remaining <= 0;
     renderOut(out ? credits : null, held);
     c.form.classList.toggle("hidden", out || !!held);
-    var dayDone = !!credits && !out && credits.dailyLeft <= 0;
+    showFollows(!held);
+    var dayDone = !out && A.dayDone(home);
     c.note.textContent = dayDone ? "That's as much as Notes answers in one day. Ask again tomorrow." : "";
     c.note.classList.toggle("hidden", !dayDone);
     c.send.disabled = sending || dayDone;
@@ -562,6 +563,12 @@
     // Turns that did not change stay where they are (an image keeps its place, a focused button its focus).
     Array.prototype.slice.call(box.childNodes).forEach(function (n) { if (nodes.indexOf(n) < 0) box.removeChild(n); });
     nodes.forEach(function (n, i) { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] || null); });
+    showFollows(!A.restriction(home && home.restriction, new Date()));
+  }
+
+  /** The suggested questions (the intro's and an answer's) only fill the box: while Notes is held and the box is gone, so are they. */
+  function showFollows(on) {
+    if (ui) ui.thread.querySelectorAll(".nt-follows").forEach(function (n) { n.classList.toggle("hidden", !on); });
   }
 
   /**

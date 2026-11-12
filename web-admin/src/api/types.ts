@@ -423,7 +423,11 @@ export type AuditAction =
   | "CreateOffer"
   | "UpdateOffer"
   | "SetOfferEnabled"
-  | "SendOffer";
+  | "SendOffer"
+  | "ReadNotesDeclined"
+  | "BlockNotes"
+  | "UnblockNotes"
+  | "ClearNotesPause";
 
 /**
  * One line of the audit trail. The emails are stored snapshots rather than joins, so a row still

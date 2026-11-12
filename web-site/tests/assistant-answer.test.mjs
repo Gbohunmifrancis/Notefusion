@@ -144,6 +144,24 @@ test("a failed turn says what happened, in plain words, and that nothing was cha
   assert.match(A.failedLine({ errorCode: "ASSISTANT_TOO_LONG" }), /smaller parts/);
   assert.match(A.failedLine({ errorCode: "SOMETHING_NEW" }), /Nothing was charged/);
   assert.match(A.failedLine({ errorCode: null }), /Nothing was charged/);
+  // A declined request counts toward a pause, and a blocked or paused account cannot send: none is told to ask again.
+  assert.equal(A.failedLine({ errorCode: "AI_DECLINED" }), "Notes can't help with that request. Nothing was charged.");
+  assert.equal(A.failedLine({ errorCode: "ASSISTANT_BLOCKED" }),
+    "This message wasn't sent: Notes is switched off on your account. Nothing was charged.");
+  assert.equal(A.failedLine({ errorCode: "ASSISTANT_PAUSED" }),
+    "This message wasn't sent: Notes is paused on your account for now. Nothing was charged.");
+  for (const code of ["AI_DECLINED", "ASSISTANT_BLOCKED", "ASSISTANT_PAUSED"]) assert.doesNotMatch(A.failedLine({ errorCode: code }), /ask again/);
+});
+
+test("today is used up when the day's credits or the day's messages are gone", () => {
+  const credits = (dailyLeft) => ({ pro: true, remaining: 50, allowance: 100, boughtLeft: 0, dailyLeft });
+  assert.equal(A.dayDone({ credits: credits(10), messagesLeftToday: 5 }), false);
+  assert.equal(A.dayDone({ credits: credits(0), messagesLeftToday: 5 }), true);
+  assert.equal(A.dayDone({ credits: credits(10), messagesLeftToday: 0 }), true);
+  // No cap (null), or an API from before the count: the credits alone decide.
+  assert.equal(A.dayDone({ credits: credits(10), messagesLeftToday: null }), false);
+  assert.equal(A.dayDone({ credits: credits(10) }), false);
+  assert.equal(A.dayDone(null), false);
 });
 
 test("a source is a small link only when it is a web address; it reads as its site and page", () => {

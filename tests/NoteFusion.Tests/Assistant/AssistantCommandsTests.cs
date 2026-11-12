@@ -315,16 +315,21 @@ public class AssistantCommandsTests
             rig.Turn(conversation, $"Today {i}", i % 2 == 0 ? AssistantTurnStatus.Failed : AssistantTurnStatus.Answered,
                 AssistantCreditPool.Pro, 0, Now.Date.AddMinutes(i + 1), failedWith: i % 4 == 0 ? "AI_FAILED" : null);
         var calls = rig.As(femi);
+        // The home says how many today still takes: 60 less the 59 sent today, whatever came of them.
+        Assert.Equal(1, (await calls.HomeAsync()).Value.MessagesLeftToday);
 
         Assert.True((await calls.SendAsync(conversation.Id, "The sixtieth")).IsSuccess);
+        Assert.Equal(0, (await calls.HomeAsync()).Value.MessagesLeftToday);
         var refused = await calls.SendAsync(conversation.Id, "The sixty-first");
 
         Assert.Equal(("ASSISTANT_DAILY_LIMIT", ErrorType.Forbidden), (refused.Error.Code, refused.Error.Type));
         Assert.Equal(61, await rig.H.Db.AssistantTurns.AsNoTracking().CountAsync());
         // The credits' ceiling was nowhere near (the sixtieth holds two): the count of messages refused it.
         Assert.Equal(38, (await calls.HomeAsync()).Value.Credits.DailyLeft);
-        // MessagesPerDay 0 turns the count off.
-        Assert.True((await rig.As(femi, new AssistantSettings { Enabled = true, MessagesPerDay = 0 }).SendAsync(conversation.Id, "No cap")).IsSuccess);
+        // MessagesPerDay 0 turns the count off, and the home says no number.
+        var uncapped = rig.As(femi, new AssistantSettings { Enabled = true, MessagesPerDay = 0 });
+        Assert.Null((await uncapped.HomeAsync()).Value.MessagesLeftToday);
+        Assert.True((await uncapped.SendAsync(conversation.Id, "No cap")).IsSuccess);
     }
 
     [Fact]
