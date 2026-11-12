@@ -132,9 +132,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   live numbers, brief, asks and alerts are read every time; the console reads on the live feed's word at most every 30 s
   (the first event at once, a busy spell as one read) and otherwise every 5 min while in sight. The watch's failure look
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
-  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app only
-  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200), open to every signed-in account in production
-  since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
+  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app
+  (`/app?view=assistant`) and the phone (below), shown when `GET /api/assistant` answers 200, open to every signed-in
+  account in production since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
   `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
   variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
   it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
@@ -193,6 +193,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `ANTHROPIC_API_KEY`): explain my sheet 95% right, page check 80% of planted mistakes flagged with at most 1 false alarm a
   sheet, history all three (a source, pictures from `find_picture` with a kept licence, no address the tools did not
   return) on every answer.
+  The phone's Notes (`screens/AssistantScreen`, route `Assistant`; JS only, so an OTA) is the web view in the support
+  chat's shape: "Notes" with the credits line under it, the conversations to open or delete (one confirm), "What Notes
+  can do" once (`nf.notes.intro`), answers with bar chips that open the sheet's Result, pictures with their credit (the
+  credit alone on data saver), sources opened in the browser only when https, a change's card (Apply reads the sheet
+  afresh and saves its notes as the Result's Fix a note does, `PUT /api/library/{id}/notes` with notes only, then
+  `applied`; Not now) and a photo or PDF in the box (`lib/sheetPage`, staff or solfa asked). What takes the box's place
+  is `lib/assistantScreen` (tested): blocked or paused, the API's sentence and Chat with us; a free account out of
+  credits, "Notes is part of Pro" and the app's Upgrade; a Pro member, when they come back; never a purchase or a word of
+  the website (a balance bought there stays in the credits line). Its stream (`lib/assistantStream`) is open only while
+  a turn waits and the screen is in front, its `ready` the one read; a send that failed or went unanswered is looked for
+  in the thread before it can go again (`landedTurn`: no Idempotency-Key). Three ways in, each only while
+  `GET /api/assistant` answered 200 (once a session per account, `lib/assistantAvailable`): Profile's "Notes" row, Result
+  › More "Ask Notes about this sheet" (a saved or filed sheet; the Result takes in a change applied while it was behind)
+  and Record › Sheet music's "Read and check it with Notes" (the page sent at once with "Read this page and check it.").
   Expo push: a ticket only says Expo took a push; `PushReceiptWorker` (2 min) reads each ticket's receipt
   (`PushTicketLog`, in memory), drops DeviceNotRegistered tokens, logs a key problem (InvalidCredentials = no FCM V1
   key on Expo, MismatchSenderId, a 401 wanting `Push__ExpoAccessToken`) as an error at most hourly, and System Health's

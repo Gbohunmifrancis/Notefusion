@@ -17,9 +17,17 @@ import { CONVERSATION_READ_MS, WATCHDOG_MS, afterConversationStream } from "./st
  * (`streamPolicy.afterConversationStream`). XMLHttpRequest, as `lib/jobStream` and the support chat read theirs: React
  * Native's fetch cannot stream.
  *
- * Returns the function that stops it all. `onTurn` should not throw (its read catches its own failures).
+ * Returns the function that stops it all. `onTurn` should not throw (its read catches its own failures); one that does
+ * is caught here, so it never stops the stream or the 15 s read.
  */
 export function watchConversation(id: string, onTurn: () => void): () => void {
+  const turn = () => {
+    try {
+      onTurn();
+    } catch {
+      // The next event, or the next timed read, asks again.
+    }
+  };
   let xhr: XMLHttpRequest | null = null;
   let reads: ReturnType<typeof setInterval> | null = null;
   let watchdog: ReturnType<typeof setTimeout> | null = null;
@@ -47,8 +55,8 @@ export function watchConversation(id: string, onTurn: () => void): () => void {
     close();
     if (stopped) return;
     live = true;
-    onTurn();
-    reads = setInterval(onTurn, CONVERSATION_READ_MS);
+    turn();
+    reads = setInterval(turn, CONVERSATION_READ_MS);
   };
 
   const open = async () => {
@@ -77,7 +85,7 @@ export function watchConversation(id: string, onTurn: () => void): () => void {
       const text = request.responseText ?? "";
       const events = parser.feed(text.slice(seen));
       seen = text.length;
-      if (events.some((e) => e.event === "turn" || e.event === "ready")) onTurn();
+      if (events.some((e) => e.event === "turn" || e.event === "ready")) turn();
     };
     request.onreadystatechange = () => {
       if (request.readyState !== 4 || xhr !== request) return;
