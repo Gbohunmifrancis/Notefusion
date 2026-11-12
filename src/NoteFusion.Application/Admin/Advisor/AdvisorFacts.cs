@@ -228,8 +228,10 @@ public static class AdvisorFactsReader
                 .Max();
 
             var ownJobs = jobsBy[u.Id].ToList();
+            // Payments for membership only: a Notes pack buys credits, so it is neither "paid" nor "last paid" here.
             var paid = paymentsBy[u.Id]
                 .Where(p => p.Status is PaymentStatus.Verified or PaymentStatus.Completed && p.UpdatedAtUtc < asOf)
+                .Where(p => plans.GetValueOrDefault(p.PlanId)?.Interval != BillingInterval.NotesPack)
                 .OrderBy(p => p.CreatedAtUtc).ToList();
             var lastPaidAt = paid.Count > 0 ? paid[^1].CreatedAtUtc : (DateTime?)null;
             var unpaid = paymentsBy[u.Id]

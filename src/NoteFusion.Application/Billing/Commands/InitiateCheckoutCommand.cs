@@ -97,7 +97,10 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
 
         // A Notes pack is the other way round: it tops up a member's month, so only a member may buy one. It buys no time,
         // so none of the membership rules below (lifetime, Google Play) apply to it, and it can be bought again and again.
+        // It is sold on the website alone: Google Play's payments policy keeps the app from selling one.
         var isPack = plan.Interval == BillingInterval.NotesPack;
+        if (isPack && !IsWebClient(request.Client))
+            return BillingErrors.NotesPackWebOnly;
         if (isPack && !await ProStatus.IsProAsync(_db, _clock, userId, ct))
             return BillingErrors.NotesPackProOnly;
 

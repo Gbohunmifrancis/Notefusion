@@ -144,6 +144,10 @@ public static class BillingErrors
     public static readonly Error NotesPackProOnly =
         Error.Forbidden("BILLING_NOTES_PACK_PRO_ONLY", "Notes credit packs are for Pro members.");
 
+    /// <summary>A Notes pack asked for by anything but the website: the app sells none (Google Play's payments policy).</summary>
+    public static readonly Error NotesPackWebOnly =
+        Error.Forbidden("BILLING_NOTES_PACK_WEB_ONLY", "Notes credit packs are sold on notefusion.studio.");
+
     /// <summary>The server has no Google Play service account, so a purchase cannot be checked or granted.</summary>
     public static readonly Error PlayNotConfigured =
         Error.Network("BILLING_PLAY_NOT_CONFIGURED",

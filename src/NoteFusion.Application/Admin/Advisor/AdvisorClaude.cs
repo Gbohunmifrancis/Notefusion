@@ -205,7 +205,8 @@ public sealed class AdvisorClaudeHandlers :
         var conversation = await _db.SupportConversations.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == request.UserId, ct);
         var thread = conversation is null ? [] : (await SupportRules.ThreadAsync(_db, conversation.Id, ct)).TakeLast(SupportShown).ToList();
         var account = await SupportAccountFacts.AccountAsync(_db, _clock, request.UserId, ct);
-        var text = PersonQuestion(person.Value, account, thread, await PricesAsync(person.Value.Row.Country, ct), now);
+        var pro = await ProStatus.IsProAsync(_db, _clock, request.UserId, ct);
+        var text = PersonQuestion(person.Value, account, thread, await PricesAsync(person.Value.Row.Country, pro, ct), now);
 
         var answer = await _claude.AskAsync(new ClaudeAsk(AdvisorWriterPrompt.System, text, ReadingSchema(), Effort: "low", MaxTokens: 3000), ct);
         if (answer.IsFailure)
@@ -374,13 +375,17 @@ public sealed class AdvisorClaudeHandlers :
         return rows.Select(m => $"{m.CreatedAtUtc:yyyy-MM-dd}: {Clip(m.Body, TextClip)}").ToList();
     }
 
-    /// <summary>The plans their country is offered, so a draft never names a price they would not see.</summary>
-    private async Task<IReadOnlyList<string>> PricesAsync(string? country, CancellationToken ct)
+    /// <summary>
+    /// The plans their country is offered, so a draft never names a price they would not see: the Notes pack only to someone
+    /// Pro now (<paramref name="pro"/>), as only they are offered one.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> PricesAsync(string? country, bool pro, CancellationToken ct)
     {
         var plans = await _db.Plans.AsNoTracking().Where(p => p.IsActive)
             .Select(p => new { p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats })
             .ToListAsync(ct);
-        return plans.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country) && p.ChoirSeats == null)
+        return plans.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country) && p.ChoirSeats == null
+                                && (pro || p.Interval != BillingInterval.NotesPack))
             .OrderBy(p => p.AmountMinor)
             .Select(p => $"{p.Name}: {(p.AmountMinor / 100m).ToString("0.##", CultureInfo.InvariantCulture)} {p.Currency}{(p.Interval switch { BillingInterval.Monthly => " a month", BillingInterval.Yearly => " a year", _ => "" })}")
             .ToList();

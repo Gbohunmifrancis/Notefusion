@@ -174,6 +174,51 @@ public class AdvisorTests
     }
 
     [Fact]
+    public async Task A_notes_pack_bought_in_a_period_is_neither_a_renewal_nor_the_last_payment()
+    {
+        // A pack buys Notes credits, not another month: a member who bought one and then let Pro run out did not renew.
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_ngn", "100 Notes credits", 450_000, "NGN", BillingInterval.NotesPack);
+        h.Db.Plans.AddRange(plan, pack);
+        var asOf = Now.AddDays(-AdvisorModel.BacktestDays);
+        var member = Seed(h, "member@example.com", "Chidi Member", asOf.AddDays(-60));
+        Pay(h, member, plan, asOf.AddDays(-25));
+        h.Db.Subscriptions.Add(Subscription.Start(member.Id, plan.Id, PaymentProvider.Paystack, asOf.AddDays(-25), asOf.AddDays(5), null, asOf.AddDays(-25)));
+        Pay(h, member, pack, asOf.AddDays(2));
+        h.Db.SaveChanges();
+
+        var past = await AdvisorModel.BacktestAsync(h.Db, Now, default);
+        var facts = (await AdvisorFactsReader.ReadAsync(h.Db, Now, [member.Id], default))[member.Id];
+
+        Assert.Equal((1, 0), (past.Dto.RenewalsDue, past.Dto.Renewed));
+        Assert.Equal((1, AdvisorModel.BacktestDays + 25), (facts.Payments, facts.DaysSinceLastPayment)); // the Pro payment, not the pack
+    }
+
+    [Fact]
+    public async Task A_reading_names_the_notes_pack_price_only_for_someone_pro_now()
+    {
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "Pro Monthly", 250_000, "NGN", BillingInterval.Monthly);
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_ngn", "100 Notes credits", 450_000, "NGN", BillingInterval.NotesPack);
+        h.Db.Plans.AddRange(plan, pack);
+        var free = Seed(h, "free@example.com", "Ada Free", Now.AddDays(-5));
+        var member = Seed(h, "member@example.com", "Chidi Member", Now.AddDays(-40));
+        h.Db.Subscriptions.Add(Subscription.Start(member.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-10), Now.AddDays(20), null, Now.AddDays(-10)));
+        Active(h, free, 1);
+        Active(h, member, 1);
+        h.Db.SaveChanges();
+        var claude = new FakeClaude(ReadingJson);
+
+        Assert.True((await Claude(h, claude).Handle(new DraftAdvisorReadingCommand(free.Id), default)).IsSuccess);
+        Assert.True((await Claude(h, claude).Handle(new DraftAdvisorReadingCommand(member.Id), default)).IsSuccess);
+
+        Assert.Contains("Pro Monthly: 2500 NGN a month", claude.Asks[0].Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Notes credits", claude.Asks[0].Text, StringComparison.Ordinal);
+        Assert.Contains("100 Notes credits: 4500 NGN", claude.Asks[1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_brief_is_written_once_kept_for_minutes_and_never_handed_an_email_address()
     {
         using var h = new TestHarness(Now);
@@ -750,6 +795,7 @@ public class AdvisorTests
         tx.AttachCheckout("ps_" + tx.Reference, "https://checkout.example/" + tx.Reference, null, at.AddMinutes(-4));
         tx.MarkVerified("ps_" + tx.Reference, null, at);
         tx.MarkCompleted(at);
-        h.Db.LedgerEntries.Add(LedgerEntry.Create(user.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.SubscriptionCharge, plan.AmountMinor, plan.Currency, plan.Name, at));
+        var reason = plan.Interval == BillingInterval.NotesPack ? LedgerEntryReason.AssistantCredits : LedgerEntryReason.SubscriptionCharge;
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(user.Id, tx.Id, LedgerDirection.Credit, reason, plan.AmountMinor, plan.Currency, plan.Name, at));
     }
 }

@@ -102,6 +102,28 @@ public class NotesPackTests
         Assert.Empty(h.Db.PaymentTransactions);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("app")]
+    public async Task A_pack_is_sold_on_the_website_only(string? client)
+    {
+        // Google Play's payments policy: the app sells no pack. Refused before a row is written or a provider is asked.
+        using var h = new TestHarness(Now);
+        await SeedPlans(h);
+        var member = Member(h, "NG");
+        var gateway = new FakeGateway();
+
+        var result = await new InitiateCheckoutCommandHandler(
+                h.Db, new StubCurrentUser(member.Id), gateway, h.Clock, new BillingSettings(), h.Email)
+            .Handle(new InitiateCheckoutCommand(SeededPlan(h, "notes_100_ngn").Id, client), default);
+
+        Assert.Equal("BILLING_NOTES_PACK_WEB_ONLY", result.Error.Code);
+        Assert.Equal(ErrorType.Forbidden, result.Error.Type);
+        Assert.Equal("Notes credit packs are sold on notefusion.studio.", result.Error.Message);
+        Assert.Empty(h.Db.PaymentTransactions);
+        Assert.Equal(0, gateway.Sessions);
+    }
+
     [Fact]
     public async Task A_pro_member_buys_a_pack_again_and_again_however_their_pro_is_paid()
     {
@@ -372,9 +394,11 @@ public class NotesPackTests
     private sealed class FakeGateway : IPaymentGatewayFactory, IPaymentGateway
     {
         private readonly GatewayVerification? _answer;
-        private int _sessions;
 
         public FakeGateway(GatewayVerification? answer = null) => _answer = answer;
+
+        /// <summary>Checkout sessions it was asked to open.</summary>
+        public int Sessions { get; private set; }
 
         public PaymentProvider Provider => PaymentProvider.Paystack;
         public IReadOnlyCollection<string> SupportedCurrencies { get; } = ["NGN", "USD"];
@@ -383,7 +407,7 @@ public class NotesPackTests
 
         public Task<Result<GatewayInitiation>> InitiateAsync(GatewayInitiationRequest request, CancellationToken ct)
         {
-            var n = ++_sessions;
+            var n = ++Sessions;
             return Task.FromResult(Result.Success(new GatewayInitiation($"https://checkout.paystack.com/s{n}", $"ps_{n}", "{}")));
         }
 
