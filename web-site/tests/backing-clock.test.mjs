@@ -98,8 +98,10 @@ test("the balance never adds up past full: the backing its share, the solfa the 
   assert.deepEqual({ ...BC.balanceGains(0) }, { solfa: 1, backing: 0 }, "all the way to Solfa: the piano alone");
   assert.deepEqual({ ...BC.balanceGains(1) }, { solfa: 0, backing: 1 }, "all the way to Backing: the band alone");
   const def = BC.balanceGains(BC.DEFAULT_BALANCE);
-  assert.equal(BC.DEFAULT_BALANCE, 0.4);
-  near(def.solfa, 0.6); near(def.backing, 0.4);
+  assert.equal(BC.DEFAULT_BALANCE, 0.15);
+  near(def.solfa, 0.85); near(def.backing, 0.15);
+  const even = BC.balanceGains(0.4);
+  near(even.solfa, 0.6); near(even.backing, 0.4);
   const toBand = BC.balanceGains(0.75);
   near(toBand.solfa, 0.25); near(toBand.backing, 0.75);
   for (let x = 0; x <= 1; x += 0.05) { const g = BC.balanceGains(x); assert.ok(g.solfa + g.backing <= 1 + 1e-9, String(x)); }
