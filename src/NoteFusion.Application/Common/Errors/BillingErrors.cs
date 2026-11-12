@@ -137,6 +137,13 @@ public static class BillingErrors
         Error.Conflict("BILLING_SINGLE_NOT_NEEDED",
             "You're on Pro, so every transcription is already included. There is nothing more to buy.");
 
+    /// <summary>
+    /// A Notes pack asked for by an account that is not Pro now. Packs top up a member's month; a free account's Notes is
+    /// its ten, then Pro. Hidden from everyone else's list, and refused here because the list is advice.
+    /// </summary>
+    public static readonly Error NotesPackProOnly =
+        Error.Forbidden("BILLING_NOTES_PACK_PRO_ONLY", "Notes credit packs are for Pro members.");
+
     /// <summary>The server has no Google Play service account, so a purchase cannot be checked or granted.</summary>
     public static readonly Error PlayNotConfigured =
         Error.Network("BILLING_PLAY_NOT_CONFIGURED",

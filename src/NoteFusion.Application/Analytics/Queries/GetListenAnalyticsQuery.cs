@@ -171,8 +171,9 @@ public sealed class GetListenAnalyticsQueryHandler : IRequestHandler<GetListenAn
                 .Where(t => lockers.Contains(t.UserId) && t.Status == PaymentStatus.Completed && t.UpdatedAtUtc <= latest)
                 .Join(_db.Plans.AsNoTracking(), t => t.PlanId, p => p.Id, (t, p) => new { t.UserId, t.UpdatedAtUtc, p.Interval })
                 .ToListAsync(ct);
+            // Pro bought: one song or a Notes pack is not an upgrade.
             upgraded = firstLock.Count(kv => paid.Any(p =>
-                p.UserId == kv.Key && p.Interval != BillingInterval.Single
+                p.UserId == kv.Key && p.Interval is not (BillingInterval.Single or BillingInterval.NotesPack)
                 && p.UpdatedAtUtc >= kv.Value && p.UpdatedAtUtc <= kv.Value.AddDays(UpgradeWindowDays)));
         }
 

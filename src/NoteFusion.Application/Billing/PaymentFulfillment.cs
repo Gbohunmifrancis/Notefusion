@@ -10,7 +10,8 @@ namespace NoteFusion.Application.Billing;
 /// <summary>
 /// The single place that turns a verified payment into its business effects: the completed status, the
 /// immutable ledger credit, and the started-or-renewed subscription — or, for a one-song purchase
-/// (<see cref="BillingInterval.Single"/>), the ledger credit alone, which is the bought transcription. Both the webhook worker and the
+/// (<see cref="BillingInterval.Single"/>) or a Notes pack (<see cref="BillingInterval.NotesPack"/>), the ledger credit
+/// alone, which is the bought transcription or the 100 credits. Both the webhook worker and the
 /// reconciliation job call this, so a payment is fulfilled identically whether we heard about it by
 /// push (webhook) or by poll (reconciliation). It stages entity changes only — the caller commits them
 /// through <see cref="SaveAsync(IApplicationDbContext, IReadOnlyList{Fulfillment}, CancellationToken)"/>
@@ -69,6 +70,21 @@ internal static class PaymentFulfillment
                 tx.AmountMinor, tx.Currency, plan.Name, now));
 
             return new Fulfillment(tx, verification, BillingInterval.Single, plan.Name, now)
+            {
+                Recipient = user is null ? null : new EmailRecipient(user.Email, user.FullName)
+            };
+        }
+
+        // A Notes pack, the same way: the ledger row is the whole effect and the credit AssistantCredits counts as a pack.
+        // Whether the buyer is still Pro when the money lands is not asked: the checkout was Pro's, the money was taken, and
+        // bought credits are spent after any allowance, free or Pro.
+        if (plan?.Interval == BillingInterval.NotesPack)
+        {
+            db.LedgerEntries.Add(LedgerEntry.Create(
+                tx.UserId, tx.Id, LedgerDirection.Credit, LedgerEntryReason.AssistantCredits,
+                tx.AmountMinor, tx.Currency, plan.Name, now));
+
+            return new Fulfillment(tx, verification, BillingInterval.NotesPack, plan.Name, now)
             {
                 Recipient = user is null ? null : new EmailRecipient(user.Email, user.FullName)
             };
@@ -261,6 +277,13 @@ internal sealed class Fulfillment
                 new SubscriptionReceipt(
                     _planName ?? "One song", _tx.AmountMinor, _tx.Currency, null, _tx.Reference,
                     OneTranscription: true))
+            : Interval == BillingInterval.NotesPack
+            // Notes credits bought ("100 Notes credits", the plan's name): no period either, and nothing about Pro.
+            ? new FulfillmentReceipt(
+                Recipient,
+                new SubscriptionReceipt(
+                    _planName ?? "100 Notes credits", _tx.AmountMinor, _tx.Currency, null, _tx.Reference,
+                    NotesCredits: true))
             : new FulfillmentReceipt(
                 Recipient,
                 new SubscriptionReceipt(

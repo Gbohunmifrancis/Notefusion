@@ -95,6 +95,12 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         if (isSingle && await ProStatus.IsProAsync(_db, _clock, userId, ct))
             return BillingErrors.SingleNotNeededOnPro;
 
+        // A Notes pack is the other way round: it tops up a member's month, so only a member may buy one. It buys no time,
+        // so none of the membership rules below (lifetime, Google Play) apply to it, and it can be bought again and again.
+        var isPack = plan.Interval == BillingInterval.NotesPack;
+        if (isPack && !await ProStatus.IsProAsync(_db, _clock, userId, ct))
+            return BillingErrors.NotesPackProOnly;
+
         // Nothing bills off-session, so a member buying again is how Pro continues: the payment adds a
         // period after the one already paid for (PaymentFulfillment stacks it), on whichever plan they
         // chose. Only lifetime access has nothing left to buy. Ordered as GetMySubscriptionQuery orders
@@ -102,11 +108,11 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         var current = await _db.Subscriptions
             .OrderByDescending(s => s.CurrentPeriodEndUtc)
             .FirstOrDefaultAsync(s => s.UserId == userId, ct);
-        if (!plan.IsChoir && current is not null && current.IsLifetime && current.IsActiveAt(_clock.UtcNow))
+        if (!isPack && !plan.IsChoir && current is not null && current.IsLifetime && current.IsActiveAt(_clock.UtcNow))
             return BillingErrors.AlreadyLifetime;
 
         // Google Play renews this membership itself: a website payment on top would charge twice for one period.
-        if (!isSingle && !plan.IsChoir && current is not null && current.Provider == PaymentProvider.GooglePlay
+        if (!isSingle && !isPack && !plan.IsChoir && current is not null && current.Provider == PaymentProvider.GooglePlay
             && current.IsActiveAt(_clock.UtcNow))
         {
             return BillingErrors.ManagedByGooglePlay;
@@ -175,6 +181,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                     .FirstOrDefaultAsync(s => s.UserId == userId, ct);
                 if (isSingle)
                     return EarlierSingleLanded;
+                if (isPack)
+                    return EarlierPackLanded;
                 if (plan.IsChoir)
                     return EarlierPaymentLanded;
                 return updated is not null && updated.IsLifetime && updated.IsActiveAt(_clock.UtcNow)
@@ -329,6 +337,11 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private static readonly Error EarlierSingleLanded =
         Error.Conflict("BILLING_PAYMENT_ALREADY_RECEIVED",
             "Good news: your earlier payment has gone through, so your song is paid for. There is nothing more to pay.");
+
+    /// <summary>The same, for a Notes pack: its credits are already on the account.</summary>
+    private static readonly Error EarlierPackLanded =
+        Error.Conflict("BILLING_PAYMENT_ALREADY_RECEIVED",
+            "Good news: your earlier payment has gone through, so your Notes credits are on your account. There is nothing more to pay.");
 
     /// <summary>Ends the idempotency key of a checkout the website started; app keys carry no suffix.</summary>
     private const string WebKeySuffix = ":web";

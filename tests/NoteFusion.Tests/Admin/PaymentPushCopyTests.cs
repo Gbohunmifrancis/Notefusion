@@ -72,6 +72,21 @@ public class PaymentPushCopyTests
     }
 
     [Fact]
+    public void A_notes_pack_says_credits_were_bought_and_nothing_about_pro()
+    {
+        // The buyer is a Pro member, but the pack bought no time: no "Pro until", and no "first payment" line either.
+        foreach (var first in new[] { false, true })
+        {
+            var pack = PaymentPushCopy.Single(
+                new PaymentAlertFacts(Guid.NewGuid(), 450_000, "NGN", "100 Notes credits", BillingInterval.NotesPack, null,
+                    "Blessing Eze", "NG", first, new DateTime(2026, 11, 18, 17, 42, 0, DateTimeKind.Utc), PaidAt),
+                hideNames: false);
+            Assert.StartsWith("₦4,500 · 100 Notes credits", pack.Title);
+            Assert.Equal("Blessing Eze just bought Notes credits.", pack.Body);
+        }
+    }
+
+    [Fact]
     public void A_first_payment_says_so()
     {
         var words = PaymentPushCopy.Single(Pro(first: true), hideNames: false);
@@ -149,6 +164,8 @@ public class PaymentPushCopyTests
                 cases.Add(PaymentPushCopy.Single(Pro(longName, first: first, until: new DateTime(9999, 12, 31, 0, 0, 0, DateTimeKind.Utc)), hide));
                 cases.Add(PaymentPushCopy.Single(new PaymentAlertFacts(Guid.NewGuid(), 199, "USD", "One song", BillingInterval.Single, null,
                     longName, "US", first, null, PaidAt), hide));
+                cases.Add(PaymentPushCopy.Single(new PaymentAlertFacts(Guid.NewGuid(), 299, "USD", "100 Notes credits", BillingInterval.NotesPack, null,
+                    longName, "KE", first, null, PaidAt), hide));
             }
             cases.Add(PaymentPushCopy.Summary(Enumerable.Range(0, 12).Select(i => Pro($"{longName} {i}", 25_000_000)).ToList(), hide));
             cases.Add(PaymentPushCopy.Summary([Pro(longName, 25_000_000), Pro(longName + " II", 19_900, "USD")], hide));

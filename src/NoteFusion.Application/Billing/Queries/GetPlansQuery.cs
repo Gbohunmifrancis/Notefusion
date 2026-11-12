@@ -25,7 +25,12 @@ namespace NoteFusion.Application.Billing.Queries;
 /// build labels any plan in the main list that is not yearly "Monthly … a month", so a one-song purchase
 /// there reads as a month of Pro.
 /// </param>
-public sealed record GetPlansQuery(bool Choir = false, bool Single = false) : IRequest<Result<IReadOnlyList<PlanDto>>>;
+/// <param name="Notes">
+/// The Notes pack (<see cref="BillingInterval.NotesPack"/>, 100 Notes credits) instead of the Pro plans, and only to a Pro
+/// member (<see cref="ProStatus"/>). Listed apart (<c>GET api/billing/plans/notes</c>) for the same reason, and never in
+/// any other list.
+/// </param>
+public sealed record GetPlansQuery(bool Choir = false, bool Single = false, bool Notes = false) : IRequest<Result<IReadOnlyList<PlanDto>>>;
 
 public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result<IReadOnlyList<PlanDto>>>
 {
@@ -53,10 +58,16 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
         if (request.Single && _currentUser.UserId is { } member && await ProStatus.IsProAsync(_db, _clock, member, ct))
             return Array.Empty<PlanDto>();
 
+        // Notes packs are Pro's alone: nobody else is offered one (the checkout refuses them too).
+        var notes = request.Notes && !request.Choir && !request.Single;
+        if (notes && (_currentUser.UserId is not { } buyer || !await ProStatus.IsProAsync(_db, _clock, buyer, ct)))
+            return Array.Empty<PlanDto>();
+
         var plans = await _db.Plans
             .Where(p => p.IsActive && (p.ChoirSeats != null) == request.Choir)
-            // Each list holds one kind of plan: the main and choir lists never carry the one-song purchase.
+            // Each list holds one kind of plan: the main and choir lists never carry the one-song purchase or a Notes pack.
             .Where(p => (p.Interval == BillingInterval.Single) == (request.Single && !request.Choir))
+            .Where(p => (p.Interval == BillingInterval.NotesPack) == notes)
             .OrderBy(p => p.AmountMinor)
             .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
             .ToListAsync(ct);

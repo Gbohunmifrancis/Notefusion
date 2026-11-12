@@ -102,6 +102,27 @@ public class PaymentAlertPushTests
     }
 
     [Fact]
+    public async Task A_notes_pack_is_told_as_credits_never_as_pro_time()
+    {
+        // The buyer is a Pro member; the pack bought no time, so the push names the credits and never "Pro until".
+        using var h = new TestHarness(Now);
+        Device(h, Admin(h), "ExponentPushToken[admin]", alerts: true);
+        var ada = Customer(h);
+        var (_, membership) = SeedPayment(h, ada);
+        await Fulfil(h, membership, "evt_pro");
+        await Send(h);
+        var (_, pack) = SeedPayment(h, ada, 450_000, "NGN", "100 Notes credits", BillingInterval.NotesPack);
+        await Fulfil(h, pack, "evt_pack");
+        await Send(h);
+
+        Assert.Null(Assert.Single(await PaymentAlertFactsReader.ReadAsync(h.Db, [pack.Id], default)).ProUntilUtc);
+        Assert.Equal(2, h.Push.DeviceSends.Count);
+        var message = h.Push.DeviceSends[^1].Message;
+        Assert.Equal("₦4,500 · 100 Notes credits", message.Title);
+        Assert.Equal("Ada Obi just bought Notes credits.", message.Body);
+    }
+
+    [Fact]
     public async Task A_payment_also_reaches_the_admins_console_once_even_with_no_admin_phone()
     {
         using var h = new TestHarness(Now);

@@ -70,8 +70,11 @@ public sealed class RemindAbandonedCheckoutsCommandHandler
         // its "payment didn't go through" email from InitiateCheckoutCommand, and two about one attempt
         // is one too many.
         // Nor a one-song checkout: the reminder sells Pro, and someone who wanted one song does not need
-        // a week of emails about a membership they never asked for.
-        var singlePlans = await _db.Plans.Where(p => p.Interval == BillingInterval.Single).Select(p => p.Id).ToListAsync(ct);
+        // a week of emails about a membership they never asked for. Nor a Notes pack's, for the same reason: it was a
+        // member's, and one whose Pro has run out since is not owed an email selling it.
+        var singlePlans = await _db.Plans
+            .Where(p => p.Interval == BillingInterval.Single || p.Interval == BillingInterval.NotesPack)
+            .Select(p => p.Id).ToListAsync(ct);
         var abandoned = latest
             .Where(t => !singlePlans.Contains(t.PlanId))
             .Where(t => t.CreatedAtUtc < quietSince

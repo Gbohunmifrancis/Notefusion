@@ -9,7 +9,7 @@ namespace NoteFusion.Application.Admin.PaymentAlerts;
 /// <param name="PlanName">The plan's stored name ("NoteFusion Pro (Monthly)"); shortened for the title.</param>
 /// <param name="Country">The payer's ISO country code, named for a payment in dollars ("from Ghana").</param>
 /// <param name="FirstPayment">No earlier completed payment on the account.</param>
-/// <param name="ProUntilUtc">When the membership this payment bought now runs to; null for one song or a choir.</param>
+/// <param name="ProUntilUtc">When the membership this payment bought now runs to; null for one song, a Notes pack or a choir.</param>
 /// <param name="PaidAtUtc">When it completed: "Pro for a year" is a fresh year from then.</param>
 public sealed record PaymentAlertFacts(
     Guid PaymentId,
@@ -101,6 +101,10 @@ public static partial class PaymentPushCopy
     {
         if (f.Interval == BillingInterval.Single)
             return $"{who} just bought a song.";
+
+        // A Pro member's top-up: it bought no time, so nothing about Pro or a first payment.
+        if (f.Interval == BillingInterval.NotesPack)
+            return $"{who} just bought Notes credits.";
 
         if (f.ChoirSeats is { } seats)
             return $"{who} just paid for a choir: {seats} seats.";

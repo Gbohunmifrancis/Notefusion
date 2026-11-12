@@ -164,6 +164,27 @@ public class LifetimeFulfillmentTests
     }
 
     [Fact]
+    public void A_notes_pack_receipt_names_the_credits_and_nothing_about_a_membership()
+    {
+        var template = new BrandedEmailTemplate(new EmailSettings());
+        var receipt = new SubscriptionReceipt("100 Notes credits", 499, "USD", null, "NF_pack1", NotesCredits: true);
+
+        var message = template.SubscriptionReceipt(new EmailRecipient("pat@example.com", "Pat"), receipt);
+
+        foreach (var body in new[] { message.HtmlBody, message.TextBody })
+        {
+            Assert.Contains("100 Notes credits", body, StringComparison.Ordinal);
+            Assert.Contains("$4.99", body, StringComparison.Ordinal);
+            Assert.Contains("NF_pack1", body, StringComparison.Ordinal);
+            Assert.Contains("never expire", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("Pro until", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("subscription is active", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("transcription", body, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.DoesNotContain("You're on Pro", message.HtmlBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_app_is_told_it_is_lifetime_rather_than_left_to_read_the_sentinel()
     {
         using var h = new TestHarness(Now);

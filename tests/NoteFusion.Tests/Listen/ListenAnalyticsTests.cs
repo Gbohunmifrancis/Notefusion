@@ -216,6 +216,23 @@ public class ListenAnalyticsTests
     }
 
     [Fact]
+    public async Task A_notes_pack_after_a_pro_lock_tap_is_not_an_upgrade()
+    {
+        using var h = new TestHarness(Now);
+        var pat = Seed(h, "pat@example.com");
+        Add(h, pat, "listen_pro_lock", "setting=button", Now.AddDays(-6));
+        var pack = Plan.Create(Guid.NewGuid(), "notes_100_usd", "100 Notes credits", 499, "USD", BillingInterval.NotesPack);
+        h.Db.Plans.Add(pack);
+        Pay(h, pat, pack, Now.AddDays(-4)); // within a week of the tap, but Notes credits are not Pro
+        h.Db.SaveChanges();
+
+        var settings = (await Query(h)).Value.Settings;
+
+        Assert.Equal(1, settings.ProLockPeople);
+        Assert.Equal(0, settings.UpgradedAfterLock);
+    }
+
+    [Fact]
     public async Task Takes_are_counted_by_what_they_were_sent_as()
     {
         using var h = new TestHarness(Now);
