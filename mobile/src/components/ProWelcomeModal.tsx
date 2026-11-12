@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Image, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from "react-native-reanimated";
 import { Icon } from "./Icon";
 import { Button } from "./Button";
 import { Sheet, SheetActions, SheetMessage, SheetTitle } from "./Sheet";
@@ -21,6 +32,16 @@ export interface ProWelcome {
   kind?: WelcomeKind;
 }
 
+/** The 3D crown (Icons8, "3D Fluency"; credited on the Help screen). Gold is Pro's, so only Pro and a choir show it. */
+const CROWN = require("../../assets/pro/crown.webp");
+const CROWN_SIZE = 148;
+/** The crown waits for the sheet to rise (Sheet's 220 ms) before it rises itself. */
+const CROWN_DELAY_MS = 180;
+/** One gleam crosses it once the crown has settled. */
+const GLEAM_DELAY_MS = CROWN_DELAY_MS + 520;
+const GLEAM_MS = 800;
+const EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
+
 /** "Pro until 3 Nov 2026" (as the paywall says dates), or "Pro for life": a lifetime end date is a far-future sentinel. */
 function untilLine(sub: Subscription): string | null {
   if (sub.isLifetime) return "Pro for life";
@@ -37,12 +58,72 @@ function choirLine(sub: Subscription): string {
 }
 
 /**
+ * A band of the crown's own shape in white, moving across it: the window (`overflow: hidden`) slides right while the
+ * white crown inside slides left by as much, so the white stays on the crown and only the window moves. Plain views
+ * and a tinted image, no mask, so it draws the same on every Android.
+ */
+function Glint({ centre, width, opacity }: { centre: SharedValue<number>; width: number; opacity: number }) {
+  const window = useAnimatedStyle(() => ({ transform: [{ translateX: centre.value - width / 2 }] }));
+  const inside = useAnimatedStyle(() => ({ transform: [{ translateX: width / 2 - centre.value }] }));
+  return (
+    <Animated.View pointerEvents="none" style={[glint.window, { width, opacity }, window]}>
+      <Animated.Image source={CROWN} style={[glint.crown, glint.white, inside]} />
+    </Animated.View>
+  );
+}
+
+/**
+ * The crown rises on a soft spring (opacity, a 16 dp lift, 0.92 → 1), then one gleam crosses it. Shown once per
+ * payment, the rarest moment the app has, so it is the one that moves this much. Reduce Motion: a 200 ms fade, still.
+ */
+function Crown({ play }: { play: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const rise = useSharedValue(0);
+  const centre = useSharedValue(-CROWN_SIZE * 0.4);
+
+  // Starts from the beginning each time the sheet opens; closing leaves it as it is, so it leaves with the sheet.
+  useEffect(() => {
+    if (!play) return;
+    cancelAnimation(rise);
+    cancelAnimation(centre);
+    rise.value = 0;
+    centre.value = -CROWN_SIZE * 0.4;
+    if (reduceMotion) {
+      rise.value = withDelay(CROWN_DELAY_MS, withTiming(1, { duration: 200 }));
+      return;
+    }
+    rise.value = withDelay(CROWN_DELAY_MS, withSpring(1, { duration: 500, dampingRatio: 0.8 }));
+    centre.value = withDelay(GLEAM_DELAY_MS, withTiming(CROWN_SIZE * 1.4, { duration: GLEAM_MS, easing: EASE_IN_OUT }));
+  }, [play, reduceMotion, rise, centre]);
+
+  const style = useAnimatedStyle(() => {
+    const t = rise.value;
+    return {
+      opacity: Math.min(1, t * 1.6),
+      transform: reduceMotion ? [] : [{ translateY: (1 - t) * 16 }, { scale: 0.92 + 0.08 * t }],
+    };
+  });
+
+  return (
+    <Animated.View style={[glint.box, style]} accessible={false} importantForAccessibility="no-hide-descendants">
+      <Image source={CROWN} style={glint.crown} />
+      {reduceMotion ? null : (
+        <>
+          <Glint centre={centre} width={CROWN_SIZE * 0.42} opacity={0.18} />
+          <Glint centre={centre} width={CROWN_SIZE * 0.16} opacity={0.32} />
+        </>
+      )}
+    </Animated.View>
+  );
+}
+
+/**
  * The one moment a payment is acknowledged. Mounted by SubscriptionProvider, so it shows over
  * whatever screen the user is on when the payment lands — the checkout browser may have closed
  * minutes earlier and they have moved on.
  *
- * The celebration sheet: a small gold tile beside the title (gold is Pro's), the plan line, the
- * perks as plain rows, and one blue pill that hugs its word.
+ * Pro and a choir: the 3D crown rising, a centred title and plan line, the perks as plain rows, one full-width pill.
+ * A bought song keeps the plain sheet: a song mark on a neutral tile, as gold is Pro's crown alone.
  */
 export function ProWelcomeModal({
   welcome,
@@ -65,15 +146,22 @@ export function ProWelcomeModal({
   /** The button's way on, waiting for the sheet to leave: one modal at a time on iOS. */
   const after = useRef<(() => void) | null>(null);
 
+  const visible = welcome !== null && shown !== null;
   const sub = shown?.subscription;
   const song = shown?.kind === "song";
   const choir = shown?.kind === "choir";
   const until = sub && !song ? untilLine(sub) : null;
   const plan = sub?.planName || "NoteFusion Pro";
 
+  const goOn = () => {
+    const w = shown;
+    after.current = w && onAction ? () => onAction(w) : null;
+    onClose();
+  };
+
   return (
     <Sheet
-      visible={welcome !== null && shown !== null}
+      visible={visible}
       onClose={onClose}
       onClosed={() => {
         const run = after.current;
@@ -81,59 +169,77 @@ export function ProWelcomeModal({
         run?.();
       }}
     >
-      <SheetTitle
-        leading={
-          // Gold is Pro's crown alone: a bought song is the plain song mark on a neutral tile.
-          <View style={[styles.tile, song && { backgroundColor: c.sheetTile }]}>
-            <Icon name={song ? "song" : "pro"} size={20} color={song ? c.icon : c.premium} />
+      {song ? (
+        <>
+          <SheetTitle
+            leading={
+              <View style={[styles.tile, { backgroundColor: c.sheetTile }]}>
+                <Icon name="song" size={20} color={c.icon} />
+              </View>
+            }
+          >
+            Your song is paid for
+          </SheetTitle>
+          <SheetMessage>One more transcription. Record, upload, or paste a song link: it never expires.</SheetMessage>
+          <SheetActions>
+            <Button label="Transcribe it" onPress={goOn} />
+          </SheetActions>
+        </>
+      ) : (
+        <View style={styles.pro}>
+          <Crown play={visible} />
+          <Text style={styles.title} accessibilityRole="header">
+            {choir
+              ? shown?.extended
+                ? "More choir time added"
+                : "Your choir is Pro"
+              : shown?.extended
+                ? "More Pro time added"
+                : "Welcome to Pro"}
+          </Text>
+          <Text style={styles.line}>
+            {choir && sub
+              ? `${choirLine(sub)}. Everyone who joins with your invite code is Pro too.`
+              : until
+                ? `${plan} · ${until}`
+                : plan}
+          </Text>
+          <View style={styles.perks}>
+            {PRO_FEATURES.map((f) => (
+              <View key={f.text} style={styles.perk}>
+                <Icon name={f.icon} size={20} color={c.text} />
+                <Text style={styles.perkText}>{f.text}</Text>
+              </View>
+            ))}
           </View>
-        }
-      >
-        {song
-          ? "Your song is paid for"
-          : choir
-            ? shown?.extended
-              ? "More choir time added"
-              : "Your choir is Pro"
-            : shown?.extended
-              ? "More Pro time added"
-              : "Welcome to NoteFusion Pro"}
-      </SheetTitle>
-
-      <SheetMessage>
-        {song
-          ? "One more transcription. Record, upload, or paste a song link: it never expires."
-          : choir && sub
-            ? `${choirLine(sub)}. Everyone who joins with your invite code is Pro too.`
-            : until
-              ? `${plan} · ${until}`
-              : plan}
-      </SheetMessage>
-
-      {!song ? (
-        <View style={styles.perks}>
-          {PRO_FEATURES.map((f) => (
-            <View key={f.text} style={styles.perk}>
-              <Icon name={f.icon} size={16} color={c.textMuted} />
-              <Text style={styles.perkText}>{f.text}</Text>
-            </View>
-          ))}
+          <Button label={choir ? "Invite your singers" : "Start using Pro"} block onPress={goOn} />
         </View>
-      ) : null}
-
-      <SheetActions>
-        <Button
-          label={song ? "Transcribe it" : choir ? "Invite your singers" : "Start using Pro"}
-          onPress={() => {
-            const w = shown;
-            after.current = w && onAction ? () => onAction(w) : null;
-            onClose();
-          }}
-        />
-      </SheetActions>
+      )}
     </Sheet>
   );
 }
+
+const glint = StyleSheet.create({
+  box: {
+    width: CROWN_SIZE,
+    height: CROWN_SIZE,
+    alignSelf: "center",
+  },
+  crown: {
+    width: CROWN_SIZE,
+    height: CROWN_SIZE,
+  },
+  white: {
+    tintColor: "#FFFFFF",
+  },
+  window: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    height: CROWN_SIZE,
+    overflow: "hidden",
+  },
+});
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
@@ -145,15 +251,35 @@ const makeStyles = (c: Palette) =>
       justifyContent: "center",
       backgroundColor: c.premiumSoft,
     },
+    pro: {
+      paddingTop: 4,
+    },
+    title: {
+      marginTop: 14,
+      fontFamily: fonts.bold,
+      fontSize: 24,
+      lineHeight: 30,
+      letterSpacing: -0.5,
+      color: c.text,
+      textAlign: "center",
+    },
+    line: {
+      marginTop: 6,
+      fontFamily: fonts.regular,
+      fontSize: 15,
+      lineHeight: 22,
+      color: c.textMuted,
+      textAlign: "center",
+    },
     perks: {
-      gap: 10,
-      marginTop: -6,
-      marginBottom: 22,
+      gap: 14,
+      marginTop: 22,
+      marginBottom: 26,
     },
     perk: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: 14,
     },
     perkText: {
       flex: 1,
