@@ -127,11 +127,12 @@
 
   /**
    * The Notes pack to offer from `plans` (GET /api/billing/plans/notes, the region's pack, listed to Pro accounts only), or
-   * null: only to a Pro member, and not while Notes is switched off or paused on the account (nothing to spend it on).
+   * null: only to a Pro member, and not while Notes is switched off or paused on the account or today's limit is reached
+   * (dayDone: nothing more can be asked today, so nothing is sold; the box says so).
    */
   function packToOffer(home, plans, now) {
     var credits = home && home.credits;
-    if (!credits || !credits.pro || restriction(home.restriction, now)) return null;
+    if (!credits || !credits.pro || restriction(home.restriction, now) || dayDone(home)) return null;
     for (var i = 0; plans && i < plans.length; i++) if (plans[i] && plans[i].interval === "notesPack") return plans[i];
     return null;
   }

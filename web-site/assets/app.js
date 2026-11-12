@@ -1112,7 +1112,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=2";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=4", "/assets/assistant-view.js?v=5"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=5", "/assets/assistant-view.js?v=5"];
   var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -6086,8 +6086,9 @@
     } catch (e) { return false; }
   }
   /**
-   * opts (a Notes pack's, from the Notes view): notesBought, the credits bought before this one (the return compares);
-   * say(text), where a checkout that does not open is told (the app's alert is the studio's, out of sight in Notes).
+   * opts (a Notes pack's): notesBought, the credits bought before this one (the return compares); say(text), where a
+   * checkout that does not open is told, and with no button on screen its "Opening secure checkout…" too (the app's alert
+   * is the studio's, out of sight in Notes).
    */
   function checkout(plan, btn, opts) {
     opts = opts || {};
@@ -6098,6 +6099,7 @@
     var note = null;
     if (btn.isConnected) btn.textContent = "Opening secure checkout…";
     else if (!$("upgrade-panel").classList.contains("hidden")) { note = $("upgrade-reason"); $("upgrade-reason-text").textContent = "Opening secure checkout…"; show(note); }
+    else if (opts.say) opts.say("Opening secure checkout…");
     else { note = $("app-alert"); alertIn(note, "info", "Opening secure checkout…"); }
     track("Checkout started", plan.id);
     // At an offer's price the checkout names the offer; the API prices it again for this account and refuses it once
@@ -6315,7 +6317,11 @@
             request(exitPath, { method: "POST", body: body }).catch(function () { /* a lost answer is only a missing row */ });
           },
           // The same plan: the API hands back the same checkout while it is kept.
-          onTryAgain: function () { if (snap.plan) checkout(snap.plan, document.createElement("button"), { notesBought: snap.notesBought }); else openUpgrade(); },
+          // A pack's is said in a toast: it was bought from Notes, where the studio's alert is out of sight.
+          onTryAgain: function () {
+            if (!snap.plan) { openUpgrade(); return; }
+            checkout(snap.plan, document.createElement("button"), snap.notes ? { notesBought: snap.notesBought, say: function (t) { showToast(t); } } : null);
+          },
           onSong: function () { if (song) checkout(song, document.createElement("button")); }
         });
       });

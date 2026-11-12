@@ -164,6 +164,12 @@ test("Get 100 more is offered to a Pro member, at the price the plans sheet prin
   // Notes switched off or paused on the account: nothing to buy credits for.
   assert.equal(A.packToOffer({ ...pro, restriction: { blocked: true, paused: false, pausedUntilUtc: null } }, [pack], now), null);
   assert.equal(A.packToOffer({ ...pro, restriction: { blocked: false, paused: true, pausedUntilUtc: "2026-11-12T18:00:00Z" } }, [pack], now), null);
+  // Today's limit reached (the day's credits or the day's messages): nothing more can be asked today, so nothing is sold.
+  assert.equal(A.packToOffer({ ...pro, credits: { ...credits, dailyLeft: 0 } }, [pack], now), null);
+  assert.equal(A.packToOffer({ ...pro, credits: { ...credits, remaining: 0, dailyLeft: 0 } }, [pack], now), null);
+  assert.equal(A.packToOffer({ ...pro, messagesLeftToday: 0 }, [pack], now), null);
+  assert.equal(A.packToOffer({ ...pro, messagesLeftToday: 5 }, [pack], now), pack);
+  assert.equal(A.packToOffer({ ...pro, messagesLeftToday: null }, [pack], now), pack);
   // The button's words, the price as the plans sheet prints it.
   assert.equal(A.packLabel("$4.99"), "Get 100 more · $4.99");
   assert.equal(A.packLabel("₦4,500"), "Get 100 more · ₦4,500");

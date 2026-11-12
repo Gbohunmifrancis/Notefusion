@@ -146,7 +146,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account alone, never in another list; checkout refuses anyone else, `BILLING_NOTES_PACK_PRO_ONLY`) and on the website
   only (a checkout without `client: "web"` is `BILLING_NOTES_PACK_WEB_ONLY`; the phone sells none and never points to the
   website): the Notes view's "Get 100 more · $4.99" beside the credits, and in the box's place when the month's are spent
-  ("You've used this month's credits. They come back on 1 Dec.", in the member's own time), runs app.js's own checkout,
+  ("You've used this month's credits. They come back on 1 Dec.", in the member's own time; neither while today's limit is
+  reached, `packToOffer`), runs app.js's own checkout,
   return and watch (`buyPack`; landed when the home's `credits.boughtTotal` passes the checkout's, then "100 Notes credits
   added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
   something; held while queued, charged at the end, a failed turn 0, as is a page turn whose page the engine could not read
