@@ -258,3 +258,29 @@ test("while Notes is switched off or paused, the box gives way to the API's own 
   assert.deepEqual(R({ blocked: false, paused: true, pausedUntilUtc: null }, now), { text: PAUSED, when: null, until: null });
   assert.deepEqual(R({ blocked: false, paused: true, pausedUntilUtc: at(2026, 10, 12, 9, 0) }, now), { text: PAUSED, when: null, until: null });
 });
+
+test("a page refused by the transcription allowance is said in Notes' words, never as an offer to buy", () => {
+  const line = "Reading a page uses one of your transcriptions, and none is left this week.";
+  assert.equal(A.pageRefused("BILLING_FREE_TIER_LIMIT"), line);
+  assert.equal(A.pageRefused("BILLING_SONG_NOT_FREE"), line);
+  assert.doesNotMatch(line, /\b(buy|bought|purchase|upgrade|pro|price)\b/i);
+  // Anything else keeps the API's own sentence.
+  for (const code of ["ASSISTANT_NO_CREDITS", "TRANS_DEVICE_REQUIRED", "NETWORK_TIMEOUT", "", null, undefined]) {
+    assert.equal(A.pageRefused(code), null, String(code));
+  }
+});
+
+test("a change applied here whose report was lost is reported again while the thread still says offered", () => {
+  const proposal = (id, status) => ({ id, sheetId: "s1", edits: ["change note 5 to s"], reason: "", status });
+  const turns = [
+    { id: "t1", answer: { proposals: [proposal("p1", "offered"), proposal("p2", "applied")] } },
+    { id: "t2", answer: null },
+    { id: "t3", answer: { proposals: [proposal("p3", "offered"), proposal("p4", "offered"), proposal("p5", "dismissed")] } },
+  ];
+  const decided = { p1: "applied", p2: "applied", p3: "dismissed", p5: "applied" };
+  // p1 only: p2's report arrived, p3 was dismissed here, p4 was never decided here, p5 was dismissed elsewhere.
+  assert.deepEqual(plain(A.unreported(turns, decided)), ["p1"]);
+  assert.deepEqual(plain(A.unreported(turns, {})), []);
+  assert.deepEqual(plain(A.unreported([], decided)), []);
+  assert.deepEqual(plain(A.unreported(null, null)), []);
+});

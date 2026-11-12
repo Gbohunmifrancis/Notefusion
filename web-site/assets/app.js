@@ -1112,7 +1112,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=2";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=5", "/assets/assistant-view.js?v=5"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=6"];
   var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;

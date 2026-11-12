@@ -16,6 +16,9 @@
  *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
  *   restriction()     what the message box gives way to while Notes is switched off or paused on the account.
  *   dayDone()         today is used up: the day's credits, or the day's messages.
+ *   pageRefused()     a message with a page refused by the transcription allowance (a BILLING_* code): a Notes sentence,
+ *                     never the server's offer to buy.
+ *   unreported()      changes applied here whose `applied` report was lost (the thread still says offered): sent again.
  *
  * Pure, so it runs under `node --test` as it is: Fix a note is handed in (`FixANote`, the `lib/sheetEdit` module itself,
  * `import * as fixANote from "./sheetEdit"`), as the web reads `window.NfSheetEdit`.
@@ -322,4 +325,33 @@ export function dayDone(
 ): boolean {
   const credits = home?.credits;
   return (!!credits && credits.dailyLeft <= 0) || (!!home && home.messagesLeftToday === 0);
+}
+
+const PAGE_REFUSED = "Reading a page uses one of your transcriptions, and none is left this week.";
+
+/**
+ * A message with a page refused with `code`: a page is also transcribed, on the transcription's own allowance, so a
+ * BILLING_* refusal (the week's free one spent) is said in Notes' words, never as the server's offer to buy a song.
+ * Null for any other code: the API's own sentence stands.
+ */
+export function pageRefused(code: string | null | undefined): string | null {
+  return /^BILLING_/.test(String(code ?? "")) ? PAGE_REFUSED : null;
+}
+
+/**
+ * The proposals in `turns` this screen applied (`decided[id]` "applied") whose report never reached the API: the thread
+ * still says "offered". Their `applied` is sent again on the read that finds them, so a later visit never offers Apply
+ * on a sheet already changed.
+ */
+export function unreported(
+  turns: readonly Pick<AssistantTurn, "answer">[] | null | undefined,
+  decided: Readonly<Record<string, string>> | null | undefined,
+): string[] {
+  const out: string[] = [];
+  for (const t of turns ?? []) {
+    for (const p of t?.answer?.proposals ?? []) {
+      if (p?.status === "offered" && decided?.[p.id] === "applied") out.push(p.id);
+    }
+  }
+  return out;
 }

@@ -49,7 +49,7 @@
   var home = null, homeError = null;
   var convId = null, draftSheet = null, thread = null, threadError = null;
   var sheets = {}, sheetStamp = 0;   // sheet id → {state: "loading" | "ready" | "failed", sheet, v}
-  var decided = {}, applying = {}, cardError = {};
+  var decided = {}, applying = {}, cardError = {}, reporting = {};
   var turnEls = {};                  // turn id → {sig, el}: a turn redrawn only when it changed
   var convsSig = null, headSig = null; // the conversations row and the conversation's heading, likewise
   var stream = null, poll = null, reopen = null, failures = 0, reading = null, readAgain = false;
@@ -293,6 +293,7 @@
       var done = before.filter(function (tid) { return now.indexOf(tid) < 0; });
       if (done.length) { announce(done); loadHome(); }
       if (now.length) { if (!stream && !poll && !reopen) listen(); } else stopListening();
+      A.unreported(thread.turns, decided).forEach(reportApplied);
     }, function (err) {
       if (g !== gen || id !== convId) return;
       if (err && err.code === "ASSISTANT_OFF") { off(); return; }
@@ -848,9 +849,12 @@
           decided[p.id] = "applied";
           track("Notes: applied a change", String(preview.said.length));
           if (ctx.onApplied) ctx.onApplied({ id: p.sheetId, notes: preview.notes, musicXml: xml, said: preview.said.join(" ") });
-          // The sheet has changed whatever this answers; a lost answer is put right by the next read of the thread.
+          // The sheet has changed whatever this answers; a lost answer is sent again by the next read of the thread that
+          // still says offered (A.unreported), so a later visit never offers Apply on the changed sheet.
+          reporting[p.id] = true;
           return ctx.request("/api/assistant/proposals/" + encodeURIComponent(p.id) + "/applied", { method: "POST" })
-            .catch(function () { /* the sheet is changed; the card says so */ });
+            .catch(function () { /* the sheet is changed; the card says so */ })
+            .then(function () { if (g === gen) delete reporting[p.id]; });
         }, function (err) {
           if (g !== gen) return;
           cardError[p.id] = "Couldn't change the sheet. " + message(err);
@@ -864,6 +868,16 @@
       renderThread();
       if (decided[p.id] === "applied") readThread();
     });
+  }
+
+  /** A change applied here whose `applied` the API never had: told again, one at a time per change. */
+  function reportApplied(id) {
+    if (reporting[id]) return;
+    reporting[id] = true;
+    var g = gen;
+    ctx.request("/api/assistant/proposals/" + encodeURIComponent(id) + "/applied", { method: "POST" }).then(function () {}, function () {
+      // Still lost: the next read tries again.
+    }).then(function () { if (g === gen) delete reporting[id]; });
   }
 
   function decide(p, how) {
@@ -937,7 +951,8 @@
         loadHome();
         return;
       }
-      say(message(err, "That didn't send. Please try again."));
+      // A page is transcribed on the transcription's allowance: its refusal is said in Notes' words, not as an offer to buy.
+      say((withPage && A.pageRefused(code)) || message(err, "That didn't send. Please try again."));
       if (code === "ASSISTANT_NO_CREDITS" || code === "ASSISTANT_DAILY_LIMIT") loadHome();
     }).then(function () {
       if (g !== gen) return;
@@ -1056,7 +1071,7 @@
     leave();
     gen++;
     home = null; homeError = null; convId = null; draftSheet = null; thread = null; threadError = null;
-    sheets = {}; decided = {}; applying = {}; cardError = {}; turnEls = {}; packs = null; packsRead = false; packError = null;
+    sheets = {}; decided = {}; applying = {}; cardError = {}; reporting = {}; turnEls = {}; packs = null; packsRead = false; packError = null;
     page = null; notation = "staff"; sending = false; progress = null; failures = 0; reading = null; readAgain = false;
     if (root) root.innerHTML = "";
     ui = null;

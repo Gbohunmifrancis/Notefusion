@@ -61,16 +61,18 @@ import {
   asChange,
   failedLine,
   https,
+  pageRefused,
   pictureCredit,
   proposalPreview,
   segments,
   sheetBars,
   source,
   stageLine,
+  unreported,
   waiting,
 } from "../lib/assistantAnswer";
 import { NOTES_ICON, assistantWentOff } from "../lib/assistantAvailable";
-import { OFF_LINE, landedTurn, notesScreen } from "../lib/assistantScreen";
+import { LANDING_WAIT_MS, OFF_LINE, notesScreen, readForCheck, type CheckRead, type PendingCheck } from "../lib/assistantScreen";
 import { watchConversation } from "../lib/assistantStream";
 import { useAuth } from "../lib/auth";
 import { withBusy } from "../lib/busy";
@@ -192,8 +194,22 @@ export function AssistantScreen({ navigation, route }: Props) {
   const homeSeq = useRef(0);
   const watching = useRef<{ id: string; stop: () => void } | null>(null);
   const sheetAsked = useRef(new Set<string>());
-  /** A message whose send failed or went unanswered: looked for in the thread before it goes again. */
-  const pendingCheck = useRef<{ id: string; before: string[]; text: string; withPage: boolean } | null>(null);
+  /**
+   * A message whose send failed or went unanswered: looked for in every read of its thread until one shows it, or one
+   * 30 s after the failure still does not (`readForCheck`); until then Try again reads first and sends only if it is not
+   * there. Its timer is that last read.
+   */
+  const pendingCheck = useRef<PendingCheck | null>(null);
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The box as it stands, for reads that settle a check (a stream's callback holds an older render). */
+  const boxNow = useRef<{ text: string; page: Page | null }>({ text: "", page: null });
+  boxNow.current = { text, page };
+  /** One thread read at a time; any asked for meanwhile become one more read after it (as the web's). */
+  const reading = useRef(false);
+  const readAgain = useRef(false);
+  /** The changes this screen decided, for reads that find one applied here still "offered" (its report lost). */
+  const decidedRef = useRef<Record<string, "applied" | "dismissed">>({});
+  const reporting = useRef(new Set<string>());
   const introWritten = useRef(false);
   const autoSent = useRef(false);
   const list = useRef<FlatList<AssistantTurn>>(null);
@@ -202,6 +218,7 @@ export function AssistantScreen({ navigation, route }: Props) {
     alive.current = true;
     return () => {
       alive.current = false;
+      if (checkTimer.current) clearTimeout(checkTimer.current);
     };
   }, []);
 
@@ -261,9 +278,32 @@ export function AssistantScreen({ navigation, route }: Props) {
     for (const turn of t.turns) for (const p of turn.answer?.proposals ?? []) wantSheet(p.sheetId);
   }
 
-  /** The thread read again: an answer that came in reads the credits again; nothing waiting, and the stream closes. */
+  /**
+   * The thread read again: an answer that came in reads the credits again; nothing waiting, and the stream closes. One
+   * read at a time (a turn's every stage asks for one): any asked for while one is on its way become one more read of
+   * the open conversation after it.
+   */
   async function readThread(id: string) {
+    if (reading.current) {
+      readAgain.current = true;
+      return;
+    }
+    reading.current = true;
+    try {
+      await readOnce(id);
+    } finally {
+      reading.current = false;
+      if (readAgain.current) {
+        readAgain.current = false;
+        const next = convRef.current;
+        if (next && alive.current) void readThread(next);
+      }
+    }
+  }
+
+  async function readOnce(id: string) {
     const seq = ++readSeq.current;
+    const startedAt = Date.now();
     try {
       const t = await assistantApi.thread(id);
       if (!alive.current || seq !== readSeq.current || convRef.current !== id) return;
@@ -273,6 +313,9 @@ export function AssistantScreen({ navigation, route }: Props) {
       if (before.some((x) => !now.includes(x))) void loadHome();
       if (now.length) listen(id);
       else stopListening();
+      reportLost(t.turns);
+      const check = pendingCheck.current;
+      if (check?.id === id) settleCheck(check, t.turns, startedAt);
     } catch (e) {
       if (!alive.current || seq !== readSeq.current || convRef.current !== id) return;
       const err = toApiError(e);
@@ -320,8 +363,16 @@ export function AssistantScreen({ navigation, route }: Props) {
 
   // ── Where the screen stands ──────────────────────────────────────────────
 
+  /** Leaving a conversation leaves its unsent message too: the box, its page and a send still being checked. */
+  function clearDraft() {
+    clearCheck();
+    setText("");
+    setPage(null);
+  }
+
   function openConversation(id: string) {
     stopListening();
+    clearDraft();
     convRef.current = id;
     threadRef.current = null;
     setConvId(id);
@@ -338,11 +389,13 @@ export function AssistantScreen({ navigation, route }: Props) {
       return;
     }
     stopListening();
+    clearDraft();
     convRef.current = null;
     threadRef.current = null;
     setConvId(null);
     setThread(null);
     setThreadError(null);
+    setError(null);
     void loadHome();
   }
 
@@ -373,7 +426,7 @@ export function AssistantScreen({ navigation, route }: Props) {
   const sheet = sheetEntry?.state === "ready" ? sheetEntry.sheet : null;
 
   const { body, box } = notesScreen(
-    { home, off, homeFailed: !!homeError, conversationId: convId, sheetId: draftSheetId, introSeen },
+    { home, off, homeFailed: !!homeError, conversationId: convId, sheetId: draftSheetId, introSeen, arrivingWithPage: !!startPage },
     answers,
   );
 
@@ -395,20 +448,54 @@ export function AssistantScreen({ navigation, route }: Props) {
 
   // ── Sending ──────────────────────────────────────────────────────────────
 
-  /**
-   * The thread read to see whether `check`'s message was taken after all: found, it is shown, and is never sent again
-   * (true); not there, Try again may send it (false). Throws when the thread cannot be read.
-   */
-  async function findLanded(check: NonNullable<typeof pendingCheck.current>): Promise<boolean> {
-    const t = await assistantApi.thread(check.id);
+  function clearCheck() {
     pendingCheck.current = null;
-    if (!alive.current || convRef.current !== check.id) return false;
+    if (checkTimer.current) clearTimeout(checkTimer.current);
+    checkTimer.current = null;
+  }
+
+  /** A send that failed or went unanswered: looked for now, and in a read 30 s after if no read settles it before. */
+  function startCheck(check: PendingCheck) {
+    clearCheck();
+    pendingCheck.current = check;
+    checkTimer.current = setTimeout(() => {
+      checkTimer.current = null;
+      if (alive.current && pendingCheck.current === check && convRef.current === check.id) void readThread(check.id);
+    }, LANDING_WAIT_MS + 1000);
+  }
+
+  /**
+   * A read of `check`'s thread, begun at `readAt`, put to it (`readForCheck`): there, it is shown and goes no more (the box
+   * emptied when it still holds it, no Try again); surely not taken, the check is done; not yet known, it stays.
+   */
+  function settleCheck(check: PendingCheck, turns: AssistantTurn[], readAt: number): CheckRead<AssistantTurn> {
+    const r = readForCheck(check, turns, readAt);
+    if (r.kind !== "notYet" && pendingCheck.current === check) clearCheck();
+    if (r.kind === "landed") {
+      const d = boxNow.current;
+      if (d.text.trim() === check.text && !!d.page === check.withPage) {
+        setText("");
+        setPage(null);
+      }
+      setError(null);
+      void loadHome();
+    }
+    return r;
+  }
+
+  /**
+   * The thread read now to see whether `check`'s message was taken after all (`settleCheck`). Throws when the thread
+   * cannot be read; null when the screen has moved on from its conversation.
+   */
+  async function readCheckNow(check: PendingCheck): Promise<CheckRead<AssistantTurn> | null> {
+    const startedAt = Date.now();
+    const t = await assistantApi.thread(check.id);
+    if (!alive.current || convRef.current !== check.id) return null;
     readSeq.current++;
     applyThread(t);
-    if (!landedTurn(t.turns, check.before, check.text, check.withPage)) return false;
     if (t.turns.some(waiting)) listen(check.id);
-    void loadHome();
-    return true;
+    reportLost(t.turns);
+    return settleCheck(check, t.turns, startedAt);
   }
 
   async function send() {
@@ -422,22 +509,19 @@ export function AssistantScreen({ navigation, route }: Props) {
     setSending(true);
     setError(null);
     try {
-      // A message whose answer never came may have been taken: looked for first, so it is never sent twice.
+      // A message whose answer never came may have been taken: looked for first, and sent again only if not there.
       const check = pendingCheck.current;
       if (check) {
-        let found: boolean;
+        let r: CheckRead<AssistantTurn> | null;
         try {
-          found = await findLanded(check);
+          r = await readCheckNow(check);
         } catch {
           setError(NOT_CHECKED);
           return;
         }
-        // It went: done, unless the box now holds another message, which goes now.
-        if (found && check.text === words && check.withPage === !!withPage) {
-          setText("");
-          setPage(null);
-          return;
-        }
+        if (!r) return; // left its conversation meanwhile
+        // It went (shown, and the box emptied of it): done, unless the box held another message, which goes now.
+        if (r.kind === "landed" && check.text === words && check.withPage === !!withPage) return;
       }
 
       let id = convRef.current;
@@ -459,22 +543,19 @@ export function AssistantScreen({ navigation, route }: Props) {
         const code = toApiError(e).code;
         // Refused outright: nothing was taken. Anything else (no answer, a lost one, the server's own failure) may have
         // been: the thread is read before Try again is offered.
-        if (code !== "ASSISTANT_BLOCKED" && code !== "ASSISTANT_PAUSED" && code !== "ASSISTANT_OFF") {
-          const check = { id, before, text: words, withPage: !!withPage };
-          pendingCheck.current = check;
+        if (alive.current && convRef.current === id && code !== "ASSISTANT_BLOCKED" && code !== "ASSISTANT_PAUSED" && code !== "ASSISTANT_OFF") {
+          const check: PendingCheck = { id, before, text: words, withPage: !!withPage, failedAt: Date.now() };
+          startCheck(check);
           try {
-            if (await findLanded(check)) {
-              setText("");
-              setPage(null);
-              return;
-            }
+            if ((await readCheckNow(check))?.kind === "landed") return;
           } catch {
-            // Still not known: the next Send looks again first.
+            // Not known yet: the check stays, and the next read or Try again looks again first.
           }
         }
         throw e;
       }
       if (!alive.current) return;
+      clearCheck();
       // A read begun before the send must not put the thread back without its turn.
       readSeq.current++;
       const t = threadRef.current?.conversation.id === id ? threadRef.current : null;
@@ -496,7 +577,8 @@ export function AssistantScreen({ navigation, route }: Props) {
         });
         void loadHome();
       } else {
-        setError(err.message || "That didn't send. Please try again.");
+        // A page is transcribed on the transcription's allowance: its refusal in Notes' words, never an offer to buy.
+        setError((withPage && pageRefused(err.code)) || err.message || "That didn't send. Please try again.");
         if (err.code === "ASSISTANT_NO_CREDITS" || err.code === "ASSISTANT_DAILY_LIMIT") void loadHome();
       }
     } finally {
@@ -584,6 +666,20 @@ export function AssistantScreen({ navigation, route }: Props) {
 
   // ── A change Notes offers ────────────────────────────────────────────────
 
+  function markDecided(id: string, how: "applied" | "dismissed") {
+    decidedRef.current = { ...decidedRef.current, [id]: how };
+    setDecided(decidedRef.current);
+  }
+
+  /** Changes applied here whose `applied` the API never had (the thread still says offered): told again, once at a time. */
+  function reportLost(turns: AssistantTurn[]) {
+    for (const id of unreported(turns, decidedRef.current)) {
+      if (reporting.current.has(id)) continue;
+      reporting.current.add(id);
+      assistantApi.decide(id, true).catch(() => undefined).finally(() => reporting.current.delete(id));
+    }
+  }
+
   function cardBusy(id: string, on: boolean) {
     setBusyCard((b) => ({ ...b, [id]: on }));
   }
@@ -627,10 +723,13 @@ export function AssistantScreen({ navigation, route }: Props) {
       applied = true;
       if (!alive.current) return;
       keepSheet({ ...fresh, notes: preview.notes });
-      setDecided((d) => ({ ...d, [p.id]: "applied" }));
+      markDecided(p.id, "applied");
       haptics.play("success");
-      // The sheet has changed whatever this answers; a lost answer is put right by the next read of the thread.
+      // The sheet has changed whatever this answers; a lost answer is sent again by the next read of the thread that still
+      // says offered (`reportLost`), so Apply is never offered again on the changed sheet.
+      reporting.current.add(p.id);
       await assistantApi.decide(p.id, true).catch(() => undefined);
+      reporting.current.delete(p.id);
     } finally {
       if (alive.current) {
         cardBusy(p.id, false);
@@ -645,7 +744,7 @@ export function AssistantScreen({ navigation, route }: Props) {
     cardSays(p.id, null);
     try {
       await assistantApi.decide(p.id, false);
-      if (alive.current) setDecided((d) => ({ ...d, [p.id]: "dismissed" }));
+      if (alive.current) markDecided(p.id, "dismissed");
     } catch (e) {
       if (alive.current) cardSays(p.id, toApiError(e).message);
     } finally {

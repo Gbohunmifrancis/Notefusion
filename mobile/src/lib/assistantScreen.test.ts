@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 import * as answers from "./assistantAnswer.ts";
 import {
   DAY_LIMIT_LINE,
+  LANDING_WAIT_MS,
   UPSELL_LINE,
   UPSELL_TITLE,
   landedTurn,
   notesScreen,
+  readForCheck,
   type NotesScreenInput,
+  type PendingCheck,
 } from "./assistantScreen.ts";
 import type { AssistantCredits, AssistantHome } from "../api/types";
 
@@ -47,6 +50,11 @@ test("the first visit shows What Notes can do once; a new conversation lists the
   assert.deepEqual(screen().body, { kind: "draft", intro: false, conversations: true, sheet: false });
   assert.deepEqual(screen({ sheetId: "s1" }).body, { kind: "draft", intro: false, conversations: false, sheet: true });
   assert.deepEqual(screen({ sheetId: "s1", introSeen: false }).body, { kind: "draft", intro: true, conversations: false, sheet: true });
+});
+
+test("arriving with a page (sent at once) does not show What Notes can do, so it is not counted as seen", () => {
+  assert.deepEqual(screen({ introSeen: false, arrivingWithPage: true }).body, { kind: "draft", intro: false, conversations: true, sheet: false });
+  assert.deepEqual(screen({ introSeen: false, arrivingWithPage: false }).body, { kind: "draft", intro: true, conversations: true, sheet: false });
 });
 
 test("with credits left, the message box", () => {
@@ -125,4 +133,26 @@ test("a message the API did not answer is found in the thread when it was taken,
   // A page goes with the turn it made, and the words are compared as sent (trimmed).
   assert.equal(landedTurn([turn("t2", "Read this page and check it.", "j1")], [], " Read this page and check it. ", true)?.id, "t2");
   assert.equal(landedTurn([turn("t2", "Read this page and check it.")], [], "Read this page and check it.", true), null);
+});
+
+test("a failed send is checked until a read shows it, or a read 30 s after the failure still does not", () => {
+  const turn = (id: string, text: string, pageJobId: string | null = null) => ({ id, text, pageJobId });
+  const asked = "Read this page and check it.";
+  const failedAt = Date.parse("2026-11-12T10:00:00Z");
+  const check: PendingCheck = { id: "c1", before: ["t1"], text: asked, withPage: true, failedAt };
+  const without = [turn("t1", "Hi")];
+  const withIt = [...without, turn("t2", asked, "j1")];
+
+  // There: shown, never sent again, whenever the read.
+  assert.deepEqual(readForCheck(check, withIt, failedAt + 1_000), { kind: "landed", turn: turn("t2", asked, "j1") });
+  assert.equal(readForCheck(check, withIt, failedAt + 120_000).kind, "landed");
+  // Not there yet, the server may still be storing it: the check stays, and Try again reads first again.
+  assert.deepEqual(readForCheck(check, without, failedAt), { kind: "notYet" });
+  assert.deepEqual(readForCheck(check, without, failedAt + LANDING_WAIT_MS - 1), { kind: "notYet" });
+  // Still not there in a read begun 30 s after the failure: it was not taken, and the check is done.
+  assert.equal(LANDING_WAIT_MS, 30_000);
+  assert.deepEqual(readForCheck(check, without, failedAt + LANDING_WAIT_MS), { kind: "notTaken" });
+  // Words without the page, or the same words already there before, are not this message.
+  assert.equal(readForCheck(check, [...without, turn("t2", asked)], failedAt + 1_000).kind, "notYet");
+  assert.equal(readForCheck({ ...check, before: ["t1", "t2"] }, withIt, failedAt + 60_000).kind, "notTaken");
 });

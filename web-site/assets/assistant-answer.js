@@ -16,6 +16,9 @@
  *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
  *   restriction()    what the message box gives way to while Notes is switched off or paused on the account.
  *   dayDone()        today is used up: the day's credits, or the day's messages.
+ *   pageRefused()    a message with a page refused by the transcription allowance (a BILLING_* code): a Notes sentence,
+ *                    never the server's offer to buy.
+ *   unreported()     changes applied here whose `applied` report was lost (the thread still says offered): sent again.
  *
  * Plain script, no build step. Reads window.NfSheetEdit. Exposes window.NfAssistantAnswer.
  */
@@ -260,10 +263,35 @@
     return (!!credits && credits.dailyLeft <= 0) || (!!home && home.messagesLeftToday === 0);
   }
 
+  var PAGE_REFUSED = "Reading a page uses one of your transcriptions, and none is left this week.";
+  /**
+   * A message with a page refused with `code`: a page is also transcribed, on the transcription's own allowance, so a
+   * BILLING_* refusal (the week's free one spent) is said in Notes' words, never as the server's offer to buy a song.
+   * Null for any other code: the API's own sentence stands.
+   */
+  function pageRefused(code) {
+    return /^BILLING_/.test(String(code || "")) ? PAGE_REFUSED : null;
+  }
+
+  /**
+   * The proposals in `turns` this view applied (`decided[id]` "applied") whose report never reached the API: the thread
+   * still says "offered". Their `applied` is sent again on the read that finds them, so a later visit never offers Apply
+   * on a sheet already changed.
+   */
+  function unreported(turns, decided) {
+    var out = [];
+    (turns || []).forEach(function (t) {
+      ((t && t.answer && t.answer.proposals) || []).forEach(function (p) {
+        if (p && p.status === "offered" && decided && decided[p.id] === "applied") out.push(p.id);
+      });
+    });
+    return out;
+  }
+
   window.NfAssistantAnswer = {
     segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, usedUp: usedUp, packToOffer: packToOffer,
     packLabel: packLabel, proposalPreview: proposalPreview, asChange: asChange,
     pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine,
-    restriction: restriction, dayDone: dayDone
+    restriction: restriction, dayDone: dayDone, pageRefused: pageRefused, unreported: unreported
   };
 })();

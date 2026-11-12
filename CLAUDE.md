@@ -202,8 +202,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   is `lib/assistantScreen` (tested): blocked or paused, the API's sentence and Chat with us; a free account out of
   credits, "Notes is part of Pro" and the app's Upgrade; a Pro member, when they come back; never a purchase or a word of
   the website (a balance bought there stays in the credits line). Its stream (`lib/assistantStream`) is open only while
-  a turn waits and the screen is in front, its `ready` the one read; a send that failed or went unanswered is looked for
-  in the thread before it can go again (`landedTurn`: no Idempotency-Key). Three ways in, each only while
+  a turn waits and the screen is in front, its `ready` the one read (one read at a time, as the web's); a send that failed
+  or went unanswered is looked for in every read of the thread until one shows it or one 30 s after the failure does not,
+  and Try again reads first and sends only if it is not there (`readForCheck`: no Idempotency-Key); leaving the
+  conversation leaves the box, its page and that check. A change applied whose `applied` was lost is told again on the
+  next read that still says offered (`unreported`, the web's too), and a page refused by the transcription allowance is
+  said in Notes' words (`pageRefused`, the web's too). Three ways in, each only while
   `GET /api/assistant` answered 200 (once a session per account, `lib/assistantAvailable`): Profile's "Notes" row, Result
   › More "Ask Notes about this sheet" (a saved or filed sheet; the Result takes in a change applied while it was behind)
   and Record › Sheet music's "Read and check it with Notes" (the page sent at once with "Read this page and check it.").

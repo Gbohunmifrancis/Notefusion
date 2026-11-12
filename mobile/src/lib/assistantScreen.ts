@@ -10,6 +10,9 @@
  *                  and is never offered anything to buy: the phone sells nothing), then the day's limit.
  *   landedTurn()   a message whose send failed or went unanswered, found in the thread read after it: it was taken all
  *                  the same, so it is never sent twice (the send has no Idempotency-Key).
+ *   readForCheck() what a read of the thread says of such a message: there (no Try again), surely not taken (a read
+ *                  `LANDING_WAIT_MS` after the failure without it), or not yet known (the check stays, and Try again
+ *                  reads again first and sends only if it is still not there).
  *
  * Pure: assistantAnswer's helpers are handed in (`import * as answers from "./assistantAnswer"`), as Fix a note is
  * handed to them, so this runs under `node --test` as it is.
@@ -71,6 +74,11 @@ export interface NotesScreenInput {
   sheetId: string | null;
   /** "What Notes can do" was shown on an earlier visit (`nf.notes.intro`). */
   introSeen: boolean;
+  /**
+   * Arrived from Record › Sheet music with a page, sent at once: the intro is not shown for that moment, so it is not
+   * counted as seen and the next visit shows it.
+   */
+  arrivingWithPage?: boolean;
 }
 
 export function notesScreen(
@@ -84,7 +92,7 @@ export function notesScreen(
     ? { kind: "thread" }
     : !home
       ? { kind: input.homeFailed ? "failed" : "loading" }
-      : { kind: "draft", intro: !input.introSeen, conversations: !input.sheetId, sheet: !!input.sheetId };
+      : { kind: "draft", intro: !input.introSeen && !input.arrivingWithPage, conversations: !input.sheetId, sheet: !!input.sheetId };
   return { body, box: boxFor(home, answers, now) };
 }
 
@@ -125,4 +133,44 @@ export function landedTurn<T extends Pick<AssistantTurn, "id" | "text" | "pageJo
     if (!had.has(t.id) && String(t.text ?? "").trim() === words && !!t.pageJobId === withPage) return t;
   }
   return null;
+}
+
+/**
+ * How long after a send failed its message may still turn up in the thread: the server may still be storing it (a page
+ * kept, its transcription submitted) when the answer is lost.
+ */
+export const LANDING_WAIT_MS = 30_000;
+
+/** A message whose send failed or went unanswered, looked for in the thread before it goes again. */
+export interface PendingCheck {
+  /** The conversation it was sent in. */
+  id: string;
+  /** The turns there when it was sent. */
+  before: string[];
+  text: string;
+  withPage: boolean;
+  /** When the send failed (ms since the epoch). */
+  failedAt: number;
+}
+
+export type CheckRead<T> =
+  /** Taken all the same: shown in the thread, never sent again, and no Try again. The check is done. */
+  | { kind: "landed"; turn: T }
+  /** Not in a read begun `LANDING_WAIT_MS` or more after the failure: it was not taken. The check is done. */
+  | { kind: "notTaken" }
+  /**
+   * Not there yet, and it may still turn up: the check stays, so every Try again reads the thread first and sends only
+   * when the message is still not there.
+   */
+  | { kind: "notYet" };
+
+/** What a read of the thread begun at `readAt` (ms) says of `check`'s message. */
+export function readForCheck<T extends Pick<AssistantTurn, "id" | "text" | "pageJobId">>(
+  check: PendingCheck,
+  turns: readonly T[],
+  readAt: number,
+): CheckRead<T> {
+  const turn = landedTurn(turns, check.before, check.text, check.withPage);
+  if (turn) return { kind: "landed", turn };
+  return readAt - check.failedAt >= LANDING_WAIT_MS ? { kind: "notTaken" } : { kind: "notYet" };
 }
