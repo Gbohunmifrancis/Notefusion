@@ -94,6 +94,8 @@ export function HelpScreen({ navigation }: Props) {
         <Button label="Chat with us" icon="chat" onPress={() => navigation.navigate("SupportChat")} />
         <Button label="Send feedback" icon="feedback" variant="secondary" onPress={() => openFeedback("Help")} />
       </Card>
+
+      <Text style={styles.credit}>Pro's crown illustration by Icons8 (icons8.com)</Text>
     </Screen>
   );
 }
@@ -171,5 +173,12 @@ const makeStyles = (c: Palette) =>
       color: c.textMuted,
       fontSize: 13,
       lineHeight: 20,
+    },
+
+    credit: {
+      ...typography.caption,
+      color: c.textFaint,
+      textAlign: "center",
+      marginTop: spacing.lg,
     },
   });
