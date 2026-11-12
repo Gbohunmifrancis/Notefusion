@@ -82,8 +82,11 @@ export function needsResync(backingSec: number, targetSec: number, limit = DRIFT
 
 // ── The balance ──────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Where the thumb starts: 40 % toward Backing, so the solfa is on top and the band under it. */
-export const DEFAULT_BALANCE = 0.4;
+/**
+ * Where the thumb starts: 15 % toward Backing, the solfa clearly on top and the band faint under it. It was 40 %, where
+ * the band's leftover voice and separation artefacts were heard against the notes.
+ */
+export const DEFAULT_BALANCE = 0.15;
 /** One screen-reader step. */
 export const BALANCE_STEP = 0.1;
 

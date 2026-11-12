@@ -30,7 +30,7 @@ const RATE_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
 test("the balance: the backing its share and the solfa the rest, never adding up past full; 40 % is 0.6 : 0.4", () => {
-  assert.equal(DEFAULT_BALANCE, 0.4);
+  assert.equal(DEFAULT_BALANCE, 0.15);
   assert.deepEqual(balanceVolumes(0), { solfa: 1, backing: 0 });
   const def = balanceVolumes(0.4);
   near(def.solfa, 0.6);
@@ -69,8 +69,8 @@ test("a screen reader hears 'backing 40 percent' and steps it by ten", () => {
   assert.equal(stepBalance(0, -1), 0);
 });
 
-test("the switch and the balance are remembered; anything unreadable is the default (on, 40 %)", () => {
-  assert.deepEqual(DEFAULT_BACKING_PREFS, { on: true, balance: 0.4 });
+test("the switch and the balance are remembered; anything unreadable is the default (on, 15 %)", () => {
+  assert.deepEqual(DEFAULT_BACKING_PREFS, { on: true, balance: 0.15 });
   assert.deepEqual(parseBackingPrefs(null), DEFAULT_BACKING_PREFS);
   assert.deepEqual(parseBackingPrefs("not json"), DEFAULT_BACKING_PREFS);
   assert.deepEqual(parseBackingPrefs("null"), DEFAULT_BACKING_PREFS);

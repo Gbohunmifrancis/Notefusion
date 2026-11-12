@@ -15,8 +15,8 @@
 (function () {
   "use strict";
 
-  /** Where the balance starts: 40 % toward Backing, so the solfa is on top and the band sits under it. */
-  var DEFAULT_BALANCE = 0.4;
+  /** Where the balance starts: 15 % toward Backing, the solfa clearly on top and the band faint under it (it was 40 %). */
+  var DEFAULT_BALANCE = 0.15;
 
   function secondsPerBeat(clock) {
     var tempo = Number(clock.tempo);

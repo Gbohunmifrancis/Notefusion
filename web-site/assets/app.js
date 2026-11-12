@@ -4191,7 +4191,7 @@
   // once, as the sheet opens: the fresh job's while the API holds it, else the saved sheet's (only an upload keeps it; a
   // song from a link never does). A transposed sheet's backing sits out, with a way back to the song's key.
   var BACKING_KEY = "nf.web.backing";
-  var BALANCE_DEFAULT = Math.round(((window.NfBackingClock && window.NfBackingClock.DEFAULT_BALANCE) || 0.4) * 100);
+  var BALANCE_DEFAULT = Math.round(((window.NfBackingClock && window.NfBackingClock.DEFAULT_BALANCE) || 0.15) * 100);
   var backingPref = null;
   function backingPrefs() {
     if (backingPref) return backingPref;

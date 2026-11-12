@@ -1041,7 +1041,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   The worker's `beat_times_sec` (separated songs with a backing only; `transcriber._beat_map`, bench
   `python -m tests.accuracy.song_clock`) is notation beat i's time in the recording, so a band that drifts stays in
   step (the rounded `tempo` alone drifts by beats); clients map a beat through it (`lib/backingClock.ts` ↔
-  `assets/backing-clock.js`, same tests), play the backing pitch-kept under the solfa with a Solfa↔Backing balance (the
+  `assets/backing-clock.js`, same tests), play the backing pitch-kept under the solfa with a Solfa↔Backing balance that starts at 15% Backing (the
   backing its share and the solfa the rest, never adding up past full: two at full clipped on every loud beat; the web's
   backing goes through the piano's soft limiter), move it while both play only for a drift that holds (`watchDrift`: past
   80 ms for 400 ms, a small one at most every 3 s; a silent 40 ms placement before it starts; the phone reads the backing
