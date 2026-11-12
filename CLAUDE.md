@@ -132,10 +132,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   live numbers, brief, asks and alerts are read every time; the console reads on the live feed's word at most every 30 s
   (the first event at once, a busy spell as one read) and otherwise every 5 min while in sight. The watch's failure look
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
-  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, in phase 1 on the web app only
-  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200) and for admins only. `Assistant__Enabled` (default
-  off) and `Assistant__AdminsOnly` (default on; `AssistantAccess` re-reads the role) gate every route, else a 404
-  `ASSISTANT_OFF`; production sets them from the deploy variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`. Credits
+  Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app only
+  (`/app?view=assistant`, shown when `GET /api/assistant` answers 200), open to every signed-in account in production
+  since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
+  `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
+  variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
+  it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
+  Wikimedia, the credits and the misuse rules. Credits
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
   account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`, none on
   sale yet), at most 40 a UTC day; a message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
@@ -156,9 +159,27 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   pictures, fixes and addresses its turn's tools returned; Claude gets first name, plan, credits and time zone, never an email
   address, and page or article text is material, never instructions. Pages are deleted after 7 days (R2 `assistant/{user}/`,
   swept even while off); a conversation is kept until deleted (its words scrubbed, its turn rows kept for the credits) or the
-  account goes. Entities in `Core/Entities/AssistantConversation.cs`, `Infrastructure/Assistant`, `AssistantController`
-  (`api/assistant`), web `assets/assistant-*.js`, the console's Notes page (`/notes`, `GET /api/admin/analytics/assistant`:
-  use, failures, tools, proposals and cost per credit, never what was said); `find_hymns`/`hymn_story` read
+  account goes. Misuse (`AssistantAbuse`, read off the turn rows; `AssistantRestriction`, one row an account): a send (in its
+  lease, before the credits) is refused 403 `ASSISTANT_BLOCKED` while an admin has switched Notes off on the account (a
+  reason of 1–300 characters; an admin's too), `ASSISTANT_PAUSED` while Claude has declined `Assistant__DeclinedPausesAt` (3)
+  of its requests in 24 h (`AI_DECLINED`, a chat's refusal only, kept through a delete; never an admin; Clear pause stamps
+  `ClearedDeclinesAtUtc`, after which only new ones count) and `ASSISTANT_DAILY_LIMIT` past `Assistant__MessagesPerDay` (60)
+  turns a UTC day whatever came of them (0 turns either off; the home's `messagesLeftToday`, null uncapped), and a turn left
+  waiting by a block or pause fails uncharged; reading and deleting stay, and the web puts the API's sentence, a pause's end
+  in the member's own time and Chat with us in the message box's place (`assistant-answer.js` `restriction`; such turns and a
+  declined one never say "ask again", `failedLine`). The console's Notes page leads with Needs a look
+  (`AdminAssistantController`, `GET /api/admin/assistant/flags`: a declined request in 30 days or a restriction, names and
+  counts; the list itself wants no fresh unlock and is not audited), each row with View declined (`…/flags/{id}/declined`:
+  only the declined requests' words, 30 days, at most 50, never an answer or a title, a deleted conversation's "Removed by
+  the member"; on screen 2 minutes, gone when the console locks), Block/Unblock and Clear pause, as an account's Notes card
+  has Block/Unblock and Clear pause; View declined, Block/Unblock and Clear pause each want a fresh unlock and are in the
+  audit log (`ReadNotesDeclined` on every read, `BlockNotes` with its reason, `UnblockNotes`, `ClearNotesPause`); an account
+  Notes paused (never an admin's or the team's) rings every admin's console and phone once a day ("Notes paused for …",
+  `SendAdminConsoleAlertsCommand`; a phone's names left out, quiet hours and mute kept, as the activity alerts keep them).
+  Entities in `Core/Entities/AssistantConversation.cs`, `Infrastructure/Assistant`,
+  `AssistantController` (`api/assistant`), web `assets/assistant-*.js`, the console's Notes page (`/notes`,
+  `GET /api/admin/analytics/assistant`: use, failures, tools, proposals and cost per credit, never what was said beyond the
+  declined requests); `find_hymns`/`hymn_story` read
   `Assistant/Catalogue/hymn-catalogue.json`, built by `tools/blog/lib/assistant-catalogue.mjs`. Benches
   (`tests/NoteFusion.Tests/Assistant/Bench`, `notes-bench.yml`; Claude is called only with `NOTES_BENCH=1` and
   `ANTHROPIC_API_KEY`): explain my sheet 95% right, page check 80% of planted mistakes flagged with at most 1 false alarm a

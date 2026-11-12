@@ -23,6 +23,8 @@ public static class AssistantSettingsResolver
             FreeOnce = Count(section["FreeOnce"], d.FreeOnce),
             PackCredits = Count(section["PackCredits"], d.PackCredits),
             DailyCeiling = Count(section["DailyCeiling"], d.DailyCeiling),
+            DeclinedPausesAt = Count(section["DeclinedPausesAt"], d.DeclinedPausesAt),
+            MessagesPerDay = Count(section["MessagesPerDay"], d.MessagesPerDay),
             MessageCredits = Count(section["MessageCredits"], d.MessageCredits),
             PageCredits = Count(section["PageCredits"], d.PageCredits),
             LookupCredits = Count(section["LookupCredits"], d.LookupCredits),

@@ -78,7 +78,12 @@ public sealed class GetAssistantHomeQueryHandler(
             .Take(GetAssistantHomeQuery.Conversations)
             .Select(c => new AssistantConversationDto(c.Id, c.Title, c.SheetId, c.UpdatedAtUtc))
             .ToListAsync(ct);
-        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations);
+        var state = await AssistantAbuse.StateAsync(db, userId, settings, clock.UtcNow, ct);
+        var restriction = state.Blocked || state.Paused
+            ? new AssistantRestrictionDto(state.Blocked, state.Paused, state.PausedUntilUtc)
+            : null;
+        int? messagesLeft = settings.MessagesPerDay > 0 ? Math.Max(0, settings.MessagesPerDay - state.MessagesToday) : null;
+        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations, restriction, messagesLeft);
     }
 }
 
@@ -257,7 +262,9 @@ public sealed record SendAssistantMessageCommand(
 /// <summary>
 /// In order: access; the message itself (<see cref="SendAssistantMessageCommand"/>'s rules); Claude set up (<see cref="AiErrors.Off"/>);
 /// the message's own gate lease (<see cref="AssistantGate"/>); the caller's conversation, read under the lease (a delete holds it
-/// too); the day's ceiling, then the credits (<see cref="AssistantErrors.DailyLimit"/> before <see cref="AssistantErrors.NoCredits"/>);
+/// too); the misuse rules, also under the lease (<see cref="AssistantAbuse"/>: an admin's block, the automatic pause, which never
+/// stops an admin, and the day's count of messages, <see cref="AssistantSettings.MessagesPerDay"/>, whatever they cost); the
+/// day's ceiling, then the credits (<see cref="AssistantErrors.DailyLimit"/> before <see cref="AssistantErrors.NoCredits"/>);
 /// a phone named for a free account's credits (<see cref="AssistantErrors.DeviceRequired"/>); with a page, the page made ready for
 /// Claude and kept, then sent for transcription as it was uploaded (a refusal deletes the kept page and is the message's refusal,
 /// with the transcription's own code); and the turn queued holding its credits, which rings the turn worker as it is saved.
@@ -304,6 +311,15 @@ public sealed class SendAssistantMessageCommandHandler(
             .FirstOrDefaultAsync(c => c.Id == request.ConversationId && c.UserId == userId && c.DeletedAtUtc == null, ct);
         if (conversation is null)
             return AssistantErrors.NotFound;
+
+        // Under the lease too, so a block or a pause written as this message waited for it still stops it.
+        var state = await AssistantAbuse.StateAsync(db, userId, settings, clock.UtcNow, ct);
+        if (state.Blocked)
+            return AssistantErrors.Blocked;
+        if (state.Paused)
+            return AssistantErrors.Paused;
+        if (settings.MessagesPerDay > 0 && state.MessagesToday >= settings.MessagesPerDay)
+            return AssistantErrors.DailyLimit;
 
         var hasPage = request.Page is not null;
         var hold = AssistantCredits.HoldFor(hasPage, settings);

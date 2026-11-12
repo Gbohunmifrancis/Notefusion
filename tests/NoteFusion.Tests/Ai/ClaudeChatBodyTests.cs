@@ -61,8 +61,12 @@ public sealed class ClaudeChatBodyTests
     }
 
     [Fact]
-    public void A_refused_reply_is_a_failure() =>
-        Assert.True(ClaudeClient.ReadReply("""{"stop_reason":"refusal","content":[]}""").IsFailure);
+    public void A_refused_reply_is_declined_and_only_a_chat_reads_it_so()
+    {
+        Assert.Equal(AiErrors.Declined, ClaudeClient.ReadReply("""{"stop_reason":"refusal","content":[]}""").Error);
+        // Every other Claude caller (AskAsync) keeps its plain failure.
+        Assert.Equal("AI_FAILED", ClaudeClient.Read("""{"stop_reason":"refusal","content":[]}""").Error.Code);
+    }
 
     [Fact]
     public void A_reply_cut_off_at_max_tokens_is_a_failure() =>

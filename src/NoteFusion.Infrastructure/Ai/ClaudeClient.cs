@@ -160,7 +160,10 @@ internal sealed class ClaudeClient : IClaude
         return body;
     }
 
-    /// <summary>A turn's reply: refusals and cut-off answers are failures; the whole content array is kept.</summary>
+    /// <summary>
+    /// A turn's reply: a refusal is <see cref="AiErrors.Declined"/> (Notes counts those) and a cut-off answer a failure; the
+    /// whole content array is kept.
+    /// </summary>
     public static Result<ClaudeReply> ReadReply(string text)
     {
         try
@@ -169,7 +172,7 @@ internal sealed class ClaudeClient : IClaude
             var root = doc.RootElement;
             var stop = root.TryGetProperty("stop_reason", out var s) ? s.GetString() : null;
             if (stop == "refusal")
-                return AiErrors.Failed("it was declined.");
+                return AiErrors.Declined;
             if (stop == "max_tokens")
                 return AiErrors.Failed("the answer ran too long.");
             if (stop is null)

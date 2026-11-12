@@ -72,6 +72,12 @@ public class AssistantTurn : BaseEntity
     public const int StageMaxLength = 120;
     public const int ToolsMaxLength = 400;
 
+    /// <summary>
+    /// The <see cref="ErrorCode"/> of a turn Claude declined (the Application's <c>AiErrors.Declined</c>): counted towards
+    /// Notes' automatic pause, and kept through <see cref="Scrub"/> so deleting the conversation does not undo it.
+    /// </summary>
+    public const string DeclinedCode = "AI_DECLINED";
+
     private AssistantTurn() { } // EF Core
 
     public Guid ConversationId { get; private set; }
@@ -170,14 +176,16 @@ public class AssistantTurn : BaseEntity
 
     /// <summary>
     /// Its conversation was deleted: what was asked and answered is cleared, while the pool, the credits held and charged, the
-    /// token counts, the device and the time stay, so the credits and the console still count it. The page goes separately.
+    /// token counts, the device and the time stay, so the credits and the console still count it, and so does a declined
+    /// turn's code (<see cref="DeclinedCode"/>), so the requests Claude declined still count. The page goes separately.
     /// </summary>
     public void Scrub()
     {
         Text = string.Empty;
         AnswerJson = null;
         Stage = null;
-        ErrorCode = null;
+        if (ErrorCode != DeclinedCode)
+            ErrorCode = null;
     }
 
     /// <summary>The photo or PDF behind the question is gone from the store; the turn no longer points at it.</summary>

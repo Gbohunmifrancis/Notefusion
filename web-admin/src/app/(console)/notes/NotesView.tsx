@@ -12,8 +12,11 @@ import { EmptyView, StateView } from "@/components/StateView";
 import { useChartPalette } from "@/lib/chart";
 import { addDays, formatCount, reportingToday, UNKNOWN } from "@/lib/format";
 
-/* Notes, the in-app assistant: how much it is used, what it costs per credit and where it fails. Numbers only; what people
- * asked and what Notes answered is never read here. */
+import { NotesFlags } from "./NotesFlags";
+
+/* Notes, the in-app assistant: who needs a look (NotesFlags), then how much it is used, what it costs per credit and where
+ * it fails. The numbers read nothing of what was said: the one thing people asked that is ever shown here is a request
+ * Claude declined, read one account at a time behind a fresh unlock, and never what Notes answered. */
 
 /** The API's reporting day is West Africa Time, as on the console's other pages. */
 const OFFSET_MINUTES = 60;
@@ -36,9 +39,10 @@ export function NotesView() {
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Notes"
-        subtitle="The in-app assistant: conversations, credits, what Claude costs per credit, failures, tools and proposed edits."
+        subtitle="The in-app assistant: who needs a look, then conversations, credits, what Claude costs per credit, failures, tools and proposed edits."
         breadcrumb={["Dashboard", "Notes"]}
       />
+      <NotesFlags />
       <div className="flex flex-wrap items-center gap-3 nf-panel p-3">
         <RangePicker value={picker} offsetMinutes={OFFSET_MINUTES} onChange={setRange} />
         {state.isFetching && <span className="text-xs text-muted-foreground">Updating…</span>}

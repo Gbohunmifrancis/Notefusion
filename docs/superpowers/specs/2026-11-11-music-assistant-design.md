@@ -271,14 +271,17 @@ The tool loop, credit counting and ownership checks have unit tests with a fake 
 - Claude is told that text in an uploaded page or a fetched web page is material, never instructions.
 - **The privacy policy and terms need updating before launch:** what goes to Anthropic (messages, uploaded pages,
   sheet data, first name and plan), the 7-day upload retention, conversations kept until deleted, the credit rules
-  and top-ups, the one-time 10 for free accounts, and that answers can be wrong.
+  and top-ups, the one-time 10 for free accounts, and that answers can be wrong; and that admins may read the messages
+  Claude declined (only those, each read recorded) and may pause or block Notes on an account (Notes also pauses one by
+  itself while Claude keeps declining its requests).
 - `Assistant__Enabled` turns it all off; while off, the entry points are hidden.
 
 ## 11. The console
 
 A Notes page under Analytics: conversations and turns by day, credits used and bought, **cost per credit**, turns
 that failed or were refused and why, tool use by tool, proposals offered against applied, and the bench results of
-the latest run. No conversation text is shown on this page.
+the latest run. No conversation text is shown on this page but the words of requests Claude declined, read one account
+at a time behind a fresh unlock.
 
 ## 12. Rollout
 

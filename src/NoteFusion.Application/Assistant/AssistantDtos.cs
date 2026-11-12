@@ -23,8 +23,20 @@ public sealed record AssistantTurnDto(
     Guid Id, int Index, string Text, string Status, string? Stage, string? PageJobId, JsonNode? Answer, string? ErrorCode,
     int CreditsCharged, DateTime CreatedAtUtc);
 
-/// <summary><c>GET /api/assistant</c>: the credits and the newest conversations.</summary>
-public sealed record AssistantHomeDto(AssistantCreditsDto Credits, IReadOnlyList<AssistantConversationDto> Conversations);
+/// <summary>
+/// Why this account cannot send to Notes now: an admin switched it off (<c>Blocked</c>), or it is paused until
+/// <c>PausedUntilUtc</c> (<see cref="AssistantAbuse"/>). Reading and deleting conversations go on either way.
+/// </summary>
+public sealed record AssistantRestrictionDto(bool Blocked, bool Paused, DateTime? PausedUntilUtc);
+
+/// <summary>
+/// <c>GET /api/assistant</c>: the credits, the newest conversations, <c>Restriction</c> while the account may not send (null
+/// otherwise), and the messages today still takes (<see cref="AssistantSettings.MessagesPerDay"/> less every message sent this
+/// UTC day, whatever came of it; null while there is no cap).
+/// </summary>
+public sealed record AssistantHomeDto(
+    AssistantCreditsDto Credits, IReadOnlyList<AssistantConversationDto> Conversations, AssistantRestrictionDto? Restriction,
+    int? MessagesLeftToday);
 
 /// <summary><c>GET /api/assistant/conversations/{id}</c>: the conversation and its turns, oldest first.</summary>
 public sealed record AssistantThreadDto(AssistantConversationDto Conversation, IReadOnlyList<AssistantTurnDto> Turns);

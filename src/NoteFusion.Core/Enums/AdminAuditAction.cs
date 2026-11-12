@@ -111,5 +111,17 @@ public enum AdminAuditAction
     CancelSocialPost = 37,
 
     /// <summary>An admin retried a post that failed.</summary>
-    RetrySocialPost = 38
+    RetrySocialPost = 38,
+
+    /// <summary>An admin read the words of an account's Notes requests that Claude declined (nothing else of its conversations).</summary>
+    ReadNotesDeclined = 39,
+
+    /// <summary>An admin switched Notes off on an account (their reason is the note).</summary>
+    BlockNotes = 40,
+
+    /// <summary>An admin switched Notes back on for an account.</summary>
+    UnblockNotes = 41,
+
+    /// <summary>An admin cleared an account's automatic Notes pause: the requests declined until then no longer count.</summary>
+    ClearNotesPause = 42
 }

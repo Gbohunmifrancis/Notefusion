@@ -13,7 +13,9 @@
  * `sources` and pictures only from its `pictures`, each checked to be a web address (assistant-answer.js). A change
  * Notes offers is made on the sheet as it is at that moment (read again just before, never a copy kept from earlier),
  * through Fix a note (sheet-edit.js), and kept as Fix a note keeps one (PUT /api/library/{id}/notes), before the API is
- * told it was applied. Plain script, no build step.
+ * told it was applied. While Notes is switched off or paused on the account (the home's `restriction`, or a send refused
+ * ASSISTANT_BLOCKED/ASSISTANT_PAUSED), the message box gives way to the API's sentence, when a pause lifts and "Chat with
+ * us"; the conversations are still read and deleted. Plain script, no build step.
  */
 (function () {
   "use strict";
@@ -48,6 +50,7 @@
   var convsSig = null, headSig = null; // the conversations row and the conversation's heading, likewise
   var stream = null, poll = null, reopen = null, failures = 0, reading = null, readAgain = false;
   var page = null, notation = "staff", sending = false, progress = null;
+  var lift = null;                   // the read of home when a pause on the account runs out
 
   // ── Small DOM helpers ────────────────────────────────────────────────────
   function el(tag, cls, text) {
@@ -185,6 +188,7 @@
       home = h || { credits: null, conversations: [] };
       homeError = null;
       if (thread && thread.conversation) mergeConversation(thread.conversation);
+      liftAt(A.restriction(home.restriction, new Date()));
       renderHead(); renderConvs(); renderConvHead(); renderCompose();
     }, function (err) {
       if (g !== gen) return;
@@ -193,6 +197,14 @@
       renderHead();
     });
   }
+  /** A pause on the account that runs out while the view is open: the box comes back then, read again from the API. */
+  function liftAt(held) {
+    if (lift) { clearTimeout(lift); lift = null; }
+    if (!held || !held.until || !opened) return;
+    var g = gen;
+    lift = setTimeout(function () { lift = null; if (g === gen && opened) loadHome(); }, Math.max(0, held.until.getTime() - Date.now()) + 1000);
+  }
+
   /** Notes was switched off (or this account let out) while the view was open: it says so, and app.js hides the ways in. */
   function off() {
     stopListening();
@@ -408,10 +420,12 @@
   function renderCompose() {
     if (!ui) return;
     var c = ui.c, credits = home && home.credits;
-    var out = !!credits && credits.remaining <= 0;
-    renderOut(out ? credits : null);
-    c.form.classList.toggle("hidden", out);
-    var dayDone = !!credits && !out && credits.dailyLeft <= 0;
+    var held = A.restriction(home && home.restriction, new Date());
+    var out = !held && !!credits && credits.remaining <= 0;
+    renderOut(out ? credits : null, held);
+    c.form.classList.toggle("hidden", out || !!held);
+    showFollows(!held);
+    var dayDone = !out && A.dayDone(home);
     c.note.textContent = dayDone ? "That's as much as Notes answers in one day. Ask again tomorrow." : "";
     c.note.classList.toggle("hidden", !dayDone);
     c.send.disabled = sending || dayDone;
@@ -437,12 +451,23 @@
     p.classList.toggle("hidden", !on);
   }
 
-  /** Out of credits: the box gives way to what comes next. */
-  function renderOut(credits) {
+  /**
+   * Out of credits, or Notes switched off or paused on the account (`held`, assistant-answer.js restriction()): the box
+   * gives way to what comes next. Held, that is the API's sentence, when a pause lifts, and the support chat.
+   */
+  function renderOut(credits, held) {
     var box = ui.out;
     box.innerHTML = "";
     box.classList.remove("is-upsell");
-    box.classList.toggle("hidden", !credits);
+    box.classList.toggle("hidden", !credits && !held);
+    if (held) {
+      box.appendChild(el("p", null, held.text));
+      if (held.when) box.appendChild(el("p", null, held.when));
+      var chat = button("btn btn-ghost", "Chat with us");
+      chat.addEventListener("click", function () { track("Notes: chat with us"); openSupport(); });
+      box.appendChild(chat);
+      return;
+    }
     if (!credits) return;
     if (credits.pro) {
       var back = A.backOn(credits);
@@ -459,6 +484,18 @@
       b.addEventListener("click", function () { track("Notes: see Pro"); ctx.openUpgrade(); });
       box.appendChild(b);
     }
+  }
+
+  /**
+   * The support chat (support.js), on its messages. Its button steps aside while Notes is open, but is still the way in:
+   * pressed for the panel, then the panel's "Send us a message". Without it (support.js not loaded), /app opens the chat.
+   */
+  function openSupport() {
+    var b = document.querySelector(".nf-support-btn");
+    if (!b) { location.href = "/app?support=1"; return; }
+    if (b.getAttribute("aria-expanded") !== "true") b.click();
+    var messages = document.querySelector('.nf-support [data-go="messages"]');
+    if (messages) messages.click();
   }
 
   /** What Notes does, before the first message. */
@@ -526,6 +563,12 @@
     // Turns that did not change stay where they are (an image keeps its place, a focused button its focus).
     Array.prototype.slice.call(box.childNodes).forEach(function (n) { if (nodes.indexOf(n) < 0) box.removeChild(n); });
     nodes.forEach(function (n, i) { if (box.childNodes[i] !== n) box.insertBefore(n, box.childNodes[i] || null); });
+    showFollows(!A.restriction(home && home.restriction, new Date()));
+  }
+
+  /** The suggested questions (the intro's and an answer's) only fill the box: while Notes is held and the box is gone, so are they. */
+  function showFollows(on) {
+    if (ui) ui.thread.querySelectorAll(".nt-follows").forEach(function (n) { n.classList.toggle("hidden", !on); });
   }
 
   /**
@@ -827,8 +870,15 @@
       loadHome();
     }).catch(function (err) {
       if (g !== gen || (err && err.message === "left")) return;
+      var code = err && err.code;
+      if (home && (code === "ASSISTANT_BLOCKED" || code === "ASSISTANT_PAUSED")) {
+        // Switched off or paused since the view last read it: the box gives way to its sentence, and home says until when.
+        home.restriction = { blocked: code === "ASSISTANT_BLOCKED", paused: code === "ASSISTANT_PAUSED", pausedUntilUtc: null };
+        loadHome();
+        return;
+      }
       say(message(err, "That didn't send. Please try again."));
-      if (err && (err.code === "ASSISTANT_NO_CREDITS" || err.code === "ASSISTANT_DAILY_LIMIT")) loadHome();
+      if (code === "ASSISTANT_NO_CREDITS" || code === "ASSISTANT_DAILY_LIMIT") loadHome();
     }).then(function () {
       if (g !== gen) return;
       sending = false; progress = null;
@@ -938,6 +988,7 @@
   function leave() {
     opened = false;
     stopListening();
+    liftAt(null);
     document.body.classList.remove("nf-in-notes");
   }
   function reset() {

@@ -21,7 +21,8 @@ namespace NoteFusion.Application.Assistant;
 /// it answers with the JSON (<see cref="AssistantAnswer"/>) or <see cref="AssistantSettings.MaxToolRounds"/> run out. The turn's
 /// progress is told on the conversation's stream after each save, and its credits are charged from what it did: a message or a
 /// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing, and so is a page turn
-/// whose page the engine could not read, or had not read by the end of <c>read_page</c>'s wait. Every save of the turn
+/// whose page the engine could not read, or had not read by the end of <c>read_page</c>'s wait, and one whose account was blocked
+/// or paused while it waited (<see cref="AssistantAbuse"/>), which never reaches Claude. Every save of the turn
 /// lands only on the status it was read with: once the sweep has failed it, the next save throws
 /// <see cref="DbUpdateConcurrencyException"/> out of <see cref="RunAsync"/> rather than overwrite it.
 /// </summary>
@@ -67,6 +68,16 @@ public sealed class AssistantTurnRunner(
             turn.Scrub();
             await SaveAndTellAsync(turn, ct);
             await AssistantPages.DeleteAsync(db, uploads, [turn]);
+            return;
+        }
+
+        // Blocked, or paused (an admin never is), since it was queued (AssistantAbuse): never run, charged nothing.
+        var state = await AssistantAbuse.StateAsync(db, turn.UserId, settings, clock.UtcNow, ct);
+        if (state.Blocked || state.Paused)
+        {
+            turn.Fail(state.Blocked ? AssistantErrors.Blocked.Code : AssistantErrors.Paused.Code, clock.UtcNow);
+            await SaveAndTellAsync(turn, ct);
+            log.LogInformation("Notes turn {TurnId} not run: {Code}", turn.Id, turn.ErrorCode);
             return;
         }
 

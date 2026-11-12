@@ -153,5 +153,8 @@ public interface IApplicationDbContext
     DbSet<AssistantTurn> AssistantTurns { get; }
     DbSet<AssistantProposal> AssistantProposals { get; }
 
+    /// <summary>Accounts an admin blocked from Notes, or whose automatic pause an admin cleared.</summary>
+    DbSet<AssistantRestriction> AssistantRestrictions { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

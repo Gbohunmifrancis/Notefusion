@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Admin.Attention;
 using NoteFusion.Application.Admin.PaymentAlerts;
+using NoteFusion.Application.Assistant;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
@@ -49,7 +50,10 @@ public sealed record AdminConsoleAlertRun(IReadOnlyList<string> Alerted, int Fai
 /// is when each key last rang (the worker's memory): a key inside its cooldown stays quiet. Admins' and internal
 /// accounts are left out of every count. Successful payments ring from <c>SendPaymentAlertsCommand</c>.
 /// YouTube turning the worker's sign-in cookies down rings too, on the admins' phones as well, once a day until fresh
-/// ones are in (<see cref="ITranscriptionApi.GetLinkHealthAsync"/>): linked songs fail from that moment.
+/// ones are in (<see cref="ITranscriptionApi.GetLinkHealthAsync"/>): linked songs fail from that moment. So does an account
+/// Notes paused (<see cref="AssistantAbuse"/>: Claude declined <see cref="AssistantSettings.DeclinedPausesAt"/> of its requests
+/// in 24 hours, counted since an admin last cleared its pause), once a day an account; one already blocked is left alone. Its
+/// phone push keeps each phone's names-left-out, quiet hours and mute, as the activity alerts do.
 /// </summary>
 public sealed record SendAdminConsoleAlertsCommand(
     DateTime AfterUtc, DateTime UntilUtc, IReadOnlyDictionary<string, DateTime> LastAlerted)
@@ -65,21 +69,28 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 
     public const string CookiesKey = "youtube-cookies";
 
+    /// <summary>An account Notes paused rings again this long after it last did, while it stays paused.</summary>
+    public static readonly TimeSpan NotesPausedCooldown = TimeSpan.FromHours(24);
+
+    public static string NotesPausedKey(Guid userId) => $"notes-paused:{userId}";
+
     private readonly IApplicationDbContext _db;
     private readonly IWebPushSender _push;
     private readonly AdminConsoleAlertSettings _settings;
     private readonly ITranscriptionApi? _transcriber;
     private readonly IPushSender? _phones;
+    private readonly AssistantSettings _assistant;
 
     public SendAdminConsoleAlertsCommandHandler(
         IApplicationDbContext db, IWebPushSender push, AdminConsoleAlertSettings? settings = null,
-        ITranscriptionApi? transcriber = null, IPushSender? phones = null)
+        ITranscriptionApi? transcriber = null, IPushSender? phones = null, AssistantSettings? assistant = null)
     {
         _db = db;
         _push = push;
         _settings = settings ?? new AdminConsoleAlertSettings();
         _transcriber = transcriber;
         _phones = phones;
+        _assistant = assistant ?? new AssistantSettings();
     }
 
     public async Task<Result<AdminConsoleAlertRun>> Handle(SendAdminConsoleAlertsCommand request, CancellationToken ct)
@@ -175,14 +186,45 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
         foreach (var post in drafts)
             alerts.Add(($"tiktok-inbox:{post.Id}", AdminConsoleAlertCopy.TikTokDraft(post.Id, post.Caption)));
 
+        // The alerts the admins should hear of away from the console too: their phones, as the security alerts go.
+        var forPhones = new List<(WebPushNotification Push, string Kind)>();
+        // Accounts Notes paused, for the phones as the activity alerts go: each phone's names, quiet hours and mute.
+        var notesForPhones = new List<(string? Name, int Declined, Guid UserId)>();
+
         // YouTube turned the worker's sign-in cookies down: linked songs are failing until fresh ones are in.
-        WebPushNotification? cookies = null;
         var rangCookiesAt = request.LastAlerted.TryGetValue(CookiesKey, out var rang) ? rang : (DateTime?)null;
         if (_transcriber is not null && (rangCookiesAt is null || until - rangCookiesAt >= CookiesCooldown)
             && await _transcriber.GetLinkHealthAsync(ct) is { IsSuccess: true, Value.Rejected: true })
         {
-            cookies = AdminConsoleAlertCopy.YouTubeCookies();
+            var cookies = AdminConsoleAlertCopy.YouTubeCookies();
             alerts.Add((CookiesKey, cookies));
+            forPhones.Add((cookies, "health"));
+        }
+
+        // Accounts Notes paused: as many declined requests in 24 hours as pause one, counted after an admin's clear.
+        if (_assistant.DeclinedPausesAt > 0)
+        {
+            var dayAgo = until - AssistantAbuse.PauseWindow;
+            var paused = await _db.AssistantTurns.AsNoTracking()
+                // Failed first, so the (Status, CreatedAtUtc) index serves it: a declined turn is always a failed one.
+                .Where(t => t.Status == AssistantTurnStatus.Failed && t.ErrorCode == AssistantTurn.DeclinedCode
+                            && t.CreatedAtUtc > dayAgo && t.CreatedAtUtc <= until
+                            && real.Any(u => u.Id == t.UserId)
+                            && !_db.AssistantRestrictions.Any(r => r.UserId == t.UserId
+                                                                   && (r.Blocked || r.ClearedDeclinesAtUtc >= t.CreatedAtUtc)))
+                .GroupBy(t => t.UserId)
+                .Select(g => new { UserId = g.Key, Count = g.Count() })
+                .Where(g => g.Count >= _assistant.DeclinedPausesAt)
+                .ToListAsync(ct);
+            foreach (var account in paused)
+            {
+                var key = NotesPausedKey(account.UserId);
+                if (request.LastAlerted.TryGetValue(key, out var at) && until - at < NotesPausedCooldown)
+                    continue;
+                var name = await _db.Users.Where(u => u.Id == account.UserId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+                alerts.Add((key, AdminConsoleAlertCopy.NotesPaused(name, account.Count, account.UserId)));
+                notesForPhones.Add((name, account.Count, account.UserId));
+            }
         }
 
         if (alerts.Count == 0)
@@ -190,16 +232,48 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 
         foreach (var (_, push) in alerts)
             await AdminConsolePush.SendToAdminsAsync(_db, _push, push, ct);
-        if (cookies is not null && _phones is not null)
+        if ((forPhones.Count > 0 || notesForPhones.Count > 0) && _phones is not null)
         {
-            // An outage the admins should hear of away from the console: their phones too, as the security alerts go.
             var phones = await AdminAlertDevices.ReadAsync(AdminAlertDevices.Query(_db), _db, ct);
             if (phones.Count > 0)
-                await _phones.SendToDevicesAsync(phones.Select(p => p.Token).ToList(), new PushMessage(
-                    cookies.Title, cookies.Body, new Dictionary<string, string> { ["kind"] = "health" },
-                    Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: 3600), ct);
+            {
+                foreach (var (push, kind) in forPhones)
+                    await _phones.SendToDevicesAsync(phones.Select(p => p.Token).ToList(), new PushMessage(
+                        push.Title, push.Body, new Dictionary<string, string> { ["kind"] = kind },
+                        Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: 3600), ct);
+                if (notesForPhones.Count > 0)
+                    await SendNotesToPhonesAsync(_phones, phones, notesForPhones, until, ct);
+            }
         }
         return new AdminConsoleAlertRun(alerts.Select(a => a.Key).ToList(), failed.Count);
+    }
+
+    /// <summary>
+    /// The Notes-paused alerts to the admins' phones, grouped as <c>SendAdminActivityAlertsCommand</c> groups them: silent on
+    /// the quiet channel while a phone is muted or in its quiet hours, and "Notes paused for an account" to a phone that
+    /// asked for names left out.
+    /// </summary>
+    private static async Task SendNotesToPhonesAsync(
+        IPushSender sender, IReadOnlyList<AdminAlertDevice> phones, IReadOnlyList<(string? Name, int Declined, Guid UserId)> notes,
+        DateTime now, CancellationToken ct)
+    {
+        foreach (var group in phones
+                     .Select(d => (Device: d, Quiet: PaymentAlertChannels.QuietFor(d.ChannelVersion), Hushed: PaymentAlertChannels.For(
+                         d.Sound, d.Vibrate, d.QuietAtNight, d.MutedUntilUtc, d.TimeZone, now, d.ChannelVersion).Channel
+                         == PaymentAlertChannels.QuietFor(d.ChannelVersion)))
+                     .GroupBy(x => (x.Hushed, x.Quiet, x.Device.HideNames)))
+        {
+            var tokens = group.Select(x => x.Device.Token).ToList();
+            foreach (var (name, declined, userId) in notes)
+            {
+                var push = AdminConsoleAlertCopy.NotesPaused(group.Key.HideNames ? null : name, declined, userId);
+                await sender.SendToDevicesAsync(tokens, new PushMessage(
+                    push.Title, push.Body, new Dictionary<string, string> { ["kind"] = "notes" },
+                    Sound: group.Key.Hushed ? null : "default",
+                    ChannelId: group.Key.Hushed ? group.Key.Quiet : "admin-activity",
+                    TimeToLiveSeconds: 3600), ct);
+            }
+        }
     }
 }
 
@@ -317,6 +391,19 @@ public static class AdminConsoleAlertCopy
     public static WebPushNotification EveryoneFlood(int count, int minutes)
         => new($"{count} transcriptions in {minutes} minutes",
             "The worker is busier than usual. Check the queue and System Health.", "nf-flood-all", "/health", "transcriptions");
+
+    /// <summary>
+    /// "Notes paused for Ada" / "3 requests declined today. Open Notes to look." (title ≤ 40, line ≤ 90): the console's Notes
+    /// page, where the admin reads what was declined and clears the pause or blocks the account.
+    /// </summary>
+    public static WebPushNotification NotesPaused(string? name, int declined, Guid userId)
+    {
+        var first = string.IsNullOrWhiteSpace(name) ? "an account" : Clip(name!.Trim().Split(' ')[0], 22);
+        return new WebPushNotification(
+            $"Notes paused for {first}",
+            $"{declined} request{(declined == 1 ? "" : "s")} declined today. Open Notes to look.",
+            $"nf-notes-{userId}", "/notes", "notes");
+    }
 
     /// <summary>YouTube rejected the worker's sign-in cookies (title ≤ 40, line ≤ 90, as a phone shows them).</summary>
     public static WebPushNotification YouTubeCookies()

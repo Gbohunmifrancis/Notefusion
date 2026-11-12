@@ -188,17 +188,71 @@ public class AssistantTurnRunnerTests
     }
 
     [Fact]
-    public async Task A_refusal_fails_the_turn_and_charges_nothing()
+    public async Task A_turn_whose_account_was_blocked_while_it_waited_never_runs_and_costs_nothing()
+    {
+        using var rig = new Rig();
+        var turn = rig.Ask("What is a fe?");
+        // Claimed by the worker (running) before the block is seen.
+        turn.Start(Now);
+        var restriction = AssistantRestriction.For(rig.User.Id);
+        restriction.Block("Spamming the chat", Guid.NewGuid(), Now);
+        rig.H.Db.AssistantRestrictions.Add(restriction);
+        rig.H.Db.SaveChanges();
+        rig.Script(Answer("A fe is fah raised a semitone."));
+
+        await rig.RunAsync(turn);
+
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal((AssistantTurnStatus.Failed, "ASSISTANT_BLOCKED", 0, (string?)null),
+            (row.Status, row.ErrorCode, row.CreditsCharged, row.AnswerJson));
+        Assert.Empty(rig.Claude.Chats);
+        Assert.Equal(0, (await AssistantCredits.ReadAsync(rig.H.Db, rig.H.Clock, rig.Settings, rig.User.Id, null, CancellationToken.None)).AllowanceUsed);
+    }
+
+    [Fact]
+    public async Task A_turn_whose_account_was_paused_while_it_waited_never_runs_unless_it_is_an_admins()
+    {
+        using var rig = new Rig();
+        var turn = rig.Ask("What is a fe?");
+        // Three of the account's requests declined after this one was queued.
+        for (var i = 0; i < 3; i++)
+        {
+            var declined = rig.Ask($"Declined {i}");
+            declined.Start(Now);
+            declined.Fail(AiErrors.Declined.Code, Now);
+            rig.H.Db.SaveChanges();
+        }
+        rig.Script(Answer("A fe is fah raised a semitone."));
+
+        await rig.RunAsync(turn);
+
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal((AssistantTurnStatus.Failed, "ASSISTANT_PAUSED", 0), (row.Status, row.ErrorCode, row.CreditsCharged));
+        Assert.Empty(rig.Claude.Chats);
+
+        // An admin is never paused: the same turn of an admin's is answered.
+        rig.H.Db.Users.Where(u => u.Id == rig.User.Id).ExecuteUpdate(s => s.SetProperty(u => u.Role, UserRole.Admin));
+        var admins = rig.Ask("And a ta?");
+
+        await rig.RunAsync(admins);
+
+        Assert.Equal(AssistantTurnStatus.Answered, (await rig.TurnAsync(admins)).Status);
+        Assert.Single(rig.Claude.Chats);
+    }
+
+    [Fact]
+    public async Task A_refusal_fails_the_turn_as_declined_and_charges_nothing()
     {
         using var rig = new Rig();
         var turn = rig.Ask("Tell me something you won't.");
-        rig.Script(AiErrors.Failed("it was declined."));
+        rig.Script(AiErrors.Declined);
 
         await rig.RunAsync(turn);
 
         var row = await rig.TurnAsync(turn);
         Assert.Equal(AssistantTurnStatus.Failed, row.Status);
-        Assert.Equal("AI_FAILED", row.ErrorCode);
+        // Its own code, so a declined request can be counted (AssistantAbuse) apart from one that broke.
+        Assert.Equal("AI_DECLINED", row.ErrorCode);
         Assert.Equal(0, row.CreditsCharged);
         Assert.Null(row.AnswerJson);
         Assert.Null(row.Stage);

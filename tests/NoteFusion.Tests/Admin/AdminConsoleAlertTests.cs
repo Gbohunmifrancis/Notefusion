@@ -1,5 +1,6 @@
 using NSubstitute;
 using NoteFusion.Application.Admin.ConsoleAlerts;
+using NoteFusion.Application.Admin.PaymentAlerts;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Push.Commands;
 using NoteFusion.Core.Entities;
@@ -178,6 +179,108 @@ public class AdminConsoleAlertTests
         Assert.Contains("jobs:all", run.Alerted);   // 8 from real people; the admin's 10 are left out
         Assert.DoesNotContain(run.Alerted, k => k.Contains(admin.Id.ToString()) || k.Contains("phone-x"));
         Assert.Contains(h.WebPush.SentToConsole, s => s.Notification.Url == $"/users/{ada.Id}");
+    }
+
+    [Fact]
+    public async Task An_account_Notes_paused_rings_the_consoles_and_phones_once_a_day_and_admins_never_count()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        h.Db.DeviceTokens.Add(DeviceToken.Create(admin.Id, "ExponentPushToken[admin]", "android", 42, Now.AddDays(-1)));
+        var ada = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("pw"), Now.AddDays(-5));
+        var bola = User.Create("Bola Ade", "bola@example.com", h.Hasher.Hash("pw"), Now.AddDays(-5));
+        h.Db.Users.AddRange(ada, bola);
+        await h.Db.SaveChangesAsync();
+        void Declined(User user, int count)
+        {
+            var conversation = AssistantConversation.Start(user.Id, null, Now.AddDays(-1));
+            h.Db.AssistantConversations.Add(conversation);
+            for (var i = 0; i < count; i++)
+            {
+                var turn = AssistantTurn.Queue(conversation.Id, user.Id, i, $"Request {i}", AssistantCreditPool.Free, 2, "low", null, Now.AddHours(-i - 1));
+                turn.Start(Now.AddHours(-i - 1));
+                turn.Fail(AssistantTurn.DeclinedCode, Now.AddHours(-i - 1));
+                h.Db.AssistantTurns.Add(turn);
+            }
+            h.Db.SaveChanges();
+        }
+        Declined(ada, 3);
+        Declined(bola, 2);  // under the line
+        Declined(admin, 5); // an admin's own never count
+        Task<Result<AdminConsoleAlertRun>> Ring(IReadOnlyDictionary<string, DateTime>? last = null)
+            => new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush, Settings, phones: h.Push)
+                .Handle(new SendAdminConsoleAlertsCommand(Now.AddMinutes(-1), Now, last ?? NoneYet), default);
+
+        var run = (await Ring()).Value;
+
+        Assert.Equal([$"notes-paused:{ada.Id}"], run.Alerted);
+        var (to, push) = Assert.Single(h.WebPush.SentToConsole);
+        Assert.Equal(admin.Id, to);
+        Assert.Equal(("Notes paused for Ada", "3 requests declined today. Open Notes to look.", "/notes"), (push.Title, push.Body, push.Url));
+        var phone = Assert.Single(h.Push.DeviceSends);
+        Assert.Equal(["ExponentPushToken[admin]"], phone.Tokens);
+        Assert.Equal((push.Title, push.Body, "admin-activity"), (phone.Message.Title, phone.Message.Body, phone.Message.ChannelId));
+
+        // Rang an hour ago: quiet. A day on, still paused: once more.
+        var rang = new Dictionary<string, DateTime> { [$"notes-paused:{ada.Id}"] = Now.AddHours(-1) };
+        Assert.Empty((await Ring(rang)).Value.Alerted);
+        rang[$"notes-paused:{ada.Id}"] = Now - SendAdminConsoleAlertsCommandHandler.NotesPausedCooldown;
+        Assert.Equal([$"notes-paused:{ada.Id}"], (await Ring(rang)).Value.Alerted);
+
+        // Her pause cleared by an admin: the same declined requests ring nothing.
+        var restriction = AssistantRestriction.For(ada.Id);
+        restriction.ClearPause(admin.Id, Now);
+        h.Db.AssistantRestrictions.Add(restriction);
+        await h.Db.SaveChangesAsync();
+        Assert.Empty((await Ring()).Value.Alerted);
+    }
+
+    [Fact]
+    public async Task The_Notes_paused_phone_push_keeps_each_phones_names_quiet_hours_and_mute()
+    {
+        var night = new DateTime(2026, 10, 25, 22, 30, 0, DateTimeKind.Utc); // 23:30 in Lagos
+        using var h = new TestHarness(night);
+        void Phone(string email, string token, bool quietAtNight = false, bool hideNames = false, bool muted = false)
+        {
+            var admin = User.CreateAdmin("Francis", email, h.Hasher.Hash("pw"), night.AddDays(-90));
+            h.Db.Users.Add(admin);
+            var device = DeviceToken.Create(admin.Id, token, "android", 42, night.AddDays(-1));
+            device.SetPaymentAlerts(true, PaymentAlertSounds.Chime, true, quietAtNight, hideNames, problems: true, night.AddDays(-1));
+            if (muted)
+                device.MutePaymentAlerts(night.AddHours(1), night);
+            h.Db.DeviceTokens.Add(device);
+            h.Db.SaveChanges();
+        }
+        Phone("night@notefusion.studio", "ExponentPushToken[night]", quietAtNight: true);
+        Phone("muted@notefusion.studio", "ExponentPushToken[muted]", muted: true);
+        Phone("hidden@notefusion.studio", "ExponentPushToken[hidden]", hideNames: true);
+        Phone("plain@notefusion.studio", "ExponentPushToken[plain]");
+        var ada = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("pw"), night.AddDays(-5));
+        h.Db.Users.Add(ada);
+        var conversation = AssistantConversation.Start(ada.Id, null, night.AddDays(-1));
+        h.Db.AssistantConversations.Add(conversation);
+        for (var i = 0; i < 3; i++)
+        {
+            var turn = AssistantTurn.Queue(conversation.Id, ada.Id, i, $"Request {i}", AssistantCreditPool.Free, 2, "low", null, night.AddHours(-i - 1));
+            turn.Start(night.AddHours(-i - 1));
+            turn.Fail(AssistantTurn.DeclinedCode, night.AddHours(-i - 1));
+            h.Db.AssistantTurns.Add(turn);
+        }
+        await h.Db.SaveChangesAsync();
+
+        await new SendAdminConsoleAlertsCommandHandler(h.Db, h.WebPush, Settings, phones: h.Push)
+            .Handle(new SendAdminConsoleAlertsCommand(night.AddMinutes(-1), night, NoneYet), default);
+
+        Assert.Equal(3, h.Push.DeviceSends.Count);
+        var hushed = h.Push.DeviceSends.Single(s => s.Tokens.Contains("ExponentPushToken[night]"));
+        Assert.Equal(["ExponentPushToken[muted]", "ExponentPushToken[night]"], hushed.Tokens.Order(StringComparer.Ordinal));
+        Assert.Equal((PaymentAlertChannels.Quiet, (string?)null, "Notes paused for Ada"),
+            (hushed.Message.ChannelId, hushed.Message.Sound, hushed.Message.Title));
+        var hidden = Assert.Single(h.Push.DeviceSends, s => s.Tokens.Contains("ExponentPushToken[hidden]")).Message;
+        Assert.Equal(("Notes paused for an account", "admin-activity", "default"), (hidden.Title, hidden.ChannelId, hidden.Sound));
+        Assert.DoesNotContain("Ada", hidden.Body);
+        var plain = Assert.Single(h.Push.DeviceSends, s => s.Tokens.Contains("ExponentPushToken[plain]")).Message;
+        Assert.Equal(("Notes paused for Ada", "admin-activity", "default"), (plain.Title, plain.ChannelId, plain.Sound));
     }
 
     [Fact]
