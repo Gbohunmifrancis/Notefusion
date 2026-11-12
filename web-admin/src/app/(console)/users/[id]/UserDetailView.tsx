@@ -8,9 +8,12 @@ import {
   Gift,
   KeyRound,
   Mail,
+  MessageSquare,
+  MessageSquareOff,
   Route,
   ShieldCheck,
   ShieldOff,
+  TimerReset,
   Undo2,
   UserCheck,
   UserX,
@@ -25,9 +28,12 @@ import { toast } from "sonner";
 import { SendEmailDialog } from "@/components/SendEmailDialog";
 
 import {
+  blockNotes,
+  clearNotesPause,
   endSubscription,
   extendSubscription,
   getJourney,
+  getNotesFlags,
   getTranscriptionLog,
   getUserAccount,
   giftPro,
@@ -38,6 +44,7 @@ import {
   setInternalAccount,
   setUserRole,
   suspendUser,
+  unblockNotes,
 } from "@/api/endpoints";
 import type {
   AdminUserDetail,
@@ -50,6 +57,7 @@ import { Avatar } from "@/components/Avatar";
 import { Badge, type BadgeTone } from "@/components/Badge";
 import { Card } from "@/components/Card";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { blockNotesRequest, clearNotesPauseRequest, unblockNotesRequest } from "@/components/NotesRequests";
 import { PageHeader } from "@/components/PageHeader";
 import { Pager } from "@/components/Pager";
 import { StateView } from "@/components/StateView";
@@ -786,6 +794,88 @@ function LifecyclePanel({
   );
 }
 
+/* ── Notes ────────────────────────────────────────────────────────────────── */
+
+/**
+ * Notes, the in-app assistant, on this account: blocked or paused, and how many of its requests Claude declined. Read off
+ * the Notes page's own list (an account it does not name is neither); the words are read there, never here.
+ */
+function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
+  const offset = getReportingOffset();
+  const state = useQuery({ queryKey: ["notes-flags"], queryFn: ({ signal }) => getNotesFlags(signal) });
+  const flag = state.data?.find((f) => f.userId === user.id) ?? null;
+  const who = user.email;
+
+  return (
+    <Card title="Notes" hint="The in-app assistant. Blocked, the account cannot send Notes a message; it still reads and deletes its conversations.">
+      {state.data === undefined ? (
+        <p className="text-[13px] text-muted-foreground">
+          {state.isError ? "Couldn’t read whether Notes is blocked or paused here." : "Loading…"}
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            {flag?.blocked && <Badge tone="danger">Blocked</Badge>}
+            {flag?.paused && <Badge tone="warning">Paused</Badge>}
+            <span className="text-foreground">
+              {flag?.paused && flag.pausedUntilUtc
+                ? `Paused until ${formatInstantDateTime(flag.pausedUntilUtc, offset)}`
+                : flag?.blocked
+                  ? "Notes is switched off on this account"
+                  : "Not blocked or paused"}
+            </span>
+          </div>
+          {flag?.blocked && flag.reason && (
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Why: {flag.reason}</p>
+          )}
+          {flag && flag.declined30d > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Claude declined {formatCount(flag.declined24h)} of its requests in 24 hours, {formatCount(flag.declined30d)} in 30
+              days.{" "}
+              <Link href="/notes" className="font-medium text-brand hover:underline">
+                Read them on the Notes page
+              </Link>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {flag?.blocked ? (
+              <ActionButton
+                label="Unblock Notes"
+                icon={MessageSquare}
+                onClick={() => {
+                  const run = perform("Notes is on again for this account.", () => unblockNotes(user.id));
+                  ask(unblockNotesRequest(who, flag.paused, () => run(undefined)));
+                }}
+              />
+            ) : (
+              <ActionButton
+                label="Block Notes"
+                icon={MessageSquareOff}
+                tone="danger"
+                onClick={() => {
+                  const run = perform("Notes is switched off for this account.", (note) => blockNotes(user.id, note ?? ""));
+                  ask(blockNotesRequest(who, (reason) => run(reason)));
+                }}
+              />
+            )}
+            {flag?.paused && (
+              <ActionButton
+                label="Clear pause"
+                icon={TimerReset}
+                tone="quiet"
+                onClick={() => {
+                  const run = perform("Pause cleared.", () => clearNotesPause(user.id));
+                  ask(clearNotesPauseRequest(who, () => run(undefined)));
+                }}
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /* ── Histories ────────────────────────────────────────────────────────────── */
 
 function PaymentsCard({ user, offset }: { user: AdminUserDetail; offset: number }) {
@@ -1185,6 +1275,7 @@ export function UserDetailView({ id }: { id: string }) {
               />
             </div>
 
+            <NotesCard user={loaded} ask={setConfirm} perform={perform} />
             <PaymentsCard user={loaded} offset={offset} />
             <JourneyCard userId={loaded.id} offset={offset} />
             <ActivityLogCard userId={loaded.id} offset={offset} />

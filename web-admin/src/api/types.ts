@@ -1955,6 +1955,37 @@ export interface NotesAnalytics {
   days: NotesDay[];
 }
 
+// ── Notes misuse (`/api/admin/assistant`; mirrors AssistantFlagDto and AssistantDeclinedDto) ──────────
+
+/** An account on the Notes page's "Needs a look": names and counts only, never words. */
+export interface NotesFlag {
+  userId: string;
+  name: string;
+  email: string;
+  /** Requests Claude declined in the last 24 hours (a cleared pause does not take them off this count). */
+  declined24h: number;
+  declined30d: number;
+  lastDeclinedAtUtc: string | null;
+  /** Paused now, as the send reads it (never an admin): until `pausedUntilUtc`. */
+  paused: boolean;
+  pausedUntilUtc: string | null;
+  blocked: boolean;
+  /** The admin's reason, while blocked. */
+  reason: string | null;
+}
+
+/**
+ * One request Claude declined (`GET …/flags/{userId}/declined`, a fresh unlock, audited): when, the words asked and when its
+ * conversation was started. `removed` (and `text` null) when its owner deleted the conversation. Never an answer or a title.
+ */
+export interface NotesDeclined {
+  turnId: string;
+  atUtc: string;
+  conversationStartedAtUtc: string;
+  text: string | null;
+  removed: boolean;
+}
+
 // ── Live support (`/api/admin/support`) ─────────────────────────────────────────────────────────────────────────────
 
 export interface SupportMessage {

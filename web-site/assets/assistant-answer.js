@@ -12,6 +12,7 @@
  *   pictureCredit()  "Photo: {author} · {licence}" under a picture.
  *   source(), https() a source as a small link and a picture's addresses: web addresses only, never a script.
  *   waiting(), stageLine(), failedLine()  a turn in progress, and a turn that ended without an answer.
+ *   restriction()    what the message box gives way to while Notes is switched off or paused on the account.
  *
  * Plain script, no build step. Reads window.NfSheetEdit. Exposes window.NfAssistantAnswer.
  */
@@ -189,8 +190,39 @@
     return (code && FAILED[code]) || "Notes couldn't answer that. Nothing was charged; please ask again.";
   }
 
+  // The API's own sentences (AssistantErrors.Blocked and .Paused), word for word.
+  var BLOCKED = "Notes is switched off on your account. If you think that's a mistake, chat with us.";
+  var PAUSED = "Notes is paused on your account for now. If you think that's a mistake, chat with us.";
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+  /** "6pm", "6:30pm", "12am" in the reader's own time, as freeweek.js writes it. */
+  function clock(d) {
+    var h = d.getHours(), m = d.getMinutes();
+    return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? "am" : "pm");
+  }
+
+  /**
+   * While Notes is switched off or paused on the account (the home's `restriction`, else null): {text, when, until} —
+   * the API's own sentence, and for a pause when it lifts in the reader's own time ("You can ask Notes again at 6:30pm
+   * today.", "… at 9am tomorrow.", "… on Friday at 9am.") and that moment as a Date; `when` and `until` null when it is
+   * not known or already past. A block wins over a pause, as the send decides. Null when Notes is neither.
+   */
+  function restriction(r, now) {
+    if (!r || (!r.blocked && !r.paused)) return null;
+    if (r.blocked) return { text: BLOCKED, when: null, until: null };
+    var until = utc(r.pausedUntilUtc), at = now || new Date();
+    if (!until || until.getTime() <= at.getTime()) return { text: PAUSED, when: null, until: null };
+    var day = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+    var days = Math.round((day(until) - day(at)) / 864e5);
+    var lifts = days === 0 ? "at " + clock(until) + " today"
+      : days === 1 ? "at " + clock(until) + " tomorrow"
+      : "on " + DAYS[until.getDay()] + " at " + clock(until);
+    return { text: PAUSED, when: "You can ask Notes again " + lifts + ".", until: until };
+  }
+
   window.NfAssistantAnswer = {
     segments: segments, sheetBars: sheetBars, creditsLine: creditsLine, backOn: backOn, proposalPreview: proposalPreview, asChange: asChange,
-    pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine
+    pictureCredit: pictureCredit, source: source, https: https, waiting: waiting, stageLine: stageLine, failedLine: failedLine,
+    restriction: restriction
   };
 })();

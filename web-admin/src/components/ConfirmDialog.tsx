@@ -57,6 +57,9 @@ export interface ConfirmRequest {
   typeToConfirm?: string;
   /** Prompt for the operator's reason. Omit for actions where a note adds nothing. */
   noteLabel?: string;
+  /** The reason must be given (the confirm button waits for it), and at most `noteMaxLength` characters. */
+  noteRequired?: boolean;
+  noteMaxLength?: number;
   /**
    * Confirm it is the admin before `onConfirm` runs: the server refuses Suspend, End subscription,
    * Revoke Pro, Change role and every flag change without a fresh confirmation.
@@ -102,6 +105,7 @@ export function ConfirmDialog({
   const gated = request.typeToConfirm !== undefined;
   const unlocked =
     (!gated || typed.trim().toLowerCase() === request.typeToConfirm?.toLowerCase()) &&
+    (!request.noteRequired || note.trim() !== "") &&
     (!askIdentity || identity.ready);
   const danger = request.tone === "danger";
 
@@ -197,7 +201,8 @@ export function ConfirmDialog({
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
                 rows={2}
-                placeholder="Optional — it goes in the audit trail"
+                {...(request.noteMaxLength ? { maxLength: request.noteMaxLength } : {})}
+                placeholder={`${request.noteRequired ? "Required" : "Optional"} — it goes in the audit trail`}
                 className="mt-1.5 min-h-0 resize-none text-[13px]"
               />
             </div>

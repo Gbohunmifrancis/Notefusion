@@ -160,3 +160,30 @@ test("a source is a small link only when it is a web address; it reads as its si
   assert.equal(A.https("http://upload.wikimedia.org/a.jpg"), null);
   assert.equal(A.https("javascript:alert(1)"), null);
 });
+
+test("while Notes is switched off or paused, the box gives way to the API's own sentence and when a pause lifts, in the reader's time", () => {
+  const R = (r, now) => plain(A.restriction(r, now));
+  const BLOCKED = "Notes is switched off on your account. If you think that's a mistake, chat with us.";
+  const PAUSED = "Notes is paused on your account for now. If you think that's a mistake, chat with us.";
+  // Built from the local clock, so the words hold in any time zone the tests run in.
+  const now = new Date(2026, 10, 12, 10, 0);
+  const at = (...parts) => new Date(...parts).toISOString();
+
+  assert.equal(A.restriction(null, now), null);
+  assert.equal(A.restriction({ blocked: false, paused: false, pausedUntilUtc: null }, now), null);
+  assert.deepEqual(R({ blocked: true, paused: false, pausedUntilUtc: null }, now), { text: BLOCKED, when: null, until: null });
+  // A block wins over a pause, as the send decides.
+  assert.deepEqual(R({ blocked: true, paused: true, pausedUntilUtc: at(2026, 10, 12, 18, 30) }, now), { text: BLOCKED, when: null, until: null });
+
+  assert.deepEqual(R({ blocked: false, paused: true, pausedUntilUtc: at(2026, 10, 12, 18, 30) }, now),
+    { text: PAUSED, when: "You can ask Notes again at 6:30pm today.", until: at(2026, 10, 12, 18, 30) });
+  assert.equal(A.restriction({ paused: true, pausedUntilUtc: at(2026, 10, 13, 9, 0) }, now).when, "You can ask Notes again at 9am tomorrow.");
+  assert.equal(A.restriction({ paused: true, pausedUntilUtc: at(2026, 10, 12, 12, 0) }, now).when, "You can ask Notes again at 12pm today.");
+  assert.equal(A.restriction({ paused: true, pausedUntilUtc: at(2026, 10, 14, 0, 5) }, now).when, "You can ask Notes again on Saturday at 12:05am.");
+  // .NET writes some times without their zone: UTC all the same.
+  assert.equal(plain(A.restriction({ paused: true, pausedUntilUtc: "2026-11-12T17:30:00" }, new Date(Date.UTC(2026, 10, 12, 9)))).until,
+    "2026-11-12T17:30:00.000Z");
+  // Not known, or already past: the sentence alone.
+  assert.deepEqual(R({ blocked: false, paused: true, pausedUntilUtc: null }, now), { text: PAUSED, when: null, until: null });
+  assert.deepEqual(R({ blocked: false, paused: true, pausedUntilUtc: at(2026, 10, 12, 9, 0) }, now), { text: PAUSED, when: null, until: null });
+});

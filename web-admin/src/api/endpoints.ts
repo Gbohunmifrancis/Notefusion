@@ -69,6 +69,8 @@ import type {
   WebhookStatus,
   ListenAnalytics,
   NotesAnalytics,
+  NotesDeclined,
+  NotesFlag,
   RecognisedHymns,
   UnpaidCheckouts,
 } from "@/api/types";
@@ -574,6 +576,26 @@ export const getUnpaidCheckouts = (from?: string, to?: string, signal?: AbortSig
 /** The Notes page: conversations, turns, credits, token cost and cost per credit over a window (numbers only). */
 export const getNotesAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>
   request<NotesAnalytics>(`/api/admin/analytics/assistant${query({ from, to })}`, signal ? { signal } : {});
+
+/** The Notes page's "Needs a look": accounts with a request Claude declined in 30 days or a restriction, the paused first. */
+export const getNotesFlags = (signal?: AbortSignal) =>
+  request<NotesFlag[]>("/api/admin/assistant/flags", signal ? { signal } : {});
+
+/** The words of only the requests Claude declined from one account (30 days, at most 50). A fresh unlock; audited. */
+export const getNotesDeclined = (userId: string) =>
+  request<NotesDeclined[]>(`/api/admin/assistant/flags/${encodeURIComponent(userId)}/declined`);
+
+/** Switches Notes off on the account; `reason` 1 to 300 characters. A fresh unlock; audited. */
+export const blockNotes = (userId: string, reason: string) =>
+  request<void>(`/api/admin/assistant/users/${encodeURIComponent(userId)}/block`, { method: "PUT", body: { reason } });
+
+/** Switches Notes back on for the account. A fresh unlock; audited. */
+export const unblockNotes = (userId: string) =>
+  request<void>(`/api/admin/assistant/users/${encodeURIComponent(userId)}/block`, { method: "DELETE" });
+
+/** Clears the account's automatic pause: the requests declined until now no longer count. A fresh unlock; audited. */
+export const clearNotesPause = (userId: string) =>
+  request<void>(`/api/admin/assistant/users/${encodeURIComponent(userId)}/clear-pause`, { method: "POST" });
 
 /** The Listen from anywhere page: takes, ways in, endings, reminders, settings and Pro locks over a window. */
 export const getListenAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>
