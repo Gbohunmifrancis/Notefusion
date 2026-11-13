@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Free singers practise with 5 hearts that a badly marked take spends and a rewarded ad, time or Pro gives
+**Goal:** A free account can watch an ad for the fast lane before sending a transcription; free singers practise with 5 hearts that a badly marked take spends and a rewarded ad, time or Pro gives
 back; a good take's XP can be doubled by an ad; ads reach every free account; Notes shows "Coming soon" while Claude
 is not set up.
 
@@ -176,7 +176,47 @@ specified in Task 1 here).
 - [ ] **Step 4: Run the full suite.**
 - [ ] **Step 5: Commit.**
 
-### Task 5: Phone — hearts, the out-of-hearts card and the two ad buttons
+### Task 5: "Watch an ad · fast lane" before sending a transcription (server and phone)
+
+A free account after its trial may watch a rewarded ad just before sending a recording; the next transcription it
+sends within 10 minutes goes in the fast lane Pro uses (`TranscribePriority.High`). At most 3 a rolling 24 hours.
+Phone only, the same practice rewarded unit, `customData` `fast`.
+
+**Files:**
+- Modify: `src/NoteFusion.Core/Entities/RewardedAdGrant.cs` (`DateTime? UsedAtUtc`, `MarkUsed(DateTime)`) + migration
+  `AddRewardedAdGrantUsed`
+- Modify: `src/NoteFusion.Application/Ads/RewardedAds.cs` (`Target` knows `fast`; cap `FastLaneAdsPerDay = 3`, its own
+  kind; not granted for Pro)
+- Modify: `src/NoteFusion.Application/Transcriptions/Commands/SubmitTranscriptionCommand.cs:332` (a free account's
+  submit takes the newest granted, unused `fast` grant created in the last 10 minutes: `Priority = High`, the grant
+  `MarkUsed(now)` in the same save; previews and the studio never)
+- Modify: `src/NoteFusion.Application/Billing/Dtos/BillingDtos.cs` + `GetMySubscriptionQuery.cs`
+  (`SubscriptionDto.FastLaneAdsLeft`, null unless `AdPracticeUnitId` is given)
+- Modify: `mobile/src/api/types.ts`, `mobile/src/lib/adRules.ts` (+ test), `mobile/src/screens/RecordScreen.tsx` (and
+  the link card's send, `mobile/src/screens/LinkScreen.tsx`)
+- Test: `tests/NoteFusion.Tests/Ads/`, `tests/NoteFusion.Tests/Transcriptions/` (submit lane)
+
+**Interfaces:**
+- Consumes: Task 4's per-kind caps and `AdPracticeUnitId`.
+- Produces: `RewardedAds.Target` returns `("fast", "")`; `SubscriptionDto.FastLaneAdsLeft` (wire `fastLaneAdsLeft`);
+  phone `FAST_TARGET = "fast"`, `canWatchForFastLane(account): boolean` (a unit, free, `fastLaneAdsLeft > 0`).
+
+- [ ] **Step 1: Failing tests:**
+  - `A_fast_lane_ad_puts_the_next_send_in_the_fast_lane`: grant at T, submit at T+5 min → the worker is called with
+    `High`, the grant is used.
+  - `It_is_spent_once`: a second submit → `Normal`.
+  - `It_expires`: submit at T+11 min → `Normal`, grant unused.
+  - `The_fourth_in_24_hours_is_not_granted`; `A_Pro_account_is_not_granted` (already fast).
+  - Phone: `canWatchForFastLane` false for Pro, without a unit, or at 0 left.
+- [ ] **Step 2: Run, see them fail.**
+- [ ] **Step 3: Implement.** Phone: on Record (a mic take or an upload) and the link card, before Send, a free
+  account sees a quiet secondary "Watch an ad · fast lane" beside Send; earned → re-read the subscription until
+  `fastLaneAdsLeft` falls (1.5 s, up to 8 tries), then send as usual, the job card saying "Fast lane". Never while
+  recording, never forced; Send without it works as today.
+- [ ] **Step 4: Verify** `~/.dotnet/dotnet test NoteFusion.slnx`, `cd mobile && npm test && npm run lint`.
+- [ ] **Step 5: CLAUDE.md** (ads paragraph: the fast-lane ad) **and commit.**
+
+### Task 6: Phone — hearts, the out-of-hearts card and the two ad buttons
 
 **Files:**
 - Modify: `mobile/src/api/types.ts` (`Hearts`, `PracticeProgress.hearts?`, `GradeResult.hearts?`, `sessionId?`,
@@ -205,21 +245,21 @@ specified in Task 1 here).
 - [ ] **Step 4: Verify** `npm test && npm run lint`.
 - [ ] **Step 5: Commit.**
 
-### Task 6: Web — hearts and the out-of-hearts card (no ads)
+### Task 7: Web — hearts and the out-of-hearts card (no ads)
 
 **Files:**
 - Modify: `web-site/assets/practice-progress.js` (the same `heartsLabel`, `nextHeartIn`, `canTakeMarked` as the phone)
   + `web-site/tests/practice-progress.test.mjs` (the phone's cases)
 - Modify: `web-site/assets/practice-view.js`, `practice-mode-view.js`, `practice-view.css`; `web-site/app/index.html` `?v=`
 
-- [ ] **Step 1: Failing tests** mirrored from Task 5's pure cases.
+- [ ] **Step 1: Failing tests** mirrored from Task 6's pure cases.
 - [ ] **Step 2: Run, see them fail.** `node --test web-site/tests/*.test.mjs`
 - [ ] **Step 3: Implement**: hearts in the top bar; at 0 the card with "Unlimited with Pro" (the plans) and the
   countdown, no ad button; `PRACTICE_NO_HEARTS` handled as on the phone (replacing the `PRACTICE_DAILY_LIMIT` path at
   `practice-view.js:1327`, which stays for the ceiling).
 - [ ] **Step 4: Verify** the web tests, then commit.
 
-### Task 7: Ship
+### Task 8: Ship
 
 - [ ] **Step 1:** Push the branch, open the PR, CI green.
 - [ ] **Step 2:** After the owner's merge: the API deploys on push; the website deploys on push; run
