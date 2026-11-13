@@ -208,6 +208,7 @@
       if (g !== gen) return;
       home = h || { credits: null, conversations: [] };
       homeError = null;
+      if (home.comingSoon) { soon(); return; }
       if (thread && thread.conversation) mergeConversation(thread.conversation);
       liftAt(A.restriction(home.restriction, new Date()));
       renderHead(); renderConvs(); renderConvHead(); renderCompose();
@@ -261,6 +262,36 @@
       packError = text;
       renderHead(); renderCompose();
     });
+  }
+
+  /**
+   * Claude is not set up: Notes is on its way. Only "What Notes can do", blurred, under a "Coming soon" pill and one line;
+   * no conversations, credits, chips or box. The ways in stay (app.js hides the sheet's "Ask Notes").
+   */
+  function soon() {
+    stopListening();
+    liftAt(null);
+    if (!root) return;
+    root.innerHTML = "";
+    var wrap = el("div", "nt-soon");
+    var card = el("div", "nt-soon-card");
+    card.setAttribute("aria-hidden", "true");
+    var list = el("ul", "nt-intro-list");
+    ["Check a sheet bar by bar, and suggest a fix you can apply.",
+      "Read a photo or PDF of a page of music, and check it with you.",
+      "Tell a hymn's story, with pictures and sources."].forEach(function (t) { list.appendChild(el("li", null, t)); });
+    var box = el("div", "nt-intro");
+    var head = el("div", "nt-intro-head");
+    head.innerHTML = GLYPH;
+    head.appendChild(el("p", "nt-intro-title", "What Notes can do"));
+    box.appendChild(head); box.appendChild(list);
+    card.appendChild(box);
+    var over = el("div", "nt-soon-over");
+    over.appendChild(el("span", "nt-soon-pill", "Coming soon"));
+    over.appendChild(el("p", "nt-soon-line", "Notes, our music assistant, is on its way."));
+    wrap.appendChild(card); wrap.appendChild(over);
+    root.appendChild(wrap);
+    ui = null;
   }
 
   /** Notes was switched off (or this account let out) while the view was open: it says so, and app.js hides the ways in. */

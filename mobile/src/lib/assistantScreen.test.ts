@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as answers from "./assistantAnswer.ts";
 import {
+  COMING_SOON_LINE,
   DAY_LIMIT_LINE,
   LANDING_WAIT_MS,
   UPSELL_LINE,
@@ -155,4 +156,17 @@ test("a failed send is checked until a read shows it, or a read 30 s after the f
   // Words without the page, or the same words already there before, are not this message.
   assert.equal(readForCheck(check, [...without, turn("t2", asked)], failedAt + 1_000).kind, "notYet");
   assert.equal(readForCheck({ ...check, before: ["t1", "t2"] }, withIt, failedAt + 60_000).kind, "notTaken");
+});
+
+test("Coming soon comes before every other case: no thread, restriction or credits line", () => {
+  const soon = { body: { kind: "comingSoon" }, box: { kind: "none" } };
+  assert.deepEqual(screen({ home: home({ comingSoon: true }) }), soon);
+  assert.deepEqual(screen({ home: home({ comingSoon: true }), conversationId: "c1" }), soon);
+  assert.deepEqual(screen({ home: home({ comingSoon: true, credits: credits({ remaining: 0, pro: false }) }) }), soon);
+  assert.deepEqual(
+    screen({ home: home({ comingSoon: true, restriction: { blocked: true, paused: false, pausedUntilUtc: null } }) }),
+    soon,
+  );
+  assert.deepEqual(screen({ home: home({ comingSoon: false }) }).body, { kind: "draft", intro: false, conversations: true, sheet: false });
+  assert.equal(COMING_SOON_LINE, "Notes, our music assistant, is on its way.");
 });

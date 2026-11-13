@@ -295,7 +295,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const guestNav = useNavigation<NativeStackNavigationProp<AuthStackParams>>();
   /** Notes is open to this account (lib/assistantAvailable): Sheet music offers its third way, the page read with Notes. */
   const { user } = useAuth();
-  const notesOn = useAssistantAvailable(guest ? null : user?.id);
+  const notes = useAssistantAvailable(guest ? null : user?.id);
+  const notesOn = notes.available && !notes.comingSoon;
   /**
    * Every take goes through the send queue (lib/outbox): kept in app storage and queued before its upload
    * starts, followed here until its result is in. `direct` is the old way, straight from the recorder's

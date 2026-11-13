@@ -13,7 +13,7 @@ import type { IconName } from "../design/iconGlyphs";
 /** Notes' icon wherever a way in shows: sparkles (never "chat", which is the support chat's). */
 export const NOTES_ICON: IconName = "reward";
 
-let known: { userId: string; on: boolean } | null = null;
+let known: { userId: string; on: boolean; comingSoon: boolean } | null = null;
 let asking: { userId: string; done: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
@@ -26,10 +26,10 @@ function ask(userId: string): void {
   const done = assistantApi
     .home()
     .then(
-      () => { known = { userId, on: true }; },
+      (home) => { known = { userId, on: true, comingSoon: !!home?.comingSoon }; },
       (e) => {
         // Only the API's own "no" is kept; a read that never came is asked again next time.
-        if (toApiError(e).code === "ASSISTANT_OFF") known = { userId, on: false };
+        if (toApiError(e).code === "ASSISTANT_OFF") known = { userId, on: false, comingSoon: false };
       },
     )
     .finally(() => {
@@ -42,12 +42,16 @@ function ask(userId: string): void {
 /** Notes went off for `userId` while its screen was open (a read answered `ASSISTANT_OFF`): the ways in hide. */
 export function assistantWentOff(userId: string | null | undefined): void {
   if (!userId) return;
-  known = { userId, on: false };
+  known = { userId, on: false, comingSoon: false };
   tell();
 }
 
-/** True once the API has said Notes is open to `userId` (null: signed out, or a guest's preview); false until then. */
-export function useAssistantAvailable(userId: string | null | undefined): boolean {
+/**
+ * `available`: the API has said Notes is open to `userId` (null: signed out, or a guest's preview); false until then.
+ * `comingSoon`: open but Claude is not set up, so Notes is on its way with no chat: Profile's row stays, the "Ask Notes"
+ * entries (Result, Record) hide.
+ */
+export function useAssistantAvailable(userId: string | null | undefined): { available: boolean; comingSoon: boolean } {
   const [, rerender] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     listeners.add(rerender);
@@ -56,5 +60,6 @@ export function useAssistantAvailable(userId: string | null | undefined): boolea
       listeners.delete(rerender);
     };
   }, [userId]);
-  return !!userId && known?.userId === userId && known.on;
+  const here = !!userId && known?.userId === userId && known.on;
+  return { available: here, comingSoon: here && !!known?.comingSoon };
 }

@@ -34,11 +34,12 @@ public sealed record AssistantRestrictionDto(bool Blocked, bool Paused, DateTime
 /// <summary>
 /// <c>GET /api/assistant</c>: the credits, the newest conversations, <c>Restriction</c> while the account may not send (null
 /// otherwise), and the messages today still takes (<see cref="AssistantSettings.MessagesPerDay"/> less every message sent this
-/// UTC day, whatever came of it; null while there is no cap).
+/// UTC day, whatever came of it; null while there is no cap). <c>ComingSoon</c> while Claude is not set up (<see cref="IClaude.Ready"/>
+/// false): the clients show Notes as on its way, with no chat.
 /// </summary>
 public sealed record AssistantHomeDto(
     AssistantCreditsDto Credits, IReadOnlyList<AssistantConversationDto> Conversations, AssistantRestrictionDto? Restriction,
-    int? MessagesLeftToday);
+    int? MessagesLeftToday, bool ComingSoon = false);
 
 /// <summary><c>GET /api/assistant/conversations/{id}</c>: the conversation and its turns, oldest first.</summary>
 public sealed record AssistantThreadDto(AssistantConversationDto Conversation, IReadOnlyList<AssistantTurnDto> Turns);

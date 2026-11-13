@@ -72,7 +72,7 @@ import {
   waiting,
 } from "../lib/assistantAnswer";
 import { NOTES_ICON, assistantWentOff } from "../lib/assistantAvailable";
-import { LANDING_WAIT_MS, OFF_LINE, notesScreen, readForCheck, type CheckRead, type PendingCheck } from "../lib/assistantScreen";
+import { COMING_SOON_LINE, COMING_SOON_PILL, LANDING_WAIT_MS, OFF_LINE, notesScreen, readForCheck, type CheckRead, type PendingCheck } from "../lib/assistantScreen";
 import { watchConversation } from "../lib/assistantStream";
 import { useAuth } from "../lib/auth";
 import { withBusy } from "../lib/busy";
@@ -1004,7 +1004,7 @@ export function AssistantScreen({ navigation, route }: Props) {
             <Text style={styles.canDoText}>{line}</Text>
           </View>
         ))}
-        {credits && !credits.pro ? (
+        {credits && !credits.pro && !home?.comingSoon ? (
           <Text style={styles.cardNote}>Your {credits.allowance} free credits are a one-time taste.</Text>
         ) : null}
       </View>
@@ -1075,6 +1075,18 @@ export function AssistantScreen({ navigation, route }: Props) {
     switch (body.kind) {
       case "off":
         return <View style={styles.center}><Text style={styles.centerText}>{OFF_LINE}</Text></View>;
+      case "comingSoon":
+        // Only "What Notes can do", dimmed under a frosted veil that takes taps, with the pill and the line over it.
+        return (
+          <View style={styles.soon}>
+            <View style={styles.soonCard} pointerEvents="none" importantForAccessibility="no-hide-descendants">{intro()}</View>
+            <View style={styles.soonVeil} />
+            <View style={styles.soonOver}>
+              <View style={styles.soonPill}><Text style={styles.soonPillText}>{COMING_SOON_PILL}</Text></View>
+              <Text style={styles.soonLine}>{COMING_SOON_LINE}</Text>
+            </View>
+          </View>
+        );
       case "loading":
         return <View style={styles.center}><ActivityIndicator color={colors.textMuted} /></View>;
       case "failed":
@@ -1157,7 +1169,7 @@ export function AssistantScreen({ navigation, route }: Props) {
         </Touchable>
         <View style={styles.titles}>
           <Text style={styles.title}>Notes</Text>
-          {creditsText && !off ? <Text style={styles.subtitle}>{creditsText}</Text> : null}
+          {creditsText && !off && body.kind !== "comingSoon" ? <Text style={styles.subtitle}>{creditsText}</Text> : null}
         </View>
       </View>
 
@@ -1227,6 +1239,13 @@ const makeStyles = (c: Palette) =>
     center: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
     centerText: { ...typography.body, color: c.textMuted, textAlign: "center" },
     draft: { padding: spacing.lg, gap: spacing.lg },
+    soon: { flex: 1 },
+    soonCard: { padding: spacing.lg, opacity: 0.45 },
+    soonVeil: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg + "99" },
+    soonOver: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
+    soonPill: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radii.pill, backgroundColor: c.accentSoft },
+    soonPillText: { ...typography.label, color: c.accent },
+    soonLine: { ...typography.body, color: c.text, textAlign: "center" },
     card: { padding: spacing.lg, gap: spacing.sm, borderRadius: radii.md, backgroundColor: c.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
     cardHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
     cardTitle: { ...typography.heading, color: c.text },

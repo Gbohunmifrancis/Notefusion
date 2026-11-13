@@ -61,7 +61,8 @@ public sealed record GetAssistantHomeQuery : IRequest<Result<AssistantHomeDto>>
 }
 
 public sealed class GetAssistantHomeQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, AssistantSettings settings)
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, AssistantSettings settings,
+    IClaude claude)
     : IRequestHandler<GetAssistantHomeQuery, Result<AssistantHomeDto>>
 {
     public async Task<Result<AssistantHomeDto>> Handle(GetAssistantHomeQuery request, CancellationToken ct)
@@ -83,7 +84,7 @@ public sealed class GetAssistantHomeQueryHandler(
             ? new AssistantRestrictionDto(state.Blocked, state.Paused, state.PausedUntilUtc)
             : null;
         int? messagesLeft = settings.MessagesPerDay > 0 ? Math.Max(0, settings.MessagesPerDay - state.MessagesToday) : null;
-        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations, restriction, messagesLeft);
+        return new AssistantHomeDto(AssistantDtoMapping.Credits(balance, settings), conversations, restriction, messagesLeft, !claude.Ready);
     }
 }
 

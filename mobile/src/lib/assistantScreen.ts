@@ -28,12 +28,17 @@ export const UPSELL_TITLE = "Notes is part of Pro";
 export const UPSELL_LINE = "Your free credits were a one-time taste. Pro comes with Notes credits every month.";
 /** The day's credits or messages are spent: the box stays, Send does not. */
 export const DAY_LIMIT_LINE = "That's as much as Notes answers in one day. Ask again tomorrow.";
+/** Claude is not set up. */
+export const COMING_SOON_PILL = "Coming soon";
+export const COMING_SOON_LINE = "Notes, our music assistant, is on its way.";
 /** The home or a read answered `ASSISTANT_OFF`. */
 export const OFF_LINE = "Notes isn't available right now.";
 
 export type NotesBody =
   /** Notes is switched off, or this account let out: one line, and the ways in hide. */
   | { kind: "off" }
+  /** Claude is not set up: Notes is on its way. Only "What Notes can do", blurred, under a "Coming soon" pill. */
+  | { kind: "comingSoon" }
   /** The home (credits, conversations) not read yet. */
   | { kind: "loading" }
   /** The home could not be read: its error and Try again. */
@@ -63,7 +68,7 @@ export type NotesBox =
   | { kind: "none" };
 
 export interface NotesScreenInput {
-  home: Pick<AssistantHome, "credits" | "restriction" | "messagesLeftToday"> | null;
+  home: Pick<AssistantHome, "credits" | "restriction" | "messagesLeftToday" | "comingSoon"> | null;
   /** The home or a read answered `ASSISTANT_OFF`. */
   off: boolean;
   /** The home's last read failed (and none is held). */
@@ -88,6 +93,8 @@ export function notesScreen(
 ): { body: NotesBody; box: NotesBox } {
   if (input.off) return { body: { kind: "off" }, box: { kind: "none" } };
   const home = input.home;
+  // Before any other case (restriction, credits, an open conversation): there is no chat to have.
+  if (home?.comingSoon) return { body: { kind: "comingSoon" }, box: { kind: "none" } };
   const body: NotesBody = input.conversationId
     ? { kind: "thread" }
     : !home

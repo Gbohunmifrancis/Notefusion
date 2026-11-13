@@ -134,7 +134,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
   Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app
   (`/app?view=assistant`) and the phone (below), shown when `GET /api/assistant` answers 200, open to every signed-in
-  account in production since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
+  account in production since 12 Nov 2026. While Claude is not set up (`IClaude.Ready` false) the home says `comingSoon` and
+  both clients show "Coming soon" (the intro blurred, no chat; the sheet's "Ask Notes" entries hide). `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
   `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
   variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
   it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and

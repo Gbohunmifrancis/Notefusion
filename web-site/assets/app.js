@@ -1111,15 +1111,16 @@
   // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
-  var ASSISTANT_CSS = "/assets/assistant-view.css?v=2";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=6"];
-  var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
+  var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=7"];
+  var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
   function checkAssistant() {
     if (guest || !tokens()) return Promise.resolve(false);
     var at = epoch;
-    assistantCheck = request("/api/assistant").then(function () {
+    assistantCheck = request("/api/assistant").then(function (h) {
+      assistantSoon = !!(h && h.comingSoon);
       return loadAsset(ASSISTANT_CSS).then(function () { return true; }, function () { return false; });
     }, function () { return false; }).then(function (on) {
       if (at !== epoch) return false;
@@ -1138,10 +1139,11 @@
   function resultSheetId() {
     return !guest && current && current.result ? current.savedId || current.filedId || null : null;
   }
-  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && resultSheetId()); }
+  /** Notes is open but Claude is not set up (`comingSoon`): the sheet's "Ask Notes" hides, the sidebar entry stays. */
+  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && !assistantSoon && resultSheetId()); }
   $("r-ask-notes").addEventListener("click", function () {
     var id = resultSheetId();
-    if (!id || !assistantOn) return;
+    if (!id || !assistantOn || assistantSoon) return;
     var r = current.result;
     assistantAsk = {
       id: id, title: current.title || current.filedTitle || $("r-title").textContent || "",

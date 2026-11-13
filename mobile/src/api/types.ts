@@ -2247,6 +2247,8 @@ export interface AssistantHome {
   conversations: AssistantConversation[];
   restriction: AssistantRestriction | null;
   messagesLeftToday: number | null;
+  /** Claude is not set up: Notes shows as on its way, with no chat. */
+  comingSoon?: boolean;
 }
 
 /** C# `AssistantThreadDto` (`GET /api/assistant/conversations/{id}`): turns oldest first. */
