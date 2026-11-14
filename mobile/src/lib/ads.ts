@@ -23,6 +23,11 @@ export function adsSdk(): Sdk | null {
   return sdk;
 }
 
+/** Whether this build carries AdMob at all: a build without it never offers a rewarded ad it cannot play. */
+export function adsInstalled(): boolean {
+  return adsSdk() !== null;
+}
+
 let ready: Promise<boolean> | null = null;
 
 /** Consent asked (where needed) and the SDK started: true when an ad may be requested now. */

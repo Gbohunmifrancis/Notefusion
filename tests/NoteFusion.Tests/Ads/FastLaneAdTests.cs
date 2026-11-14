@@ -24,6 +24,7 @@ public class FastLaneAdTests : IDisposable
     private static readonly DateTime Now = new(2026, 11, 20, 12, 0, 0, DateTimeKind.Utc);
     private const string UnlockUnitId = "ca-app-pub-9689970545592081/5550001111";
     private const string PracticeUnitId = "ca-app-pub-9689970545592081/5550002222";
+    private const string FastLaneUnitId = "ca-app-pub-9689970545592081/5550003333";
     private const long KeyId = 3335741209;
     private const string Link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -239,6 +240,40 @@ public class FastLaneAdTests : IDisposable
         })).FastLaneAdsLeft);
     }
 
+    [Fact]
+    public async Task The_fast_lane_plays_its_own_unit_when_one_is_set()
+    {
+        var user = Free();
+        var both = new AdsSettings
+        {
+            Enabled = true, AndroidBannerUnitId = "x", AndroidPracticeRewardedUnitId = PracticeUnitId,
+            AndroidFastLaneRewardedUnitId = FastLaneUnitId,
+        };
+        var shown = await Shown(user, both);
+        Assert.Equal(FastLaneUnitId, shown.AdFastLaneUnitId);
+        Assert.Equal(PracticeUnitId, shown.AdPracticeUnitId);
+        Assert.Equal(RewardedAds.FastLaneAdsPerDay, shown.FastLaneAdsLeft);
+
+        var practiceOnly = await Shown(user, new AdsSettings { Enabled = true, AndroidBannerUnitId = "x", AndroidPracticeRewardedUnitId = PracticeUnitId });
+        Assert.Equal(PracticeUnitId, practiceOnly.AdFastLaneUnitId);
+
+        var fastOnly = await Shown(user, new AdsSettings { Enabled = true, AndroidBannerUnitId = "x", AndroidFastLaneRewardedUnitId = FastLaneUnitId });
+        Assert.Null(fastOnly.AdPracticeUnitId);
+        Assert.Equal(FastLaneUnitId, fastOnly.AdFastLaneUnitId);
+        Assert.Equal(RewardedAds.FastLaneAdsPerDay, fastOnly.FastLaneAdsLeft);
+    }
+
+    [Fact]
+    public async Task The_callback_takes_the_fast_lane_unit_and_still_refuses_a_stranger()
+    {
+        var user = Free();
+        Assert.Equal(RewardOutcome.Granted, await Grant(user.Id, "fast", unit: "5550003333"));
+        var query = Signed($"ad_network=5450213213286189855&ad_unit=5550009999&custom_data=fast"
+                           + $"&reward_amount=1&reward_item=fast&timestamp=1763640000000&transaction_id=tx-{++_tx}&user_id={user.Id}");
+        var refused = await Handler().Handle(new GrantRewardedAdCommand(query), CancellationToken.None);
+        Assert.Equal(RewardOutcome.NotGranted, refused.Value);
+    }
+
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /// <summary>A free account after its trial, with bought transcriptions enough for every send a test makes.</summary>
@@ -302,14 +337,19 @@ public class FastLaneAdTests : IDisposable
     {
         var query = Signed($"ad_network=5450213213286189855&ad_unit={unit}&custom_data={Uri.EscapeDataString(customData)}"
                            + $"&reward_amount=1&reward_item=fast&timestamp=1763640000000&transaction_id=tx-{++_tx}&user_id={userId}");
-        var result = await new GrantRewardedAdCommandHandler(
-                _h.Db, new Keys(KeyId, _google.ExportSubjectPublicKeyInfoPem()),
-                new AdsSettings { AndroidRewardedUnitId = UnlockUnitId, AndroidPracticeRewardedUnitId = PracticeUnitId }, _h.Clock,
-                NullLogger<GrantRewardedAdCommandHandler>.Instance)
-            .Handle(new GrantRewardedAdCommand(query), CancellationToken.None);
+        var result = await Handler().Handle(new GrantRewardedAdCommand(query), CancellationToken.None);
         Assert.True(result.IsSuccess);
         return result.Value;
     }
+
+    private GrantRewardedAdCommandHandler Handler()
+        => new(_h.Db, new Keys(KeyId, _google.ExportSubjectPublicKeyInfoPem()),
+            new AdsSettings
+            {
+                AndroidRewardedUnitId = UnlockUnitId, AndroidPracticeRewardedUnitId = PracticeUnitId,
+                AndroidFastLaneRewardedUnitId = FastLaneUnitId,
+            },
+            _h.Clock, NullLogger<GrantRewardedAdCommandHandler>.Instance);
 
     private string Signed(string message)
     {

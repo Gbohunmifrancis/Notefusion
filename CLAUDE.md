@@ -782,7 +782,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   grant and added outside the daily cap in `PracticeMath.XpByDay`, so level, quests and the choir league count it), or
   `fast` (the fast-lane ad, "Watch an ad · fast lane", phone only: Record's ready screen before a take is begun, as a mic
   take goes the moment it stops, and under the link card's Transcribe, which then sends; never granted to Pro, a choir seat
-  included; `SubscriptionDto.fastLaneAdsLeft` beside `adPracticeUnitId` only): the account's next upload, mic take or
+  included; its own unit `Ads__AndroidFastLaneRewardedUnitId` (`adFastLaneUnitId`, else the practice unit),
+  `SubscriptionDto.fastLaneAdsLeft` beside it only; a build without AdMob, `lib/ads` `adsInstalled`, offers no rewarded ad): the account's next upload, mic take or
   linked song sent within 10 minutes goes in the fast lane once (`FastLaneAds`, read under the submit's quota-gate lease,
   `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
   studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:

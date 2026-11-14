@@ -25,7 +25,7 @@ import {
   xpRose,
   xpTarget,
 } from "./adRules";
-import { watchRewardedAd } from "./ads";
+import { adsInstalled, watchRewardedAd } from "./ads";
 import { useAuth } from "./auth";
 import { setHearts, setPracticeAdShowing } from "./practiceHearts";
 import { useSubscription } from "./subscription";
@@ -109,7 +109,7 @@ const xpCounted = (before: number | null, p: PracticeProgress) => xpRose(before,
 /** "Watch an ad · +1 ♥": a heart back, on the out-of-hearts card. */
 export function useHeartAd(hearts: Hearts | null, onProgress?: (p: PracticeProgress) => void): PracticeAd {
   const { subscription } = useSubscription();
-  const unit = heartAdUnit(hearts, subscription);
+  const unit = adsInstalled() ? heartAdUnit(hearts, subscription) : null;
   const cached = hearts?.hearts ?? null;
   const before = useCallback(
     () => practiceApi.progress().then((p) => p.hearts?.hearts ?? cached).catch(() => cached),
@@ -145,7 +145,7 @@ export function useDoubleXpAd(take: DoublableTake | null, onProgress?: (p: Pract
   const { subscription } = useSubscription();
   const [used, setUsed] = useState<string | null>(null);
   const sessionId = take?.sessionId ?? null;
-  const offered = !!take && canDoubleXp(take, subscription) && used !== sessionId;
+  const offered = !!take && adsInstalled() && canDoubleXp(take, subscription) && used !== sessionId;
   const totalXp = take?.totalXp ?? null;
   const before = useCallback(
     () => practiceApi.progress().then((p) => p.xp).catch(() => totalXp),

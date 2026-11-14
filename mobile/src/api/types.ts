@@ -1348,9 +1348,11 @@ export interface Subscription {
   /**
    * Fast-lane ads left in the last 24 hours (3 a day): watched before a transcription is sent ("Watch an ad · fast
    * lane", `customData` `fast`), the next send within 10 minutes goes in Pro's fast lane, once. Null unless
-   * `adPracticeUnitId` is given (the same unit shows it).
+   * `adFastLaneUnitId` is given.
    */
   fastLaneAdsLeft?: number | null;
+  /** The AdMob rewarded ad unit the fast lane plays (its own, else the practice unit), beside `showAds` only; null otherwise. */
+  adFastLaneUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------
