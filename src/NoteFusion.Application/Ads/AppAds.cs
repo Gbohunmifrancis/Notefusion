@@ -33,6 +33,12 @@ public sealed class AdsSettings
     /// the same <c>/api/ads/admob/reward</c>.
     /// </summary>
     public string? AndroidPracticeRewardedUnitId { get; init; }
+
+    /// <summary>
+    /// The AdMob rewarded ad unit for the fast lane before a send (<c>customData</c> <c>fast</c>), so AdMob reports it apart;
+    /// none and the fast lane rides on <see cref="AndroidPracticeRewardedUnitId"/>. Its callback is the same.
+    /// </summary>
+    public string? AndroidFastLaneRewardedUnitId { get; init; }
 }
 
 /// <summary>

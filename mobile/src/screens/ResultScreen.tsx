@@ -118,7 +118,7 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
-import { watchRewardedAd } from "../lib/ads";
+import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
 import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { onSheetEvent } from "../lib/sheetEvents";
@@ -373,7 +373,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** Notes is open to this account (lib/assistantAvailable): More offers "Ask Notes about this sheet". */
   const notes = useAssistantAvailable(guest || example ? null : user?.id);
   const notesOn = notes.available && !notes.comingSoon;
-  const adUnit = guest || example ? null : rewardedUnit(
+  const adUnit = guest || example || !adsInstalled() ? null : rewardedUnit(
     { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
     { locked },
   );

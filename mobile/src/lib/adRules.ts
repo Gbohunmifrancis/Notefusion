@@ -75,17 +75,18 @@ export interface FastLaneAccount {
   isActive?: boolean;
   showAds?: boolean;
   adPracticeUnitId?: string | null;
+  adFastLaneUnitId?: string | null;
   fastLaneAdsLeft?: number | null;
 }
 
 /**
- * "Watch an ad · fast lane" before a transcription is sent: the practice rewarded unit, for a free account the server
+ * "Watch an ad · fast lane" before a transcription is sent: its own unit, else the practice one, for a free account the server
  * shows ads to, while one of the day's three is left. Never for Pro, whose sends are in the fast lane already.
  */
 export function fastLaneUnit(account: FastLaneAccount | null | undefined): string | null {
   if (!account?.showAds || account.isActive) return null;
   if (typeof account.fastLaneAdsLeft !== "number" || account.fastLaneAdsLeft <= 0) return null;
-  const unit = account.adPracticeUnitId?.trim();
+  const unit = account.adFastLaneUnitId?.trim() || account.adPracticeUnitId?.trim();
   return unit ? unit : null;
 }
 

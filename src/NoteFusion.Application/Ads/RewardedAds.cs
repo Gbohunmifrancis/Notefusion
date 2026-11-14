@@ -245,7 +245,7 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
         // AdMob's own test from its console carries no user: answered 200, nothing kept.
         if (!Guid.TryParse(reward.UserId, out var userId))
             return Result.Success(RewardOutcome.NotGranted);
-        // Only our two rewarded units' rewards count: the sheet unlock's and Practice's.
+        // Only our rewarded units' rewards count: the sheet unlock's, Practice's and the fast lane's.
         if (!OurUnit(reward.AdUnit))
         {
             _logger.LogWarning("A rewarded-ad callback for ad unit {Unit}, not ours, was refused.", reward.AdUnit);
@@ -286,7 +286,7 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
     }
 
     private bool OurUnit(string adUnit)
-        => new[] { _settings.AndroidRewardedUnitId, _settings.AndroidPracticeRewardedUnitId }
+        => new[] { _settings.AndroidRewardedUnitId, _settings.AndroidPracticeRewardedUnitId, _settings.AndroidFastLaneRewardedUnitId }
             .Select(AdMobRewardCallback.UnitNumber)
             .Any(n => n is not null && n == adUnit);
 

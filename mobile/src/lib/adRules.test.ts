@@ -66,6 +66,12 @@ test("the fast-lane ad is offered to a free account with the practice unit and o
   assert.equal(canWatchForFastLane(undefined), false);
 });
 
+test("the fast lane plays its own unit when the server names one", () => {
+  assert.equal(fastLaneUnit({ ...free, adFastLaneUnitId: "ca-app-pub-1/9" }), "ca-app-pub-1/9");
+  assert.equal(fastLaneUnit({ ...free, adFastLaneUnitId: " " }), "ca-app-pub-1/4", "a blank one falls back");
+  assert.equal(fastLaneUnit({ ...free, adPracticeUnitId: null, adFastLaneUnitId: "ca-app-pub-1/9" }), "ca-app-pub-1/9");
+});
+
 test("the server has the fast-lane ad once its count falls", () => {
   assert.equal(fastLaneConfirmed(3, 2), true);
   assert.equal(fastLaneConfirmed(1, 0), true);

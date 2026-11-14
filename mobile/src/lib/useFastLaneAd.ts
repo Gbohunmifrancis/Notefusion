@@ -11,7 +11,7 @@ import {
   fastLaneUnit,
   pollUntil,
 } from "./adRules";
-import { watchRewardedAd } from "./ads";
+import { adsInstalled, watchRewardedAd } from "./ads";
 import { useAuth } from "./auth";
 import { useSubscription } from "./subscription";
 import { showToast } from "./toast";
@@ -52,7 +52,7 @@ export interface FastLaneAd {
 export function useFastLaneAd(): FastLaneAd {
   const { user } = useAuth();
   const { subscription, refresh } = useSubscription();
-  const unit = fastLaneUnit(subscription);
+  const unit = adsInstalled() ? fastLaneUnit(subscription) : null;
   const [showing, setShowing] = useState(false);
   const showingRef = useRef(false);
   const [watching, setWatching] = useState(false);

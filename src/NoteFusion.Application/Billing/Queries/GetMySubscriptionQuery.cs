@@ -137,14 +137,17 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
         string? PracticeUnit() => string.IsNullOrWhiteSpace(_ads.AndroidPracticeRewardedUnitId) ? null : _ads.AndroidPracticeRewardedUnitId.Trim();
-        // The fast-lane ad ("Watch an ad · fast lane") rides on the practice unit: how many are left, beside it only.
-        async Task<int?> FastLaneLeft(string? practiceUnit)
-            => practiceUnit is null ? null : await FastLaneAds.LeftAsync(_db, userId, now, ct);
+        // The fast-lane ad ("Watch an ad · fast lane") plays its own unit, else the practice unit: how many are left, beside it only.
+        string? FastLaneUnit() => string.IsNullOrWhiteSpace(_ads.AndroidFastLaneRewardedUnitId)
+            ? PracticeUnit() : _ads.AndroidFastLaneRewardedUnitId.Trim();
+        async Task<int?> FastLaneLeft(string? fastUnit)
+            => fastUnit is null ? null : await FastLaneAds.LeftAsync(_db, userId, now, ct);
 
         if (sub is null)
         {
             var showAds = AdsFor(pro: false);
             var practiceUnit = showAds ? PracticeUnit() : null;
+            var fastUnit = showAds ? FastLaneUnit() : null;
             return new SubscriptionDto(
                 IsActive: false, PlanCode: null, Status: null, CurrentPeriodEndUtc: null,
                 TrialGenerationsRemaining: remaining, TrialGenerationsTotal: total,
@@ -167,7 +170,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null,
                 AdRewardedUnitId: showAds ? RewardedUnit() : null,
                 AdPracticeUnitId: practiceUnit,
-                FastLaneAdsLeft: await FastLaneLeft(practiceUnit));
+                FastLaneAdsLeft: await FastLaneLeft(fastUnit),
+                AdFastLaneUnitId: fastUnit);
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
@@ -175,6 +179,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         // A lapsed membership, paid or a gift, is a free account and shown ads like any other.
         var memberAds = !isPro && AdsFor(pro: false);
         var memberPracticeUnit = memberAds ? PracticeUnit() : null;
+        var memberFastUnit = memberAds ? FastLaneUnit() : null;
 
         return new SubscriptionDto(
             isPro, plan?.Code, sub.Status, sub.CurrentPeriodEndUtc,
@@ -199,7 +204,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null,
             AdRewardedUnitId: memberAds ? RewardedUnit() : null,
             AdPracticeUnitId: memberPracticeUnit,
-            FastLaneAdsLeft: await FastLaneLeft(memberPracticeUnit));
+            FastLaneAdsLeft: await FastLaneLeft(memberFastUnit),
+            AdFastLaneUnitId: memberFastUnit);
     }
 
     /// <summary>
