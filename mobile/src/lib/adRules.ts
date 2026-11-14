@@ -49,3 +49,46 @@ export const REWARD_BUTTON = "Watch an ad to play it";
 export const REWARD_OPENED = "Playback is open on this sheet.";
 export const REWARD_NOT_YET = "We couldn't confirm the ad yet. Try again in a minute.";
 export const REWARD_NO_AD = "No ad is ready right now. Try again later.";
+
+/** What a fast-lane ad is watched for, as AdMob hands it to the server (`customData`). */
+export const FAST_TARGET = "fast";
+
+/** The account as the fast-lane offer reads it: the server's `Subscription`, or any part of it. */
+export interface FastLaneAccount {
+  isActive?: boolean;
+  showAds?: boolean;
+  adPracticeUnitId?: string | null;
+  fastLaneAdsLeft?: number | null;
+}
+
+/**
+ * "Watch an ad · fast lane" before a transcription is sent: the practice rewarded unit, for a free account the server
+ * shows ads to, while one of the day's three is left. Never for Pro, whose sends are in the fast lane already.
+ */
+export function fastLaneUnit(account: FastLaneAccount | null | undefined): string | null {
+  if (!account?.showAds || account.isActive) return null;
+  if (typeof account.fastLaneAdsLeft !== "number" || account.fastLaneAdsLeft <= 0) return null;
+  const unit = account.adPracticeUnitId?.trim();
+  return unit ? unit : null;
+}
+
+export function canWatchForFastLane(account: FastLaneAccount | null | undefined): boolean {
+  return fastLaneUnit(account) !== null;
+}
+
+/** The server has the ad (its grant is counted) once the day's count falls below what it was before the ad. */
+export function fastLaneConfirmed(before: number | null | undefined, after: number | null | undefined): boolean {
+  return typeof before === "number" && typeof after === "number" && after < before;
+}
+
+/** How long a fast lane earned waits for a send (the server's `FastLaneAds.UsableFor`). */
+export const FAST_LANE_WINDOW_MS = 10 * 60_000;
+
+/** Whether a fast lane earned at `earnedAt` still waits for the next send. */
+export function fastLaneArmed(earnedAt: number | null, now: number): boolean {
+  return earnedAt !== null && now - earnedAt < FAST_LANE_WINDOW_MS;
+}
+
+export const FAST_LANE_BUTTON = "Watch an ad · fast lane";
+export const FAST_LANE_READY = "Fast lane · your next send in 10 minutes";
+export const FAST_LANE_NOT_YET = "We couldn't confirm the ad yet, so it may go in the usual lane.";

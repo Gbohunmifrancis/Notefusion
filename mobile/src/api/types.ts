@@ -1338,6 +1338,12 @@ export interface Subscription {
    * otherwise. Its `customData` is `hearts` or `xp:<sessionId>`; AdMob tells the server, which grants it.
    */
   adPracticeUnitId?: string | null;
+  /**
+   * Fast-lane ads left in the last 24 hours (3 a day): watched before a transcription is sent ("Watch an ad · fast
+   * lane", `customData` `fast`), the next send within 10 minutes goes in Pro's fast lane, once. Null unless
+   * `adPracticeUnitId` is given (the same unit shows it).
+   */
+  fastLaneAdsLeft?: number | null;
 }
 
 // --- App release --------------------------------------------------------

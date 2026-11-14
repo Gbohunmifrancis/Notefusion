@@ -1,6 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bannerUnit, rewardTarget, rewardedUnit } from "./adRules.ts";
+import {
+  FAST_LANE_WINDOW_MS,
+  FAST_TARGET,
+  bannerUnit,
+  canWatchForFastLane,
+  fastLaneArmed,
+  fastLaneConfirmed,
+  fastLaneUnit,
+  rewardTarget,
+  rewardedUnit,
+} from "./adRules.ts";
 
 const on = { showAds: true, bannerUnitId: "ca-app-pub-1/2", rewardedUnitId: "ca-app-pub-1/3" };
 
@@ -24,4 +34,37 @@ test("the ad is watched for the saved sheet, else the job", () => {
   assert.equal(rewardTarget({ savedId: "s1", jobId: "j1" }), "sheet:s1");
   assert.equal(rewardTarget({ jobId: "j1" }), "job:j1");
   assert.equal(rewardTarget({}), null);
+});
+
+const free = { isActive: false, showAds: true, adPracticeUnitId: "ca-app-pub-1/4", fastLaneAdsLeft: 2 };
+
+test("the fast-lane ad is offered to a free account with the practice unit and one left", () => {
+  assert.equal(FAST_TARGET, "fast");
+  assert.equal(canWatchForFastLane(free), true);
+  assert.equal(fastLaneUnit(free), "ca-app-pub-1/4");
+  assert.equal(canWatchForFastLane({ ...free, isActive: true }), false, "Pro is in the fast lane already");
+  assert.equal(canWatchForFastLane({ ...free, adPracticeUnitId: null }), false, "without a unit");
+  assert.equal(canWatchForFastLane({ ...free, adPracticeUnitId: " " }), false, "a blank unit");
+  assert.equal(canWatchForFastLane({ ...free, fastLaneAdsLeft: 0 }), false, "none left today");
+  assert.equal(canWatchForFastLane({ ...free, fastLaneAdsLeft: null }), false, "an older server says nothing");
+  assert.equal(canWatchForFastLane({ ...free, showAds: false }), false);
+  assert.equal(canWatchForFastLane(null), false);
+  assert.equal(canWatchForFastLane(undefined), false);
+});
+
+test("the server has the fast-lane ad once its count falls", () => {
+  assert.equal(fastLaneConfirmed(3, 2), true);
+  assert.equal(fastLaneConfirmed(1, 0), true);
+  assert.equal(fastLaneConfirmed(2, 2), false);
+  assert.equal(fastLaneConfirmed(null, 2), false);
+  assert.equal(fastLaneConfirmed(2, null), false);
+});
+
+test("a fast lane earned waits ten minutes for a send", () => {
+  const t = 1_000_000;
+  assert.equal(FAST_LANE_WINDOW_MS, 10 * 60_000);
+  assert.equal(fastLaneArmed(null, t), false);
+  assert.equal(fastLaneArmed(t, t), true);
+  assert.equal(fastLaneArmed(t, t + FAST_LANE_WINDOW_MS - 1), true);
+  assert.equal(fastLaneArmed(t, t + FAST_LANE_WINDOW_MS), false);
 });

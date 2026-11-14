@@ -12,7 +12,8 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Icon } from "../components/Icon";
 import { JobBanner } from "../components/ads/JobBanner";
-import { bannerUnit } from "../lib/adRules";
+import { FAST_LANE_BUTTON, FAST_LANE_NOT_YET, FAST_LANE_READY, FAST_LANE_WINDOW_MS, bannerUnit, fastLaneArmed } from "../lib/adRules";
+import { useFastLaneAd } from "../lib/useFastLaneAd";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
@@ -332,6 +333,29 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * billing request fails open; the server decides anyway.
    */
   const songNeedsCredit = known && !isPro && freeTrialRemaining <= 0 && boughtRemaining <= 0;
+  /**
+   * "Watch an ad · fast lane" (lib/adRules `fastLaneUnit`, server FastLaneAds): offered before a take is begun, as a mic
+   * take is sent the moment it stops and a picked file once it is said what it is, so there is no step between in which
+   * to offer it. Once the server has the ad, the next take sent within ten minutes goes in the fast lane, and its card
+   * says so (`fastLaneSend`, the phone's own word: the job does not carry its lane).
+   */
+  const fastAd = useFastLaneAd();
+  const [fastEarnedAt, setFastEarnedAt] = useState<number | null>(null);
+  const fastEarnedAtRef = useRef<number | null>(null);
+  fastEarnedAtRef.current = fastEarnedAt;
+  const [fastLaneSend, setFastLaneSend] = useState(false);
+  const [fastNote, setFastNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (fastEarnedAt === null) return;
+    const t = setTimeout(() => setFastEarnedAt(null), Math.max(0, fastEarnedAt + FAST_LANE_WINDOW_MS - Date.now()));
+    return () => clearTimeout(t);
+  }, [fastEarnedAt]);
+  async function watchForFastLane() {
+    setFastNote(null);
+    const { outcome, earnedAt } = await fastAd.watch();
+    if (outcome === "confirmed") setFastEarnedAt(earnedAt);
+    else if (outcome === "unconfirmed") setFastNote(FAST_LANE_NOT_YET);
+  }
   /** The week's free one is next (the trial and Pro come first): the take stops at its minute. */
   const freeWeekNext = known && !isPro && freeTrialRemaining <= 0 && freeRemaining > 0;
   const recordCap = freeWeekNext ? FREE_TAKE_SECONDS : MAX_RECORD_SEC;
@@ -360,6 +384,10 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   }, [known, isPro]);
 
   const [phase, setPhase] = useState<Phase>("ready");
+  // The card's "Fast lane" is for the take on its way: gone once the screen is back to ready.
+  useEffect(() => {
+    if (phase === "ready") setFastLaneSend(false);
+  }, [phase]);
   const [mode, setModeState] = useState<Mode>("melody");
   /** A mode picked before the remembered one was read wins over it. */
   const modePicked = useRef(false);
@@ -476,6 +504,13 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         // Deleted from the Library while the question was open: nothing left to send.
         setPhase("ready");
         return null;
+      }
+      // A fast lane earned (the ad) goes with this send, once: the server spends it on the job it records.
+      const fast = fastLaneArmed(fastEarnedAtRef.current, Date.now());
+      setFastLaneSend(fast);
+      if (fast) {
+        setFastEarnedAt(null);
+        setFastNote(null);
       }
       const id = heldId ?? enqueueTake({ fileUri: uri, fileName: name, opts });
       if (id) {
@@ -1474,6 +1509,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                         ? "Your preview opens here when it's ready."
                         : "You can leave this screen — we'll notify you when it's ready."}
               </Text>
+              {fastLaneSend && !resending ? (
+                <View style={[styles.fastLane, styles.fastLaneEarned, styles.fastLaneOnCard]} accessibilityLabel="Fast lane: this one goes first">
+                  <Icon name="quick" size={12} color={colors.link} />
+                  <Text style={[styles.fastLaneText, styles.fastLaneEarnedText]} maxFontSizeMultiplier={MAX_TEXT_SCALE_CHROME}>
+                    Fast lane
+                  </Text>
+                </View>
+              ) : null}
 
               <View style={styles.jobBarRow}>
                 <View style={styles.progressTrack}>
@@ -1635,6 +1678,31 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                   <Icon name="chevron" size={14} color={colors.textMuted} />
                 </Touchable>
               )}
+
+              {/* The fast-lane ad (lib/adRules), before a take is begun: never while recording, never forced, and only while
+                  there is a free or bought one to send. Earned, the next send within ten minutes goes first. */}
+              {!guest && known && !isPro && phase === "ready" && !starting && trialRemaining > 0 ? (
+                fastLaneArmed(fastEarnedAt, Date.now()) ? (
+                  <View style={[styles.fastLane, styles.fastLaneEarned, styles.fastLaneUnderClock]} accessibilityLabel={FAST_LANE_READY}>
+                    <Icon name="quick" size={12} color={colors.link} />
+                    <Text style={[styles.fastLaneText, styles.fastLaneEarnedText]} maxFontSizeMultiplier={MAX_TEXT_SCALE_CHROME}>
+                      {FAST_LANE_READY}
+                    </Text>
+                  </View>
+                ) : fastAd.unit ? (
+                  <Button
+                    label={FAST_LANE_BUTTON}
+                    icon="quick"
+                    variant="text"
+                    size="sm"
+                    loading={fastAd.watching}
+                    onPress={() => void watchForFastLane()}
+                    style={styles.fastLaneOffer}
+                    accessibilityLabel="Watch an ad, and your next recording goes in the fast lane"
+                  />
+                ) : null
+              ) : null}
+              {fastNote && phase === "ready" ? <Text style={styles.fastLaneNote}>{fastNote}</Text> : null}
 
               {/* Pro's account context, in the free count's place: its jobs run in the queue's high-priority lane.
                   Under the clock rather than in the header, where beside the pill it would cut the tab's title short. */}
@@ -1997,6 +2065,35 @@ const makeStyles = (c: Palette) =>
   /** Pro's badge under the clock, where a free account's count is. */
   fastLaneUnderClock: {
     marginTop: spacing.md,
+  },
+
+  /** A fast lane a free account earned with an ad: blue, never Pro's gold. */
+  fastLaneEarned: {
+    backgroundColor: c.accentSoft,
+    borderColor: c.accentGlow,
+  },
+
+  fastLaneEarnedText: {
+    color: c.link,
+  },
+
+  /** Under the job card's line, where the take on its way is described. */
+  fastLaneOnCard: {
+    marginTop: spacing.sm,
+  },
+
+  /** "Watch an ad · fast lane" under the free count: a quiet text button. */
+  fastLaneOffer: {
+    marginTop: spacing.xs,
+  },
+
+  fastLaneNote: {
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: c.textMuted,
+    textAlign: "center",
+    marginTop: spacing.xs,
   },
 
   // ── Clock & status ────────────────────────────────────────────────────────

@@ -779,9 +779,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `SubscriptionDto.adPracticeUnitId` beside `showAds` only) names its reward in `customData`: `hearts` (a heart back, only
   while one is missing; at five the row is kept ungranted) or `xp:<sessionId>` (the singer's own take of a drill-XP kind
   marked 80+, once a take: its base XP again as `PracticeFact.BonusXp`, filled by `PracticeRecorder.FactsAsync` from the
-  grant and added outside the daily cap in `PracticeMath.XpByDay`, so level, quests and the choir league count it). Caps
-  are per kind, granted rows in a rolling 24 h: 5 unlocks (`RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`). Never ads on the sheet, while the microphone records, or as an
-  interstitial or app-open ad.
+  grant and added outside the daily cap in `PracticeMath.XpByDay`, so level, quests and the choir league count it), or
+  `fast` (the fast-lane ad, "Watch an ad · fast lane", phone only: Record's ready screen before a take is begun, as a mic
+  take goes the moment it stops, and under the link card's Transcribe, which then sends; never granted to Pro, a choir seat
+  included; `SubscriptionDto.fastLaneAdsLeft` beside `adPracticeUnitId` only): the account's next upload, mic take or
+  linked song sent within 10 minutes goes in the fast lane once (`FastLaneAds`, read under the submit's quota-gate lease,
+  `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
+  studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
+  5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
+  (`RewardedAds.FastLaneAdsPerDay`). Never ads on the sheet, while the microphone records, or as an interstitial or
+  app-open ad.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song

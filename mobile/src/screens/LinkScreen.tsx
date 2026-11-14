@@ -43,7 +43,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Icon } from "../components/Icon";
 import { JobBanner } from "../components/ads/JobBanner";
-import { bannerUnit } from "../lib/adRules";
+import { FAST_LANE_BUTTON, bannerUnit } from "../lib/adRules";
+import { useFastLaneAd } from "../lib/useFastLaneAd";
 import { useDataSaver } from "../lib/dataSaver";
 
 import { Screen } from "../components/Screen";
@@ -153,6 +154,13 @@ export function LinkScreen() {
   // sent, and any link is looked up: whether it is a song is the server's to say.
   const found = useMemo(() => extractSongUrl(url), [url]);
   const busy = state.status === "pending" || state.status === "processing";
+  /**
+   * "Watch an ad · fast lane" under Transcribe (lib/adRules `fastLaneUnit`, server FastLaneAds): earned and counted by the
+   * server, the song is sent at once and goes in the fast lane, its card saying so (`fastLaneSend`, the phone's own word:
+   * the job does not carry its lane). Closed early or none to show, nothing is sent; Transcribe works as ever without it.
+   */
+  const fastAd = useFastLaneAd();
+  const [fastLaneSend, setFastLaneSend] = useState(false);
   /** The banner under a running link job, for the free accounts the server shows ads to (lib/adRules). */
   const adUnit = bannerUnit(
     { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
@@ -336,6 +344,8 @@ export function LinkScreen() {
 
   /** "Try again": the same link sent afresh, and kept as the job to come back to. */
   async function sendAgain() {
+    // A fast lane is spent on the first job: a send again goes in the usual lane.
+    setFastLaneSend(false);
     const jobId = await retry();
     if (sent.current) remember(jobId, sent.current.url, sent.current.opts, sent.current.song, sent.current.section);
   }
@@ -357,10 +367,12 @@ export function LinkScreen() {
   // failed leaves it enabled and the server has the final say. With nothing left for a song the bar offers the ways
   // on instead, and the keyboard's Go does not send either.
   const canSubmit =
-    found !== null && !busy && (!infoBusy || lookupSlow) && (entitlement === null || entitlement.kind === "send");
+    found !== null && !busy && !fastAd.watching && (!infoBusy || lookupSlow) && (entitlement === null || entitlement.kind === "send");
 
-  async function submit() {
+  /** `fast` only from the fast-lane ad's own tap (the field's Go and the button hand over an event). */
+  async function submit(fast?: unknown) {
     if (!found || !canSubmit) return;
+    setFastLaneSend(fast === true);
     void logAnalyticsEvent("beats_in_a_bar", { meter: meterEventValue(meter), source: "link" });
     // Where the song is from and how much of it, never the link itself.
     logAppEvent("link_submitted", {
@@ -390,6 +402,14 @@ export function LinkScreen() {
       // "We'll notify you when it's ready" needs the permission: asked once, as Record asks after a take.
       void offerBackgroundAlerts();
     }
+  }
+
+  async function watchThenSend() {
+    if (!canSubmit) return;
+    const { outcome } = await fastAd.watch();
+    if (outcome === "none") return;
+    // Watched but not counted yet: sent as asked all the same, without the card's word; the server decides its lane.
+    await submit(outcome === "confirmed");
   }
 
   function tryAnother() {
@@ -744,6 +764,12 @@ export function LinkScreen() {
                     {sectionLabel(sentSection.start, sentSection.end, sentSection.duration)}
                   </Text>
                 ) : null}
+                {fastLaneSend ? (
+                  <View style={styles.fastLane} accessibilityLabel="Fast lane: this one goes first">
+                    <Icon name="quick" size={12} color={colors.link} />
+                    <Text style={styles.fastLaneText}>Fast lane</Text>
+                  </View>
+                ) : null}
               </View>
             </View>
 
@@ -897,13 +923,29 @@ export function LinkScreen() {
           ) : entitlement?.kind === "full" ? (
             <Button label="See your membership" variant="secondary" onPress={() => nav.navigate("Upgrade")} block />
           ) : (
-            <Button
-              label={section && duration != null && !isWholeSong(section, duration) ? "Transcribe this part" : "Transcribe this song"}
-              variant="primary"
-              onPress={submit}
-              disabled={!canSubmit}
-              block
-            />
+            <>
+              <Button
+                label={section && duration != null && !isWholeSong(section, duration) ? "Transcribe this part" : "Transcribe this song"}
+                variant="primary"
+                onPress={() => void submit()}
+                disabled={!canSubmit}
+                block
+              />
+              {/* The fast-lane ad, quiet under Transcribe: watched to its end, the song is sent in the fast lane. */}
+              {fastAd.unit ? (
+                <Button
+                  label={FAST_LANE_BUTTON}
+                  icon="quick"
+                  variant="text"
+                  size="sm"
+                  loading={fastAd.watching}
+                  disabled={!canSubmit && !fastAd.watching}
+                  onPress={() => void watchThenSend()}
+                  style={styles.fastLaneOffer}
+                  accessibilityLabel="Watch an ad, then send this song in the fast lane"
+                />
+              ) : null}
+            </>
           )}
         </View>
       ) : pasteDocked ? (
@@ -1008,6 +1050,14 @@ const makeStyles = (c: Palette) =>
     entitlementLead: { height: 23, justifyContent: "center" },
     entitlementText: { flexShrink: 1, fontFamily: fonts.regular, fontSize: 16, lineHeight: 23, color: c.textMuted },
     submit: { marginTop: spacing.md },
+    /** "Watch an ad · fast lane": a quiet text button under Transcribe. */
+    fastLaneOffer: { alignSelf: "center", marginTop: -spacing.xs },
+    /** The card's "Fast lane" for a song an ad sent first: blue, never Pro's gold. */
+    fastLane: {
+      alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, height: 26, paddingHorizontal: 10,
+      marginTop: 6, borderRadius: radii.pill, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentGlow,
+    },
+    fastLaneText: { fontFamily: fonts.medium, fontSize: 12, color: c.link },
 
     progressCard: { marginTop: spacing.lg },
     song: { flexDirection: "row", alignItems: "center", gap: spacing.md },
