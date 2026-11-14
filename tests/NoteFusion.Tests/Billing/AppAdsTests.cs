@@ -9,8 +9,9 @@ using NoteFusion.Tests.Support;
 namespace NoteFusion.Tests.Billing;
 
 /// <summary>
-/// Who the phone shows banner ads to (<see cref="AppAds"/>): a free account after its trial that has never paid, not an
-/// admin or a team account, in the test half, while ads are on and a banner unit is set; nobody else.
+/// Who the phone shows banner ads to (<see cref="AppAds"/>): every free account after its trial, a past buyer or lapsed
+/// member included, not an admin or a team account, while ads are on and a banner unit is set; nobody else. The test
+/// half (<see cref="AppAds.InTestGroup"/>) no longer decides; it is kept for the Growth report's history.
 /// </summary>
 public class AppAdsTests
 {
@@ -44,7 +45,7 @@ public class AppAdsTests
     }
 
     [Fact]
-    public async Task No_ads_during_the_trial_when_switched_off_without_a_unit_or_outside_the_test_group()
+    public async Task No_ads_during_the_trial_when_switched_off_or_without_a_unit()
     {
         using var h = new TestHarness(Now);
         var inTrial = Seed(h, "trial@example.com");
@@ -52,23 +53,28 @@ public class AppAdsTests
 
         var spent = Seed(h, "spent@example.com");
         TrialFixtures.SpendTrial(h, spent.Id);
-        Assert.False((await Read(h, spent, new AdsSettings { Enabled = false, SharePercent = 100, AndroidBannerUnitId = Unit })).ShowAds);
+        var off = await Read(h, spent, new AdsSettings { Enabled = false, SharePercent = 100, AndroidBannerUnitId = Unit });
+        Assert.False(off.ShowAds);
+        Assert.Null(off.AdBannerUnitId);
         Assert.False((await Read(h, spent, new AdsSettings { Enabled = true, SharePercent = 100 })).ShowAds);
-        var notShown = await Read(h, spent, On(share: 0));
-        Assert.False(notShown.ShowAds);
-        Assert.Null(notShown.AdBannerUnitId);
     }
 
     [Fact]
-    public async Task No_ads_for_Pro_a_lapsed_paid_member_a_song_buyer_an_admin_or_a_team_account()
+    public async Task The_test_half_no_longer_decides()
+    {
+        using var h = new TestHarness(Now);
+        var spent = Seed(h);
+        TrialFixtures.SpendTrial(h, spent.Id);
+
+        Assert.True((await Read(h, spent, On(share: 0))).ShowAds);
+    }
+
+    [Fact]
+    public async Task A_past_song_buyer_and_a_lapsed_member_are_free_accounts_and_shown_ads()
     {
         using var h = new TestHarness(Now);
         var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly);
         h.Db.Plans.Add(plan);
-
-        var pro = Seed(h, "pro@example.com");
-        TrialFixtures.SpendTrial(h, pro.Id);
-        h.Db.Subscriptions.Add(Subscription.Start(pro.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), null, Now.AddDays(-1)));
 
         var lapsed = Seed(h, "lapsed@example.com");
         TrialFixtures.SpendTrial(h, lapsed.Id);
@@ -79,6 +85,22 @@ public class AppAdsTests
         var tx = PaymentTransaction.Create(buyer.Id, Guid.NewGuid(), PaymentProvider.Paystack, "checkout:x", "NF_x", 300_000, "NGN", Now.AddDays(-2));
         h.Db.PaymentTransactions.Add(tx);
         h.Db.LedgerEntries.Add(LedgerEntry.Create(buyer.Id, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 300_000, "NGN", "One song", Now.AddDays(-2)));
+        h.Db.SaveChanges();
+
+        foreach (var user in new[] { lapsed, buyer })
+            Assert.True((await Read(h, user, On())).ShowAds, user.Email);
+    }
+
+    [Fact]
+    public async Task No_ads_for_Pro_an_admin_or_a_team_account()
+    {
+        using var h = new TestHarness(Now);
+        var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly);
+        h.Db.Plans.Add(plan);
+
+        var pro = Seed(h, "pro@example.com");
+        TrialFixtures.SpendTrial(h, pro.Id);
+        h.Db.Subscriptions.Add(Subscription.Start(pro.Id, plan.Id, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), null, Now.AddDays(-1)));
 
         var admin = Seed(h, "admin@example.com");
         TrialFixtures.SpendTrial(h, admin.Id);
@@ -89,7 +111,7 @@ public class AppAdsTests
         team.SetInternal(true);
         h.Db.SaveChanges();
 
-        foreach (var user in new[] { pro, lapsed, buyer, admin, team })
+        foreach (var user in new[] { pro, admin, team })
             Assert.False((await Read(h, user, On())).ShowAds, user.Email);
     }
 

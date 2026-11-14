@@ -3,8 +3,13 @@ using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Practice;
 
-/// <summary>What the scoring needs of one <see cref="Core.Entities.PracticeSession"/> (the drill's id: the carols path's badge reads it).</summary>
-public sealed record PracticeFact(PracticeKind Kind, int Score, bool WholePart, DateOnly LocalDate, DateTime CreatedAtUtc, string? DrillId = null);
+/// <summary>
+/// What the scoring needs of one <see cref="Core.Entities.PracticeSession"/> (the drill's id: the carols path's badge reads
+/// it). <c>BonusXp</c>: the take's XP again when a rewarded ad doubled it (a granted <c>xp:{sessionId}</c>), counted on top
+/// of the daily cap as the quest chest is.
+/// </summary>
+public sealed record PracticeFact(
+    PracticeKind Kind, int Score, bool WholePart, DateOnly LocalDate, DateTime CreatedAtUtc, string? DrillId = null, int BonusXp = 0);
 
 /// <summary>The streak as of one day, with the days its freezes bridged.</summary>
 public sealed record StreakState(int Current, int Best, bool TodayDone, bool FreezeAvailable, IReadOnlySet<DateOnly> Frozen);
@@ -28,8 +33,9 @@ public sealed record PracticeStats(
 public static class PracticeMath
 {
     /// <summary>
-    /// XP earned on each local day: the day's takes summed and held to <see cref="PracticeRules.DailyXpCap"/>, and the
-    /// day's chest (<see cref="PracticeRules.QuestChestXp"/>) on top once its three quests are done.
+    /// XP earned on each local day: the day's takes summed and held to <see cref="PracticeRules.DailyXpCap"/>, then on top
+    /// the takes' XP doubled by a rewarded ad (<see cref="PracticeFact.BonusXp"/>) and the day's chest
+    /// (<see cref="PracticeRules.QuestChestXp"/>) once its three quests are done.
     /// </summary>
     public static Dictionary<DateOnly, int> XpByDay(IEnumerable<PracticeFact> facts)
         => facts
@@ -37,9 +43,12 @@ public static class PracticeMath
             .ToDictionary(g => g.Key, g =>
             {
                 var day = g.ToList();
-                return Math.Min(PracticeRules.DailyXpCap, day.Sum(f => PracticeRules.BaseXp(f.Kind, f.Score)))
-                       + (DailyQuests.ChestOpened(g.Key, day) ? PracticeRules.QuestChestXp : 0);
+                return DayXp(day) + (DailyQuests.ChestOpened(g.Key, day) ? PracticeRules.QuestChestXp : 0);
             });
+
+    /// <summary>One day's takes' XP: held to <see cref="PracticeRules.DailyXpCap"/>, with the ad-doubled parts on top (no chest).</summary>
+    public static int DayXp(IReadOnlyCollection<PracticeFact> day)
+        => Math.Min(PracticeRules.DailyXpCap, day.Sum(f => PracticeRules.BaseXp(f.Kind, f.Score))) + day.Sum(f => f.BonusXp);
 
     public static int TotalXp(IEnumerable<PracticeFact> facts) => XpByDay(facts).Values.Sum();
 

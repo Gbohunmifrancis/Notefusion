@@ -1064,8 +1064,8 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=19", "/assets/practice-progress.js?v=11", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=26"]);
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=20", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=27"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -1089,7 +1089,7 @@
     practiceOpensOn = null;
     var go = function () {
       if (at !== epoch || !practiceViewOpen) return;
-      window.NfPracticeView.open(root, { request: request, track: track, choir: C, onProgress: renderPracticeChip, loadAsset: loadAsset, mark: markSpan, show: opensOn });
+      window.NfPracticeView.open(root, { request: request, track: track, choir: C, onProgress: renderPracticeChip, loadAsset: loadAsset, mark: markSpan, show: opensOn, upgrade: function () { openUpgrade(); } });
     };
     if (window.NfPracticeView) { go(); return; }
     Promise.all(PRACTICE_ASSETS.map(loadAsset)).then(go, function () {
@@ -1111,15 +1111,16 @@
   // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
-  var ASSISTANT_CSS = "/assets/assistant-view.css?v=2";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=6"];
-  var assistantOn = false, assistantCheck = null, assistantViewOpen = false;
+  var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=8"];
+  var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
   function checkAssistant() {
     if (guest || !tokens()) return Promise.resolve(false);
     var at = epoch;
-    assistantCheck = request("/api/assistant").then(function () {
+    assistantCheck = request("/api/assistant").then(function (h) {
+      assistantSoon = !!(h && h.comingSoon);
       return loadAsset(ASSISTANT_CSS).then(function () { return true; }, function () { return false; });
     }, function () { return false; }).then(function (on) {
       if (at !== epoch) return false;
@@ -1138,10 +1139,11 @@
   function resultSheetId() {
     return !guest && current && current.result ? current.savedId || current.filedId || null : null;
   }
-  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && resultSheetId()); }
+  /** Notes is open but Claude is not set up (`comingSoon`): the sheet's "Ask Notes" hides, the sidebar entry stays. */
+  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && !assistantSoon && resultSheetId()); }
   $("r-ask-notes").addEventListener("click", function () {
     var id = resultSheetId();
-    if (!id || !assistantOn) return;
+    if (!id || !assistantOn || assistantSoon) return;
     var r = current.result;
     assistantAsk = {
       id: id, title: current.title || current.filedTitle || $("r-title").textContent || "",
@@ -1157,7 +1159,7 @@
     var go = function () {
       if (at !== epoch || !assistantViewOpen) return;
       window.NfAssistantView.open(root, {
-        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask,
+        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask, comingSoon: assistantSoon,
         onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
         onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
         openUpgrade: function () { openUpgrade(); },

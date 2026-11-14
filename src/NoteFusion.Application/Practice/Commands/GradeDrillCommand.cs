@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
@@ -14,14 +13,16 @@ namespace NoteFusion.Application.Practice.Commands;
 
 /// <summary>
 /// A practice drill sung and marked: free for every signed-in account, a session's worth a day
-/// (<see cref="PracticeRules.DrillGradesPerDay"/>, shared with the practice modes' takes). The notes are the server's own drill, rebuilt from its id; the
+/// (<see cref="PracticeRules.MarkedTakesPerDay"/>, shared with the practice modes' takes). The notes are the server's own drill, rebuilt from its id; the
 /// take goes to the worker's grader (cut at the drill's length plus a few seconds) and the marked take is recorded
 /// as practice, with what it earned — and any path milestone it reached — returned beside the marks. Which drill
 /// comes next is read off the recorded takes (<see cref="PracticePath"/>). <see cref="LeadInSec"/> is the count-in the
 /// app played before beat one: current apps send it (five seconds at most); a take without one comes from an older app,
 /// which played <see cref="DrillCatalogue.LegacyLeadInBeats"/>. A season path's drill (<see cref="SeasonPaths"/>: the
 /// carols, the Midnight path) is marked the same way and counts like any drill; it never moves the path, and while its
-/// season is on the sixth pass earns the season's badge (Carol singer, Night Singer).
+/// season is on the sixth pass earns the season's badge (Carol singer, Night Singer). A free singer's take under 50 spends a
+/// heart (<see cref="PracticeHearts"/>) and at none left the take is refused before it is marked; the answer carries the
+/// hearts after the take and the recorded session's id.
 /// </summary>
 public sealed record GradeDrillCommand(Stream Audio, string FileName, string DrillId, double? LeadInSec = null) : IRequest<Result<GradeResultDto>>;
 
@@ -63,12 +64,18 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
 
         var today = PracticeTime.LocalDate(_clock.UtcNow, PracticeTime.Resolve(_timeZone.Current));
 
-        // Count, grade and record under one lock, so two takes sent at once cannot both fit under the limit.
+        // Read the hearts, count, grade and record under one lock, so two takes sent at once cannot both fit under the
+        // limit or both spend the last heart.
         await using var lease = await _gate.AcquireAsync(PracticeRecorder.GateKey(userId), cancellationToken);
+
+        var (pro, created) = await PracticeHearts.AccountAsync(_db, _clock, userId, cancellationToken);
+        var hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
+        if (PracticeHearts.Refuses(hearts))
+            return PracticeErrors.NoHearts(hearts.NextHeartAtUtc, _timeZone.Current);
 
         var used = await _db.PracticeSessions.CountAsync(
             s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, cancellationToken);
-        var limit = PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken));
+        var limit = PracticeRules.MarkedTakesPerDay;
         if (used >= limit)
             return PracticeErrors.DailyDrillLimit(limit);
 
@@ -81,6 +88,8 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var session = PracticeSession.Record(
             userId, PracticeKind.Drill, grade.Score, grade.Hits, grade.Near, grade.Wrong, grade.Missed,
             drill.PassageSeconds, _clock.UtcNow, today, drillId: drill.Id);
+        if (PracticeHearts.Costs(session.Kind, session.Score, pro, session.CreatedAtUtc, created))
+            session.MarkHeartSpent();
         var season = (await FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
         var reward = await _recorder.RecordAsync(session, season, cancellationToken);
 
@@ -90,6 +99,8 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var milestone = reading.ReachedBy(session.Id) is { } reached ? PracticePathReader.Describe(reached) : null;
         var coachId = _coach is null ? null
             : await _coach.KeepAsync(userId, drill.Pattern.Title, drill.Key.DohHeader(), grade, drill.Notes, cancellationToken);
-        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId };
+        hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
+        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId, Hearts = hearts, SessionId = session.Id,
+            DoubleXp = PracticeRules.DoubleXpFor(session.Kind, session.Score) };
     }
 }

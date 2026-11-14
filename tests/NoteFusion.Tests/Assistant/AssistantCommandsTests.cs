@@ -653,6 +653,20 @@ public class AssistantCommandsTests
             new[] { ada.Id, bola.Id, chi.Id, femi.Id }.Select(id => (id, pools[id])));
     }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Home_says_coming_soon_when_Claude_is_not_set_up(bool ready, bool comingSoon)
+    {
+        using var rig = new Rig { Claude = new FakeClaude("{}", ready: ready) };
+        var femi = rig.Admin("femi@example.com");
+
+        var home = await rig.As(femi).HomeAsync();
+
+        Assert.True(home.IsSuccess);
+        Assert.Equal(comingSoon, home.Value.ComingSoon);
+    }
+
     [Fact]
     public async Task A_message_while_Claude_is_not_set_up_is_refused_before_anything_is_held()
     {
@@ -862,7 +876,7 @@ public class AssistantCommandsTests
         private readonly StubDeviceFingerprint _device = new(device);
 
         public Task<Result<AssistantHomeDto>> HomeAsync()
-            => new GetAssistantHomeQueryHandler(db, _caller, rig.H.Clock, _device, settings).Handle(new GetAssistantHomeQuery(), default);
+            => new GetAssistantHomeQueryHandler(db, _caller, rig.H.Clock, _device, settings, rig.Claude).Handle(new GetAssistantHomeQuery(), default);
 
         public Task<Result<AssistantConversationDto>> StartAsync(Guid? sheetId)
             => new StartAssistantConversationCommandHandler(db, _caller, rig.H.Clock, settings, new SheetTools(db, rig.H.Clock))

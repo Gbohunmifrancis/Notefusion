@@ -351,6 +351,31 @@ export interface GradeResult {
   milestone?: PracticeMilestone | null;
   /** Names this marked take for Doh's tip (`POST /api/practice/coach/{coachId}`); null while the server has no coach. */
   coachId?: string | null;
+  /** A practice take's hearts after it was marked; null elsewhere and from an older server. */
+  hearts?: Hearts | null;
+  /** The practice session this take was recorded as (a double-XP ad names it); null elsewhere. */
+  sessionId?: string | null;
+  /**
+   * The XP a double-XP ad would add to this take (its own XP again, the server's `PracticeRules.DoubleXpFor`); null when
+   * it cannot be doubled, and from an older server.
+   */
+  doubleXp?: number | null;
+}
+
+/**
+ * A free singer's practice hearts (C# `HeartsDto`): `max` at most, one spent by a marked take under 50, one back every four
+ * hours (`nextHeartAtUtc`, null when full) or by a rewarded ad. `unlimited` on Pro; `firstWeekUntilUtc` while the
+ * account's first week lasts, when none is spent. The ads still allowed in the last 24 hours, for a heart and for
+ * doubling a take's XP.
+ */
+export interface Hearts {
+  hearts: number;
+  max: number;
+  nextHeartAtUtc: string | null;
+  unlimited: boolean;
+  heartAdsLeft: number;
+  doubleXpAdsLeft: number;
+  firstWeekUntilUtc: string | null;
 }
 
 /** POST /api/practice/coach/{coachId} (C# `PracticeTipDto`): Doh's one tip for the take just marked. */
@@ -481,6 +506,8 @@ export interface PracticeProgress {
   season?: PracticeSeason | null;
   /** The day's three quests and its chest (C# `DailyQuestsDto`). */
   quests?: DailyQuests | null;
+  /** The singer's practice hearts (C# `HeartsDto`); null from an older server. */
+  hearts?: Hearts | null;
 }
 
 /**
@@ -807,6 +834,12 @@ export interface PracticeModeGrade {
   run: RunGrade | null;
   rhythm: RhythmGrade | null;
   reward: PracticeReward;
+  /** The hearts after this take; null from an older server. */
+  hearts?: Hearts | null;
+  /** The practice session this take was recorded as (a double-XP ad names it). */
+  sessionId?: string | null;
+  /** The XP a double-XP ad would add to this take; null when it cannot be doubled, and from an older server. */
+  doubleXp?: number | null;
 }
 
 /** A full-speed run's mark: the run's notes followed in order, and the landing note judged as any held note. */
@@ -1296,8 +1329,8 @@ export interface Subscription {
   /** The trial's size (1). */
   freeTrialTotal?: number;
   /**
-   * Show banner ads (server's Ads/AppAds): a free account after its trial that has never paid, in the test group, while
-   * ads are on. Absent or false: no ads, which is what an older server and every paying account say.
+   * Show banner ads (server's Ads/AppAds): a free account after its trial with no membership running, while ads are on.
+   * Absent or false: no ads, which is what an older server and every paying account say.
    */
   showAds?: boolean;
   /** The AdMob banner ad unit to show beside `showAds`; null when it is false. */
@@ -1307,6 +1340,17 @@ export interface Subscription {
    * otherwise. Watched to its end, AdMob tells the server, which unlocks that sheet.
    */
   adRewardedUnitId?: string | null;
+  /**
+   * The AdMob rewarded ad unit Practice offers (a heart back, or a good take's XP doubled), beside `showAds` only; null
+   * otherwise. Its `customData` is `hearts` or `xp:<sessionId>`; AdMob tells the server, which grants it.
+   */
+  adPracticeUnitId?: string | null;
+  /**
+   * Fast-lane ads left in the last 24 hours (3 a day): watched before a transcription is sent ("Watch an ad · fast
+   * lane", `customData` `fast`), the next send within 10 minutes goes in Pro's fast lane, once. Null unless
+   * `adPracticeUnitId` is given (the same unit shows it).
+   */
+  fastLaneAdsLeft?: number | null;
 }
 
 // --- App release --------------------------------------------------------
@@ -2247,6 +2291,8 @@ export interface AssistantHome {
   conversations: AssistantConversation[];
   restriction: AssistantRestriction | null;
   messagesLeftToday: number | null;
+  /** Claude is not set up: Notes shows as on its way, with no chat. */
+  comingSoon?: boolean;
 }
 
 /** C# `AssistantThreadDto` (`GET /api/assistant/conversations/{id}`): turns oldest first. */

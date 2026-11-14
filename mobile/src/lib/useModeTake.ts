@@ -20,6 +20,8 @@ import {
   type AudioPlayer,
 } from "expo-audio";
 import { CLAPS_PROFILE, PRACTICE_PROFILE } from "./recordingPreset";
+import { useRecorderWatched } from "./micLive";
+import { marksMayStart } from "./practiceHearts";
 
 /** As the daily drill records: one voice at 22 kHz and 32 kbps, which is all the grader reads (lib/recordingPreset). */
 const RECORDING = { ...RecordingPresets.HIGH_QUALITY, ...PRACTICE_PROFILE };
@@ -34,8 +36,16 @@ export class MicDenied extends Error {
   }
 }
 
-export function useModeTake(opts: { claps?: boolean } = {}) {
+/**
+ * `marked`: a take that can cost a heart (the marked modes, the season's drills; never the warm-up or the range finder):
+ * the microphone stays shut at zero hearts or while a practice ad is on its way (lib/practiceHearts `marksMayStart`), and
+ * `record` answers null as if cancelled, the out-of-hearts card standing in the start's place.
+ */
+export function useModeTake(opts: { claps?: boolean; marked?: boolean } = {}) {
+  const marked = !!opts.marked;
   const recorder = useAudioRecorder(opts.claps ? CLAPS : RECORDING);
+  // Rewarded ads ask whether it records before they show (lib/micLive).
+  useRecorderWatched(recorder);
   const [phase, setPhase] = useState<TakePhase>("idle");
   /** Seconds since the recording (or the clip) started. */
   const [elapsed, setElapsed] = useState(0);
@@ -166,6 +176,7 @@ export function useModeTake(opts: { claps?: boolean } = {}) {
     send: (uri: string) => Promise<T>;
   }): Promise<{ value: T; uri: string } | null> => {
     if (phaseRef.current !== "idle" || startingRef.current) return null;
+    if (marked && !marksMayStart()) return null;
     startingRef.current = true;
     setStarting(true);
     let done: Promise<string | null>;
@@ -207,7 +218,7 @@ export function useModeTake(opts: { claps?: boolean } = {}) {
     } finally {
       if (live.current) setPhase("idle");
     }
-  }, [recorder, release, finish]);
+  }, [recorder, release, finish, marked]);
 
   return { phase, starting, elapsed, playing, play, replay, stopPlaying, record, finish, cancel };
 }

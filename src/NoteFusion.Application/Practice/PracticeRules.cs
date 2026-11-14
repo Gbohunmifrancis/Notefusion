@@ -7,7 +7,7 @@ public sealed record PracticeLevel(int Index, string Name, int MinXp);
 
 /// <summary>
 /// Every number practice is scored by, in one place: XP per take, the daily cap, the level ladder, the weekly goal,
-/// the streak freeze and the drill allowances. <see cref="PracticeMath"/> applies them; the tests pin them.
+/// the streak freeze, the hearts and the daily ceiling on marked takes. <see cref="PracticeMath"/> applies them; the tests pin them.
 /// </summary>
 /// <remarks>
 /// Gamified practice, not transcription: nothing here is earned by transcribing, bought, or boosted. XP rewards a
@@ -52,14 +52,34 @@ public static class PracticeRules
     public const int WeeklyGoalDays = 5;
 
     /// <summary>
-    /// Drills a free account may have marked in one local day: a practice session on the path — a unit of
-    /// <see cref="DrillsPerUnit"/> drills, a retry or two, and the start of the next unit. (It was 5 when practice was one
-    /// drill of the day; 5 stopped a session halfway through its first unit.) The daily XP cap still bounds levelling.
+    /// Takes of the kinds that spend the allowance (<see cref="UsesDrillAllowance"/>) any account may have marked in one
+    /// local day, free or Pro: a ceiling that guards the marking server, never shown as a game rule. Hearts are the free
+    /// singer's rule now (<see cref="MaxHearts"/>). (It was 10 free and 20 Pro before hearts.) The daily XP cap still
+    /// bounds levelling.
     /// </summary>
-    public const int FreeDrillGradesPerDay = 10;
+    public const int MarkedTakesPerDay = 40;
 
-    /// <summary>Drills a Pro account may have marked in one local day.</summary>
-    public const int ProDrillGradesPerDay = 20;
+    // ── Hearts ──────────────────────────────────────────────────────────────
+    // A free singer's hearts (PracticeHearts): replayed from the takes that spent one and the ads that gave one back,
+    // never stored as a count.
+
+    /// <summary>The most hearts a singer holds; a free account with no losses is full.</summary>
+    public const int MaxHearts = 5;
+
+    /// <summary>A marked take of an allowance kind under this spends a heart (the same as <see cref="StepBackScore"/>).</summary>
+    public const int HeartLossBelow = StepBackScore;
+
+    /// <summary>Hours for one heart to come back by itself, the clock starting when the count first dropped below full.</summary>
+    public const int HeartRefillHours = 4;
+
+    /// <summary>Rewarded ads for a heart in any 24 hours.</summary>
+    public const int HeartAdsPerDay = 10;
+
+    /// <summary>Rewarded ads that double a good take's XP in any 24 hours.</summary>
+    public const int DoubleXpAdsPerDay = 5;
+
+    /// <summary>Days after sign-up during which no take spends a heart.</summary>
+    public const int FirstWeekDays = 7;
 
     /// <summary>Seconds of a drill take kept after its last note; the worker cuts the rest.</summary>
     public const double DrillTakeTailSeconds = 4;
@@ -153,8 +173,13 @@ public static class PracticeRules
         _ => 0
     };
 
-    /// <summary>Drills marked a day for this account.</summary>
-    public static int DrillGradesPerDay(bool isPro) => isPro ? ProDrillGradesPerDay : FreeDrillGradesPerDay;
+    /// <summary>
+    /// The XP a double-XP ad would add to this take (its <see cref="BaseXp"/> again, on top of the day's cap): only for a
+    /// kind that spends the drill allowance marked <see cref="PassScore"/> or more, else null. What the phone's "Watch an
+    /// ad · double +N XP" names; never the take's <c>XpGained</c>, which the day's cap holds and the quest chest adds to.
+    /// </summary>
+    public static int? DoubleXpFor(PracticeKind kind, int score)
+        => UsesDrillAllowance(kind) && score >= PassScore ? BaseXp(kind, score) : null;
 
     /// <summary>
     /// Whether a take of this kind spends one of the day's marked drills: a drill and every practice mode's take (a

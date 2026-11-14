@@ -30,7 +30,6 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 <b>Try it properly, for free</b>
 • Your first transcription has everything Pro has, up to six minutes, no card needed
 • Then 1 free a week, its first minute, to see it work on anything
-• No ads in the app
 • Need one more song this week? Buy that one song, with no subscription
 
 <b>What you get</b>

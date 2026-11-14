@@ -49,6 +49,16 @@ public class PracticeSession : BaseEntity
     public DateTime CreatedAtUtc { get; private set; }
     public DateOnly LocalDate { get; private set; }
 
+    /// <summary>
+    /// True when this take spent one of a free singer's hearts (marked under 50, past the first week, not on Pro):
+    /// the hearts are replayed from these rows (<c>PracticeHearts</c>). Takes from before hearts, and takes while Pro,
+    /// are false, so nobody starts short.
+    /// </summary>
+    public bool HeartSpent { get; private set; }
+
+    /// <summary>Marks this take as having spent a heart.</summary>
+    public void MarkHeartSpent() => HeartSpent = true;
+
     public static PracticeSession Record(
         Guid userId,
         PracticeKind kind,

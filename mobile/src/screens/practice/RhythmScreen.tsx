@@ -17,10 +17,11 @@ import { ModeHeader } from "../../components/practice/ModeHeader";
 import { ModeResult } from "../../components/practice/ModeResult";
 import { countInFor, hearClip } from "../../lib/modeAudio";
 import { beatSeconds, centsText, clapLayout, clapMarks, clapSyllable, modeTitle, rhythmAdvice } from "../../lib/practiceModes";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
-import { AllowanceLine, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
+import { ModeGate, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
 
 /** "Hear it" counts a bar in first (lib/modeAudio). */
 const HEAR_COUNT_IN_BEATS = 4;
@@ -28,7 +29,8 @@ const HEAR_COUNT_IN_BEATS = 4;
 export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
-  const take = useModeTake({ claps: true });
+  const take = useModeTake({ claps: true, marked: true });
+  const heartsOut = useHeartsOut().out;
   const { sing, error } = useGrade(take);
   const { data, error: loadError, loading, reload, refresh } = useModeExercises("rhythm");
   const [index, setIndex] = useState(0);
@@ -53,6 +55,8 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
 
   async function start() {
     if (!ex) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setGrade(null);
     take.stopPlaying();
     const got = await sing(ex);
@@ -150,6 +154,9 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
                   marks={marks.map((m, i) => ({ key: m.index, text: String(m.index + 1), sub: m.tone === "missed" ? "—" : centsText(grade.rhythm!.claps[i]?.errorMs), tone: m.tone }))}
                   legend={playful ? "✓ in time · ~ close · struck through: off" : "✓ in time · ~ close · struck through: off. Numbers are ms early (−) or late (+)."}
                   reward={grade.reward}
+                  sessionId={grade.sessionId}
+                  hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   playful={playful}
                 >
                   {rhythmAdvice(grade.rhythm) ? <Text style={styles.advice}>{rhythmAdvice(grade.rhythm)}</Text> : null}
@@ -157,7 +164,7 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
               </View>
             ) : null}
             {error ? <ProblemNote>{error}</ProblemNote> : null}
-            {!busy ? <AllowanceLine data={data} /> : null}
+            {!busy ? <ModeGate data={data} /> : null}
 
             {!busy && exercises.length > 1 ? (
               <>
@@ -189,13 +196,13 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
             <Button label="Marking…" loading />
           ) : grade ? (
             <>
-              <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
               {next ? <Button label="Next rhythm" onPress={() => open((index + 1) % exercises.length)} /> : null}
             </>
           ) : (
             <>
               <Button label={take.playing === "hear" ? "Stop" : playful ? "Listen" : "Hear it"} icon={take.playing === "hear" ? "stop" : "hear"} variant="secondary" onPress={hear} />
-              <Button label="Clap it" icon="rhythm" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Clap it" icon="rhythm" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
             </>
           )}
         </ModeFooter>

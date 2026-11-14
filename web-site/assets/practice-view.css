@@ -393,7 +393,7 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 /* The top bar: level, streak, XP and quests in one row of chunky counters, the style pill under it. */
 .pv-gtop { display: flex; flex-direction: column; gap: 8px; }
 .pv-gtop .pv-track-pill { align-self: flex-end; min-height: 36px; padding: 4px 12px 4px 8px; font-size: 0.8rem; }
-.pv-gbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 4px 12px; border-bottom: 2px solid var(--line); }
+.pv-gbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px 12px; border-bottom: 2px solid var(--line); }
 .pv-gbar-item { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 0; font-weight: 800; font-size: 1rem; color: var(--ink); }
 .pv-gbar-item b { font-weight: 800; white-space: nowrap; }
 .pv-gbar-item.is-level b { overflow: hidden; text-overflow: ellipsis; max-width: 6.5em; color: var(--blue-dark); }
@@ -489,3 +489,31 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .pv-league-rank { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
 .pv-league-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-league-xp { font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* The hearts (the game's pink, never red or Pro's gold): beside the streak, the out-of-hearts card in the drill card's
+   place (and a mode's start), the quiet beat with a take's marks, and the first week's line over Your progress. */
+.pv-heart { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-emoji: text; line-height: 1; color: var(--gg-pink); }
+.pv-gbar-item.is-hearts b { color: var(--gg-pink-lip); }
+:root[data-theme="dark"] .pv-gbar-item.is-hearts b { color: var(--gg-pink); }
+.pv-gbar-item.is-hearts { gap: 3px; }
+.pv-gbar-item.is-hearts .pv-heart { font-size: 1.2rem; }
+.pv-hearts-out { display: flex; flex-direction: column; gap: 12px; }
+.pv-hearts-out:focus { outline: none; }
+.pv-hearts-out:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pv-hearts-out-head { display: flex; align-items: center; gap: 10px; }
+.pv-hearts-out-head .pv-title { margin: 0; font-size: 1.25rem; }
+.pv-hearts-out-ic { font-size: 1.9rem; }
+.pv-hearts-out .btn { width: 100%; justify-content: center; border-radius: 16px; min-height: 52px; font-weight: 800; transition: transform 0.08s ease, box-shadow 0.08s ease; }
+.pv-hearts-out .btn-primary { background: var(--gg-blue); color: var(--gg-blue-ink); box-shadow: 0 5px 0 var(--gg-blue-lip); border-color: transparent; }
+.pv-hearts-out .btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--gg-blue-lip); }
+.pv-hearts-clock { margin: 0; text-align: center; font-weight: 600; color: var(--muted); }
+.pv-hearts-clock b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gg-pink-lip); }
+:root[data-theme="dark"] .pv-hearts-clock b { color: var(--gg-pink); }
+.card .card.pv-hearts-out { margin: 4px 0 0; padding: 14px; box-shadow: none; }
+.pv-heart-beat { margin: 8px 0 0; font-size: 0.9rem; font-weight: 700; color: var(--gg-pink-lip); }
+:root[data-theme="dark"] .pv-heart-beat { color: var(--gg-pink); }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-heart-beat.is-new { animation: pv-heart-in 0.36s ease-out both; }
+}
+@keyframes pv-heart-in { from { opacity: 0; } to { opacity: 1; } }
+.pv-hearts-start { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 0.9rem; font-weight: 600; color: var(--muted); }

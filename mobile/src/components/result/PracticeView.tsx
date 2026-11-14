@@ -54,6 +54,7 @@ import {
 import type { Practice } from "./usePractice";
 import { ProblemNote } from "../ProblemNote";
 import { MarkingBar } from "../practice/MarkingBar";
+import { useRecorderWatched } from "../../lib/micLive";
 
 /** A practice take: the voice at 32 kbps, a third of the upload for the same marks (lib/recordingPreset). */
 const RECORDING = { ...RecordingPresets.HIGH_QUALITY, ...PRACTICE_PROFILE };
@@ -156,6 +157,8 @@ export function PracticeView({
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const recorder = useAudioRecorder(RECORDING);
+  // Rewarded ads ask whether it records before they show (lib/micLive).
+  useRecorderWatched(recorder);
 
   const [pending, setPending] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");

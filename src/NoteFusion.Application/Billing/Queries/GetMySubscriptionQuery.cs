@@ -131,15 +131,20 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 StoreProductId: choirBilling.StoreProductId);
         }
 
-        // Banner ads for a free account (Ads/AppAds): decided here, where Pro, the trial and purchases are already known.
+        // Banner ads for a free account (Ads/AppAds): decided here, where Pro and the trial are already known.
         bool AdsFor(bool pro) => account is not null
-            && AppAds.Show(_ads, userId, pro, allowance.TrialRemaining, allowance.Bought, account.Role, account.IsInternal);
+            && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role, account.IsInternal);
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
+        string? PracticeUnit() => string.IsNullOrWhiteSpace(_ads.AndroidPracticeRewardedUnitId) ? null : _ads.AndroidPracticeRewardedUnitId.Trim();
+        // The fast-lane ad ("Watch an ad · fast lane") rides on the practice unit: how many are left, beside it only.
+        async Task<int?> FastLaneLeft(string? practiceUnit)
+            => practiceUnit is null ? null : await FastLaneAds.LeftAsync(_db, userId, now, ct);
 
         if (sub is null)
         {
             var showAds = AdsFor(pro: false);
+            var practiceUnit = showAds ? PracticeUnit() : null;
             return new SubscriptionDto(
                 IsActive: false, PlanCode: null, Status: null, CurrentPeriodEndUtc: null,
                 TrialGenerationsRemaining: remaining, TrialGenerationsTotal: total,
@@ -160,13 +165,16 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 BilledThrough: choirBilling.PaymentIssue is null ? null : choirBilling.BilledThrough,
                 ShowAds: showAds,
                 AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null,
-                AdRewardedUnitId: showAds ? RewardedUnit() : null);
+                AdRewardedUnitId: showAds ? RewardedUnit() : null,
+                AdPracticeUnitId: practiceUnit,
+                FastLaneAdsLeft: await FastLaneLeft(practiceUnit));
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
         var billing = await BillingOfAsync(userId, sub.Provider, GooglePlaySync.ProProduct, now, ct);
-        // A lapsed member who paid (a provider on the row) is never shown ads; a lapsed gift is a free account.
-        var memberAds = !isPro && sub.Provider is null && AdsFor(pro: false);
+        // A lapsed membership, paid or a gift, is a free account and shown ads like any other.
+        var memberAds = !isPro && AdsFor(pro: false);
+        var memberPracticeUnit = memberAds ? PracticeUnit() : null;
 
         return new SubscriptionDto(
             isPro, plan?.Code, sub.Status, sub.CurrentPeriodEndUtc,
@@ -189,7 +197,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             StoreProductId: billing.StoreProductId,
             ShowAds: memberAds,
             AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null,
-            AdRewardedUnitId: memberAds ? RewardedUnit() : null);
+            AdRewardedUnitId: memberAds ? RewardedUnit() : null,
+            AdPracticeUnitId: memberPracticeUnit,
+            FastLaneAdsLeft: await FastLaneLeft(memberPracticeUnit));
     }
 
     /// <summary>

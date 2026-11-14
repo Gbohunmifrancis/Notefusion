@@ -2,6 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   STREAK_EVENING_HOUR,
+  canTakeMarked,
+  heartLost,
+  heartsA11y,
+  heartsLabel,
+  heartsShown,
+  heartsStartLine,
+  nextHeartIn,
   addDays,
   allowanceLine,
   leagueHeadline,
@@ -27,7 +34,7 @@ import {
   weeklyFraction,
   xpAmount,
 } from "./practiceProgress.ts";
-import type { Drill, PracticeBadge, PracticeLevel, PracticeReward, PracticeStreak } from "../api/types";
+import type { Drill, Hearts, PracticeBadge, PracticeLevel, PracticeReward, PracticeStreak } from "../api/types";
 
 const ray: PracticeLevel = { index: 1, name: "Ray", minXp: 100, nextLevelXp: 250, nextName: "Me", xpForNext: 100 };
 const top: PracticeLevel = { index: 7, name: "Choir-ready", minXp: 3000, nextLevelXp: null, nextName: null, xpForNext: 0 };
@@ -212,7 +219,8 @@ test("the main button moves on, or says try again when the path brings the same 
 
 test("the allowance counts down, then says warmly when more come, on the phone's clock", () => {
   const lagosMidnight = "2026-10-17T23:00:00Z";
-  assert.equal(allowanceLine({ used: 3, limit: 10, resetsAtUtc: lagosMidnight }, -60), "7 of 10 marked drills left today");
+  // The ceiling is never shown as a game rule: nothing while takes are left, the day's end once they are sung.
+  assert.equal(allowanceLine({ used: 3, limit: 10, resetsAtUtc: lagosMidnight }, -60), null);
   assert.equal(allowanceLine({ used: 10, limit: 10, resetsAtUtc: lagosMidnight }, -60), "That's all 10 of today's drills. Well sung! More from midnight.");
   // The same moment on a phone set to UTC is 11 pm.
   assert.equal(resetTime(lagosMidnight, 0), "11:00 pm");
@@ -244,4 +252,95 @@ test("the choir's league: the top five, the singer's own line after a gap, and a
   assert.equal(leagueHeadline([row(1, 20, true), row(1, 20)]), "You're joint top of the choir this week");
   assert.equal(leagueHeadline([row(1, 20), row(2, 10, true), row(2, 10), row(12, 1)]), "You're joint 2nd of 4 this week");
   assert.equal(leagueHeadline([row(1, 20), row(2, 0, true)]), "Sing a marked take to get on the table this week.");
+});
+
+// ── Hearts (web assets/practice-progress.js, same tests) ──
+
+const now = new Date("2026-11-14T12:00:00Z");
+const hearts = (over: Partial<Hearts> = {}): Hearts => ({
+  hearts: 4,
+  max: 5,
+  nextHeartAtUtc: null,
+  unlimited: false,
+  heartAdsLeft: 10,
+  doubleXpAdsLeft: 5,
+  firstWeekUntilUtc: null,
+  ...over,
+});
+
+test("the hearts read as a heart and a count, or ∞ on Pro", () => {
+  // U+FE0E after the heart: text, never Android's red emoji.
+  assert.equal(heartsLabel(hearts(), now), "♥\uFE0E 4");
+  assert.equal(heartsLabel(hearts({ hearts: 0 }), now), "♥\uFE0E 0");
+  assert.equal(heartsLabel(hearts({ unlimited: true }), now), "∞");
+  // The first week shows full, while it lasts.
+  assert.equal(heartsLabel(hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T09:00:00Z" }), now), "♥\uFE0E 5");
+  assert.equal(heartsLabel(null), "");
+  assert.equal(heartsLabel(undefined), "");
+  assert.equal(heartsShown(hearts({ unlimited: true }), now), null);
+  assert.equal(heartsShown(hearts({ hearts: 2 }), now), 2);
+});
+
+test("the hearts' spoken label", () => {
+  assert.equal(heartsA11y(hearts()), "4 hearts");
+  assert.equal(heartsA11y(hearts({ hearts: 1 })), "1 heart");
+  assert.equal(heartsA11y(hearts({ hearts: 0 })), "0 hearts");
+  assert.equal(heartsA11y(hearts({ unlimited: true })), "Unlimited hearts with Pro");
+  assert.equal(heartsA11y(null), "");
+});
+
+test("the first week shows full only while it lasts", () => {
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:01Z" }), now), 5);
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:00Z" }), now), 2);
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), 2);
+  assert.equal(heartsA11y(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), "2 hearts");
+});
+
+test("a take that cost a heart says so once, quietly: how many are left", () => {
+  assert.deepEqual(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3 }), now), { left: 3, line: "−1 ♥\uFE0E · 3 left" });
+  assert.deepEqual(heartLost(hearts({ hearts: 1 }), hearts({ hearts: 0 }), now), { left: 0, line: "Out of hearts" });
+  // Nothing spent, a heart come back, Pro, the first week, or nothing known before or after: no beat.
+  assert.equal(heartLost(hearts({ hearts: 3 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 2 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, unlimited: true }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T00:00:00Z" }), now), null);
+  assert.equal(heartLost(null, hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), null, now), null);
+  assert.equal(heartLost(hearts({ hearts: 4, unlimited: true }), hearts({ hearts: 3 }), now), null);
+});
+
+test("the next heart's clock: m:ss, h:mm:ss past an hour, null when full", () => {
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:00:30Z" }), now), "0:30");
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:03:42Z" }), now), "3:42");
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T15:59:05Z" }), now), "3:59:05");
+  // Part of a second left still reads as a second; past it, 0:00.
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:00:00.400Z" }), now), "0:01");
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T11:59:00Z" }), now), "0:00");
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: null }), now), null);
+  assert.equal(nextHeartIn(hearts({ unlimited: true, nextHeartAtUtc: "2026-11-14T12:03:42Z" }), now), null);
+  assert.equal(nextHeartIn(hearts({ nextHeartAtUtc: "not a time" }), now), null);
+  assert.equal(nextHeartIn(null, now), null);
+});
+
+test("a marked take may start with a heart, on Pro, in the first week, or once the next is due", () => {
+  assert.equal(canTakeMarked(hearts({ hearts: 1 }), now), true);
+  assert.equal(canTakeMarked(hearts({ hearts: 0, nextHeartAtUtc: "2026-11-14T13:00:00Z" }), now), false);
+  assert.equal(canTakeMarked(hearts({ hearts: 0, unlimited: true }), now), true);
+  assert.equal(canTakeMarked(hearts({ hearts: 0, firstWeekUntilUtc: "2026-11-15T00:00:00Z" }), now), true);
+  assert.equal(canTakeMarked(hearts({ hearts: 0, firstWeekUntilUtc: "2026-11-13T00:00:00Z", nextHeartAtUtc: "2026-11-14T13:00:00Z" }), now), false);
+  // The clock has passed: a heart is back, as the server will read it.
+  assert.equal(canTakeMarked(hearts({ hearts: 0, nextHeartAtUtc: "2026-11-14T11:59:59Z" }), now), true);
+  // An older server sends none: the server decides.
+  assert.equal(canTakeMarked(null, now), true);
+  assert.equal(canTakeMarked(undefined, now), true);
+});
+
+test("the first week says when hearts start, in the phone's own date", () => {
+  // 23:30 UTC on Thu 19 Nov is Fri 20 Nov in Lagos (UTC+1, offset -60).
+  assert.equal(heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, -60), "Hearts start on Fri 20 Nov");
+  assert.equal(heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, 0), "Hearts start on Thu 19 Nov");
+  assert.equal(heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-13T00:00:00Z" }), now, 0), null);
+  assert.equal(heartsStartLine(hearts({ firstWeekUntilUtc: null }), now, 0), null);
+  assert.equal(heartsStartLine(hearts({ unlimited: true, firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, 0), null);
+  assert.equal(heartsStartLine(null, now, 0), null);
 });

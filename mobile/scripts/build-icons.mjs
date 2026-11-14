@@ -67,6 +67,7 @@ export const ICONS = {
   harmony: "nf:harmony",
   rhythm: "nf:rhythm",
   streak: "lucide:flame",
+  heart: "lucide:heart",
   reward: "lucide:sparkles",
   playful: "lucide:smile",
   switch: "lucide:arrow-left-right",

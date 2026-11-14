@@ -159,13 +159,16 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         if (section.IsFailure)
             return Result.Failure<string>(section.Error);
 
+        // A fast-lane ad watched in the last minutes (FastLaneAds), as for an upload: read under the lease, spent with the job.
+        var fastLane = isPro || trial ? null : await Ads.FastLaneAds.WaitingAsync(_db, userId, _clock.UtcNow, ct);
+
         var options = new TranscribeOptions
         {
             Mode = request.Mode,
             Key = key,
             Tempo = request.Tempo,
             TimeSignature = meter,
-            Priority = isPro || trial ? TranscribePriority.High : TranscribePriority.Normal,
+            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal,
             MaxSeconds = maxSeconds,
             StartSeconds = section.Value.StartSeconds,
             EndSeconds = section.Value.EndSeconds,
@@ -185,6 +188,7 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         if (trial)
             row.StartTrial(trialAddress);
         _db.TranscriptionJobs.Add(row);
+        fastLane?.MarkUsed(_clock.UtcNow);
         await _db.SaveChangesAsync(ct);
 
         return submitted;

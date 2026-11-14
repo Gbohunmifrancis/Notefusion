@@ -5,6 +5,7 @@
  * launch; until both have happened, and wherever consent says no, no ad is requested.
  */
 import { logAppEvent } from "./appEvents";
+import { micRecording } from "./micLive";
 
 type Sdk = typeof import("react-native-google-mobile-ads");
 
@@ -57,17 +58,20 @@ async function start(): Promise<boolean> {
   }
 }
 
-export type RewardOutcome = "earned" | "dismissed" | "failed";
+/** `blocked`: a microphone was recording (`lib/micLive`), so no ad was loaded or shown; nothing to say about it. */
+export type RewardOutcome = "earned" | "dismissed" | "failed" | "blocked";
 
 /** How long the ad may take to load before the phone says none is ready. Never once it is showing. */
 const LOAD_TIMEOUT_MS = 20_000;
 
 /**
- * Shows a rewarded ad for one sheet: `earned` when it was watched to its end (AdMob then tells the server, signed,
- * with this account and `customData`, and the server unlocks the sheet), `dismissed` when closed before, `failed`
- * when none could be loaded or shown.
+ * Shows a rewarded ad: `earned` when it was watched to its end (AdMob then tells the server, signed, with this account
+ * and `customData`, and the server grants what it names), `dismissed` when closed before, `failed` when none could be
+ * loaded or shown, `blocked` when a microphone in the app was recording.
  */
 export async function watchRewardedAd(unitId: string, userId: string, customData: string): Promise<RewardOutcome> {
+  // Never over a take, nor into one: asked before the ad loads and again the moment it would show.
+  if (micRecording()) return "blocked";
   const s = adsSdk();
   if (!s || !(await adsReady())) return "failed";
   return new Promise<RewardOutcome>((resolve) => {
@@ -92,6 +96,10 @@ export async function watchRewardedAd(unitId: string, userId: string, customData
     unsubscribe.push(
       ad.addAdEventListener(s.RewardedAdEventType.LOADED, () => {
         clearTimeout(timer);
+        if (micRecording()) {
+          done("blocked");
+          return;
+        }
         ad.show().catch(() => done("failed"));
       }),
       ad.addAdEventListener(s.RewardedAdEventType.EARNED_REWARD, () => {

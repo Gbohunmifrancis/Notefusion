@@ -2128,6 +2128,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<double>("DurationSec")
                         .HasColumnType("double precision");
 
+                    b.Property<bool>("HeartSpent")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Hits")
                         .HasColumnType("integer");
 
@@ -2289,6 +2292,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("UsedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");

@@ -1,6 +1,6 @@
 /**
  * The Practice tab's top bar (the game-coloured Practice, as the web's `topBar`): the level's emblem and name, the
- * streak's flame and days, the XP with its gem, and the day's quests as a chip. The first three open "Your progress"
+ * streak's flame and days, the hearts beside it (the game's pink heart and the count, "∞" on Pro), the XP with its gem, and the day's quests as a chip. The first three open "Your progress"
  * (`PracticeProgress`: the stat cards, the week and the badges); the chip takes the singer to the quests card. Every
  * number is the server's progress.
  */
@@ -10,20 +10,25 @@ import { StyleSheet, Text, View } from "react-native";
 import { Touchable } from "../Touchable";
 import { Art } from "./Art";
 import { Chest, Gem } from "./GameGlyphs";
-import type { PracticeProgress } from "../../api/types";
+import { Icon } from "../Icon";
+import type { Hearts, PracticeProgress } from "../../api/types";
 import { gameColorsFor, toneText } from "../../design/gameColors";
 import { fonts, radii, spacing, type Palette } from "../../design/theme";
 import { useTheme, useThemedStyles } from "../../lib/theme";
 import { flameArt, levelArt } from "../../lib/practiceTrack";
 import { progressStrip } from "../../lib/practiceModes";
 import { questsChip } from "../../lib/practiceArcade";
+import { heartsA11y, heartsShown } from "../../lib/practiceProgress";
 
 export function PracticeTopBar({
   progress,
+  hearts,
   onOpenProgress,
   onOpenQuests,
 }: {
   progress: PracticeProgress;
+  /** The singer's hearts (lib/practiceHearts); none from an older server, when the bar shows none. */
+  hearts?: Hearts | null;
   onOpenProgress: () => void;
   onOpenQuests: () => void;
 }) {
@@ -34,6 +39,7 @@ export function PracticeTopBar({
   const chip = questsChip(progress.quests);
   const streakOn = progress.streak.current > 0;
   const week = progress.weeklyGoal;
+  const heartsSaid = heartsA11y(hearts);
   return (
     <View style={styles.bar}>
       <Touchable
@@ -41,7 +47,7 @@ export function PracticeTopBar({
         radius={radii.md}
         style={styles.stats}
         accessibilityRole="button"
-        accessibilityLabel={`${strip.label} ${week.daysDone} of ${week.target} days this week. Your progress`}
+        accessibilityLabel={`${strip.label}${heartsSaid ? ` ${heartsSaid}.` : ""} ${week.daysDone} of ${week.target} days this week. Your progress`}
       >
         <View style={styles.statsRow}>
           <View style={[styles.item, styles.level]}>
@@ -52,6 +58,12 @@ export function PracticeTopBar({
             <Art name={flameArt(progress.streak)} width={24} />
             <Text style={[styles.value, streakOn && { color: toneText(mode, "orange") }]}>{progress.streak.current}</Text>
           </View>
+          {hearts ? (
+            <View style={styles.item}>
+              <Icon name="heart" size={22} strokeWidth={2.25} color={g.tones.pink.fill} />
+              <Text style={[styles.value, { color: toneText(mode, "pink") }]}>{hearts.unlimited ? "∞" : heartsShown(hearts)}</Text>
+            </View>
+          ) : null}
           <View style={[styles.item, styles.xp]}>
             <Gem color={g.gem} size={20} />
             <Text style={[styles.value, { color: toneText(mode, "cyan") }]} numberOfLines={1}>{strip.xp}</Text>

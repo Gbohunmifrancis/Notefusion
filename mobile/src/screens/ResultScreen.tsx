@@ -371,7 +371,8 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   const { user } = useAuth();
   /** Notes is open to this account (lib/assistantAvailable): More offers "Ask Notes about this sheet". */
-  const notesOn = useAssistantAvailable(guest || example ? null : user?.id);
+  const notes = useAssistantAvailable(guest || example ? null : user?.id);
+  const notesOn = notes.available && !notes.comingSoon;
   const adUnit = guest || example ? null : rewardedUnit(
     { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
     { locked },

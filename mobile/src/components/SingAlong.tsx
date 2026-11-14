@@ -35,6 +35,7 @@ import { GradeMarks } from "./GradeMarks";
 import { ProblemNote } from "./ProblemNote";
 import { MarkingBar } from "./practice/MarkingBar";
 import { ProPriceTag } from "./result/ProTag";
+import { useRecorderWatched } from "../lib/micLive";
 
 interface Props {
   melody: readonly NoteEvent[];
@@ -60,6 +61,8 @@ const TAIL_SEC = 1.0;
 export function SingAlong({ melody, parts, tempoBpm, timeSignature, isPro, proPrice = null, onRequirePro, sheetId }: Props) {
   const styles = useThemedStyles(makeStyles);
   const recorder = useAudioRecorder(RECORDING);
+  // Rewarded ads ask whether it records before they show (lib/micLive).
+  useRecorderWatched(recorder);
 
   const voices = useMemo(
     () => VOICES.filter((v) => v === "soprano" || parts?.[v]?.notes.length),

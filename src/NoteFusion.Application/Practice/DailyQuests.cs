@@ -31,7 +31,7 @@ public static class DailyQuests
     private static readonly Quest[] Efforts =
     [
         new("takes-5", "Sing 5 takes", 5, day => day.Count(Sung)),
-        new("xp-40", "Earn 40 XP", 40, day => Math.Min(PracticeRules.DailyXpCap, day.Sum(f => PracticeRules.BaseXp(f.Kind, f.Score)))),
+        new("xp-40", "Earn 40 XP", 40, PracticeMath.DayXp),
         new("games-3", "Play 3 quick games", 3, day => day.Count(f => f.Kind == PracticeKind.Game)),
     ];
 

@@ -61,13 +61,38 @@ public sealed class PracticeRecorder
             unlocked.Select(b => PracticeBadges.Describe(b, stats, session.CreatedAtUtc)).ToList());
     }
 
-    /// <summary>An account's graded practice, as the scoring reads it.</summary>
+    /// <summary>An account's graded practice, as the scoring reads it, each take an ad doubled with its bonus.</summary>
     public static async Task<List<PracticeFact>> FactsAsync(IApplicationDbContext db, Guid userId, CancellationToken ct)
-        => await db.PracticeSessions
+    {
+        var doubled = await DoubledAsync(db, [userId], ct);
+        var rows = await db.PracticeSessions
             .AsNoTracking()
             .Where(s => s.UserId == userId)
-            .Select(s => new PracticeFact(s.Kind, s.Score, s.WholePart, s.LocalDate, s.CreatedAtUtc, s.DrillId))
+            .Select(s => new { s.Id, Fact = new PracticeFact(s.Kind, s.Score, s.WholePart, s.LocalDate, s.CreatedAtUtc, s.DrillId, 0) })
             .ToListAsync(ct);
+        return rows.Select(r => WithBonus(r.Fact, doubled.Contains(r.Id))).ToList();
+    }
+
+    /// <summary>
+    /// The takes of these accounts whose XP a rewarded ad doubled: their granted <c>xp:{sessionId}</c> rows (each checked
+    /// against its owner when granted, so a session named is that account's own).
+    /// </summary>
+    public static async Task<HashSet<Guid>> DoubledAsync(IApplicationDbContext db, IReadOnlyCollection<Guid> userIds, CancellationToken ct)
+    {
+        var prefix = PracticeHearts.DoubleXpTargetPrefix;
+        var targets = await db.RewardedAdGrants.AsNoTracking()
+            .Where(g => userIds.Contains(g.UserId) && g.Granted && g.Target.StartsWith(prefix))
+            .Select(g => g.Target)
+            .ToListAsync(ct);
+        return targets
+            .Select(t => Guid.TryParse(t[prefix.Length..], out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToHashSet();
+    }
+
+    /// <summary>The fact with its doubled part (the take's own XP again) when an ad doubled it.</summary>
+    public static PracticeFact WithBonus(PracticeFact fact, bool doubled)
+        => doubled ? fact with { BonusXp = PracticeRules.BaseXp(fact.Kind, fact.Score) } : fact;
 
     private static PracticeFact Fact(PracticeSession s) => new(s.Kind, s.Score, s.WholePart, s.LocalDate, s.CreatedAtUtc, s.DrillId);
 }

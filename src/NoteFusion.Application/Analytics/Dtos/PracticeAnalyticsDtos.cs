@@ -133,7 +133,7 @@ public sealed record PathGradeStatDto(
 public sealed record PathTrackStatDto(string Track, int Singers, int Takes, IReadOnlyList<PathGradeStatDto> Grades);
 
 /// <param name="FreeLimit">Drills a free account may have marked a day.</param>
-/// <param name="ProLimit">The same for Pro.</param>
+/// <param name="ProLimit">The same for Pro: one ceiling for everyone now (<c>PracticeRules.MarkedTakesPerDay</c>), so equal to <c>FreeLimit</c>.</param>
 /// <param name="DrillSingers">The window's singers who sang at least one drill: the share's denominator.</param>
 /// <param name="HitLimit">Of them, singers who reached their day's limit at least once.</param>
 /// <param name="LimitDays">Singer-days that reached the limit.</param>

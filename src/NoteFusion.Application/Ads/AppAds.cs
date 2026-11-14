@@ -13,8 +13,8 @@ public sealed class AdsSettings
     public bool Enabled { get; init; }
 
     /// <summary>
-    /// The share of eligible accounts shown ads (the test group), 0–100; the rest are the comparison group and see none, so
-    /// the console can tell whether ads cost Pro sales (<see cref="AppAds.InTestGroup"/>).
+    /// The share of accounts that were in the test group while ads were a test, 0–100 (<see cref="AppAds.InTestGroup"/>).
+    /// No longer decides who sees ads; the Growth report reads the test's history by it.
     /// </summary>
     public int SharePercent { get; init; } = 50;
 
@@ -26,17 +26,26 @@ public sealed class AdsSettings
     /// none and the phone offers no ad. Its server-side verification callback is <c>/api/ads/admob/reward</c>.
     /// </summary>
     public string? AndroidRewardedUnitId { get; init; }
+
+    /// <summary>
+    /// The AdMob rewarded ad unit Practice offers a free singer (<c>RewardedAds</c>: a heart back, <c>customData</c>
+    /// <c>hearts</c>, or a good take's XP doubled, <c>xp:{sessionId}</c>); none and the phone offers neither. Its callback is
+    /// the same <c>/api/ads/admob/reward</c>.
+    /// </summary>
+    public string? AndroidPracticeRewardedUnitId { get; init; }
 }
 
 /// <summary>
-/// Who is shown ads: free accounts after their trial, never anyone who pays or has paid. The server decides
-/// (<c>SubscriptionDto.ShowAds</c>); the phone only shows what it is told, and nothing while it has not heard.
+/// Who is shown ads: every free account after its trial, a past song buyer or lapsed member included; only a running
+/// membership (Pro, a choir seat, a gift) takes them away. The server decides (<c>SubscriptionDto.ShowAds</c>); the phone
+/// only shows what it is told, and nothing while it has not heard.
 /// </summary>
 public static class AppAds
 {
     /// <summary>
-    /// Whether an account is in the group shown ads: a fixed half (<see cref="AdsSettings.SharePercent"/>) of accounts,
-    /// picked by a hash of the account id so the same account is always on the same side.
+    /// Whether an account was in the half shown ads while ads were a test (<see cref="AdsSettings.SharePercent"/>), picked
+    /// by a hash of the account id so the same account is always on the same side. No longer decides who sees ads; kept
+    /// for the Growth report's Ads test, which reads the test's history.
     /// </summary>
     public static bool InTestGroup(Guid userId, int sharePercent)
     {
@@ -50,18 +59,15 @@ public static class AppAds
     }
 
     /// <summary>
-    /// Whether this account sees ads: the switch on, a banner unit set, a free account (no Pro of its own or through a
-    /// choir), its trial spent (<c>FreeTrial</c>: the trial is everything Pro has, ads included), never having bought a
-    /// song (a lapsed paid membership is kept out by the caller), not an admin or a team account, and in the test group.
+    /// Whether this account sees ads: the switch on, a banner unit set, a free account (no running Pro of its own or
+    /// through a choir), its trial spent (<c>FreeTrial</c>: the trial is everything Pro has, ads included), not an admin
+    /// or a team account.
     /// </summary>
-    public static bool Show(
-        AdsSettings settings, Guid userId, bool isPro, int trialRemaining, int boughtEver, UserRole role, bool isInternal)
+    public static bool Show(AdsSettings settings, bool isPro, int trialRemaining, UserRole role, bool isInternal)
         => settings.Enabled
            && !string.IsNullOrWhiteSpace(settings.AndroidBannerUnitId)
            && !isPro
            && trialRemaining <= 0
-           && boughtEver <= 0
            && role != UserRole.Admin
-           && !isInternal
-           && InTestGroup(userId, settings.SharePercent);
+           && !isInternal;
 }

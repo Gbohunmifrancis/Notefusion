@@ -19,10 +19,12 @@
  *   Rhythm         hear the claps, clap them back after the count-in; each clap in time, close or off.
  *
  * Every mark and every XP point is the server's (POST /api/practice/modes/grade); the browser reports nothing.
+ * Every mode but the warm-up is marked, so it costs a heart under 50: at none the out-of-hearts card (practice-view.js's,
+ * lent as `hearts`) stands in an exercise's start, the microphone never opens, and a take that cost one says so quietly.
  * Wrong notes are grey, never red. Loaded by practice-view.js the first time a mode is opened (with pitch-track.js and
  * practice-modes.css); the words and arithmetic are practice-modes.js (shared with the phone, tests in both).
  *
- *   NfPracticeModeView.open(rootEl, { request, track, choir, mode, practiceTrack, icon, art, back })
+ *   NfPracticeModeView.open(rootEl, { request, track, choir, mode, practiceTrack, icon, art, back, hearts })
  *   NfPracticeModeView.leave()   — stop sound and mic
  *   NfPracticeModeView.reset()   — signed out
  */
@@ -44,7 +46,8 @@
   function fresh() {
     return {
       mode: null, data: null, loading: false, loadError: null, path: true, index: 0, code: null, percent: null, grade: null, error: null,
-      phase: "idle", headphones: false, takeUrl: null, warm: null, range: null, step: 0, view: "routine", breathFrom: null, heardLive: null
+      phase: "idle", headphones: false, takeUrl: null, warm: null, range: null, step: 0, view: "routine", breathFrom: null, heardLive: null,
+      heartBeat: null
     };
   }
 
@@ -111,7 +114,19 @@
   }
 
   function errorLine(text) { var e = el("p", "pv-error", text); e.setAttribute("role", "alert"); return e; }
-  function allowanceLine() { return m.data ? el("p", "pv-allow", P().allowanceLine(m.data.allowance)) : null; }
+  function allowanceLine() { var line = m.data ? P().allowanceLine(m.data.allowance) : null; return line ? el("p", "pv-allow", line) : null; }
+  /** Out of hearts (practice-view.js lends them; none lent, the server decides): a marked take would be refused. */
+  function heartsOut() { return !!(ctx && ctx.hearts && ctx.hearts.out()); }
+  /**
+   * An exercise's foot, idle: the beat of a take that cost a heart, then the out-of-hearts card in the start's place at
+   * none, else the day's end (when it comes) and `buttons`. While a take runs, its own controls.
+   */
+  function startOr(buttons) {
+    if (m.phase !== "idle") return [liveActions()];
+    var beat = m.grade && ctx.hearts ? ctx.hearts.beat(m.heartBeat) : null;
+    if (heartsOut()) return [beat, ctx.hearts.card(render)];
+    return [beat, allowanceLine(), actions(buttons)];
+  }
   function noneLeft() { return !!m.data && m.data.allowance.used >= m.data.allowance.limit; }
 
   /** A list of the mode's other exercises (or the next one, after a mark). */
@@ -349,13 +364,12 @@
       out.push(pitchStage(ex));
     }
     if (m.error) out.push(errorLine(m.error));
-    if (m.phase === "idle") out.push(allowanceLine());
     var next = m.grade ? nextIndex() : null;
-    out.push(m.phase === "idle" ? actions(
+    out = out.concat(startOr(
       m.grade
         ? [button("btn-ghost", null, "Again", function () { startTake(ex); }), next != null && button("btn-primary", null, "Next set", function () { openExercise(next); })]
         : [hearButton(function () { hearExercise(ex); }), singButton(playful() ? "Sing it!" : "Start", function () { startTake(ex); })]
-    ) : liveActions());
+    ));
     return out;
   }
 
@@ -515,16 +529,15 @@
       }
     }
     if (m.error) out.push(errorLine(m.error));
-    if (m.phase === "idle") out.push(allowanceLine());
     var nxt = g ? M().nextSpeed(rs.steps, rs.step.percent, g.score) : null;
     var nextRun = rs.unit.filter(function (r, i) { return i >= place && r.code !== ex.code; })[0] || rs.unit.filter(function (r) { return r.code !== ex.code; })[0];
-    out.push(m.phase === "idle" ? actions(
+    out = out.concat(startOr(
       g
         ? [button("btn-ghost", null, "Again", function () { m.percent = rs.step.percent; startTake(rs.sung); }),
            nxt ? button("btn-primary", null, "Try " + nxt.percent + "%", function () { m.percent = nxt.percent; m.grade = null; dropTake(); render(); })
              : nextRun ? button("btn-primary", null, "Next run", function () { openRun(nextRun.code); }) : null]
         : [hearButton(function () { hearRun(rs, false); }), singButton("Sing it", function () { m.percent = rs.step.percent; startTake(rs.sung); })]
-    ) : liveActions());
+    ));
     if (m.phase === "idle" && rs.unit.length > 1) {
       var rows = (g && nextRun ? [nextRun] : rs.unit).map(function (r) {
         return { title: r.title, sub: r.solfa, mono: true, on: r.state === "current", state: r.state, onClick: function () { openRun(r.code); } };
@@ -637,13 +650,12 @@
       }));
     }
     if (m.error) out.push(errorLine(m.error));
-    if (m.phase === "idle") out.push(allowanceLine());
     var next = m.grade ? nextIndex() : null;
-    out.push(m.phase === "idle" ? actions(
+    out = out.concat(startOr(
       m.grade
         ? [button("btn-ghost", null, "Again", function () { startTake(ex); }), next != null && button("btn-primary", null, harmony ? "Next line" : scales ? "Next scale" : playful() ? "Next jump" : "Next interval", function () { openExercise(next); })]
         : [hearButton(function () { hearExercise(ex); }), singButton(playful() ? "Sing it!" : "Sing it", function () { startTake(ex); })]
-    ) : liveActions());
+    ));
     return out;
   }
 
@@ -688,13 +700,12 @@
       }));
     }
     if (m.error) out.push(errorLine(m.error));
-    if (m.phase === "idle") out.push(allowanceLine());
     var next = m.grade ? nextIndex() : null;
-    out.push(m.phase === "idle" ? actions(
+    out = out.concat(startOr(
       m.grade
         ? [button("btn-ghost", null, "Again", function () { startTake(ex); }), next != null && button("btn-primary", null, "Next rhythm", function () { openExercise(next); })]
         : [hearButton(function () { hearRhythm(ex); }), singButton("Clap it", function () { startTake(ex); })]
-    ) : liveActions());
+    ));
     return out;
   }
 
@@ -922,7 +933,7 @@
     return actions([button("btn-ghost", "/assets/icons.svg#i-stop", "Stop", cancelTake)], m.phase === "starting" ? "Getting ready…" : "Listening");
   }
 
-  function openExercise(i) { stopSound(); m.index = i; m.grade = null; m.error = null; dropTake(); render(); focusTitle(); }
+  function openExercise(i) { stopSound(); m.index = i; m.grade = null; m.heartBeat = null; m.error = null; dropTake(); render(); focusTitle(); }
   function focusTitle() { var t = $("pm-title"); if (t) t.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }
 
   // ── Sound without the microphone ────────────────────────────────────────
@@ -1259,8 +1270,11 @@
 
   /** A mode's take, marked: one of the day's marked drills, recorded by the server as practice. */
   function startTake(ex) {
+    if (m.phase !== "idle" || take) return;
+    // At none the microphone stays shut: the hearts are read again and the out-of-hearts card drawn in the start's place.
+    if (ctx.hearts && !ctx.hearts.mayStart(render)) { render(); return; }
     var lead = window.NfPractice.leadInPlan(ex.tempoBpm, ex.timeSignature).seconds;
-    m.grade = null; dropTake();
+    m.grade = null; m.heartBeat = null; dropTake();
     track("practice_mode_started", "mode=" + ex.mode + ";exercise=" + ex.id);
     record({
       ex: ex, live: ex.mode === "pitch-match", seconds: M().takeSeconds(ex, lead),
@@ -1273,6 +1287,7 @@
         ctx.request("/api/practice/modes/grade", { method: "POST", form: form }).then(function (grade) {
           if (g !== gen) return;
           m.grade = grade; m.phase = "idle"; m.error = null;
+          m.heartBeat = ctx.hearts ? ctx.hearts.took(grade.hearts) : null;
           try { m.takeUrl = URL.createObjectURL(blob); } catch (e) { m.takeUrl = null; }
           track("practice_mode_marked", "mode=" + ex.mode + ";score=" + grade.score + ";xp=" + ((grade.reward && grade.reward.xpGained) || 0));
           P().rewardEvents(grade.reward).forEach(function (e) { track(e.name, e.detail); });
@@ -1292,7 +1307,14 @@
           });
         }, function (err) {
           if (g !== gen) return;
-          m.phase = "idle"; m.error = P().gradeError(err);
+          m.phase = "idle";
+          // Out of hearts (refused before it was marked): the card says it, read afresh; the API's sentence if that fails.
+          if (err && err.code === "PRACTICE_NO_HEARTS" && ctx.hearts) {
+            m.error = null; render();
+            ctx.hearts.refused(err.message).then(function (said) { if (g !== gen) return; m.error = said; if (m.phase === "idle") render(); });
+            return;
+          }
+          m.error = P().gradeError(err);
           if (err && err.code === "PRACTICE_DAILY_LIMIT" && m.data) m.data.allowance = Object.assign({}, m.data.allowance, { used: m.data.allowance.limit });
           render();
         });

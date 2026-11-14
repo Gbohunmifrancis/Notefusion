@@ -49,7 +49,7 @@ export function ProfileScreen() {
   const styles = useThemedStyles(makeStyles);
   const { openFeedback } = useFeedback();
   const picture = useProfilePicture(user?.id);
-  const notesOn = useAssistantAvailable(user?.id);
+  const notesOn = useAssistantAvailable(user?.id).available;
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

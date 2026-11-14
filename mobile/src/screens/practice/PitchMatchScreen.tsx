@@ -29,15 +29,17 @@ import {
   written,
 } from "../../lib/practiceModes";
 import { tuningLine } from "../../lib/practiceTrack";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
-import { AllowanceLine, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
+import { ModeGate, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
 
 export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
-  const take = useModeTake();
+  const take = useModeTake({ marked: true });
+  const heartsOut = useHeartsOut().out;
   const { sing, error } = useGrade(take);
   const { data, error: loadError, loading, reload, refresh } = useModeExercises("pitch-match");
   const [index, setIndex] = useState(0);
@@ -60,6 +62,8 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
 
   async function start() {
     if (!ex) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setGrade(null);
     take.stopPlaying();
     const got = await sing(ex);
@@ -133,6 +137,9 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
                   marks={noteMarks(grade.marks, ex.notes).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? "✓ spot on · ~ close · struck through: not quite" : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  sessionId={grade.sessionId}
+                  hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 />
@@ -174,7 +181,7 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
             )}
 
             {error || hearError ? <ProblemNote>{error ?? hearError}</ProblemNote> : null}
-            {!busy ? <AllowanceLine data={data} /> : null}
+            {!busy ? <ModeGate data={data} /> : null}
 
             {!busy && next ? (
               <>
@@ -209,13 +216,13 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
             <Button label="Marking…" loading />
           ) : grade ? (
             <>
-              <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
               {next ? <Button label="Next set" onPress={() => open(exercises.indexOf(next))} /> : null}
             </>
           ) : (
             <>
               <Button label={take.playing === "hear" ? "Stop" : "Hear it"} icon={take.playing === "hear" ? "stop" : "hear"} variant="secondary" onPress={hear} />
-              <Button label={playful ? "Sing it!" : "Start"} icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label={playful ? "Sing it!" : "Start"} icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
             </>
           )}
         </ModeFooter>

@@ -134,7 +134,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   reads only the hour's log rows, and the week's two counts only when the hour has 4 failures.
   Notes (the Assistant in code, `Application/Assistant`): a chat with Claude about music, on the web app
   (`/app?view=assistant`) and the phone (below), shown when `GET /api/assistant` answers 200, open to every signed-in
-  account in production since 12 Nov 2026. `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
+  account in production since 12 Nov 2026. While Claude is not set up (`IClaude.Ready` false) the home says `comingSoon` and
+  both clients show "Coming soon" (the intro blurred, no chat; the sheet's "Ask Notes" entries hide). `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
   `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
   variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
   it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
@@ -760,22 +761,36 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   mobile `lib/freeWeek.ts`) beside `boughtTranscriptionsRemaining`/`boughtTranscriptionsTotal`, and keeps
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
-  true only for a free account after its trial (`FreeTrial`), that never bought a song or a membership (a lapsed gift is
-  free), not an admin or a team account, in the fixed test half (`AppAds.InTestGroup`, a hash of the account id,
-  `Ads__SharePercent` 50), while `Ads__Enabled` and a banner unit (`Ads__AndroidBannerUnitId`) are set; the phone shows
-  nothing it was not told to, nor before billing answers. Growth's Ads test (`AdsTestReport`) compares the two halves of
-  the window's sign-ups (trial spent, active 7 days, paid, Pro, banners shown from the phone's `ad_impression`).
+  true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
+  is free; Pro, a choir seat or a gift running is not), not an admin or a team account, while `Ads__Enabled` and a banner
+  unit (`Ads__AndroidBannerUnitId`) are set; the phone shows nothing it was not told to, nor before billing answers. The
+  test ended 14 Nov 2026: the half (`AppAds.InTestGroup`, `Ads__SharePercent`) no longer decides, and Growth's Ads test
+  (`AdsTestReport`) reads its history (trial spent, active 7 days, paid, Pro, banners from the phone's `ad_impression`).
   The phone (react-native-google-mobile-ads, App ID in `app.json`'s plugin, AD_ID kept; a store build): `lib/ads` loads it
   lazily, asks Google's consent message (UMP) where the law wants one, then starts the SDK; pure `lib/adRules` decides.
   A banner sits under a running job only (`components/ads/JobBanner`: Record's job card and the link card; never while
   uploading, a guest's preview, a job wanting Try again, or with Data saver on), and a locked sheet's dock offers
   "Watch an ad to play it" (a rewarded ad, `SubscriptionDto.adRewardedUnitId` beside `showAds` only,
   `Ads__AndroidRewardedUnitId`). Only AdMob's signed server-side verification callback unlocks (`GET /api/ads/admob/reward`,
-  `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our unit
-  only; `RewardedAdGrant` unique per transaction, at most `RewardedAds.PerDay` 5 an account in 24 h): the account's own
-  job (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
-  re-reads the sheet or job until `proFeatures` says so. Never ads on the sheet, while the microphone records, or as an
-  interstitial or app-open ad.
+  `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our two
+  units only; `RewardedAdGrant` unique per transaction, a row kept granted or not): the account's own job
+  (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
+  re-reads the sheet or job until `proFeatures` says so. Practice's rewarded unit (`Ads__AndroidPracticeRewardedUnitId`,
+  `SubscriptionDto.adPracticeUnitId` beside `showAds` only) names its reward in `customData`: `hearts` (a heart back, only
+  while one is missing; at five the row is kept ungranted) or `xp:<sessionId>` (the singer's own take of a drill-XP kind
+  marked 80+, once a take: its base XP again as `PracticeFact.BonusXp`, filled by `PracticeRecorder.FactsAsync` from the
+  grant and added outside the daily cap in `PracticeMath.XpByDay`, so level, quests and the choir league count it), or
+  `fast` (the fast-lane ad, "Watch an ad · fast lane", phone only: Record's ready screen before a take is begun, as a mic
+  take goes the moment it stops, and under the link card's Transcribe, which then sends; never granted to Pro, a choir seat
+  included; `SubscriptionDto.fastLaneAdsLeft` beside `adPracticeUnitId` only): the account's next upload, mic take or
+  linked song sent within 10 minutes goes in the fast lane once (`FastLaneAds`, read under the submit's quota-gate lease,
+  `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
+  studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
+  5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
+  (`RewardedAds.FastLaneAdsPerDay`). Never ads on the sheet, while the microphone records (`lib/micLive`: every
+  recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
+  showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
+  shows), or as an interstitial or app-open ad.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song
@@ -799,7 +814,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `GET /api/billing/plans/choir` (shipped apps render every plan in the main list as Pro); the admin overview
   counts a choir as one paid member at its plan price and its singers apart.
 - Practice is gamified, transcription is not (`Application/Practice`, numbers in `PracticeRules`): every graded take
-  (the free lesson path `POST /api/practice/drills/grade`, 10/day, Pro 20; Pro `…/transcriptions/grade`) is a server-written
+  (the free lesson path `POST /api/practice/drills/grade`, with the modes 40 marked takes a day for everyone, `PracticeRules.MarkedTakesPerDay`; a free account spends a heart on a marked take under 50 (`PracticeHearts`: 5, one back every 4 h, none spent in its first 7 days, Pro unlimited; the answer and the progress carry `hearts`, a grade its `sessionId`), and at none left a take is refused `PRACTICE_NO_HEARTS` before it is marked, under the account's lock; the phone (`lib/practiceHearts`, pure `heartsLabel`/`nextHeartIn`/`canTakeMarked` in `lib/practiceProgress`) shows them beside the streak in pink (♥ 4, ∞ on Pro; "Hearts start on …" in Your progress through the first week), never opens the microphone for a marked take at none (`useModeTake({ marked })`, the drill's start), and puts `components/practice/OutOfHearts` (Watch an ad · +1 ♥, Unlimited with Pro, the next heart's clock) in the drill card's and a mode's start's place, and `DoubleXp` ("Watch an ad · double +N XP", N the grade's `doubleXp` = `PracticeRules.DoubleXpFor`, the take's own XP, never `xpGained`; once a take) under a take marked 80+ (`lib/usePracticeAd`: the ad, then progress read until it rises, a toast), and a take that cost one says so with its marks (`HeartLoss`, pure `heartLost`: "−1 ♥︎ · 3 left", faded in); the web
+  (`practice-view.js`, lent to `practice-mode-view.js` and `practice-carols.js` as `hearts`) shows the same count, first-week
+  line, beat and microphone gate, and at none its out-of-hearts card (Unlimited with Pro, the app's plans, and the next heart's
+  clock, read again at 0:00; never an ad), the pure functions mirrored in `assets/practice-progress.js` (same tests); the day's 40 is never shown as a count; Pro `…/transcriptions/grade`) is a server-written
   `PracticeSession` on the singer's day (`X-Time-Zone`, else Lagos); XP, levels, streaks (1 freeze/ISO week), badges are
   read off those rows, never client-reported. Drills: `DrillCatalogue`/`DrillSyllabus`, labelled by the solfa engine: ten
   grades × 5 units drawn from ABRSM, Trinity, Kodály and Curwen (`docs/PRACTICE_CURRICULUM.md`). It is a path, not a drill

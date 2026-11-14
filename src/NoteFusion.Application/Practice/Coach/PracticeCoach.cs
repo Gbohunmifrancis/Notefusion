@@ -76,7 +76,7 @@ public sealed record PracticeTipDto(string Tip);
 /// <c>POST /api/practice/coach/{coachId}</c>: Doh's one tip for the take just marked, written by Claude from its marks
 /// alone (each note's syllable, mark and cents, the take's lean), in the singer's track's voice. Only the singer who sang
 /// it may ask, once: the take is forgotten when its tip is written. Every marked take is one of the day's drills, so the
-/// tips a day are bounded by <see cref="PracticeRules.DrillGradesPerDay"/>.
+/// tips a day are bounded by <see cref="PracticeRules.MarkedTakesPerDay"/>.
 /// </summary>
 public sealed record GetPracticeTipCommand(string? CoachId) : IRequest<Result<PracticeTipDto>>;
 

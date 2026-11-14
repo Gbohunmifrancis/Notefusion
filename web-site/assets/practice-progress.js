@@ -3,6 +3,7 @@
  * How full the XP bar and the weekly ring are, what the streak card and a reward say, the seven day dots, the
  * drill's count-in and how long a take runs, and the plain sentence for anything that goes wrong. Every number
  * is the server's (C# Application/Practice, GET /api/practice/progress); nothing here scores a take.
+ * The hearts (the count, the next heart's clock, whether a marked take may start, the beat when one is spent) too.
  * The mobile copies are mobile/src/lib/practiceProgress.ts and lib/take.ts — keep them in step.
  *
  * Plain functions over plain objects; assets/practice-view.js draws the view. Loaded with it, on demand.
@@ -127,13 +128,96 @@
     return (h % 12 === 0 ? 12 : h % 12) + ":" + (m < 10 ? "0" : "") + m + " " + (h < 12 ? "am" : "pm");
   }
 
-  /** "7 of 10 marked drills left today", or, once they are sung, a warm last word with when more come. */
+  /**
+   * Once the day's marked takes are all sung, a warm last word with when more come; null while any is left (the day's
+   * ceiling guards the marking server and is never shown as a game rule: hearts are the rule); "" when unknown.
+   */
   function allowanceLine(allowance, offsetMinutes) {
     var left = drillsLeft(allowance);
     if (left == null) return "";
-    if (left > 0) return left + " of " + allowance.limit + " marked drills left today";
+    if (left > 0) return null;
     var when = resetTime(allowance.resetsAtUtc, offsetMinutes);
     return "That's all " + allowance.limit + " of today's drills. Well sung! " + (when ? "More from " + when + "." : "More tomorrow.");
+  }
+
+  // ── Hearts (C# HeartsDto, on the progress and every marked take's answer; mobile lib/practiceProgress.ts, same tests) ──
+  // A free singer's practice hearts: a marked take under 50 costs one, one comes back every four hours, Pro never runs
+  // out, and none is spent in the account's first week. Every number is the server's; the web has no ad for a heart.
+
+  /** The heart as text, U+FE0E after it so no browser draws it as a red emoji: the hearts are the game's pink. */
+  var HEART = "\u2665\uFE0E";
+
+  function timeOf(iso) { var t = iso ? Date.parse(iso) : NaN; return isFinite(t) ? t : NaN; }
+
+  /** Whether the account's first week (no heart spent) still lasts at `now`. */
+  function inFirstWeek(h, now) { var until = timeOf(h.firstWeekUntilUtc); return isFinite(until) && now.getTime() < until; }
+
+  /** The count to show: full while the first week lasts, null on Pro (unlimited) or before the server has said. */
+  function heartsShown(h, now) {
+    if (!h || h.unlimited) return null;
+    return inFirstWeek(h, now || new Date()) ? h.max : h.hearts;
+  }
+
+  /** "♥︎ 4", or "∞" on Pro; "" before the server has said (an older one never does). */
+  function heartsLabel(h, now) {
+    if (!h) return "";
+    return h.unlimited ? "∞" : HEART + " " + heartsShown(h, now);
+  }
+
+  /** "4 hearts", "1 heart", "Unlimited hearts with Pro": what a screen reader says for the hearts. */
+  function heartsA11y(h, now) {
+    if (!h) return "";
+    if (h.unlimited) return "Unlimited hearts with Pro";
+    var n = heartsShown(h, now) || 0;
+    return n + " " + (n === 1 ? "heart" : "hearts");
+  }
+
+  /** "3:42" (h:mm:ss past an hour) until the next heart comes back, "0:00" once due, null when none is coming (full, Pro). */
+  function nextHeartIn(h, now) {
+    if (!h || h.unlimited || !h.nextHeartAtUtc) return null;
+    var at = timeOf(h.nextHeartAtUtc);
+    if (!isFinite(at)) return null;
+    var total = Math.max(0, Math.ceil((at - now.getTime()) / 1000));
+    var hours = Math.floor(total / 3600), minutes = Math.floor((total % 3600) / 60), seconds = total % 60;
+    var ss = (seconds < 10 ? "0" : "") + seconds;
+    return hours > 0 ? hours + ":" + (minutes < 10 ? "0" : "") + minutes + ":" + ss : minutes + ":" + ss;
+  }
+
+  /**
+   * Whether a marked take may start (the microphone is never opened otherwise): a heart left, Pro, the first week, or the
+   * next heart already due by the clock. True when the server sent no hearts (an older server): it decides.
+   */
+  function canTakeMarked(h, now) {
+    if (!h || h.unlimited || h.hearts > 0 || inFirstWeek(h, now)) return true;
+    var next = timeOf(h.nextHeartAtUtc);
+    return isFinite(next) && now.getTime() >= next;
+  }
+
+  /**
+   * The marks' short beat when a take cost a heart: "−1 ♥︎ · 3 left", or "Out of hearts" at none. Null when nothing was
+   * spent (the same or more after than before), on Pro, in the first week, or when either side is not known.
+   */
+  function heartLost(before, after, now) {
+    if (!before || !after || before.unlimited || after.unlimited || inFirstWeek(after, now || new Date())) return null;
+    if (after.hearts >= before.hearts) return null;
+    var left = Math.max(0, after.hearts);
+    return { left: left, line: left === 0 ? "Out of hearts" : "\u22121 " + HEART + " · " + left + " left" };
+  }
+
+  var WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  /**
+   * "Hearts start on Fri 20 Nov" while the first week lasts, on this device's calendar; null otherwise. `offsetMinutes`
+   * is Date.getTimezoneOffset() at that moment, passed in by the tests (as `resetTime`).
+   */
+  function heartsStartLine(h, now, offsetMinutes) {
+    if (!h || h.unlimited || !h.firstWeekUntilUtc) return null;
+    var t = timeOf(h.firstWeekUntilUtc);
+    if (!isFinite(t) || t <= now.getTime()) return null;
+    var offset = typeof offsetMinutes === "number" ? offsetMinutes : new Date(t).getTimezoneOffset();
+    var local = new Date(t - offset * 60000);
+    return "Hearts start on " + WEEKDAYS_SHORT[local.getUTCDay()] + " " + local.getUTCDate() + " " + MONTHS_SHORT[local.getUTCMonth()];
   }
 
   // ── The practice path (the server's: grades → units → drills; mobile lib/practiceProgress.ts) ──
@@ -445,6 +529,8 @@
     streakLabel: streakLabel, bestStreakLine: bestStreakLine, streakLine: streakLine, freezeLine: freezeLine,
     sortBadges: sortBadges, badgeFraction: badgeFraction, rewardMoment: rewardMoment, rewardEvents: rewardEvents,
     weekdayLetter: weekdayLetter, dayDots: dayDots, drillsLeft: drillsLeft, allowanceLine: allowanceLine, resetTime: resetTime,
+    HEART: HEART, heartsShown: heartsShown, heartsLabel: heartsLabel, heartsA11y: heartsA11y, nextHeartIn: nextHeartIn,
+    canTakeMarked: canTakeMarked, heartLost: heartLost, heartsStartLine: heartsStartLine,
     pathLine: pathLine, unitFraction: unitFraction, nextAction: nextAction,
     leadIn: leadIn, partSeconds: partSeconds, takeSeconds: takeSeconds, noteDueAt: noteDueAt,
     gradeError: gradeError, micError: micError

@@ -315,6 +315,13 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         if (key is not null && KeyParser.Parse(key).IsFailure)
             return (TranscriptionErrors.InvalidKey, false);
 
+        // A free send not already fast takes a fast-lane ad watched in the last minutes (FastLaneAds): read here, under the
+        // account's lease, and spent only in the save that records the job, so two sends never share one and a send the
+        // worker refused keeps it.
+        var fastLane = !isPro && !trial && _currentUser.UserId is { } watcher
+            ? await Ads.FastLaneAds.WaitingAsync(_db, watcher, _clock.UtcNow, cancellationToken)
+            : null;
+
         var options = new TranscribeOptions
         {
             Mode = request.Mode,
@@ -328,8 +335,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             // Pro reads the whole file up to six minutes, as it does a linked song, and so do a trial transcription and one
             // paid for with a bought transcription; the week's free one reads its first minute.
             MaxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
-            // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's.
-            Priority = isPro || trial ? TranscribePriority.High : TranscribePriority.Normal
+            // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's, and a free
+            // one a fast-lane ad was watched for.
+            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal
         };
 
         // A page of tonic solfa: read by Claude now, past every check, so only a submit that may go costs a reading.
@@ -395,6 +403,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             row.KeyBy(idempotencyKey);
             row.NameFromPage(pageTitle);
             _db.TranscriptionJobs.Add(row);
+            fastLane?.MarkUsed(_clock.UtcNow);
 
             await _db.SaveChangesAsync(cancellationToken);
 

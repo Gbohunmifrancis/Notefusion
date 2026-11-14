@@ -510,14 +510,15 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
     // ── The daily drill allowance ───────────────────────────────────────────
 
     /// <summary>
-    /// Singer-days that reached the day's drill limit: twenty drills (Pro's), or ten while not on Pro. Pro at the time is
-    /// read from the account's membership (its first purchase to its current end, so a gap between two memberships reads
-    /// as Pro) and any choir seat (joined, while the choir's plan ran). Then, of the free singers who hit the limit,
-    /// how many bought something (Pro, a choir, or one song) within seven days after their first hit.
+    /// Singer-days that reached the day's ceiling on marked takes (<see cref="PracticeRules.MarkedTakesPerDay"/>, the same
+    /// free or Pro), told apart by whether the singer was on Pro when they reached it. Pro at the time is read from the
+    /// account's membership (its first purchase to its current end, so a gap between two memberships reads as Pro) and
+    /// any choir seat (joined, while the choir's plan ran). Then, of the free singers who hit the limit, how many bought
+    /// something (Pro, a choir, or one song) within seven days after their first hit.
     /// </summary>
     private async Task<PracticeAllowanceDto> BuildAllowance(Window w, List<Take> windowTakes, CancellationToken ct)
     {
-        int free = PracticeRules.FreeDrillGradesPerDay, pro = PracticeRules.ProDrillGradesPerDay;
+        const int limit = PracticeRules.MarkedTakesPerDay;
         var days = windowTakes
             .Where(t => PracticeRules.UsesDrillAllowance(t.Kind)) // a mode's take spends the allowance too
             .GroupBy(t => (t.UserId, t.LocalDate))
@@ -525,7 +526,7 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
             .ToList();
         var drillSingers = days.Select(d => d.UserId).Distinct().Count();
 
-        var candidates = days.Where(d => d.Times.Count == free).Select(d => d.UserId).Distinct().ToList();
+        var candidates = days.Where(d => d.Times.Count >= limit).Select(d => d.UserId).Distinct().ToList();
         var subs = await _db.Subscriptions.AsNoTracking()
             .Where(s => candidates.Contains(s.UserId))
             .Select(s => new { s.UserId, s.CreatedAtUtc, s.CurrentPeriodEndUtc })
@@ -544,15 +545,9 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
                || directed.Any(c => c.UserId == id && c.CreatedAtUtc <= at && at < c.CurrentPeriodEndUtc);
 
         var hits = new List<(Guid UserId, DateTime At, bool Free)>();
-        foreach (var (userId, times) in days)
-        {
-            if (times.Count >= pro)
-                hits.Add((userId, times[pro - 1], false));
-            // Free accounts are held to ten, so eleven to nineteen is Pro under its limit; exactly ten is the free
-            // limit unless the singer was on Pro then.
-            else if (times.Count == free && !WasPro(userId, times[free - 1]))
-                hits.Add((userId, times[free - 1], true));
-        }
+        // One ceiling for everyone: the take that reached it says whether the singer was free or on Pro then.
+        foreach (var (userId, times) in days.Where(d => d.Times.Count >= limit))
+            hits.Add((userId, times[limit - 1], !WasPro(userId, times[limit - 1])));
 
         var firstFreeHit = hits.Where(h => h.Free).GroupBy(h => h.UserId).ToDictionary(g => g.Key, g => g.Min(h => h.At));
         var hitters = firstFreeHit.Keys.ToList();
@@ -584,8 +579,8 @@ public sealed class GetPracticeAnalyticsQueryHandler : IRequestHandler<GetPracti
         }
 
         return new PracticeAllowanceDto(
-            free,
-            pro,
+            limit,
+            limit,
             drillSingers,
             HitLimit: hits.Select(h => h.UserId).Distinct().Count(),
             HitFreeLimit: hitters.Count,

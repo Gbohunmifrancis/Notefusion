@@ -13,7 +13,9 @@
  * A side-path with its own place: each drill is heard, counted in, sung and marked by POST /api/practice/drills/grade
  * like any drill (XP, the day's allowance and the streak as ever) and never moves the main path. The next unsung drill
  * is open; any other can be chosen and sung again. The sticker's burst is none for reduced motion, and its tune plays on
- * the piano only after the tap that sang it, and only with the app's sounds on. Playful has Doh, in the season's
+ * the piano only after the tap that sang it, and only with the app's sounds on. A season's drill is marked, so it costs a
+ * heart under 50: at none the out-of-hearts card (practice-view.js's, lent as `hearts`) stands in the drill's start and
+ * the microphone never opens; a take that cost one says so quietly with its marks. Playful has Doh, in the season's
  * costume, over the path (at Halloween with Boo beside him); Focused has the longer takes and neither.
  *
  * The words and arithmetic are practice-progress.js's (seasonView, seasonBuddyLine, kingPhrase…) and
@@ -21,7 +23,7 @@
  * the burst). Loaded the first time a path is opened, with practice-carols.css:
  *
  *   NfPracticeCarols.open(rootEl, { season, request, track, choir, practiceTrack, art, dohArt, icon, modeIcon,
- *                                    starGrade, gradeMarks, toast, burst, back })   — season: "christmas" or "halloween"
+ *                                    starGrade, gradeMarks, toast, burst, back, hearts })   — season: "christmas" or "halloween"
  *   NfPracticeCarols.leave()   — another view or back to the hub: stop sound and mic
  *   NfPracticeCarols.reset()   — signed out
  */
@@ -255,6 +257,10 @@
       live.appendChild(document.createTextNode("Marking your take…"));
       var wait = button("btn-primary pv-wide", "/assets/icons.svg#i-clock", "Marking your take…", function () {}); wait.disabled = true;
       actions.appendChild(wait);
+    } else if (ctx.hearts && ctx.hearts.out()) {
+      // At none, the out-of-hearts card in the start's place: the marks stay, with no way to sing from here.
+      live.hidden = true;
+      actions = ctx.hearts.card(render);
     } else {
       live.hidden = true;
       var next = c.path.season.next, passed = c.grade && c.gradeFor === d.step.index && c.grade.score >= M().PASS_SCORE;
@@ -281,6 +287,8 @@
     if (c.error) { var err = el("p", "pv-error", c.error); err.setAttribute("role", "alert"); card.appendChild(err); }
     if (c.grade && c.gradeFor === d.step.index && c.phase === "idle") {
       card.appendChild(playful() ? ctx.starGrade(c.grade, drill.notes, T()) : ctx.gradeMarks(c.grade, drill.notes, P()));
+      var beat = ctx.hearts ? ctx.hearts.beat(c.heartBeat) : null;
+      if (beat) card.appendChild(beat);
     }
     return card;
   }
@@ -355,8 +363,10 @@
   function sing(d) {
     if (c.phase !== "idle" || take) return;
     if (P().drillsLeft(d.drill.allowance) === 0) return;
+    // At none the microphone stays shut: the hearts are read again and the out-of-hearts card drawn in the start's place.
+    if (ctx.hearts && !ctx.hearts.mayStart(render)) { render(); return; }
     stopHear();
-    c.error = null; c.grade = null; c.gradeFor = null; c.chosen = d.step.index;
+    c.error = null; c.grade = null; c.gradeFor = null; c.heartBeat = null; c.chosen = d.step.index;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { c.error = P().micError({ name: "Unsupported" }); render(); return; }
     var g = gen, AC = window.AudioContext || window.webkitAudioContext, audio = new AC();
     var plan = window.NfPractice.leadInPlan(d.drill.tempoBpm, d.drill.timeSignature);
@@ -436,6 +446,7 @@
     ctx.request("/api/practice/drills/grade", { method: "POST", form: form }).then(function (result) {
       if (g !== gen) return;
       c.grade = result; c.gradeFor = d.step.index; c.phase = "idle"; c.error = null;
+      c.heartBeat = ctx.hearts ? ctx.hearts.took(result.hearts) : null;
       track(W().marked, "drill=" + d.drill.id + ";score=" + result.score);
       P().rewardEvents(result.reward).forEach(function (e) { track(e.name, e.detail); });
       render();
@@ -450,7 +461,14 @@
       load(true);
     }, function (err) {
       if (g !== gen) return;
-      c.phase = "idle"; c.error = P().gradeError(err);
+      c.phase = "idle";
+      // Out of hearts (refused before it was marked): the card says it, read afresh; the API's sentence if that fails.
+      if (err && err.code === "PRACTICE_NO_HEARTS" && ctx.hearts) {
+        c.error = null; render();
+        ctx.hearts.refused(err.message).then(function (said) { if (g !== gen) return; c.error = said; if (c.phase === "idle") render(); });
+        return;
+      }
+      c.error = P().gradeError(err);
       render();
     });
   }
