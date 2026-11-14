@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=40)
     parser.add_argument("--out", default="take-profile.json")
     args = parser.parse_args(argv)
-    key = os.environ.get("ENGINE_SAMPLES_KEY", "")
+    key = os.environ.get("ENGINE_SAMPLES_KEY", "").strip()  # as the API trims its own: a pasted secret often ends in a newline
     if len(key) < 32:
         print("ENGINE_SAMPLES_KEY is not set (32+ characters): nothing to read.", file=sys.stderr)
         return 2
