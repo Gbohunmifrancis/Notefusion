@@ -55,4 +55,10 @@ def test_an_owners_corrections_are_counted_never_quoted():
     # Transposed for the choir and nothing else: the same line.
     moved = corrections(sheet("C major", [60, 62, 64]), sheet("D major", [62, 64, 66]))
     assert (moved["unchanged"], moved["removed"], moved["added"], moved["repitched"], moved["doh_same"]) == (3, 0, 0, 0, False)
+    assert not row["stored_out_of_time"] and row["first_beat_moved"] == 0
+    # A sheet stored out of the order it sounds in is the same sheet.
+    shuffled = sheet("C major", [60, 62, 64])
+    shuffled["notes"] = shuffled["notes"][1:] + shuffled["notes"][:1]
+    same = corrections(sheet("C major", [60, 62, 64]), shuffled)
+    assert (same["unchanged"], same["removed"], same["added"], same["stored_out_of_time"]) == (3, 0, 0, True)
     assert corrections(None, sheet("C major", [60])) == {}
