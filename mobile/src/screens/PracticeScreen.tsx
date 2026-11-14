@@ -102,7 +102,8 @@ import { GameTiles } from "../components/practice/GameTiles";
 import { PracticeTopBar } from "../components/practice/PracticeTopBar";
 import { OutOfHearts } from "../components/practice/OutOfHearts";
 import { DoubleXp } from "../components/practice/DoubleXp";
-import { marksMayStart, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
+import { HeartLoss } from "../components/practice/HeartLoss";
+import { marksMayStart, recordTake, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
 import { QuestsCard } from "../components/practice/QuestsCard";
 import { PathMap } from "../components/practice/PathMap";
 import { chestJustOpened, pathStops, type ArcadeKept } from "../lib/practiceArcade";
@@ -456,7 +457,7 @@ export function PracticeScreen() {
       });
       clearTimeout(slow);
       if (!live.current) return;
-      setHearts(result.hearts);
+      recordTake(result.sessionId, result.hearts);
       setGrade(result);
       setTakeUri(uri);
       setPhase("idle");
@@ -502,8 +503,9 @@ export function PracticeScreen() {
       setPhase("idle");
       const err = toApiError(e);
       // Out of hearts (the take refused before it was marked): read them again and show the card, never an error.
+      // Should that read fail, the API's own sentence, so the take is never dropped with nothing said.
       if (err.code === "PRACTICE_NO_HEARTS") {
-        void refreshHearts();
+        void refreshHearts().then((p) => { if (!p && live.current) setError(err.message); });
         return;
       }
       setError(err.message);
@@ -863,9 +865,10 @@ export function PracticeScreen() {
                     {grade && playful ? <StarGrade grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
                     {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
                     {grade ? <DohTip coachId={grade.coachId} /> : null}
+                    {grade ? <HeartLoss sessionId={grade.sessionId} hearts={grade.hearts} /> : null}
                     {grade ? (
                       <DoubleXp
-                        take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, xp: grade.reward?.xpGained ?? null }}
+                        take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, doubleXp: grade.doubleXp, totalXp: grade.reward?.xp ?? null }}
                         onProgress={setProgress}
                       />
                     ) : null}

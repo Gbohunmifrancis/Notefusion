@@ -19,6 +19,7 @@ import { useColors, useThemedStyles } from "../../lib/theme";
 import { Art } from "./Art";
 import { DohTip } from "./DohTip";
 import { DoubleXp } from "./DoubleXp";
+import { HeartLoss } from "./HeartLoss";
 import { Icon } from "../Icon";
 
 export interface ResultMark {
@@ -40,6 +41,8 @@ export function ModeResult({
   coachId,
   sessionId,
   hearts,
+  doubleXp,
+  totalXp,
   children,
 }: {
   score: number;
@@ -55,6 +58,9 @@ export function ModeResult({
   /** The take's practice session and the hearts after it: "Watch an ad · double +N XP" under a take marked 80+. */
   sessionId?: string | null;
   hearts?: Hearts | null;
+  /** What a double-XP ad would add (the grade's `doubleXp`) and the XP after the take (`reward.xp`). */
+  doubleXp?: number | null;
+  totalXp?: number | null;
   /** Anything that belongs on the card under the marks (a run's two lines, "Replay my take"). */
   children?: React.ReactNode;
 }) {
@@ -113,7 +119,8 @@ export function ModeResult({
           <Text style={[styles.earned, playful && { color: c.play }]}>{earned}</Text>
         </View>
       ) : null}
-      <DoubleXp take={{ score, sessionId, hearts, xp: reward?.xpGained ?? null }} />
+      <HeartLoss sessionId={sessionId} hearts={hearts} />
+      <DoubleXp take={{ score, sessionId, hearts, doubleXp, totalXp: totalXp ?? reward?.xp ?? null }} />
     </View>
   );
 }

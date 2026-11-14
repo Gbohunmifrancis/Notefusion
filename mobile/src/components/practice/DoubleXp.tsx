@@ -21,7 +21,7 @@ export function DoubleXp({ take, onProgress }: { take: DoublableTake | null; onP
     <View style={styles.wrap}>
       {ad.offered ? (
         <Button
-          label={doubleXpButton(take?.xp)}
+          label={doubleXpButton(take?.doubleXp)}
           icon="reward"
           variant="secondary"
           size="sm"

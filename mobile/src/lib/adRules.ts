@@ -165,11 +165,16 @@ export function canDoubleXp(
 }
 
 
-export function doubleXpButton(xp: number | null | undefined): string {
-  return typeof xp === "number" && xp > 0 ? `Watch an ad · double +${xp} XP` : "Watch an ad · double this XP";
+/**
+ * The double-XP button: what the ad adds, the grade's `doubleXp` (the take's own XP, the server's `BaseXp`; never its
+ * `xpGained`, which the day's cap holds and the quest chest adds to); with none (an older server), no number.
+ */
+export function doubleXpButton(doubleXp: number | null | undefined): string {
+  return typeof doubleXp === "number" && doubleXp > 0 ? `Watch an ad · double +${doubleXp} XP` : "Watch an ad · double this take's XP";
 }
 
-export const HEART_BUTTON = "Watch an ad · +1 ♥";
+/** The heart as text (U+FE0E: never Android's red emoji heart). */
+export const HEART_BUTTON = "Watch an ad · +1 \u2665\uFE0E";
 export const HEART_BACK = "A heart is back.";
 export const XP_NOT_YET = "We couldn't confirm the ad yet. Your XP may take a minute.";
 

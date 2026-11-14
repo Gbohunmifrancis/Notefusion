@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   STREAK_EVENING_HOUR,
   canTakeMarked,
+  heartLost,
   heartsA11y,
   heartsLabel,
   heartsShown,
@@ -268,15 +269,16 @@ const hearts = (over: Partial<Hearts> = {}): Hearts => ({
 });
 
 test("the hearts read as a heart and a count, or ∞ on Pro", () => {
-  assert.equal(heartsLabel(hearts()), "♥ 4");
-  assert.equal(heartsLabel(hearts({ hearts: 0 })), "♥ 0");
-  assert.equal(heartsLabel(hearts({ unlimited: true })), "∞");
-  // The first week shows full.
-  assert.equal(heartsLabel(hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T09:00:00Z" })), "♥ 5");
+  // U+FE0E after the heart: text, never Android's red emoji.
+  assert.equal(heartsLabel(hearts(), now), "♥\uFE0E 4");
+  assert.equal(heartsLabel(hearts({ hearts: 0 }), now), "♥\uFE0E 0");
+  assert.equal(heartsLabel(hearts({ unlimited: true }), now), "∞");
+  // The first week shows full, while it lasts.
+  assert.equal(heartsLabel(hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T09:00:00Z" }), now), "♥\uFE0E 5");
   assert.equal(heartsLabel(null), "");
   assert.equal(heartsLabel(undefined), "");
-  assert.equal(heartsShown(hearts({ unlimited: true })), null);
-  assert.equal(heartsShown(hearts({ hearts: 2 })), 2);
+  assert.equal(heartsShown(hearts({ unlimited: true }), now), null);
+  assert.equal(heartsShown(hearts({ hearts: 2 }), now), 2);
 });
 
 test("the hearts' spoken label", () => {
@@ -285,6 +287,26 @@ test("the hearts' spoken label", () => {
   assert.equal(heartsA11y(hearts({ hearts: 0 })), "0 hearts");
   assert.equal(heartsA11y(hearts({ unlimited: true })), "Unlimited hearts with Pro");
   assert.equal(heartsA11y(null), "");
+});
+
+test("the first week shows full only while it lasts", () => {
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:01Z" }), now), 5);
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:00Z" }), now), 2);
+  assert.equal(heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), 2);
+  assert.equal(heartsA11y(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), "2 hearts");
+});
+
+test("a take that cost a heart says so once, quietly: how many are left", () => {
+  assert.deepEqual(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3 }), now), { left: 3, line: "−1 ♥\uFE0E · 3 left" });
+  assert.deepEqual(heartLost(hearts({ hearts: 1 }), hearts({ hearts: 0 }), now), { left: 0, line: "Out of hearts" });
+  // Nothing spent, a heart come back, Pro, the first week, or nothing known before or after: no beat.
+  assert.equal(heartLost(hearts({ hearts: 3 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 2 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, unlimited: true }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T00:00:00Z" }), now), null);
+  assert.equal(heartLost(null, hearts({ hearts: 3 }), now), null);
+  assert.equal(heartLost(hearts({ hearts: 4 }), null, now), null);
+  assert.equal(heartLost(hearts({ hearts: 4, unlimited: true }), hearts({ hearts: 3 }), now), null);
 });
 
 test("the next heart's clock: m:ss, h:mm:ss past an hour, null when full", () => {

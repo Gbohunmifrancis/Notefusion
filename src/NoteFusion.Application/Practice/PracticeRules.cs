@@ -174,6 +174,14 @@ public static class PracticeRules
     };
 
     /// <summary>
+    /// The XP a double-XP ad would add to this take (its <see cref="BaseXp"/> again, on top of the day's cap): only for a
+    /// kind that spends the drill allowance marked <see cref="PassScore"/> or more, else null. What the phone's "Watch an
+    /// ad · double +N XP" names; never the take's <c>XpGained</c>, which the day's cap holds and the quest chest adds to.
+    /// </summary>
+    public static int? DoubleXpFor(PracticeKind kind, int score)
+        => UsesDrillAllowance(kind) && score >= PassScore ? BaseXp(kind, score) : null;
+
+    /// <summary>
     /// Whether a take of this kind spends one of the day's marked drills: a drill and every practice mode's take (a
     /// pitch-match set or a run is one take, so one); a part sung back (Pro) does not.
     /// </summary>

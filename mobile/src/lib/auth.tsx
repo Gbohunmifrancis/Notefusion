@@ -16,6 +16,7 @@ import { flushAndForgetAppEvents, forgetAppEvents, logAppEvent } from '../lib/ap
 import type { AuthUser } from '../api/types';
 import { bindOfflineLibrary, clearOfflineLibrary } from '../lib/offlineLibrary';
 import { bindOutbox, clearOutbox } from '../lib/outbox';
+import { clearHearts } from '../lib/heartsState';
 import { drainPendingTakes, microphoneOnly } from '../lib/listenAnywhereBridge';
 
 interface AuthState {
@@ -237,6 +238,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (refresh) await authApi.logout(refresh).catch(() => undefined);
         await tokenStore.clear();
         // Saved-sheet copies and queued recordings are this account's; the hymn pack is public and stays.
+        clearHearts(); // practice hearts are held in memory only
         await Promise.all([clearOfflineLibrary(), clearOutbox()]).catch(() => undefined);
         void setAnalyticsUserId(null);
         setUserState(null);

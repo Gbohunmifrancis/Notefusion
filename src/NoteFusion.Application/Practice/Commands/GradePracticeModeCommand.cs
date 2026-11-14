@@ -127,7 +127,8 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
         return new PracticeModeGradeDto(
             exercise.Mode, exercise.Id, exercise.GraderName, mark.Score, mark.Summary, exercise.SpeedPercent,
             marks, mark.Run, mark.Rhythm, reward,
-            await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken), session.Id);
+            await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken), session.Id,
+            PracticeRules.DoubleXpFor(session.Kind, session.Score));
     }
 
     /// <summary>A grader's answer as a practice row counts it, whichever grader it was.</summary>

@@ -100,6 +100,7 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var coachId = _coach is null ? null
             : await _coach.KeepAsync(userId, drill.Pattern.Title, drill.Key.DohHeader(), grade, drill.Notes, cancellationToken);
         hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
-        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId, Hearts = hearts, SessionId = session.Id };
+        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId, Hearts = hearts, SessionId = session.Id,
+            DoubleXp = PracticeRules.DoubleXpFor(session.Kind, session.Score) };
     }
 }

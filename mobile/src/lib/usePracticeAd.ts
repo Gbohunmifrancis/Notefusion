@@ -124,12 +124,17 @@ export function useHeartAd(hearts: Hearts | null, onProgress?: (p: PracticeProgr
   });
 }
 
-/** What the double-XP offer reads of a marked take: its mark, its session, the hearts after it and the XP it earned. */
+/**
+ * What the double-XP offer reads of a marked take: its mark, its session, the hearts after it, what the ad would add
+ * (the grade's `doubleXp`) and the singer's XP after the take (`reward.xp`, what the XP must rise past when the read
+ * just before the ad fails).
+ */
 export interface DoublableTake {
   score: number;
   sessionId?: string | null;
   hearts?: Hearts | null;
-  xp?: number | null;
+  doubleXp?: number | null;
+  totalXp?: number | null;
 }
 
 /**
@@ -141,12 +146,16 @@ export function useDoubleXpAd(take: DoublableTake | null, onProgress?: (p: Pract
   const [used, setUsed] = useState<string | null>(null);
   const sessionId = take?.sessionId ?? null;
   const offered = !!take && canDoubleXp(take, subscription) && used !== sessionId;
-  const before = useCallback(() => practiceApi.progress().then((p) => p.xp).catch(() => null), []);
+  const totalXp = take?.totalXp ?? null;
+  const before = useCallback(
+    () => practiceApi.progress().then((p) => p.xp).catch(() => totalXp),
+    [totalXp],
+  );
   const onEarned = useCallback(() => setUsed(sessionId), [sessionId]);
   const ad = useRewardedPractice(
     offered ? practiceRewardUnit(subscription) : null,
     sessionId ? xpTarget(sessionId) : null,
-    { before, counted: xpCounted, done: xpDoubledLine(take?.xp), notYet: XP_NOT_YET, onEarned, onProgress },
+    { before, counted: xpCounted, done: xpDoubledLine(take?.doubleXp), notYet: XP_NOT_YET, onEarned, onProgress },
   );
   return ad;
 }

@@ -255,6 +255,38 @@ public class DrillGradingTests
     }
 
     [Fact]
+    public async Task The_double_xp_named_is_the_takes_own_xp_not_what_the_chest_and_the_cap_made_of_it()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var drill = FirstDrill(user.Id);
+
+        // Earlier takes today that leave the day's chest one drill short: every quest there is, then drills taken away
+        // until it is shut, so the take graded below is the one that opens it.
+        var earlier = new List<PracticeFact>();
+        earlier.AddRange(Enumerable.Repeat(new PracticeFact(PracticeKind.Game, 95, false, Today, Now.AddHours(-2)), 3));
+        earlier.Add(new PracticeFact(PracticeKind.PitchMatch, 95, false, Today, Now.AddHours(-2)));
+        earlier.AddRange(Enumerable.Repeat(new PracticeFact(PracticeKind.Drill, 95, false, Today, Now.AddHours(-2)), 6));
+        while (DailyQuests.ChestOpened(Today, earlier))
+            earlier.RemoveAt(earlier.FindLastIndex(f => f.Kind == PracticeKind.Drill));
+        Assert.True(DailyQuests.ChestOpened(Today, [.. earlier, new PracticeFact(PracticeKind.Drill, 100, false, Today, Now)]));
+        foreach (var f in earlier)
+            h.Db.PracticeSessions.Add(PracticeSession.Record(user.Id, f.Kind, f.Score, 8, 0, 0, 0, 6, f.CreatedAtUtc, Today, drillId: drill.Id));
+        h.Db.SaveChanges();
+
+        var result = await Grade(h, user, new RecordingApi(100)).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+
+        var baseXp = PracticeRules.BaseXp(PracticeKind.Drill, 100);
+        Assert.Equal(baseXp, result.Value.DoubleXp);
+        Assert.NotEqual(result.Value.Reward!.XpGained, result.Value.DoubleXp); // the chest's XP rode on this take
+        Assert.True(result.Value.Reward.XpGained >= PracticeRules.QuestChestXp);
+
+        // A take under 80 cannot be doubled, and says so.
+        var low = await Grade(h, user, new RecordingApi(79)).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+        Assert.Null(low.Value.DoubleXp);
+    }
+
+    [Fact]
     public async Task At_zero_hearts_a_take_is_refused_before_marking()
     {
         using var h = new TestHarness(Now);

@@ -37,6 +37,7 @@ import { ModeHeader } from "../../components/practice/ModeHeader";
 import { StarGrade } from "../../components/practice/StarGrade";
 import { OutOfHearts } from "../../components/practice/OutOfHearts";
 import { DoubleXp } from "../../components/practice/DoubleXp";
+import { HeartLoss } from "../../components/practice/HeartLoss";
 import { Confetti } from "../../components/practice/Confetti";
 import { Art } from "../../components/practice/Art";
 import { CostumedArt } from "../../components/season/Costume";
@@ -70,7 +71,7 @@ import { noteDueAt, partSeconds } from "../../lib/take";
 import { synthesizeVoicesWavBase64 } from "../../lib/synth";
 import { showToast } from "../../lib/toast";
 import { MicDenied, useModeTake } from "../../lib/useModeTake";
-import { refreshHearts, setHearts, useHeartsOut } from "../../lib/practiceHearts";
+import { marksMayStart, recordTake, refreshHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import type { RootStackParams } from "../../navigation/types";
@@ -173,6 +174,8 @@ export function SeasonPathScreen() {
   /** "Sing it": the count-in (the first note held, then clicks), the tune in the ears only with headphones on, marked. */
   async function sing(d: CarolDrill) {
     if (busy) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setError(null);
     setGrade(null);
     // The drill stays open with its marks when the path moves on underneath it.
@@ -201,7 +204,7 @@ export function SeasonPathScreen() {
       });
       if (!got || !live.current) return;
       const result = got.value;
-      setHearts(result.hearts);
+      recordTake(result.sessionId, result.hearts);
       setGrade({ index: d.step.index, result });
       void logAnalyticsEvent(words.marked, { drill: d.drill.id, step: d.step.index, score: result.score });
       const moment = acknowledgeGrade(result);
@@ -221,8 +224,10 @@ export function SeasonPathScreen() {
       if (!live.current) return;
       const err = e instanceof MicDenied ? null : toApiError(e);
       // Out of hearts: read again, and the drill's start becomes the out-of-hearts card; no error line.
-      if (err?.code === "PRACTICE_NO_HEARTS") void refreshHearts();
-      else setError(err ? err.message : (e as Error).message);
+      if (err?.code === "PRACTICE_NO_HEARTS") {
+        const message = err.message;
+        void refreshHearts().then((p) => { if (!p && live.current) setError(message); });
+      } else setError(err ? err.message : (e as Error).message);
     }
   }
 
@@ -562,7 +567,10 @@ function OpenDrill({
       {error ? <ProblemNote>{error}</ProblemNote> : null}
       {grade && playful ? <StarGrade grade={grade} notes={drill.notes} fresh /> : null}
       {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} fresh /> : null}
-      {grade ? <DoubleXp take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, xp: grade.reward?.xpGained ?? null }} /> : null}
+      {grade ? <HeartLoss sessionId={grade.sessionId} hearts={grade.hearts} /> : null}
+      {grade ? (
+        <DoubleXp take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, doubleXp: grade.doubleXp, totalXp: grade.reward?.xp ?? null }} />
+      ) : null}
     </View>
   );
 }

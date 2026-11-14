@@ -17,7 +17,7 @@ import { ModeHeader } from "../../components/practice/ModeHeader";
 import { ModeResult } from "../../components/practice/ModeResult";
 import { countInFor, hearClip } from "../../lib/modeAudio";
 import { beatSeconds, centsText, clapLayout, clapMarks, clapSyllable, modeTitle, rhythmAdvice } from "../../lib/practiceModes";
-import { useHeartsOut } from "../../lib/practiceHearts";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -55,6 +55,8 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
 
   async function start() {
     if (!ex) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setGrade(null);
     take.stopPlaying();
     const got = await sing(ex);
@@ -154,6 +156,7 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
                   reward={grade.reward}
                   sessionId={grade.sessionId}
                   hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   playful={playful}
                 >
                   {rhythmAdvice(grade.rhythm) ? <Text style={styles.advice}>{rhythmAdvice(grade.rhythm)}</Text> : null}

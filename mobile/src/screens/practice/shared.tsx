@@ -20,7 +20,7 @@ import { showToast } from "../../lib/toast";
 import { logAnalyticsEvent } from "../../lib/analytics";
 import { countInFor, takeClip } from "../../lib/modeAudio";
 import { allowanceLine } from "../../lib/practiceProgress";
-import { refreshHearts, setHearts, useHeartsOut } from "../../lib/practiceHearts";
+import { recordTake, refreshHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { acknowledgeGrade } from "../../lib/practiceReward";
 import { modePath, modeTitle, pathStarsLabel, takeSeconds, unitJustCompleted, type ModePath as Path } from "../../lib/practiceModes";
 import { MicDenied, type useModeTake } from "../../lib/useModeTake";
@@ -74,15 +74,18 @@ export function useGrade(take: Take) {
         send: (uri) => practiceApi.gradeMode(uri, ex.id, countIn.seconds),
       });
       if (!got) return null;
-      setHearts(got.value.hearts);
+      recordTake(got.value.sessionId, got.value.hearts);
       acknowledgeGrade({ score: got.value.score, reward: got.value.reward });
       void logAnalyticsEvent("practice_mode_marked", { mode: ex.mode, exercise: ex.id, score: got.value.score });
       return { grade: got.value, uri: got.uri };
     } catch (e) {
       const err = e instanceof MicDenied ? null : toApiError(e);
-      // Out of hearts: the hearts are read again and the out-of-hearts card says it, not an error line.
-      if (err?.code === "PRACTICE_NO_HEARTS") void refreshHearts();
-      else setError(err ? err.message : (e as Error).message);
+      // Out of hearts: the hearts are read again and the out-of-hearts card says it, not an error line; should that read
+      // fail, the API's own sentence, so the take is never dropped with nothing said.
+      if (err?.code === "PRACTICE_NO_HEARTS") {
+        const message = err.message;
+        void refreshHearts().then((p) => { if (!p) setError(message); });
+      } else setError(err ? err.message : (e as Error).message);
       return null;
     }
   }, [take]);

@@ -355,6 +355,11 @@ export interface GradeResult {
   hearts?: Hearts | null;
   /** The practice session this take was recorded as (a double-XP ad names it); null elsewhere. */
   sessionId?: string | null;
+  /**
+   * The XP a double-XP ad would add to this take (its own XP again, the server's `PracticeRules.DoubleXpFor`); null when
+   * it cannot be doubled, and from an older server.
+   */
+  doubleXp?: number | null;
 }
 
 /**
@@ -833,6 +838,8 @@ export interface PracticeModeGrade {
   hearts?: Hearts | null;
   /** The practice session this take was recorded as (a double-XP ad names it). */
   sessionId?: string | null;
+  /** The XP a double-XP ad would add to this take; null when it cannot be doubled, and from an older server. */
+  doubleXp?: number | null;
 }
 
 /** A full-speed run's mark: the run's notes followed in order, and the landing note judged as any held note. */

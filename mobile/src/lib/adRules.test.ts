@@ -4,6 +4,7 @@ import {
   FAST_LANE_READY,
   FAST_LANE_WINDOW_MS,
   FAST_TARGET,
+  HEART_BUTTON,
   HEART_TARGET,
   adMayShow,
   canDoubleXp,
@@ -142,10 +143,15 @@ test("a take's XP can be doubled at 80 or more, free, with a session, a unit and
   assert.equal(canDoubleXp(null, learner), false);
 });
 
-test("the double-XP button names the take's XP", () => {
+test("the double-XP button names what the ad adds (the server's doubleXp), else no number", () => {
   assert.equal(doubleXpButton(15), "Watch an ad · double +15 XP");
-  assert.equal(doubleXpButton(0), "Watch an ad · double this XP");
-  assert.equal(doubleXpButton(null), "Watch an ad · double this XP");
+  assert.equal(doubleXpButton(0), "Watch an ad · double this take's XP");
+  assert.equal(doubleXpButton(null), "Watch an ad · double this take's XP");
+  assert.equal(doubleXpButton(undefined), "Watch an ad · double this take's XP");
+});
+
+test("the heart ad's button says the heart as text", () => {
+  assert.equal(HEART_BUTTON, "Watch an ad · +1 ♥\uFE0E");
 });
 
 test("pollUntil asks until the server agrees, at most so many times", async () => {

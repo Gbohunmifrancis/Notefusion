@@ -19,7 +19,7 @@ import { ModeHeader } from "../../components/practice/ModeHeader";
 import { ModeResult } from "../../components/practice/ModeResult";
 import { countInFor, hearClip } from "../../lib/modeAudio";
 import { QUARTER_FLAT, intervalParts, modeTitle, noteDue, noteMarks, sungNotes, written } from "../../lib/practiceModes";
-import { useHeartsOut } from "../../lib/practiceHearts";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -49,6 +49,8 @@ export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" 
 
   async function start() {
     if (!ex) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setGrade(null);
     take.stopPlaying();
     const got = await sing(ex, headphones);
@@ -180,6 +182,7 @@ export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" 
                   reward={grade.reward}
                   sessionId={grade.sessionId}
                   hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 />

@@ -37,7 +37,7 @@ import {
   type SpeedStep,
 } from "../../lib/practiceModes";
 import { rewardMoment } from "../../lib/practiceProgress";
-import { useHeartsOut } from "../../lib/practiceHearts";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -81,6 +81,8 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
 
   async function start() {
     if (!sung || !step) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     // The speed sung stays chosen: a pass refreshes the best marks, which must not move the stepper under the mark.
     setPercent(step.percent);
     setGrade(null);
@@ -236,6 +238,7 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
                   reward={grade.reward}
                   sessionId={grade.sessionId}
                   hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 >

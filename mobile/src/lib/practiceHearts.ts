@@ -1,29 +1,25 @@
 /**
- * The singer's practice hearts on the phone, held in module scope so the Practice tab, the modes and the season's path
- * read the same count: written from every progress read and every marked take's answer (`hearts` rides on both), read
- * again from `GET /api/practice/progress` when a take is refused at zero or the next heart is due. The server decides;
- * this only keeps the microphone shut at zero (`marksMayStart`) and draws the count. Never stored on the device.
+ * The singer's practice hearts on the phone, held in module scope (lib/heartsState) so the Practice tab, the modes and
+ * the season's path read the same count: written from every progress read and every marked take's answer (`hearts`
+ * rides on both), read again from `GET /api/practice/progress` when a take is refused at zero, the next heart is due or
+ * Pro is bought. The server decides; this only keeps the microphone shut at zero (`marksMayStart`) and draws the count.
+ * Never stored on the device; `clearHearts` at sign-out.
  */
 
 import { useEffect, useState } from "react";
 import { practiceApi } from "../api/endpoints";
 import type { Hearts, PracticeProgress } from "../api/types";
 import { canTakeMarked } from "./practiceProgress";
+import { currentHearts, heartsAllowTake, practiceAdShowing, setHearts, subscribeHearts } from "./heartsState";
 
-let current: Hearts | null = null;
-const listeners = new Set<(h: Hearts | null) => void>();
-
-/** The hearts as last read; null before the first read, or from an older server that sends none. */
-export function currentHearts(): Hearts | null {
-  return current;
-}
-
-/** Keeps the server's latest word; none (an older server, a failed read) leaves the last one standing. */
-export function setHearts(h: Hearts | null | undefined): void {
-  if (!h) return;
-  current = h;
-  for (const fn of listeners) fn(current);
-}
+export {
+  clearHearts,
+  currentHearts,
+  heartsBefore,
+  recordTake,
+  setHearts,
+  setPracticeAdShowing,
+} from "./heartsState";
 
 let inFlight: Promise<PracticeProgress | null> | null = null;
 
@@ -43,33 +39,22 @@ export function refreshHearts(): Promise<PracticeProgress | null> {
   return inFlight;
 }
 
-let adShowing = false;
-
-/** From the tap on a practice ad until it has closed: no take starts under it. */
-export function setPracticeAdShowing(on: boolean): void {
-  adShowing = on;
-}
-
 /**
- * Whether a marked take (one that can cost a heart) may open the microphone now: never while a practice ad is on its
- * way or on screen, nor at zero hearts, when the hearts are read again so the out-of-hearts card is current.
+ * Whether a marked take may open the microphone now (lib/heartsState `heartsAllowTake`). At zero hearts the hearts are
+ * read again, so the out-of-hearts card is current.
  */
 export function marksMayStart(): boolean {
-  if (adShowing) return false;
-  if (canTakeMarked(current, new Date())) return true;
-  void refreshHearts();
+  if (heartsAllowTake(canTakeMarked)) return true;
+  if (!practiceAdShowing()) void refreshHearts();
   return false;
 }
 
 /** The hearts as React state; follows a change read anywhere in the app. */
 export function useHearts(): Hearts | null {
-  const [value, setValue] = useState(current);
+  const [value, setValue] = useState(currentHearts);
   useEffect(() => {
-    setValue(current);
-    listeners.add(setValue);
-    return () => {
-      listeners.delete(setValue);
-    };
+    setValue(currentHearts());
+    return subscribeHearts(setValue);
   }, []);
   return value;
 }

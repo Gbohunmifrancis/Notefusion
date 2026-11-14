@@ -29,7 +29,7 @@ import {
   written,
 } from "../../lib/practiceModes";
 import { tuningLine } from "../../lib/practiceTrack";
-import { useHeartsOut } from "../../lib/practiceHearts";
+import { marksMayStart, useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -62,6 +62,8 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
 
   async function start() {
     if (!ex) return;
+    // A practice ad on its way (a double-XP under these marks) or no heart left: nothing starts, the marks stay.
+    if (!marksMayStart()) return;
     setGrade(null);
     take.stopPlaying();
     const got = await sing(ex);
@@ -137,6 +139,7 @@ export function PitchMatchScreen({ track }: { track: PracticeTrack | null }) {
                   reward={grade.reward}
                   sessionId={grade.sessionId}
                   hearts={grade.hearts}
+                  doubleXp={grade.doubleXp}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 />

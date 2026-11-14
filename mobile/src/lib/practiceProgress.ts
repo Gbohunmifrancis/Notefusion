@@ -177,23 +177,35 @@ export function allowanceLine(allowance: DrillAllowance, offsetMinutes?: number)
 // A free singer's practice hearts: a marked take under 50 costs one, one comes back every four hours or by a rewarded
 // ad, Pro never runs out, and none is spent in the account's first week. Every number is the server's.
 
-/** The count to show: full through the first week, null on Pro (unlimited). */
-export function heartsShown(h: Hearts | null | undefined): number | null {
-  if (!h || h.unlimited) return null;
-  return h.firstWeekUntilUtc ? h.max : h.hearts;
+/**
+ * The heart as text, with U+FE0E (text presentation) after it: without it Android draws "♥" as a red emoji, and the
+ * hearts are the game's pink, never red.
+ */
+export const HEART = "\u2665\uFE0E";
+
+/** Whether the account's first week (no heart spent) still lasts at `now`. */
+function inFirstWeek(h: Hearts, now: Date): boolean {
+  const until = h.firstWeekUntilUtc ? Date.parse(h.firstWeekUntilUtc) : NaN;
+  return Number.isFinite(until) && now.getTime() < until;
 }
 
-/** "♥ 4", or "∞" on Pro; "" before the server has said (an older one never does). */
-export function heartsLabel(h: Hearts | null | undefined): string {
+/** The count to show: full while the first week lasts, null on Pro (unlimited). */
+export function heartsShown(h: Hearts | null | undefined, now: Date = new Date()): number | null {
+  if (!h || h.unlimited) return null;
+  return inFirstWeek(h, now) ? h.max : h.hearts;
+}
+
+/** "♥︎ 4", or "∞" on Pro; "" before the server has said (an older one never does). */
+export function heartsLabel(h: Hearts | null | undefined, now: Date = new Date()): string {
   if (!h) return "";
-  return h.unlimited ? "∞" : `♥ ${heartsShown(h)}`;
+  return h.unlimited ? "∞" : `${HEART} ${heartsShown(h, now)}`;
 }
 
 /** "4 hearts", "1 heart", "Unlimited hearts with Pro": what a screen reader says for the hearts. */
-export function heartsA11y(h: Hearts | null | undefined): string {
+export function heartsA11y(h: Hearts | null | undefined, now: Date = new Date()): string {
   if (!h) return "";
   if (h.unlimited) return "Unlimited hearts with Pro";
-  const n = heartsShown(h) ?? 0;
+  const n = heartsShown(h, now) ?? 0;
   return `${n} ${n === 1 ? "heart" : "hearts"}`;
 }
 
@@ -214,11 +226,24 @@ export function nextHeartIn(h: Hearts | null | undefined, now: Date): string | n
  * next heart already due by the clock. True when the server sent no hearts (an older server): it decides.
  */
 export function canTakeMarked(h: Hearts | null | undefined, now: Date): boolean {
-  if (!h || h.unlimited || h.hearts > 0) return true;
-  const firstWeek = h.firstWeekUntilUtc ? Date.parse(h.firstWeekUntilUtc) : NaN;
-  if (Number.isFinite(firstWeek) && now.getTime() < firstWeek) return true;
+  if (!h || h.unlimited || h.hearts > 0 || inFirstWeek(h, now)) return true;
   const next = h.nextHeartAtUtc ? Date.parse(h.nextHeartAtUtc) : NaN;
   return Number.isFinite(next) && now.getTime() >= next;
+}
+
+/**
+ * The result's short beat when a take cost a heart: "−1 ♥︎ · 3 left", or "Out of hearts" at none. Null when nothing was
+ * spent (the same or more after than before), on Pro, in the first week, or when either side is not known.
+ */
+export function heartLost(
+  before: Hearts | null | undefined,
+  after: Hearts | null | undefined,
+  now: Date = new Date(),
+): { left: number; line: string } | null {
+  if (!before || !after || before.unlimited || after.unlimited || inFirstWeek(after, now)) return null;
+  if (after.hearts >= before.hearts) return null;
+  const left = Math.max(0, after.hearts);
+  return { left, line: left === 0 ? "Out of hearts" : `\u22121 ${HEART} · ${left} left` };
 }
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
