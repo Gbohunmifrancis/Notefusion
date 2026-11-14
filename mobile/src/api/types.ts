@@ -1322,8 +1322,8 @@ export interface Subscription {
   /** The trial's size (1). */
   freeTrialTotal?: number;
   /**
-   * Show banner ads (server's Ads/AppAds): a free account after its trial that has never paid, in the test group, while
-   * ads are on. Absent or false: no ads, which is what an older server and every paying account say.
+   * Show banner ads (server's Ads/AppAds): a free account after its trial with no membership running, while ads are on.
+   * Absent or false: no ads, which is what an older server and every paying account say.
    */
   showAds?: boolean;
   /** The AdMob banner ad unit to show beside `showAds`; null when it is false. */
@@ -1333,6 +1333,11 @@ export interface Subscription {
    * otherwise. Watched to its end, AdMob tells the server, which unlocks that sheet.
    */
   adRewardedUnitId?: string | null;
+  /**
+   * The AdMob rewarded ad unit Practice offers (a heart back, or a good take's XP doubled), beside `showAds` only; null
+   * otherwise. Its `customData` is `hearts` or `xp:<sessionId>`; AdMob tells the server, which grants it.
+   */
+  adPracticeUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------

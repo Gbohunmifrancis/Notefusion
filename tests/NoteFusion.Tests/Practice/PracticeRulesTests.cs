@@ -37,6 +37,20 @@ public class PracticeRulesTests
         Assert.Equal(175, PracticeMath.TotalXp(facts));
     }
 
+    [Fact]
+    public void A_doubled_take_adds_its_base_xp_on_top_of_the_cap()
+    {
+        var capped = Enumerable.Range(0, 10).Select(i => Fact(PracticeKind.Drill, 100, Monday, i)).ToList(); // 200 → 150
+        var good = Fact(PracticeKind.Drill, 85, Monday, 30);
+        var doubled = good with { BonusXp = PracticeRules.BaseXp(PracticeKind.Drill, 85) };
+
+        var plain = PracticeMath.XpByDay(capped.Append(good).ToList())[Monday];
+        var withAd = PracticeMath.XpByDay(capped.Append(doubled).ToList())[Monday];
+
+        Assert.True(plain >= PracticeRules.DailyXpCap);
+        Assert.Equal(PracticeRules.BaseXp(PracticeKind.Drill, 85), withAd - plain);
+    }
+
     // ── Levels ──────────────────────────────────────────────────────────────
 
     [Theory]

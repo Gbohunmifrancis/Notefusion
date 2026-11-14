@@ -66,6 +66,23 @@ public class ChoirLeagueTests
     }
 
     [Fact]
+    public async Task A_take_doubled_by_an_ad_counts_doubled()
+    {
+        using var h = new TestHarness(Now);
+        var (choir, _) = SeedChoir(h);
+        var bea = Member(h, choir, "Bea Singer");
+        Take(h, bea, Monday, 90);
+        var take = h.Db.PracticeSessions.Single(s => s.UserId == bea.Id);
+        h.Db.RewardedAdGrants.Add(RewardedAdGrant.Record(bea.Id, "tx-1", $"xp:{take.Id}", granted: true, Now.AddHours(-1)));
+        h.Db.SaveChanges();
+
+        var entry = (await League(h, bea)).Value.Entries.Single(e => e.IsYou);
+
+        Assert.Equal(2 * PracticeRules.BaseXp(PracticeKind.Drill, 90), entry.Xp);
+        Assert.Equal(PracticeMath.TotalXp(await PracticeRecorder.FactsAsync(h.Db, bea.Id, default)), entry.Xp);
+    }
+
+    [Fact]
     public async Task Only_the_choir_sees_it_and_only_while_its_plan_runs()
     {
         using var h = new TestHarness(Now);

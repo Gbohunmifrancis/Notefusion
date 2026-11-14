@@ -761,21 +761,26 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   mobile `lib/freeWeek.ts`) beside `boughtTranscriptionsRemaining`/`boughtTranscriptionsTotal`, and keeps
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
-  true only for a free account after its trial (`FreeTrial`), that never bought a song or a membership (a lapsed gift is
-  free), not an admin or a team account, in the fixed test half (`AppAds.InTestGroup`, a hash of the account id,
-  `Ads__SharePercent` 50), while `Ads__Enabled` and a banner unit (`Ads__AndroidBannerUnitId`) are set; the phone shows
-  nothing it was not told to, nor before billing answers. Growth's Ads test (`AdsTestReport`) compares the two halves of
-  the window's sign-ups (trial spent, active 7 days, paid, Pro, banners shown from the phone's `ad_impression`).
+  true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
+  is free; Pro, a choir seat or a gift running is not), not an admin or a team account, while `Ads__Enabled` and a banner
+  unit (`Ads__AndroidBannerUnitId`) are set; the phone shows nothing it was not told to, nor before billing answers. The
+  test ended 14 Nov 2026: the half (`AppAds.InTestGroup`, `Ads__SharePercent`) no longer decides, and Growth's Ads test
+  (`AdsTestReport`) reads its history (trial spent, active 7 days, paid, Pro, banners from the phone's `ad_impression`).
   The phone (react-native-google-mobile-ads, App ID in `app.json`'s plugin, AD_ID kept; a store build): `lib/ads` loads it
   lazily, asks Google's consent message (UMP) where the law wants one, then starts the SDK; pure `lib/adRules` decides.
   A banner sits under a running job only (`components/ads/JobBanner`: Record's job card and the link card; never while
   uploading, a guest's preview, a job wanting Try again, or with Data saver on), and a locked sheet's dock offers
   "Watch an ad to play it" (a rewarded ad, `SubscriptionDto.adRewardedUnitId` beside `showAds` only,
   `Ads__AndroidRewardedUnitId`). Only AdMob's signed server-side verification callback unlocks (`GET /api/ads/admob/reward`,
-  `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our unit
-  only; `RewardedAdGrant` unique per transaction, at most `RewardedAds.PerDay` 5 an account in 24 h): the account's own
-  job (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
-  re-reads the sheet or job until `proFeatures` says so. Never ads on the sheet, while the microphone records, or as an
+  `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our two
+  units only; `RewardedAdGrant` unique per transaction, a row kept granted or not): the account's own job
+  (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
+  re-reads the sheet or job until `proFeatures` says so. Practice's rewarded unit (`Ads__AndroidPracticeRewardedUnitId`,
+  `SubscriptionDto.adPracticeUnitId` beside `showAds` only) names its reward in `customData`: `hearts` (a heart back, only
+  while one is missing; at five the row is kept ungranted) or `xp:<sessionId>` (the singer's own take of a drill-XP kind
+  marked 80+, once a take: its base XP again as `PracticeFact.BonusXp`, filled by `PracticeRecorder.FactsAsync` from the
+  grant and added outside the daily cap in `PracticeMath.XpByDay`, so level, quests and the choir league count it). Caps
+  are per kind, granted rows in a rolling 24 h: 5 unlocks (`RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`). Never ads on the sheet, while the microphone records, or as an
   interstitial or app-open ad.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither

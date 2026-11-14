@@ -5,6 +5,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Practice;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -96,25 +97,60 @@ public static class AdMobRewardCallback
 }
 
 /// <summary>
-/// What a rewarded ad unlocks: the one sheet it was watched for (<c>job:{jobId}</c> or <c>sheet:{id}</c>, the phone's
-/// <c>customData</c>), for good, as a trial's or a bought one's is (playback and Learn my part; on the job, its parts and
-/// MIDI as well). At most <see cref="PerDay"/> an account in any 24 hours.
+/// What a rewarded ad buys, named by the phone's <c>customData</c>: the one sheet it was watched for (<c>job:{jobId}</c> or
+/// <c>sheet:{id}</c>), unlocked for good as a trial's or a bought one's is (playback and Learn my part; on the job, its parts
+/// and MIDI as well); a practice heart back (<c>hearts</c>, <see cref="PracticeHearts.HeartsTarget"/>); or a good take's XP
+/// doubled (<c>xp:{sessionId}</c>). Each kind has its own cap in any 24 hours, so one never uses up another:
+/// <see cref="PerDay"/> unlocks, <see cref="PracticeRules.HeartAdsPerDay"/> hearts, <see cref="PracticeRules.DoubleXpAdsPerDay"/>
+/// doubles.
 /// </summary>
 public static class RewardedAds
 {
+    /// <summary>Sheet unlocks an account may have in any 24 hours.</summary>
     public const int PerDay = 5;
 
+    public const string HeartsKind = "hearts";
+    public const string DoubleXpKind = "xp";
+
+    /// <summary>
+    /// The kind and id <paramref name="customData"/> names: <c>("job", id)</c>, <c>("sheet", id)</c>, <c>("hearts", "")</c> or
+    /// <c>("xp", sessionId)</c> (the session id as a lowercase guid); null for anything else.
+    /// </summary>
     public static (string Kind, string Id)? Target(string? customData)
     {
         var c = customData?.Trim();
         if (string.IsNullOrEmpty(c))
             return null;
+        if (c == PracticeHearts.HeartsTarget)
+            return (HeartsKind, string.Empty);
         var colon = c.IndexOf(':');
         if (colon <= 0 || colon == c.Length - 1)
             return null;
         var kind = c[..colon];
-        return kind is "job" or "sheet" ? (kind, c[(colon + 1)..]) : null;
+        var id = c[(colon + 1)..];
+        return kind switch
+        {
+            "job" or "sheet" => (kind, id),
+            DoubleXpKind when Guid.TryParse(id, out var session) => (DoubleXpKind, session.ToString()),
+            _ => null,
+        };
     }
+
+    /// <summary>The target a grant row keeps: <c>hearts</c> and <c>xp:{sessionId}</c> written one way, so the readers can match them.</summary>
+    public static string Stored((string Kind, string Id) target, string customData) => target.Kind switch
+    {
+        HeartsKind => PracticeHearts.HeartsTarget,
+        DoubleXpKind => PracticeHearts.DoubleXpTargetPrefix + target.Id,
+        _ => customData,
+    };
+
+    /// <summary>The cap a kind's grants are held to in any 24 hours.</summary>
+    public static int CapFor(string kind) => kind switch
+    {
+        HeartsKind => PracticeRules.HeartAdsPerDay,
+        DoubleXpKind => PracticeRules.DoubleXpAdsPerDay,
+        _ => PerDay,
+    };
 }
 
 /// <summary>What became of a callback: granted, already seen (AdMob sending it again), or kept without an unlock.</summary>
@@ -162,8 +198,8 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
         // AdMob's own test from its console carries no user: answered 200, nothing kept.
         if (!Guid.TryParse(reward.UserId, out var userId))
             return Result.Success(RewardOutcome.NotGranted);
-        // Only our rewarded unit's rewards count.
-        if (AdMobRewardCallback.UnitNumber(_settings.AndroidRewardedUnitId) is not { } unit || unit != reward.AdUnit)
+        // Only our two rewarded units' rewards count: the sheet unlock's and Practice's.
+        if (!OurUnit(reward.AdUnit))
         {
             _logger.LogWarning("A rewarded-ad callback for ad unit {Unit}, not ours, was refused.", reward.AdUnit);
             return Result.Success(RewardOutcome.NotGranted);
@@ -175,12 +211,19 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
             return Result.Success(RewardOutcome.NotGranted);
 
         var now = _clock.UtcNow;
-        var since = now.AddHours(-24);
-        var granted = await _db.RewardedAdGrants.CountAsync(g => g.UserId == userId && g.Granted && g.CreatedAtUtc >= since, ct)
-                      < RewardedAds.PerDay
-                      && await UnlockAsync(userId, RewardedAds.Target(reward.CustomData), now, ct);
+        var target = RewardedAds.Target(reward.CustomData);
+        var granted = target is { } t
+                      && await UnderCapAsync(userId, t.Kind, now, ct)
+                      && t.Kind switch
+                      {
+                          RewardedAds.HeartsKind => await HeartMissingAsync(userId, now, ct),
+                          RewardedAds.DoubleXpKind => await DoublesAsync(userId, t.Id, ct),
+                          _ => await UnlockAsync(userId, t, now, ct),
+                      };
 
-        _db.RewardedAdGrants.Add(RewardedAdGrant.Record(userId, reward.TransactionId, reward.CustomData ?? string.Empty, granted, now));
+        // A row either way: the transaction is used, granted or not (a heart ad at full, a cap reached).
+        var stored = target is { } named ? RewardedAds.Stored(named, reward.CustomData ?? string.Empty) : reward.CustomData ?? string.Empty;
+        _db.RewardedAdGrants.Add(RewardedAdGrant.Record(userId, reward.TransactionId, stored, granted, now));
         try
         {
             await _db.SaveChangesAsync(ct);
@@ -191,6 +234,50 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
             return Result.Success(RewardOutcome.AlreadyRecorded);
         }
         return Result.Success(granted ? RewardOutcome.Granted : RewardOutcome.NotGranted);
+    }
+
+    private bool OurUnit(string adUnit)
+        => new[] { _settings.AndroidRewardedUnitId, _settings.AndroidPracticeRewardedUnitId }
+            .Select(AdMobRewardCallback.UnitNumber)
+            .Any(n => n is not null && n == adUnit);
+
+    /// <summary>Whether the account's granted rewards of this kind in the last 24 hours are under the kind's cap.</summary>
+    private async Task<bool> UnderCapAsync(Guid userId, string kind, DateTime now, CancellationToken ct)
+    {
+        var since = now.AddHours(-24);
+        var grants = _db.RewardedAdGrants.Where(g => g.UserId == userId && g.Granted && g.CreatedAtUtc >= since);
+        grants = kind switch
+        {
+            RewardedAds.HeartsKind => grants.Where(g => g.Target == PracticeHearts.HeartsTarget),
+            RewardedAds.DoubleXpKind => grants.Where(g => g.Target.StartsWith(PracticeHearts.DoubleXpTargetPrefix)),
+            _ => grants.Where(g => g.Target != PracticeHearts.HeartsTarget && !g.Target.StartsWith(PracticeHearts.DoubleXpTargetPrefix)),
+        };
+        return await grants.CountAsync(ct) < RewardedAds.CapFor(kind);
+    }
+
+    /// <summary>Whether a heart is missing now, so the ad gives one back (at five, or on Pro, it gives nothing).</summary>
+    private async Task<bool> HeartMissingAsync(Guid userId, DateTime now, CancellationToken ct)
+    {
+        var (pro, created) = await PracticeHearts.AccountAsync(_db, _clock, userId, ct);
+        var hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, now, ct);
+        return !hearts.Unlimited && hearts.Hearts < hearts.Max;
+    }
+
+    /// <summary>
+    /// Whether the take may be doubled: the account's own, marked <see cref="PracticeRules.PassScore"/> or more, of a kind
+    /// that earns drill XP (<see cref="PracticeRules.UsesDrillAllowance"/>), and not doubled before.
+    /// </summary>
+    private async Task<bool> DoublesAsync(Guid userId, string sessionId, CancellationToken ct)
+    {
+        var id = Guid.Parse(sessionId);
+        var take = await _db.PracticeSessions.AsNoTracking()
+            .Where(s => s.Id == id && s.UserId == userId)
+            .Select(s => new { s.Kind, s.Score })
+            .FirstOrDefaultAsync(ct);
+        if (take is null || take.Score < PracticeRules.PassScore || !PracticeRules.UsesDrillAllowance(take.Kind))
+            return false;
+        var stored = PracticeHearts.DoubleXpTargetPrefix + sessionId;
+        return !await _db.RewardedAdGrants.AnyAsync(g => g.UserId == userId && g.Granted && g.Target == stored, ct);
     }
 
     /// <summary>Unlocks the account's own sheet and the job it came from (either one named); false when neither is theirs.</summary>

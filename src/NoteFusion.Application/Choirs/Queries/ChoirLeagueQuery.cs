@@ -11,7 +11,7 @@ namespace NoteFusion.Application.Choirs.Queries;
 /// <c>GET /api/choirs/mine/league</c>: the choir's practice league this week. Everyone in the choir, the director
 /// included, ranked by the practice XP earned on the days of the caller's ISO week (Monday to Sunday, in the caller's
 /// time zone), read off the same session rows and by the same rules as each singer's own XP
-/// (<see cref="PracticeMath.XpByDay"/>: the daily cap and the quest chest). Ties share a place. First names only, as
+/// (<see cref="PracticeMath.XpByDay"/>: the daily cap, a take an ad doubled and the quest chest). Ties share a place. First names only, as
 /// the choir's library shows them. Open while the choir's plan runs, to its director and its singers.
 /// </summary>
 public sealed record GetChoirLeagueQuery : IRequest<Result<ChoirLeagueDto>>;
@@ -30,11 +30,13 @@ public sealed class GetChoirLeagueQueryHandler(IApplicationDbContext db, ICurren
         var weekStart = PracticeTime.WeekStart(PracticeTime.LocalDate(clock.UtcNow, zone));
         var weekEnd = weekStart.AddDays(6);
         var ids = people.Keys.ToList();
+        var doubled = await PracticeRecorder.DoubledAsync(db, ids, ct);
         var facts = await db.PracticeSessions.AsNoTracking()
             .Where(s => ids.Contains(s.UserId) && s.LocalDate >= weekStart && s.LocalDate <= weekEnd)
-            .Select(s => new { s.UserId, Fact = new PracticeFact(s.Kind, s.Score, s.WholePart, s.LocalDate, s.CreatedAtUtc, s.DrillId) })
+            .Select(s => new { s.Id, s.UserId, Fact = new PracticeFact(s.Kind, s.Score, s.WholePart, s.LocalDate, s.CreatedAtUtc, s.DrillId, 0) })
             .ToListAsync(ct);
-        var byUser = facts.GroupBy(f => f.UserId).ToDictionary(g => g.Key, g => g.Select(f => f.Fact).ToList());
+        var byUser = facts.GroupBy(f => f.UserId)
+            .ToDictionary(g => g.Key, g => g.Select(f => PracticeRecorder.WithBonus(f.Fact, doubled.Contains(f.Id))).ToList());
 
         var standings = people
             .Select(p =>

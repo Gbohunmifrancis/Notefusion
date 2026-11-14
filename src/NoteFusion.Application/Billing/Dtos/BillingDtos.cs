@@ -125,8 +125,8 @@ public sealed record SubscriptionDto(
     /// <summary>The trial's size (<c>FreeTrial.Transcriptions</c>).</summary>
     int FreeTrialTotal = 0,
     /// <summary>
-    /// Show banner ads (<c>Ads.AppAds.Show</c>): a free account after its trial that has never paid, in the test group,
-    /// while ads are switched on. False for everyone else; the phone shows none unless this says so.
+    /// Show banner ads (<c>Ads.AppAds.Show</c>): a free account after its trial with no membership running, not an admin
+    /// or a team account, while ads are switched on. False for everyone else; the phone shows none unless this says so.
     /// </summary>
     bool ShowAds = false,
     /// <summary>The AdMob banner ad unit to show alongside <see cref="ShowAds"/>; null when it is false.</summary>
@@ -135,7 +135,12 @@ public sealed record SubscriptionDto(
     /// The AdMob rewarded ad unit the phone offers on a locked sheet ("Watch an ad to play it"), only beside
     /// <see cref="ShowAds"/>; null otherwise or while none is set.
     /// </summary>
-    string? AdRewardedUnitId = null);
+    string? AdRewardedUnitId = null,
+    /// <summary>
+    /// The AdMob rewarded ad unit Practice offers (a heart back, or a good take's XP doubled), only beside
+    /// <see cref="ShowAds"/>; null otherwise or while none is set.
+    /// </summary>
+    string? AdPracticeUnitId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

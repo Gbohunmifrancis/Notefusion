@@ -120,7 +120,26 @@ public class RewardedAdsTests : IDisposable
             Enabled = true, SharePercent = 100, AndroidBannerUnitId = "ca-app-pub-9689970545592081/1", AndroidRewardedUnitId = UnitId,
         };
         Assert.Equal(UnitId, (await Read(user, on)).AdRewardedUnitId);
-        Assert.Null((await Read(user, new AdsSettings { Enabled = true, SharePercent = 0, AndroidBannerUnitId = "x", AndroidRewardedUnitId = UnitId })).AdRewardedUnitId);
+        Assert.Null((await Read(user, new AdsSettings { Enabled = false, AndroidBannerUnitId = "x", AndroidRewardedUnitId = UnitId })).AdRewardedUnitId);
+    }
+
+    [Fact]
+    public async Task The_practice_unit_comes_only_beside_banner_ads()
+    {
+        const string practice = "ca-app-pub-9689970545592081/5550002222";
+        var user = Seed();
+        TrialFixtures.SpendTrial(_h, user.Id);
+        var on = new AdsSettings
+        {
+            Enabled = true, AndroidBannerUnitId = "ca-app-pub-9689970545592081/1", AndroidRewardedUnitId = UnitId,
+            AndroidPracticeRewardedUnitId = practice,
+        };
+        Assert.Equal(practice, (await Read(user, on)).AdPracticeUnitId);
+        Assert.Null((await Read(user, new AdsSettings
+        {
+            Enabled = false, AndroidBannerUnitId = "x", AndroidPracticeRewardedUnitId = practice,
+        })).AdPracticeUnitId);
+        Assert.Null((await Read(user, new AdsSettings { Enabled = true, AndroidBannerUnitId = "x" })).AdPracticeUnitId);
     }
 
     private User Seed(string email = "free@example.com")
