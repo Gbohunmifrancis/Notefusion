@@ -1560,6 +1560,33 @@ class TestOneNotePerSlot:
         assert 63 not in [p for _, p, _ in out]
 
 
+class TestEndAtTheNext:
+    """After quantizing, no note of the tune sounds on past the start of the next."""
+
+    def _run(self, notes):
+        from music21 import note as m21note
+        from music21 import stream
+
+        s = stream.Stream()
+        for offset, pitch, length in notes:
+            n = m21note.Note(pitch)
+            n.quarterLength = length
+            s.insert(offset, n)
+        s.quantize((4,), processOffsets=True, processDurations=True, inPlace=True)
+        transcriber._end_at_the_next(s)
+        return [(float(n.offset), n.pitch.midi, float(n.quarterLength)) for n in s.notes]
+
+    def test_a_note_rounded_into_the_next_is_cut_where_the_next_starts(self):
+        # Heard from 2.6 for 0.4 beats, the next at 2.8: written 2.5 for 0.5 and 2.75, a quarter beat too many.
+        assert self._run([(0.0, 60, 2.5), (2.6, 62, 0.4), (2.8, 64, 1.2)]) == [
+            (0.0, 60, 2.5), (2.5, 62, 0.25), (2.75, 64, 1.25)]
+
+    def test_a_note_that_ends_before_the_next_is_left_alone_and_so_is_the_last(self):
+        # The gap after a note is a rest that was heard; the last note has nothing to run into.
+        assert self._run([(0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]) == [
+            (0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]
+
+
 # ── Key detection ensemble (defects 3, 4) ─────────────────────────────────────
 
 

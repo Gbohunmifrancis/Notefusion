@@ -5637,6 +5637,22 @@ def _one_note_per_slot(s, step: float, heard_at: dict[int, float]) -> None:
             fold(last, n)
 
 
+def _end_at_the_next(s) -> None:
+    """A tune is one voice: no note of it sounds on past the start of the next.
+
+    The quantizer rounds a note's start and its length each to the grid on their own, so a note
+    heard from 2.6 for 0.4 beats is written from 2.5 for 0.5 and runs a quarter beat into the
+    note that starts at 2.75.  The staff then writes both in full, one after the other, and the
+    bar holds more beats than its time signature (on Vocadito's 40 real singers: 76 of 1,802
+    notes, on 29 of the 40 sheets).  The start is the onset that was heard; the length gives way.
+    """
+    notes = sorted(s.notes, key=lambda n: float(n.offset))
+    for n, following in zip(notes, notes[1:]):
+        room = float(following.offset) - float(n.offset)
+        if 0.0 < room < float(n.quarterLength):
+            n.quarterLength = room
+
+
 def _transcribe_wav(
     wav_path: Path,
     mode: str,
@@ -6086,6 +6102,7 @@ def _transcribe_wav(
         _one_line(s)
     elif mode != "poly":
         _one_note_per_slot(s, 1.0 / grid[0], heard_at)
+        _end_at_the_next(s)
 
     # ── 8b. Meter and bar lines ───────────────────────────────────────────────
     # A time signature given always wins; without one the meter is read off the quantized
