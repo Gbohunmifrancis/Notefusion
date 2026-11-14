@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tests.accuracy.feedback_samples import _EXT, _get, doh_of, line_agreement
+from tests.accuracy.feedback_samples import _EXT, _get, doh_of, in_time, line_agreement
 
 
 def container(path: Path) -> dict:
@@ -76,10 +76,6 @@ def sound(path: Path) -> dict:
     }
 
 
-def _in_time(sheet: dict) -> dict:
-    return {**sheet, "notes": sorted(sheet.get("notes") or [], key=lambda n: (n["startBeat"], n["pitch"]))}
-
-
 def _steps(sheet: dict) -> list[int] | None:
     doh = doh_of(sheet.get("key"))
     return None if doh is None else [(n["pitch"] - doh) % 12 for n in sheet.get("notes") or []]
@@ -92,11 +88,11 @@ def corrections(heard: dict | None, kept: dict | None) -> dict:
     if not heard or not kept:
         return {}
     as_stored = (_steps(heard), _steps(kept))
-    heard, kept = _in_time(heard), _in_time(kept)
+    heard, kept = in_time(heard), in_time(kept)
     a, b = _steps(heard), _steps(kept)
     row = {"kept_notes": len(kept.get("notes") or []), "doh_same": doh_of(heard.get("key")) == doh_of(kept.get("key")),
            # The two are stored apart, and not always in the order they sound: a line is read in time order.
-           "stored_out_of_time": as_stored != (a, b),
+           "heard_out_of_time": as_stored[0] != a, "kept_out_of_time": as_stored[1] != b,
            "first_beat_moved": round(kept["notes"][0]["startBeat"] - heard["notes"][0]["startBeat"], 2)
            if heard.get("notes") and kept.get("notes") else None,
            "meter_same": heard.get("timeSignature") == kept.get("timeSignature"),
@@ -134,7 +130,7 @@ def _against(result, kept: dict | None) -> dict:
     row = {"notes": len(result.notes), "tempo": int(result.tempo), "meter": result.time_signature,
            "key_confidence": round(float(result.key_confidence), 2)}
     if kept:
-        kept = _in_time(kept)
+        kept = in_time(kept)
         doh, ref = doh_of(result.key), doh_of(kept.get("key"))
         row.update(doh=doh is not None and doh == ref, meter_same=result.time_signature == kept.get("timeSignature"),
                    line=line_agreement([n.pitch_midi for n in result.notes], doh,
@@ -216,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             path.write_bytes(audio)
             row = {"n": i, "verdict": sample.get("verdict"), "issue": sample.get("issue"),
                    "heard_notes": len((sample.get("heard") or {}).get("notes") or []),
-                   "edited": sample.get("kept") is not None and sample.get("kept") != sample.get("heard"),
+                   "edited": sample.get("kept") is not None and in_time(sample.get("kept")) != in_time(sample.get("heard")),
                    "corrections": corrections(sample.get("heard"), sample.get("kept"))}
             try:
                 row.update(profile(path, Path(folder) / f"work{i}", sample.get("kept")))

@@ -59,10 +59,18 @@ def line_agreement(pitches: list[int], doh: int | None, ref_pitches: list[int], 
     return round(1 - _edit_distance(a, b) / max(len(a), len(b)), 3)
 
 
+def in_time(sheet: dict | None) -> dict | None:
+    """A sheet with its notes in the order they sound. The API has sent a kept sheet's notes in no order, which read as
+    a third of the line corrected on sheets nobody had touched."""
+    if not sheet:
+        return sheet
+    return {**sheet, "notes": sorted(sheet.get("notes") or [], key=lambda n: (n["startBeat"], n["pitch"]))}
+
+
 def score(sample: dict, now: dict | None) -> dict:
     """One recording: then (what the engine wrote when it was sung) and now (today's engine) against what its owner kept.
     ``now`` is {"key", "time_signature", "pitches"} or None when today's engine failed on it."""
-    heard, kept = sample.get("heard"), sample.get("kept")
+    heard, kept = in_time(sample.get("heard")), in_time(sample.get("kept"))
     row = {"id": sample["id"], "verdict": sample.get("verdict"), "issue": sample.get("issue"), "has_kept": kept is not None,
            "now_failed": now is None}
     if kept is None:
