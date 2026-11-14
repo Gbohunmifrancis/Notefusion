@@ -4,6 +4,7 @@ using System.Web;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice;
 using NoteFusion.Core.Entities;
@@ -100,21 +101,26 @@ public static class AdMobRewardCallback
 /// What a rewarded ad buys, named by the phone's <c>customData</c>: the one sheet it was watched for (<c>job:{jobId}</c> or
 /// <c>sheet:{id}</c>), unlocked for good as a trial's or a bought one's is (playback and Learn my part; on the job, its parts
 /// and MIDI as well); a practice heart back (<c>hearts</c>, <see cref="PracticeHearts.HeartsTarget"/>); or a good take's XP
-/// doubled (<c>xp:{sessionId}</c>). Each kind has its own cap in any 24 hours, so one never uses up another:
+/// doubled (<c>xp:{sessionId}</c>); or the fast lane for the next transcription sent (<c>fast</c>, <see cref="FastLaneAds"/>),
+/// never for Pro, already in it. Each kind has its own cap in any 24 hours, so one never uses up another:
 /// <see cref="PerDay"/> unlocks, <see cref="PracticeRules.HeartAdsPerDay"/> hearts, <see cref="PracticeRules.DoubleXpAdsPerDay"/>
-/// doubles.
+/// doubles, <see cref="FastLaneAdsPerDay"/> fast lanes.
 /// </summary>
 public static class RewardedAds
 {
     /// <summary>Sheet unlocks an account may have in any 24 hours.</summary>
     public const int PerDay = 5;
 
+    /// <summary>Fast-lane ads an account may have in any 24 hours.</summary>
+    public const int FastLaneAdsPerDay = 3;
+
     public const string HeartsKind = "hearts";
     public const string DoubleXpKind = "xp";
+    public const string FastLaneKind = "fast";
 
     /// <summary>
-    /// The kind and id <paramref name="customData"/> names: <c>("job", id)</c>, <c>("sheet", id)</c>, <c>("hearts", "")</c> or
-    /// <c>("xp", sessionId)</c> (the session id as a lowercase guid); null for anything else.
+    /// The kind and id <paramref name="customData"/> names: <c>("job", id)</c>, <c>("sheet", id)</c>, <c>("hearts", "")</c>,
+    /// <c>("xp", sessionId)</c> (the session id as a lowercase guid) or <c>("fast", "")</c>; null for anything else.
     /// </summary>
     public static (string Kind, string Id)? Target(string? customData)
     {
@@ -123,6 +129,8 @@ public static class RewardedAds
             return null;
         if (c == PracticeHearts.HeartsTarget)
             return (HeartsKind, string.Empty);
+        if (c == FastLaneKind)
+            return (FastLaneKind, string.Empty);
         var colon = c.IndexOf(':');
         if (colon <= 0 || colon == c.Length - 1)
             return null;
@@ -141,16 +149,55 @@ public static class RewardedAds
     {
         HeartsKind => PracticeHearts.HeartsTarget,
         DoubleXpKind => PracticeHearts.DoubleXpTargetPrefix + target.Id,
+        FastLaneKind => FastLaneKind,
         _ => customData,
     };
+
+    /// <summary>The account's granted rewards in the 24 hours to <paramref name="now"/>, the window every kind's cap counts.</summary>
+    public static IQueryable<RewardedAdGrant> GrantedSince(IApplicationDbContext db, Guid userId, DateTime now)
+    {
+        var since = now.AddHours(-24);
+        return db.RewardedAdGrants.Where(g => g.UserId == userId && g.Granted && g.CreatedAtUtc >= since);
+    }
 
     /// <summary>The cap a kind's grants are held to in any 24 hours.</summary>
     public static int CapFor(string kind) => kind switch
     {
         HeartsKind => PracticeRules.HeartAdsPerDay,
         DoubleXpKind => PracticeRules.DoubleXpAdsPerDay,
+        FastLaneKind => FastLaneAdsPerDay,
         _ => PerDay,
     };
+}
+
+/// <summary>
+/// The fast lane a rewarded ad buys (<c>fast</c>): the next transcription the account sends within <see cref="UsableFor"/>
+/// of the grant, an upload, a mic take or a linked song, goes in Pro's lane (<see cref="Transcriptions.Dtos.TranscribePriority.High"/>), once.
+/// Read under the submit's quota-gate lease and spent in the same save as the job, so two sends never share one; a send
+/// already fast (Pro, a trial) leaves it be, and previews and the studio never look.
+/// </summary>
+public static class FastLaneAds
+{
+    /// <summary>How long after the ad its grant waits for a send.</summary>
+    public static readonly TimeSpan UsableFor = TimeSpan.FromMinutes(10);
+
+    /// <summary>The newest granted, unused fast-lane grant made in the last <see cref="UsableFor"/>; null when none waits.</summary>
+    public static Task<RewardedAdGrant?> WaitingAsync(IApplicationDbContext db, Guid userId, DateTime now, CancellationToken ct)
+    {
+        var since = now - UsableFor;
+        return db.RewardedAdGrants
+            .Where(g => g.UserId == userId && g.Granted && g.Target == RewardedAds.FastLaneKind && g.UsedAtUtc == null
+                        && g.CreatedAtUtc >= since)
+            .OrderByDescending(g => g.CreatedAtUtc)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>Fast-lane ads the account may still have in the 24 hours to <paramref name="now"/>.</summary>
+    public static async Task<int> LeftAsync(IApplicationDbContext db, Guid userId, DateTime now, CancellationToken ct)
+    {
+        var used = await RewardedAds.GrantedSince(db, userId, now).CountAsync(g => g.Target == RewardedAds.FastLaneKind, ct);
+        return Math.Max(0, RewardedAds.FastLaneAdsPerDay - used);
+    }
 }
 
 /// <summary>What became of a callback: granted, already seen (AdMob sending it again), or kept without an unlock.</summary>
@@ -218,6 +265,8 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
                       {
                           RewardedAds.HeartsKind => await HeartMissingAsync(userId, now, ct),
                           RewardedAds.DoubleXpKind => await DoublesAsync(userId, t.Id, ct),
+                          // Pro (a choir seat too) is in the fast lane already: the ad buys nothing.
+                          RewardedAds.FastLaneKind => !await ProStatus.IsProAsync(_db, _clock, userId, ct),
                           _ => await UnlockAsync(userId, t, now, ct),
                       };
 
@@ -244,13 +293,13 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
     /// <summary>Whether the account's granted rewards of this kind in the last 24 hours are under the kind's cap.</summary>
     private async Task<bool> UnderCapAsync(Guid userId, string kind, DateTime now, CancellationToken ct)
     {
-        var since = now.AddHours(-24);
-        var grants = _db.RewardedAdGrants.Where(g => g.UserId == userId && g.Granted && g.CreatedAtUtc >= since);
+        var grants = RewardedAds.GrantedSince(_db, userId, now);
         grants = kind switch
         {
             RewardedAds.HeartsKind => grants.Where(g => g.Target == PracticeHearts.HeartsTarget),
             RewardedAds.DoubleXpKind => grants.Where(g => g.Target.StartsWith(PracticeHearts.DoubleXpTargetPrefix)),
-            _ => grants.Where(g => g.Target != PracticeHearts.HeartsTarget && !g.Target.StartsWith(PracticeHearts.DoubleXpTargetPrefix)),
+            RewardedAds.FastLaneKind => grants.Where(g => g.Target == RewardedAds.FastLaneKind),
+            _ => grants.Where(g => g.Target.StartsWith("job:") || g.Target.StartsWith("sheet:")),
         };
         return await grants.CountAsync(ct) < RewardedAds.CapFor(kind);
     }

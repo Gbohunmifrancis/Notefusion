@@ -140,7 +140,12 @@ public sealed record SubscriptionDto(
     /// The AdMob rewarded ad unit Practice offers (a heart back, or a good take's XP doubled), only beside
     /// <see cref="ShowAds"/>; null otherwise or while none is set.
     /// </summary>
-    string? AdPracticeUnitId = null);
+    string? AdPracticeUnitId = null,
+    /// <summary>
+    /// Fast-lane ads left in the last 24 hours (<c>Ads.RewardedAds.FastLaneAdsPerDay</c> less those granted), offered on
+    /// the phone before a transcription is sent ("Watch an ad · fast lane"); null unless <see cref="AdPracticeUnitId"/> is given.
+    /// </summary>
+    int? FastLaneAdsLeft = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

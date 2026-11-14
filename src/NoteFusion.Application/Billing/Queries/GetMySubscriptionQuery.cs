@@ -137,10 +137,14 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
         string? PracticeUnit() => string.IsNullOrWhiteSpace(_ads.AndroidPracticeRewardedUnitId) ? null : _ads.AndroidPracticeRewardedUnitId.Trim();
+        // The fast-lane ad ("Watch an ad · fast lane") rides on the practice unit: how many are left, beside it only.
+        async Task<int?> FastLaneLeft(string? practiceUnit)
+            => practiceUnit is null ? null : await FastLaneAds.LeftAsync(_db, userId, now, ct);
 
         if (sub is null)
         {
             var showAds = AdsFor(pro: false);
+            var practiceUnit = showAds ? PracticeUnit() : null;
             return new SubscriptionDto(
                 IsActive: false, PlanCode: null, Status: null, CurrentPeriodEndUtc: null,
                 TrialGenerationsRemaining: remaining, TrialGenerationsTotal: total,
@@ -162,13 +166,15 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 ShowAds: showAds,
                 AdBannerUnitId: showAds ? _ads.AndroidBannerUnitId : null,
                 AdRewardedUnitId: showAds ? RewardedUnit() : null,
-                AdPracticeUnitId: showAds ? PracticeUnit() : null);
+                AdPracticeUnitId: practiceUnit,
+                FastLaneAdsLeft: await FastLaneLeft(practiceUnit));
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
         var billing = await BillingOfAsync(userId, sub.Provider, GooglePlaySync.ProProduct, now, ct);
         // A lapsed membership, paid or a gift, is a free account and shown ads like any other.
         var memberAds = !isPro && AdsFor(pro: false);
+        var memberPracticeUnit = memberAds ? PracticeUnit() : null;
 
         return new SubscriptionDto(
             isPro, plan?.Code, sub.Status, sub.CurrentPeriodEndUtc,
@@ -192,7 +198,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             ShowAds: memberAds,
             AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null,
             AdRewardedUnitId: memberAds ? RewardedUnit() : null,
-            AdPracticeUnitId: memberAds ? PracticeUnit() : null);
+            AdPracticeUnitId: memberPracticeUnit,
+            FastLaneAdsLeft: await FastLaneLeft(memberPracticeUnit));
     }
 
     /// <summary>
