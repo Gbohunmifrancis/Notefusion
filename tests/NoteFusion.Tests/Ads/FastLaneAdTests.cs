@@ -167,6 +167,40 @@ public class FastLaneAdTests : IDisposable
     }
 
     [Fact]
+    public async Task A_choir_singer_is_not_granted()
+    {
+        var director = Free("director@example.com");
+        var singer = Free("singer@example.com");
+        var plan = Plan.Create(Guid.NewGuid(), "choir_monthly_ngn", "NoteFusion Choir (Monthly)", 2_500_000, "NGN", BillingInterval.Monthly);
+        _h.Db.Plans.Add(plan);
+        var choir = Choir.Start(director.Id, "St Mary's", "ABCDEFGH", plan.Id, 25, PaymentProvider.Paystack,
+            Now.AddDays(-5), Now.AddDays(25), Now.AddDays(-5));
+        _h.Db.Choirs.Add(choir);
+        _h.Db.ChoirMembers.Add(ChoirMember.Create(choir.Id, singer.Id, Now.AddDays(-4)));
+        _h.Db.SaveChanges();
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(singer.Id, "fast"));
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(director.Id, "fast"));
+        Assert.All(_h.Db.RewardedAdGrants, g => Assert.False(g.Granted));
+    }
+
+    [Fact]
+    public async Task A_trial_send_is_fast_already_and_leaves_a_waiting_grant_unspent()
+    {
+        var user = User.Create("New User", "new@example.com", _h.Hasher.Hash("password123"), Now.AddDays(-1));
+        user.RecordCountry("NG");
+        _h.Db.Users.Add(user);
+        _h.Db.SaveChanges();
+        Seeded(user, "fast", granted: true, Now.AddMinutes(-2));
+
+        Assert.True((await Submit(user)).IsSuccess);
+
+        Assert.True(_h.Db.TranscriptionJobs.Single().IsTrial);
+        Assert.Equal(TranscribePriority.High, _api.LastOptions!.Priority);
+        Assert.Null(_h.Db.RewardedAdGrants.Single().UsedAtUtc);
+    }
+
+    [Fact]
     public async Task Fast_lane_ads_and_sheet_unlocks_never_use_up_each_other()
     {
         var user = Free();

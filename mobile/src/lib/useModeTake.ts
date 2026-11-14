@@ -20,6 +20,7 @@ import {
   type AudioPlayer,
 } from "expo-audio";
 import { CLAPS_PROFILE, PRACTICE_PROFILE } from "./recordingPreset";
+import { useRecorderWatched } from "./micLive";
 
 /** As the daily drill records: one voice at 22 kHz and 32 kbps, which is all the grader reads (lib/recordingPreset). */
 const RECORDING = { ...RecordingPresets.HIGH_QUALITY, ...PRACTICE_PROFILE };
@@ -36,6 +37,8 @@ export class MicDenied extends Error {
 
 export function useModeTake(opts: { claps?: boolean } = {}) {
   const recorder = useAudioRecorder(opts.claps ? CLAPS : RECORDING);
+  // Rewarded ads ask whether it records before they show (lib/micLive).
+  useRecorderWatched(recorder);
   const [phase, setPhase] = useState<TakePhase>("idle");
   /** Seconds since the recording (or the clip) started. */
   const [elapsed, setElapsed] = useState(0);

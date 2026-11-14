@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  FAST_LANE_READY,
   FAST_LANE_WINDOW_MS,
   FAST_TARGET,
+  adMayShow,
   bannerUnit,
   canWatchForFastLane,
   fastLaneArmed,
@@ -67,4 +69,23 @@ test("a fast lane earned waits ten minutes for a send", () => {
   assert.equal(fastLaneArmed(t, t), true);
   assert.equal(fastLaneArmed(t, t + FAST_LANE_WINDOW_MS - 1), true);
   assert.equal(fastLaneArmed(t, t + FAST_LANE_WINDOW_MS), false);
+});
+
+test("a rewarded ad never shows while a microphone records anywhere in the app", () => {
+  assert.equal(adMayShow([], false), true);
+  assert.equal(adMayShow([{ isRecording: false }, { isRecording: false }], false), true);
+  assert.equal(adMayShow([{ isRecording: false }, { isRecording: true }], false), false);
+  assert.equal(adMayShow([], true), false, "Find the key is listening");
+  // A recorder already released throws when read: it records nothing.
+  const released = {
+    get isRecording(): boolean {
+      throw new Error("released");
+    },
+  };
+  assert.equal(adMayShow([released], false), true);
+});
+
+test("the fast lane's line says it waits for the next send, not that the send waits", () => {
+  assert.ok(!/next send in 10 minutes/.test(FAST_LANE_READY));
+  assert.match(FAST_LANE_READY, /^Fast lane/);
 });

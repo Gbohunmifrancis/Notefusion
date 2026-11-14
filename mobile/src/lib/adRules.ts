@@ -41,6 +41,23 @@ export function rewardTarget(ids: { savedId?: string | null; jobId?: string | nu
   return null;
 }
 
+/**
+ * Whether a rewarded ad may show now: never while a microphone records anywhere in the app (any of the app's recorders,
+ * `lib/micLive`, or Find the key listening), so its sound never goes into a take and it never covers one. A recorder
+ * that throws when read has been released, and records nothing.
+ */
+export function adMayShow(recorders: Iterable<{ readonly isRecording: boolean }>, keyListening: boolean): boolean {
+  if (keyListening) return false;
+  for (const r of recorders) {
+    try {
+      if (r.isRecording) return false;
+    } catch {
+      // released
+    }
+  }
+  return true;
+}
+
 /** AdMob tells the server a moment after the ad closes: the phone asks this often, this many times. */
 export const REWARD_CHECK_EVERY_MS = 1500;
 export const REWARD_CHECKS = 8;
@@ -90,5 +107,5 @@ export function fastLaneArmed(earnedAt: number | null, now: number): boolean {
 }
 
 export const FAST_LANE_BUTTON = "Watch an ad · fast lane";
-export const FAST_LANE_READY = "Fast lane · your next send in 10 minutes";
+export const FAST_LANE_READY = "Fast lane for your next send · 10 min";
 export const FAST_LANE_NOT_YET = "We couldn't confirm the ad yet, so it may go in the usual lane.";

@@ -787,8 +787,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
   studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
   5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
-  (`RewardedAds.FastLaneAdsPerDay`). Never ads on the sheet, while the microphone records, or as an interstitial or
-  app-open ad.
+  (`RewardedAds.FastLaneAdsPerDay`). Never ads on the sheet, while the microphone records (`lib/micLive`: every
+  recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
+  showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
+  shows), or as an interstitial or app-open ad.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song

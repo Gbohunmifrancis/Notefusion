@@ -45,6 +45,7 @@ import { Icon } from "../components/Icon";
 import { JobBanner } from "../components/ads/JobBanner";
 import { FAST_LANE_BUTTON, bannerUnit } from "../lib/adRules";
 import { useFastLaneAd } from "../lib/useFastLaneAd";
+import { FastLanePill } from "../components/ads/FastLanePill";
 import { useDataSaver } from "../lib/dataSaver";
 
 import { Screen } from "../components/Screen";
@@ -369,10 +370,10 @@ export function LinkScreen() {
   const canSubmit =
     found !== null && !busy && !fastAd.watching && (!infoBusy || lookupSlow) && (entitlement === null || entitlement.kind === "send");
 
-  /** `fast` only from the fast-lane ad's own tap (the field's Go and the button hand over an event). */
-  async function submit(fast?: unknown) {
+  async function submit() {
     if (!found || !canSubmit) return;
-    setFastLaneSend(fast === true);
+    // A fast lane earned (the ad just watched) goes with this send, once; the server spends it on the job.
+    setFastLaneSend(fastAd.takeArmed());
     void logAnalyticsEvent("beats_in_a_bar", { meter: meterEventValue(meter), source: "link" });
     // Where the song is from and how much of it, never the link itself.
     logAppEvent("link_submitted", {
@@ -406,10 +407,10 @@ export function LinkScreen() {
 
   async function watchThenSend() {
     if (!canSubmit) return;
-    const { outcome } = await fastAd.watch();
+    const outcome = await fastAd.watch();
     if (outcome === "none") return;
     // Watched but not counted yet: sent as asked all the same, without the card's word; the server decides its lane.
-    await submit(outcome === "confirmed");
+    await submit();
   }
 
   function tryAnother() {
@@ -435,9 +436,14 @@ export function LinkScreen() {
     inputRef.current?.focus();
   }
 
-  const uploadInstead = () => nav.navigate("Tabs", { screen: "Record", params: { autoPickAudio: true } });
+  // Never while the fast-lane ad loads or shows: no take or pick starts under it.
+  const uploadInstead = () => {
+    if (!fastAd.isShowing()) nav.navigate("Tabs", { screen: "Record", params: { autoPickAudio: true } });
+  };
   /** YouTube refused the song: it can still be recorded as it plays. */
-  const recordInstead = () => nav.navigate("Tabs", { screen: "Record" });
+  const recordInstead = () => {
+    if (!fastAd.isShowing()) nav.navigate("Tabs", { screen: "Record" });
+  };
 
   const upgradeCodes = new Set(["BILLING_SONG_PREVIEW_USED", "BILLING_FREE_TIER_LIMIT"]);
   const wantsUpgrade = state.status === "failed" && state.errorCode !== null && upgradeCodes.has(state.errorCode);
@@ -764,12 +770,7 @@ export function LinkScreen() {
                     {sectionLabel(sentSection.start, sentSection.end, sentSection.duration)}
                   </Text>
                 ) : null}
-                {fastLaneSend ? (
-                  <View style={styles.fastLane} accessibilityLabel="Fast lane: this one goes first">
-                    <Icon name="quick" size={12} color={colors.link} />
-                    <Text style={styles.fastLaneText}>Fast lane</Text>
-                  </View>
-                ) : null}
+                {fastLaneSend ? <FastLanePill style={styles.fastLane} /> : null}
               </View>
             </View>
 
@@ -1052,12 +1053,8 @@ const makeStyles = (c: Palette) =>
     submit: { marginTop: spacing.md },
     /** "Watch an ad · fast lane": a quiet text button under Transcribe. */
     fastLaneOffer: { alignSelf: "center", marginTop: -spacing.xs },
-    /** The card's "Fast lane" for a song an ad sent first: blue, never Pro's gold. */
-    fastLane: {
-      alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, height: 26, paddingHorizontal: 10,
-      marginTop: 6, borderRadius: radii.pill, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentGlow,
-    },
-    fastLaneText: { fontFamily: fonts.medium, fontSize: 12, color: c.link },
+    /** The card's "Fast lane", under the song's name. */
+    fastLane: { alignSelf: "flex-start", marginTop: 6 },
 
     progressCard: { marginTop: spacing.lg },
     song: { flexDirection: "row", alignItems: "center", gap: spacing.md },

@@ -109,6 +109,7 @@ import { MARK_STEP_MS } from "../components/practice/useMarkReveal";
 import { hubModes, modesHeading } from "../lib/practiceModes";
 import { momentsFor, type MomentPiece } from "../lib/practiceMoments";
 import type { RootStackParams } from "../navigation/types";
+import { useRecorderWatched } from "../lib/micLive";
 
 type Phase = "idle" | "leadin" | "singing" | "grading";
 
@@ -129,6 +130,8 @@ export function PracticeScreen() {
   const styles = useThemedStyles(makeStyles);
   const reduceMotion = useReducedMotion();
   const recorder = useAudioRecorder(RECORDING);
+  // Rewarded ads ask whether it records before they show (lib/micLive).
+  useRecorderWatched(recorder);
 
   const [progress, setProgress] = useState<PracticeProgress | null>(null);
   // The reward moments a marked take earned (components/practice/Moments), and the one on screen now.
