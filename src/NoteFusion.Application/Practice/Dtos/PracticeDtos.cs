@@ -42,6 +42,20 @@ public sealed record PracticeDayDto(DateOnly Date, string Status, int Xp);
 public sealed record DrillAllowanceDto(int Used, int Limit, DateTime? ResetsAtUtc = null);
 
 /// <summary>
+/// A free singer's hearts (<see cref="PracticeHearts"/>): <c>Hearts</c> of <c>Max</c>, when the next comes back by time
+/// (null when full), <c>Unlimited</c> on Pro, the rewarded ads still allowed in the last 24 hours for a heart and for
+/// doubling a take's XP, and while the account's first week lasts, when it ends (no heart is spent before then).
+/// </summary>
+public sealed record HeartsDto(
+    int Hearts,
+    int Max,
+    DateTime? NextHeartAtUtc,
+    bool Unlimited,
+    int HeartAdsLeft,
+    int DoubleXpAdsLeft,
+    DateTime? FirstWeekUntilUtc);
+
+/// <summary>
 /// Where the singer is on their track's practice path: the grade ("Grade 2", "Advanced 1"), the unit's title, the
 /// unit's number among the grade's (1-based <c>UnitIndex</c> of <c>UnitCount</c>) and the drill's within the unit
 /// (1-based <c>DrillIndex</c> of <c>DrillCount</c>), and how many units and grades are finished.

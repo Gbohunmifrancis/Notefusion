@@ -609,10 +609,10 @@ function AllowanceSection({ d }: { d: PracticeAnalytics }) {
             label: "Reached the limit",
             value: formatCount(a.hitLimit),
             note: a.drillSingers ? `${pct(rate(a.hitLimit, a.drillSingers))} of ${formatCount(a.drillSingers)} drill singers` : null,
-            info: "Singers who had their day's last allowed drill marked at least once in these dates: ten while not on Pro, twenty on Pro",
+            info: `Singers who had their day's last allowed drill marked at least once in these dates: ${a.freeLimit} while not on Pro, ${a.proLimit} on Pro`,
           },
-          { label: `Free limit (${a.freeLimit})`, value: formatCount(a.hitFreeLimit), info: "Singers who reached ten drills in a day while not on Pro (their membership, or a choir seat, did not cover that moment)" },
-          { label: `Pro limit (${a.proLimit})`, value: formatCount(a.hitProLimit), info: "Singers who reached twenty drills in a day" },
+          { label: `Free limit (${a.freeLimit})`, value: formatCount(a.hitFreeLimit), info: `Singers who reached ${a.freeLimit} drills in a day while not on Pro (their membership, or a choir seat, did not cover that moment)` },
+          { label: `Pro limit (${a.proLimit})`, value: formatCount(a.hitProLimit), info: `Singers who reached ${a.proLimit} drills in a day while on Pro` },
           { label: "Days at the limit", value: formatCount(a.limitDays), info: "Singer-days that reached the limit" },
           {
             label: "Bought within 7 days",

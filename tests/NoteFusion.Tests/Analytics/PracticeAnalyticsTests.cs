@@ -238,7 +238,7 @@ public class PracticeAnalyticsTests
     }
 
     [Fact]
-    public async Task The_daily_limit_is_ten_drills_free_and_twenty_on_Pro_and_free_hitters_who_buy_within_a_week_convert()
+    public async Task The_daily_limit_is_forty_takes_free_or_Pro_and_free_hitters_who_buy_within_a_week_convert()
     {
         using var h = new TestHarness(Now);
         var monthly = Plan.Create(Guid.NewGuid(), "pro_monthly_usd", "NoteFusion Pro (Monthly)", 999, "USD", BillingInterval.Monthly);
@@ -252,11 +252,11 @@ public class PracticeAnalyticsTests
         var light = Seed(h, "light@example.com");
         h.Db.Subscriptions.Add(Subscription.Start(pro.Id, monthly.Id, PaymentProvider.Bachs, Utc(10, 1, 0), Utc(12, 1, 0), null, Utc(10, 1, 0)));
 
-        Drills(h, buyer, D(11, 5), 10);
-        Drills(h, slow, D(11, 6), 10);
-        Drills(h, recent, D(11, 14), 10);   // its seven days are not over on the 20th
-        Drills(h, pro, D(11, 5), 10);        // Pro: ten is not its limit
-        Drills(h, pro, D(11, 6), 20);        // twenty is
+        Drills(h, buyer, D(11, 5), 40);
+        Drills(h, slow, D(11, 6), 40);
+        Drills(h, recent, D(11, 14), 40);   // its seven days are not over on the 20th
+        Drills(h, pro, D(11, 5), 10);        // under the ceiling
+        Drills(h, pro, D(11, 6), 40);        // reached on Pro
         Drills(h, light, D(11, 7), 5);
         Pay(h, buyer, monthly, Utc(11, 8, 9));    // three days after the hit
         Pay(h, slow, single, Utc(11, 20, 9));     // fourteen days after: too late to count
@@ -264,7 +264,7 @@ public class PracticeAnalyticsTests
 
         var a = (await Read(h)).Allowance;
 
-        Assert.Equal((10, 20), (a.FreeLimit, a.ProLimit));
+        Assert.Equal((40, 40), (a.FreeLimit, a.ProLimit));
         Assert.Equal(5, a.DrillSingers);
         Assert.Equal((4, 3, 1, 4), (a.HitLimit, a.HitFreeLimit, a.HitProLimit, a.LimitDays));
         Assert.Equal((3, 2), (a.FreeHitters, a.FreeHittersDecided));
@@ -280,7 +280,7 @@ public class PracticeAnalyticsTests
         var pack = Plan.Create(Guid.NewGuid(), "notes_100_usd", "100 Notes credits", 499, "USD", BillingInterval.NotesPack);
         h.Db.Plans.Add(pack);
         var hitter = Seed(h, "hitter@example.com");
-        Drills(h, hitter, D(11, 5), 10);
+        Drills(h, hitter, D(11, 5), 40);
         Pay(h, hitter, pack, Utc(11, 7, 9)); // within the week
         h.Db.SaveChanges();
 

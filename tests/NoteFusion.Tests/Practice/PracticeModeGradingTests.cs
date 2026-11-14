@@ -206,7 +206,7 @@ public class PracticeModeGradingTests
         var drillApi = new DrillApi();
         var drill = (await NextDrill(h, user)).Id;
 
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < PracticeRules.MarkedTakesPerDay - 4; i++)
             Assert.True((await GradeDrill(h, user, drillApi).Handle(new GradeDrillCommand(Stream.Null, "d.m4a", drill), default)).IsSuccess);
         var interval = Exercise(h, user, PracticeModes.Intervals).Id;
         for (var i = 0; i < 4; i++)
@@ -218,14 +218,14 @@ public class PracticeModeGradingTests
         Assert.Equal("PRACTICE_DAILY_LIMIT", path.Error.Code);
         Assert.Equal(4, api.Calls.Count);
 
-        Assert.Equal((10, PracticeRules.FreeDrillGradesPerDay), ((await Progress(h, user)).Drills.Used, (await Progress(h, user)).Drills.Limit));
-        Assert.Equal(10, (await NextDrill(h, user)).Allowance.Used);
+        Assert.Equal((40, PracticeRules.MarkedTakesPerDay), ((await Progress(h, user)).Drills.Used, (await Progress(h, user)).Drills.Limit));
+        Assert.Equal(40, (await NextDrill(h, user)).Allowance.Used);
         var listed = (await ModeQuery(h, user).Handle(new GetPracticeModeQuery("intervals"), default)).Value;
-        Assert.Equal((10, 10), (listed.Allowance.Used, listed.Allowance.Limit));
+        Assert.Equal((40, 40), (listed.Allowance.Used, listed.Allowance.Limit));
 
-        // Pro has twenty; tomorrow the allowance is back.
+        // Pro has the same ceiling; tomorrow the allowance is back.
         GoPro(h, user);
-        Assert.True((await Grade(h, user, api).Handle(new GradePracticeModeCommand(Stream.Null, "i.m4a", interval, LeadIn), default)).IsSuccess);
+        Assert.Equal("PRACTICE_DAILY_LIMIT", (await Grade(h, user, api).Handle(new GradePracticeModeCommand(Stream.Null, "i.m4a", interval, LeadIn), default)).Error.Code);
         h.Clock.UtcNow = Now.AddDays(1);
         Assert.Equal(0, (await Progress(h, user)).Drills.Used);
     }

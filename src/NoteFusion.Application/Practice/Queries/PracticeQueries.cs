@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
@@ -63,7 +62,7 @@ public sealed class GetNextDrillQueryHandler : IRequestHandler<GetNextDrillQuery
         var drill = stop.Drill;
         var allowance = new DrillAllowanceDto(
             facts.Count(f => PracticeRules.UsesDrillAllowance(f.Kind) && f.LocalDate == today),
-            PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(db, clock, userId, ct)),
+            PracticeRules.MarkedTakesPerDay,
             PracticeTime.NextMidnightUtc(today, zone));
 
         return new DrillDto(
@@ -164,7 +163,7 @@ public sealed class GetPracticeProgressQueryHandler : IRequestHandler<GetPractic
             .ToDictionaryAsync(a => a.Code, a => a.AwardedAtUtc, ct);
         var drills = new DrillAllowanceDto(
             facts.Count(f => PracticeRules.UsesDrillAllowance(f.Kind) && f.LocalDate == today),
-            PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(db, clock, userId, ct)),
+            PracticeRules.MarkedTakesPerDay,
             PracticeTime.NextMidnightUtc(today, zone));
         var track = await GetNextDrillQueryHandler.PracticeTrackOf(db, userId, ct);
         var reading = await PracticePathReader.ReadAsync(db, userId, facts, ct);
@@ -224,7 +223,7 @@ public sealed class GetSeasonPathQueryHandler : IRequestHandler<GetSeasonPathQue
         var level = PracticeMath.LevelFor(PracticeMath.TotalXp(facts));
         var allowance = new DrillAllowanceDto(
             facts.Count(f => PracticeRules.UsesDrillAllowance(f.Kind) && f.LocalDate == today),
-            PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken)),
+            PracticeRules.MarkedTakesPerDay,
             PracticeTime.NextMidnightUtc(today, zone));
 
         var standings = PracticePathReader.SeasonStandings(path, facts);

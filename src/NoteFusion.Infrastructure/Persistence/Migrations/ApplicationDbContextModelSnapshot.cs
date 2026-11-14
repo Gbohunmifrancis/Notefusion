@@ -2128,6 +2128,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<double>("DurationSec")
                         .HasColumnType("double precision");
 
+                    b.Property<bool>("HeartSpent")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Hits")
                         .HasColumnType("integer");
 

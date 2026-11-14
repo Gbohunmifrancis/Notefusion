@@ -44,7 +44,7 @@ public class DrillGradingTests
         Assert.Equal(0, drill.Level);
         Assert.Equal("Doh", drill.LevelName);
         Assert.Equal(Today, drill.Date);
-        Assert.Equal((0, PracticeRules.FreeDrillGradesPerDay), (drill.Allowance.Used, drill.Allowance.Limit));
+        Assert.Equal((0, PracticeRules.MarkedTakesPerDay), (drill.Allowance.Used, drill.Allowance.Limit));
         Assert.Equal(DrillCatalogue.LegacyLeadInBeats, drill.LeadInBeats); // the older apps' count-in, kept for them
         Assert.Equal("4/4", drill.TimeSignature);
     }
@@ -168,14 +168,14 @@ public class DrillGradingTests
     }
 
     [Fact]
-    public async Task A_free_account_gets_ten_marked_drills_a_day_then_a_warm_sentence()
+    public async Task A_free_account_gets_forty_marked_drills_a_day_then_a_warm_sentence()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
         var api = new RecordingApi(60);
         var drill = FirstDrill(user.Id);
 
-        for (var i = 0; i < PracticeRules.FreeDrillGradesPerDay; i++)
+        for (var i = 0; i < PracticeRules.MarkedTakesPerDay; i++)
             Assert.True((await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).IsSuccess);
         api.Calls = 0;
 
@@ -183,10 +183,10 @@ public class DrillGradingTests
 
         Assert.Equal("PRACTICE_DAILY_LIMIT", refused.Error.Code);
         Assert.Equal(ErrorType.Forbidden, refused.Error.Type);
-        Assert.Equal("That's all 10 of today's marked drills. Well sung! More from midnight.", refused.Error.Message);
+        Assert.Equal("That's all 40 of today's marked drills. Well sung! More from midnight.", refused.Error.Message);
         Assert.Equal(0, api.Calls);
-        Assert.Equal(10, PracticeRules.FreeDrillGradesPerDay);
-        Assert.Equal(10, h.Db.PracticeSessions.Count());
+        Assert.Equal(40, PracticeRules.MarkedTakesPerDay);
+        Assert.Equal(40, h.Db.PracticeSessions.Count());
 
         // Tomorrow (Lagos) the allowance is back.
         h.Clock.UtcNow = Now.AddHours(7);
@@ -194,7 +194,7 @@ public class DrillGradingTests
     }
 
     [Fact]
-    public async Task Pro_gets_more_drills_a_day()
+    public async Task Pro_has_the_same_ceiling()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
@@ -202,14 +202,13 @@ public class DrillGradingTests
         var api = new RecordingApi(60);
         var drill = FirstDrill(user.Id);
 
-        for (var i = 0; i < PracticeRules.ProDrillGradesPerDay; i++)
+        for (var i = 0; i < PracticeRules.MarkedTakesPerDay; i++)
             Assert.True((await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).IsSuccess);
 
         var refused = await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
 
-        Assert.Equal(20, PracticeRules.ProDrillGradesPerDay);
         Assert.Equal("PRACTICE_DAILY_LIMIT", refused.Error.Code);
-        // Twenty drills at 10 XP each, held to the day's cap.
+        // Forty drills at 10 XP each, held to the day's cap.
         Assert.Equal(PracticeRules.DailyXpCap, (await Progress(h, user)).Xp);
     }
 
@@ -347,7 +346,7 @@ public class DrillGradingTests
         Assert.True(after.Streak.TodayDone);
         Assert.False(after.Streak.AtRisk);
         Assert.Equal(2, after.WeeklyGoal.DaysDone); // Friday and Saturday
-        Assert.Equal((1, PracticeRules.FreeDrillGradesPerDay), (after.Drills.Used, after.Drills.Limit));
+        Assert.Equal((1, PracticeRules.MarkedTakesPerDay), (after.Drills.Used, after.Drills.Limit));
         Assert.True(after.Badges.Single(b => b.Code == "first_drill").Earned);
         Assert.Equal(2, after.Badges.Single(b => b.Code == "streak_3").Progress);
         Assert.Equal("done", after.LastSevenDays[^1].Status);

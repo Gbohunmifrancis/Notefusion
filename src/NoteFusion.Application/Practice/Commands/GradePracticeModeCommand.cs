@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Coach;
@@ -18,7 +17,7 @@ namespace NoteFusion.Application.Practice.Commands;
 /// to the grader the exercise names — the drill grader note by note (pitch match with its narrow alignment), the run
 /// grader for a run too quick to mark note by note, the onset grader for claps — and the mark is recorded as a
 /// <see cref="PracticeSession"/> of the mode's kind on the singer's day. It spends one of the day's marked drills
-/// (<see cref="PracticeRules.DrillGradesPerDay"/>, shared with the path) and earns as a drill does; it never moves the
+/// (<see cref="PracticeRules.MarkedTakesPerDay"/>, shared with the path) and earns as a drill does; it never moves the
 /// path. <see cref="LeadInSec"/> (the count-in before beat one, at most the drills' eight beats) is required.
 /// </summary>
 public sealed record GradePracticeModeCommand(Stream Audio, string FileName, string ExerciseId, double? LeadInSec)
@@ -69,7 +68,7 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
 
         var used = await _db.PracticeSessions.CountAsync(
             s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, cancellationToken);
-        var limit = PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken));
+        var limit = PracticeRules.MarkedTakesPerDay;
         if (used >= limit)
             return PracticeErrors.DailyDrillLimit(limit);
 

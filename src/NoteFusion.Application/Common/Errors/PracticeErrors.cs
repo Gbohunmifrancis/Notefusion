@@ -51,7 +51,7 @@ public static class PracticeErrors
     public static readonly Error RangeNotHeard =
         Error.Validation("PRACTICE_RANGE_NOT_HEARD", "We couldn't hear a steady note. Hold one note for three seconds, close to the microphone.");
 
-    /// <summary>The account has had its day's drills marked (<see cref="Practice.PracticeRules.DrillGradesPerDay"/>).</summary>
+    /// <summary>The account has had its day's drills marked (<see cref="Practice.PracticeRules.MarkedTakesPerDay"/>).</summary>
     public static Error DailyDrillLimit(int limit) =>
         Error.Forbidden("PRACTICE_DAILY_LIMIT", $"That's all {limit} of today's marked drills. Well sung! More from midnight.");
 

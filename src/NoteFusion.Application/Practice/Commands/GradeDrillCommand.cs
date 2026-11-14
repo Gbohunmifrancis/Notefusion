@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Flags;
@@ -14,7 +13,7 @@ namespace NoteFusion.Application.Practice.Commands;
 
 /// <summary>
 /// A practice drill sung and marked: free for every signed-in account, a session's worth a day
-/// (<see cref="PracticeRules.DrillGradesPerDay"/>, shared with the practice modes' takes). The notes are the server's own drill, rebuilt from its id; the
+/// (<see cref="PracticeRules.MarkedTakesPerDay"/>, shared with the practice modes' takes). The notes are the server's own drill, rebuilt from its id; the
 /// take goes to the worker's grader (cut at the drill's length plus a few seconds) and the marked take is recorded
 /// as practice, with what it earned — and any path milestone it reached — returned beside the marks. Which drill
 /// comes next is read off the recorded takes (<see cref="PracticePath"/>). <see cref="LeadInSec"/> is the count-in the
@@ -68,7 +67,7 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
 
         var used = await _db.PracticeSessions.CountAsync(
             s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, cancellationToken);
-        var limit = PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken));
+        var limit = PracticeRules.MarkedTakesPerDay;
         if (used >= limit)
             return PracticeErrors.DailyDrillLimit(limit);
 

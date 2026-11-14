@@ -1,6 +1,5 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Dtos;
@@ -63,7 +62,7 @@ public sealed class GetPracticeModeQueryHandler : IRequestHandler<GetPracticeMod
         var fit = await FitOfAsync(_db, userId, cancellationToken);
         var best = await BestScoresAsync(_db, userId, kind, cancellationToken);
         var exercises = ModeCatalogue.ForTrack(mode, track, userId, today, fit).Select(e => ToDto(e, best)).ToList();
-        return new PracticeModeDto(mode, today, track, await AllowanceAsync(_db, _clock, userId, today, zone, cancellationToken), exercises);
+        return new PracticeModeDto(mode, today, track, await AllowanceAsync(_db, userId, today, zone, cancellationToken), exercises);
     }
 
     /// <summary>The singer's range to place practice in, when both ends are measured and their switch is on; else null.</summary>
@@ -78,14 +77,14 @@ public sealed class GetPracticeModeQueryHandler : IRequestHandler<GetPracticeMod
 
     /// <summary>
     /// The day's marked-drill allowance as a mode's take spends it: every take but parts counted against the
-    /// account's daily limit (10 free, 20 Pro), resetting at the singer's midnight.
+    /// account's daily ceiling (<see cref="PracticeRules.MarkedTakesPerDay"/>, free or Pro), resetting at the singer's midnight.
     /// </summary>
     internal static async Task<DrillAllowanceDto> AllowanceAsync(
-        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, DateOnly today, TimeZoneInfo zone, CancellationToken ct)
+        IApplicationDbContext db, Guid userId, DateOnly today, TimeZoneInfo zone, CancellationToken ct)
         => new(
             await db.PracticeSessions.CountAsync(
                 s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, ct),
-            PracticeRules.DrillGradesPerDay(await ProStatus.IsProAsync(db, clock, userId, ct)),
+            PracticeRules.MarkedTakesPerDay,
             PracticeTime.NextMidnightUtc(today, zone));
 
     /// <summary>The account's best mark at each exercise code of a kind (and, for runs, each speed), read off its rows.</summary>
