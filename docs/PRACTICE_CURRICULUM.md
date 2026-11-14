@@ -208,10 +208,12 @@ that a future change to the units re-reads history, which is the same trade XP a
   and its easier variants come from the gentle units too.
 - **Focused**: starts two grades ahead of the singer's level and goes on to Advanced 1 and 2.
 
-**Allowance.** 10 marked drills a day free (it was 5, which stopped a session halfway through its first unit; 10 is a
-unit, a retry or two and the start of the next), 20 on Pro. The 150 XP daily cap still bounds levelling. When the
-drills run out the clients say so warmly with when they come back ("That's all 10 of today's drills. Well sung! More
-from midnight."): `allowance.resetsAtUtc` is the singer's next local midnight. No new upgrade prompt.
+**Hearts and the ceiling.** A free account practises with hearts (`PracticeHearts`): 5 at most, a marked take under
+50 costs one, one comes back every 4 hours, or one per rewarded ad on the phone (10 a day); the first 7 days cost
+nothing and Pro is unlimited. At zero a marked take is refused before it is marked (`PRACTICE_NO_HEARTS`) and the
+clients show the clock and Pro. Behind it, one ceiling for everyone guards the marking server, 40 marked takes a day
+(`PracticeRules.MarkedTakesPerDay`), never shown as a game rule; when it is reached the clients say so warmly with when
+it comes back: `allowance.resetsAtUtc` is the singer's next local midnight. The 150 XP daily cap still bounds levelling.
 
 **On the wire** (`DrillDto`): `grade`, `unit`, `unitIndex`/`unitCount`, `drillIndex`/`drillCount` (1-based),
 `difficulty` (the pattern's unit in its own grade, 1–5) and `adjustment` (`"harder"` after a skip, `"easier"` for an

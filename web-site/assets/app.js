@@ -1112,7 +1112,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=7"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=8"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -1159,7 +1159,7 @@
     var go = function () {
       if (at !== epoch || !assistantViewOpen) return;
       window.NfAssistantView.open(root, {
-        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask,
+        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask, comingSoon: assistantSoon,
         onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
         onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
         openUpgrade: function () { openUpgrade(); },

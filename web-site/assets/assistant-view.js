@@ -209,6 +209,7 @@
       home = h || { credits: null, conversations: [] };
       homeError = null;
       if (home.comingSoon) { soon(); return; }
+      if (!ui && root) { build(root); renderAll(); }   // it came: the chat in place of "Coming soon"
       if (thread && thread.conversation) mergeConversation(thread.conversation);
       liftAt(A.restriction(home.restriction, new Date()));
       renderHead(); renderConvs(); renderConvHead(); renderCompose();
@@ -1080,6 +1081,14 @@
   function open(r, context) {
     ctx = context || {};
     opened = true;
+    // Claude not set up, as last heard: "Coming soon" at once, never the chat drawn first; the home's answer decides again.
+    if (ctx.comingSoon || (home && home.comingSoon)) {
+      root = r;
+      document.body.classList.add("nf-in-notes");
+      soon();
+      loadHome();
+      return;
+    }
     if (root !== r || !ui || !r.firstChild) build(r);
     document.body.classList.add("nf-in-notes");
     // What the sheets held when the view was last open may have changed since (edited on the result, or elsewhere), and
