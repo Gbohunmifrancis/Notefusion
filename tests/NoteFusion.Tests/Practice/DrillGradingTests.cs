@@ -1,6 +1,8 @@
 using System.Net;
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -17,6 +19,8 @@ using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.Api;
+using NoteFusion.Infrastructure.Common;
+using NoteFusion.Infrastructure.Persistence;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
 
@@ -199,7 +203,7 @@ public class DrillGradingTests
         using var h = new TestHarness(Now);
         var user = Seed(h);
         GoPro(h, user);
-        var api = new RecordingApi(60);
+        var api = new RecordingApi(30); // every take under 50: Pro's hearts never run out, only the ceiling stops them
         var drill = FirstDrill(user.Id);
 
         for (var i = 0; i < PracticeRules.MarkedTakesPerDay; i++)
@@ -224,6 +228,145 @@ public class DrillGradingTests
         Assert.True(result.IsFailure);
         Assert.Empty(h.Db.PracticeSessions);
         Assert.Equal(0, (await Progress(h, user)).Drills.Used);
+    }
+
+    // ── Hearts ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_take_under_50_on_a_free_account_spends_a_heart()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h, createdDaysAgo: 8);
+        var drill = FirstDrill(user.Id);
+        Assert.Equal(5, (await Progress(h, user)).Hearts!.Hearts);
+
+        var passed = await Grade(h, user, new RecordingApi(50)).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+        Assert.Equal(5, passed.Value.Hearts!.Hearts); // 50 is not under 50
+
+        var missed = await Grade(h, user, new RecordingApi(49)).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+
+        var spent = Assert.Single(h.Db.PracticeSessions.Where(s => s.HeartSpent));
+        Assert.Equal(49, spent.Score);
+        Assert.Equal(spent.Id, missed.Value.SessionId);
+        Assert.Equal((4, Now.AddHours(4)), (missed.Value.Hearts!.Hearts, missed.Value.Hearts.NextHeartAtUtc));
+        Assert.NotNull(missed.Value.Reward); // the mark and its XP still come
+        var progress = await Progress(h, user);
+        Assert.Equal((4, 5, false), (progress.Hearts!.Hearts, progress.Hearts.Max, progress.Hearts.Unlimited));
+    }
+
+    [Fact]
+    public async Task At_zero_hearts_a_take_is_refused_before_marking()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var api = new RecordingApi(30);
+        var drill = FirstDrill(user.Id);
+        for (var i = 0; i < PracticeRules.MaxHearts; i++)
+            Assert.True((await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).IsSuccess);
+        api.Calls = 0;
+
+        var refused = await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+
+        Assert.Equal("PRACTICE_NO_HEARTS", refused.Error.Code);
+        Assert.Equal(ErrorType.Forbidden, refused.Error.Type);
+        // The first loss at 19:00 in Lagos: the next heart at 23:00 there.
+        Assert.Equal("You're out of hearts. The next one comes back at 23:00.", refused.Error.Message);
+        Assert.Equal(0, api.Calls);
+        Assert.Equal(PracticeRules.MaxHearts, h.Db.PracticeSessions.Count());
+        Assert.Equal(PracticeRules.MaxHearts, (await Progress(h, user)).Drills.Used); // the refusal is not counted
+
+        // In the singer's own time; and four hours on, a heart is back.
+        var inNewYork = await Grade(h, user, api, zone: "America/New_York").Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+        Assert.Equal("You're out of hearts. The next one comes back at 18:00.", inNewYork.Error.Message);
+        h.Clock.UtcNow = Now.AddHours(4);
+        Assert.True((await Grade(h, user, api).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).IsSuccess);
+    }
+
+    [Fact]
+    public void Without_a_next_heart_the_refusal_says_only_that_they_are_out()
+    {
+        Assert.Equal("You're out of hearts.", Application.Common.Errors.PracticeErrors.NoHearts(null, null).Message);
+        Assert.Equal("You're out of hearts. The next one comes back at 15:40.",
+            Application.Common.Errors.PracticeErrors.NoHearts(new DateTime(2026, 11, 14, 14, 40, 0, DateTimeKind.Utc), null).Message);
+    }
+
+    [Fact]
+    public async Task Two_takes_at_one_heart_mark_only_one()
+    {
+        // Each take on its own context, as each request has, over one database file; the worker slow enough that they overlap.
+        var path = Path.Combine(Path.GetTempPath(), $"nf-hearts-{Guid.NewGuid():N}.db");
+        ApplicationDbContext Open() => new(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlite($"Data Source={path};Default Timeout=30").Options);
+        try
+        {
+            var clock = new FixedClock(Now);
+            var gate = new InProcessQuotaGate();
+            Guid userId;
+            await using (var db = Open())
+            {
+                db.Database.EnsureCreated();
+                db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+                var user = User.Create("Chorister", "soprano@example.com", "hash", Now.AddDays(-30));
+                db.Users.Add(user);
+                for (var i = 0; i < PracticeRules.MaxHearts - 1; i++)
+                {
+                    var lost = PracticeSession.Record(user.Id, PracticeKind.Drill, 20, 0, 0, 3, 0, 3, Now.AddMinutes(-60 + i), Today, "d");
+                    lost.MarkHeartSpent();
+                    db.PracticeSessions.Add(lost);
+                }
+                await db.SaveChangesAsync();
+                userId = user.Id;
+            }
+            var drill = FirstDrill(userId);
+            var api = new RecordingApi(30) { DelayMs = 100 };
+
+            using var start = new ManualResetEventSlim();
+            var takes = Enumerable.Range(0, 2).Select(_ => Task.Run(async () =>
+            {
+                start.Wait();
+                await using var db = Open();
+                return await new GradeDrillCommandHandler(api, db, new StubCurrentUser(userId), clock, new StubClientTimeZone(), gate, new PracticeRecorder(db))
+                    .Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default);
+            })).ToArray();
+            start.Set();
+            var results = await Task.WhenAll(takes);
+
+            Assert.Single(results, r => r.IsSuccess);
+            Assert.Equal("PRACTICE_NO_HEARTS", Assert.Single(results, r => r.IsFailure).Error.Code);
+            Assert.Equal(1, api.Calls);
+            await using var check = Open();
+            Assert.Equal(PracticeRules.MaxHearts, check.PracticeSessions.Count(s => s.HeartSpent));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (var file in new[] { path, path + "-wal", path + "-shm" })
+            {
+                try { File.Delete(file); } catch (IOException) { /* a temp file; the OS will have it */ }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Pro_and_first_week_spend_nothing()
+    {
+        using var h = new TestHarness(Now);
+        var pro = Seed(h);
+        GoPro(h, pro);
+        var newcomer = Seed(h, createdDaysAgo: 3, email: "alto@example.com");
+
+        foreach (var user in new[] { pro, newcomer })
+        {
+            var drill = FirstDrill(user.Id);
+            for (var i = 0; i < PracticeRules.MaxHearts + 1; i++)
+                Assert.True((await Grade(h, user, new RecordingApi(10)).Handle(new GradeDrillCommand(Stream.Null, "take.m4a", drill.Id), default)).IsSuccess);
+        }
+
+        Assert.DoesNotContain(h.Db.PracticeSessions, s => s.HeartSpent);
+        var proHearts = (await Progress(h, pro)).Hearts!;
+        Assert.Equal((5, true), (proHearts.Hearts, proHearts.Unlimited));
+        var newHearts = (await Progress(h, newcomer)).Hearts!;
+        Assert.Equal((5, false, Now.AddDays(4)), (newHearts.Hearts, newHearts.Unlimited, newHearts.FirstWeekUntilUtc));
     }
 
     [Fact]
@@ -467,9 +610,9 @@ public class DrillGradingTests
         => (await new GetPracticeProgressQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock, new StubClientTimeZone())
             .Handle(new GetPracticeProgressQuery(), default)).Value;
 
-    private static User Seed(TestHarness h)
+    private static User Seed(TestHarness h, int createdDaysAgo = 30, string email = "soprano@example.com")
     {
-        var user = User.Create("Chorister", "soprano@example.com", h.Hasher.Hash("password123"), Now.AddDays(-30));
+        var user = User.Create("Chorister", email, h.Hasher.Hash("password123"), Now.AddDays(-createdDaysAgo));
         h.Db.Users.Add(user);
         h.Db.SaveChanges();
         return user;
@@ -504,18 +647,24 @@ public class DrillGradingTests
     {
         public GradeTargetDto? LastTarget { get; private set; }
         public double? LastMaxTakeSeconds { get; private set; }
-        public int Calls { get; set; }
+        private int _calls;
+        public int Calls { get => _calls; set => _calls = value; }
         public bool Refuse { get; init; }
 
-        public Task<Result<GradeResultDto>> GradeAsync(Stream audio, string fileName, GradeTargetDto target, double? maxTakeSeconds = null, CancellationToken ct = default)
+        /// <summary>How long the worker takes to mark, so takes sent together overlap.</summary>
+        public int DelayMs { get; init; }
+
+        public async Task<Result<GradeResultDto>> GradeAsync(Stream audio, string fileName, GradeTargetDto target, double? maxTakeSeconds = null, CancellationToken ct = default)
         {
-            Calls++;
+            Interlocked.Increment(ref _calls);
             LastTarget = target;
             LastMaxTakeSeconds = maxTakeSeconds;
+            if (DelayMs > 0)
+                await Task.Delay(DelayMs, ct);
             if (Refuse)
-                return Task.FromResult(Result.Failure<GradeResultDto>(Error.Validation("Api.Grade", "The take could not be read.")));
-            return Task.FromResult(Result.Success(new GradeResultDto(score, target.Notes.Count, 0, 0, 0, 3.0, 0.1, 0, "Good.",
-                target.Notes.Select((n, i) => new GradeNoteDto(i, n.PitchMidi, n.PitchMidi, 3.0, "hit")).ToList())));
+                return Result.Failure<GradeResultDto>(Error.Validation("Api.Grade", "The take could not be read."));
+            return Result.Success(new GradeResultDto(score, target.Notes.Count, 0, 0, 0, 3.0, 0.1, 0, "Good.",
+                target.Notes.Select((n, i) => new GradeNoteDto(i, n.PitchMidi, n.PitchMidi, 3.0, "hit")).ToList()));
         }
 
         public Task<Result<HarmonyDto>> HarmoniseAsync(string key, int tempoBpm, string timeSignature, IReadOnlyList<NoteEventDto> notes, CancellationToken ct = default) => throw new NotSupportedException();

@@ -91,7 +91,8 @@ public sealed record PracticeMilestoneDto(
 /// "scales", "runs", "intervals", "harmony", "rhythm"; Playful's five), each switchable on the server (<c>PracticeModes__*</c>):
 /// a client shows only these. <c>Drills</c> counts every marked take but parts: a mode's take spends one too.
 /// <c>Season</c> is the seasonal side-path (the Christmas carols) while its season is on for the singer, else null.
-/// <c>Quests</c> are the day's three quests and its chest (<see cref="DailyQuests"/>).
+/// <c>Quests</c> are the day's three quests and its chest (<see cref="DailyQuests"/>). <c>Hearts</c> are the singer's
+/// hearts (<see cref="PracticeHearts"/>).
 /// </summary>
 public sealed record PracticeProgressDto(
     DateOnly Today,
@@ -108,7 +109,8 @@ public sealed record PracticeProgressDto(
     PracticePathDto? Path = null,
     IReadOnlyList<string>? Modes = null,
     PracticeSeasonDto? Season = null,
-    DailyQuestsDto? Quests = null);
+    DailyQuestsDto? Quests = null,
+    HeartsDto? Hearts = null);
 
 /// <summary>
 /// The day's three quests (the same for everyone that day), how far today's marked takes have got with each, and the

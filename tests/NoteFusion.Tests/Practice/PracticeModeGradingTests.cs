@@ -231,6 +231,41 @@ public class PracticeModeGradingTests
     }
 
     [Fact]
+    public async Task A_modes_take_under_50_spends_a_heart_shared_with_the_path_and_at_zero_is_refused_before_marking()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var api = new FakeGraders(30);
+        var drill = (await NextDrill(h, user)).Id;
+        var interval = Exercise(h, user, PracticeModes.Intervals).Id;
+        var rhythm = Exercise(h, user, PracticeModes.Rhythm).Id;
+
+        Assert.True((await GradeDrill(h, user, new DrillApi(30)).Handle(new GradeDrillCommand(Stream.Null, "d.m4a", drill), default)).IsSuccess);
+        var hearts = new List<int>();
+        for (var i = 0; i < PracticeRules.MaxHearts - 1; i++)
+        {
+            var take = await Grade(h, user, api).Handle(new GradePracticeModeCommand(Stream.Null, "x.m4a", i % 2 == 0 ? interval : rhythm, LeadIn), default);
+            Assert.True(take.IsSuccess, take.IsFailure ? take.Error.Message : null);
+            var sessionId = take.Value.SessionId;
+            Assert.Contains(h.Db.PracticeSessions, s => s.Id == sessionId && s.HeartSpent);
+            hearts.Add(take.Value.Hearts!.Hearts);
+        }
+        Assert.Equal(new[] { 3, 2, 1, 0 }, hearts);
+        Assert.Equal(PracticeRules.MaxHearts, h.Db.PracticeSessions.Count(s => s.HeartSpent));
+        api.Calls.Clear();
+
+        var mode = await Grade(h, user, api).Handle(new GradePracticeModeCommand(Stream.Null, "x.m4a", interval, LeadIn), default);
+        var path = await GradeDrill(h, user, new DrillApi(30)).Handle(new GradeDrillCommand(Stream.Null, "d.m4a", drill), default);
+
+        Assert.Equal("PRACTICE_NO_HEARTS", mode.Error.Code);
+        Assert.Equal(403, StatusOf(mode.Error));
+        Assert.Equal("PRACTICE_NO_HEARTS", path.Error.Code);
+        Assert.Empty(api.Calls);
+        Assert.Equal(PracticeRules.MaxHearts, (await Progress(h, user)).Drills.Used);
+        Assert.Equal(0, (await Progress(h, user)).Hearts!.Hearts);
+    }
+
+    [Fact]
     public async Task A_modes_take_earns_as_a_drill_does_and_keeps_the_streak()
     {
         using var h = new TestHarness(Now);

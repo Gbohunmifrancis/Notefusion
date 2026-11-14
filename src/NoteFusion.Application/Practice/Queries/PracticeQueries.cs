@@ -172,9 +172,11 @@ public sealed class GetPracticeProgressQueryHandler : IRequestHandler<GetPractic
             await GetPracticeModeQueryHandler.FitOfAsync(db, userId, ct));
         var season = await FeatureFlags.SeasonForCallerAsync(db, clock.UtcNow, caller, ct);
         var seasonPath = SeasonPaths.For(season?.Key);
+        var (pro, created) = await PracticeHearts.AccountAsync(db, clock, userId, ct);
 
         return PracticeMath.Progress(facts, earned, today, drills, track, season?.Key) with
         {
+            Hearts = await PracticeHearts.ReadAsync(db, userId, pro, created, clock.UtcNow, ct),
             Path = PracticePathReader.Describe(stop, reading),
             Modes = PracticeModes.Live(track, modes),
             Season = seasonPath is null

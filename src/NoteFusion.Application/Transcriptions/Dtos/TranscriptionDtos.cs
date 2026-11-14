@@ -117,6 +117,7 @@ public sealed record GradeNoteDto(int Index, int TargetMidi, double? SungMidi, d
 /// recorded the take for a signed-in singer; the worker never sends it. <c>Milestone</c> is set when a marked drill
 /// finished a unit or a grade of the practice path (once per unit and grade, ever). <c>CoachId</c> names the marked take
 /// for Doh's tip (<c>POST /api/practice/coach/{coachId}</c>), set on a practice drill's or mode's marks while Claude is set up.
+/// A practice drill's answer carries the singer's <c>Hearts</c> after the take and the recorded <c>SessionId</c>.
 /// </summary>
 public sealed record GradeResultDto(
     int Score,
@@ -131,7 +132,9 @@ public sealed record GradeResultDto(
     IReadOnlyList<GradeNoteDto> Notes,
     NoteFusion.Application.Practice.Dtos.PracticeRewardDto? Reward = null,
     NoteFusion.Application.Practice.Dtos.PracticeMilestoneDto? Milestone = null,
-    string? CoachId = null);
+    string? CoachId = null,
+    NoteFusion.Application.Practice.Dtos.HeartsDto? Hearts = null,
+    Guid? SessionId = null);
 
 /// <summary>One voice of the four-part harmony, in the same note shape as the melody.</summary>
 public sealed record PartDto(IReadOnlyList<NoteEventDto> Notes, IReadOnlyList<string> SolfaLines);

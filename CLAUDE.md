@@ -800,7 +800,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `GET /api/billing/plans/choir` (shipped apps render every plan in the main list as Pro); the admin overview
   counts a choir as one paid member at its plan price and its singers apart.
 - Practice is gamified, transcription is not (`Application/Practice`, numbers in `PracticeRules`): every graded take
-  (the free lesson path `POST /api/practice/drills/grade`, with the modes 40 marked takes a day for everyone, `PracticeRules.MarkedTakesPerDay`; Pro `…/transcriptions/grade`) is a server-written
+  (the free lesson path `POST /api/practice/drills/grade`, with the modes 40 marked takes a day for everyone, `PracticeRules.MarkedTakesPerDay`; a free account spends a heart on a marked take under 50 (`PracticeHearts`: 5, one back every 4 h, none spent in its first 7 days, Pro unlimited; the answer and the progress carry `hearts`, a grade its `sessionId`), and at none left a take is refused `PRACTICE_NO_HEARTS` before it is marked, under the account's lock; Pro `…/transcriptions/grade`) is a server-written
   `PracticeSession` on the singer's day (`X-Time-Zone`, else Lagos); XP, levels, streaks (1 freeze/ISO week), badges are
   read off those rows, never client-reported. Drills: `DrillCatalogue`/`DrillSyllabus`, labelled by the solfa engine: ten
   grades × 5 units drawn from ABRSM, Trinity, Kodály and Curwen (`docs/PRACTICE_CURRICULUM.md`). It is a path, not a drill

@@ -351,6 +351,26 @@ export interface GradeResult {
   milestone?: PracticeMilestone | null;
   /** Names this marked take for Doh's tip (`POST /api/practice/coach/{coachId}`); null while the server has no coach. */
   coachId?: string | null;
+  /** A practice take's hearts after it was marked; null elsewhere and from an older server. */
+  hearts?: Hearts | null;
+  /** The practice session this take was recorded as (a double-XP ad names it); null elsewhere. */
+  sessionId?: string | null;
+}
+
+/**
+ * A free singer's practice hearts (C# `HeartsDto`): `max` at most, one spent by a marked take under 50, one back every four
+ * hours (`nextHeartAtUtc`, null when full) or by a rewarded ad. `unlimited` on Pro; `firstWeekUntilUtc` while the
+ * account's first week lasts, when none is spent. The ads still allowed in the last 24 hours, for a heart and for
+ * doubling a take's XP.
+ */
+export interface Hearts {
+  hearts: number;
+  max: number;
+  nextHeartAtUtc: string | null;
+  unlimited: boolean;
+  heartAdsLeft: number;
+  doubleXpAdsLeft: number;
+  firstWeekUntilUtc: string | null;
 }
 
 /** POST /api/practice/coach/{coachId} (C# `PracticeTipDto`): Doh's one tip for the take just marked. */
@@ -481,6 +501,8 @@ export interface PracticeProgress {
   season?: PracticeSeason | null;
   /** The day's three quests and its chest (C# `DailyQuestsDto`). */
   quests?: DailyQuests | null;
+  /** The singer's practice hearts (C# `HeartsDto`); null from an older server. */
+  hearts?: Hearts | null;
 }
 
 /**
@@ -807,6 +829,10 @@ export interface PracticeModeGrade {
   run: RunGrade | null;
   rhythm: RhythmGrade | null;
   reward: PracticeReward;
+  /** The hearts after this take; null from an older server. */
+  hearts?: Hearts | null;
+  /** The practice session this take was recorded as (a double-XP ad names it). */
+  sessionId?: string | null;
 }
 
 /** A full-speed run's mark: the run's notes followed in order, and the landing note judged as any held note. */

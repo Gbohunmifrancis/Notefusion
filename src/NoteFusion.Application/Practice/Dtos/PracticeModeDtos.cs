@@ -121,7 +121,8 @@ public sealed record RunSpeedDto(int Percent, string ExerciseId, int TempoBpm, d
 /// <summary>
 /// A mode's take, marked by the server and recorded as practice. <c>Score</c> and <c>Summary</c> are the mark whatever
 /// marked it; the grader's own answer is in <c>Marks</c> ("notes": the drill grader's per-note marks), <c>Run</c> or
-/// <c>Rhythm</c>. <c>Reward</c> is what the take earned (XP, level, streak, badges), as a drill's.
+/// <c>Rhythm</c>. <c>Reward</c> is what the take earned (XP, level, streak, badges), as a drill's; <c>Hearts</c> the singer's
+/// hearts after it and <c>SessionId</c> the session it was recorded as.
 /// </summary>
 public sealed record PracticeModeGradeDto(
     string Mode,
@@ -133,7 +134,9 @@ public sealed record PracticeModeGradeDto(
     GradeResultDto? Marks,
     RunGradeDto? Run,
     RhythmGradeDto? Rhythm,
-    PracticeRewardDto Reward);
+    PracticeRewardDto Reward,
+    HeartsDto? Hearts = null,
+    Guid? SessionId = null);
 
 /// <summary>
 /// A full-speed run's mark: how many of the run's notes (the landing note apart) the voice went through in order, and

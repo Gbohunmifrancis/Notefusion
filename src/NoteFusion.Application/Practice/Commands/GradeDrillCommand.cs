@@ -20,7 +20,9 @@ namespace NoteFusion.Application.Practice.Commands;
 /// app played before beat one: current apps send it (five seconds at most); a take without one comes from an older app,
 /// which played <see cref="DrillCatalogue.LegacyLeadInBeats"/>. A season path's drill (<see cref="SeasonPaths"/>: the
 /// carols, the Midnight path) is marked the same way and counts like any drill; it never moves the path, and while its
-/// season is on the sixth pass earns the season's badge (Carol singer, Night Singer).
+/// season is on the sixth pass earns the season's badge (Carol singer, Night Singer). A free singer's take under 50 spends a
+/// heart (<see cref="PracticeHearts"/>) and at none left the take is refused before it is marked; the answer carries the
+/// hearts after the take and the recorded session's id.
 /// </summary>
 public sealed record GradeDrillCommand(Stream Audio, string FileName, string DrillId, double? LeadInSec = null) : IRequest<Result<GradeResultDto>>;
 
@@ -62,8 +64,14 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
 
         var today = PracticeTime.LocalDate(_clock.UtcNow, PracticeTime.Resolve(_timeZone.Current));
 
-        // Count, grade and record under one lock, so two takes sent at once cannot both fit under the limit.
+        // Read the hearts, count, grade and record under one lock, so two takes sent at once cannot both fit under the
+        // limit or both spend the last heart.
         await using var lease = await _gate.AcquireAsync(PracticeRecorder.GateKey(userId), cancellationToken);
+
+        var (pro, created) = await PracticeHearts.AccountAsync(_db, _clock, userId, cancellationToken);
+        var hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
+        if (PracticeHearts.Refuses(hearts))
+            return PracticeErrors.NoHearts(hearts.NextHeartAtUtc, _timeZone.Current);
 
         var used = await _db.PracticeSessions.CountAsync(
             s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, cancellationToken);
@@ -80,6 +88,8 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var session = PracticeSession.Record(
             userId, PracticeKind.Drill, grade.Score, grade.Hits, grade.Near, grade.Wrong, grade.Missed,
             drill.PassageSeconds, _clock.UtcNow, today, drillId: drill.Id);
+        if (PracticeHearts.Costs(session.Kind, session.Score, pro, session.CreatedAtUtc, created))
+            session.MarkHeartSpent();
         var season = (await FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
         var reward = await _recorder.RecordAsync(session, season, cancellationToken);
 
@@ -89,6 +99,7 @@ public sealed class GradeDrillCommandHandler : IRequestHandler<GradeDrillCommand
         var milestone = reading.ReachedBy(session.Id) is { } reached ? PracticePathReader.Describe(reached) : null;
         var coachId = _coach is null ? null
             : await _coach.KeepAsync(userId, drill.Pattern.Title, drill.Key.DohHeader(), grade, drill.Notes, cancellationToken);
-        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId };
+        hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
+        return grade with { Reward = reward, Milestone = milestone, CoachId = coachId, Hearts = hearts, SessionId = session.Id };
     }
 }

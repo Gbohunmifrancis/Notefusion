@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice.Dtos;
 using NoteFusion.Core.Enums;
@@ -93,6 +94,21 @@ public static class PracticeHearts
            && score < PracticeRules.HeartLossBelow
            && !pro
            && takeUtc >= accountCreatedUtc.AddDays(PracticeRules.FirstWeekDays);
+
+    /// <summary>
+    /// Whether a marked take of an allowance kind is refused: none left, on a free account past its first week (a first
+    /// week's or Pro's hearts never run out).
+    /// </summary>
+    public static bool Refuses(HeartsDto hearts)
+        => hearts is { Hearts: <= 0, Unlimited: false, FirstWeekUntilUtc: null };
+
+    /// <summary>What decides an account's hearts besides its rows: Pro now (its own or a choir seat, <see cref="ProStatus"/>) and when it was made.</summary>
+    public static async Task<(bool Pro, DateTime CreatedUtc)> AccountAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct)
+    {
+        var created = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.CreatedAt).FirstOrDefaultAsync(ct);
+        return (await ProStatus.IsProAsync(db, clock, userId, ct), created);
+    }
 
     /// <summary>An account's hearts as of <paramref name="nowUtc"/>, read from its rows (Pro is unlimited).</summary>
     public static async Task<HeartsDto> ReadAsync(

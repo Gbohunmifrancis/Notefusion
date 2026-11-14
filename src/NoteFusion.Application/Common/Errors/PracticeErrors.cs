@@ -55,6 +55,18 @@ public static class PracticeErrors
     public static Error DailyDrillLimit(int limit) =>
         Error.Forbidden("PRACTICE_DAILY_LIMIT", $"That's all {limit} of today's marked drills. Well sung! More from midnight.");
 
+    /// <summary>
+    /// A free singer out of hearts (<see cref="Practice.PracticeHearts"/>): refused before the take is marked, saying when the next
+    /// heart comes back in the singer's own time (<c>X-Time-Zone</c>, else Lagos), or only that they are out when none is due.
+    /// </summary>
+    public static Error NoHearts(DateTime? nextHeartAtUtc, string? timeZone) =>
+        Error.Forbidden("PRACTICE_NO_HEARTS", nextHeartAtUtc is { } next
+            ? "You're out of hearts. The next one comes back at "
+              + TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(next, DateTimeKind.Utc), Practice.PracticeTime.Resolve(timeZone))
+                  .ToString("HH':'mm", System.Globalization.CultureInfo.InvariantCulture)
+              + "."
+            : "You're out of hearts.");
+
     /// <summary>A quick game the server does not have ("which-note", "staff", "hymn", "which-scale").</summary>
     public static readonly Error GameUnknown =
         Error.NotFound("PRACTICE_GAME_UNKNOWN", "That game isn't here. Open Practice to see the games.");

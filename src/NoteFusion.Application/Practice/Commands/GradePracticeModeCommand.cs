@@ -18,7 +18,8 @@ namespace NoteFusion.Application.Practice.Commands;
 /// grader for a run too quick to mark note by note, the onset grader for claps — and the mark is recorded as a
 /// <see cref="PracticeSession"/> of the mode's kind on the singer's day. It spends one of the day's marked drills
 /// (<see cref="PracticeRules.MarkedTakesPerDay"/>, shared with the path) and earns as a drill does; it never moves the
-/// path. <see cref="LeadInSec"/> (the count-in before beat one, at most the drills' eight beats) is required.
+/// path. <see cref="LeadInSec"/> (the count-in before beat one, at most the drills' eight beats) is required. Hearts are
+/// spent and refused as a drill's are (<see cref="PracticeHearts"/>), the answer carrying them and the session's id.
 /// </summary>
 public sealed record GradePracticeModeCommand(Stream Audio, string FileName, string ExerciseId, double? LeadInSec)
     : IRequest<Result<PracticeModeGradeDto>>;
@@ -63,8 +64,14 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
 
         var today = PracticeTime.LocalDate(_clock.UtcNow, PracticeTime.Resolve(_timeZone.Current));
 
-        // Count, mark and record under the account's practice lock, as a drill is: two takes at once cannot both fit.
+        // Read the hearts, count, mark and record under the account's practice lock, as a drill is: two takes at once cannot
+        // both fit, nor both spend the last heart.
         await using var lease = await _gate.AcquireAsync(PracticeRecorder.GateKey(userId), cancellationToken);
+
+        var (pro, created) = await PracticeHearts.AccountAsync(_db, _clock, userId, cancellationToken);
+        var hearts = await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken);
+        if (PracticeRules.UsesDrillAllowance(exercise.Kind) && PracticeHearts.Refuses(hearts))
+            return PracticeErrors.NoHearts(hearts.NextHeartAtUtc, _timeZone.Current);
 
         var used = await _db.PracticeSessions.CountAsync(
             s => s.UserId == userId && PracticeRules.DrillAllowanceKinds.Contains(s.Kind) && s.LocalDate == today, cancellationToken);
@@ -108,6 +115,8 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
         var session = PracticeSession.Record(
             userId, exercise.Kind, mark.Score, mark.Hits, mark.Near, mark.Wrong, mark.Missed,
             exercise.PassageSeconds, _clock.UtcNow, today, drillId: exercise.Id);
+        if (PracticeHearts.Costs(session.Kind, session.Score, pro, session.CreatedAtUtc, created))
+            session.MarkHeartSpent();
         var season = (await Flags.FeatureFlags.SeasonForCallerAsync(_db, _clock.UtcNow, _currentUser, cancellationToken))?.Key;
         var reward = await _recorder.RecordAsync(session, season, cancellationToken);
 
@@ -117,7 +126,8 @@ public sealed class GradePracticeModeCommandHandler : IRequestHandler<GradePract
             : mark.Notes;
         return new PracticeModeGradeDto(
             exercise.Mode, exercise.Id, exercise.GraderName, mark.Score, mark.Summary, exercise.SpeedPercent,
-            marks, mark.Run, mark.Rhythm, reward);
+            marks, mark.Run, mark.Rhythm, reward,
+            await PracticeHearts.ReadAsync(_db, userId, pro, created, _clock.UtcNow, cancellationToken), session.Id);
     }
 
     /// <summary>A grader's answer as a practice row counts it, whichever grader it was.</summary>
