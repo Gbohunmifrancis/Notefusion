@@ -1587,6 +1587,38 @@ class TestEndAtTheNext:
             (0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]
 
 
+def _bar_lengths(musicxml: str) -> list[float]:
+    """The beats each bar of the first part holds, hidden rests counted: what an engraver lays out."""
+    import xml.etree.ElementTree as ET
+
+    out, divisions = [], 1
+    for measure in ET.fromstring(musicxml).find("part").findall("measure"):
+        if measure.find("attributes/divisions") is not None:
+            divisions = int(measure.find("attributes/divisions").text)
+        out.append(sum(int(n.find("duration").text) for n in measure.findall("note") if n.find("chord") is None) / divisions)
+    return out
+
+
+def test_a_note_held_over_a_bar_line_leaves_the_next_bar_its_own_length():
+    """music21's exporter pads the bar after a held note with a hidden rest and then ties the note on after it."""
+    from music21 import meter
+    from music21 import note as m21note
+    from music21 import stream
+
+    s = stream.Stream()
+    s.insert(0, meter.TimeSignature("4/4"))
+    for offset, pitch, length in [(0.0, 60, 3.0), (3.0, 62, 1.5), (4.5, 64, 3.5), (8.0, 65, 4.0)]:
+        n = m21note.Note(pitch)
+        n.quarterLength = length
+        s.insert(offset, n)
+    score = s.makeMeasures()
+
+    assert _bar_lengths(transcriber.export_musicxml(score)) == [4.0, 4.5, 4.0]  # the exporter alone: bar 2 too long
+    assert _bar_lengths(transcriber.export_musicxml(transcriber._tied_over_bar_lines(score))) == [4.0, 4.0, 4.0]
+    # The sheet handed in still holds whole notes: the note list is read from it afterwards.
+    assert [float(n.quarterLength) for m in score.getElementsByClass(stream.Measure) for n in m.notes] == [3.0, 1.5, 3.5, 4.0]
+
+
 # ── Key detection ensemble (defects 3, 4) ─────────────────────────────────────
 
 

@@ -722,6 +722,9 @@ def build_musicxml(parts: dict[str, list], tonic_pc: int, mode: str, time_signat
         _respell_to_key(part, k)
         measured = part.makeMeasures()
         measured.makeAccidentals(inPlace=True, alteredPitches=k.alteredPitches)
+        # Tied here, not by the exporter, which pads the bar after a held note with a hidden rest
+        # first and so writes it too long (``transcriber._tied_over_bar_lines``).
+        measured.makeTies(inPlace=True)
         measured.id = name
         measured.partName = name.capitalize()
         score.insert(0, measured)

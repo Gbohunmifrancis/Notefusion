@@ -1379,6 +1379,25 @@ def export_musicxml(measured, part_name: str = "Melody") -> str:
     score.metadata = blank
     return GeneralObjectExporter(score).parse().decode("utf-8")
 
+def _tied_over_bar_lines(measured):
+    """A copy of a measured sheet with each note that crosses a bar line already split and tied.
+
+    Left to the exporter, music21 fills a bar's silence with hidden rests before it ties notes
+    over the bar lines: the bar after a held note is still empty at its start then, so it is
+    given a rest there, and the tied-on head is written after that rest.  The bar holds the
+    held note's overhang twice (3 beats then a 1.5 beat note in 4/4: the next bar is 4.5
+    beats), every head in it is drawn that much late, and a notation editor calls the file
+    corrupt.  On Vocadito's 40 sheets 145 of 385 inner bars did not add up to their time
+    signature; tied first, none.  The caller's sheet is untouched: its notes are still whole,
+    which is how the note list and a key alternative's pitches read them.
+    """
+    import copy
+
+    sheet = copy.deepcopy(measured)
+    sheet.makeTies(inPlace=True)
+    return sheet
+
+
 def _normalise_key_name(name: str) -> str:
     """Convert a music21 key name to the form C#'s KeyParser accepts.
 
@@ -3506,7 +3525,7 @@ def _engrave_in(score, alt: KeyAlternative, chord_spans, shift: int) -> str:
     _respell_to_key(sheet, k)
     sheet.makeAccidentals(inPlace=True, alteredPitches=k.alteredPitches)
     labels = chords.label(chords.transpose(chord_spans, shift), k.tonic.name, k.mode) if chord_spans is not None else []
-    return chords.add_harmony(export_musicxml(sheet), labels or [])
+    return chords.add_harmony(export_musicxml(_tied_over_bar_lines(sheet)), labels or [])
 
 
 def _refine_pitches(
@@ -6356,7 +6375,7 @@ def _transcribe_wav(
     normalised_key = _normalise_key_name(detected.name)
 
     # ── 12. MusicXML + MIDI (base64) ─────────────────────────────────────────
-    musicxml = chords.add_harmony(export_musicxml(score), chord_list or [])
+    musicxml = chords.add_harmony(export_musicxml(_tied_over_bar_lines(score)), chord_list or [])
     # Re-render the .mid at the tempo step 7 detected.  ``predict`` builds its MIDI before
     # anything here knows the tempo, so it stamps basic-pitch's ``midi_tempo`` default of
     # 120 on every export regardless — a hymn at 76 imports into a DAW or a notation editor
