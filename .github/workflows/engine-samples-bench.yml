@@ -56,6 +56,7 @@ jobs:
       - name: The separation model, as the image has it
         if: ${{ inputs.what == 'profile' }}
         run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           mkdir -p models
           curl -sSL --retry 3 -o models/UVR-MDX-NET-Voc_FT.onnx \
             "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx"
