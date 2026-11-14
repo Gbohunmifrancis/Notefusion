@@ -19,6 +19,12 @@
  * s-practice-fun/s3): Which note?, Staff to solfa and Name that hymn, tapped not sung, each opening in the view's place
  * (assets/practice-game-view.js and practice-games.css, loaded on the first open; practice-games.js comes with the view).
  *
+ * The hearts (the progress's and every marked take's `hearts`; practice-progress.js reads them): the count beside the
+ * streak ("∞" on Pro), "Hearts start on …" over Your progress in the account's first week, a quiet "−1 ♥︎ · 3 left" with
+ * the marks of a take that cost one, and at none the out-of-hearts card in the drill card's place and a marked mode's
+ * start: "Unlimited with Pro" (the plans) and the next heart's clock. No ad on the web. The microphone never opens for a
+ * marked take at none; the modes and the season's path are lent the same hearts (`hearts` in their context).
+ *
  * While a season is on for the singer (the progress carries `season`): one card under today's drill opening the season's
  * path (assets/practice-carols.js and .css, loaded on its first open), and Doh in the season's costume — at Christmas
  * the pine "Carols for Christmas" card and the cap (board d-christmas/03), at Halloween the pumpkin "The Midnight path"
@@ -28,8 +34,9 @@
  * practice-progress.js, practice-track.js and practice-modes.js (the arithmetic and wording) and practice-view.css.
  * app.js hands over its API client, analytics, the rehearsal piano (assets/choir.js) and its asset loader:
  *
- *   NfPracticeView.open(rootEl, { request, track, choir, onProgress, loadAsset, show })   — show it (loads fresh numbers;
- *                                                                        show: "season" opens on the season's path)
+ *   NfPracticeView.open(rootEl, { request, track, choir, onProgress, loadAsset, show, upgrade })   — show it (fresh numbers;
+ *                                                                        show: "season" opens on the season's path;
+ *                                                                        upgrade() opens the plans)
  *   NfPracticeView.leave()                                               — another view: stop sound and mic
  *   NfPracticeView.reset()                                               — signed out: forget everything
  */
@@ -55,7 +62,8 @@
   // gen moves on when the view is reset (signed out), so a reply still on its way renders nothing.
   var s = {
     gen: 0, progress: null, drill: null, next: null, loading: false, loadError: null, offline: false, phase: "idle", grade: null, error: null,
-    picking: false, savingTrack: null, trackError: null, takeUrl: null, mode: null
+    picking: false, savingTrack: null, trackError: null, takeUrl: null, mode: null,
+    hearts: null, heartBeat: null
   };
   var take = null;   // the take being recorded: { stream, recorder, audio, timer, stopAt, t0, lead, cancelled }
   var hear = null;   // the player "Hear it" uses, made on the first press
@@ -145,6 +153,7 @@
     return Promise.all([ctx.request("/api/practice/progress"), ctx.request("/api/practice/drills/next"), league]).then(function (pair) {
       if (gen !== s.gen) return;
       s.progress = pair[0]; s.drill = pair[1]; s.league = pair[2]; s.next = null; s.loadError = null; s.offline = false;
+      keepHearts(s.progress && s.progress.hearts);
       if (ctx.onProgress) ctx.onProgress(s.progress);
     }, function (err) {
       if (gen !== s.gen) return;
@@ -164,6 +173,7 @@
     return ctx.request("/api/practice/progress").then(function (p) {
       if (gen !== s.gen || !p) return;
       s.progress = p;
+      keepHearts(p.hearts);
       // The take that did the day's last quest opens its chest: said once, with a burst.
       if (window.NfPracticeArcade && window.NfPracticeArcade.chestJustOpened(before, p.quests)) {
         toast("Chest opened! +" + p.quests.chestXp + " XP", null);
@@ -176,12 +186,132 @@
     }, function () { /* the cards keep what they showed; the next open corrects them */ });
   }
 
+  // ── Hearts (practice-progress.js reads them; the server decides, this only keeps the microphone shut at none) ──
+  /** Keeps the server's latest word on the hearts; none (an older server, a failed read) leaves the last one standing. */
+  function keepHearts(h) { if (h && typeof h === "object") s.hearts = h; }
+  /** Out of hearts: a marked take would be refused, so the out-of-hearts card stands in its start's place. */
+  function heartsOut() { return !PP().canTakeMarked(s.hearts, new Date()); }
+  var heartsRead = null;
+  /** The hearts read again (GET /api/practice/progress): the progress, or null when the read failed. One at a time. */
+  function refreshHearts() {
+    if (heartsRead) return heartsRead;
+    var gen = s.gen;
+    heartsRead = ctx.request("/api/practice/progress").then(function (p) {
+      if (gen !== s.gen || !p) return null;
+      keepHearts(p.hearts);
+      return p;
+    }, function () { return null; }).then(function (p) { heartsRead = null; return p; });
+    return heartsRead;
+  }
+  /**
+   * Whether a marked take may open the microphone now. At none it may not: the hearts are read again and `redraw`
+   * draws the view as they now stand (the out-of-hearts card, or the start once a heart is back).
+   */
+  function marksMayStart(redraw) {
+    if (!heartsOut()) return true;
+    refreshHearts().then(function () { if (redraw) redraw(); });
+    return false;
+  }
+  /** A marked take's answer: its hearts kept, and the beat to show with its marks when it cost one (null otherwise). */
+  function tookTake(after) {
+    var lost = PP().heartLost(s.hearts, after, new Date());
+    keepHearts(after);
+    return lost;
+  }
+  /**
+   * A take refused at none (`PRACTICE_NO_HEARTS`): the hearts are read again so the card says it; the API's own sentence
+   * only when that read fails (or still shows a heart), so a refusal is never met with nothing. Resolves to that sentence
+   * or null.
+   */
+  function noHearts(message) {
+    return refreshHearts().then(function (p) {
+      return !p || !heartsOut() ? message || "You're out of hearts." : null;
+    });
+  }
+  /** The heart as text in the game's pink (U+FE0E: never a red emoji); decoration beside the words that say it. */
+  function heartGlyph(cls) {
+    var h = el("span", "pv-heart" + (cls ? " " + cls : ""), PP().HEART);
+    h.setAttribute("aria-hidden", "true");
+    return h;
+  }
+  /** "−1 ♥︎ · 3 left" or "Out of hearts", one quiet line with the marks; it fades in the first time only (never a dialog). */
+  function heartBeatLine(lost) {
+    if (!lost) return null;
+    var p = el("p", "pv-heart-beat" + (lost.drawn ? "" : " is-new"));
+    p.setAttribute("role", "status");
+    p.setAttribute("aria-label", lost.left === 0 ? "One heart spent. Out of hearts." : "One heart spent. " + lost.left + " left.");
+    p.appendChild(el("span", null, lost.line));
+    lost.drawn = true;
+    return p;
+  }
+
+  /**
+   * At none, in the drill card's place and a marked mode's start: "You're out of hearts", Pro's unlimited hearts (the
+   * plans, as the app opens them) and the next heart's clock, ticking each second while the card is on screen. When it
+   * runs out the hearts are read again and `redraw` draws the view as the server now has them. No ad on the web.
+   */
+  function heartsCard(redraw) {
+    var P = PP(), card = el("section", "card pv-hearts-out");
+    card.id = "pv-hearts-out"; card.tabIndex = -1;
+    card.setAttribute("aria-labelledby", "pv-hearts-out-title");
+    var head = el("div", "pv-hearts-out-head");
+    head.appendChild(heartGlyph("pv-hearts-out-ic"));
+    var title = el("h2", "pv-title", "You're out of hearts"); title.id = "pv-hearts-out-title";
+    head.appendChild(title);
+    card.appendChild(head);
+    if (ctx && ctx.upgrade) {
+      card.appendChild(button("btn-primary pv-wide pv-hearts-pro", null, "Unlimited with Pro", function () {
+        track("practice_hearts_pro", "");
+        ctx.upgrade();
+      }));
+    }
+    var clock = P.nextHeartIn(s.hearts, new Date());
+    if (clock) {
+      var line = el("p", "pv-hearts-clock");
+      line.appendChild(document.createTextNode("Next heart in "));
+      var b = el("b", null, clock); b.setAttribute("data-heart-clock", "");
+      line.appendChild(b);
+      card.appendChild(line);
+    }
+    watchClock(redraw);
+    return card;
+  }
+  // The out-of-hearts card's clock: one interval while a card is on screen, gone with the last one (or the view).
+  var heartClock = null, clockRedraw = null, clockAskedFor = null, clockHidden = false;
+  function watchClock(redraw) {
+    clockRedraw = redraw;
+    if (!heartClock) heartClock = setInterval(tickClock, 1000);
+  }
+  function stopClock() {
+    if (heartClock) clearInterval(heartClock);
+    heartClock = null; clockRedraw = null; clockHidden = false;
+  }
+  function tickClock() {
+    var shown = document.querySelectorAll(".pv-hearts-out");
+    if (!shown.length) { stopClock(); return; }
+    var redraw = clockRedraw, now = new Date(), clock = PP().nextHeartIn(s.hearts, now);
+    document.querySelectorAll("[data-heart-clock]").forEach(function (b) { if (clock) b.textContent = clock; });
+    // Back in the tab (from the plans' checkout, or anywhere): the hearts as the server has them now, Pro included.
+    var hidden = document.visibilityState === "hidden";
+    if (clockHidden && !hidden) refreshHearts().then(function () { if (redraw) redraw(); });
+    clockHidden = hidden;
+    var due = s.hearts && s.hearts.nextHeartAtUtc;
+    if (clock === "0:00" && due && clockAskedFor !== due) {
+      clockAskedFor = due;
+      refreshHearts().then(function () { if (redraw) redraw(); });
+    }
+  }
+  /** What the modes and the season's path are lent: the same hearts, the same card and the same refusal. */
+  var heartsApi = {
+    out: heartsOut, mayStart: marksMayStart, took: tookTake, refused: noHearts, card: heartsCard, beat: heartBeatLine
+  };
+
   // ── More ways to practise (boards c-practice/6a–6d) ────────────────────
   /**
    * The modes' screens and the live pitch meter: loaded the first time a mode is opened, never with the view.
    * practice-modes.js (the words and arithmetic) comes with the view, for the hub's list.
    */
-  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=9"];
+  var MODE_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/pitch-track.js?v=1", "/assets/practice-mode-view.js?v=10"];
   /** The modes' icons, drawn inline (24 × 24, stroked): the app's sprite has none of these. */
   var MODE_ICONS = {
     "warm-up": '<circle cx="12" cy="4.6" r="1.9"/><path d="M4.5 9l7.5 1.6L19.5 9M12 10.6V15m0 0l-3.6 6M12 15l3.6 6"/>',
@@ -211,8 +341,9 @@
    */
   function topBar(p, tr, T) {
     var A = window.NfPracticeArcade, strip = window.NfPracticeModes.progressStrip(p), bar = el("div", "pv-gbar");
+    var H = s.hearts, heartsSaid = PP().heartsA11y(H);
     bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", strip.label);
+    bar.setAttribute("aria-label", strip.label + (heartsSaid ? " " + heartsSaid + "." : ""));
     var level = el("span", "pv-gbar-item is-level");
     level.appendChild(art(T.levelArt(p.level.index), 30));
     level.appendChild(el("b", null, p.level.name));
@@ -221,6 +352,15 @@
     streak.appendChild(art(T.flameArt(p.streak), 28));
     streak.appendChild(el("b", null, String(p.streak.current)));
     bar.appendChild(streak);
+    // The hearts beside the streak, in the game's pink: the count, "∞" on Pro; none from an older server.
+    if (H) {
+      var hearts = el("span", "pv-gbar-item is-hearts");
+      hearts.setAttribute("role", "img");
+      hearts.setAttribute("aria-label", heartsSaid);
+      hearts.appendChild(heartGlyph());
+      hearts.appendChild(el("b", null, H.unlimited ? "∞" : String(PP().heartsShown(H))));
+      bar.appendChild(hearts);
+    }
     var xp = el("span", "pv-gbar-item is-xp");
     xp.appendChild(gem());
     xp.appendChild(el("b", null, strip.xp));
@@ -297,7 +437,7 @@
         var go = el("button", "pv-stop-btn"); go.type = "button"; go.tabIndex = -1;
         go.appendChild(icon("/assets/icons.svg#i-mic"));
         go.addEventListener("click", function () {
-          var sing = root && root.querySelector("#pv-sing");
+          var sing = root && (root.querySelector("#pv-sing") || root.querySelector("#pv-hearts-out"));
           if (sing) { sing.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" }); sing.focus({ preventScroll: true }); }
         });
         li.appendChild(go);
@@ -458,7 +598,7 @@
       if (gen !== s.gen || s.mode !== id || !root) return;
       window.NfPracticeModeView.open(root, {
         request: ctx.request, track: ctx.track, choir: ctx.choir, mode: id, practiceTrack: currentTrack(),
-        icon: modeIcon, art: art, back: closeMode, moment: rewardMoment, burst: burst
+        icon: modeIcon, art: art, back: closeMode, moment: rewardMoment, burst: burst, hearts: heartsApi
       });
     }, function () {
       if (gen !== s.gen || s.mode !== id) return;
@@ -480,7 +620,7 @@
 
   // ── The season's path (boards d-christmas/03, j-halloween/03), only while its season is on for the singer ─────
   /** The path's screen (either season's): its script and styles load the first time it is opened, never with the view. */
-  var SEASON_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-carols.css?v=2", "/assets/practice-carols.js?v=5"];
+  var SEASON_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-carols.css?v=2", "/assets/practice-carols.js?v=6"];
   // Three tiny still bats in the Midnight path card's corner: [left, top, width, degrees] (the phone's CARD_BATS).
   var CARD_BATS = [[4, 10, 14, -10], [58, 0, 11, 8], [80, 30, 9, -4]];
   var BAT_PATH = "M20 8L18.4 4.8L17.4 8.6C14.5 4.4 8.5 3.2 1.5 7.2C4.6 8.2 5.8 10.8 5.6 13.8C7.6 12 9.8 12 11 14C12.6 12 14.8 12.1 15.8 15C17 13.2 18.6 13.4 20 15.6C21.4 13.4 23 13.2 24.2 15C25.2 12.1 27.4 12 29 14C30.2 12 32.4 12 34.4 13.8C34.2 10.8 35.4 8.2 38.5 7.2C31.5 3.2 25.5 4.4 22.6 8.6L21.6 4.8Z";
@@ -549,7 +689,7 @@
       window.NfPracticeCarols.open(root, {
         season: season, request: ctx.request, track: ctx.track, choir: ctx.choir, practiceTrack: currentTrack(),
         art: art, dohArt: dohArt, icon: icon, modeIcon: modeIcon, starGrade: starGrade, gradeMarks: gradeMarks,
-        toast: toast, burst: burst, back: closeMode
+        toast: toast, burst: burst, back: closeMode, hearts: heartsApi
       });
     }, function () {
       if (gen !== s.gen || s.mode !== "season") return;
@@ -619,7 +759,10 @@
     // The unit as a winding path of stops above its drill: Playful's Doh stands beside the stop to sing now.
     var stops = s.drill && !showPicker() && window.NfPracticeArcade ? window.NfPracticeArcade.pathStops(s.drill) : [];
     if (stops.length) box.appendChild(pathView(s.drill, stops, withBuddy ? buddy(p, T) : null));
-    if (s.drill && !showPicker()) box.appendChild(drillCard(s.drill, P, withBuddy && !stops.length ? buddy(p, T) : null));
+    // At none, the out-of-hearts card in the drill card's place; a take's marks stay under it, with no way to sing again.
+    var out = !!s.drill && !showPicker() && s.phase === "idle" && heartsOut();
+    if (out) box.appendChild(heartsCard(render));
+    if (s.drill && !showPicker() && (!out || s.grade)) box.appendChild(drillCard(s.drill, P, withBuddy && !stops.length ? buddy(p, T) : null, out));
     if (!s.drill && !showPicker()) box.appendChild(emptyState("empty-no-drill", "No drill yet", "Today's drill isn't here yet. Try again in a moment.", function () { load(); }));
     if (p.season && !showPicker()) box.appendChild(seasonPathCard(p.season, cardDoh));
     if (p.quests && !showPicker()) box.appendChild(questsCard(p.quests));
@@ -629,6 +772,14 @@
     if (modes) box.appendChild(modes);
     // Your progress: the two stat cards, the week and the badges, under the ways to practise (board 6a).
     box.appendChild(el("h2", "pv-section", "Your progress"));
+    // The account's first week, when no heart is spent: when hearts start, on this device's calendar.
+    var heartsStart = P.heartsStartLine(s.hearts, new Date());
+    if (heartsStart) {
+      var hs = el("p", "pv-hearts-start");
+      hs.appendChild(heartGlyph());
+      hs.appendChild(document.createTextNode(heartsStart));
+      box.appendChild(hs);
+    }
     box.appendChild(statsCards(p, P));
     box.appendChild(weekCard(p, P));
     box.appendChild(el("h2", "pv-section", playful ? "My stickers" : "Badges"));
@@ -700,7 +851,8 @@
       return ctx.request("/api/practice/drills/next").then(function (d) { return [p, d]; });
     }).then(function (pair) {
       if (gen !== s.gen) return;
-      s.progress = pair[0]; s.drill = pair[1]; s.next = null; s.grade = null; s.error = null; s.picking = false;
+      s.progress = pair[0]; s.drill = pair[1]; s.next = null; s.grade = null; s.heartBeat = null; s.error = null; s.picking = false;
+      keepHearts(s.progress && s.progress.hearts);
       dropTakeUrl(); hideToast();
       if (ctx.onProgress) ctx.onProgress(s.progress);
       track("practice_track_chosen", "track=" + next);
@@ -827,7 +979,8 @@
     return row;
   }
 
-  function drillCard(d, P, doh) {
+  /** `out`: no heart left (the out-of-hearts card is above): the marks stay, with no way to sing from here. */
+  function drillCard(d, P, doh, out) {
     var tr = currentTrack(), playful = tr === "playful", focused = tr === "focused";
     var card = el("section", "card pv-drill");
     card.setAttribute("aria-labelledby", "pv-drill-title");
@@ -869,6 +1022,8 @@
       live.appendChild(document.createTextNode("Marking your take…"));
       var wait = button("btn-primary pv-wide", "/assets/icons.svg#i-clock", "Marking your take…", function () {});
       wait.disabled = true; actions.appendChild(wait);
+    } else if (out) {
+      live.hidden = true;
     } else {
       live.hidden = true;
       var hearBtn = button("btn-ghost", isHearing() ? "/assets/icons.svg#i-stop" : "/assets/icons.svg#i-volume", isHearing() ? "Stop" : playful ? "Listen" : "Hear it", toggleHear);
@@ -900,6 +1055,8 @@
     }
     if (s.grade && s.phase === "idle") {
       card.appendChild(playful ? starGrade(s.grade, d.notes, PT()) : gradeMarks(s.grade, d.notes, P));
+      var beat = heartBeatLine(s.heartBeat);
+      if (beat) card.appendChild(beat);
       if (s.grade.tip) card.appendChild(tipCard(s.grade.tip));
       if (focused) {
         // Focused: the take's overall lean, and the take itself to listen back to.
@@ -1214,8 +1371,10 @@
     if (!d || s.phase !== "idle" || take) return;
     var allowance = (s.progress && s.progress.drills) || d.allowance;
     if (P.drillsLeft(allowance) === 0) return;
+    // At none the microphone stays shut: the out-of-hearts card stands in the card's place.
+    if (!marksMayStart(render)) { render(); return; }
     stopHear(); dropTakeUrl();
-    s.error = null; s.grade = null;
+    s.error = null; s.grade = null; s.heartBeat = null;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
       s.error = P.micError({ name: "Unsupported" }); render(); return;
     }
@@ -1301,6 +1460,7 @@
     ctx.request("/api/practice/drills/grade", { method: "POST", form: form }).then(function (g) {
       if (gen !== s.gen) return;
       s.grade = g; s.phase = "idle"; s.error = null;
+      s.heartBeat = tookTake(g.hearts);
       track("drill_completed", "drill=" + d.id + ";score=" + g.score + ";xp=" + ((g.reward && g.reward.xpGained) || 0));
       P.rewardEvents(g.reward).forEach(function (e) { track(e.name, e.detail); });
       if (g.reward && s.progress) s.progress = Object.assign({}, s.progress, { xp: g.reward.xp, level: g.reward.level });
@@ -1323,7 +1483,14 @@
       askTip(g, gen);
     }, function (err) {
       if (gen !== s.gen) return;
-      s.phase = "idle"; s.error = P.gradeError(err);
+      s.phase = "idle";
+      // Out of hearts (refused before it was marked): the card says it, read afresh; the API's sentence if that fails.
+      if (err && err.code === "PRACTICE_NO_HEARTS") {
+        s.error = null; render();
+        noHearts(err.message).then(function (said) { if (gen !== s.gen) return; s.error = said; if (s.phase === "idle") render(); });
+        return;
+      }
+      s.error = P.gradeError(err);
       if (err && err.code === "PRACTICE_DAILY_LIMIT" && s.progress) {
         var a = s.progress.drills || d.allowance;
         s.progress.drills = { used: a.limit, limit: a.limit, resetsAtUtc: a.resetsAtUtc || null };
@@ -1377,7 +1544,7 @@
     var ready = s.next ? Promise.resolve(s.next) : ctx.request("/api/practice/drills/next");
     ready.then(function (d) {
       if (gen !== s.gen || !d) return;
-      s.drill = d; s.next = null; s.grade = null; s.error = null;
+      s.drill = d; s.next = null; s.grade = null; s.heartBeat = null; s.error = null;
       dropTakeUrl(); hideToast(); render();
       var title = root && root.querySelector("#pv-drill-title");
       if (title) { title.setAttribute("tabindex", "-1"); title.focus(); }
@@ -1420,7 +1587,7 @@
   }
   /** Another view: nothing keeps sounding or listening, and coming back opens on the hub. */
   function leave() {
-    stopHear(); stopReplay();
+    stopHear(); stopReplay(); stopClock();
     if (take) cancelTake();
     hideToast();
     if (s.mode) {
@@ -1440,6 +1607,7 @@
     if (window.NfPracticeGameView) window.NfPracticeGameView.reset();
     dropTakeUrl();
     s.progress = null; s.drill = null; s.next = null; s.grade = null; s.error = null; s.loadError = null; s.loading = false; s.phase = "idle";
+    s.hearts = null; s.heartBeat = null; heartsRead = null; clockAskedFor = null;
     s.picking = false; s.savingTrack = null; s.trackError = null;
     if (root) root.innerHTML = "";
   }

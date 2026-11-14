@@ -115,8 +115,9 @@ test("the seven days are dots with their weekday letter, by the calendar alone",
   same(P.dayDots(null), []);
 });
 
-test("the allowance line counts down and says when the day's drills are done", () => {
-  assert.equal(P.allowanceLine({ used: 1, limit: 5 }), "4 of 5 marked drills left today");
+test("the allowance line says nothing while takes are left, and when the day's drills are done", () => {
+  // The ceiling is never shown as a game rule: nothing while takes are left, the day's end once they are sung.
+  assert.equal(P.allowanceLine({ used: 1, limit: 5 }), null);
   assert.equal(P.allowanceLine({ used: 5, limit: 5 }), "That's all 5 of today's drills. Well sung! More tomorrow.");
   assert.equal(P.allowanceLine({ used: 7, limit: 5 }), "That's all 5 of today's drills. Well sung! More tomorrow.");
   assert.equal(P.allowanceLine(null), "");
@@ -187,7 +188,7 @@ test("the main button moves on, or says try again when the path brings the same 
 
 test("the allowance counts down, then says warmly when more come, on the device's clock", () => {
   const lagosMidnight = "2026-10-17T23:00:00Z";
-  assert.equal(P.allowanceLine({ used: 3, limit: 10, resetsAtUtc: lagosMidnight }, -60), "7 of 10 marked drills left today");
+  assert.equal(P.allowanceLine({ used: 3, limit: 10, resetsAtUtc: lagosMidnight }, -60), null);
   assert.equal(P.allowanceLine({ used: 10, limit: 10, resetsAtUtc: lagosMidnight }, -60), "That's all 10 of today's drills. Well sung! More from midnight.");
   assert.equal(P.resetTime(lagosMidnight, 0), "11:00 pm");
   assert.equal(P.resetTime("2026-10-18T00:30:00Z", 0), "12:30 am");
@@ -378,4 +379,96 @@ test("the choir's league: the top five, the singer's own line after a gap, and a
   assert.equal(P.leagueHeadline([row(1, 20, true), row(1, 20)]), "You're joint top of the choir this week");
   assert.equal(P.leagueHeadline([row(1, 20), row(2, 10, true), row(2, 10), row(12, 1)]), "You're joint 2nd of 4 this week");
   assert.equal(P.leagueHeadline([row(1, 20), row(2, 0, true)]), "Sing a marked take to get on the table this week.");
+});
+
+// ── Hearts: the same cases as mobile/src/lib/practiceProgress.test.ts ──
+
+const now = new Date("2026-11-14T12:00:00Z");
+const hearts = (over = {}) => ({
+  hearts: 4,
+  max: 5,
+  nextHeartAtUtc: null,
+  unlimited: false,
+  heartAdsLeft: 10,
+  doubleXpAdsLeft: 5,
+  firstWeekUntilUtc: null,
+  ...over,
+});
+
+test("the hearts read as a heart and a count, or ∞ on Pro", () => {
+  // U+FE0E after the heart: text, never a red emoji.
+  assert.equal(P.HEART, "\u2665\uFE0E");
+  assert.equal(P.heartsLabel(hearts(), now), "♥\uFE0E 4");
+  assert.equal(P.heartsLabel(hearts({ hearts: 0 }), now), "♥\uFE0E 0");
+  assert.equal(P.heartsLabel(hearts({ unlimited: true }), now), "∞");
+  // The first week shows full, while it lasts.
+  assert.equal(P.heartsLabel(hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T09:00:00Z" }), now), "♥\uFE0E 5");
+  assert.equal(P.heartsLabel(null), "");
+  assert.equal(P.heartsLabel(undefined), "");
+  assert.equal(P.heartsShown(hearts({ unlimited: true }), now), null);
+  assert.equal(P.heartsShown(hearts({ hearts: 2 }), now), 2);
+});
+
+test("the hearts' spoken label", () => {
+  assert.equal(P.heartsA11y(hearts()), "4 hearts");
+  assert.equal(P.heartsA11y(hearts({ hearts: 1 })), "1 heart");
+  assert.equal(P.heartsA11y(hearts({ hearts: 0 })), "0 hearts");
+  assert.equal(P.heartsA11y(hearts({ unlimited: true })), "Unlimited hearts with Pro");
+  assert.equal(P.heartsA11y(null), "");
+});
+
+test("the first week shows full only while it lasts", () => {
+  assert.equal(P.heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:01Z" }), now), 5);
+  assert.equal(P.heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-14T12:00:00Z" }), now), 2);
+  assert.equal(P.heartsShown(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), 2);
+  assert.equal(P.heartsA11y(hearts({ hearts: 2, firstWeekUntilUtc: "2026-11-10T00:00:00Z" }), now), "2 hearts");
+});
+
+test("a take that cost a heart says so once, quietly: how many are left", () => {
+  same(P.heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3 }), now), { left: 3, line: "−1 ♥\uFE0E · 3 left" });
+  same(P.heartLost(hearts({ hearts: 1 }), hearts({ hearts: 0 }), now), { left: 0, line: "Out of hearts" });
+  // Nothing spent, a heart come back, Pro, the first week, or nothing known before or after: no beat.
+  assert.equal(P.heartLost(hearts({ hearts: 3 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(P.heartLost(hearts({ hearts: 2 }), hearts({ hearts: 3 }), now), null);
+  assert.equal(P.heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, unlimited: true }), now), null);
+  assert.equal(P.heartLost(hearts({ hearts: 4 }), hearts({ hearts: 3, firstWeekUntilUtc: "2026-11-20T00:00:00Z" }), now), null);
+  assert.equal(P.heartLost(null, hearts({ hearts: 3 }), now), null);
+  assert.equal(P.heartLost(hearts({ hearts: 4 }), null, now), null);
+  assert.equal(P.heartLost(hearts({ hearts: 4, unlimited: true }), hearts({ hearts: 3 }), now), null);
+});
+
+test("the next heart's clock: m:ss, h:mm:ss past an hour, null when full", () => {
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:00:30Z" }), now), "0:30");
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:03:42Z" }), now), "3:42");
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T15:59:05Z" }), now), "3:59:05");
+  // Part of a second left still reads as a second; past it, 0:00.
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T12:00:00.400Z" }), now), "0:01");
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "2026-11-14T11:59:00Z" }), now), "0:00");
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: null }), now), null);
+  assert.equal(P.nextHeartIn(hearts({ unlimited: true, nextHeartAtUtc: "2026-11-14T12:03:42Z" }), now), null);
+  assert.equal(P.nextHeartIn(hearts({ nextHeartAtUtc: "not a time" }), now), null);
+  assert.equal(P.nextHeartIn(null, now), null);
+});
+
+test("a marked take may start with a heart, on Pro, in the first week, or once the next is due", () => {
+  assert.equal(P.canTakeMarked(hearts({ hearts: 1 }), now), true);
+  assert.equal(P.canTakeMarked(hearts({ hearts: 0, nextHeartAtUtc: "2026-11-14T13:00:00Z" }), now), false);
+  assert.equal(P.canTakeMarked(hearts({ hearts: 0, unlimited: true }), now), true);
+  assert.equal(P.canTakeMarked(hearts({ hearts: 0, firstWeekUntilUtc: "2026-11-15T00:00:00Z" }), now), true);
+  assert.equal(P.canTakeMarked(hearts({ hearts: 0, firstWeekUntilUtc: "2026-11-13T00:00:00Z", nextHeartAtUtc: "2026-11-14T13:00:00Z" }), now), false);
+  // The clock has passed: a heart is back, as the server will read it.
+  assert.equal(P.canTakeMarked(hearts({ hearts: 0, nextHeartAtUtc: "2026-11-14T11:59:59Z" }), now), true);
+  // An older server sends none: the server decides.
+  assert.equal(P.canTakeMarked(null, now), true);
+  assert.equal(P.canTakeMarked(undefined, now), true);
+});
+
+test("the first week says when hearts start, in the device's own date", () => {
+  // 23:30 UTC on Thu 19 Nov is Fri 20 Nov in Lagos (UTC+1, offset -60).
+  assert.equal(P.heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, -60), "Hearts start on Fri 20 Nov");
+  assert.equal(P.heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, 0), "Hearts start on Thu 19 Nov");
+  assert.equal(P.heartsStartLine(hearts({ firstWeekUntilUtc: "2026-11-13T00:00:00Z" }), now, 0), null);
+  assert.equal(P.heartsStartLine(hearts({ firstWeekUntilUtc: null }), now, 0), null);
+  assert.equal(P.heartsStartLine(hearts({ unlimited: true, firstWeekUntilUtc: "2026-11-19T23:30:00Z" }), now, 0), null);
+  assert.equal(P.heartsStartLine(null, now, 0), null);
 });
