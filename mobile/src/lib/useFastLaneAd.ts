@@ -5,12 +5,11 @@ import {
   FAST_LANE_NOT_YET,
   FAST_LANE_WINDOW_MS,
   FAST_TARGET,
-  REWARD_CHECKS,
-  REWARD_CHECK_EVERY_MS,
   REWARD_NO_AD,
   fastLaneArmed,
   fastLaneConfirmed,
   fastLaneUnit,
+  pollUntil,
 } from "./adRules";
 import { watchRewardedAd } from "./ads";
 import { useAuth } from "./auth";
@@ -92,14 +91,13 @@ export function useFastLaneAd(): FastLaneAd {
       }
       if (outcome !== "earned") return "none";
       const at = Date.now();
-      for (let i = 0; i < REWARD_CHECKS; i++) {
-        await new Promise((r) => setTimeout(r, REWARD_CHECK_EVERY_MS));
-        const after = await billingApi.mySubscription().then((s) => s.fastLaneAdsLeft ?? null).catch(() => null);
-        if (fastLaneConfirmed(before, after)) {
-          setEarnedAt(at);
-          void refresh(false);
-          return "confirmed";
-        }
+      const counted = await pollUntil(async () =>
+        fastLaneConfirmed(before, (await billingApi.mySubscription()).fastLaneAdsLeft ?? null),
+      );
+      if (counted) {
+        setEarnedAt(at);
+        void refresh(false);
+        return "confirmed";
       }
       setNote(FAST_LANE_NOT_YET);
       return "unconfirmed";

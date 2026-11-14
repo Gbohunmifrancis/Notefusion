@@ -72,6 +72,7 @@ import { acknowledgeGrade } from "../lib/practiceReward";
 import { rememberStreak } from "../lib/practiceReminder";
 import {
   allowanceLine,
+  canTakeMarked,
   nextAction,
   pathLine,
   unitBarFraction,
@@ -99,6 +100,9 @@ import { ModeList } from "../components/practice/ModeList";
 import { ChoirLeagueCard } from "../components/practice/ChoirLeagueCard";
 import { GameTiles } from "../components/practice/GameTiles";
 import { PracticeTopBar } from "../components/practice/PracticeTopBar";
+import { OutOfHearts } from "../components/practice/OutOfHearts";
+import { DoubleXp } from "../components/practice/DoubleXp";
+import { marksMayStart, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
 import { QuestsCard } from "../components/practice/QuestsCard";
 import { PathMap } from "../components/practice/PathMap";
 import { chestJustOpened, pathStops, type ArcadeKept } from "../lib/practiceArcade";
@@ -134,6 +138,9 @@ export function PracticeScreen() {
   useRecorderWatched(recorder);
 
   const [progress, setProgress] = useState<PracticeProgress | null>(null);
+  // The hearts every practice screen reads (lib/practiceHearts): kept from each progress read and each marked take.
+  useEffect(() => { setHearts(progress?.hearts); }, [progress]);
+  const storedHearts = useHearts();
   // The reward moments a marked take earned (components/practice/Moments), and the one on screen now.
   const [moments, setMoments] = useState<MomentBatch | null>(null);
   const [momentPiece, setMomentPiece] = useState<MomentPiece | null>(null);
@@ -359,6 +366,8 @@ export function PracticeScreen() {
 
   async function sing(from: "main" | "again" = "main") {
     if (!drill || phase !== "idle" || startingRef.current) return;
+    // At zero hearts (or under a practice ad) the microphone stays shut; the out-of-hearts card stands in the card.
+    if (!marksMayStart()) return;
     startingRef.current = true;
     setStarting(from);
     cleanup();
@@ -447,6 +456,7 @@ export function PracticeScreen() {
       });
       clearTimeout(slow);
       if (!live.current) return;
+      setHearts(result.hearts);
       setGrade(result);
       setTakeUri(uri);
       setPhase("idle");
@@ -491,6 +501,11 @@ export function PracticeScreen() {
       if (!live.current) return;
       setPhase("idle");
       const err = toApiError(e);
+      // Out of hearts (the take refused before it was marked): read them again and show the card, never an error.
+      if (err.code === "PRACTICE_NO_HEARTS") {
+        void refreshHearts();
+        return;
+      }
       setError(err.message);
       if (classifySendFailure(err.code, (e as AxiosError)?.response?.status) !== "refused") {
         setUnsent({ uri, drill: sung, leadIn: lead });
@@ -538,6 +553,10 @@ export function PracticeScreen() {
   const countdown = Math.max(0, Math.ceil(leadIn.current - elapsed));
   const allowance = progress?.drills ?? drill?.allowance ?? null;
   const left = allowance ? Math.max(0, allowance.limit - allowance.used) : null;
+  const limitLine = allowance ? allowanceLine(allowance) : null;
+  const hearts = storedHearts ?? progress?.hearts ?? null;
+  /** Out of hearts with no take in hand: the out-of-hearts card takes the drill card's place (its marks stay). */
+  const outIdle = !!hearts && !canTakeMarked(hearts, new Date()) && phase === "idle";
   const track = progress?.track ?? null;
   const playful = track === "playful";
   const focused = track === "focused";
@@ -677,6 +696,7 @@ export function PracticeScreen() {
             ) : null}
             <PracticeTopBar
               progress={progress}
+              hearts={hearts}
               onOpenProgress={() => {
                 if (busy) return;
                 nav.navigate("PracticeProgress");
@@ -720,6 +740,8 @@ export function PracticeScreen() {
                   />
                 ) : null}
                 <View onLayout={(e) => { drillY.current = e.nativeEvent.layout.y; }}>
+                  {outIdle && hearts ? <OutOfHearts hearts={hearts} onProgress={setProgress} /> : null}
+                  {outIdle && !grade ? null : (
                   <Card style={playful ? { ...styles.card, ...styles.cardPlayful } : styles.card}>
                     {/* Ink, not blue: the eyebrow is a label, not a control (board n-ux-low Q2a c). Playful's is its orange. */}
                     {/* Playful's Doh sits in the card as its one bird (board s-practice-fun/s1), not in a bubble above it;
@@ -774,7 +796,7 @@ export function PracticeScreen() {
                         <Button label={MARKING_LINE[marking]} icon="waiting" loading />
                         <MarkingBar />
                       </>
-                    ) : (
+                    ) : outIdle ? null : (
                       // The main action takes two parts of the row and Hear it one (board n-ux-low Q2a b).
                       <View style={styles.actions}>
                         <Button label={playful ? "Listen" : "Hear it"} icon="hear" variant="secondary" onPress={hear} style={styles.action} snug />
@@ -796,7 +818,7 @@ export function PracticeScreen() {
                         )}
                       </View>
                     )}
-                    {phase === "idle" && ((onward && !onward.same) || resendable) ? (
+                    {phase === "idle" && !outIdle && ((onward && !onward.same) || resendable) ? (
                       <Button label={playful ? "Sing again!" : "Sing it again"} icon="mic" variant="secondary" onPress={() => void sing("again")} loading={starting === "again"} disabled={left === 0 || starting === "main"} />
                     ) : null}
 
@@ -805,9 +827,9 @@ export function PracticeScreen() {
                       <Text style={styles.allowance} accessibilityLiveRegion="polite">
                         {marking === "slow" ? "Your take is safe. On a slow connection it can take up to a minute." : "Marking your take, note by note."}
                       </Text>
-                    ) : allowance ? (
-                      // The count is a label (13); once they are all sung it is good news in a sentence (16).
-                      <Text style={left === 0 ? styles.body : styles.allowance}>{allowanceLine(allowance)}</Text>
+                    ) : limitLine ? (
+                      // Only once the day's marked takes are all sung (the ceiling is never shown as a rule): good news in a sentence.
+                      <Text style={styles.body}>{limitLine}</Text>
                     ) : null}
                     {/* The day's drills done is not the day's play done (audit L54): the arcade and the quests still earn XP,
                         so the card's end points on to them. */}
@@ -841,6 +863,12 @@ export function PracticeScreen() {
                     {grade && playful ? <StarGrade grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
                     {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} showEarned={!rewardToasted} fresh /> : null}
                     {grade ? <DohTip coachId={grade.coachId} /> : null}
+                    {grade ? (
+                      <DoubleXp
+                        take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, xp: grade.reward?.xpGained ?? null }}
+                        onProgress={setProgress}
+                      />
+                    ) : null}
                     {grade && focused ? (
                       <View style={styles.focusRow}>
                         <Text style={styles.focusTuning}>{tuningLine(grade.tuningCents)}</Text>
@@ -850,6 +878,7 @@ export function PracticeScreen() {
                       </View>
                     ) : null}
                   </Card>
+                  )}
                 </View>
               </>
             ) : null}

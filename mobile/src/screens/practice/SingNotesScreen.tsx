@@ -19,15 +19,17 @@ import { ModeHeader } from "../../components/practice/ModeHeader";
 import { ModeResult } from "../../components/practice/ModeResult";
 import { countInFor, hearClip } from "../../lib/modeAudio";
 import { QUARTER_FLAT, intervalParts, modeTitle, noteDue, noteMarks, sungNotes, written } from "../../lib/practiceModes";
+import { useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
-import { AllowanceLine, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
+import { ModeGate, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
 
 export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" | "harmony"; track: PracticeTrack | null }) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
-  const take = useModeTake();
+  const take = useModeTake({ marked: true });
+  const heartsOut = useHeartsOut().out;
   const { sing, error } = useGrade(take);
   const { data, error: loadError, loading, reload, refresh } = useModeExercises(mode);
   const [index, setIndex] = useState(0);
@@ -176,13 +178,15 @@ export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" 
                   marks={noteMarks(grade.marks, sungNotes(ex)).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? null : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  sessionId={grade.sessionId}
+                  hearts={grade.hearts}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 />
               </View>
             ) : null}
             {error ? <ProblemNote>{error}</ProblemNote> : null}
-            {!busy ? <AllowanceLine data={data} /> : null}
+            {!busy ? <ModeGate data={data} /> : null}
 
             {!busy && exercises.length > 1 ? (
               <>
@@ -214,13 +218,13 @@ export function SingNotesScreen({ mode, track }: { mode: "scales" | "intervals" 
             <Button label="Marking…" loading />
           ) : grade ? (
             <>
-              <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
               {next ? <Button label={mode === "scales" ? "Next scale" : mode === "intervals" ? (playful ? "Next jump" : "Next interval") : "Next line"} onPress={() => open((index + 1) % exercises.length)} /> : null}
             </>
           ) : (
             <>
               <Button label={take.playing === "hear" ? "Stop" : playful ? "Listen" : "Hear it"} icon={take.playing === "hear" ? "stop" : "hear"} variant="secondary" onPress={hear} />
-              <Button label={playful ? "Sing it!" : "Sing it"} icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label={playful ? "Sing it!" : "Sing it"} icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
             </>
           )}
         </ModeFooter>

@@ -8,6 +8,7 @@
 import type {
   Drill,
   DrillAllowance,
+  Hearts,
   PracticeBadge,
   PracticeLevel,
   PracticeProgress,
@@ -161,12 +162,79 @@ export function resetTime(resetsAtUtc: string | null | undefined, offsetMinutes?
   return `${h % 12 === 0 ? 12 : h % 12}:${`${m}`.padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 
-/** "7 of 10 marked drills left today", or, once they are sung, a warm last word with when more come. */
-export function allowanceLine(allowance: DrillAllowance, offsetMinutes?: number): string {
+/**
+ * Once the day's marked takes are all sung, a warm last word with when more come; null while any is left (the day's
+ * ceiling guards the marking server and is never shown as a game rule: hearts are the rule).
+ */
+export function allowanceLine(allowance: DrillAllowance, offsetMinutes?: number): string | null {
   const left = Math.max(0, allowance.limit - allowance.used);
-  if (left > 0) return `${left} of ${allowance.limit} marked drills left today`;
+  if (left > 0) return null;
   const when = resetTime(allowance.resetsAtUtc, offsetMinutes);
   return `That's all ${allowance.limit} of today's drills. Well sung! ${when ? `More from ${when}.` : "More tomorrow."}`;
+}
+
+// ── Hearts (C# HeartsDto; web assets/practice-progress.js, same tests) ──
+// A free singer's practice hearts: a marked take under 50 costs one, one comes back every four hours or by a rewarded
+// ad, Pro never runs out, and none is spent in the account's first week. Every number is the server's.
+
+/** The count to show: full through the first week, null on Pro (unlimited). */
+export function heartsShown(h: Hearts | null | undefined): number | null {
+  if (!h || h.unlimited) return null;
+  return h.firstWeekUntilUtc ? h.max : h.hearts;
+}
+
+/** "♥ 4", or "∞" on Pro; "" before the server has said (an older one never does). */
+export function heartsLabel(h: Hearts | null | undefined): string {
+  if (!h) return "";
+  return h.unlimited ? "∞" : `♥ ${heartsShown(h)}`;
+}
+
+/** "4 hearts", "1 heart", "Unlimited hearts with Pro": what a screen reader says for the hearts. */
+export function heartsA11y(h: Hearts | null | undefined): string {
+  if (!h) return "";
+  if (h.unlimited) return "Unlimited hearts with Pro";
+  const n = heartsShown(h) ?? 0;
+  return `${n} ${n === 1 ? "heart" : "hearts"}`;
+}
+
+/** "3:42" (h:mm:ss past an hour) until the next heart comes back, "0:00" once due, null when none is coming (full, Pro). */
+export function nextHeartIn(h: Hearts | null | undefined, now: Date): string | null {
+  if (!h || h.unlimited || !h.nextHeartAtUtc) return null;
+  const at = Date.parse(h.nextHeartAtUtc);
+  if (!Number.isFinite(at)) return null;
+  const total = Math.max(0, Math.ceil((at - now.getTime()) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = `${total % 60}`.padStart(2, "0");
+  return hours > 0 ? `${hours}:${`${minutes}`.padStart(2, "0")}:${seconds}` : `${minutes}:${seconds}`;
+}
+
+/**
+ * Whether a marked take may start (the microphone is never opened otherwise): a heart left, Pro, the first week, or the
+ * next heart already due by the clock. True when the server sent no hearts (an older server): it decides.
+ */
+export function canTakeMarked(h: Hearts | null | undefined, now: Date): boolean {
+  if (!h || h.unlimited || h.hearts > 0) return true;
+  const firstWeek = h.firstWeekUntilUtc ? Date.parse(h.firstWeekUntilUtc) : NaN;
+  if (Number.isFinite(firstWeek) && now.getTime() < firstWeek) return true;
+  const next = h.nextHeartAtUtc ? Date.parse(h.nextHeartAtUtc) : NaN;
+  return Number.isFinite(next) && now.getTime() >= next;
+}
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "Hearts start on Fri 20 Nov" while the first week lasts, on the phone's own calendar; null otherwise. `offsetMinutes`
+ * is `Date.getTimezoneOffset()` at that moment, passed in so the wording is testable (as `resetTime`).
+ */
+export function heartsStartLine(h: Hearts | null | undefined, now: Date, offsetMinutes?: number): string | null {
+  if (!h || h.unlimited || !h.firstWeekUntilUtc) return null;
+  const t = Date.parse(h.firstWeekUntilUtc);
+  if (!Number.isFinite(t) || t <= now.getTime()) return null;
+  const offset = offsetMinutes ?? new Date(t).getTimezoneOffset();
+  const local = new Date(t - offset * 60_000);
+  return `Hearts start on ${WEEKDAYS[local.getUTCDay()]} ${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]}`;
 }
 
 // ── Streak reminders ──────────────────────────────────────────────────────────

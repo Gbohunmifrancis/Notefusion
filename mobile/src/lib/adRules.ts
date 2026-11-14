@@ -109,3 +109,103 @@ export function fastLaneArmed(earnedAt: number | null, now: number): boolean {
 export const FAST_LANE_BUTTON = "Watch an ad · fast lane";
 export const FAST_LANE_READY = "Fast lane for your next send · 10 min";
 export const FAST_LANE_NOT_YET = "We couldn't confirm the ad yet, so it may go in the usual lane.";
+
+// ── Practice (hearts and doubled XP) ──────────────────────────────────────────
+
+/** What a heart ad is watched for, as AdMob hands it to the server (`customData`). */
+export const HEART_TARGET = "hearts";
+
+/** What a double-XP ad is watched for: the practice session the take was recorded as. */
+export function xpTarget(sessionId: string): string {
+  return `xp:${sessionId}`;
+}
+
+/** The account as Practice's ads read it: the server's `Subscription`, or any part of it. */
+export interface PracticeAdAccount {
+  isActive?: boolean;
+  showAds?: boolean;
+  adPracticeUnitId?: string | null;
+}
+
+/** The hearts as Practice's ads read them (C# `HeartsDto`). */
+export interface PracticeAdHearts {
+  unlimited: boolean;
+  heartAdsLeft: number;
+  doubleXpAdsLeft: number;
+}
+
+/** Practice's rewarded unit (a heart back, a take's XP doubled): beside `showAds` only, never for Pro. */
+export function practiceRewardUnit(account: PracticeAdAccount | null | undefined): string | null {
+  if (!account?.showAds || account.isActive) return null;
+  const unit = account.adPracticeUnitId?.trim();
+  return unit ? unit : null;
+}
+
+/** "Watch an ad · +1 ♥" on the out-of-hearts card: the unit, while one of the day's heart ads is left. */
+export function heartAdUnit(hearts: PracticeAdHearts | null | undefined, account: PracticeAdAccount | null | undefined): string | null {
+  if (!hearts || hearts.unlimited || !(hearts.heartAdsLeft > 0)) return null;
+  return practiceRewardUnit(account);
+}
+
+/** The mark a take needs before its XP may be doubled (the server's `PracticeRules.PassScore`). */
+export const DOUBLE_XP_FROM = 80;
+
+/**
+ * "Watch an ad · double +N XP" under a take marked 80 or more (the server's `PassScore`): a free singer, the take's
+ * session named, a unit given and one of the day's double-XP ads left.
+ */
+export function canDoubleXp(
+  grade: { score: number; sessionId?: string | null; hearts?: PracticeAdHearts | null } | null | undefined,
+  account: PracticeAdAccount | null | undefined,
+): boolean {
+  if (!grade || grade.score < DOUBLE_XP_FROM || !grade.sessionId) return false;
+  const h = grade.hearts;
+  if (!h || h.unlimited || !(h.doubleXpAdsLeft > 0)) return false;
+  return practiceRewardUnit(account) !== null;
+}
+
+
+export function doubleXpButton(xp: number | null | undefined): string {
+  return typeof xp === "number" && xp > 0 ? `Watch an ad · double +${xp} XP` : "Watch an ad · double this XP";
+}
+
+export const HEART_BUTTON = "Watch an ad · +1 ♥";
+export const HEART_BACK = "A heart is back.";
+export const XP_NOT_YET = "We couldn't confirm the ad yet. Your XP may take a minute.";
+
+/**
+ * Asks `check` every `everyMs`, at most `times` times, until it says yes: the server's word after a rewarded ad (AdMob
+ * tells it a moment after the ad closes). A read that fails is a no.
+ */
+export async function pollUntil(
+  check: () => Promise<boolean>,
+  everyMs: number = REWARD_CHECK_EVERY_MS,
+  times: number = REWARD_CHECKS,
+): Promise<boolean> {
+  for (let i = 0; i < times; i++) {
+    await new Promise((r) => setTimeout(r, everyMs));
+    if (await check().catch(() => false)) return true;
+  }
+  return false;
+}
+
+/** The heart ad is counted once the hearts are more than they were just before it. */
+export function heartsRose(before: number | null | undefined, after: { hearts: number } | null | undefined): boolean {
+  return typeof before === "number" && !!after && after.hearts > before;
+}
+
+/** The double-XP ad is counted once the singer's XP is more than it was just before it. */
+export function xpRose(before: number | null | undefined, after: number | null | undefined): boolean {
+  return typeof before === "number" && typeof after === "number" && after > before;
+}
+
+/** One quiet line for a practice ad that gave nothing (never a dialog); null when there is nothing to say. */
+export function practiceAdLine(outcome: "earned" | "dismissed" | "failed" | "blocked"): string | null {
+  if (outcome === "failed") return REWARD_NO_AD;
+  if (outcome === "blocked") return "An ad can't play while the microphone is on.";
+  return null;
+}
+
+export function xpDoubledLine(xp: number | null | undefined): string {
+  return typeof xp === "number" && xp > 0 ? `XP doubled: +${xp} XP` : "Your XP is doubled.";
+}

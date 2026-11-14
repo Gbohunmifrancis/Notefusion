@@ -25,7 +25,7 @@ import { useReducedMotion } from "react-native-reanimated";
 
 import { practiceApi } from "../../api/endpoints";
 import { toApiError } from "../../api/client";
-import type { CarolDrill, CarolsPath, GradeResult, NoteEvent } from "../../api/types";
+import type { CarolDrill, CarolsPath, GradeResult, Hearts, NoteEvent } from "../../api/types";
 import { Screen } from "../../components/Screen";
 import { Button } from "../../components/Button";
 import { ProblemNote } from "../../components/ProblemNote";
@@ -35,6 +35,8 @@ import { GradeMarks } from "../../components/GradeMarks";
 import { Sheet, SheetActions } from "../../components/Sheet";
 import { ModeHeader } from "../../components/practice/ModeHeader";
 import { StarGrade } from "../../components/practice/StarGrade";
+import { OutOfHearts } from "../../components/practice/OutOfHearts";
+import { DoubleXp } from "../../components/practice/DoubleXp";
 import { Confetti } from "../../components/practice/Confetti";
 import { Art } from "../../components/practice/Art";
 import { CostumedArt } from "../../components/season/Costume";
@@ -68,6 +70,7 @@ import { noteDueAt, partSeconds } from "../../lib/take";
 import { synthesizeVoicesWavBase64 } from "../../lib/synth";
 import { showToast } from "../../lib/toast";
 import { MicDenied, useModeTake } from "../../lib/useModeTake";
+import { refreshHearts, setHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import type { RootStackParams } from "../../navigation/types";
@@ -87,7 +90,8 @@ export function SeasonPathScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const route = useRoute<RouteProp<RootStackParams, "SeasonPath">>();
   const reduceMotion = useReducedMotion();
-  const take = useModeTake();
+  const take = useModeTake({ marked: true });
+  const { hearts, out: heartsOut } = useHeartsOut();
   const season: SeasonName = route.params?.season === "halloween" ? "halloween" : "christmas";
   const words = seasonWords(season);
   const tint = seasonTint(c, season);
@@ -197,6 +201,7 @@ export function SeasonPathScreen() {
       });
       if (!got || !live.current) return;
       const result = got.value;
+      setHearts(result.hearts);
       setGrade({ index: d.step.index, result });
       void logAnalyticsEvent(words.marked, { drill: d.drill.id, step: d.step.index, score: result.score });
       const moment = acknowledgeGrade(result);
@@ -213,7 +218,11 @@ export function SeasonPathScreen() {
       }
       void load(true);
     } catch (e) {
-      if (live.current) setError(e instanceof MicDenied ? e.message : toApiError(e).message);
+      if (!live.current) return;
+      const err = e instanceof MicDenied ? null : toApiError(e);
+      // Out of hearts: read again, and the drill's start becomes the out-of-hearts card; no error line.
+      if (err?.code === "PRACTICE_NO_HEARTS") void refreshHearts();
+      else setError(err ? err.message : (e as Error).message);
     }
   }
 
@@ -292,6 +301,7 @@ export function SeasonPathScreen() {
                   error={error}
                   left={left}
                   allowanceText={allowance ? allowanceLine(allowance) : null}
+                  outOfHearts={heartsOut ? hearts : null}
                   onHear={() => hear(d)}
                   onSing={() => void sing(d)}
                   onNext={passedNow && nextStep ? () => choose(nextStep) : null}
@@ -403,6 +413,7 @@ function OpenDrill({
   error,
   left,
   allowanceText,
+  outOfHearts,
   onHear,
   onSing,
   onNext,
@@ -421,6 +432,8 @@ function OpenDrill({
   error: string | null;
   left: number | null;
   allowanceText: string | null;
+  /** The hearts at zero: the out-of-hearts card in the start's place. */
+  outOfHearts: Hearts | null;
   onHear: () => void;
   onSing: () => void;
   onNext: (() => void) | null;
@@ -522,6 +535,11 @@ function OpenDrill({
           <Button label="Marking your take…" icon="waiting" loading />
           <MarkingBar />
         </View>
+      ) : outOfHearts ? (
+        <>
+          {onNext ? <Button label={nextLabel} icon="next" iconPosition="right" onPress={onNext} variant="secondary" /> : null}
+          <OutOfHearts hearts={outOfHearts} />
+        </>
       ) : onNext ? (
         <View style={styles.actions}>
           <Button label={playful ? "Again!" : "Sing it again"} icon="mic" variant="secondary" onPress={onSing} loading={take.starting} disabled={left === 0} style={styles.action} />
@@ -544,6 +562,7 @@ function OpenDrill({
       {error ? <ProblemNote>{error}</ProblemNote> : null}
       {grade && playful ? <StarGrade grade={grade} notes={drill.notes} fresh /> : null}
       {grade && !playful ? <GradeMarks grade={grade} notes={drill.notes} fresh /> : null}
+      {grade ? <DoubleXp take={{ score: grade.score, sessionId: grade.sessionId, hearts: grade.hearts, xp: grade.reward?.xpGained ?? null }} /> : null}
     </View>
   );
 }

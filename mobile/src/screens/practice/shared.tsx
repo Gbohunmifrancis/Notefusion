@@ -14,11 +14,13 @@ import { ProblemNote } from "../../components/ProblemNote";
 import { MarkingBar } from "../../components/practice/MarkingBar";
 import { ModeHeader } from "../../components/practice/ModeHeader";
 import { ModePath } from "../../components/practice/ModePath";
+import { OutOfHearts } from "../../components/practice/OutOfHearts";
 import { Screen } from "../../components/Screen";
 import { showToast } from "../../lib/toast";
 import { logAnalyticsEvent } from "../../lib/analytics";
 import { countInFor, takeClip } from "../../lib/modeAudio";
 import { allowanceLine } from "../../lib/practiceProgress";
+import { refreshHearts, setHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { acknowledgeGrade } from "../../lib/practiceReward";
 import { modePath, modeTitle, pathStarsLabel, takeSeconds, unitJustCompleted, type ModePath as Path } from "../../lib/practiceModes";
 import { MicDenied, type useModeTake } from "../../lib/useModeTake";
@@ -72,11 +74,15 @@ export function useGrade(take: Take) {
         send: (uri) => practiceApi.gradeMode(uri, ex.id, countIn.seconds),
       });
       if (!got) return null;
+      setHearts(got.value.hearts);
       acknowledgeGrade({ score: got.value.score, reward: got.value.reward });
       void logAnalyticsEvent("practice_mode_marked", { mode: ex.mode, exercise: ex.id, score: got.value.score });
       return { grade: got.value, uri: got.uri };
     } catch (e) {
-      setError(e instanceof MicDenied ? e.message : toApiError(e).message);
+      const err = e instanceof MicDenied ? null : toApiError(e);
+      // Out of hearts: the hearts are read again and the out-of-hearts card says it, not an error line.
+      if (err?.code === "PRACTICE_NO_HEARTS") void refreshHearts();
+      else setError(err ? err.message : (e as Error).message);
       return null;
     }
   }, [take]);
@@ -133,10 +139,19 @@ export function ModeState({ loading, error, onRetry }: { loading: boolean; error
   );
 }
 
+/** The day's end once every marked take is sung (the server's sentence); nothing while any is left. */
 export function AllowanceLine({ data }: { data: PracticeMode | null }) {
   const styles = useThemedStyles(makeStyles);
-  if (!data) return null;
-  return <Text style={styles.allowance}>{allowanceLine(data.allowance)}</Text>;
+  const line = data ? allowanceLine(data.allowance) : null;
+  if (!line) return null;
+  return <Text style={styles.allowance}>{line}</Text>;
+}
+
+/** Under a mode's exercise: the out-of-hearts card at zero (in the start's place), else the day's end when it comes. */
+export function ModeGate({ data }: { data: PracticeMode | null }) {
+  const { hearts, out } = useHeartsOut();
+  if (out && hearts) return <OutOfHearts hearts={hearts} />;
+  return <AllowanceLine data={data} />;
 }
 
 /** Whether the day's marked drills are all used (a take would be refused). */

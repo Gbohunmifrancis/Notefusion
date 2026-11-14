@@ -37,10 +37,11 @@ import {
   type SpeedStep,
 } from "../../lib/practiceModes";
 import { rewardMoment } from "../../lib/practiceProgress";
+import { useHeartsOut } from "../../lib/practiceHearts";
 import { useModeTake } from "../../lib/useModeTake";
 import { fonts, radii, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
-import { AllowanceLine, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
+import { ModeGate, LiveDot, ModeFooter, ModeState, noneLeft, useGrade, useModeExercises, ModePathView, useModePath } from "./shared";
 
 /** The exercise at one speed: the same notes, that speed's id, tempo and grader. */
 function atSpeed(ex: PracticeExercise, s: SpeedStep): PracticeExercise {
@@ -50,7 +51,8 @@ function atSpeed(ex: PracticeExercise, s: SpeedStep): PracticeExercise {
 export function RunsScreen({ track }: { track: PracticeTrack | null }) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
-  const take = useModeTake();
+  const take = useModeTake({ marked: true });
+  const heartsOut = useHeartsOut().out;
   const { sing, error } = useGrade(take);
   const { data, error: loadError, loading, reload, refresh } = useModeExercises("runs");
   const [code, setCode] = useState<string | null>(null);
@@ -232,6 +234,8 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
                   marks={noteMarks(grade.marks, sung.notes).map((m) => ({ key: m.index, text: m.text, sub: m.cents, tone: m.tone }))}
                   legend={playful ? null : "✓ in tune · ~ close · struck through: off. Numbers are cents off."}
                   reward={grade.reward}
+                  sessionId={grade.sessionId}
+                  hearts={grade.hearts}
                   coachId={grade.marks?.coachId}
                   playful={playful}
                 >
@@ -249,7 +253,7 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
             ) : null}
 
             {error ? <ProblemNote>{error}</ProblemNote> : null}
-            {!busy ? <AllowanceLine data={data} /> : null}
+            {!busy ? <ModeGate data={data} /> : null}
 
             {!busy && unit.length > 1 ? (
               <>
@@ -284,7 +288,7 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
             <Button label="Marking…" loading />
           ) : grade ? (
             <>
-              <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Again" variant="secondary" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
               {next ? (
                 <Button label={`Try ${next.percent}%`} onPress={() => choose(next.percent)} />
               ) : nextRun ? (
@@ -294,7 +298,7 @@ export function RunsScreen({ track }: { track: PracticeTrack | null }) {
           ) : (
             <>
               <Button label={take.playing === "hear" ? "Stop" : "Hear it"} icon={take.playing === "hear" ? "stop" : "hear"} variant="secondary" onPress={() => hear(false)} />
-              <Button label="Sing it" icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />
+              {heartsOut ? null : <Button label="Sing it" icon="mic" onPress={() => void start()} loading={take.starting} disabled={noneLeft(data)} />}
             </>
           )}
         </ModeFooter>
