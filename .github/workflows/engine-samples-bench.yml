@@ -3,6 +3,9 @@
 # then and now, against the sheet its owner kept (server/tests/accuracy/feedback_samples.py). The recordings never leave
 # the runner and are deleted as each is read; only the scores (no names) are kept, as the job's summary and artifact.
 #
+# "profile" reads the same recordings for how they were made and which way the queue would read them, with the separation
+# model as production has it (server/tests/accuracy/take_profile.py): numbers only, in the job's log and artifact.
+#
 # Runs by hand (choose the branch to measure a change before merging it).
 #   Secret:   ENGINE_SAMPLES_KEY (the API's EngineSamples__Key, 32+ characters)
 #   Variable: API_URL (default https://api.notefusion.studio)
@@ -15,6 +18,11 @@ on:
         description: "How many recordings, newest first"
         type: string
         default: "200"
+      what:
+        description: "scores: today's engine against the kept sheets. profile: how the recordings were made and read"
+        type: choice
+        options: [scores, profile]
+        default: scores
 
 permissions:
   contents: read
@@ -45,7 +53,26 @@ jobs:
           # basic-pitch pins tensorflow (no 3.12 wheels); install without deps as in the Dockerfile
           pip install --no-deps basic-pitch==0.4.0
 
+      - name: The separation model, as the image has it
+        if: ${{ inputs.what == 'profile' }}
+        run: |
+          mkdir -p models
+          curl -sSL --retry 3 -o models/UVR-MDX-NET-Voc_FT.onnx \
+            "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx"
+          echo "534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111  models/UVR-MDX-NET-Voc_FT.onnx" | sha256sum -c -
+
+      - name: Profile them
+        if: ${{ inputs.what == 'profile' }}
+        env:
+          ENGINE_SAMPLES_KEY: ${{ secrets.ENGINE_SAMPLES_KEY }}
+          API_URL: ${{ vars.API_URL || 'https://api.notefusion.studio' }}
+          NF_ALLOW_NO_AUTH: "1"
+          NF_MDX_MODEL_PATH: ${{ github.workspace }}/server/models/UVR-MDX-NET-Voc_FT.onnx
+          LIMIT: ${{ inputs.limit || '40' }}
+        run: python -m tests.accuracy.take_profile --api "$API_URL" --limit "$LIMIT" --out take-profile.json
+
       - name: Run the engine on them
+        if: ${{ inputs.what != 'profile' }}
         env:
           ENGINE_SAMPLES_KEY: ${{ secrets.ENGINE_SAMPLES_KEY }}
           API_URL: ${{ vars.API_URL || 'https://api.notefusion.studio' }}
@@ -58,5 +85,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: engine-feedback-bench
-          path: server/feedback-samples.json
+          path: |
+            server/feedback-samples.json
+            server/take-profile.json
           if-no-files-found: ignore
