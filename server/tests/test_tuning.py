@@ -68,7 +68,7 @@ def test_a_submitted_job_runs_under_its_tuning_and_a_restart_keeps_it(monkeypatc
                                    midi_base64="bWk=", notes=[], solfa_lines=[], overall_confidence=1.0)
 
     monkeypatch.setattr(queue_mod, "transcribe", transcribe)
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     journal = JobJournal(tmp_path / "journal")
     audio = journal.dir / "cccc.wav"
     audio.write_bytes(b"RIFF")

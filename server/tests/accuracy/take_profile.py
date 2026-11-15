@@ -140,10 +140,8 @@ def _against(result, kept: dict | None) -> dict:
 
 def both_ways(path: Path, work: Path, kept: dict | None) -> dict:
     """The take read as a voice alone and as a song (separated, the stem read on the take's own clock), whichever the
-    queue chose, each against the kept sheet; and how loud the separated backing is beside the take, which is what
-    tells a band from a voice when the band check is unsure."""
-    import librosa
-
+    queue chose, each against the kept sheet; and the backing's share of the separated take, which is what tells a
+    band from a voice when the band check is unsure (``separate.BAND_MIN_BACKING_DB``)."""
     from app.pipeline import separate
     from app.pipeline.transcriber import transcribe
 
@@ -160,11 +158,7 @@ def both_ways(path: Path, work: Path, kept: dict | None) -> dict:
         if not backing.exists():
             separate.separate_file(path, vocals, backing_path=backing)
         row["share_db"] = round(float(separate.voice_share_db(vocals, backing)), 1)
-        b, _ = librosa.load(str(backing), sr=22_050, mono=True)
-        m, _ = librosa.load(str(path), sr=22_050, mono=True)
-        n = min(b.size, m.size)
-        row["backing_db"] = round(10.0 * np.log10(max(1e-12, float(np.mean(b[:n] ** 2)))
-                                                  / max(1e-12, float(np.mean(m[:n] ** 2)))), 1)
+        row["backing_db"] = round(float(separate.backing_share_db(vocals, backing)), 1)
         row["song"] = _against(transcribe(vocals, mode="melody", tempo_source=path, chord_source=backing,
                                           audio_preview=False), kept)
     except Exception as exc:  # noqa: BLE001

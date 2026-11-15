@@ -181,7 +181,7 @@ def read_take(take: Path, work: Path, fast: bool = False, song_start: bool = Tru
     trail: dict = {}
     peaks = separate.accompaniment(take)
     trail["peaks"] = round(float(peaks), 2)
-    if peaks < separate.ACCOMPANIMENT_MIN_PEAKS:
+    if peaks < separate.ACCOMPANIMENT_UNSURE_PEAKS:
         trail["read"] = "solo"
         return transcribe(take, mode="melody", fast=fast, audio_preview=False), trail
 
@@ -189,6 +189,12 @@ def read_take(take: Path, work: Path, fast: bool = False, song_start: bool = Tru
     vocals, backing = work / "vocals.wav", work / "backing.wav"
     if not backing.exists():
         separate.separate_file(take, vocals, backing_path=backing)
+    if peaks < separate.ACCOMPANIMENT_MIN_PEAKS:
+        # Too near the line to call: what is left in the backing says whether a band played.
+        trail["backing_db"] = round(float(separate.backing_share_db(vocals, backing)), 1)
+        if trail["backing_db"] < separate.BAND_MIN_BACKING_DB:
+            trail["read"] = "solo"
+            return transcribe(take, mode="melody", fast=fast, audio_preview=False), trail
     share = separate.voice_share_db(vocals, backing)
     trail["share_db"] = round(float(share), 1)
 

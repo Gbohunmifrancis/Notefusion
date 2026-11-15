@@ -210,7 +210,7 @@ def test_recovery_sweeps_files_no_entry_owns(monkeypatch, tmp_path):
     (journal.dir / "README").write_text("not ours")
     gate = __import__("threading").Event()
     monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kw: (gate.wait(5), _result())[1])
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
     try:
         assert queue.recover() == 1

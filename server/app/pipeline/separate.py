@@ -408,6 +408,20 @@ def _separate_here(wav_path: Path, out_path: Path, progress=lambda f: None,
 # high on Vocadito's phone-and-room noise as on a band.
 ACCOMPANIMENT_SECONDS = 60.0
 ACCOMPANIMENT_MIN_PEAKS = 5.0
+# Just under that line the count cannot say, and being wrong is not even: a song read as a voice
+# alone comes back as a sheet of the band's notes (a real singer's take that counted 4.7: none of
+# its notes right), where a voice separated for nothing only waits.  A song caught off a phone's
+# loudspeaker counts lower than its file: the lowest of ten was 5.0 to 5.1 however it was heard.
+# So from here up to the line the take is separated all the same, and what is left in the backing
+# decides (``BAND_MIN_BACKING_DB``).  Of 122 solo takes (Vocadito's 40 singers as recorded and as
+# a phone and a room hear them, and two studio vocals) 3 count 4 to 5 and pay that wait; of 103
+# song takes 1 did, and is now isolated.  A song that counts under 4 (one of the 33 real ones,
+# 2.6 to 2.9 however heard) is still missed: 104 of the 122 voices count 2 to 4.
+ACCOMPANIMENT_UNSURE_PEAKS = 4.0
+# The backing's share of a separated take, in dB: a band leaves most of the take there (songs
+# -12.6 to 0, the one unsure of -3.1), a voice alone its breath and the room (-42.7 to -11.6,
+# those unsure of -13.7 and under).
+BAND_MIN_BACKING_DB = -8.0
 _CQT_BINS_PER_OCTAVE = 36
 # A vocal stem this far under the mix holds no voice: the upload was instruments only (an
 # instrumental lead measured -36 to -60 dB, a sung song -0.3 to -12 dB), and the melody is
@@ -457,16 +471,25 @@ def has_accompaniment(path: Path) -> bool:
     return accompaniment(path) >= ACCOMPANIMENT_MIN_PEAKS
 
 
-def voice_share_db(vocals_path: Path, backing_path: Path) -> float:
-    """The vocal stem's share of the mix's energy in dB (0 is all voice)."""
+def _stem_powers(vocals_path: Path, backing_path: Path) -> tuple[float, float]:
     import soundfile as sf
 
     vocals, _ = sf.read(str(vocals_path), dtype="float32")
     backing, _ = sf.read(str(backing_path), dtype="float32")
     n = min(len(vocals), len(backing))
-    voice = float(np.mean(vocals[:n] ** 2)) if n else 0.0
-    rest = float(np.mean(backing[:n] ** 2)) if n else 0.0
+    return (float(np.mean(vocals[:n] ** 2)) if n else 0.0, float(np.mean(backing[:n] ** 2)) if n else 0.0)
+
+
+def voice_share_db(vocals_path: Path, backing_path: Path) -> float:
+    """The vocal stem's share of the mix's energy in dB (0 is all voice)."""
+    voice, rest = _stem_powers(vocals_path, backing_path)
     return float(10.0 * np.log10(max(voice, 1e-12) / max(voice + rest, 1e-12)))
+
+
+def backing_share_db(vocals_path: Path, backing_path: Path) -> float:
+    """The backing's share of the mix's energy in dB (0 is no voice at all)."""
+    voice, rest = _stem_powers(vocals_path, backing_path)
+    return float(10.0 * np.log10(max(rest, 1e-12) / max(voice + rest, 1e-12)))
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised through _separate_in_child

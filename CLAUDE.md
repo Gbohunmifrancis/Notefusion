@@ -374,6 +374,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   leaked notes used to start the sheet before the singer; `NF_SONG_BLEED=0` off).
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
+  A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
+  phone's speaker counts 5.0 to 5.1 at its lowest, and one that counted 4.7 was read as a voice alone, none of its notes
+  right) is separated all the same and its backing decides (`queue.BAND_UNSURE`, `separate.backing_share_db` against
+  `BAND_MIN_BACKING_DB` -8: songs leave -12.6 to 0 dB there, a voice alone -42.7 to -11.6): a band, and the stem is read
+  as any song's (that take now 67% of its notes, the doh right); none, and the take is read as the voice alone it always
+  was, after the wait (3 of 122 solo takes; a song counting under 4 is still missed).
   Every separation (a link, `separate=true`, or a band the queue heard in a
   melody upload) checks the stem for a voice (`separate.voice_share_db`): a stem with none gives way to the mixture, and
   one whose sheet has fewer than max(4, seconds/10) notes to the mixture's sheet when that has more; a mixture is
