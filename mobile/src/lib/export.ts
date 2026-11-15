@@ -187,6 +187,46 @@ export async function exportMidi(
 }
 
 
+/**
+ * Shares a song's backing (the band with the voice taken out, an MP3) as `<title>-backing.mp3`, to sing or record over
+ * in another app. `uri` is the file the Result already plays it from, when it has one; otherwise, or when that file
+ * has gone from the cache, `fetch` brings the bytes. A Pro feature: the caller gates it.
+ */
+export async function exportBacking(
+  uri: string | null,
+  fetch: () => Promise<Uint8Array | null>,
+  title: string,
+): Promise<ExportOutcome> {
+  if (!(await Sharing.isAvailableAsync())) {
+    return { ok: false, reason: "unavailable", message: "Sharing isn't available on this device." };
+  }
+
+  try {
+    const file = new File(Paths.cache, `${safeFileName(title)}-backing.mp3`);
+    if (file.exists) file.delete();
+    let copied = false;
+    if (uri) {
+      try {
+        await new File(uri).copy(file);
+        copied = true;
+      } catch {
+        // The cache was emptied under it: fetched below.
+      }
+    }
+    if (!copied) {
+      const bytes = await fetch();
+      if (!bytes || bytes.byteLength === 0) {
+        return { ok: false, reason: "empty", message: "This sheet's backing is no longer kept." };
+      }
+      file.write(bytes);
+    }
+
+    await Sharing.shareAsync(file.uri, { mimeType: "audio/mpeg", dialogTitle: `Backing track: ${title}`, UTI: "public.mp3" });
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: "failed", message: "Could not get the backing track. Check your connection and try again." };
+  }
+}
 
 /** What the PDF says about the piece above and below the stave. */
 export interface PdfMeta {

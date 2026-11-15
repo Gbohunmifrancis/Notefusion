@@ -3,6 +3,8 @@
 // and /compare: NoteFusion beside the apps people name when they search. Each tool page is the tool: the home page's
 // own try box (assets/preview.js and its helpers, the same element ids), a 30-second preview with no account, and the
 // home page's real sample sheet; then how it works, what it writes, honest limits and the questions people ask.
+// A page for something that is Pro's (`pro: true`, the backing track maker) has no try box, as 30 seconds on the page
+// cannot show it: one button into the app instead, the kicker says "With Pro", and the index lists it apart.
 //
 // The searches they answer were read off Google's suggestions and Play's results in October 2026 (docs/STORE_LISTING.md
 // keeps the store side). No ads on these pages (`page({ ads: false })`): they are the site's front doors, and the
@@ -15,7 +17,7 @@ import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
 /** The pages' own date for the sitemap: change it when the words change, so a rebuild stays byte-for-byte the same. */
-export const TOOLS_UPDATED = "2026-10-22";
+export const TOOLS_UPDATED = "2026-11-15";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.notefusion.com";
 
@@ -49,6 +51,18 @@ ${linkFirst ? `${link}\n${main}` : `${main}\n${link}`}
     <div class="try-section" id="try-section"></div>
     <p class="try-status" id="try-status" aria-live="polite"></p>
     <p class="try-note">Your first 30 seconds right here, with no account; an uploaded file is cut to its first 30 seconds. <a class="try-signup" href="/app?signup=1">Create a free account</a> for 1 full transcription, then 1 every week, saved to your library.</p>
+  </div>
+</div>`;
+}
+
+/** A Pro tool's way in, where the others have the try box: one button into the app, and what is free there. */
+function openBox(t) {
+  return `<div class="home tool-try">
+  <div class="try-box">
+    <div class="try-main">
+      <a class="btn btn-primary" href="/app?utm_source=tool-${t.slug}" data-track="Tool: ${t.slug} open app">${icon("upload")}${escapeHtml(t.open)}</a>
+    </div>
+    <p class="try-note">${t.openNote}</p>
   </div>
 </div>`;
 }
@@ -304,6 +318,56 @@ ${WORSHIP_HYMNS.map((slug) => {
     ],
     guides: ["how-to-write-solfa-for-praise-and-worship-songs", "how-to-teach-a-choir-a-new-song", "satb-parts-explained", "tonic-solfa-for-keyboard-players", "how-to-choose-the-right-key-for-your-choir", "how-to-find-the-doh-of-a-song"],
   },
+  {
+    slug: "backing-track-maker",
+    name: "Backing track maker",
+    pro: true,
+    title: "Backing Track Maker: Remove Vocals from a Song | NoteFusion",
+    description: "Upload a song and NoteFusion takes the singer out, leaving the band: an instrumental backing track that plays under the solfa and downloads as an MP3 with Pro.",
+    h1: "Turn a song into a backing track",
+    dek: "Upload a song and NoteFusion lifts the singer out of it. What is left is the band: a backing track that plays under the song’s Tonic Solfa while you rehearse, and downloads as an MP3 with Pro.",
+    summary: "A song’s band without the singer, to rehearse over. The MP3 download is Pro.",
+    open: "Upload a song in the app",
+    openNote: `A free account’s first transcription can be a song with its band, so you hear the backing under the solfa before you pay. Downloading it as an MP3 is part of <a href="/app?upgrade=1">Pro</a>.`,
+    body: () => `<h2>Can I remove the vocals from a song and keep the instrumental?</h2>
+<p>Yes. Upload the song to NoteFusion and choose “Voice with instruments”. It separates the singer from the band, writes the singer’s tune out in Tonic Solfa and staff notation, and keeps what is left, the band without the lead voice, as the song’s backing. Singers also call this an instrumental, a karaoke track or, in Nigeria, a freebeat. The backing plays under the solfa in the app, and Pro members download it as an MP3.</p>
+
+<h2>How to make a backing track from a song</h2>
+<ol>
+  <li><strong>Upload the song.</strong> In the app, upload the recording from your phone or computer (MP3, WAV, M4A, FLAC or OGG, up to 25 MB), then choose “Voice with instruments”.</li>
+  <li><strong>NoteFusion separates it.</strong> The singer is lifted out and written down as solfa and staff; the band is kept as the backing. A song is read for up to six minutes.</li>
+  <li><strong>Rehearse over it.</strong> Press Play: the band plays quietly under the solfa, in time with it. The Song backing switch turns it on or off, and the Solfa and Backing balance sets how loud each is.</li>
+  <li><strong>Download it.</strong> With Pro, open Download in the web app (Export in the Android app) and choose the backing track. It saves as an MP3 named after your sheet.</li>
+</ol>
+
+<h2>What you get</h2>
+<ul>
+  <li><strong>The band without the lead voice</strong>, as one MP3 file you can play in any music app, send to your choir or sing over.</li>
+  <li><strong>The tune beside it.</strong> The same upload gives you the singer’s line in Tonic Solfa and on the staff, in the song’s key, so you can see what to sing while the band plays.</li>
+  <li><strong>Kept with your sheet.</strong> The backing stays in your library with the sheet for as long as you keep the sheet, and goes when you delete it.</li>
+</ul>
+
+<h2>Honest limits</h2>
+<ul>
+  <li><strong>Your own uploads only.</strong> A song brought in from a YouTube, Spotify or Apple Music link plays its backing while its sheet is open, but that backing is never kept and cannot be downloaded.</li>
+  <li><strong>Rehearsal quality.</strong> The MP3 is mono and small (about 2 MB for a six-minute song). It is made for practising and for leading a rehearsal, not for a studio release.</li>
+  <li><strong>It is the same recording with the voice taken out.</strong> A trace of the lead singer can remain, and backing singers usually stay with the band.</li>
+  <li><strong>It stays in the song’s key.</strong> You can transpose the sheet for your choir, but the backing cannot move with it, so it is switched off while the sheet is transposed, and the download is always in the key the song was recorded in.</li>
+  <li><strong>Use recordings you have the right to use.</strong> A backing made from someone else’s song is still their recording.</li>
+</ul>
+
+<h2>What is free and what is Pro</h2>
+<p>A free account starts with 1 transcription that has everything Pro has, a song with its band included: you get the solfa, the staff and the backing playing under them. After that, songs with a band need Pro, or you can buy just that one song. Downloading the backing as an MP3 is part of Pro, along with MusicXML and MIDI.</p>`,
+    faq: [
+      { q: "How do I remove the vocals from a song?", a: "Upload the song in NoteFusion (notefusion.studio/app, or the Android app) and choose “Voice with instruments”. NoteFusion separates the singer from the band, writes the tune in Tonic Solfa and staff notation, and keeps the band without the lead voice as the song’s backing track." },
+      { q: "Is the backing track maker free?", a: "Hearing it is free once: a free account’s first transcription can be a song with its band, and its backing plays under the solfa. Downloading the backing as an MP3 is part of Pro." },
+      { q: "Can I download the instrumental of a YouTube song?", a: "No. A song from a YouTube, Spotify or Apple Music link plays its backing while its sheet is open, but that backing is never kept or downloaded. The download is for recordings you upload yourself." },
+      { q: "What quality is the MP3?", a: "It is a small mono MP3, about 2 MB for a six-minute song, made for practice and rehearsal rather than a studio release. A trace of the lead voice can remain, and backing singers usually stay with the band." },
+      { q: "Can I change the key of the backing track?", a: "Not yet. The backing stays in the key the song was recorded in. You can transpose the sheet for your choir, and the backing is switched off while the sheet is in another key." },
+      { q: "Does it work on a phone?", a: "Yes. The web app works in a phone’s browser, and the Android app does the same with the same account. On Android the backing is shared from Export, so you can save it or send it to another app." },
+    ],
+    guides: ["how-to-teach-a-choir-a-new-song", "how-to-transcribe-a-song-into-tonic-solfa"],
+  },
 ];
 
 /** The hymns the worship-songs page lists, in the order people sing them most; every one must be published. */
@@ -409,14 +473,20 @@ ${found.map((p) => `  <li><a href="${p.url}">${escapeHtml(p.title)}</a></li>`).j
 </ul>`;
 }
 
+/** The free tools (each with the try box), and the pages for what is Pro's. */
+const FREE_TOOLS = TOOLS.filter((t) => !t.pro);
+const PRO_TOOLS = TOOLS.filter((t) => t.pro);
+const toolLine = (t) => `  <li><a href="${TOOLS_PATH}/${t.slug}">${escapeHtml(t.name)}</a> <span>${escapeHtml(t.summary)}</span></li>`;
+
 /** The other tools and comparisons, on every page. */
 function otherTools(current) {
-  const tools = TOOLS.filter((t) => t.slug !== current).map((t) => `  <li><a href="${TOOLS_PATH}/${t.slug}">${escapeHtml(t.name)}</a> <span>${escapeHtml(t.summary)}</span></li>`);
+  const tools = FREE_TOOLS.filter((t) => t.slug !== current).map(toolLine);
   tools.push(`  <li><a href="/hymns/identify">Hum to find a hymn</a> <span>Hum a few bars and find which hymn it is.</span></li>`);
+  const pro = PRO_TOOLS.filter((t) => t.slug !== current).map(toolLine);
   return `<h2>More free tools</h2>
 <ul class="tool-links">
 ${tools.join("\n")}
-</ul>`;
+</ul>${pro.length ? `\n<h2>With Pro</h2>\n<ul class="tool-links">\n${pro.join("\n")}\n</ul>` : ""}`;
 }
 
 function faqSection(faq) {
@@ -448,11 +518,11 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
   const body = `${breadcrumbs(crumbs)}
 <article class="post">
   <header class="post-header">
-    <p class="kicker">Free tool</p>
+    <p class="kicker">${t.pro ? "With Pro" : "Free tool"}</p>
     <h1>${escapeHtml(t.h1)}</h1>
     <p class="post-lede">${escapeHtml(t.dek)}</p>
   </header>
-${tryBox({ linkFirst: t.linkFirst })}
+${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
 ${sample(hymnsBySlug.get(SAMPLE_HYMN))}
   <div class="post-body">
 ${t.body({ hymnsBySlug })}
@@ -465,8 +535,9 @@ ${guideLinks(t.guides, postsBySlug)}
 ${ctaBox("tool-" + t.slug)}
 </article>`;
   return page({
-    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: false, head: STYLES, scripts: TRY_SCRIPTS,
-    jsonLd: [appLd(t.name, path, t.description), breadcrumbLd(crumbs), faqLd(t.faq)],
+    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: false, head: STYLES, scripts: t.pro ? "" : TRY_SCRIPTS,
+    // A Pro page is not marked up as a free web application.
+    jsonLd: [...(t.pro ? [] : [appLd(t.name, path, t.description)]), breadcrumbLd(crumbs), faqLd(t.faq)],
   });
 }
 
@@ -543,8 +614,12 @@ function renderToolsIndex() {
   </header>
   <div class="post-body">
 <ul class="tool-links tool-links-big">
-${TOOLS.map((t) => `  <li><a href="${TOOLS_PATH}/${t.slug}">${escapeHtml(t.name)}</a> <span>${escapeHtml(t.summary)}</span></li>`).join("\n")}
+${FREE_TOOLS.map(toolLine).join("\n")}
   <li><a href="/hymns/identify">Hum to find a hymn</a> <span>Hum a few bars and find which hymn it is.</span></li>
+</ul>
+<h2>With Pro</h2>
+<ul class="tool-links">
+${PRO_TOOLS.map(toolLine).join("\n")}
 </ul>
 <h2>Comparing apps</h2>
 <ul class="tool-links">

@@ -54,6 +54,25 @@ function writeCache(write: (file: File) => void): string {
   return file.uri;
 }
 
+/**
+ * The backing's bytes from the server: the fresh job's while it is held, else the saved sheet's own. Null with nowhere
+ * to ask; throws as the API does (a 404 is "gone").
+ */
+export async function fetchBacking(origin: Pick<BackingOrigin, "jobId" | "savedId" | "savedKeepsIt">): Promise<Uint8Array | null> {
+  const { jobId, savedId, savedKeepsIt } = origin;
+  let bytes: Uint8Array | null = null;
+  if (jobId) {
+    try {
+      bytes = await transcriptionsApi.backing(jobId);
+    } catch (e) {
+      // The job's copy has gone: a sheet that keeps its own still has it.
+      if (!notFound(e) || !(savedId && savedKeepsIt)) throw e;
+    }
+  }
+  if (!bytes && savedId && savedKeepsIt) bytes = await libraryApi.backing(savedId);
+  return bytes;
+}
+
 export function useBackingFile(
   origin: BackingOrigin | null,
   want: boolean,
@@ -127,15 +146,7 @@ export function useBackingFile(
     void (async () => {
       let bytes: Uint8Array | null = null;
       try {
-        if (jobId) {
-          try {
-            bytes = await transcriptionsApi.backing(jobId);
-          } catch (e) {
-            // The job's copy has gone: a sheet that keeps its own still has it.
-            if (!notFound(e) || !(savedId && savedKeepsIt)) throw e;
-          }
-        }
-        if (!bytes && savedId && savedKeepsIt) bytes = await libraryApi.backing(savedId);
+        bytes = await fetchBacking({ jobId, savedId, savedKeepsIt });
       } catch (e) {
         if (generation.current === gen) setState(notFound(e) ? "gone" : "failed");
         return;

@@ -3790,7 +3790,7 @@
     hide($("harmony-alert"));
     renderHarmonyOffer();
     if ($("r-staff").classList.contains("hidden") && $("r-solfa").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
-    [$("dl-pdf"), $("dl-xml"), $("dl-midi")].forEach(function (b) {
+    [$("dl-pdf"), $("dl-xml"), $("dl-midi"), $("dl-backing")].forEach(function (b) {
       var text = b.textContent.trim();
       b.innerHTML = (b.id === "dl-pdf" ? '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>' : "") + text + (isPro() || b.id === "dl-pdf" ? "" : ' <svg class="ic lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg>');
     });
@@ -4243,20 +4243,34 @@
     b.waiting = !played && savingData();
     if (b.waiting) return;
     b.loading = true;
-    (function ask(i) {
-      requestBytes(paths[i]).then(function (bytes) {
-        b.loading = false; b.bytes = bytes;
-        if (at !== epoch || current !== owner) return;
-        if (backingHeld(current.result)) player.setBacking(bytes);
-        renderBacking();
-      }, function (err) {
-        if (err.status === 404 && i + 1 < paths.length) { ask(i + 1); return; }
-        // Gone (BACKING_NOT_FOUND) or out of reach: the sheet plays as it always did, with no control for a band it lacks.
-        b.loading = false; b.gone = true;
-        if (at === epoch && current === owner) { renderBacking(); renderTranspose(); }
-      });
-    })(0);
+    fetchBacking(paths).then(function (bytes) {
+      b.loading = false; b.bytes = bytes;
+      if (at !== epoch || current !== owner) return;
+      if (backingHeld(current.result)) player.setBacking(bytes);
+      renderBacking();
+    }, function () {
+      // Gone (BACKING_NOT_FOUND) or out of reach: the sheet plays as it always did, with no control for a band it lacks.
+      b.loading = false; b.gone = true;
+      if (at === epoch && current === owner) { renderBacking(); renderTranspose(); }
+    });
   }
+  /** The backing's bytes from the first of `paths` that has them: a 404 moves on to the next. */
+  function fetchBacking(paths, i) {
+    i = i || 0;
+    return requestBytes(paths[i]).catch(function (err) {
+      if (err.status === 404 && i + 1 < paths.length) return fetchBacking(paths, i + 1);
+      throw err;
+    });
+  }
+  /**
+   * The backing as a file to keep (Download's "Backing track (MP3)"): only one the sheet itself keeps, from the owner's
+   * own upload. Never a link's, which plays while the page is open and is not ours to hand out, nor a visitor's preview.
+   */
+  function backingDownloadable() {
+    var r = current && current.result;
+    return !!r && backingHeld(r) && backingPaths().length > 0 && !current.fromLink && !(r.source || current.source);
+  }
+  function renderBackingDownload() { (backingDownloadable() ? show : hide)($("dl-backing")); }
   /** "none", "unkept" (a link's: said in one line), "on" (the strip), or "out" (transposed: greyed, with the way back). */
   function backingState() {
     var r = current && current.result;
@@ -4282,6 +4296,7 @@
     if (hint) (out ? hide : show)(hint);
   }
   function renderBacking() {
+    renderBackingDownload();
     if (!current || !current.result || !player) return;
     var state = backingState(), p = backingPrefs(), wrap = $("bk-wrap"), twin = $("backing-group"), line = $("bk-line");
     if (state === "none") { hide(wrap); hide(twin); player.setBackingOn(false); return; }
@@ -5548,6 +5563,27 @@
     track("Downloaded SATB parts");
     download(baseName() + "-satb.musicxml", new Blob([r.partsMusicXml], { type: "application/vnd.recordare.musicxml+xml" }));
   }));
+  // The song's backing, the band with the voice taken out, as an MP3 to sing or record over: Pro's. A free account's
+  // tap is counted apart, so the console can say how many wanted it.
+  $("dl-backing").addEventListener("click", function () {
+    if (!current || !current.result || !backingDownloadable()) return;
+    if (guest) { openAuth("register"); return; }
+    if (!isPro()) { track("Tapped locked backing download"); pitchPro(); return; }
+    var name = safeName($("r-title").textContent) + "-backing.mp3";
+    function save(bytes) {
+      track("Downloaded backing");
+      download(name, new Blob([bytes], { type: "audio/mpeg" }));
+    }
+    // Already here for the player; else (Data saver, or the sheet has not been played) fetched now.
+    if (current.backing && current.backing.bytes) { save(current.backing.bytes); return; }
+    var btn = $("dl-backing"), was = btn.innerHTML;
+    btn.disabled = true; btn.textContent = "Getting the backing…";
+    fetchBacking(backingPaths()).then(save, function (err) {
+      alertIn($("app-alert"), "danger", err && err.status === 404
+        ? "This sheet’s backing is no longer kept."
+        : "Could not get the backing track. Check your connection and try again.");
+    }).then(function () { btn.disabled = false; btn.innerHTML = was; });
+  });
   // The PDF is free with a NoteFusion mark; Pro removes it. It was the most-clicked locked button
   // (eleven people, two of them ten times each), so a dead end became the sheet they came for.
   $("dl-pdf").addEventListener("click", function () {

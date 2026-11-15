@@ -186,6 +186,15 @@ export function backingRows(f: BackingFacts): BackingRows {
   return { kind: "playable", freshLink: f.fromLink };
 }
 
+/**
+ * The backing as a file to keep (Export's "Download backing track"): only one the sheet itself keeps, from the owner's
+ * own upload. Never a link's, which plays while its sheet is open and is not ours to hand out. A transposed sheet's
+ * and the hymnbook version's still download: the file is the song as it was sung.
+ */
+export function backingDownloadable(f: Pick<BackingFacts, "available" | "gone" | "fromLink">): boolean {
+  return f.available && !f.gone && !f.fromLink;
+}
+
 /** True when the rows say anything at all: the dock grows only on these sheets. */
 export function showsBackingRows(rows: BackingRows): boolean {
   return rows.kind !== "none";

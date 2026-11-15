@@ -75,12 +75,13 @@ import { onSongClock, type BeatClock } from "../lib/backingClock";
 import {
   BACKING_WORDS,
   backingCanPlay,
+  backingDownloadable,
   backingRows,
   showsBackingRows,
   warnsBeforeTranspose,
 } from "../lib/backingSync";
 import { useBackingPrefs } from "../lib/backingPrefs";
-import { useBackingFile, type BackingOrigin } from "../lib/backingAudio";
+import { fetchBacking, useBackingFile, type BackingOrigin } from "../lib/backingAudio";
 import { useDataSaver } from "../lib/dataSaver";
 import { backingLoadsBeforePlay } from "../lib/dataPolicy";
 import { hymnRows, lyricsUnderNotes, pitchName, rangeReport, shiftKeyName, VOICES, type VoiceName } from "../lib/choir";
@@ -99,7 +100,7 @@ import { withBusy } from "../lib/busy";
 import { transposeLocally } from "../lib/localTranspose";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { rating } from "../lib/rating";
-import { exportMidi, exportMusicXml, exportPdf, exportSolfa } from "../lib/export";
+import { exportBacking, exportMidi, exportMusicXml, exportPdf, exportSolfa } from "../lib/export";
 import type { HeldChange } from "../lib/heldChange";
 import { holdWithUndo, type Held } from "../lib/heldChangeRuntime";
 import { dohNowLine, HYMNBOOK_IN_LINE, PUBLISHED_IN_LINE, movedLine } from "../lib/undoWords";
@@ -454,7 +455,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** The player dock's height, so Save to Library floats 12 px over it. */
   const [dockHeight, setDockHeight] = useState(DOCK_HEIGHT_GUESS);
   const [renaming, setRenaming] = useState(false);
-  const [exportingType, setExportingType] = useState<"musicxml" | "solfa" | "midi" | "pdf" | null>(null);
+  const [exportingType, setExportingType] = useState<"musicxml" | "solfa" | "midi" | "pdf" | "backing" | null>(null);
   const scoreRef = useRef<ScoreViewHandle>(null);
   /** The acknowledgement for a linked song; null for a recording. */
   const provider = result.source ? (PROVIDERS[result.source.provider] ?? result.source.provider) : null;
@@ -832,6 +833,9 @@ export function ResultScreen({ route, navigation }: Props) {
   );
   const backingFile = useBackingFile(backingOrigin, wantBacking);
   const rows = backingRows({ ...backingFacts, gone: backingFile.state === "gone" });
+  /** Export's "Download backing track": the account's own sheet that keeps one, never a guest's preview or the example. */
+  const canDownloadBacking =
+    !guest && !example && backingDownloadable({ ...backingFacts, gone: backingFile.state === "gone" });
   const retryBacking = backingFile.retry;
   const song: SongBacking | null = useMemo(
     () =>
@@ -1967,11 +1971,14 @@ export function ResultScreen({ route, navigation }: Props) {
    * into WhatsApp — and so does the PDF, with a NoteFusion mark (`handleExportPdf`); the other two
    * files open the upgrade sheet.
    */
-  function requirePro(): boolean {
+  function requirePro(what: "files" | "backing" = "files"): boolean {
     if (isPro) return true;
     showDialog({
-      title: "MusicXML and MIDI are Pro features",
-      message: "The PDF is free. Upgrade to download this sheet as MusicXML or MIDI, get the PDF without the NoteFusion mark, transcribe full songs from a link, and skip the queue.",
+      title: what === "backing" ? "The backing track is a Pro feature" : "MusicXML and MIDI are Pro features",
+      message:
+        what === "backing"
+          ? "Upgrade to download this song's backing as an MP3 to sing or record over, along with MusicXML, MIDI and the PDF without the NoteFusion mark."
+          : "The PDF is free. Upgrade to download this sheet as MusicXML or MIDI, get the PDF without the NoteFusion mark, transcribe full songs from a link, and skip the queue.",
       icon: "pro",
       tone: "premium",
       actions: [
@@ -2103,6 +2110,34 @@ export function ResultScreen({ route, navigation }: Props) {
       else {
         showDialog({
           title: "Could not export MIDI",
+          message: outcome.message,
+          icon: "problem",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setExportingType(null);
+    }
+  }
+
+  /**
+   * The song's backing (the band with the voice taken out) as an MP3 to sing or record over: Pro's, and only one the
+   * sheet keeps (`backingDownloadable`). A free account's tap is counted apart, so the console can say how many wanted it.
+   */
+  async function handleExportBacking() {
+    if (!isPro) void logAnalyticsEvent("locked_backing_download_tap");
+    if (!requirePro("backing")) return;
+    setExportingType("backing");
+    try {
+      const outcome = await exportBacking(
+        backingFile.state === "ready" ? backingFile.uri : null,
+        () => (backingOrigin ? fetchBacking(backingOrigin) : Promise.resolve(null)),
+        committedTitle || title,
+      );
+      if (outcome.ok) void logExport("backing");
+      else {
+        showDialog({
+          title: "Could not download the backing",
           message: outcome.message,
           icon: "problem",
           tone: "danger",
@@ -3200,8 +3235,18 @@ export function ResultScreen({ route, navigation }: Props) {
                 onPress={() => void exportScore()}
                 busy={exportingType === "musicxml"}
                 disabled={!hasScore}
-                last
+                last={!canDownloadBacking}
               />
+              {canDownloadBacking ? (
+                <ExportRow
+                  icon="song"
+                  label="Download backing track (MP3)"
+                  pro={!isPro}
+                  onPress={() => void handleExportBacking()}
+                  busy={exportingType === "backing"}
+                  last
+                />
+              ) : null}
             </View>
           ) : null}
 

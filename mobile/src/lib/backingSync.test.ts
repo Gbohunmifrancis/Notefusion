@@ -6,6 +6,7 @@ import {
   DEFAULT_BALANCE,
   backToLabel,
   backingCanPlay,
+  backingDownloadable,
   backingRows,
   balanceValueText,
   balanceVolumes,
@@ -199,6 +200,18 @@ test("what the dock shows: the switch and balance, the transposed line, the link
   assert.equal(showsBackingRows({ kind: "linkLater" }), true);
   assert.equal(backingCanPlay({ kind: "playable", freshLink: true }), true);
   assert.equal(backingCanPlay({ kind: "transposed", backTo: "Eb major" }), false);
+});
+
+test("the backing downloads only from a sheet that keeps it: the owner's own upload, never a link's or one that has gone", () => {
+  assert.equal(backingDownloadable(UPLOAD), true);
+  // The file is the song as it was sung: a moved sheet's and the hymnbook version's still download.
+  assert.equal(backingDownloadable({ ...UPLOAD, transposedBy: 2 }), true);
+  assert.equal(backingDownloadable({ ...UPLOAD, hymnbook: true }), true);
+  // A link's plays while its sheet is open and is never handed out, fresh or reopened.
+  assert.equal(backingDownloadable({ ...UPLOAD, fromLink: true }), false);
+  assert.equal(backingDownloadable({ ...UPLOAD, fromLink: true, reopened: true }), false);
+  assert.equal(backingDownloadable({ ...UPLOAD, available: false }), false);
+  assert.equal(backingDownloadable({ ...UPLOAD, gone: true }), false);
 });
 
 test("the Transpose panel warns before moving a sheet with backing, but not on the way back to its key", () => {
