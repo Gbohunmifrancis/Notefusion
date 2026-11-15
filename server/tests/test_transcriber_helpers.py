@@ -1587,6 +1587,21 @@ class TestEndAtTheNext:
             (0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]
 
 
+def test_a_breath_is_written_as_the_note_held_and_a_rest_that_was_meant_is_kept():
+    from music21 import note as m21note
+    from music21 import stream
+
+    s = stream.Stream()
+    for offset, pitch, length in [(0.0, 60, 0.75), (1.0, 62, 0.5), (2.0, 64, 1.0), (4.0, 65, 0.5), (4.5, 67, 0.75)]:
+        n = m21note.Note(pitch)
+        n.quarterLength = length
+        s.insert(offset, n)
+    transcriber._hold_through_breaths(s)
+    # A quarter and a half beat of silence are breaths; a whole beat is a rest; the last note has no next.
+    assert [(float(n.offset), float(n.quarterLength)) for n in s.notes] == [
+        (0.0, 1.0), (1.0, 1.0), (2.0, 1.0), (4.0, 0.5), (4.5, 0.75)]
+
+
 def _bar_lengths(musicxml: str) -> list[float]:
     """The beats each bar of the first part holds, hidden rests counted: what an engraver lays out."""
     import xml.etree.ElementTree as ET

@@ -5672,6 +5672,31 @@ def _end_at_the_next(s) -> None:
             n.quarterLength = room
 
 
+# A voice alone lets go of a note before the next: a breath, a consonant, a "da".  A book prints
+# that note held (a rest inside a hymn's phrase is rare, and never a sixteenth's), and that is
+# the sheet a hummed or sung tune is for.  Up to half a beat of silence before the next note is
+# therefore written as the note held; more than that is a rest somebody meant.  Hymn corpus, dev
+# half (400 takes, the same code without it): lengths as published 0.764 to 0.875 on the 200
+# sung takes (181 takes better, 7 worse) and 0.863 to 0.862 on the played ones, with every other
+# measure (notes, bars, meter, pickup, tempo level, syllables) unchanged; a full beat scored
+# 0.003 lower, and a cap at the note's own length changed nothing.  What it gives up is the
+# moment the singer let go (``notes.f1_with_offset`` on the audio clock 0.943 to 0.845), which
+# a sheet does not print.  Not for a song's vocal stem: there the only yardstick is how long
+# the singer held each note (the studio songs, 23 real takes: 0.395 to 0.369 with it), and
+# against a band a short note is as often meant.
+HOLD_BREATH_BEATS = 0.5
+
+
+def _hold_through_breaths(s) -> None:
+    """Hold each note of the tune to the next one's start across a gap of at most
+    ``HOLD_BREATH_BEATS`` (see above).  In place; the last note is left as it was sung."""
+    notes = sorted(s.notes, key=lambda n: float(n.offset))
+    for n, following in zip(notes, notes[1:]):
+        room = float(following.offset) - float(n.offset)
+        if 0.0 < room - float(n.quarterLength) <= HOLD_BREATH_BEATS + 1e-9:
+            n.quarterLength = room
+
+
 def _transcribe_wav(
     wav_path: Path,
     mode: str,
@@ -6122,6 +6147,8 @@ def _transcribe_wav(
     elif mode != "poly":
         _one_note_per_slot(s, 1.0 / grid[0], heard_at)
         _end_at_the_next(s)
+        if mode == "melody" and not song_stem and settings.hold_breaths:
+            _hold_through_breaths(s)
 
     # ── 8b. Meter and bar lines ───────────────────────────────────────────────
     # A time signature given always wins; without one the meter is read off the quantized
