@@ -155,7 +155,7 @@ export async function logSolfaRekeyed(params: {
   await logAnalyticsEvent('solfa_rekeyed', params);
 }
 
-export async function logExport(format: 'musicxml' | 'midi' | 'pdf' | 'solfa'): Promise<void> {
+export async function logExport(format: 'musicxml' | 'midi' | 'pdf' | 'solfa' | 'backing'): Promise<void> {
   await logAnalyticsEvent('score_exported', { format });
 }
 

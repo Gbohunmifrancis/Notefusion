@@ -1078,6 +1078,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   between two reads of the solfa and compares only a pair within 40 ms, `solfaAtBackingRead`: each native read waits on
   the main thread, and while the balance was dragged or four parts drawn the wait read as a drift and moved the band), and
   sit it out while `transposedBy` ≠ 0 (Save sends `transposedBy` for a client-side transpose).
+  The backing downloads as an MP3 for Pro alone, and only from a sheet that keeps one (the owner's own upload, never a
+  link's or a visitor's preview): web Download › "Backing track (MP3)" (app.js `backingDownloadable`, the bytes the player
+  already holds, else fetched), phone Export › "Download backing track (MP3)" (`lib/backingSync` `backingDownloadable`,
+  `lib/export` `exportBacking`, the share sheet; JS only, so an OTA). A free account's tap opens the plans and is counted
+  apart (web "Tapped locked backing download", phone `locked_backing_download_tap`).
   Every finished transcription is filed in its owner's library the moment its job is settled Done (option A,
   board 12: `Library/LibraryFiling`, from `GetTranscriptionJobQuery` and `NotifyTranscriptionReadyCommand` under the
   save lock, one sheet per job, a deleted one stays deleted; `AutoSaveFinishedTranscriptionsCommand` is the fallback):
@@ -1133,7 +1138,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `/compare/<app>-alternative`): one page per search people make that NoteFusion answers (convert a song to Tonic Solfa,
   hum to sheet music, YouTube to sheet music, sheet music to solfa, the solfa of worship songs), each the home page's own
   try box (same ids, its assets at the home page's versions in `ASSET_VERSION`: bump both together) and real sample
-  sheet. A comparison says of the other app only what its own listing or website says, names that source and date, never
+  sheet. A page for what is Pro's (`pro: true`: `/tools/backing-track-maker`, a song's band without the singer) has
+  no try box, one button into the app and "With Pro" for its kicker, and is listed apart from the free ones. A comparison
+  says of the other app only what its own listing or website says, names that source and date, never
   its price or ratings. No AdSense on the home page or these pages (`page({ ads: false })`); the blog and hymn pages keep
   it. Every post's and hymn's CTA box points to the converter. The Play listing's words live in `docs/STORE_LISTING.md`.
 - The blog (`docs/BLOG.md`): posts live in the database (`BlogPost`; `Application/Blog`), written, checked and
