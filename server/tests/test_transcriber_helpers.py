@@ -1560,6 +1560,80 @@ class TestOneNotePerSlot:
         assert 63 not in [p for _, p, _ in out]
 
 
+class TestEndAtTheNext:
+    """After quantizing, no note of the tune sounds on past the start of the next."""
+
+    def _run(self, notes):
+        from music21 import note as m21note
+        from music21 import stream
+
+        s = stream.Stream()
+        for offset, pitch, length in notes:
+            n = m21note.Note(pitch)
+            n.quarterLength = length
+            s.insert(offset, n)
+        s.quantize((4,), processOffsets=True, processDurations=True, inPlace=True)
+        transcriber._end_at_the_next(s)
+        return [(float(n.offset), n.pitch.midi, float(n.quarterLength)) for n in s.notes]
+
+    def test_a_note_rounded_into_the_next_is_cut_where_the_next_starts(self):
+        # Heard from 2.6 for 0.4 beats, the next at 2.8: written 2.5 for 0.5 and 2.75, a quarter beat too many.
+        assert self._run([(0.0, 60, 2.5), (2.6, 62, 0.4), (2.8, 64, 1.2)]) == [
+            (0.0, 60, 2.5), (2.5, 62, 0.25), (2.75, 64, 1.25)]
+
+    def test_a_note_that_ends_before_the_next_is_left_alone_and_so_is_the_last(self):
+        # The gap after a note is a rest that was heard; the last note has nothing to run into.
+        assert self._run([(0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]) == [
+            (0.0, 60, 1.0), (2.0, 62, 0.5), (2.5, 64, 3.0)]
+
+
+def test_a_breath_is_written_as_the_note_held_and_a_rest_that_was_meant_is_kept():
+    from music21 import note as m21note
+    from music21 import stream
+
+    s = stream.Stream()
+    for offset, pitch, length in [(0.0, 60, 0.75), (1.0, 62, 0.5), (2.0, 64, 1.0), (4.0, 65, 0.5), (4.5, 67, 0.75)]:
+        n = m21note.Note(pitch)
+        n.quarterLength = length
+        s.insert(offset, n)
+    transcriber._hold_through_breaths(s)
+    # A quarter and a half beat of silence are breaths; a whole beat is a rest; the last note has no next.
+    assert [(float(n.offset), float(n.quarterLength)) for n in s.notes] == [
+        (0.0, 1.0), (1.0, 1.0), (2.0, 1.0), (4.0, 0.5), (4.5, 0.75)]
+
+
+def _bar_lengths(musicxml: str) -> list[float]:
+    """The beats each bar of the first part holds, hidden rests counted: what an engraver lays out."""
+    import xml.etree.ElementTree as ET
+
+    out, divisions = [], 1
+    for measure in ET.fromstring(musicxml).find("part").findall("measure"):
+        if measure.find("attributes/divisions") is not None:
+            divisions = int(measure.find("attributes/divisions").text)
+        out.append(sum(int(n.find("duration").text) for n in measure.findall("note") if n.find("chord") is None) / divisions)
+    return out
+
+
+def test_a_note_held_over_a_bar_line_leaves_the_next_bar_its_own_length():
+    """music21's exporter pads the bar after a held note with a hidden rest and then ties the note on after it."""
+    from music21 import meter
+    from music21 import note as m21note
+    from music21 import stream
+
+    s = stream.Stream()
+    s.insert(0, meter.TimeSignature("4/4"))
+    for offset, pitch, length in [(0.0, 60, 3.0), (3.0, 62, 1.5), (4.5, 64, 3.5), (8.0, 65, 4.0)]:
+        n = m21note.Note(pitch)
+        n.quarterLength = length
+        s.insert(offset, n)
+    score = s.makeMeasures()
+
+    assert _bar_lengths(transcriber.export_musicxml(score)) == [4.0, 4.5, 4.0]  # the exporter alone: bar 2 too long
+    assert _bar_lengths(transcriber.export_musicxml(transcriber._tied_over_bar_lines(score))) == [4.0, 4.0, 4.0]
+    # The sheet handed in still holds whole notes: the note list is read from it afterwards.
+    assert [float(n.quarterLength) for m in score.getElementsByClass(stream.Measure) for n in m.notes] == [3.0, 1.5, 3.5, 4.0]
+
+
 # ── Key detection ensemble (defects 3, 4) ─────────────────────────────────────
 
 

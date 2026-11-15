@@ -310,9 +310,9 @@ def test_a_separated_song_keeps_its_beat_map_only_beside_its_backing(monkeypatch
     assert not mixture.separated and mixture.beat_times_sec is None
 
 
-def _fake_separation(monkeypatch, peaks: float, voice_db: float) -> list:
+def _fake_separation(monkeypatch, peaks: float, voice_db: float, rest_db: float = 0.0) -> list:
     """Stand-ins for the MDX model: a band check that reads ``peaks`` and a separation
-    whose vocal stem holds ``voice_db`` of the mix.  Returns the transcribe() calls."""
+    whose vocal stem holds ``voice_db`` of the mix and its backing ``rest_db``.  Returns the transcribe() calls."""
     import numpy as np
     import soundfile as sf
 
@@ -324,7 +324,7 @@ def _fake_separation(monkeypatch, peaks: float, voice_db: float) -> list:
         t = np.arange(22_050) / 22_050
         tone = np.sin(2 * np.pi * 220 * t).astype(np.float32)
         sf.write(str(out), tone * 10.0 ** (voice_db / 20.0), 22_050)
-        sf.write(str(backing_path), tone, 22_050)
+        sf.write(str(backing_path), tone * 10.0 ** (rest_db / 20.0), 22_050)
         return out
 
     monkeypatch.setattr(separate, "available", lambda: True)
@@ -353,6 +353,54 @@ def test_a_melody_upload_with_a_band_is_isolated_without_being_asked(monkeypatch
             assert job.result.separated is False
     finally:
         queue.shutdown(wait=True)
+
+
+@pytest.mark.parametrize("rest_db, isolated", [(-3.0, True), (-20.0, False)])
+def test_a_take_the_band_check_is_unsure_of_is_separated_and_its_backing_decides(monkeypatch, rest_db, isolated):
+    """Peaks just under the line: a song caught off a phone's speaker reads 5.0 to 5.1, and one that read 4.7 came
+    back as a sheet of nothing.  Such a take is separated all the same.  A band leaves a loud backing and the vocal
+    stem is read, as for any song; a voice alone leaves next to none, and is then read exactly as it always was."""
+    calls = _fake_separation(monkeypatch, peaks=4.5, voice_db=0.0, rest_db=rest_db)
+    queue = JobQueue(workers=1)
+    try:
+        audio = _temp_audio()
+        job = _await_status(queue, queue.submit(audio, mode="melody", key=None, tempo=None), STATUS_DONE)
+        if isolated:
+            assert calls == [("vocals.wav", audio)]
+            assert job.result.separated is True
+        else:
+            assert calls == [(audio.name, None)]
+            assert job.result.separated is False and not job.result.backing_audio_base64
+        assert job.progress == 1.0
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_a_song_asked_to_be_isolated_is_never_second_guessed_by_its_backing(monkeypatch):
+    """separate=true (or a link): the person said it is a song, however quiet its band."""
+    calls = _fake_separation(monkeypatch, peaks=4.5, voice_db=0.0, rest_db=-20.0)
+    queue = JobQueue(workers=1)
+    try:
+        audio = _temp_audio()
+        job = _await_status(queue, queue.submit(audio, mode="melody", key=None, tempo=None, separate=True), STATUS_DONE)
+        assert calls == [("vocals.wav", audio)] and job.result.separated is True
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_the_backing_share_tells_a_band_from_a_voice_alone(tmp_path):
+    import numpy as np
+    import soundfile as sf
+
+    from app.pipeline import separate
+
+    tone = np.sin(2 * np.pi * 220 * np.arange(22_050) / 22_050).astype(np.float32)
+    sf.write(str(tmp_path / "v.wav"), tone, 22_050)
+    sf.write(str(tmp_path / "band.wav"), tone * 0.7, 22_050)
+    sf.write(str(tmp_path / "hiss.wav"), tone * 0.03, 22_050)
+    assert separate.backing_share_db(tmp_path / "v.wav", tmp_path / "band.wav") > separate.BAND_MIN_BACKING_DB
+    assert separate.backing_share_db(tmp_path / "v.wav", tmp_path / "hiss.wav") < separate.BAND_MIN_BACKING_DB
+    assert separate.ACCOMPANIMENT_UNSURE_PEAKS < separate.ACCOMPANIMENT_MIN_PEAKS
 
 
 def test_only_melody_mode_is_isolated_on_its_own(monkeypatch):

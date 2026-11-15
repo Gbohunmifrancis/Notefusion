@@ -693,6 +693,13 @@ class Settings:
         return os.getenv("NF_SONG_BLEED", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def hold_breaths(self) -> bool:
+        """Write a voice alone as a book prints its tune: a note held to the next across a
+        breath (``transcriber._hold_through_breaths``).  ``NF_HOLD_BREATHS=0`` writes the
+        rest that was sung."""
+        return os.getenv("NF_HOLD_BREATHS", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def sixteenths(self) -> bool:
         """Write a line on sixteenths when its notes start between the eighths
         (``transcriber._sixteenths``); only over the default eighth grid.  ``NF_SIXTEENTHS=0``

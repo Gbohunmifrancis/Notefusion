@@ -1379,6 +1379,25 @@ def export_musicxml(measured, part_name: str = "Melody") -> str:
     score.metadata = blank
     return GeneralObjectExporter(score).parse().decode("utf-8")
 
+def _tied_over_bar_lines(measured):
+    """A copy of a measured sheet with each note that crosses a bar line already split and tied.
+
+    Left to the exporter, music21 fills a bar's silence with hidden rests before it ties notes
+    over the bar lines: the bar after a held note is still empty at its start then, so it is
+    given a rest there, and the tied-on head is written after that rest.  The bar holds the
+    held note's overhang twice (3 beats then a 1.5 beat note in 4/4: the next bar is 4.5
+    beats), every head in it is drawn that much late, and a notation editor calls the file
+    corrupt.  On Vocadito's 40 sheets 145 of 385 inner bars did not add up to their time
+    signature; tied first, none.  The caller's sheet is untouched: its notes are still whole,
+    which is how the note list and a key alternative's pitches read them.
+    """
+    import copy
+
+    sheet = copy.deepcopy(measured)
+    sheet.makeTies(inPlace=True)
+    return sheet
+
+
 def _normalise_key_name(name: str) -> str:
     """Convert a music21 key name to the form C#'s KeyParser accepts.
 
@@ -3506,7 +3525,7 @@ def _engrave_in(score, alt: KeyAlternative, chord_spans, shift: int) -> str:
     _respell_to_key(sheet, k)
     sheet.makeAccidentals(inPlace=True, alteredPitches=k.alteredPitches)
     labels = chords.label(chords.transpose(chord_spans, shift), k.tonic.name, k.mode) if chord_spans is not None else []
-    return chords.add_harmony(export_musicxml(sheet), labels or [])
+    return chords.add_harmony(export_musicxml(_tied_over_bar_lines(sheet)), labels or [])
 
 
 def _refine_pitches(
@@ -5637,6 +5656,47 @@ def _one_note_per_slot(s, step: float, heard_at: dict[int, float]) -> None:
             fold(last, n)
 
 
+def _end_at_the_next(s) -> None:
+    """A tune is one voice: no note of it sounds on past the start of the next.
+
+    The quantizer rounds a note's start and its length each to the grid on their own, so a note
+    heard from 2.6 for 0.4 beats is written from 2.5 for 0.5 and runs a quarter beat into the
+    note that starts at 2.75.  The staff then writes both in full, one after the other, and the
+    bar holds more beats than its time signature (on Vocadito's 40 real singers: 76 of 1,802
+    notes, on 29 of the 40 sheets).  The start is the onset that was heard; the length gives way.
+    """
+    notes = sorted(s.notes, key=lambda n: float(n.offset))
+    for n, following in zip(notes, notes[1:]):
+        room = float(following.offset) - float(n.offset)
+        if 0.0 < room < float(n.quarterLength):
+            n.quarterLength = room
+
+
+# A voice alone lets go of a note before the next: a breath, a consonant, a "da".  A book prints
+# that note held (a rest inside a hymn's phrase is rare, and never a sixteenth's), and that is
+# the sheet a hummed or sung tune is for.  Up to half a beat of silence before the next note is
+# therefore written as the note held; more than that is a rest somebody meant.  Hymn corpus, dev
+# half (400 takes, the same code without it): lengths as published 0.764 to 0.875 on the 200
+# sung takes (181 takes better, 7 worse) and 0.863 to 0.862 on the played ones, with every other
+# measure (notes, bars, meter, pickup, tempo level, syllables) unchanged; a full beat scored
+# 0.003 lower, and a cap at the note's own length changed nothing.  What it gives up is the
+# moment the singer let go (``notes.f1_with_offset`` on the audio clock 0.943 to 0.845), which
+# a sheet does not print.  Not for a song's vocal stem: there the only yardstick is how long
+# the singer held each note (the studio songs, 23 real takes: 0.395 to 0.369 with it), and
+# against a band a short note is as often meant.
+HOLD_BREATH_BEATS = 0.5
+
+
+def _hold_through_breaths(s) -> None:
+    """Hold each note of the tune to the next one's start across a gap of at most
+    ``HOLD_BREATH_BEATS`` (see above).  In place; the last note is left as it was sung."""
+    notes = sorted(s.notes, key=lambda n: float(n.offset))
+    for n, following in zip(notes, notes[1:]):
+        room = float(following.offset) - float(n.offset)
+        if 0.0 < room - float(n.quarterLength) <= HOLD_BREATH_BEATS + 1e-9:
+            n.quarterLength = room
+
+
 def _transcribe_wav(
     wav_path: Path,
     mode: str,
@@ -6086,6 +6146,9 @@ def _transcribe_wav(
         _one_line(s)
     elif mode != "poly":
         _one_note_per_slot(s, 1.0 / grid[0], heard_at)
+        _end_at_the_next(s)
+        if mode == "melody" and not song_stem and settings.hold_breaths:
+            _hold_through_breaths(s)
 
     # ── 8b. Meter and bar lines ───────────────────────────────────────────────
     # A time signature given always wins; without one the meter is read off the quantized
@@ -6339,7 +6402,7 @@ def _transcribe_wav(
     normalised_key = _normalise_key_name(detected.name)
 
     # ── 12. MusicXML + MIDI (base64) ─────────────────────────────────────────
-    musicxml = chords.add_harmony(export_musicxml(score), chord_list or [])
+    musicxml = chords.add_harmony(export_musicxml(_tied_over_bar_lines(score)), chord_list or [])
     # Re-render the .mid at the tempo step 7 detected.  ``predict`` builds its MIDI before
     # anything here knows the tempo, so it stamps basic-pitch's ``midi_tempo`` default of
     # 120 on every export regardless — a hymn at 76 imports into a DAW or a notation editor

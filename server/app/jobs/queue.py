@@ -599,24 +599,28 @@ class JobQueue:
                 # Not asked to isolate, but a band can be heard: a song uploaded as a
                 # tune is isolated all the same (the account is not charged a song for it).
                 with _clocked(job, "band_check"):
-                    heard_band = not separate_vocals and _sounds_like_a_song(job, audio_path, mode)
-                if separate_vocals or heard_band:
+                    heard = BAND_NONE if separate_vocals else _sounds_like_a_song(job, audio_path, mode)
+                result = None
+                if separate_vocals or heard != BAND_NONE:
                     # A song with a band behind the voice, uploaded as a file: the same
                     # road a linked song takes — isolate the vocal, read the beat from the
-                    # mix, keep the instrumental for rehearsal.
+                    # mix, keep the instrumental for rehearsal.  A take the band check was
+                    # unsure of comes back None when its backing holds no band.
                     work_dir = Path(tempfile.mkdtemp(prefix="nf-upload-"))
-                    job.result = self._separate_and_transcribe(
+                    result = self._separate_and_transcribe(
                         job, audio_path, work_dir, mode, key, tempo, time_signature, progress_from=0.0,
                         audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
-                        no_voice_as_chords=no_voice_as_chords)
-                else:
+                        no_voice_as_chords=no_voice_as_chords, band_unsure=heard == BAND_UNSURE)
+                if result is None:
                     job.stage = STAGE_TRANSCRIBING
-                    job.result = _timed_transcribe(
+                    done = job.progress  # where a separation made for nothing left the bar
+                    result = _timed_transcribe(
                         job, audio_path, mode=mode, key_override=key, tempo_override=tempo,
                         time_signature=time_signature,
-                        progress=lambda fraction: setattr(job, "progress", fraction),
+                        progress=lambda fraction: setattr(job, "progress", done + (1.0 - done) * fraction),
                         fast=job.priority == PRIORITY_HIGH,
                         audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose)
+                job.result = result
                 if song_seconds is not None:
                     # The route kept only the head of a longer clip (a preview).
                     job.result.song_duration_sec = round(song_seconds, 1)
@@ -650,8 +654,14 @@ class JobQueue:
                                  key: str | None, tempo: int | None, time_signature: str | None,
                                  progress_from: float, audio_preview: bool = True,
                                  harmony: bool = False, keyboard_transpose: int = 0,
-                                 song_start: bool = True, no_voice_as_chords: bool = False) -> TranscriptionResult:
+                                 song_start: bool = True, no_voice_as_chords: bool = False,
+                                 band_unsure: bool = False) -> TranscriptionResult | None:
         """Isolate the vocal, transcribe it with the beat read from the mix, keep the backing.
+
+        ``band_unsure`` (an upload the band check could not call, ``BAND_UNSURE``): once separated,
+        a backing that holds no band (``separate.BAND_MIN_BACKING_DB``) means a voice alone, and
+        None is returned for the caller to read the take as one.  Never set for a song its sender
+        called a song.
 
         Shared by uploaded songs and linked ones. ``progress_from`` is where the job's
         progress bar already stands (a link job has spent some of it fetching); separation
@@ -692,6 +702,14 @@ class JobQueue:
                         progress=lambda f: setattr(job, "progress", progress_from + span * f),
                         backing_path=work_dir / "backing.wav")
                 separated = True
+                if band_unsure:
+                    backing_share = separate.backing_share_db(vocals, work_dir / "backing.wav")
+                    if backing_share < separate.BAND_MIN_BACKING_DB:
+                        logger.info("Job %s: no band in the backing (%.0f dB); reading the voice alone",
+                                    job.id[:8], backing_share)
+                        return None
+                    logger.info("Job %s: a band in the backing (%.0f dB); reading the vocal stem",
+                                job.id[:8], backing_share)
                 share = separate.voice_share_db(vocals, work_dir / "backing.wav")
                 if share < separate.VOICE_MIN_SHARE_DB:
                     logger.info("Job %s: no voice in the vocal stem (%.0f dB); transcribing the mixture%s",
@@ -1138,21 +1156,30 @@ def _stem_min_notes(wav: Path) -> int:
     return max(_STEM_MIN_NOTES, int(seconds / _STEM_SECONDS_PER_NOTE))
 
 
-def _sounds_like_a_song(job: Job, audio_path: Path, mode: str) -> bool:
-    """A melody upload with a band behind the voice (``separate.has_accompaniment``)."""
+# What the band check heard behind a melody upload's voice.
+BAND_NONE, BAND_UNSURE, BAND_HEARD = "none", "unsure", "heard"
+
+
+def _sounds_like_a_song(job: Job, audio_path: Path, mode: str) -> str:
+    """Whether a melody upload has a band behind the voice (``separate.accompaniment``): heard,
+    none, or too near the line to call, which its backing settles once it is separated."""
     from app.pipeline import separate
 
     if mode != "melody" or not separate.available():
-        return False
+        return BAND_NONE
     try:
         peaks = separate.accompaniment(audio_path)
     except Exception as exc:  # noqa: BLE001 - an unreadable clip fails in transcribe(), with its own message
         logger.warning("Job %s: accompaniment check failed (%s); not isolating", job.id[:8], exc)
-        return False
-    band = peaks >= separate.ACCOMPANIMENT_MIN_PEAKS
-    logger.info("Job %s: accompaniment check %.1f tonal peaks per frame -> %s", job.id[:8], peaks,
-                "band heard, isolating the vocal" if band else "solo, no isolation")
-    return band
+        return BAND_NONE
+    if peaks >= separate.ACCOMPANIMENT_MIN_PEAKS:
+        heard, said = BAND_HEARD, "band heard, isolating the vocal"
+    elif peaks >= separate.ACCOMPANIMENT_UNSURE_PEAKS:
+        heard, said = BAND_UNSURE, "unsure, isolating to see what the backing holds"
+    else:
+        heard, said = BAND_NONE, "solo, no isolation"
+    logger.info("Job %s: accompaniment check %.1f tonal peaks per frame -> %s", job.id[:8], peaks, said)
+    return heard
 
 
 # The instrumental is sent to the client as a mono MP3 at this bit rate: a six-minute song

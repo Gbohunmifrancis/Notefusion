@@ -135,6 +135,18 @@ def test_harmonise_sheet_writes_parts_for_a_clients_note_list():
     assert "<score-partwise" in musicxml
 
 
+def test_a_part_held_over_a_bar_line_leaves_every_bar_its_own_length():
+    """A note that crosses a bar line is tied over it; the exporter used to write the next bar too long."""
+    import xml.etree.ElementTree as ET
+
+    tune = _tune([(60, 3.0), (62, 1.5), (64, 3.5), (65, 4.0)])  # the second note runs half a beat into bar 2
+    xml = harmony.build_musicxml({name: tune for name in harmony.PART_NAMES}, 0, "major", "4/4", 90)
+    for part in ET.fromstring(xml).findall("part"):
+        divisions = int(part.find("measure/attributes/divisions").text)
+        bars = [sum(int(n.find("duration").text) for n in m.findall("note")) / divisions for m in part.findall("measure")]
+        assert bars == [4.0, 4.0, 4.0]
+
+
 @pytest.mark.parametrize("middle, shift", [
     (52.5, 12),   # a man's Twinkle in C (C3-A3)
     (55, 12),     # a man's hymn in G (D3-D4)

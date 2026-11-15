@@ -229,7 +229,9 @@ public sealed class ListEngineSamplesQueryHandler : IRequestHandler<ListEngineSa
                 heard is null ? null : new EngineSampleSheetDto(heard.Key, heard.TimeSignature, heard.Tempo,
                     heard.Notes.Select(n => new EngineSampleNoteDto(n.PitchMidi, n.StartBeat, n.DurBeats)).ToList()),
                 sheet is null ? null : new EngineSampleSheetDto(sheet.Key.ToString(), sheet.TimeSignature, sheet.TempoBpm,
-                    sheet.Notes.Select(n => new EngineSampleNoteDto(n.PitchMidi, n.StartBeat, n.DurationBeats)).ToList()));
+                    // The sheet's notes are rows of their own, read here in no order: a line is in the order it sounds.
+                    sheet.Notes.OrderBy(n => n.StartBeat)
+                        .Select(n => new EngineSampleNoteDto(n.PitchMidi, n.StartBeat, n.DurationBeats)).ToList()));
         }).ToList();
     }
 }

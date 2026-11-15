@@ -84,7 +84,7 @@ def test_a_submit_is_journaled_with_its_audio_kept_and_forgotten_when_done(monke
         return _result()
 
     monkeypatch.setattr(queue_mod, "transcribe", transcribe)
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))  # the API takes the result at once
     journal = tmp_path / "journal"
     queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal))
@@ -131,7 +131,7 @@ def test_a_restart_replays_queued_and_running_jobs_under_their_ids(monkeypatch, 
         raise LinkError("YouTube is refusing automated downloads right now. Upload the audio file instead.")
 
     monkeypatch.setattr(queue_mod, "transcribe", transcribe)
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     monkeypatch.setattr(links, "resolve_source", resolve)
     monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))
     queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal.dir))
@@ -171,7 +171,7 @@ def test_a_finished_result_is_kept_without_audio_until_the_api_has_it(monkeypatc
     monkeypatch.setenv("NF_PROGRESS_PUSH", "0")
     monkeypatch.setattr(queue_mod, "_WEBHOOK_DELAYS", (0.0,))
     monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _sung_result())
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     away = _Posts([httpx.ConnectError("refused")])
     monkeypatch.setattr(queue_mod.httpx, "Client", away)
     journal = JobJournal(tmp_path / "journal")
@@ -201,7 +201,7 @@ def test_a_finished_result_is_kept_without_audio_until_the_api_has_it(monkeypatc
 def test_a_restart_restores_finished_results_and_tells_the_api_again(monkeypatch, tmp_path, caplog):
     monkeypatch.setenv("NF_PROGRESS_PUSH", "0")
     monkeypatch.setattr(queue_mod, "_WEBHOOK_DELAYS", (0.0,))
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([httpx.ConnectError("refused")] * 2))
     journal = JobJournal(tmp_path / "journal")
 
@@ -339,7 +339,7 @@ def test_the_webhook_is_tried_again_while_the_api_is_away_but_not_after_an_answe
     monkeypatch.setenv("NF_PROGRESS_PUSH", "0")  # only the completion webhook is counted here
     monkeypatch.setattr(queue_mod, "_WEBHOOK_DELAYS", (0.0, 0.0, 0.0))
     monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _result())
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: False)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
     away = _Posts([httpx.ConnectError("refused"), httpx.ConnectError("refused"), 200])
     monkeypatch.setattr(queue_mod.httpx, "Client", away)
     queue = JobQueue(workers=1, pro_lane_workers=0)

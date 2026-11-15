@@ -316,7 +316,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   is measured at its best nearby tempo and phase before the grid filter (`_level_residual`), and
   a tracked beat anchors beat 0 only within a quarter of a beat of the first note
   (`_beat_origin`); of readings that fit alike the one nearest 100 BPM wins, unless it writes the
-  commonest note dotted and one a dotted ratio away writes it plain (`_PLAIN_NOTE_BEATS`). The grid is eighths, but a line with a fifth of its onsets between them (Afrobeats' "e" and "a") is written on sixteenths, tempo and phase refined on that grid (`_sixteenths`, `NF_SIXTEENTHS=0` off); a sheet with sixteenths gets four cells a beat in every solfa grid and quarters in Curwen (`d,r . m,f`, `d . ,r`; `solfa_render.divisions_for` ↔ mobile `divisionsFor` ↔ `choir.js`, same tests), and one on eighths reads as it always has. Bars
+  commonest note dotted and one a dotted ratio away writes it plain (`_PLAIN_NOTE_BEATS`). The grid is eighths, but a line with a fifth of its onsets between them (Afrobeats' "e" and "a") is written on sixteenths, tempo and phase refined on that grid (`_sixteenths`, `NF_SIXTEENTHS=0` off); a sheet with sixteenths gets four cells a beat in every solfa grid and quarters in Curwen (`d,r . m,f`, `d . ,r`; `solfa_render.divisions_for` ↔ mobile `divisionsFor` ↔ `choir.js`, same tests), and one on eighths reads as it always has. No note of a tune runs past the start of the next (`_end_at_the_next`: the quantizer rounds a start and a length each on its own, which wrote 76 of 1,802 notes on Vocadito's 40 sheets into the next note and their bars a quarter beat too long), and a note held over a bar line is tied before the staff is exported (`_tied_over_bar_lines`, and `harmony.build_musicxml` for the parts: music21's exporter pads the next bar with a hidden rest first and writes it too long; 145 of 385 inner bars on those sheets did not add up, now none, the heads unchanged). A voice alone is written as a book prints its tune: a note is held to
+  the next across up to half a beat of silence, a breath or a "da" (`_hold_through_breaths`, `HOLD_BREATH_BEATS`,
+  `NF_HOLD_BREATHS=0` off; melody mode, never a song's vocal stem, whose only yardstick is how long the singer held each
+  note: studio songs 0.395 to 0.369 with it, Afrobeats 0.679 to 0.622). Hymn corpus dev half against the same code
+  without it: lengths as published 0.764 to 0.875 on the 200 sung takes, 0.863 to 0.862 on the played ones, nothing else
+  moved; what it gives up is the moment the singer let go (`notes.f1_with_offset` 0.943 to 0.845). Bars
   (melody mode, `_meter_and_pickup`): a time signature given always wins (the API passes None for
   "auto"); otherwise 3/4 only when a three-beat bar puts clearly more of the held length on its
   downbeats than four does (`TRIPLE_LIFT` 1.1, the API's `EngineSettings.TripleLift` default with it; the stored
@@ -374,6 +379,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   leaked notes used to start the sheet before the singer; `NF_SONG_BLEED=0` off).
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
+  A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
+  phone's speaker counts 5.0 to 5.1 at its lowest, and one that counted 4.7 was read as a voice alone, none of its notes
+  right) is separated all the same and its backing decides (`queue.BAND_UNSURE`, `separate.backing_share_db` against
+  `BAND_MIN_BACKING_DB` -8: songs leave -12.6 to 0 dB there, a voice alone -42.7 to -11.6): a band, and the stem is read
+  as any song's (that take now 67% of its notes, the doh right); none, and the take is read as the voice alone it always
+  was, after the wait (3 of 122 solo takes; a song counting under 4 is still missed).
   Every separation (a link, `separate=true`, or a band the queue heard in a
   melody upload) checks the stem for a voice (`separate.voice_share_db`): a stem with none gives way to the mixture, and
   one whose sheet has fewer than max(4, seconds/10) notes to the mixture's sheet when that has more; a mixture is
