@@ -3,8 +3,11 @@ using NoteFusion.Application.Transcriptions.Dtos;
 
 namespace NoteFusion.Application.Common.Interfaces;
 
-/// <summary>A change to a transcription job, for whoever is watching it live (the job's event stream).</summary>
-public sealed record JobEvent(string Name, TranscriptionJobDto? Job = null)
+/// <summary>
+/// A change to a transcription job, for whoever is watching it live (the job's event stream). <paramref name="Data"/> is any
+/// other event's small payload (the support chat's "typing" says who), written as the event's JSON.
+/// </summary>
+public sealed record JobEvent(string Name, TranscriptionJobDto? Job = null, object? Data = null)
 {
     /// <summary>The job moved: its stage, progress or place in line. Carries the job without a result.</summary>
     public const string Progress = "job";
@@ -29,6 +32,9 @@ public interface IJobEvents
 
     /// <summary>Whether anyone is watching the job, so a progress post nobody would see is not even read.</summary>
     bool IsWatched(string jobId);
+
+    /// <summary>Whether a watcher that is not away (a page in sight, an app in front) is watching: someone is looking now.</summary>
+    bool IsLooking(string jobId) => IsWatched(jobId);
 
     /// <summary>Hands the event to everyone watching the job; how many of them were not away.</summary>
     int Publish(string jobId, JobEvent jobEvent);

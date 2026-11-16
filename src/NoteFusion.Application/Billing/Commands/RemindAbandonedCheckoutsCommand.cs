@@ -73,7 +73,8 @@ public sealed class RemindAbandonedCheckoutsCommandHandler
         // a week of emails about a membership they never asked for. Nor a Notes pack's, for the same reason: it was a
         // member's, and one whose Pro has run out since is not owed an email selling it.
         var singlePlans = await _db.Plans
-            .Where(p => p.Interval == BillingInterval.Single || p.Interval == BillingInterval.NotesPack)
+            .Where(p => p.Interval == BillingInterval.Single || p.Interval == BillingInterval.NotesPack
+                        || p.Interval == BillingInterval.CarolPack)
             .Select(p => p.Id).ToListAsync(ct);
         var abandoned = latest
             .Where(t => !singlePlans.Contains(t.PlanId))

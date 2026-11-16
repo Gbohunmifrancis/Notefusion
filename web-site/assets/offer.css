@@ -12,6 +12,9 @@
 :root[data-offer="halloween"][data-theme="dark"] { --offer-soft: rgba(242, 138, 58, 0.12); --offer-line: rgba(242, 138, 58, 0.32); --offer-label: #EDE6CF; --offer-glyph: #C9D1E0; }
 :root[data-offer="christmas"] { --offer-soft: rgba(31, 107, 80, 0.08); --offer-line: rgba(31, 107, 80, 0.24); --offer-label: #1F6B50; --offer-glyph: #1F6B50; }
 :root[data-offer="christmas"][data-theme="dark"] { --offer-soft: rgba(46, 138, 102, 0.14); --offer-line: rgba(46, 138, 102, 0.36); --offer-label: #F3DFB4; --offer-glyph: #F3DFB4; }
+/* Black Friday has no season, so it wears NoteFusion's own blue. */
+:root[data-offer="blackfriday"] { --offer-soft: rgba(37, 99, 235, 0.07); --offer-line: rgba(37, 99, 235, 0.24); --offer-label: #1D4ED8; --offer-glyph: #1D4ED8; }
+:root[data-offer="blackfriday"][data-theme="dark"] { --offer-soft: rgba(59, 130, 246, 0.14); --offer-line: rgba(59, 130, 246, 0.36); --offer-label: #BFDBFE; --offer-glyph: #BFDBFE; }
 
 /* ── The strip (and the plans' line) ── */
 .offer-bar {

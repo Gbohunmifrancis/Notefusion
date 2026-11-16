@@ -46,14 +46,14 @@ public sealed class SupportAssistantTests
 
         public async Task<Guid> Say(string body, Guid? userId = null, string? email = null)
         {
-            var sent = await new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush)
+            var sent = await new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), H.SupportPictures)
                 .Handle(new SendSupportMessageCommand(body, userId is null ? VisitorKey : null, "web", "/app", userId is null ? "Chidi" : null, email), default);
             Assert.True(sent.IsSuccess);
             return H.Db.SupportConversations.Single().Id;
         }
 
         public Task Reply(Guid id, User admin, string body)
-            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush)
+            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), H.SupportPictures)
                 .Handle(new ReplySupportCommand(id, body), default);
 
         public Task<int> Answer(FakeClaude claude)

@@ -52,6 +52,15 @@ public sealed class BillingController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetPlansQuery(Notes: true), ct));
 
     /// <summary>
+    /// The Christmas carol pack this account may buy (every carol's part tracks, no membership); empty for a Pro member or
+    /// an account that has it. Listed apart from <c>plans</c> for the same reason as the one song, and asked for by the
+    /// website only.
+    /// </summary>
+    [HttpGet("plans/carols")]
+    public async Task<IActionResult> CarolPlans(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetPlansQuery(Carols: true), ct));
+
+    /// <summary>
     /// The anonymous marketing-site offer. It resolves the request location and returns only that region's
     /// plans; if location cannot be trusted, the response contains no paid plans rather than both prices.
     /// </summary>

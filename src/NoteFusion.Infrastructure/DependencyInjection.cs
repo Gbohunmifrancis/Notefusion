@@ -80,12 +80,15 @@ public static class DependencyInjection
         services.AddSingleton<BackingCleanupInterceptor>();
         // So are the photos and PDFs sent to Notes, with their turn or their account.
         services.AddSingleton<AssistantUploadCleanupInterceptor>();
+        // And the pictures sent in the support chat, with their message, thread or account.
+        services.AddSingleton<SupportPictureCleanupInterceptor>();
         services.AddDbContext<ApplicationDbContext>((sp, options) => options
             .UseNpgsql(ConnectionStringResolver.Resolve(database))
             .AddInterceptors(
                 sp.GetRequiredService<WorkSignalInterceptor>(),
                 sp.GetRequiredService<BackingCleanupInterceptor>(),
-                sp.GetRequiredService<AssistantUploadCleanupInterceptor>()));
+                sp.GetRequiredService<AssistantUploadCleanupInterceptor>(),
+                sp.GetRequiredService<SupportPictureCleanupInterceptor>()));
 
         // Bridge the concrete context to the Application contract.
         services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
@@ -289,12 +292,20 @@ public static class DependencyInjection
             // The backings kept with sheets, in the same bucket, through the shared resilience pipeline.
             services.AddHttpClient(R2BackingStorage.HttpClientName).AddOutboundResilience(OutboundResilience.FileStore);
             services.AddSingleton<IBackingStorage, R2BackingStorage>();
+
+            // The support chat's pictures, in the same bucket, through the shared resilience pipeline.
+            services.AddHttpClient(R2SupportPictureStore.HttpClientName).AddOutboundResilience(OutboundResilience.FileStore);
+            services.AddSingleton<Application.Support.ISupportPictureStore, R2SupportPictureStore>();
         }
         else
         {
             services.AddSingleton<IImageStorage, LoggingImageStorage>();
             services.AddSingleton<IBackingStorage, LoggingBackingStorage>();
+            services.AddSingleton<Application.Support.ISupportPictureStore, LoggingSupportPictureStore>();
         }
+
+        // Pictures sent in the support chat: checked and made afresh here, then kept in the file store (above).
+        services.AddSingleton<Application.Support.ISupportPictureMaker, SupportPictureMaker>();
     }
 
     private static void AddTranscriptionApi(this IServiceCollection services, IConfiguration configuration)

@@ -145,6 +145,8 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
 
             var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct);
             var question = DraftSupportReplyCommandHandler.Question(thread, account, c.Source, c.Path, SupportRules.AnswerAlone);
+            // The customer's open chat shows the assistant typing while it writes.
+            SupportTyping.TellCustomer(_events, c.Id, SupportRules.AssistantName);
             var answer = await _claude.AskAsync(new ClaudeAsk(SupportWriterPrompt.System, question, Schema(), Effort: "low", MaxTokens: 4000), ct);
             var reply = answer.IsSuccess ? Parse(answer.Value) : null;
             if (reply is null)
@@ -201,7 +203,7 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
             : $"{conversation.Name ?? "A website visitor"}{(conversation.Email is { } e ? $" ({e})" : "")}";
 
         static string E(string? s) => WebUtility.HtmlEncode(s ?? string.Empty);
-        var wrote = thread.Reverse().TakeWhile(m => !m.FromAdmin).Reverse().Select(m => m.Body).ToList();
+        var wrote = thread.Reverse().TakeWhile(m => !m.FromAdmin).Reverse().Select(m => m.Said).ToList();
         var body = new StringBuilder()
             .Append($"<p><strong>{E(who)}</strong> wrote in the support chat:</p>")
             .Append(string.Concat(wrote.Select(w => $"<blockquote>{E(w)}</blockquote>")))

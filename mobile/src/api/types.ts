@@ -1172,9 +1172,9 @@ export interface SharedSheet {
 /**
  * `single` is the one-song purchase: one more transcription for a free account, bought once,
  * with no period and no membership (C# `BillingInterval.Single`). The C# enum also has `notesPack`
- * (100 Notes credits for a Pro member), left out here on purpose: it is listed only at
- * `GET /api/billing/plans/notes`, which the website reads and the app never does (the app sells no
- * pack), so no plan the app is sent carries it.
+ * (100 Notes credits for a Pro member) and `carolPack` (the Christmas carol pack), left out here on
+ * purpose: they are listed only at `GET /api/billing/plans/notes` and `…/plans/carols`, which the
+ * website reads and the app never does (the app sells neither), so no plan the app is sent carries them.
  */
 export type BillingInterval = "monthly" | "yearly" | "lifetime" | "single";
 
@@ -2199,6 +2199,10 @@ export interface SupportMessage {
   createdAtUtc: string;
   /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
   automatic?: boolean;
+  /** C# `SupportPictureDto`: the picture it carries (`/api/support/pictures/{id}`), when it has one; `body` may then be "". */
+  picture?: { width: number; height: number } | null;
+  /** The other side has read it: for the customer's own, someone from the team has opened the thread since. */
+  seen?: boolean;
 }
 
 /** C# `SupportThreadDto`: `conversationId` is null until the first message. */
@@ -2206,6 +2210,10 @@ export interface SupportThread {
   conversationId: string | null;
   closed: boolean;
   messages: SupportMessage[];
+  /** Someone from the team used the console in the last few minutes. */
+  teamOnline?: boolean;
+  /** The last time anyone from the team did; null before the first. */
+  teamLastSeenAtUtc?: string | null;
 }
 
 // ── Notes, the in-app assistant (C# Application/Assistant/AssistantDtos.cs) ─────────────────────────────────────────

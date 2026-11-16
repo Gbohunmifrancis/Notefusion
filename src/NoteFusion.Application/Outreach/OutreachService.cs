@@ -139,7 +139,8 @@ public sealed class OutreachService
             .ToHashSet();
         // A Notes pack's checkout is never the one this asks about: the note asks what stopped them getting Pro.
         var lastCheckout = await _db.PaymentTransactions
-            .Where(t => !_db.Plans.Any(p => p.Id == t.PlanId && p.Interval == BillingInterval.NotesPack))
+            .Where(t => !_db.Plans.Any(p => p.Id == t.PlanId
+                                            && (p.Interval == BillingInterval.NotesPack || p.Interval == BillingInterval.CarolPack)))
             .GroupBy(t => t.UserId)
             .Select(g => new { UserId = g.Key, Last = g.Max(t => t.CreatedAtUtc) })
             .ToDictionaryAsync(x => x.UserId, x => x.Last, ct);

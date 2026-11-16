@@ -11,7 +11,8 @@
  * One stream per tab, whoever follows it: the notices and the Users page follow `changed`, the Blog section's drafting
  * cards follow `blog` (a batch of drafts moved), the Support page and its nav badge `support` (a message or a read), the
  * Mail page `inbox` (new mail came in), and the nav's unread badges `attention` (feedback that wants an answer, a video
- * ready to post) with `inbox` and `support`.
+ * ready to post) with `inbox` and `support`. A customer typing in the support chat is `support-typing`, handed with its
+ * thread's id straight to `followSupportTyping`'s listeners (no fetch, so no settling).
  * `ready` and the fallback tell every follower.
  */
 
@@ -32,6 +33,7 @@ export type LiveEvent = "changed" | "blog" | "support" | "inbox" | "attention";
 type Follower = { event: LiveEvent; onChange: () => void; settle: ReturnType<typeof setTimeout> | null };
 
 const followers = new Set<Follower>();
+const typers = new Set<(conversationId: string) => void>();
 let disconnect: (() => void) | null = null;
 
 /** Follows the feed, calling `onChange` when `event` says to fetch again; returns a function that stops it. */
@@ -45,6 +47,16 @@ export function followLiveFeed(onChange: () => void, event: LiveEvent = "changed
     if (followers.size > 0) return;
     disconnect?.();
     disconnect = null;
+  };
+}
+
+/** Calls `onTyping` with the thread's id each time a customer types in the support chat (every few seconds while they do). */
+export function followSupportTyping(onTyping: (conversationId: string) => void): () => void {
+  typers.add(onTyping);
+  const stop = followLiveFeed(() => {}, "support");
+  return () => {
+    typers.delete(onTyping);
+    stop();
   };
 }
 
@@ -129,6 +141,14 @@ function connect(): () => void {
           if (event.event === "ready") {
             held();
             tell();
+          } else if (event.event === "support-typing") {
+            let id: unknown = null;
+            try {
+              id = (JSON.parse(event.data) as { conversationId?: unknown }).conversationId;
+            } catch {
+              // Not one we can read; the next note will be.
+            }
+            if (typeof id === "string") for (const t of typers) t(id);
           } else if (event.event) tell(event.event);
         }
       }

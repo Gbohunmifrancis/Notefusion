@@ -69,7 +69,10 @@ public static class JobEventStream
                         await SendAsync(response, JobEvent.Ended, ended, open.Token);
                         return;
                     }
-                    await SendAsync(response, next.Name, next.Job is null ? "{}" : JsonSerializer.Serialize(next.Job, json), open.Token);
+                    var data = next.Job is not null ? JsonSerializer.Serialize(next.Job, json)
+                        : next.Data is not null ? JsonSerializer.Serialize(next.Data, json)
+                        : "{}";
+                    await SendAsync(response, next.Name, data, open.Token);
                 }
             }
         }

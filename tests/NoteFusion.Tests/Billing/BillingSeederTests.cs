@@ -36,7 +36,8 @@ public class BillingSeederTests
 
         var plans = await h.Db.Plans.OrderBy(p => p.Code).ToListAsync();
         Assert.Equal(
-            ["choir_monthly_ngn", "choir_monthly_usd", "choir_monthly_usd_regional",
+            ["carols_2026_ngn", "carols_2026_usd", "carols_2026_usd_regional",
+             "choir_monthly_ngn", "choir_monthly_usd", "choir_monthly_usd_regional",
              "choir_yearly_ngn", "choir_yearly_usd", "choir_yearly_usd_regional",
              "notes_100_ngn", "notes_100_usd", "notes_100_usd_regional",
              "one_song_ngn_v2", "one_song_usd", "one_song_usd_regional_v3",
@@ -55,11 +56,11 @@ public class BillingSeederTests
 
         await Seed(h);
 
-        var naira = await h.Db.Plans.Where(p => p.Currency == "NGN" && p.Interval != BillingInterval.Single && p.Interval != BillingInterval.NotesPack && p.ChoirSeats == null).OrderBy(p => p.AmountMinor).ToListAsync();
+        var naira = await h.Db.Plans.Where(p => p.Currency == "NGN" && p.Interval != BillingInterval.Single && p.Interval != BillingInterval.NotesPack && p.Interval != BillingInterval.CarolPack && p.ChoirSeats == null).OrderBy(p => p.AmountMinor).ToListAsync();
         Assert.Equal([BillingInterval.Monthly, BillingInterval.Yearly], naira.Select(p => p.Interval));
         Assert.Equal([750_000L, 6_000_000L], naira.Select(p => p.AmountMinor)); // ₦7,500 and ₦60,000, in kobo
 
-        var dollars = (await h.Db.Plans.Where(p => p.Currency == "USD" && p.Interval != BillingInterval.Single && p.Interval != BillingInterval.NotesPack && p.ChoirSeats == null).OrderBy(p => p.AmountMinor).ToListAsync())
+        var dollars = (await h.Db.Plans.Where(p => p.Currency == "USD" && p.Interval != BillingInterval.Single && p.Interval != BillingInterval.NotesPack && p.Interval != BillingInterval.CarolPack && p.ChoirSeats == null).OrderBy(p => p.AmountMinor).ToListAsync())
             .Where(p => PlanEligibility.TierOf(p.Code, p.Currency) == PlanEligibility.Tier.StandardDollar)
             .ToList();
         Assert.Equal([BillingInterval.Monthly, BillingInterval.Yearly], dollars.Select(p => p.Interval));
@@ -77,7 +78,7 @@ public class BillingSeederTests
         await Seed(h);
         await Seed(h);
 
-        Assert.Equal(18, await h.Db.Plans.CountAsync());
+        Assert.Equal(21, await h.Db.Plans.CountAsync());
     }
 
     // ---------------------------------------------------------------- what gets retired
@@ -248,12 +249,12 @@ public class BillingSeederTests
     // ---------------------------------------------------------------- the seeder against the rule
 
     [Theory]
-    [InlineData("NG", 6)]  // monthly, yearly, one song, the Notes pack and the two choir plans, in naira
-    [InlineData("GB", 6)]  // the same in dollars
-    [InlineData("US", 6)]
-    [InlineData("KE", 6)]  // the regional dollar set
-    [InlineData("IN", 6)]
-    [InlineData(null, 6)]  // no country known: the standard dollar set only
+    [InlineData("NG", 7)]  // monthly, yearly, one song, the Notes pack, the carol pack and the two choir plans, in naira
+    [InlineData("GB", 7)]  // the same in dollars
+    [InlineData("US", 7)]
+    [InlineData("KE", 7)]  // the regional dollar set
+    [InlineData("IN", 7)]
+    [InlineData(null, 7)]  // no country known: the standard dollar set only
     public async Task What_a_region_is_actually_offered_after_seeding(string? country, int expected)
     {
         // The two halves of the feature meet here. PlanEligibilityTests proves the rule against hand-made
@@ -270,6 +271,7 @@ public class BillingSeederTests
         {
             Assert.Single(offered, p => p.Interval == BillingInterval.Single);
             Assert.Single(offered, p => p.Interval == BillingInterval.NotesPack);
+            Assert.Single(offered, p => p.Interval == BillingInterval.CarolPack);
             Assert.Single(offered.Select(p => PlanEligibility.TierOf(p.Code, p.Currency)).Distinct());
         }
         else
@@ -291,6 +293,22 @@ public class BillingSeederTests
         Assert.Equal(199, plans["one_song_usd"].AmountMinor);              // $1.99
         Assert.Equal(199, plans["one_song_usd_regional_v3"].AmountMinor);  // $1.99: no song sells for less
         Assert.All(plans.Values.Where(p => p.Code.StartsWith("one_song")), p => Assert.Equal(BillingInterval.Single, p.Interval));
+    }
+
+    [Fact]
+    public async Task The_carol_pack_prices_are_one_per_set()
+    {
+        // ₦5,000 / $4.99 / $2.99 regional, for every carol's part tracks (November 2026).
+        using var h = new TestHarness(Now);
+        await Seed(h);
+
+        var plans = await h.Db.Plans.ToDictionaryAsync(p => p.Code);
+        Assert.Equal((500_000L, "NGN"), (plans["carols_2026_ngn"].AmountMinor, plans["carols_2026_ngn"].Currency));
+        Assert.Equal((499L, "USD"), (plans["carols_2026_usd"].AmountMinor, plans["carols_2026_usd"].Currency));
+        Assert.Equal((299L, "USD"), (plans["carols_2026_usd_regional"].AmountMinor, plans["carols_2026_usd_regional"].Currency));
+        var packs = plans.Values.Where(p => p.Code.StartsWith("carols_")).ToList();
+        Assert.Equal(3, packs.Count);
+        Assert.All(packs, p => Assert.Equal((BillingInterval.CarolPack, "Christmas carol pack", (int?)null), (p.Interval, p.Name, p.ChoirSeats)));
     }
 
     [Fact]

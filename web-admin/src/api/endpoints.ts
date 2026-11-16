@@ -668,6 +668,25 @@ export const getSupportThread = (id: string, signal?: AbortSignal) =>
 export const replySupport = (id: string, body: string) =>
   request<SupportMessage>(`/api/admin/support/conversations/${encodeURIComponent(id)}/messages`, { method: "POST", body: { body } });
 
+/**
+ * An answer carrying a picture (a JPEG, PNG or WebP of at most 5 MB), with optional words. The API reads the bytes for what
+ * they are and keeps only a JPEG it makes of them.
+ */
+export const replySupportWithPicture = (id: string, picture: Blob, body: string) => {
+  const form = new FormData();
+  form.append("picture", picture, "picture.jpg");
+  if (body) form.append("body", body);
+  return request<SupportMessage>(`/api/admin/support/conversations/${encodeURIComponent(id)}/pictures`, { method: "POST", body: form });
+};
+
+/** The admin is typing an answer: the customer's open chat shows it. Call at most every 3 s while typing. */
+export const sendSupportTyping = (id: string) =>
+  request<void>(`/api/admin/support/conversations/${encodeURIComponent(id)}/typing`, { method: "POST" });
+
+/** A message's picture: the API's own JPEG. */
+export const getSupportPicture = (messageId: string, signal?: AbortSignal) =>
+  requestBlob(`/api/admin/support/pictures/${encodeURIComponent(messageId)}`, signal ? { signal } : {});
+
 /** Claude drafts the next reply from the thread and the account; nothing is sent or saved. */
 export const draftSupportReply = (id: string) =>
   request<SupportDraft>(`/api/admin/support/conversations/${encodeURIComponent(id)}/draft`, { method: "POST" });

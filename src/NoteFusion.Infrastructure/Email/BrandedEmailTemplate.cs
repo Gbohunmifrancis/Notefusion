@@ -338,6 +338,10 @@ public sealed partial class BrandedEmailTemplate
         if (receipt.NotesCredits)
             return NotesCreditsReceipt(to, receipt, amount);
 
+        // The Christmas carol pack: the same again, with where to find it.
+        if (receipt.CarolPack)
+            return CarolPackReceipt(to, receipt, amount);
+
         // A one-off purchase has no next charge, so every line that would name one says so instead. The
         // two shapes are built together rather than in separate methods because they are the same
         // receipt — only the renewal fact differs.
@@ -444,6 +448,42 @@ public sealed partial class BrandedEmailTemplate
                 "",
                 "Use them in Notes whenever you like: bought credits never expire, and they are spent after your month's credits.",
                 "Keep this email as your receipt. There is no subscription and nothing will be charged again."));
+    }
+
+    private EmailMessage CarolPackReceipt(EmailRecipient to, SubscriptionReceipt receipt, string amount)
+    {
+        var lead = $"Payment received — the {receipt.PlanName} is yours. Merry Christmas from NoteFusion!";
+        const string how = "Open Carols in the NoteFusion web app: every carol's soprano, alto, tenor and bass, in your "
+            + "choir's key, to play or save as an MP3 and send to your singers.";
+        const string closing = "It is yours for good. Keep this email as your receipt. There is no subscription and nothing "
+            + "will be charged again.";
+        var carolsUrl = _settings.AppUrl.TrimEnd('/') + "?view=carols";
+
+        var body = Paragraphs(Encode(lead), how)
+            + FactTable(
+                ("Bought", Encode(receipt.PlanName)),
+                ("Amount paid", Encode(amount)),
+                ("Reference", $"<span style=\"font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace\">{Encode(receipt.Reference)}</span>"))
+            + Paragraphs(closing);
+
+        return Compose(
+            to,
+            subject: $"Your NoteFusion receipt — {amount}",
+            preheader: "Every carol's part tracks, ready for your choir.",
+            heading: "Your carol part tracks are ready",
+            bodyHtml: body,
+            cta: new CallToAction("Open the carols", carolsUrl),
+            textBody: Text(
+                lead,
+                "",
+                $"Bought:      {receipt.PlanName}",
+                $"Amount paid: {amount}",
+                $"Reference:   {receipt.Reference}",
+                "",
+                how,
+                carolsUrl,
+                "",
+                closing));
     }
 
     public EmailMessage PaymentFailed(EmailRecipient to, string planName)

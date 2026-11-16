@@ -34,7 +34,9 @@ public sealed class TestHarness : IDisposable
         // account sees its stored files go as they would.
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseSqlite(_connection)
-            .AddInterceptors(new BackingCleanupInterceptor(Backing), new AssistantUploadCleanupInterceptor(AssistantUploads))
+            .AddInterceptors(
+                new BackingCleanupInterceptor(Backing), new AssistantUploadCleanupInterceptor(AssistantUploads),
+                new SupportPictureCleanupInterceptor(SupportPictures))
             .Options;
 
         Options = options;
@@ -116,6 +118,9 @@ public sealed class TestHarness : IDisposable
 
     /// <summary>The store the photos and PDFs sent to Notes go to, in memory, recording what was kept and deleted.</summary>
     public RecordingAssistantUploads AssistantUploads { get; } = new();
+
+    /// <summary>The store the support chat's pictures go to, in memory, recording what was kept and deleted.</summary>
+    public RecordingSupportPictureStore SupportPictures { get; } = new();
 
     /// <summary>The submit handlers' per-subject lock, the same in-process one production registers.</summary>
     public InProcessQuotaGate QuotaGate { get; } = new();
@@ -551,5 +556,54 @@ public sealed class StubCountryResolver : ICountryResolver
     {
         Calls++;
         return Task.FromResult(Country);
+    }
+}
+
+/// <summary>
+/// An <see cref="NoteFusion.Application.Support.ISupportPictureStore"/> in memory: the support chat's pictures under the same
+/// folder names the R2 store uses, and what was deleted. <see cref="Refuse"/> stands in for a store that is off or unreachable.
+/// </summary>
+public sealed class RecordingSupportPictureStore : NoteFusion.Application.Support.ISupportPictureStore
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> _files = new();
+
+    public IReadOnlyDictionary<string, byte[]> Files => _files;
+
+    public System.Collections.Concurrent.ConcurrentQueue<string> Deleted { get; } = new();
+
+    public System.Collections.Concurrent.ConcurrentQueue<string> SweptFolders { get; } = new();
+
+    public bool Refuse { get; set; }
+
+    public Task<NoteFusion.Shared.Results.Result<string>> SaveAsync(string folder, byte[] jpeg, CancellationToken ct)
+    {
+        if (Refuse)
+            return Task.FromResult<NoteFusion.Shared.Results.Result<string>>(NoteFusion.Application.Support.SupportErrors.PictureUnavailable);
+        var key = $"support/{folder}/{Guid.NewGuid():N}.jpg";
+        _files[key] = jpeg;
+        return Task.FromResult<NoteFusion.Shared.Results.Result<string>>(key);
+    }
+
+    public Task<NoteFusion.Shared.Results.Result<byte[]>> ReadAsync(string key, CancellationToken ct)
+        => Task.FromResult<NoteFusion.Shared.Results.Result<byte[]>>(_files.TryGetValue(key, out var jpeg)
+            ? jpeg
+            : NoteFusion.Application.Support.SupportErrors.PictureNotFound);
+
+    public Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken ct)
+    {
+        foreach (var key in keys)
+        {
+            Deleted.Enqueue(key);
+            _files.TryRemove(key, out _);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteFolderAsync(string folder, CancellationToken ct)
+    {
+        SweptFolders.Enqueue(folder);
+        foreach (var key in _files.Keys.Where(k => k.StartsWith($"support/{folder}/", StringComparison.Ordinal)))
+            _files.TryRemove(key, out _);
+        return Task.CompletedTask;
     }
 }

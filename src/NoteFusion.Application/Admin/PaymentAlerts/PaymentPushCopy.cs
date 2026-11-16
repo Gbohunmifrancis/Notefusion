@@ -106,6 +106,9 @@ public static partial class PaymentPushCopy
         if (f.Interval == BillingInterval.NotesPack)
             return $"{who} just bought Notes credits.";
 
+        if (f.Interval == BillingInterval.CarolPack)
+            return $"{who} just bought the Christmas carol pack.";
+
         if (f.ChoirSeats is { } seats)
             return $"{who} just paid for a choir: {seats} seats.";
 

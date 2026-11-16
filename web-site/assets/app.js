@@ -971,11 +971,11 @@
       name === "transcribe" ? url.searchParams.delete("view") : url.searchParams.set("view", name);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (e) { /* the address keeps the old view; nothing depends on it */ }
-    ["transcribe", "library", "practice", "assistant", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
+    ["transcribe", "library", "practice", "assistant", "carols", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
     // A sheet Notes changed while it was out of sight is drawn now, in a frame the engraver can measure.
     if (name === "transcribe" && current && current.redraw) { current.redraw = false; showResult(current.result); }
     // A phone's top bar names the section (app.css, under 641 px); Home keeps the logo's name.
-    var section = { library: "Library", practice: "Practice", assistant: "Notes", account: "Account" }[name] || "";
+    var section = { library: "Library", practice: "Practice", assistant: "Notes", carols: "Carols", account: "Account" }[name] || "";
     $("topbar-title").textContent = section;
     $("topbar-title").parentNode.classList.toggle("has-title", !!section);
     // The nav says where you are, to the eye and to a screen reader; Search lights itself, not Library.
@@ -990,6 +990,7 @@
     if (name === "account") renderAccount();
     name === "practice" ? openPracticeView() : leavePracticeView();
     name === "assistant" ? openAssistantView() : leaveAssistantView();
+    name === "carols" ? openCarolsView() : leaveCarolsView();
     closeDrawer(); closeUserMenu();
     window.scrollTo({ top: 0, behavior: glide() });
   }
@@ -1106,6 +1107,50 @@
     practiceViewOpen = false;
     if (window.NfPracticeView) window.NfPracticeView.leave();
   }
+
+  // ── The Christmas carol pack (assets/carols-view.js): every carol's parts as rehearsal tracks ──
+  // Open to anyone (a visitor rehearses the free carol); the way in shows while the Christmas season is on
+  // (assets/season.js), and /app?view=carols (the pack's receipt) opens it whenever. Its files load on first open.
+  var CAROLS_ASSETS = ["/assets/carols-view.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/carols-view.js?v=1"];
+  var carolsViewOpen = false;
+  function openCarolsView() {
+    carolsViewOpen = true;
+    var at = epoch, root = $("carols-root");
+    var go = function () {
+      if (at !== epoch || !carolsViewOpen) return;
+      window.NfCarolsView.open(root, {
+        request: request, track: track, choir: C, money: money,
+        guest: function () { return guest || !tokens(); },
+        signUp: function () { openAuth("register"); },
+        upgrade: function () { openUpgrade(); },
+        // "Get all 20 carols": the pack, through the one song's checkout, return and watch (paymentLanded's `carols`).
+        buyPack: function (plan, btn, say) { checkout(plan, btn, { carols: true, say: say }); }
+      });
+    };
+    if (window.NfCarolsView) { go(); return; }
+    Promise.all(CAROLS_ASSETS.map(loadAsset)).then(go, function () {
+      if (at !== epoch || !carolsViewOpen) return;
+      root.innerHTML = "";
+      var card = document.createElement("div"); card.className = "card";
+      var p = document.createElement("p"); p.textContent = "The carols didn't load. Check your connection and try again.";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; label(b, "restart", "Try again");
+      b.addEventListener("click", openCarolsView);
+      card.appendChild(p); card.appendChild(b); root.appendChild(card);
+    });
+  }
+  function leaveCarolsView() {
+    carolsViewOpen = false;
+    if (window.NfCarolsView) window.NfCarolsView.leave();
+  }
+  /** The ways in (the sidebar's Carols, Home's pine line): while the Christmas season is on for this page. */
+  function showCarolsWay() {
+    var on = !!(window.NfSeason && window.NfSeason.christmas);
+    document.querySelectorAll('[data-view="carols"]').forEach(function (b) { b.classList.toggle("hidden", !on); });
+    on ? show($("season-tracks")) : hide($("season-tracks"));
+  }
+  document.addEventListener("nf-season", showCarolsWay);
+  showCarolsWay();
+  $("season-tracks").addEventListener("click", function () { track("Season: carol tracks link"); goView("carols"); });
 
   // ── Notes (assets/assistant-view.js): questions about a sheet, a page of music or a hymn ──
   // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
@@ -2592,7 +2637,7 @@
         (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
         return;
       }
-      if (["library", "practice", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
+      if (["library", "practice", "carols", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
     }
     // The account as this browser last saw it paints the shell now, instead of a skeleton until /api/me and the
     // subscription answer. It is shown, not acted on: a Pro copy is held (holdShell) and everything below that
@@ -5700,7 +5745,7 @@
   // assets/offer.js and offer.css load (never otherwise) and the page shows Home's strip to a free account, the offer's
   // line and prices in the plans, and checks out at the offer's price (offerKey). The countdown is the browser's clock
   // against that end; at zero, and whenever the tab comes back, the API is asked again.
-  var OFFER_ASSETS = ["/assets/offer.css?v=1", "/assets/offer.js?v=1"];
+  var OFFER_ASSETS = ["/assets/offer.css?v=2", "/assets/offer.js?v=2"];
   var offerNow = null;     // the offer running for this account; null when none (or not known yet)
   var offerEnded = null;   // { key, label } of one that has ended: an old link's, or one that ran out on this page
   var offerRefused = {};   // keys the checkout refused as ended (BILLING_OFFER_ENDED): not shown again on this page
@@ -5889,6 +5934,8 @@
   function isSinglePlan(plan) { return plan.interval === "single"; }
   /** 100 Notes credits (GET /api/billing/plans/notes, Pro members only): bought from the Notes view, never in the plans. */
   function isNotesPlan(plan) { return plan.interval === "notesPack"; }
+  /** The Christmas carol pack (GET /api/billing/plans/carols, an account without every carol): bought from Carols alone. */
+  function isCarolPlan(plan) { return plan.interval === "carolPack"; }
   /**
    * The plan picker: one tile per plan, the yearly one chosen to start with, and a single button that
    * says what will be charged. One payment covers one period, so the copy never promises a renewal.
@@ -6163,7 +6210,9 @@
           // A choir plan lands as the choir's own period moving on, whatever the account's own Pro does.
           choir: isChoirPlan(plan), choirPeriodEnd: (sub && sub.choirPeriodEndUtc) || null,
           // A Notes pack lands as Notes' count of credits bought moving on (its home's credits.boughtTotal), not on the plan.
-          notes: isNotesPlan(plan), notesBought: opts.notesBought || 0
+          notes: isNotesPlan(plan), notesBought: opts.notesBought || 0,
+          // The carol pack lands as the carols' access turning "owned" (GET /api/carols), not on the plan either.
+          carols: isCarolPlan(plan)
         });
         return trackNow("Checkout opened", provider).then(function () { location.assign(session.checkoutUrl); });
       })
@@ -6172,7 +6221,7 @@
         if (note) hide(note);
         // An earlier checkout turned out to be paid: nothing to buy, so this is the welcome, not an error.
         if (err instanceof ApiError && err.code === "BILLING_PAYMENT_ALREADY_RECEIVED") {
-          var before = { wasActive: isPro(), periodEnd: (sub && sub.currentPeriodEndUtc) || null, single: isSinglePlan(plan), choir: isChoirPlan(plan), notes: isNotesPlan(plan) };
+          var before = { wasActive: isPro(), periodEnd: (sub && sub.currentPeriodEndUtc) || null, single: isSinglePlan(plan), choir: isChoirPlan(plan), notes: isNotesPlan(plan), carols: isCarolPlan(plan) };
           return request("/api/billing/my-subscription").then(function (s) { paymentDone(s, before); })
             .catch(function () { alertIn($("app-alert"), "success", err.message); });
         }
@@ -6227,6 +6276,8 @@
   function paymentLanded(s, snap, notes) {
     // 100 Notes credits bought: Notes' count of credits bought moves on; the plan does not change.
     if (snap && snap.notes) return !!(notes && notes.credits) && (notes.credits.boughtTotal || 0) > (snap.notesBought || 0);
+    // The carol pack: the carols' access turns "owned" (`notes` holds GET /api/carols' answer for it).
+    if (snap && snap.carols) return !!notes && (notes.access === "owned" || notes.access === "pro");
     // One song bought: the account's bought count moves on; Pro does not change.
     if (s && snap && snap.single) return (s.boughtTranscriptionsTotal || 0) > (snap.bought || 0);
     // A choir plan: the choir's period end moves on (a director may hold Pro of their own beside it).
@@ -6244,8 +6295,10 @@
     toast.classList.toggle("is-slow", slow);
     $("pay-toast-title").textContent = slow ? "Your payment is still being confirmed." : "Confirming your payment…";
     var single = !!(payWatch && payWatch.snap && payWatch.snap.single), notes = !!(payWatch && payWatch.snap && payWatch.snap.notes);
+    var carols = !!(payWatch && payWatch.snap && payWatch.snap.carols);
     $("pay-toast-sub").textContent = slow
-      ? (notes ? "Your Notes credits are added automatically the moment it lands — you can keep working."
+      ? (carols ? "Every carol opens automatically the moment it lands — you can keep working."
+        : notes ? "Your Notes credits are added automatically the moment it lands — you can keep working."
         : single ? "Your song unlocks automatically the moment it lands — you can keep working." : "Pro unlocks automatically the moment it lands — you can keep working.")
       : "This usually takes a few seconds.";
     show(toast);
@@ -6266,6 +6319,8 @@
     // Back from the payment page, by the provider's return or Back: its own step, before anything is confirmed.
     if (!quiet || mayAsk) track("Checkout returned", (quiet ? "back" : "provider return") + (payWatch.snap && payWatch.snap.planId ? " · " + payWatch.snap.planId : ""));
     if (!quiet) showPayToast(false);
+    // The carol pack was bought from Carols: back there, where every carol will open.
+    if ((!quiet || mayAsk) && payWatch.snap && payWatch.snap.carols && viewNow === "transcribe") setView("carols");
     // A Notes pack was bought from Notes: back there (the provider returns to /app), where its credits will show.
     if ((!quiet || mayAsk) && payWatch.snap && payWatch.snap.notes) {
       (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
@@ -6284,9 +6339,10 @@
     request("/api/billing/confirm", { method: "POST" })
       .catch(function (err) { if (err.status === 401) stopPaymentWatch(); return null; })
       .then(function (s) {
-        // A Notes pack is not on the plan: Notes' own home counts the credits bought (credits.boughtTotal).
-        if (!s || !w.snap || !w.snap.notes || payWatch !== w) return [s, null];
-        return request("/api/assistant").then(function (h) { return [s, h]; }, function () { return [s, null]; });
+        // A Notes pack is not on the plan: Notes' own home counts the credits bought (credits.boughtTotal). The carol pack
+        // is not either: GET /api/carols says whether this account has every carol.
+        if (!s || !w.snap || !(w.snap.notes || w.snap.carols) || payWatch !== w) return [s, null];
+        return request(w.snap.carols ? "/api/carols" : "/api/assistant").then(function (h) { return [s, h]; }, function () { return [s, null]; });
       })
       .then(function (got) {
         var s = got[0];
@@ -6372,6 +6428,7 @@
 
   /** The payment landed: the account shows Pro everywhere it shows the plan, then the welcome. */
   function paymentDone(s, snap) {
+    if (snap && snap.carols) { carolsBought(s, snap); return; }
     if (snap && snap.notes) { notesBought(s, snap); return; }
     if (snap && snap.single) { songBought(s, snap); return; }
     if (snap && snap.choir) { choirBought(s, snap); return; }
@@ -6431,6 +6488,16 @@
       if (window.NfAssistantView) window.NfAssistantView.refresh();
       showToast("100 Notes credits added");
     } else showToast("100 Notes credits added", assistantOn ? { action: "Open Notes", onAction: function () { goView("assistant"); } } : null);
+  }
+  /** The carol pack paid for: every carol opens where the person is, and a toast says so. */
+  function carolsBought(s, snap) {
+    stopPaymentWatch(); clearCheckout();
+    if (s) sub = s;
+    track("Bought the carol pack");
+    track("Payment confirmed", snap && snap.planId ? String(snap.planId) : null);
+    renderWho();
+    if (viewNow === "carols" && window.NfCarolsView) { window.NfCarolsView.refresh(); showToast("Every carol is yours. Merry Christmas!"); }
+    else showToast("Every carol is yours. Merry Christmas!", { action: "Open the carols", onAction: function () { goView("carols"); } });
   }
   /** A choir plan paid for: on to My choir, where the invite link for the singers is. */
   function choirBought(s, snap) {

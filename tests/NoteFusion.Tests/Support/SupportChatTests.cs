@@ -42,11 +42,11 @@ public class SupportChatTests
 
         public Task<NoteFusion.Shared.Results.Result<SupportMessageDto>> Say(string body, Guid? userId = null, string? key = VisitorKey,
             string source = "site", string? name = null, string? email = null)
-            => new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush)
+            => new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), H.SupportPictures)
                 .Handle(new SendSupportMessageCommand(body, key, source, "/pricing", name, email), default);
 
         public Task<NoteFusion.Shared.Results.Result<SupportMessageDto>> Answer(Guid conversationId, string body)
-            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(Admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush)
+            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(Admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), H.SupportPictures)
                 .Handle(new ReplySupportCommand(conversationId, body), default);
 
         public Task<NoteFusion.Shared.Results.Result<SupportThreadDto>> Thread(Guid? userId = null, string? key = VisitorKey)

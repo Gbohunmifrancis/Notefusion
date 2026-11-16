@@ -123,7 +123,7 @@ public sealed class GetAdvisorQueryHandler :
         // A Notes pack buys credits, not time: neither the forecast's payers nor their spacing.
         var paidLast30 = await _db.RealPayments().AsNoTracking()
             .Where(p => p.CreatedAtUtc > now.AddDays(-30) && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed)
-                        && !_db.Plans.Any(plan => plan.Id == p.PlanId && plan.Interval == BillingInterval.NotesPack))
+                        && !_db.Plans.Any(plan => plan.Id == p.PlanId && (plan.Interval == BillingInterval.NotesPack || plan.Interval == BillingInterval.CarolPack)))
             .Select(p => p.CreatedAtUtc).ToListAsync(ct);
         var forecast = AdvisorModel.Forecast(people, now, run.RenewalRate, paidLast30);
         return new AdvisorScored(forecast, followUps, likely, atRisk, await SourcesAsync(now, ct), run.Backtest, await SentAsync(now, null, ct));
@@ -365,7 +365,7 @@ public sealed class GetAdvisorQueryHandler :
         // A follow-up "paid" when its person paid for Pro or a song since; a Notes pack buys credits, not what it asked for.
         var payments = await _db.PaymentTransactions.AsNoTracking()
             .Where(p => ids.Contains(p.UserId) && p.CreatedAtUtc > since && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed)
-                        && !_db.Plans.Any(plan => plan.Id == p.PlanId && plan.Interval == BillingInterval.NotesPack))
+                        && !_db.Plans.Any(plan => plan.Id == p.PlanId && (plan.Interval == BillingInterval.NotesPack || plan.Interval == BillingInterval.CarolPack)))
             .Select(p => new { p.UserId, p.CreatedAtUtc }).ToListAsync(ct);
         return sent.Select(s =>
         {

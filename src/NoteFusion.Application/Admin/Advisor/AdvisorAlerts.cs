@@ -412,7 +412,7 @@ public sealed class AdvisorWatchHandlers :
             : await db.PaymentTransactions.AsNoTracking()
                 .Where(p => people.Contains(p.UserId) && p.UpdatedAtUtc > since
                             && (p.Status == PaymentStatus.Verified || p.Status == PaymentStatus.Completed)
-                            && !db.Plans.Any(plan => plan.Id == p.PlanId && plan.Interval == BillingInterval.NotesPack))
+                            && !db.Plans.Any(plan => plan.Id == p.PlanId && (plan.Interval == BillingInterval.NotesPack || plan.Interval == BillingInterval.CarolPack)))
                 .Select(p => new { p.UserId, PaidAtUtc = p.UpdatedAtUtc }).ToListAsync(ct);
         return alerts
             .Where(a => a.UserId is null || !paid.Any(p => p.UserId == a.UserId && p.PaidAtUtc > a.CreatedAtUtc))

@@ -228,8 +228,23 @@ export const feedbackApi = {
 /** Live support: the account's one thread (the same on the web), a message, and its stream (`/api/support/events`). */
 export const supportApi = {
   thread: () => api.get<SupportThread>("/api/support/thread").then((r) => r.data),
+  /** The customer is typing: the team's console shows it. At most every 3 s while typing; nothing comes of a failure. */
+  typing: () => api.post("/api/support/typing").then(() => undefined),
   send: (body: string, path?: string) =>
     api.post<SupportMessage>("/api/support/messages", { body, source: "app", path: path ?? null }).then((r) => r.data),
+  /**
+   * A message carrying a picture from the gallery (a JPEG, PNG or WebP, 5 MB at most) and optional words, multipart as
+   * Notes' page goes. The server reads the bytes for what they are and keeps only a JPEG it makes of them.
+   */
+  sendPicture: async (picture: { uri: string; name: string }, body: string, path?: string) => {
+    await refreshIfDue();
+    const form = new FormData();
+    form.append("picture", pagePart(picture.uri, picture.name));
+    if (body) form.append("body", body);
+    form.append("source", "app");
+    if (path) form.append("path", path);
+    return api.post<SupportMessage>("/api/support/pictures", form, { timeout: 120_000 }).then((r) => r.data);
+  },
 };
 
 /** A photo or PDF of a page for Notes, as a multipart part: the server reads its kind off the name (jpg, png, webp, pdf). */

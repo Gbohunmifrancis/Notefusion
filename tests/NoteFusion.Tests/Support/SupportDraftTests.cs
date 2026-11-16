@@ -29,7 +29,7 @@ public sealed class SupportDraftTests
 
         public async Task<Guid> Say(string body, Guid? userId = null)
         {
-            var sent = await new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush)
+            var sent = await new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), H.SupportPictures)
                 .Handle(new SendSupportMessageCommand(body, userId is null ? VisitorKey : null, "app", "/app", userId is null ? "Chidi" : null, null), default);
             Assert.True(sent.IsSuccess);
             return H.Db.SupportConversations.Single().Id;
@@ -87,7 +87,7 @@ public sealed class SupportDraftTests
         w.H.Db.Users.Add(admin);
         w.H.Db.SaveChanges();
         w.H.Clock.UtcNow = Now.AddMinutes(2);
-        await new ReplySupportCommandHandler(w.H.Db, new StubCurrentUser(admin.Id, UserRole.Admin), w.H.Clock, w.Events, w.H.Push, w.H.WebPush)
+        await new ReplySupportCommandHandler(w.H.Db, new StubCurrentUser(admin.Id, UserRole.Admin), w.H.Clock, w.Events, w.H.Push, w.H.WebPush, new NoteFusion.Infrastructure.Media.SupportPictureMaker(), w.H.SupportPictures)
             .Handle(new ReplySupportCommand(id, "Hi!"), default);
         var claude = new FakeClaude(Draft);
 

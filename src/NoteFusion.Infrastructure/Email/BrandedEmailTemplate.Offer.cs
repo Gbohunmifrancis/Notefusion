@@ -39,6 +39,17 @@ public sealed partial class BrandedEmailTemplate
     private static readonly OfferSkin ChristmasSkin = new(
         "rgba(46,138,102,0.20)", "#F3DFB4", "#F1F7F4", "#C7DED4", "#1F6B50", "#13261F", "#22533F", "#F3DFB4");
 
+    /// <summary>Black Friday in NoteFusion's own blue: no season's colour, as it has no season.</summary>
+    private static readonly OfferSkin BlackFridaySkin = new(
+        "rgba(59,130,246,0.22)", "#BFDBFE", "#EFF6FF", "#BFDBFE", "#1D4ED8", "#0F1B33", "#1E3A8A", "#BFDBFE");
+
+    private static OfferSkin SkinOf(string template) => template switch
+    {
+        OfferTemplates.Christmas => ChristmasSkin,
+        OfferTemplates.BlackFriday => BlackFridaySkin,
+        _ => HalloweenSkin,
+    };
+
     [GeneratedRegex(@"\d{1,2}% off")]
     private static partial Regex PercentOff();
 
@@ -64,7 +75,7 @@ public sealed partial class BrandedEmailTemplate
 
     public RenderedOfferEmail RenderOffer(EmailRecipient to, OfferEmailContent offer)
     {
-        var skin = offer.Template == OfferTemplates.Christmas ? ChristmasSkin : HalloweenSkin;
+        var skin = SkinOf(offer.Template);
         var pct = offer.PercentOff;
         var subject = OfferTemplates.Fill(offer.Words.Subject, pct);
         var preheader = OfferTemplates.Fill(offer.Words.Preheader, pct);
@@ -305,7 +316,7 @@ public sealed partial class BrandedEmailTemplate
         var origin = _settings.AssetBaseUrl?.TrimEnd('/');
         if (string.IsNullOrWhiteSpace(origin) || origin.Contains("herokuapp.com", StringComparison.OrdinalIgnoreCase))
             origin = "https://notefusion.studio";
-        var skin = template == OfferTemplates.Christmas ? OfferTemplates.Christmas : OfferTemplates.Halloween;
+        var skin = template is OfferTemplates.Christmas or OfferTemplates.BlackFriday ? template : OfferTemplates.Halloween;
         return $"{origin}/email/season-{skin}.png";
     }
 

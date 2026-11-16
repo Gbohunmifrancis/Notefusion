@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing.Dtos;
+using NoteFusion.Application.Carols;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
@@ -30,7 +31,12 @@ namespace NoteFusion.Application.Billing.Queries;
 /// member (<see cref="ProStatus"/>). Listed apart (<c>GET api/billing/plans/notes</c>) for the same reason, and never in
 /// any other list.
 /// </param>
-public sealed record GetPlansQuery(bool Choir = false, bool Single = false, bool Notes = false) : IRequest<Result<IReadOnlyList<PlanDto>>>;
+/// <param name="Carols">
+/// The Christmas carol pack (<see cref="BillingInterval.CarolPack"/>) instead of the Pro plans, and only to an account that
+/// does not have every carol already (<see cref="CarolAccess"/>). Listed apart (<c>GET api/billing/plans/carols</c>).
+/// </param>
+public sealed record GetPlansQuery(bool Choir = false, bool Single = false, bool Notes = false, bool Carols = false)
+    : IRequest<Result<IReadOnlyList<PlanDto>>>;
 
 public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result<IReadOnlyList<PlanDto>>>
 {
@@ -63,11 +69,18 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
         if (notes && (_currentUser.UserId is not { } buyer || !await ProStatus.IsProAsync(_db, _clock, buyer, ct)))
             return Array.Empty<PlanDto>();
 
+        // The carol pack is for an account without every carol: never a visitor (it is bought signed in), Pro or an owner.
+        var carols = request.Carols && !request.Choir && !request.Single && !notes;
+        if (carols && (_currentUser.UserId is not { } carolBuyer
+                       || CarolAccess.HasEveryCarol(await CarolAccess.ForAsync(_db, _clock, carolBuyer, ct))))
+            return Array.Empty<PlanDto>();
+
         var plans = await _db.Plans
             .Where(p => p.IsActive && (p.ChoirSeats != null) == request.Choir)
             // Each list holds one kind of plan: the main and choir lists never carry the one-song purchase or a Notes pack.
             .Where(p => (p.Interval == BillingInterval.Single) == (request.Single && !request.Choir))
             .Where(p => (p.Interval == BillingInterval.NotesPack) == notes)
+            .Where(p => (p.Interval == BillingInterval.CarolPack) == carols)
             .OrderBy(p => p.AmountMinor)
             .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
             .ToListAsync(ct);

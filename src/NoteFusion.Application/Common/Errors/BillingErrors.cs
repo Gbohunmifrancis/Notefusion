@@ -151,6 +151,17 @@ public static class BillingErrors
     public static readonly Error NotesPackWebOnly =
         Error.Forbidden("BILLING_NOTES_PACK_WEB_ONLY", "Notes credit packs can't be bought here.");
 
+    /// <summary>
+    /// The Christmas carol pack asked for by an account that has every carol already: a Pro member (a choir seat too) or
+    /// one that bought it. Hidden from their list, and refused here because the list is advice.
+    /// </summary>
+    public static readonly Error CarolPackNotNeeded =
+        Error.Conflict("BILLING_CAROL_PACK_NOT_NEEDED", "You already have every carol's part tracks. There is nothing more to buy.");
+
+    /// <summary>The carol pack asked for by anything but the website: the app sells none (Google Play's payments policy).</summary>
+    public static readonly Error CarolPackWebOnly =
+        Error.Forbidden("BILLING_CAROL_PACK_WEB_ONLY", "The Christmas carol pack can't be bought here.");
+
     /// <summary>The server has no Google Play service account, so a purchase cannot be checked or granted.</summary>
     public static readonly Error PlayNotConfigured =
         Error.Network("BILLING_PLAY_NOT_CONFIGURED",

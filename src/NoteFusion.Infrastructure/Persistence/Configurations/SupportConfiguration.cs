@@ -37,6 +37,8 @@ public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Suppo
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Body).HasMaxLength(SupportMessage.BodyMaxLength).IsRequired();
         builder.Ignore(m => m.FromAdmin);
+        builder.Ignore(m => m.HasPicture);
+        builder.Property(m => m.PictureKey).HasMaxLength(SupportMessage.PictureKeyMaxLength);
         builder.HasOne<SupportConversation>().WithMany().HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(m => new { m.ConversationId, m.CreatedAtUtc });
     }
