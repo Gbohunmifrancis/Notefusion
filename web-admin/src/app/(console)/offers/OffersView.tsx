@@ -126,7 +126,7 @@ export function OffersView() {
         state={offers}
         isEmpty={(list) => list.length === 0}
         emptyMessage="No offers yet"
-        emptyHint="New offer starts one from the Halloween or Christmas template. It stays off until you turn it on."
+        emptyHint="New offer starts one from the Black Friday, Halloween or Christmas template. It stays off until you turn it on."
       >
         {(list) => <Offers offers={list} chosen={chosen} onChoose={setChosen} />}
       </StateView>

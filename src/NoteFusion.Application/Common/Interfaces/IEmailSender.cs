@@ -32,6 +32,10 @@ public sealed record OutgoingLetter(EmailRecipient To, string FromLocal, string 
 /// A Notes pack rather than Pro time: the receipt says the credits (<paramref name="PlanName"/>, "100 Notes credits")
 /// were added, and nothing about a membership.
 /// </param>
+/// <param name="CarolPack">
+/// The Christmas carol pack rather than Pro time: the receipt says every carol's part tracks are theirs, and nothing about
+/// a membership.
+/// </param>
 public sealed record SubscriptionReceipt(
     string PlanName,
     long AmountMinor,
@@ -39,7 +43,8 @@ public sealed record SubscriptionReceipt(
     DateTime? RenewsAtUtc,
     string Reference,
     bool OneTranscription = false,
-    bool NotesCredits = false);
+    bool NotesCredits = false,
+    bool CarolPack = false);
 
 /// <summary>
 /// The facts an "expiring soon" notice states. <paramref name="WillRenew"/> is the difference between

@@ -14,5 +14,8 @@ public enum LedgerEntryReason
     TranscriptionPurchase = 3,
 
     /// <summary>A purchase of Notes (assistant) credits.</summary>
-    AssistantCredits = 4
+    AssistantCredits = 4,
+
+    /// <summary>The Christmas carol pack bought: the row is the account's access to every carol's part tracks.</summary>
+    CarolPack = 5
 }

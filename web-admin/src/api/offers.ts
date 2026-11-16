@@ -10,7 +10,7 @@
 
 import { query, request } from "@/api/client";
 
-export type OfferTemplate = "halloween" | "christmas";
+export type OfferTemplate = "halloween" | "christmas" | "blackfriday";
 
 /** `draft`: off. `scheduled`: on, before its start. `running`: on and live. `ended`: every person's midnight has passed. */
 export type OfferState = "draft" | "scheduled" | "running" | "ended";

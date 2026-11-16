@@ -15,7 +15,7 @@
   var api = window.location.hostname === "localhost" ? "http://localhost:5080" : "https://api.notefusion.studio";
   var TOKENS_KEY = "nf.web.tokens";
   // A seasonal offer (board p-halloween-offer, P4): its rules and words, and its styles, loaded only while one runs.
-  var OFFER_ASSETS = ["/assets/offer.css?v=1", "/assets/offer.js?v=1"];
+  var OFFER_ASSETS = ["/assets/offer.css?v=2", "/assets/offer.js?v=2"];
   var TIME_ZONE = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })();
 
   /** Checkout funnel steps for the dashboard; the names match CheckoutSteps in the API. */

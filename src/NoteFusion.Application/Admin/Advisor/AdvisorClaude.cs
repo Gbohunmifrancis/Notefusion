@@ -385,7 +385,8 @@ public sealed class AdvisorClaudeHandlers :
             .Select(p => new { p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats })
             .ToListAsync(ct);
         return plans.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country) && p.ChoirSeats == null
-                                && (pro || p.Interval != BillingInterval.NotesPack))
+                                && (pro || p.Interval != BillingInterval.NotesPack)
+                                && p.Interval != BillingInterval.CarolPack)
             .OrderBy(p => p.AmountMinor)
             .Select(p => $"{p.Name}: {(p.AmountMinor / 100m).ToString("0.##", CultureInfo.InvariantCulture)} {p.Currency}{(p.Interval switch { BillingInterval.Monthly => " a month", BillingInterval.Yearly => " a year", _ => "" })}")
             .ToList();

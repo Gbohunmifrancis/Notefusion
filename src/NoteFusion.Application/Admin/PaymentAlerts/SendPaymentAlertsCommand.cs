@@ -206,7 +206,7 @@ public static class PaymentAlertFactsReader
                 r.User?.Country,
                 // Not the account's first if another completed payment was completed before it (ties: created first).
                 FirstPayment: !r.Earlier,
-                ProUntilUtc: r.Plan is { Interval: not (BillingInterval.Single or BillingInterval.NotesPack), ChoirSeats: null }
+                ProUntilUtc: r.Plan is { Interval: not (BillingInterval.Single or BillingInterval.NotesPack or BillingInterval.CarolPack), ChoirSeats: null }
                     ? r.ProUntil
                     : null,
                 PaidAtUtc: r.UpdatedAtUtc))

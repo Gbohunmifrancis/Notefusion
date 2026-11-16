@@ -1,0 +1,148 @@
+/* The Christmas carol pack in /app (assets/carols-view.js), dressed for Yuletide in NoteFusion's own colours: the blue
+ * stays the one accent for anything you press, pine is the season's tint and its banner, candle ivory labels small
+ * things on Night (pine on Day), the snow is pale and slow, and Pro's gold is never used. The tokens are the view's own
+ * (the same values as assets/season.css), so it is dressed whether or not the season's stylesheet is in.
+ * Phone first; min-width queries go upward. */
+
+:root {
+  --cv-pine: #1F6B50; --cv-pine-deep: #134A37; --cv-pine-soft: rgba(31, 107, 80, 0.09); --cv-pine-line: rgba(31, 107, 80, 0.24);
+  --cv-candle: #1F6B50; --cv-snow: rgba(255, 255, 255, 0.85); --cv-banner-ink: #FFFFFF; --cv-banner-sub: rgba(255, 255, 255, 0.86);
+}
+:root[data-theme="dark"] {
+  --cv-pine: #2E8A66; --cv-pine-deep: #0F3B2C; --cv-pine-soft: rgba(46, 138, 102, 0.14); --cv-pine-line: rgba(46, 138, 102, 0.36);
+  --cv-candle: #F3DFB4; --cv-snow: rgba(255, 255, 255, 0.9);
+}
+
+/* ── The banner ─────────────────────────────────────────────────────────── */
+.cv-banner {
+  position: relative; overflow: hidden; margin: 0 0 16px; padding: 22px 18px 20px; border-radius: var(--radius, 12px);
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(243, 223, 180, 0.16) 0%, rgba(243, 223, 180, 0) 55%),
+    linear-gradient(155deg, var(--cv-pine) 0%, var(--cv-pine-deep) 100%);
+  color: var(--cv-banner-ink);
+}
+.cv-banner > :not(.cv-flakes) { position: relative; z-index: 1; }
+.cv-kicker {
+  display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14); font-size: 13px; font-weight: 600; letter-spacing: 0.01em; color: #F3DFB4;
+}
+.cv-kicker .ic { width: 15px; height: 15px; }
+.cv-title { margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 700; color: var(--cv-banner-ink); }
+.cv-sub { margin: 0; max-width: 46ch; font-size: 15px; line-height: 1.5; color: var(--cv-banner-sub); }
+
+/* A few flakes drifting down behind the words; still for anyone who asks for less motion. */
+.cv-flakes { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.cv-flake {
+  position: absolute; top: -14%; left: calc(6% + var(--i) * 10.5%); width: 12px; height: 12px; color: var(--cv-snow);
+  opacity: 0.32; animation: cv-drift calc(9s + var(--i) * 0.9s) linear calc(var(--i) * -1.7s) infinite;
+}
+.cv-flake:nth-child(3n) { width: 8px; height: 8px; opacity: 0.22; }
+.cv-flake:nth-child(4n) { width: 16px; height: 16px; opacity: 0.18; }
+.cv-flake .ic { display: block; width: 100%; height: 100%; }
+@keyframes cv-drift {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(10px, 120px) rotate(90deg); }
+  100% { transform: translate(-6px, 260px) rotate(180deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv-flake { animation: none; top: calc(10% + var(--i) * 8%); }
+}
+
+/* ── Access: what is free, what is yours, and the one way to get the rest ── */
+.cv-access {
+  display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--cv-pine-line);
+  border-radius: var(--radius, 12px); background: var(--cv-pine-soft);
+}
+.cv-access p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
+.cv-access.is-yours { flex-direction: row; align-items: center; }
+.cv-access.is-yours .ic { flex: none; width: 20px; height: 20px; color: var(--cv-pine); }
+.cv-access-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cv-access-actions .btn { flex: 1 1 100%; justify-content: center; min-height: 48px; }
+.cv-access-said { font-size: 14px !important; color: var(--copy) !important; }
+.cv-access.is-nudged { animation: cv-nudge 0.5s ease-out 1; }
+@keyframes cv-nudge { 0%, 100% { transform: none; } 30% { transform: translateY(-3px); box-shadow: 0 0 0 4px var(--cv-pine-line); } }
+@media (prefers-reduced-motion: reduce) { .cv-access.is-nudged { animation: none; box-shadow: 0 0 0 4px var(--cv-pine-line); } }
+
+/* ── The carols ─────────────────────────────────────────────────────────── */
+.cv-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.cv-list > li { min-width: 0; }
+.cv-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; text-align: left;
+  border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface); color: var(--ink);
+  font: inherit; cursor: pointer; transition: border-color 0.15s, background-color 0.15s;
+}
+.cv-row:hover { border-color: var(--cv-pine-line); background: var(--cv-pine-soft); }
+.cv-row:focus-visible { outline: none; box-shadow: var(--ring); }
+.cv-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.cv-row-title { font-size: 16px; font-weight: 650; line-height: 1.3; }
+.cv-row-line { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv-row-meta { display: flex; align-items: center; gap: 8px; flex: none; }
+.cv-row-key { font-size: 13px; font-weight: 600; color: var(--cv-candle); white-space: nowrap; }
+.cv-row-go { width: 18px; height: 18px; color: var(--faint); }
+.cv-row.is-locked .cv-row-title { color: var(--copy); }
+.cv-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.cv-chip-free { background: var(--cv-pine); color: #FFFFFF; }
+
+/* ── One carol ──────────────────────────────────────────────────────────── */
+.cv-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 8px; padding: 0 4px; border: 0; background: none;
+  color: var(--blue); font: inherit; font-weight: 600; cursor: pointer;
+}
+.cv-back .ic { width: 18px; height: 18px; }
+.cv-controls { display: grid; gap: 14px; margin: 0 0 16px; }
+.cv-field { display: flex; flex-direction: column; gap: 6px; }
+.cv-field-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.cv-select {
+  min-height: 48px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm, 8px);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 16px;
+}
+.cv-seg { display: flex; padding: 3px; gap: 3px; border-radius: 10px; background: var(--wash); }
+.cv-seg button {
+  flex: 1; min-height: 42px; border: 0; border-radius: 8px; background: transparent; color: var(--copy); font: inherit; font-size: 15px;
+  font-weight: 600; cursor: pointer;
+}
+.cv-seg button[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.cv-seg button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.cv-tracks { margin: 0 0 16px; padding: 4px 0 0; }
+.cv-tracks-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+.cv-tracks-head h3 { margin: 0; font-size: 18px; }
+.cv-doh { padding: 3px 10px; border-radius: 999px; background: var(--cv-pine-soft); color: var(--cv-candle); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.cv-track {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 8px;
+  border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface);
+}
+.cv-track.is-all { border-style: dashed; }
+.cv-track.is-playing { border-color: var(--cv-pine); background: var(--cv-pine-soft); }
+.cv-play {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%;
+  background: var(--blue); color: #FFFFFF; cursor: pointer;
+}
+.cv-play .ic { width: 20px; height: 20px; }
+.cv-play.is-playing { background: var(--cv-pine); }
+.cv-play:focus-visible { outline: none; box-shadow: var(--ring); }
+.cv-track-name { flex: 1 1 auto; min-width: 9ch; font-size: 16px; font-weight: 600; }
+.cv-track-actions { display: flex; gap: 6px; flex: 1 1 100%; }
+.cv-track-actions .btn { flex: 1; min-height: 44px; justify-content: center; }
+
+.cv-solfa { margin: 0 0 16px; border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface); }
+.cv-solfa > summary { min-height: 48px; padding: 12px 14px; font-weight: 600; cursor: pointer; }
+.cv-solfa-part { padding: 0 14px 12px; }
+.cv-solfa-part h4 { margin: 4px 0 6px; font-size: 14px; color: var(--cv-candle); }
+.cv-solfa-lines {
+  margin: 0; padding: 10px; overflow-x: auto; border-radius: var(--radius-sm, 8px); background: var(--wash);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; line-height: 1.6; color: var(--ink);
+}
+
+.cv-fine, .cv-said, .cv-loading, .cv-error { margin: 8px 0 12px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.cv-error { color: var(--danger); }
+
+@media (min-width: 641px) {
+  .cv-banner { padding: 28px 28px 26px; }
+  .cv-title { font-size: 30px; }
+  .cv-access-actions .btn { flex: 0 1 auto; }
+  .cv-controls { grid-template-columns: 1.2fr 1fr 1fr; align-items: end; }
+  .cv-track { flex-wrap: nowrap; }
+  .cv-track-actions { flex: none; }
+  .cv-track-actions .btn { flex: none; }
+}

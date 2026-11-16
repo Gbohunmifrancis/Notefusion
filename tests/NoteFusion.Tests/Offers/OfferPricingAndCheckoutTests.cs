@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Common.Settings;
+using NoteFusion.Application.Offers;
 using NoteFusion.Application.Offers.Commands;
 using NoteFusion.Application.Offers.Dtos;
 using NoteFusion.Application.Offers.Queries;
@@ -144,6 +145,40 @@ public class OfferPricingAndCheckoutTests
 
         Season(h, offer.Template, on: true);
         Assert.Equal(new long[] { 699, 5_500 }, (await Current(h, grace)).Offer!.Plans.Select(p => p.OfferAmountMinor));
+    }
+
+    [Fact]
+    public async Task A_Black_Friday_offer_has_no_season_and_runs_on_its_own_dates()
+    {
+        // No season switch exists or is on: Black Friday's window is its own start and last day, and its checkout price holds.
+        using var h = new TestHarness(Midweek);
+        var plans = AddPlans(h);
+        var offer = AddOffer(h, template: OfferTemplates.BlackFriday, seasonOn: false);
+        var grace = Account(h, "grace@example.com");
+        var gateway = new FakeGateway();
+
+        Assert.Empty(h.Db.FeatureFlags);
+        var current = (await Current(h, grace)).Offer!;
+        Assert.Equal("Black Friday offer", current.Label);
+        Assert.Equal(new long[] { 699, 5_500 }, current.Plans.Select(p => p.OfferAmountMinor));
+        Assert.True((await Checkout(h, grace, gateway, new InitiateCheckoutCommand(plans.Monthly.Id, "web", offer.Key))).IsSuccess);
+
+        // Switching another season off does nothing to it.
+        Season(h, OfferTemplates.Christmas, on: false);
+        Assert.NotNull((await Current(h, grace)).Offer);
+    }
+
+    [Fact]
+    public void The_Black_Friday_template_ends_on_Cyber_Monday_and_starts_that_week()
+    {
+        var t = OfferTemplates.Find("blackfriday")!;
+        Assert.Null(t.SeasonFlag);
+        Assert.Equal(OfferTemplates.Halloween, OfferTemplates.Find("halloween")!.SeasonFlag);
+        Assert.Equal(new DateOnly(2026, 11, 30), t.LastDayIn(2026));
+        // The Monday of Black Friday week, 09:00 UK (GMT in November).
+        Assert.Equal(new DateTime(2026, 11, 23, 9, 0, 0, DateTimeKind.Utc), t.StartsAtUtcFor(t.LastDayIn(2026)));
+        Assert.Contains("{pct}", t.Words.Subject);
+        Assert.Contains("{pct}", t.LastCallWords.Subject);
     }
 
     [Fact]

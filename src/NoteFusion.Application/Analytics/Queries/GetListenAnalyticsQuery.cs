@@ -173,7 +173,7 @@ public sealed class GetListenAnalyticsQueryHandler : IRequestHandler<GetListenAn
                 .ToListAsync(ct);
             // Pro bought: one song or a Notes pack is not an upgrade.
             upgraded = firstLock.Count(kv => paid.Any(p =>
-                p.UserId == kv.Key && p.Interval is not (BillingInterval.Single or BillingInterval.NotesPack)
+                p.UserId == kv.Key && p.Interval is not (BillingInterval.Single or BillingInterval.NotesPack or BillingInterval.CarolPack)
                 && p.UpdatedAtUtc >= kv.Value && p.UpdatedAtUtc <= kv.Value.AddDays(UpgradeWindowDays)));
         }
 

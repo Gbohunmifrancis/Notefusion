@@ -22,7 +22,7 @@
   var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   /** Each template's season name and glyph. */
-  var TEMPLATES = { halloween: { name: "Halloween", glyph: "bat" }, christmas: { name: "Christmas", glyph: "snowflake" } };
+  var TEMPLATES = { halloween: { name: "Halloween", glyph: "bat" }, christmas: { name: "Christmas", glyph: "snowflake" }, blackfriday: { name: "Black Friday", glyph: "tag" } };
 
   // ── Pure ────────────────────────────────────────────────────────────────
   function pad(n) { return (n < 10 ? "0" : "") + n; }
@@ -203,7 +203,7 @@
     var g = el("span", "offer-glyph");
     g.setAttribute("aria-hidden", "true");
     var skin = skinOf(offer);
-    g.innerHTML = skin === "christmas" ? icon("snowflake") : skin === "halloween" ? BAT : "";
+    g.innerHTML = skin === "christmas" ? icon("snowflake") : skin === "blackfriday" ? icon("tag") : skin === "halloween" ? BAT : "";
     return g;
   }
   /** "Halloween offer · 30% off Pro · ends in 2d 14:08:33", read aloud as the sentence instead. */

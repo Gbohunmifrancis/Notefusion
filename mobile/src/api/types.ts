@@ -1172,9 +1172,9 @@ export interface SharedSheet {
 /**
  * `single` is the one-song purchase: one more transcription for a free account, bought once,
  * with no period and no membership (C# `BillingInterval.Single`). The C# enum also has `notesPack`
- * (100 Notes credits for a Pro member), left out here on purpose: it is listed only at
- * `GET /api/billing/plans/notes`, which the website reads and the app never does (the app sells no
- * pack), so no plan the app is sent carries it.
+ * (100 Notes credits for a Pro member) and `carolPack` (the Christmas carol pack), left out here on
+ * purpose: they are listed only at `GET /api/billing/plans/notes` and `…/plans/carols`, which the
+ * website reads and the app never does (the app sells neither), so no plan the app is sent carries them.
  */
 export type BillingInterval = "monthly" | "yearly" | "lifetime" | "single";
 

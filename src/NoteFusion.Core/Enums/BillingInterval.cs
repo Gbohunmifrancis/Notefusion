@@ -28,5 +28,13 @@ public enum BillingInterval
     /// <c>LedgerEntryReason.AssistantCredits</c> credit, <c>BillingPeriod.Advance</c> throws on it, and it is listed only
     /// apart (<c>GET api/billing/plans/notes</c>), never in a list an older client reads as Pro.
     /// </summary>
-    NotesPack = 5
+    NotesPack = 5,
+
+    /// <summary>
+    /// The Christmas carol pack: every carol's four parts as rehearsal tracks, bought once by an account that is not Pro
+    /// (Pro and choir seats have it already). No period and no membership, here for the reason <see cref="Single"/> is:
+    /// fulfilment records a <c>LedgerEntryReason.CarolPack</c> credit, which is the access itself, for good;
+    /// <c>BillingPeriod.Advance</c> throws on it, and it is listed only apart (<c>GET api/billing/plans/carols</c>).
+    /// </summary>
+    CarolPack = 6
 }

@@ -43,6 +43,12 @@ public sealed record OfferTemplate(
 
     /// <summary>"Halloween 2026".</summary>
     public string NameFor(DateOnly lastDay) => $"{Season} {lastDay.Year}";
+
+    /// <summary>
+    /// The season switch (<c>feature_flags</c> key) the offer shows only while it is on for everyone: the template's own
+    /// name for a season's offer, null for one bounded by its own dates alone (Black Friday).
+    /// </summary>
+    public string? SeasonFlag { get; init; } = Template;
 }
 
 /// <summary>
@@ -53,6 +59,7 @@ public static class OfferTemplates
 {
     public const string Halloween = "halloween";
     public const string Christmas = "christmas";
+    public const string BlackFriday = "blackfriday";
     public const int StartHour = 9;
     public const int DefaultPercentOff = 30;
 
@@ -91,7 +98,31 @@ public static class OfferTemplates
             + "is the last time we'll mention it.\n\nIf you've been meaning to write out whole carols, add alto, tenor and bass "
             + "under the tune, and sing your part back, now is the moment: {pct}% off, monthly or yearly."));
 
-    public static readonly IReadOnlyList<OfferTemplate> All = [HalloweenTemplate, ChristmasTemplate];
+    /// <summary>
+    /// Black Friday to Cyber Monday (the last day 30 November; the default start the Monday of that week): no season
+    /// switch, so its own dates are its whole window. Black Friday week is when a holiday offer moves the most new
+    /// payers (RevenueCat, 4,964 apps, 2025–26: +20% a day, +49% on the Friday), where a Christmas-only one does not.
+    /// </summary>
+    public static readonly OfferTemplate BlackFridayTemplate = new(
+        BlackFriday, "Black Friday", "Black Friday offer", 11, 30, 3,
+        new OfferWords(
+            "{pct}% off Pro this Black Friday",
+            "Whole songs, four parts and Sing it back, monthly or yearly, until Cyber Monday.",
+            "Pro is {pct}% off for Black Friday",
+            "Christmas rehearsals start now. Pro writes out the whole carol or song, adds alto, tenor and bass under the tune, "
+            + "and listens while you sing your part back.\n\nUntil Cyber Monday, Pro is {pct}% off, monthly or yearly."),
+        new OfferWords(
+            "Last call: {pct}% off Pro ends tonight",
+            "When Cyber Monday ends, Pro goes back to its usual price.",
+            "Your {pct}% off ends at midnight",
+            "Our Black Friday offer is nearly over. When the clock below runs out, Pro goes back to its usual price, and this "
+            + "is the last time we'll mention it.\n\nIf your choir is learning carols this month, now is the moment: {pct}% off, "
+            + "monthly or yearly."))
+    {
+        SeasonFlag = null,
+    };
+
+    public static readonly IReadOnlyList<OfferTemplate> All = [HalloweenTemplate, ChristmasTemplate, BlackFridayTemplate];
 
     public static OfferTemplate? Find(string? template)
         => All.FirstOrDefault(t => string.Equals(t.Template, template?.Trim(), StringComparison.OrdinalIgnoreCase));

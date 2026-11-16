@@ -2,6 +2,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Billing.Dtos;
+using NoteFusion.Application.Carols;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
@@ -104,6 +105,15 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         if (isPack && !await ProStatus.IsProAsync(_db, _clock, userId, ct))
             return BillingErrors.NotesPackProOnly;
 
+        // The carol pack is the other way round from a Notes pack: for an account without every carol. Bought once (a
+        // second would buy nothing), on the website alone, and like a pack it buys no time.
+        var isCarols = plan.Interval == BillingInterval.CarolPack;
+        if (isCarols && !IsWebClient(request.Client))
+            return BillingErrors.CarolPackWebOnly;
+        if (isCarols && CarolAccess.HasEveryCarol(await CarolAccess.ForAsync(_db, _clock, userId, ct)))
+            return BillingErrors.CarolPackNotNeeded;
+        isPack |= isCarols;
+
         // Nothing bills off-session, so a member buying again is how Pro continues: the payment adds a
         // period after the one already paid for (PaymentFulfillment stacks it), on whichever plan they
         // chose. Only lifetime access has nothing left to buy. Ordered as GetMySubscriptionQuery orders
@@ -184,6 +194,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                     .FirstOrDefaultAsync(s => s.UserId == userId, ct);
                 if (isSingle)
                     return EarlierSingleLanded;
+                if (isCarols)
+                    return EarlierCarolPackLanded;
                 if (isPack)
                     return EarlierPackLanded;
                 if (plan.IsChoir)
@@ -345,6 +357,10 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private static readonly Error EarlierPackLanded =
         Error.Conflict("BILLING_PAYMENT_ALREADY_RECEIVED",
             "Good news: your earlier payment has gone through, so your Notes credits are on your account. There is nothing more to pay.");
+
+    private static readonly Error EarlierCarolPackLanded =
+        Error.Conflict("BILLING_PAYMENT_ALREADY_RECEIVED",
+            "Good news: your earlier payment has gone through, so every carol's part tracks are yours. There is nothing more to pay.");
 
     /// <summary>Ends the idempotency key of a checkout the website started; app keys carry no suffix.</summary>
     private const string WebKeySuffix = ":web";

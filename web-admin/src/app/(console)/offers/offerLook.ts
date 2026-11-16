@@ -1,4 +1,4 @@
-import { Ghost, Snowflake, TicketPercent } from "lucide-react";
+import { Ghost, Snowflake, Tag, TicketPercent } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,9 +42,17 @@ export const LOOKS = {
     tint: "rgba(46,138,102,0.22)",
     lineColor: "#F3DFB4",
   },
+  blackfriday: {
+    name: "Black Friday",
+    label: "Black Friday offer",
+    icon: Tag,
+    art: "/offer/season-blackfriday.png",
+    tint: "rgba(59,130,246,0.22)",
+    lineColor: "#BFDBFE",
+  },
 } as const satisfies Record<string, OfferLook>;
 
-export const TEMPLATE_ORDER = ["halloween", "christmas"] as const;
+export const TEMPLATE_ORDER = ["blackfriday", "halloween", "christmas"] as const;
 
 /** A template this console has no skin for still reads as an offer. */
 export function lookOf(template: string): OfferLook {

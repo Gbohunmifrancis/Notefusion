@@ -44,6 +44,11 @@ public sealed class BillingSeeder : IHostedService
     // with no membership: PaymentFulfillment records it as the ledger credit AssistantCredits counts. Priced at about
     // 3 cents a credit or more in each set (the owner's decision of 12 November 2026).
     //
+    // The Christmas carol pack (BillingInterval.CarolPack) is every carol's four parts as rehearsal tracks for an account that
+    // is not Pro, bought once on the website with no membership: PaymentFulfillment records it as the ledger credit that is
+    // the access (Carols.CarolAccess). Pro and choir seats have it already. ₦5,000 / $4.99 / $2.99 regional: one Nigerian
+    // seller's parts for a single song were $4.99 in November 2026, and this is twenty carols.
+    //
     // The choir plans (Seats set) are bought by a choir director: the payment opens or extends the director's
     // Choir, whose members — up to Seats singers besides the director — are Pro while it runs and share one
     // monthly song pool (SongCredits.ChoirMonthlyPool). Same three tiers and the same marker convention.
@@ -61,6 +66,9 @@ public sealed class BillingSeeder : IHostedService
         ("notes_100_ngn",            "100 Notes credits",        450_000,   "NGN", BillingInterval.NotesPack, null),
         ("notes_100_usd",            "100 Notes credits",        499,       "USD", BillingInterval.NotesPack, null),
         ("notes_100_usd_regional",   "100 Notes credits",        299,       "USD", BillingInterval.NotesPack, null),
+        ("carols_2026_ngn",          "Christmas carol pack",     500_000,   "NGN", BillingInterval.CarolPack, null),
+        ("carols_2026_usd",          "Christmas carol pack",     499,       "USD", BillingInterval.CarolPack, null),
+        ("carols_2026_usd_regional", "Christmas carol pack",     299,       "USD", BillingInterval.CarolPack, null),
         ("choir_monthly_ngn",          "NoteFusion Choir (Monthly)", 2_500_000,  "NGN", BillingInterval.Monthly, ChoirSeats),
         ("choir_yearly_ngn",           "NoteFusion Choir (Yearly)",  25_000_000, "NGN", BillingInterval.Yearly,  ChoirSeats),
         ("choir_monthly_usd",          "NoteFusion Choir (Monthly)", 1_999,      "USD", BillingInterval.Monthly, ChoirSeats),
