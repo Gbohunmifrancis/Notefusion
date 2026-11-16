@@ -17,7 +17,6 @@ public interface IApplicationDbContext
     DbSet<AdminTrustedBrowser> AdminTrustedBrowsers { get; }
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
-    DbSet<SupportPicture> SupportPictures { get; }
     DbSet<AdminSeen> AdminSeen { get; }
     DbSet<MetaAdClick> MetaAdClicks { get; }
     DbSet<MetaConversion> MetaConversions { get; }

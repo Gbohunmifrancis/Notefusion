@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace NoteFusion.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261116223441_AddSupportPictures")]
-    partial class AddSupportPictures
+    [Migration("20261116230021_AddSupportChatPicturesAndPresence")]
+    partial class AddSupportChatPicturesAndPresence
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -2601,6 +2601,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CustomerReadAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("CustomerSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Email")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2675,6 +2678,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<int?>("PictureHeight")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PictureKey")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int?>("PictureWidth")
                         .HasColumnType("integer");
 
@@ -2683,25 +2690,6 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasIndex("ConversationId", "CreatedAtUtc");
 
                     b.ToTable("support_messages", (string)null);
-                });
-
-            modelBuilder.Entity("NoteFusion.Core.Entities.SupportPicture", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<byte[]>("Jpeg")
-                        .IsRequired()
-                        .HasColumnType("bytea");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAtUtc");
-
-                    b.ToTable("support_pictures", (string)null);
                 });
 
             modelBuilder.Entity("NoteFusion.Core.Entities.SystemAnnouncement", b =>
@@ -3987,15 +3975,6 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasOne("NoteFusion.Core.Entities.SupportConversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("NoteFusion.Core.Entities.SupportPicture", b =>
-                {
-                    b.HasOne("NoteFusion.Core.Entities.SupportMessage", null)
-                        .WithOne()
-                        .HasForeignKey("NoteFusion.Core.Entities.SupportPicture", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

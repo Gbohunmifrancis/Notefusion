@@ -113,3 +113,24 @@ button.nf-support-card:hover, a.nf-support-card:hover { border-color: #93c5fd; }
 .nf-support-pic.is-gone { min-height: 0; }
 .nf-support-pic.is-gone img { visibility: hidden; height: 48px; }
 .nf-support-pic.is-gone::after { content: "This picture is gone."; display: block; padding: 0 12px 10px; font-size: 0.8125rem; color: var(--muted, #64748b); }
+
+/* Links in a message: underlined, white on the customer's own blue. */
+.nf-support-msg p a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.nf-support-msg.is-them p a { color: #2563eb; }
+
+/* Sent or Seen under the customer's own messages. */
+.nf-support-tick { margin: 0 !important; font-size: inherit !important; }
+.nf-support-tick.is-seen { color: #2563eb !important; font-weight: 600; }
+
+/* The team's line: Online (a green dot) or when it was last seen. */
+.nf-support-presence { display: flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--muted, #64748b); }
+.nf-support-presence[hidden] { display: none; }
+.nf-support-presence.is-online::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+
+/* "… is typing": three dots that rise in turn, still for anyone who asks for less motion. */
+.nf-support-typing p { display: inline-flex; align-self: flex-start; gap: 4px; align-items: center; min-height: 36px; }
+.nf-support-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted, #64748b); opacity: 0.5; animation: nf-support-dots 1.2s infinite ease-in-out; }
+.nf-support-typing i:nth-child(2) { animation-delay: 0.15s; }
+.nf-support-typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes nf-support-dots { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .nf-support-typing i { animation: none; opacity: 0.7; } }

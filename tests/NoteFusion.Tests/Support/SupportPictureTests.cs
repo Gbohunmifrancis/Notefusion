@@ -10,8 +10,9 @@ namespace NoteFusion.Tests.Support;
 
 /// <summary>
 /// Pictures in the support chat: only a JPEG, PNG or WebP that decodes as one is taken, whatever it calls itself; what is
-/// kept is the server's own new JPEG (scaled down, no metadata, nothing riding along); a picture is handed only to its
-/// thread's customer and the admins; and the day's limits hold.
+/// kept is the server's own new JPEG (scaled down, no metadata, nothing riding along), in the file store under the thread
+/// owner's folder; a picture is handed only to its thread's customer and the admins, and goes with its account; and the
+/// day's limits hold.
 /// </summary>
 public class SupportPictureTests
 {
@@ -180,15 +181,15 @@ public class SupportPictureTests
         }
 
         public Task<NoteFusion.Shared.Results.Result<SupportMessageDto>> Send(byte[]? picture, string? body = null, Guid? userId = null, string? key = VisitorKey)
-            => new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush, new SupportPictureMaker())
+            => new SendSupportMessageCommandHandler(H.Db, new StubCurrentUser(userId), H.Clock, Events, H.Push, H.WebPush, new SupportPictureMaker(), H.SupportPictures)
                 .Handle(new SendSupportMessageCommand(body, userId is null ? key : null, "web", "/app", null, null, picture), default);
 
         public Task<NoteFusion.Shared.Results.Result<SupportMessageDto>> Answer(Guid conversationId, byte[] picture, string? body = null)
-            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(Admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush, new SupportPictureMaker())
+            => new ReplySupportCommandHandler(H.Db, new StubCurrentUser(Admin.Id, UserRole.Admin), H.Clock, Events, H.Push, H.WebPush, new SupportPictureMaker(), H.SupportPictures)
                 .Handle(new ReplySupportCommand(conversationId, body, picture), default);
 
         public Task<NoteFusion.Shared.Results.Result<byte[]>> Fetch(Guid messageId, Guid? userId = null, string? key = VisitorKey)
-            => new GetSupportPictureQueryHandler(H.Db, new StubCurrentUser(userId)).Handle(new GetSupportPictureQuery(messageId, key), default);
+            => new GetSupportPictureQueryHandler(H.Db, new StubCurrentUser(userId), H.SupportPictures).Handle(new GetSupportPictureQuery(messageId, key), default);
 
         public void Dispose() => H.Dispose();
     }
@@ -203,8 +204,11 @@ public class SupportPictureTests
         Assert.True(sent.IsSuccess);
         Assert.Equal("", sent.Value.Body);
         Assert.Equal(new SupportPictureDto(1600, 800), sent.Value.Picture);
-        var kept = Assert.Single(w.H.Db.SupportPictures);
-        Assert.Equal(sent.Value.Id, kept.Id);
+        // Kept in the file store as the server's JPEG, under the visitor thread's own folder and a name nobody is told.
+        var conversation = w.H.Db.SupportConversations.Single();
+        var key = w.H.Db.SupportMessages.Single().PictureKey!;
+        Assert.StartsWith($"support/v/{conversation.Id:N}/", key);
+        Assert.True(w.H.SupportPictures.Files[key].AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]));
 
         var thread = await new GetSupportThreadQueryHandler(w.H.Db, new StubCurrentUser(null), w.H.Clock)
             .Handle(new GetSupportThreadQuery(VisitorKey), default);
@@ -233,7 +237,35 @@ public class SupportPictureTests
         var sent = await w.Send(Encoding.UTF8.GetBytes("<svg onload=alert(1)>"), "look");
         Assert.Equal("SUPPORT_PICTURE_TYPE", sent.Error.Code);
         Assert.Empty(w.H.Db.SupportMessages);
-        Assert.Empty(w.H.Db.SupportPictures);
+        Assert.Empty(w.H.SupportPictures.Files);
+    }
+
+    [Fact]
+    public async Task When_the_file_store_is_down_nothing_is_sent_and_the_customer_is_told_in_words()
+    {
+        using var w = new World();
+        w.H.SupportPictures.Refuse = true;
+        var sent = await w.Send(Picture(300, 200), "look");
+        Assert.Equal("SUPPORT_PICTURE_UNAVAILABLE", sent.Error.Code);
+        Assert.Empty(w.H.Db.SupportMessages);
+    }
+
+    [Fact]
+    public async Task An_accounts_pictures_are_in_its_own_folder_and_go_when_the_account_is_deleted()
+    {
+        using var w = new World();
+        var ada = w.Customer("ada@example.com");
+        await w.Send(Picture(300, 200), userId: ada.Id);
+        var id = w.H.Db.SupportConversations.Single().Id;
+        await w.Answer(id, Picture(300, 200));   // ours goes in the customer's thread's folder too
+        Assert.Equal(2, w.H.SupportPictures.Files.Count);
+        Assert.All(w.H.SupportPictures.Files.Keys, k => Assert.StartsWith($"support/u/{ada.Id:N}/", k));
+
+        w.H.Db.Users.Remove(ada);
+        await w.H.Db.SaveChangesAsync();
+
+        Assert.Contains($"u/{ada.Id:N}", w.H.SupportPictures.SweptFolders);
+        Assert.Empty(w.H.SupportPictures.Files);
     }
 
     [Fact]
@@ -254,7 +286,7 @@ public class SupportPictureTests
         Assert.Equal("SUPPORT_PICTURE_NOT_FOUND", (await w.Fetch(visitors, key: null)).Error.Code);
         Assert.Equal("SUPPORT_PICTURE_NOT_FOUND", (await w.Fetch(adas, key: VisitorKey)).Error.Code);
 
-        var admin = new GetAdminSupportPictureQueryHandler(w.H.Db);
+        var admin = new GetAdminSupportPictureQueryHandler(w.H.Db, w.H.SupportPictures);
         Assert.True((await admin.Handle(new GetAdminSupportPictureQuery(adas), default)).IsSuccess);
         Assert.Equal("SUPPORT_PICTURE_NOT_FOUND", (await admin.Handle(new GetAdminSupportPictureQuery(Guid.NewGuid()), default)).Error.Code);
     }
@@ -301,10 +333,9 @@ public class SupportPictureTests
         for (var i = 0; i < SupportPictureRules.VisitorsPerDay; i++)
         {
             var c = SupportConversation.ForVisitor($"hash{i}", Now.AddHours(-1));
-            var m = SupportMessage.WithPicture(c.Id, null, null, 10, 10, Now.AddHours(-1));
+            var m = SupportMessage.WithPicture(c.Id, null, null, $"support/v/{c.Id:N}/x.jpg", 10, 10, Now.AddHours(-1));
             w.H.Db.SupportConversations.Add(c);
             w.H.Db.SupportMessages.Add(m);
-            w.H.Db.SupportPictures.Add(SupportPicture.For(m, [1]));
         }
         w.H.Db.SaveChanges();
 

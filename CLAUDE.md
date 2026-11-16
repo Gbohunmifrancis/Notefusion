@@ -1428,15 +1428,32 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   most 5 MB, read for its bytes alone (never its name or Content-Type): its signature, then Skia's own reading of the
   format must agree, one frame, at most 12,000 px a side and 25 MP by its header before a pixel is decoded
   (`SupportPictureRules`), then drawn afresh (`Infrastructure/Media/SupportPictureMaker`, two at once): upright, at most
-  1600 px, on white, a new JPEG with no metadata or trailing bytes. Only that JPEG is kept, in the database
-  (`SupportPicture`, the message's id, gone with the message, thread and account; the message keeps
-  `PictureWidth`/`PictureHeight`, its `Body` may be empty), never in a bucket, and served as `image/jpeg` with the API's
-  nosniff and no-script policy. A customer sends 10 a day; website visitors 100 a day in all (`SUPPORT_PICTURE_LIMIT`,
-  `SUPPORT_PICTURE_BUSY`). Words-only readers see `[Picture]` (`SupportPictureRules.Said`: pushes, the inbox row, the
-  admins' email, Claude's transcript; support-writer.md: the assistant cannot see it and hands such a question to a
-  person). Clients shrink before sending and show pictures from a blob (web `support.js` `pictureProblem`/`shrinkSize`,
-  canvas to a 1600 px JPEG; console `MessagePicture`; phone `lib/chatPicture` + `pickChatPicture`, an `<Image>` with the
-  account's headers, full screen on a tap; JS only, so an OTA).
+  1600 px, on white, a new JPEG with no metadata or trailing bytes. Only that JPEG is kept, in the profile photos' R2
+  bucket (`ISupportPictureStore` = `R2SupportPictureStore`, `support/{u/<account>|v/<visitor thread>}/{128 random
+  bits}.jpg`, `private, no-store`; that bucket is public, so the name never leaves the server: `SupportMessage.PictureKey`,
+  with `PictureWidth`/`PictureHeight`, its `Body` may be empty; no R2, no pictures, `SUPPORT_PICTURE_UNAVAILABLE`); a failed
+  save deletes the file again, and `SupportPictureCleanupInterceptor` deletes a message's, a thread's or an account's
+  folder as the delete commits. Served as `image/jpeg` with the API's nosniff and no-script policy. A customer sends 10
+  a day; website visitors 100 a day in all (`SUPPORT_PICTURE_LIMIT`, `SUPPORT_PICTURE_BUSY`). Words-only readers see
+  `[Picture]` (`SupportPictureRules.Said`: pushes, the inbox row, the admins' email, Claude's transcript; support-writer.md:
+  the assistant cannot see it and hands such a question to a person). Clients shrink before sending and show pictures
+  from a blob (web `support.js` `pictureProblem`/`shrinkSize`, canvas to a 1600 px JPEG; console `MessagePicture`; phone
+  `lib/chatPicture` + `pickChatPicture`, an `<Image>` with the account's headers, full screen on a tap; JS only, so an OTA).
+  Typing, read and presence (`Support/SupportTyping.cs`, nothing stored but the customer's `CustomerSeenAtUtc`): the
+  customer's chat posts `POST /api/support/typing` (rate limit `support-typing` 45 a minute) and the console
+  `…/conversations/{id}/typing` at most every 3 s while typing; the server passes one a typer a thread every 2.5 s
+  (`SupportTyping.Pass`, in memory) as the customer stream's `typing` `{name}` (an admin's first name, or the assistant's
+  while it writes an answer) or the console feed's `support-typing` `{conversationId}` (web-admin `followSupportTyping`);
+  clients show three dots for 6 s after the last, gone when the message lands. Each message's `seen` is the other side's
+  read stamp past it (`CustomerReadAtUtc` / `AdminReadAtUtc`); the customer's read is marked only while the Messages view
+  is in sight (`GET …/thread?seen=false` otherwise: the button's dot, a hidden tab), which tells the console when our
+  answers turned Seen, and an admin opening the thread tells the customer's stream `read`. The console shows the customer
+  Online while their chat's stream is held in sight (`IJobEvents.IsLooking`), else last seen (`CustomerSeenAtUtc`: their
+  stream opening and closing, reads, typing, writing); the customer sees the team Online while an admin used the console
+  in the last 5 minutes (admins' `LastSeenAtUtc`), else last seen (`SupportThreadDto.teamOnline`/`teamLastSeenAtUtc`).
+  Web addresses in a message are links on every side (http(s) or www., trailing punctuation left out, new tab, `rel`
+  noopener noreferrer nofollow ugc; web `support.js` `linkParts`/`lastSeen` ↔ console `lib/chatText` ↔ phone
+  `lib/chatText`, same cases).
   The phone: `screens/SupportChatScreen` (route `SupportChat`, its stream by XHR while in front, a read every 15 s otherwise),
   the one floating `components/SupportBubble` on Home only (a dot for an unread answer, `lib/supportSeen`), and "Chat with us" in
   Profile and Help; pushes `SupportChat` (the customer) and `AdminSupport` (an admin: the console's Support page).

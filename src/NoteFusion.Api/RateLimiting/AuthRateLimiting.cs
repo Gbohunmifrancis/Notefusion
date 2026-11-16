@@ -65,6 +65,9 @@ public static class AuthRateLimiting
     /// <summary>Live support: a customer's messages (open to website visitors, so per address).</summary>
     public const string Support = "support";
 
+    /// <summary>Live support: "typing…" notes (one every 3 s from a chat while someone types), per address.</summary>
+    public const string SupportTyping = "support-typing";
+
     /// <summary>Notes: messages, new conversations and proposals decided, per address beside each account's credits.</summary>
     public const string Assistant = "assistant";
 
@@ -123,6 +126,9 @@ public static class AuthRateLimiting
 
             options.AddPolicy(Support, context => SlidingWindow(
                 context, settings, settings.SupportPermits, settings.SupportWindowSeconds));
+
+            options.AddPolicy(SupportTyping, context => SlidingWindow(
+                context, settings, settings.SupportTypingPermits, settings.SupportWindowSeconds));
 
             options.AddPolicy(Submit, context => SlidingWindow(
                 context, settings, settings.SubmitPermits, settings.SubmitWindowSeconds));
@@ -340,6 +346,9 @@ public sealed class RateLimitSettings
     public int SupportPermits { get; set; } = 20;
 
     public int SupportWindowSeconds { get; set; } = 60;
+
+    /// <summary>"Typing…" notes: a chat sends one every 3 s while someone types, twenty a minute; room for two tabs.</summary>
+    public int SupportTypingPermits { get; set; } = 45;
 
     /// <summary>Notes: twenty a minute is more than a person types and a ceiling on a script; each message also spends credits.</summary>
     public int AssistantPermits { get; set; } = 20;

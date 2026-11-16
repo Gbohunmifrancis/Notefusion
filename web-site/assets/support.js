@@ -12,6 +12,11 @@
  * here first so it sends quickly, then checked and made afresh by the server, which keeps only its own JPEG and hands it
  * back only to this thread (POST and GET /api/support/pictures; shown from a blob, as an <img> cannot send our headers).
  *
+ * While the chat is open both sides see "typing…" (POST /api/support/typing, at most every 3 s; the stream's `typing` says who
+ * on our side, the assistant included), the customer's own messages say Sent or Seen, the header says whether the team is
+ * online or when it was last seen, and web addresses in a message are links (http and https only, opened in a new tab).
+ * The thread is marked read only while the Messages view is in sight (`?seen=false` otherwise).
+ *
  * Pure helpers on window.NfSupport for the tests (web-site/tests/support.test.mjs).
  */
 (function () {
@@ -20,7 +25,7 @@
   var API = typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1")
     ? "http://localhost:5080" : "https://api.notefusion.studio";
   var KEY_STORE = "nf.support.key", HAS_STORE = "nf.support.has", SEEN_STORE = "nf.support.seen", TOKENS_KEY = "nf.web.tokens";
-  var CSS = "/assets/support.css?v=3";
+  var CSS = "/assets/support.css?v=4";
   var X_URL = "https://x.com/NoteFusion";
 
   // ── Pure helpers ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -103,6 +108,57 @@
       a: "In the app: Profile, Settings, Delete account. On the web, use notefusion.studio/delete-account. Your account and every saved sheet are removed for good." }
   ];
 
+  /**
+   * A message's words as runs of text and links: every http(s) address (or one starting www.), the punctuation that ends a
+   * sentence left outside it. Anything else (javascript:, data:, a mail address) stays text.
+   */
+  function linkParts(text) {
+    var parts = [], re = /\b(?:https?:\/\/|www\.)[^\s<>"'`]+/gi, at = 0, m;
+    text = String(text || "");
+    while ((m = re.exec(text))) {
+      var raw = trimLinkEnd(m[0]);
+      var href = /^www\./i.test(raw) ? "https://" + raw : raw, ok = false;
+      try { var u = new URL(href); ok = (u.protocol === "https:" || u.protocol === "http:") && !!u.hostname; href = u.href; } catch (e) { ok = false; }
+      if (!ok) continue;
+      if (m.index > at) parts.push({ text: text.slice(at, m.index) });
+      parts.push({ text: raw, href: href });
+      at = m.index + raw.length;
+      re.lastIndex = at;
+    }
+    if (at < text.length || !parts.length) parts.push({ text: text.slice(at) });
+    return parts;
+  }
+
+  /** An address without the punctuation after it: a full stop, a comma, a quote, or a ")" it did not open itself. */
+  function trimLinkEnd(raw) {
+    for (;;) {
+      var last = raw.charAt(raw.length - 1);
+      if (/[.,;:!?'"\]}>]/.test(last)) raw = raw.slice(0, -1);
+      else if (last === ")" && (raw.match(/\)/g) || []).length > (raw.match(/\(/g) || []).length) raw = raw.slice(0, -1);
+      else return raw;
+    }
+  }
+
+  /**
+   * The team's line in the chat's header: "Online" while someone used the console in the last few minutes, else when they
+   * were last seen ("Last seen 5 min ago", "… today at 14:05", "… yesterday at 09:10", "… on Mon", "… on 3 Nov"), else null.
+   */
+  function lastSeen(online, iso, now) {
+    if (online) return "Online";
+    if (!iso) return null;
+    var d = new Date(iso), n = now || new Date(), mins = Math.floor((n - d) / 60000);
+    if (!(mins >= 0)) mins = 0;
+    if (mins < 1) return "Last seen just now";
+    if (mins < 60) return "Last seen " + mins + " min ago";
+    var hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    var day = new Date(n.getFullYear(), n.getMonth(), n.getDate()), then = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var days = Math.round((day - then) / 86400000);
+    if (days === 0) return "Last seen today at " + hm;
+    if (days === 1) return "Last seen yesterday at " + hm;
+    if (days < 7) return "Last seen on " + d.toLocaleDateString(undefined, { weekday: "short" });
+    return "Last seen on " + d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+
   /** The pictures the chat takes, as the server does (it reads the bytes for what they are; this only saves a wasted send). */
   var PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
   var PICTURE_MAX_BYTES = 5 * 1024 * 1024, PICTURE_SIDE = 1600;
@@ -132,7 +188,8 @@
   function reopenAfter(quick) { return quick <= 0 ? 0 : quick < 3 ? 1000 * Math.pow(2, quick) : null; }
 
   window.NfSupport = { sourceOf: sourceOf, liveToken: liveToken, needsRenewing: needsRenewing, hasUnread: hasUnread, when: when, replyPromise: replyPromise,
-    searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter, pictureProblem: pictureProblem, shrinkSize: shrinkSize };
+    searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter, pictureProblem: pictureProblem, shrinkSize: shrinkSize,
+    linkParts: linkParts, lastSeen: lastSeen };
   if (typeof document === "undefined" || window.top !== window) return;
 
   // ── Storage ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -202,7 +259,7 @@
 
   // Someone who has written before sees a dot for an answer they have not read.
   if (get(HAS_STORE)) {
-    session().then(function () { return fetch(API + "/api/support/thread", { headers: headers(false) }); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
+    session().then(function () { return fetch(API + "/api/support/thread?seen=false", { headers: headers(false) }); }).then(function (r) { return r.ok ? r.json() : null; }).then(function (t) {
       if (t && hasUnread(t.messages, get(SEEN_STORE))) button.querySelector(".nf-support-dot").hidden = false;
     }).catch(function () {});
   }
@@ -256,7 +313,8 @@
       '</div></div>' +
       // Messages
       '<div class="nf-support-view" data-view="messages" hidden>' +
-      '<header class="nf-support-head"><div><strong>Chat with us</strong><span class="nf-support-promise">We usually reply within a few hours</span></div>' +
+      '<header class="nf-support-head"><div><strong>Chat with us</strong><span class="nf-support-promise">We usually reply within a few hours</span>' +
+      '<span class="nf-support-presence" hidden></span></div>' +
       '<button type="button" class="nf-support-x" aria-label="Close chat">&times;</button></header>' +
       '<div class="nf-support-list" aria-live="polite"></div>' +
       '<form class="nf-support-form">' +
@@ -297,6 +355,7 @@
     form.elements.namedItem("body").addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); }
     });
+    form.elements.namedItem("body").addEventListener("input", typed);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) close(); });
 
     // Home's four questions open in Help; typing in Home's search carries on in Help.
@@ -360,6 +419,7 @@
     });
     if (next === "messages") {
       render();
+      refresh();   // now in sight: what came is read
       setTimeout(function () { form.elements.namedItem("body").focus(); }, 50);
     }
   }
@@ -393,6 +453,11 @@
   function render() {
     renderHome();
     if (view !== "messages") return;
+    var presence = panel.querySelector(".nf-support-presence");
+    var said = thread ? lastSeen(thread.teamOnline, thread.teamLastSeenAtUtc) : null;
+    presence.hidden = !said;
+    presence.textContent = said || "";
+    presence.classList.toggle("is-online", !!(thread && thread.teamOnline));
     var messages = (thread && thread.messages) || [];
     var who = panel.querySelector(".nf-support-who");
     if (who) who.hidden = messages.length > 0;   // asked once, before the first message
@@ -407,24 +472,87 @@
       if (m.picture) row.appendChild(pictureOf(m));
       if (m.body) {
         var bubble = document.createElement("p");
-        bubble.textContent = m.body;
+        linkParts(m.body).forEach(function (part) {
+          if (!part.href) { bubble.appendChild(document.createTextNode(part.text)); return; }
+          var a = document.createElement("a");
+          a.href = part.href;
+          a.textContent = part.text;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer nofollow ugc";
+          bubble.appendChild(a);
+        });
         row.appendChild(bubble);
       }
       var meta = document.createElement("span");
       meta.textContent = (m.fromAdmin && m.adminName ? m.adminName + " · " : "") + when(m.createdAtUtc);
+      if (!m.fromAdmin) {
+        var tick = document.createElement("span");
+        tick.className = "nf-support-tick" + (m.seen ? " is-seen" : "");
+        tick.textContent = m.seen ? " · Seen" : " · Sent";
+        meta.appendChild(tick);
+      }
       row.appendChild(meta);
       list.appendChild(row);
     });
+    renderTyping();
     list.scrollTop = list.scrollHeight;
     var last = messages[messages.length - 1];
     set(SEEN_STORE, last.createdAtUtc);
   }
 
+  /** Whether the customer can see the thread now: only then is it marked read. */
+  function inSight() { return !!panel && !panel.hidden && view === "messages" && !document.hidden; }
+
   function refresh() {
-    return session().then(function () { return fetch(API + "/api/support/thread", { headers: headers(false) }); })
+    var seen = inSight();
+    return session().then(function () { return fetch(API + "/api/support/thread" + (seen ? "" : "?seen=false"), { headers: headers(false) }); })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (t) { if (t) { thread = t; render(); } })
+      .then(function (t) {
+        if (!t) return;
+        // An answer that arrived ends its writer's "typing…".
+        var last = t.messages && t.messages[t.messages.length - 1];
+        if (last && last.fromAdmin) typing = null;
+        thread = t;
+        render();
+      })
       .catch(function () {});
+  }
+
+  // ── Typing ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  var TYPING_SHOWN_MS = 6000, TYPING_EVERY_MS = 3000;
+  var typing = null, typingTimer = null, typedAt = 0;   // { name, until } from our side
+
+  /** The customer typed: our side is told, at most every 3 s, once there is a thread to tell it about. */
+  function typed() {
+    var now = Date.now();
+    if (!thread || !thread.conversationId || now - typedAt < TYPING_EVERY_MS) return;
+    typedAt = now;
+    session().then(function () { return fetch(API + "/api/support/typing", { method: "POST", headers: headers(false) }); }).catch(function () {});
+  }
+
+  /** Our side is typing (the stream's `typing`): shown for 6 s unless said again, or until the message comes. */
+  function theyType(data) {
+    var who = null;
+    try { who = JSON.parse(data || "{}").name || null; } catch (e) { /* no name */ }
+    typing = { name: who, until: Date.now() + TYPING_SHOWN_MS };
+    if (typingTimer) clearTimeout(typingTimer);
+    typingTimer = setTimeout(function () { typingTimer = null; renderTyping(); }, TYPING_SHOWN_MS + 50);
+    renderTyping();
+  }
+
+  function renderTyping() {
+    if (!list) return;
+    var row = list.querySelector(".nf-support-typing");
+    var on = !!typing && Date.now() < typing.until && view === "messages";
+    if (!on) { if (row) row.remove(); return; }
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "nf-support-msg is-them nf-support-typing";
+      row.innerHTML = '<p aria-hidden="true"><i></i><i></i><i></i></p><span></span>';
+    }
+    row.querySelector("span").textContent = (typing.name || "NoteFusion") + " is typing\u2026";
+    list.appendChild(row);
+    list.scrollTop = list.scrollHeight;
   }
 
   // ── Pictures ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -551,7 +679,11 @@
             buffer += decoder.decode(chunk.value, { stream: true });
             var parts = buffer.split("\n\n");
             buffer = parts.pop();
-            parts.forEach(function (p) { if (/^event: message$/m.test(p)) refresh(); });
+            parts.forEach(function (p) {
+              var name = (/^event: (.+)$/m.exec(p) || [])[1], data = (/^data: (.*)$/m.exec(p) || [])[1];
+              if (name === "message" || name === "read") refresh();
+              else if (name === "typing") theyType(data);
+            });
             return pump();
           });
         }
@@ -561,7 +693,8 @@
   }
   /** Only while the page is in sight: a tab left in the background asks nothing, and reads once on coming back. */
   function pollEvery() { if (!poll && panel && !panel.hidden) poll = setInterval(function () { if (!document.hidden) refresh(); }, 10000); }
-  document.addEventListener("visibilitychange", function () { if (poll && !document.hidden) refresh(); });
+  // Back in sight: read again (marking read what came while away).
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && (poll || inSight())) refresh(); });
   function stop() {
     if (stream) { var s = stream; stream = null; s.abort(); }
     if (poll) { clearInterval(poll); poll = null; }

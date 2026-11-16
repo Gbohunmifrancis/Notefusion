@@ -58,10 +58,19 @@ public sealed class SupportController : ApiControllerBase
         return HandleResult(info);
     }
 
-    /// <summary>The caller's thread (newest 200 messages); <c>conversationId</c> null when they have not written yet.</summary>
+    /// <summary>
+    /// The caller's thread (newest 200 messages); <c>conversationId</c> null when they have not written yet. <c>?seen=false</c>
+    /// when the chat is not in sight (the button's unread dot, a hidden tab): nothing is marked read.
+    /// </summary>
     [HttpGet("thread")]
-    public async Task<IActionResult> Thread(CancellationToken ct)
-        => HandleResult(await _sender.Send(new GetSupportThreadQuery(Key), ct));
+    public async Task<IActionResult> Thread([FromQuery] bool seen = true, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new GetSupportThreadQuery(Key, seen), ct));
+
+    /// <summary>The caller is typing: the console shows it. Send at most every 3 s while typing; 204 whatever came of it.</summary>
+    [HttpPost("typing")]
+    [EnableRateLimiting(AuthRateLimiting.SupportTyping)]
+    public async Task<IActionResult> Typing(CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SupportCustomerTypingCommand(Key), ct));
 
     /// <summary>
     /// <c>{ body, source, path?, name?, email? }</c>: a message from the caller; source is "site", "web" or "app".
@@ -109,14 +118,21 @@ public sealed class SupportController : ApiControllerBase
         [FromServices] IJobEvents events, [FromServices] ICurrentUser caller, [FromServices] IOptions<JsonOptions> json,
         [FromQuery] bool away, CancellationToken ct)
     {
-        var thread = await _sender.Send(new GetSupportThreadQuery(Key), ct);
+        var thread = await _sender.Send(new GetSupportThreadQuery(Key, MarkRead: false), ct);
         if (thread.IsFailure || thread.Value.ConversationId is not { } id)
             return NotFound(new ApiError("SUPPORT_NOT_FOUND", "There is no conversation yet."));
-        using var watch = events.Watch(SupportRules.EventKey(id), caller.UserId is { } u ? $"user:{u}" : $"support:{id}", away);
-        if (watch is null)
-            return StatusCode(StatusCodes.Status429TooManyRequests, new ApiError(
-                "JOB_STREAMS_FULL", "Too many live views are open at once. Close one and try again."));
-        await JobEventStream.WriteAsync(Response, SupportRules.EventKey(id), watch, json.Value.JsonSerializerOptions, ct);
+        using (var watch = events.Watch(SupportRules.EventKey(id), caller.UserId is { } u ? $"user:{u}" : $"support:{id}", away))
+        {
+            if (watch is null)
+                return StatusCode(StatusCodes.Status429TooManyRequests, new ApiError(
+                    "JOB_STREAMS_FULL", "Too many live views are open at once. Close one and try again."));
+            // Online while it is held (and in sight); the console hears both ends, and "last seen" is when it closed.
+            if (!away)
+                await _sender.Send(new SupportCustomerPresenceCommand(Key), ct);
+            await JobEventStream.WriteAsync(Response, SupportRules.EventKey(id), watch, json.Value.JsonSerializerOptions, ct);
+        }
+        if (!away)
+            await _sender.Send(new SupportCustomerPresenceCommand(Key), CancellationToken.None);
         return new EmptyResult();
     }
 }
@@ -222,6 +238,11 @@ public sealed class AdminSupportController : ApiControllerBase
         var picture = await _sender.Send(new GetAdminSupportPictureQuery(messageId), ct);
         return picture.IsSuccess ? SupportPictureUpload.Serve(this, picture.Value) : HandleResult(picture);
     }
+
+    /// <summary>The admin is typing an answer: the customer's open chat shows it. At most every 3 s while typing.</summary>
+    [HttpPost("conversations/{id:guid}/typing")]
+    public async Task<IActionResult> Typing(Guid id, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SupportAdminTypingCommand(id), ct));
 
     /// <summary>Claude's draft of the next reply, for the admin to edit and send; nothing is sent or saved.</summary>
     [HttpPost("conversations/{id:guid}/draft")]

@@ -228,6 +228,8 @@ export const feedbackApi = {
 /** Live support: the account's one thread (the same on the web), a message, and its stream (`/api/support/events`). */
 export const supportApi = {
   thread: () => api.get<SupportThread>("/api/support/thread").then((r) => r.data),
+  /** The customer is typing: the team's console shows it. At most every 3 s while typing; nothing comes of a failure. */
+  typing: () => api.post("/api/support/typing").then(() => undefined),
   send: (body: string, path?: string) =>
     api.post<SupportMessage>("/api/support/messages", { body, source: "app", path: path ?? null }).then((r) => r.data),
   /**

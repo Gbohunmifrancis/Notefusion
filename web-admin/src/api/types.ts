@@ -2002,6 +2002,8 @@ export interface SupportMessage {
   automatic?: boolean;
   /** The picture it carries (its size; the bytes from `getSupportPicture`), when it has one; `body` may then be "". */
   picture?: { width: number; height: number } | null;
+  /** The other side has read it: for ours, the customer has had the chat open since; for theirs, an admin opened the thread. */
+  seen?: boolean;
 }
 
 /**
@@ -2085,6 +2087,10 @@ export interface SupportThread {
   createdAtUtc: string;
   closed: boolean;
   messages: SupportMessage[];
+  /** Their chat is open and in sight now. */
+  customerOnline?: boolean;
+  /** The last time they had the chat open; null before the first. */
+  customerLastSeenAtUtc?: string | null;
 }
 
 // ── Hymns recognised (GET /api/admin/analytics/hymns; mirrors RecognisedHymnsDto) ─────────────

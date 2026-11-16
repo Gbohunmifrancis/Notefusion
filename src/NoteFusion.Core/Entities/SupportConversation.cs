@@ -44,6 +44,12 @@ public class SupportConversation : BaseEntity
     public DateTime? LastCustomerMessageAtUtc { get; private set; }
     public DateTime? AdminReadAtUtc { get; private set; }
     public DateTime? CustomerReadAtUtc { get; private set; }
+
+    /// <summary>
+    /// The last time the customer had the chat open (read it, typed in it, wrote, or closed it): the console's "last seen".
+    /// While their chat is open they are "online" instead (its live stream is held).
+    /// </summary>
+    public DateTime? CustomerSeenAtUtc { get; private set; }
     public DateTime? ClosedAtUtc { get; private set; }
 
     /// <summary>
@@ -100,6 +106,7 @@ public class SupportConversation : BaseEntity
         LastMessageAtUtc = utcNow;
         LastCustomerMessageAtUtc = utcNow;
         CustomerReadAtUtc = utcNow;
+        CustomerSeenAtUtc = utcNow;
         ClosedAtUtc = null;
         FollowUpSentAtUtc = null;
     }
@@ -123,7 +130,17 @@ public class SupportConversation : BaseEntity
 
     public void ReadByAdmin(DateTime utcNow) => AdminReadAtUtc = utcNow;
 
-    public void ReadByCustomer(DateTime utcNow) => CustomerReadAtUtc = utcNow;
+    public void ReadByCustomer(DateTime utcNow)
+    {
+        CustomerReadAtUtc = utcNow;
+        CustomerSeenAtUtc = utcNow;
+    }
+
+    public void SeenCustomer(DateTime utcNow)
+    {
+        if (CustomerSeenAtUtc is null || utcNow > CustomerSeenAtUtc)
+            CustomerSeenAtUtc = utcNow;
+    }
 
     public void Close(DateTime utcNow) => ClosedAtUtc ??= utcNow;
 
@@ -173,18 +190,24 @@ public class SupportMessage : BaseEntity
 
     public DateTime CreatedAtUtc { get; private set; }
 
-    /// <summary>The picture's size as stored (a <see cref="SupportPicture"/> under this message's id); null without one.</summary>
+    public const int PictureKeyMaxLength = 200;
+
+    /// <summary>
+    /// Where the picture it carries is kept in the file store: a name with 128 random bits that never leaves the server
+    /// (the bucket is served publicly). Null without a picture.
+    /// </summary>
+    public string? PictureKey { get; private set; }
+
+    /// <summary>The picture's size as kept; null without one.</summary>
     public int? PictureWidth { get; private set; }
 
     public int? PictureHeight { get; private set; }
 
-    public bool HasPicture => PictureWidth is not null;
+    public bool HasPicture => PictureKey is not null;
 
-    /// <summary>
-    /// A message carrying a picture (already checked and re-encoded), with or without words. The picture's own row is
-    /// <see cref="SupportPicture.For"/> this message.
-    /// </summary>
-    public static SupportMessage WithPicture(Guid conversationId, Guid? adminId, string? body, int width, int height, DateTime utcNow)
+    /// <summary>A message carrying a picture (already checked, made afresh and stored under <paramref name="pictureKey"/>), with or without words.</summary>
+    public static SupportMessage WithPicture(
+        Guid conversationId, Guid? adminId, string? body, string pictureKey, int width, int height, DateTime utcNow)
     {
         var text = body?.Trim() ?? string.Empty;
         return new SupportMessage
@@ -194,6 +217,7 @@ public class SupportMessage : BaseEntity
             AdminId = adminId,
             Body = text.Length <= BodyMaxLength ? text : text[..BodyMaxLength],
             CreatedAtUtc = utcNow,
+            PictureKey = Guard.NotNullOrWhiteSpace(pictureKey),
             PictureWidth = Guard.InRange(width, 1, 100_000),
             PictureHeight = Guard.InRange(height, 1, 100_000),
         };
@@ -214,26 +238,4 @@ public class SupportMessage : BaseEntity
             CreatedAtUtc = utcNow,
         };
     }
-}
-
-/// <summary>
-/// A picture sent in the support chat, kept as the JPEG the server made of it (decoded, turned upright, scaled down and
-/// encoded afresh, so nothing of the upload's own bytes or metadata is kept). Its id is its <see cref="SupportMessage"/>'s,
-/// and it goes with that message, the thread and the account. Only the thread's customer and the admins are handed it.
-/// </summary>
-public class SupportPicture : BaseEntity
-{
-    private SupportPicture() { } // EF Core
-
-    public byte[] Jpeg { get; private set; } = [];
-
-    public DateTime CreatedAtUtc { get; private set; }
-
-    public static SupportPicture For(SupportMessage message, byte[] jpeg)
-        => new()
-        {
-            Id = Guard.AgainstEmpty(message.Id),
-            Jpeg = jpeg is { Length: > 0 } ? jpeg : throw new ArgumentException("A picture has bytes.", nameof(jpeg)),
-            CreatedAtUtc = message.CreatedAtUtc,
-        };
 }

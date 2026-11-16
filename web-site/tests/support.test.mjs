@@ -7,8 +7,8 @@ import vm from "node:vm";
 
 const src = readFileSync(new URL("../assets/support.js", import.meta.url), "utf8");
 const window = {};
-vm.runInNewContext(src, { window });
-const { sourceOf, liveToken, needsRenewing, hasUnread, pictureProblem, shrinkSize } = window.NfSupport;
+vm.runInNewContext(src, { window, URL });
+const { sourceOf, liveToken, needsRenewing, hasUnread, pictureProblem, shrinkSize, linkParts, lastSeen } = window.NfSupport;
 
 const decode = (b64) => Buffer.from(b64, "base64").toString("binary");
 const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
@@ -97,4 +97,36 @@ test("a picture is sent at most 1600 on its longest side, its shape kept", () =>
   assert.deepEqual({ ...shrinkSize(1170, 2532) }, { width: 739, height: 1600 });
   assert.deepEqual({ ...shrinkSize(800, 600) }, { width: 800, height: 600 });
   assert.deepEqual({ ...shrinkSize(20000, 1) }, { width: 1600, height: 1 });
+});
+
+const plain = (parts) => JSON.parse(JSON.stringify(parts));
+
+test("web addresses in a message are links; the full stop or bracket after one is not part of it", () => {
+  assert.deepEqual(plain(linkParts("See https://notefusion.studio/app.")), [
+    { text: "See " }, { text: "https://notefusion.studio/app", href: "https://notefusion.studio/app" }, { text: "." },
+  ]);
+  assert.deepEqual(plain(linkParts("(www.youtube.com/watch?v=abc), thanks")), [
+    { text: "(" }, { text: "www.youtube.com/watch?v=abc", href: "https://www.youtube.com/watch?v=abc" }, { text: "), thanks" },
+  ]);
+  assert.deepEqual(plain(linkParts("https://en.wikipedia.org/wiki/Doh_(music)!")).map((p) => p.text), ["https://en.wikipedia.org/wiki/Doh_(music)", "!"]);
+  assert.deepEqual(plain(linkParts("two: http://a.com and https://b.com")).filter((p) => p.href).map((p) => p.href), ["http://a.com/", "https://b.com/"]);
+});
+
+test("only http and https become links; anything else stays words", () => {
+  for (const text of ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "mail hello@notefusion.studio", "ftp://x.com/a", "https://"]) {
+    assert.ok(linkParts(text).every((p) => !p.href), text);
+    assert.equal(linkParts(text).map((p) => p.text).join(""), text);
+  }
+  assert.deepEqual(plain(linkParts("")), [{ text: "" }]);
+});
+
+test("the team is online, or was last seen a while ago in words", () => {
+  const now = new Date(2026, 10, 16, 15, 0);
+  assert.equal(lastSeen(true, null, now), "Online");
+  assert.equal(lastSeen(false, null, now), null);
+  assert.equal(lastSeen(false, new Date(2026, 10, 16, 14, 59, 40).toISOString(), now), "Last seen just now");
+  assert.equal(lastSeen(false, new Date(2026, 10, 16, 14, 48).toISOString(), now), "Last seen 12 min ago");
+  assert.equal(lastSeen(false, new Date(2026, 10, 16, 9, 5).toISOString(), now), "Last seen today at 09:05");
+  assert.equal(lastSeen(false, new Date(2026, 10, 15, 22, 30).toISOString(), now), "Last seen yesterday at 22:30");
+  assert.match(lastSeen(false, new Date(2026, 10, 12, 10, 0).toISOString(), now), /^Last seen on /);
 });

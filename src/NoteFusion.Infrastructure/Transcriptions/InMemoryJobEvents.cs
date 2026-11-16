@@ -48,6 +48,12 @@ public sealed class InMemoryJobEvents : IJobEvents
             return _byJob.ContainsKey(jobId);
     }
 
+    public bool IsLooking(string jobId)
+    {
+        lock (_lock)
+            return _byJob.TryGetValue(jobId, out var watchers) && watchers.Any(w => !w.Away);
+    }
+
     public int Publish(string jobId, JobEvent jobEvent)
     {
         (Channel<JobEvent> Channel, bool Away)[] watchers;

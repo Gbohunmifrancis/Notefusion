@@ -241,9 +241,13 @@
     one you left), and close the conversation three days later if we hear nothing.</p>
     <p>You can add a picture to a message (a screenshot or a photo, as a JPEG, PNG or WebP of up to 5&nbsp;MB). We do not
     keep the file you send: our server makes a new, smaller copy of the picture without its hidden details (such as the
-    camera, the date or where it was taken), keeps only that copy with your conversation, and shows it only to you and
-    to our team. The assistant does not see pictures. A picture is deleted with its conversation, and with your account.
-    Please don&rsquo;t send a picture of a card, an ID or anything with a password or code on it.</p>
+    camera, the date or where it was taken), keeps only that copy in our private storage with
+    <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> (R2 object storage), under a name only our server
+    knows, and shows it only to you and to our team. The assistant does not see pictures. A picture is deleted with your
+    account. Please don&rsquo;t send a picture of a card, an ID or anything with a password or code on it.</p>
+    <p>While the chat is open, the other side can see when you are typing (never what you type until you send it), and
+    whether you are in the chat now or when you were last in it; you see the same of our team, and whether your messages
+    have been read.</p>
 
     <h3>Notes, our music assistant</h3>
     <p>Notes is a chat in the web app and the Android app about music and your sheets, built on Anthropic&rsquo;s Claude. To answer you,
@@ -375,8 +379,8 @@
       <li><strong>Amazon Web Services</strong>: the servers that run the API, the
       transcription engine and the database.</li>
       <li><strong>Cloudflare</strong>: hosting of this website and the web app, and storage
-      of profile pictures, the instrumentals kept with your sheets and recordings kept under
-      <em>Help improve NoteFusion</em>.</li>
+      of profile pictures, the instrumentals kept with your sheets, recordings kept under
+      <em>Help improve NoteFusion</em> and pictures sent in the support chat.</li>
       <li><strong>Resend</strong>: the emails we send you, such as the sign-up code and
       password resets, the occasional note from the founder, and occasional offers (for
       example a seasonal discount on Pro). You can turn the notes and offers off with the
@@ -529,7 +533,7 @@
 <script src="/assets/site-theme.js?v=2" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=8" defer></script>
-  <script src="/assets/support.js?v=7" defer></script>
+  <script src="/assets/support.js?v=8" defer></script>
 </body>
 
 </html>
