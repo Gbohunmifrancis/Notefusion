@@ -1,15 +1,23 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, ExternalLink, Globe, Loader2, MessageCircle, RotateCcw, Send, Smartphone, Sparkles } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, Globe, ImagePlus, Loader2, MessageCircle, RotateCcw, Send, Smartphone, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ApiError } from "@/api/client";
-import { draftSupportReply, getSupportInbox, getSupportThread, replySupport, setSupportClosed } from "@/api/endpoints";
-import type { SupportRow, SupportThread } from "@/api/types";
+import {
+  draftSupportReply,
+  getSupportInbox,
+  getSupportPicture,
+  getSupportThread,
+  replySupport,
+  replySupportWithPicture,
+  setSupportClosed,
+} from "@/api/endpoints";
+import type { SupportMessage, SupportRow, SupportThread } from "@/api/types";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyView, ErrorView, LoadingView } from "@/components/StateView";
 import { Button } from "@/components/ui/button";
@@ -19,6 +27,10 @@ import { getReportingOffset } from "@/lib/reporting";
 import { cn } from "@/lib/utils";
 
 const SOURCES: Record<string, string> = { site: "Website", web: "Web app", app: "Phone" };
+
+/** What the API takes; anything else is refused there too (it reads the bytes, not the name or type). */
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PICTURE_MAX_BYTES = 5 * 1024 * 1024;
 
 /**
  * Live support: every customer thread (the website's chat, the web app's and the phone's), unread first, and the open
@@ -122,6 +134,8 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
   const [sending, setSending] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [notes, setNotes] = useState("");
+  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
   const end = useRef<HTMLDivElement | null>(null);
   const last = thread.messages[thread.messages.length - 1];
   const awaitingReply = !!last && !last.fromAdmin;
@@ -135,18 +149,31 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
     void queryClient.invalidateQueries({ queryKey: ["support-inbox"] });
   };
 
+  useEffect(() => () => {
+    if (picture) URL.revokeObjectURL(picture.url);
+  }, [picture]);
+
+  function choose(file: File | null) {
+    if (!file) return setPicture(null);
+    if (!PICTURE_TYPES.includes(file.type)) return void toast.error("Send a JPEG, PNG or WebP picture.");
+    if (file.size > PICTURE_MAX_BYTES) return void toast.error("That picture is over 5 MB.");
+    setPicture({ file, url: URL.createObjectURL(file) });
+  }
+
   async function send(event?: FormEvent) {
     event?.preventDefault();
     const body = draft.trim();
-    if (!body || sending) return;
+    if ((!body && !picture) || sending) return;
     setSending(true);
     try {
-      await replySupport(thread.id, body);
+      if (picture) await replySupportWithPicture(thread.id, picture.file, body);
+      else await replySupport(thread.id, body);
       setDraft("");
       setNotes("");
+      setPicture(null);
       refresh();
-    } catch {
-      toast.error("Couldn’t send that. Try again.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Couldn’t send that. Try again.");
     } finally {
       setSending(false);
     }
@@ -229,6 +256,7 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
                     : "bg-sidebar-accent text-foreground",
               )}
             >
+              {m.picture && <MessagePicture message={m} />}
               {m.body}
               <p className={cn("mt-1 text-[11px]", m.fromAdmin && !m.automatic ? "text-white/75" : "text-faint")}>
                 {m.automatic ? "Assistant, sent automatically · " : m.fromAdmin && m.adminName ? `${m.adminName} · ` : ""}
@@ -245,7 +273,30 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
           <span className="font-medium text-foreground">Check first:</span> {notes}
         </p>
       )}
+      {picture && (
+        <div className="flex items-center gap-3 border-t border-border px-3 py-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local preview, not a page image */}
+          <img src={picture.url} alt="The picture to send" className="size-12 rounded-[6px] object-cover" />
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground">{picture.file.name}</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setPicture(null)} aria-label="Remove the picture">
+            <X className="size-4" aria-hidden />
+          </Button>
+        </div>
+      )}
       <form onSubmit={(e) => void send(e)} className="flex items-end gap-2 border-t border-border p-3">
+        <input
+          ref={fileInput}
+          type="file"
+          accept={PICTURE_TYPES.join(",")}
+          hidden
+          onChange={(e) => {
+            choose(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
+        />
+        <Button type="button" variant="ghost" onClick={() => fileInput.current?.click()} aria-label="Add a picture" title="Add a picture (JPEG, PNG or WebP, up to 5 MB)">
+          <ImagePlus className="size-4" aria-hidden />
+        </Button>
         <Button
           type="button"
           variant="ghost"
@@ -268,11 +319,38 @@ function Thread({ thread, onBack }: { thread: SupportThread; onBack: () => void 
           placeholder={thread.userId ? "Reply (they get a notification if the chat is closed)" : "Reply"}
           className="min-h-11 flex-1 resize-none rounded-[8px] border border-border bg-background px-3 py-2 text-[14px] text-foreground outline-none focus:border-brand"
         />
-        <Button type="submit" disabled={sending || draft.trim() === ""} aria-label="Send reply">
+        <Button type="submit" disabled={sending || (draft.trim() === "" && !picture)} aria-label="Send reply">
           {sending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
           Send
         </Button>
       </form>
     </>
+  );
+}
+
+/**
+ * A message's picture, read through the API (an <img> cannot send the console's token) into a blob for this page alone;
+ * its place held at its own shape while it loads. Clicking opens it full size.
+ */
+function MessagePicture({ message }: { message: SupportMessage }) {
+  const picture = useQuery({
+    queryKey: ["support-picture", message.id],
+    queryFn: async ({ signal }) => URL.createObjectURL(await getSupportPicture(message.id, signal)),
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+  });
+  const size = message.picture!;
+  if (picture.isError) return <p className="mb-1 text-[12px] italic opacity-75">This picture couldn’t be loaded.</p>;
+  return (
+    <a href={picture.data} target="_blank" rel="noopener" className="mb-1 block overflow-hidden rounded-[8px] bg-black/5" aria-label="Open the picture full size">
+      {/* eslint-disable-next-line @next/next/no-img-element -- the API's own JPEG, from a blob */}
+      <img
+        src={picture.data}
+        alt={message.fromAdmin ? "A picture sent to the customer" : "A picture the customer sent"}
+        width={size.width}
+        height={size.height}
+        className="block h-auto max-h-[360px] w-[280px] max-w-full object-contain"
+      />
+    </a>
   );
 }

@@ -2199,6 +2199,8 @@ export interface SupportMessage {
   createdAtUtc: string;
   /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
   automatic?: boolean;
+  /** C# `SupportPictureDto`: the picture it carries (`/api/support/pictures/{id}`), when it has one; `body` may then be "". */
+  picture?: { width: number; height: number } | null;
 }
 
 /** C# `SupportThreadDto`: `conversationId` is null until the first message. */

@@ -37,7 +37,22 @@ public sealed class SupportMessageConfiguration : IEntityTypeConfiguration<Suppo
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Body).HasMaxLength(SupportMessage.BodyMaxLength).IsRequired();
         builder.Ignore(m => m.FromAdmin);
+        builder.Ignore(m => m.HasPicture);
         builder.HasOne<SupportConversation>().WithMany().HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(m => new { m.ConversationId, m.CreatedAtUtc });
+    }
+}
+
+/// <summary>Maps <see cref="SupportPicture"/>: one per message at most, under the message's own id, gone with it.</summary>
+public sealed class SupportPictureConfiguration : IEntityTypeConfiguration<SupportPicture>
+{
+    public void Configure(EntityTypeBuilder<SupportPicture> builder)
+    {
+        builder.ToTable("support_pictures");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Id).ValueGeneratedNever();
+        builder.Property(p => p.Jpeg).IsRequired();
+        builder.HasOne<SupportMessage>().WithOne().HasForeignKey<SupportPicture>(p => p.Id).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(p => p.CreatedAtUtc);
     }
 }

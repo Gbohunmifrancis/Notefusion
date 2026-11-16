@@ -17,8 +17,17 @@ namespace NoteFusion.Application.Support;
 // (sent as X-Support-Key; only its SHA-256 is stored). Every new message is told live: to the customer's open chat
 // (IJobEvents key "support:{id}") and to the console (AdminLiveFeed "support"), and pushed to whoever is not looking.
 
-/// <summary>One message; <c>Automatic</c> is the assistant's (an answer while no one was in, a follow-up note), named <see cref="SupportRules.AssistantName"/>.</summary>
-public sealed record SupportMessageDto(Guid Id, bool FromAdmin, string? AdminName, string Body, DateTime CreatedAtUtc, bool Automatic = false);
+/// <summary>
+/// One message; <c>Automatic</c> is the assistant's (an answer while no one was in, a follow-up note), named
+/// <see cref="SupportRules.AssistantName"/>. <c>Picture</c> is the size of the picture it carries (fetched apart, by the
+/// message's id), and its <c>Body</c> may then be empty.
+/// </summary>
+public sealed record SupportMessageDto(
+    Guid Id, bool FromAdmin, string? AdminName, string Body, DateTime CreatedAtUtc, bool Automatic = false, SupportPictureDto? Picture = null)
+{
+    /// <summary>The message as one line of words, a picture named: for Claude's transcript, an email, a push.</summary>
+    public string Said => SupportPictureRules.Said(Body, Picture is not null);
+}
 
 public sealed record SupportThreadDto(Guid? ConversationId, bool Closed, IReadOnlyList<SupportMessageDto> Messages);
 
@@ -45,6 +54,22 @@ public static class SupportErrors
         "SUPPORT_BUSY", "The chat is busy right now. Email hello@notefusion.studio, or try again in a little while.");
 
     public static readonly Error NotFound = Error.NotFound("SUPPORT_NOT_FOUND", "That conversation is gone.");
+
+    public static readonly Error PictureType = Error.Validation(
+        "SUPPORT_PICTURE_TYPE", "Send a photo or screenshot as a JPEG, PNG or WebP picture.");
+
+    public static readonly Error PictureTooLarge = Error.Validation(
+        "SUPPORT_PICTURE_TOO_LARGE", "That picture is over 5 MB. Send a smaller one, or a screenshot of the part that matters.");
+
+    /// <summary>A customer's pictures for the day (<see cref="SupportPictureRules.PerCustomerPerDay"/>).</summary>
+    public static readonly Error PictureLimit = Error.Validation(
+        "SUPPORT_PICTURE_LIMIT", "That's all the pictures for today. Tell us in words, and we'll ask if we need to see more.");
+
+    /// <summary>Website visitors' pictures for the day, in all (<see cref="SupportPictureRules.VisitorsPerDay"/>).</summary>
+    public static readonly Error PictureBusy = Error.Validation(
+        "SUPPORT_PICTURE_BUSY", "Pictures can't be sent right now. Tell us in words, or sign in and send it from your account.");
+
+    public static readonly Error PictureNotFound = Error.NotFound("SUPPORT_PICTURE_NOT_FOUND", "That picture is gone.");
 }
 
 public static class SupportRules
@@ -112,15 +137,53 @@ public static class SupportRules
             .OrderByDescending(m => m.CreatedAtUtc).Take(ThreadLength)
             .Select(m => new
             {
-                m.Id, m.AdminId, m.Automatic, m.Body, m.CreatedAtUtc,
+                m.Id, m.AdminId, m.Automatic, m.Body, m.CreatedAtUtc, m.PictureWidth, m.PictureHeight,
                 Admin = db.Users.Where(u => u.Id == m.AdminId).Select(u => u.FullName).FirstOrDefault(),
             })
             .ToListAsync(ct);
         // Admins sign with their first name only; the assistant as itself.
         return rows.OrderBy(m => m.CreatedAtUtc)
             .Select(m => new SupportMessageDto(
-                m.Id, m.AdminId != null || m.Automatic, m.Automatic ? AssistantName : m.Admin?.Split(' ')[0], m.Body, m.CreatedAtUtc, m.Automatic))
+                m.Id, m.AdminId != null || m.Automatic, m.Automatic ? AssistantName : m.Admin?.Split(' ')[0], m.Body, m.CreatedAtUtc, m.Automatic,
+                PictureOf(m.PictureWidth, m.PictureHeight)))
             .ToList();
+    }
+
+    public static SupportPictureDto? PictureOf(int? width, int? height)
+        => width is { } w && height is { } h ? new SupportPictureDto(w, h) : null;
+
+    /// <summary>The DTO of a message just written (its sender's side: no admin name to read).</summary>
+    public static SupportMessageDto Dto(SupportMessage m, string? adminName = null)
+        => new(m.Id, m.FromAdmin, adminName, m.Body, m.CreatedAtUtc, m.Automatic, PictureOf(m.PictureWidth, m.PictureHeight));
+
+    /// <summary>
+    /// The message to keep for words and an optional picture: the picture checked and made afresh first (it is refused
+    /// for what it is, whoever sent it), then the message and the picture's row added to <paramref name="db"/> unsaved.
+    /// </summary>
+    internal static async Task<Result<SupportMessage>> AddAsync(
+        IApplicationDbContext db, ISupportPictureMaker pictures, Guid conversationId, Guid? adminId, string? body, byte[]? upload,
+        DateTime now, CancellationToken ct)
+    {
+        if (upload is null)
+        {
+            if (SupportMessage.Create(conversationId, adminId, body, now) is not { } words)
+                return SupportErrors.Empty;
+            db.SupportMessages.Add(words);
+            return words;
+        }
+
+        if (upload.Length > SupportPictureRules.MaxUploadBytes)
+            return SupportErrors.PictureTooLarge;
+        if (!SupportPictureRules.LooksLikeAllowedPicture(upload))
+            return SupportErrors.PictureType;
+        var made = await pictures.MakeAsync(upload, ct);
+        if (made.IsFailure)
+            return made.Error;
+
+        var message = SupportMessage.WithPicture(conversationId, adminId, body, made.Value.Width, made.Value.Height, now);
+        db.SupportMessages.Add(message);
+        db.SupportPictures.Add(SupportPicture.For(message, made.Value.Jpeg));
+        return message;
     }
 }
 
@@ -158,7 +221,8 @@ public sealed class GetSupportThreadQueryHandler : IRequestHandler<GetSupportThr
 /// live, and pushes the admins unless they have been told about this thread in the last two minutes.
 /// </summary>
 public sealed record SendSupportMessageCommand(
-    string? Body, string? VisitorKey, string Source, string? Path = null, string? Name = null, string? Email = null)
+    string? Body, string? VisitorKey, string Source, string? Path = null, string? Name = null, string? Email = null,
+    byte[]? Picture = null)
     : IRequest<Result<SupportMessageDto>>;
 
 public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSupportMessageCommand, Result<SupportMessageDto>>
@@ -169,9 +233,11 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
     private readonly IJobEvents _events;
     private readonly IPushSender _push;
     private readonly IWebPushSender _webPush;
+    private readonly ISupportPictureMaker _pictures;
 
     public SendSupportMessageCommandHandler(
-        IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IJobEvents events, IPushSender push, IWebPushSender webPush)
+        IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IJobEvents events, IPushSender push, IWebPushSender webPush,
+        ISupportPictureMaker pictures)
     {
         _db = db;
         _caller = caller;
@@ -179,12 +245,13 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
         _events = events;
         _push = push;
         _webPush = webPush;
+        _pictures = pictures;
     }
 
     public async Task<Result<SupportMessageDto>> Handle(SendSupportMessageCommand request, CancellationToken ct)
     {
         var now = _clock.UtcNow;
-        if (string.IsNullOrWhiteSpace(request.Body))
+        if (string.IsNullOrWhiteSpace(request.Body) && request.Picture is null)
             return SupportErrors.Empty;
 
         var conversation = await SupportCaller.FindAsync(_db, _caller.UserId, request.VisitorKey, ct);
@@ -213,10 +280,26 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
                 return SupportErrors.TooFast;
         }
 
+        // A picture's limits are counted before it is decoded, so a refused one costs nothing.
+        if (request.Picture is not null)
+        {
+            var dayAgo = now.AddDays(-1);
+            var customerPictures = _db.SupportPictures.Where(p => p.CreatedAtUtc > dayAgo)
+                .Join(_db.SupportMessages.Where(m => m.AdminId == null && !m.Automatic), p => p.Id, m => m.Id, (p, m) => m.ConversationId);
+            if (await customerPictures.CountAsync(id => id == conversation.Id, ct) >= SupportPictureRules.PerCustomerPerDay)
+                return SupportErrors.PictureLimit;
+            if (conversation.UserId is null
+                && await customerPictures.Join(_db.SupportConversations.Where(c => c.UserId == null), id => id, c => c.Id, (id, c) => id)
+                    .CountAsync(ct) >= SupportPictureRules.VisitorsPerDay)
+                return SupportErrors.PictureBusy;
+        }
+
         var lastToldAt = conversation.LastCustomerMessageAtUtc;
         var adminHadRead = !conversation.UnreadByAdmin;
-        var message = SupportMessage.Create(conversation.Id, null, request.Body, now)!;
-        _db.SupportMessages.Add(message);
+        var added = await SupportRules.AddAsync(_db, _pictures, conversation.Id, null, request.Body, request.Picture, now, ct);
+        if (added.IsFailure)
+            return added.Error;
+        var message = added.Value;
         conversation.CustomerWrote(request.Source, request.Path, request.Name, request.Email, now);
         await _db.SaveChangesAsync(ct);
 
@@ -225,9 +308,9 @@ public sealed class SendSupportMessageCommandHandler : IRequestHandler<SendSuppo
 
         // A run of messages is one push: a new thread, or one the admins had read, or a pause of two minutes.
         if (lastToldAt is null || adminHadRead || now - lastToldAt >= SupportRules.AdminPushQuiet)
-            await TellAdminsAsync(conversation, message.Body, ct);
+            await TellAdminsAsync(conversation, SupportPictureRules.Said(message.Body, message.HasPicture), ct);
 
-        return new SupportMessageDto(message.Id, false, null, message.Body, message.CreatedAtUtc);
+        return SupportRules.Dto(message);
     }
 
     private async Task TellAdminsAsync(SupportConversation conversation, string body, CancellationToken ct)
@@ -294,14 +377,14 @@ public sealed class GetSupportInboxQueryHandler : IRequestHandler<GetSupportInbo
                 c.Id, c.UserId, c.Name, c.Email, c.Source, c.LastMessageAtUtc, c.LastCustomerMessageAtUtc, c.AdminReadAtUtc, c.ClosedAtUtc,
                 Account = _db.Users.Where(u => u.Id == c.UserId).Select(u => new { u.FullName, u.Email }).FirstOrDefault(),
                 Last = _db.SupportMessages.Where(m => m.ConversationId == c.Id).OrderByDescending(m => m.CreatedAtUtc)
-                    .Select(m => new { m.Body, FromUs = m.AdminId != null || m.Automatic }).FirstOrDefault(),
+                    .Select(m => new { m.Body, FromUs = m.AdminId != null || m.Automatic, Picture = m.PictureWidth != null }).FirstOrDefault(),
             })
             .ToListAsync(ct);
 
         return rows
             .Select(r => new AdminSupportRowDto(
                 r.Id, r.UserId, r.Account?.FullName ?? r.Name ?? "Visitor", r.Account?.Email ?? r.Email, r.Source,
-                r.Last?.Body, r.Last?.FromUs == true, r.LastMessageAtUtc,
+                r.Last is { } last ? SupportPictureRules.Said(last.Body, last.Picture) : null, r.Last?.FromUs == true, r.LastMessageAtUtc,
                 r.LastCustomerMessageAtUtc is { } at && (r.AdminReadAtUtc is null || r.AdminReadAtUtc < at),
                 r.ClosedAtUtc != null))
             .OrderBy(r => r.Closed).ThenByDescending(r => r.Unread).ThenByDescending(r => r.LastMessageAtUtc)
@@ -362,7 +445,7 @@ public sealed class GetSupportConversationQueryHandler : IRequestHandler<GetSupp
 }
 
 /// <summary>An admin's answer: told live to the customer's open chat, and pushed to their phone and web app when it is not open.</summary>
-public sealed record ReplySupportCommand(Guid Id, string? Body) : IRequest<Result<SupportMessageDto>>;
+public sealed record ReplySupportCommand(Guid Id, string? Body, byte[]? Picture = null) : IRequest<Result<SupportMessageDto>>;
 
 public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCommand, Result<SupportMessageDto>>
 {
@@ -372,9 +455,11 @@ public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCom
     private readonly IJobEvents _events;
     private readonly IPushSender _push;
     private readonly IWebPushSender _webPush;
+    private readonly ISupportPictureMaker _pictures;
 
     public ReplySupportCommandHandler(
-        IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IJobEvents events, IPushSender push, IWebPushSender webPush)
+        IApplicationDbContext db, ICurrentUser caller, IDateTimeProvider clock, IJobEvents events, IPushSender push, IWebPushSender webPush,
+        ISupportPictureMaker pictures)
     {
         _db = db;
         _caller = caller;
@@ -382,6 +467,7 @@ public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCom
         _events = events;
         _push = push;
         _webPush = webPush;
+        _pictures = pictures;
     }
 
     public async Task<Result<SupportMessageDto>> Handle(ReplySupportCommand request, CancellationToken ct)
@@ -392,11 +478,10 @@ public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCom
         if (conversation is null)
             return SupportErrors.NotFound;
         var now = _clock.UtcNow;
-        var message = SupportMessage.Create(conversation.Id, adminId, request.Body, now);
-        if (message is null)
-            return SupportErrors.Empty;
-
-        _db.SupportMessages.Add(message);
+        var added = await SupportRules.AddAsync(_db, _pictures, conversation.Id, adminId, request.Body, request.Picture, now, ct);
+        if (added.IsFailure)
+            return added.Error;
+        var message = added.Value;
         conversation.AdminWrote(now);
         conversation.Reopen();
         await _db.SaveChangesAsync(ct);
@@ -404,8 +489,8 @@ public sealed class ReplySupportCommandHandler : IRequestHandler<ReplySupportCom
         var adminName = await _db.Users.Where(u => u.Id == adminId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
         var first = adminName?.Split(' ')[0];
         var title = string.IsNullOrWhiteSpace(first) ? "NoteFusion support" : $"{first} from NoteFusion";
-        await SupportRules.TellCustomerAsync(_events, _push, _webPush, conversation, title, message.Body, ct);
-        return new SupportMessageDto(message.Id, true, first, message.Body, message.CreatedAtUtc);
+        await SupportRules.TellCustomerAsync(_events, _push, _webPush, conversation, title, SupportPictureRules.Said(message.Body, message.HasPicture), ct);
+        return SupportRules.Dto(message, first);
     }
 }
 

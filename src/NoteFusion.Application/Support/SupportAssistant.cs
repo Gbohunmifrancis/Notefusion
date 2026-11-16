@@ -201,7 +201,7 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
             : $"{conversation.Name ?? "A website visitor"}{(conversation.Email is { } e ? $" ({e})" : "")}";
 
         static string E(string? s) => WebUtility.HtmlEncode(s ?? string.Empty);
-        var wrote = thread.Reverse().TakeWhile(m => !m.FromAdmin).Reverse().Select(m => m.Body).ToList();
+        var wrote = thread.Reverse().TakeWhile(m => !m.FromAdmin).Reverse().Select(m => m.Said).ToList();
         var body = new StringBuilder()
             .Append($"<p><strong>{E(who)}</strong> wrote in the support chat:</p>")
             .Append(string.Concat(wrote.Select(w => $"<blockquote>{E(w)}</blockquote>")))

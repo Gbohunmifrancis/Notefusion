@@ -295,6 +295,9 @@ public static class DependencyInjection
             services.AddSingleton<IImageStorage, LoggingImageStorage>();
             services.AddSingleton<IBackingStorage, LoggingBackingStorage>();
         }
+
+        // Pictures sent in the support chat: checked and made afresh here, kept in the database beside their message.
+        services.AddSingleton<Application.Support.ISupportPictureMaker, SupportPictureMaker>();
     }
 
     private static void AddTranscriptionApi(this IServiceCollection services, IConfiguration configuration)

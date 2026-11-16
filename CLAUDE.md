@@ -1422,6 +1422,21 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   quietly. The typical reply time counts people's answers only. Feedback is answered too (`Feedback/FeedbackAssistant.cs`, `AnswerFeedbackCommand`, in the same minute's run; `Support__FeedbackReplies`): every row `AdminAttentionRules.NeedsAnswer` picks, at most 2 days old, is claimed once (`UserFeedback.AssistantCheckedAtUtc`; rows from before were marked by the migration) and answered in the person's chat as the assistant ("About your feedback: …", support-writer.md in its answer-feedback mode: answers only, never granting or promising anything), at most 3 an account a day; when it needs a person (Claude says so, could not answer, or the day's replies are used) every admin is emailed "Feedback needs you: …" (essential mail) and the console's Feedback row says Needs you and why. Every in-app use of Claude goes through
   `Common/Ai/IClaude` (`Infrastructure/Ai/ClaudeClient`: the Social page's `Anthropic__ApiKey`/`__Model`, a JSON schema answer,
   the system prompt cached, `OutboundResilience.Anthropic`; `AI_OFF` without the key).
+  Pictures (`Support/SupportPictures.cs`; `POST /api/support/pictures` and the console's `…/conversations/{id}/pictures`,
+  multipart `picture` + the message's fields; `GET /api/support/pictures/{messageId}` for the thread's own customer, by
+  token or visitor key, else 404 as if none, and `/api/admin/support/pictures/{messageId}`): a JPEG, PNG or WebP of at
+  most 5 MB, read for its bytes alone (never its name or Content-Type): its signature, then Skia's own reading of the
+  format must agree, one frame, at most 12,000 px a side and 25 MP by its header before a pixel is decoded
+  (`SupportPictureRules`), then drawn afresh (`Infrastructure/Media/SupportPictureMaker`, two at once): upright, at most
+  1600 px, on white, a new JPEG with no metadata or trailing bytes. Only that JPEG is kept, in the database
+  (`SupportPicture`, the message's id, gone with the message, thread and account; the message keeps
+  `PictureWidth`/`PictureHeight`, its `Body` may be empty), never in a bucket, and served as `image/jpeg` with the API's
+  nosniff and no-script policy. A customer sends 10 a day; website visitors 100 a day in all (`SUPPORT_PICTURE_LIMIT`,
+  `SUPPORT_PICTURE_BUSY`). Words-only readers see `[Picture]` (`SupportPictureRules.Said`: pushes, the inbox row, the
+  admins' email, Claude's transcript; support-writer.md: the assistant cannot see it and hands such a question to a
+  person). Clients shrink before sending and show pictures from a blob (web `support.js` `pictureProblem`/`shrinkSize`,
+  canvas to a 1600 px JPEG; console `MessagePicture`; phone `lib/chatPicture` + `pickChatPicture`, an `<Image>` with the
+  account's headers, full screen on a tap; JS only, so an OTA).
   The phone: `screens/SupportChatScreen` (route `SupportChat`, its stream by XHR while in front, a read every 15 s otherwise),
   the one floating `components/SupportBubble` on Home only (a dot for an unread answer, `lib/supportSeen`), and "Chat with us" in
   Profile and Help; pushes `SupportChat` (the customer) and `AdminSupport` (an admin: the console's Support page).

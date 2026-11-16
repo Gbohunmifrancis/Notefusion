@@ -83,7 +83,7 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
         foreach (var m in thread)
         {
             var who = m.Automatic ? $"NoteFusion ({SupportRules.AssistantName}, written automatically)" : m.FromAdmin ? $"NoteFusion ({m.AdminName ?? "team"})" : "Customer";
-            b.Append($"[{m.CreatedAtUtc:yyyy-MM-dd HH:mm} UTC] {who}: {m.Body}\n");
+            b.Append($"[{m.CreatedAtUtc:yyyy-MM-dd HH:mm} UTC] {who}: {m.Said}\n");
         }
         b.Append("</thread>\n\n").Append(ask);
         return b.ToString();

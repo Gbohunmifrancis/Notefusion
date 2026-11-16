@@ -20,6 +20,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AdminTrustedBrowser> AdminTrustedBrowsers => Set<AdminTrustedBrowser>();
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
+    public DbSet<SupportPicture> SupportPictures => Set<SupportPicture>();
     public DbSet<AdminSeen> AdminSeen => Set<AdminSeen>();
     public DbSet<MetaAdClick> MetaAdClicks => Set<MetaAdClick>();
     public DbSet<MetaConversion> MetaConversions => Set<MetaConversion>();

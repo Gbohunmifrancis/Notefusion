@@ -2000,6 +2000,8 @@ export interface SupportMessage {
   createdAtUtc: string;
   /** Written by the NoteFusion assistant (an answer while no one was in, or a check-in), not a person. */
   automatic?: boolean;
+  /** The picture it carries (its size; the bytes from `getSupportPicture`), when it has one; `body` may then be "". */
+  picture?: { width: number; height: number } | null;
 }
 
 /**

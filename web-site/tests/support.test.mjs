@@ -8,7 +8,7 @@ import vm from "node:vm";
 const src = readFileSync(new URL("../assets/support.js", import.meta.url), "utf8");
 const window = {};
 vm.runInNewContext(src, { window });
-const { sourceOf, liveToken, needsRenewing, hasUnread } = window.NfSupport;
+const { sourceOf, liveToken, needsRenewing, hasUnread, pictureProblem, shrinkSize } = window.NfSupport;
 
 const decode = (b64) => Buffer.from(b64, "base64").toString("binary");
 const jwt = (claims) => `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.sig`;
@@ -78,4 +78,23 @@ test("a stream that keeps ending as it opens is reopened later each time, then l
   // The poll asks nothing from a tab in the background, and the stream's wait is cleared when the chat closes.
   assert.match(src, /setInterval\(function \(\) \{ if \(!document\.hidden\) refresh\(\); \}, 10000\)/);
   assert.match(src, /if \(reopen\) \{ clearTimeout\(reopen\); reopen = null; \}/);
+});
+
+test("a picture may be a JPEG, PNG or WebP; anything else is refused before it is sent", () => {
+  for (const type of ["image/jpeg", "image/png", "image/webp", "IMAGE/PNG"]) assert.equal(pictureProblem(type, 1000, true), null);
+  for (const type of ["image/svg+xml", "image/gif", "image/heic", "text/html", "application/pdf", "", undefined])
+    assert.match(pictureProblem(type, 1000, true), /JPEG, PNG or WebP/);
+});
+
+test("a large photo is made smaller here; only one that cannot be is held to 5 MB", () => {
+  assert.equal(pictureProblem("image/jpeg", 12 * 1024 * 1024, true), null);
+  assert.match(pictureProblem("image/jpeg", 6 * 1024 * 1024, false), /over 5 MB/);
+  assert.equal(pictureProblem("image/jpeg", 5 * 1024 * 1024, false), null);
+});
+
+test("a picture is sent at most 1600 on its longest side, its shape kept", () => {
+  assert.deepEqual({ ...shrinkSize(4032, 3024) }, { width: 1600, height: 1200 });
+  assert.deepEqual({ ...shrinkSize(1170, 2532) }, { width: 739, height: 1600 });
+  assert.deepEqual({ ...shrinkSize(800, 600) }, { width: 800, height: 600 });
+  assert.deepEqual({ ...shrinkSize(20000, 1) }, { width: 1600, height: 1 });
 });

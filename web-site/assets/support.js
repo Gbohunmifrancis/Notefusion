@@ -8,6 +8,10 @@
  * and may leave a name and an email so we can answer if they leave. An answer arrives live while the chat is open
  * (GET /api/support/events), and by push to the web app and the phone when it is not.
  *
+ * A picture (a screenshot of what went wrong) can go with a message: a JPEG, PNG or WebP, made at most 1600 px and a new JPEG
+ * here first so it sends quickly, then checked and made afresh by the server, which keeps only its own JPEG and hands it
+ * back only to this thread (POST and GET /api/support/pictures; shown from a blob, as an <img> cannot send our headers).
+ *
  * Pure helpers on window.NfSupport for the tests (web-site/tests/support.test.mjs).
  */
 (function () {
@@ -16,7 +20,7 @@
   var API = typeof location !== "undefined" && (location.hostname === "localhost" || location.hostname === "127.0.0.1")
     ? "http://localhost:5080" : "https://api.notefusion.studio";
   var KEY_STORE = "nf.support.key", HAS_STORE = "nf.support.has", SEEN_STORE = "nf.support.seen", TOKENS_KEY = "nf.web.tokens";
-  var CSS = "/assets/support.css?v=2";
+  var CSS = "/assets/support.css?v=3";
   var X_URL = "https://x.com/NoteFusion";
 
   // ── Pure helpers ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -99,6 +103,27 @@
       a: "In the app: Profile, Settings, Delete account. On the web, use notefusion.studio/delete-account. Your account and every saved sheet are removed for good." }
   ];
 
+  /** The pictures the chat takes, as the server does (it reads the bytes for what they are; this only saves a wasted send). */
+  var PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var PICTURE_MAX_BYTES = 5 * 1024 * 1024, PICTURE_SIDE = 1600;
+
+  /**
+   * Why a chosen file cannot go, or null when it can. A large photo of an allowed type is fine: it is made smaller here
+   * before it is sent (shrinkSize); only one that cannot be made smaller is held to the server's 5 MB.
+   */
+  function pictureProblem(type, bytes, canShrink) {
+    if (PICTURE_TYPES.indexOf(String(type || "").toLowerCase()) < 0) return "Send a photo or screenshot as a JPEG, PNG or WebP picture.";
+    if (!canShrink && bytes > PICTURE_MAX_BYTES) return "That picture is over 5 MB. Send a smaller one, or a screenshot of the part that matters.";
+    return null;
+  }
+
+  /** The size a picture is sent at: as it is when it fits within `max` (1600) on its longest side, else scaled to fit. */
+  function shrinkSize(width, height, max) {
+    max = max || PICTURE_SIDE;
+    var scale = Math.min(1, max / Math.max(width, height));
+    return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+  }
+
   /**
    * How long to wait before opening the chat's stream again after it ended: at once after one that was held (`quick`
    * 0), 2 s then 4 s after one that ended within moments of opening `quick` times running, then null: the stream
@@ -107,7 +132,7 @@
   function reopenAfter(quick) { return quick <= 0 ? 0 : quick < 3 ? 1000 * Math.pow(2, quick) : null; }
 
   window.NfSupport = { sourceOf: sourceOf, liveToken: liveToken, needsRenewing: needsRenewing, hasUnread: hasUnread, when: when, replyPromise: replyPromise,
-    searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter };
+    searchHelp: searchHelp, HELP: HELP, reopenAfter: reopenAfter, pictureProblem: pictureProblem, shrinkSize: shrinkSize };
   if (typeof document === "undefined" || window.top !== window) return;
 
   // ── Storage ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -204,6 +229,7 @@
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
     chevron: '<path d="m9 18 6-6-6-6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    picture: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     out: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
   };
   function glyph(name, size) {
@@ -236,7 +262,11 @@
       '<form class="nf-support-form">' +
       (token() ? "" : '<div class="nf-support-who"><input name="name" maxlength="80" placeholder="Your name (optional)" autocomplete="name">' +
         '<input name="email" type="email" maxlength="200" placeholder="Email (optional)" title="So we can answer if you leave" autocomplete="email"></div>') +
-      '<div class="nf-support-row"><textarea name="body" rows="2" maxlength="2000" placeholder="Ask us anything, or tell us what went wrong" required></textarea>' +
+      '<div class="nf-support-attached" hidden><img alt="The picture to send"><span>Picture</span>' +
+      '<button type="button" class="nf-support-unattach" aria-label="Remove the picture">&times;</button></div>' +
+      '<div class="nf-support-row"><button type="button" class="nf-support-attach" aria-label="Add a picture" title="Add a picture (JPEG, PNG or WebP)">' + glyph("picture", 22) + '</button>' +
+      '<input type="file" class="nf-support-file" accept="image/jpeg,image/png,image/webp" hidden>' +
+      '<textarea name="body" rows="2" maxlength="2000" placeholder="Ask us anything, or tell us what went wrong"></textarea>' +
       '<button type="submit" class="nf-support-send" aria-label="Send">Send</button></div>' +
       '<p class="nf-support-err" hidden></p></form></div>' +
       // Help
@@ -260,6 +290,10 @@
     panel.querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { show(b.getAttribute("data-tab")); }); });
     panel.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { show(b.getAttribute("data-go")); }); });
     form.addEventListener("submit", send);
+    var file = form.querySelector(".nf-support-file");
+    form.querySelector(".nf-support-attach").addEventListener("click", function () { file.click(); });
+    file.addEventListener("change", function () { if (file.files && file.files[0]) attach(file.files[0]); file.value = ""; });
+    form.querySelector(".nf-support-unattach").addEventListener("click", function () { attach(null); });
     form.elements.namedItem("body").addEventListener("keydown", function (e) {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(e); }
     });
@@ -370,11 +404,14 @@
     messages.forEach(function (m) {
       var row = document.createElement("div");
       row.className = "nf-support-msg" + (m.fromAdmin ? " is-them" : " is-me");
-      var bubble = document.createElement("p");
-      bubble.textContent = m.body;
+      if (m.picture) row.appendChild(pictureOf(m));
+      if (m.body) {
+        var bubble = document.createElement("p");
+        bubble.textContent = m.body;
+        row.appendChild(bubble);
+      }
       var meta = document.createElement("span");
       meta.textContent = (m.fromAdmin && m.adminName ? m.adminName + " · " : "") + when(m.createdAtUtc);
-      row.appendChild(bubble);
       row.appendChild(meta);
       list.appendChild(row);
     });
@@ -390,24 +427,93 @@
       .catch(function () {});
   }
 
+  // ── Pictures ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  var pictures = {};   // message id → blob URL, fetched once per page
+  var chosen = null;   // { blob, url } waiting to be sent
+
+  /** A message's picture: its place held at its own shape until the bytes come, then a tap opens it full size. */
+  function pictureOf(m) {
+    var link = document.createElement("a");
+    link.className = "nf-support-pic";
+    link.target = "_blank";
+    link.rel = "noopener";
+    var img = document.createElement("img");
+    img.alt = m.fromAdmin ? "A picture from NoteFusion" : "Your picture";
+    img.width = m.picture.width;
+    img.height = m.picture.height;
+    img.decoding = "async";
+    link.appendChild(img);
+    function show(url) { img.src = url; link.href = url; }
+    if (pictures[m.id]) show(pictures[m.id]);
+    else {
+      session().then(function () { return fetch(API + "/api/support/pictures/" + encodeURIComponent(m.id), { headers: headers(false) }); })
+        .then(function (r) { return r.ok && /^image\/jpeg/.test(r.headers.get("Content-Type") || "") ? r.blob() : null; })
+        .then(function (b) { if (b) { pictures[m.id] = URL.createObjectURL(b); show(pictures[m.id]); } else link.classList.add("is-gone"); })
+        .catch(function () { link.classList.add("is-gone"); });
+    }
+    return link;
+  }
+
+  /**
+   * Takes a chosen file for the next message: decoded here (so a file that is no picture is told at once), turned upright,
+   * and drawn into a JPEG at most 1600 px. A browser that cannot decode it sends it as it is, within 5 MB, for the server.
+   */
+  function attach(f) {
+    var err = form.querySelector(".nf-support-err"), box = form.querySelector(".nf-support-attached");
+    if (chosen) { URL.revokeObjectURL(chosen.url); chosen = null; }
+    box.hidden = true;
+    err.hidden = true;
+    if (!f) return;
+    var canShrink = !!(window.createImageBitmap && document.createElement("canvas").toBlob);
+    var problem = pictureProblem(f.type, f.size, canShrink);
+    if (problem) { err.textContent = problem; err.hidden = false; return; }
+    var ready = canShrink
+      ? createImageBitmap(f, { imageOrientation: "from-image" }).then(function (bitmap) {
+          var size = shrinkSize(bitmap.width, bitmap.height);
+          var canvas = document.createElement("canvas");
+          canvas.width = size.width; canvas.height = size.height;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, size.width, size.height);
+          ctx.drawImage(bitmap, 0, 0, size.width, size.height);
+          if (bitmap.close) bitmap.close();
+          return new Promise(function (done) { canvas.toBlob(done, "image/jpeg", 0.85); });
+        })
+      : Promise.resolve(f);
+    ready.then(function (blob) {
+      if (!blob) throw new Error();
+      if (blob.size > PICTURE_MAX_BYTES) { err.textContent = pictureProblem(f.type, blob.size, false); err.hidden = false; return; }
+      chosen = { blob: blob, url: URL.createObjectURL(blob) };
+      box.querySelector("img").src = chosen.url;
+      box.hidden = false;
+      form.elements.namedItem("body").focus();
+    }).catch(function () {
+      err.textContent = "That file couldn't be opened as a picture. Send a JPEG, PNG or WebP.";
+      err.hidden = false;
+    });
+  }
+
   function field(name) { var el = form.elements.namedItem(name); return el ? el.value.trim() || null : null; }
 
   function send(e) {
     e.preventDefault();
     var body = form.elements.namedItem("body").value.trim();
-    if (!body) return;
+    var picture = chosen;
+    if (!body && !picture) return;
     var err = form.querySelector(".nf-support-err");
     err.hidden = true;
     form.querySelector(".nf-support-send").disabled = true;
-    var message = JSON.stringify({
-      body: body, source: sourceOf(location.pathname), path: location.pathname,
-      name: field("name"), email: field("email")
-    });
+    var fields = { body: body, source: sourceOf(location.pathname), path: location.pathname, name: field("name"), email: field("email") };
     session().then(function () {
-      return fetch(API + "/api/support/messages", { method: "POST", headers: headers(true), body: message });
+      if (!picture) return fetch(API + "/api/support/messages", { method: "POST", headers: headers(true), body: JSON.stringify(fields) });
+      var data = new FormData();
+      data.append("picture", picture.blob, "picture.jpg");
+      Object.keys(fields).forEach(function (k) { if (fields[k]) data.append(k, fields[k]); });
+      return fetch(API + "/api/support/pictures", { method: "POST", headers: headers(false), body: data });
     }).then(function (r) {
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (x) { throw new Error(x.message || "Couldn't send that. Try again."); });
       form.elements.namedItem("body").value = "";
+      if (picture) attach(null);
       set(HAS_STORE, "1");
       if (window.nfTrack) window.nfTrack("Support message");
       return refresh().then(function () { if (!stream) listen(); });

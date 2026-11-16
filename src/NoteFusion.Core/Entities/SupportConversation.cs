@@ -168,9 +168,36 @@ public class SupportMessage : BaseEntity
         return message;
     }
 
+    /// <summary>The words; empty for a picture sent without any.</summary>
     public string Body { get; private set; } = string.Empty;
 
     public DateTime CreatedAtUtc { get; private set; }
+
+    /// <summary>The picture's size as stored (a <see cref="SupportPicture"/> under this message's id); null without one.</summary>
+    public int? PictureWidth { get; private set; }
+
+    public int? PictureHeight { get; private set; }
+
+    public bool HasPicture => PictureWidth is not null;
+
+    /// <summary>
+    /// A message carrying a picture (already checked and re-encoded), with or without words. The picture's own row is
+    /// <see cref="SupportPicture.For"/> this message.
+    /// </summary>
+    public static SupportMessage WithPicture(Guid conversationId, Guid? adminId, string? body, int width, int height, DateTime utcNow)
+    {
+        var text = body?.Trim() ?? string.Empty;
+        return new SupportMessage
+        {
+            Id = Guid.NewGuid(),
+            ConversationId = Guard.AgainstEmpty(conversationId),
+            AdminId = adminId,
+            Body = text.Length <= BodyMaxLength ? text : text[..BodyMaxLength],
+            CreatedAtUtc = utcNow,
+            PictureWidth = Guard.InRange(width, 1, 100_000),
+            PictureHeight = Guard.InRange(height, 1, 100_000),
+        };
+    }
 
     /// <summary>Null for an empty message; a long one is cut at <see cref="BodyMaxLength"/>.</summary>
     public static SupportMessage? Create(Guid conversationId, Guid? adminId, string? body, DateTime utcNow)
@@ -187,4 +214,26 @@ public class SupportMessage : BaseEntity
             CreatedAtUtc = utcNow,
         };
     }
+}
+
+/// <summary>
+/// A picture sent in the support chat, kept as the JPEG the server made of it (decoded, turned upright, scaled down and
+/// encoded afresh, so nothing of the upload's own bytes or metadata is kept). Its id is its <see cref="SupportMessage"/>'s,
+/// and it goes with that message, the thread and the account. Only the thread's customer and the admins are handed it.
+/// </summary>
+public class SupportPicture : BaseEntity
+{
+    private SupportPicture() { } // EF Core
+
+    public byte[] Jpeg { get; private set; } = [];
+
+    public DateTime CreatedAtUtc { get; private set; }
+
+    public static SupportPicture For(SupportMessage message, byte[] jpeg)
+        => new()
+        {
+            Id = Guard.AgainstEmpty(message.Id),
+            Jpeg = jpeg is { Length: > 0 } ? jpeg : throw new ArgumentException("A picture has bytes.", nameof(jpeg)),
+            CreatedAtUtc = message.CreatedAtUtc,
+        };
 }
