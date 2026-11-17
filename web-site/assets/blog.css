@@ -478,3 +478,13 @@
 @media print {
   .blog-page .site-header, .blog-page footer, .blog-page .cta-box, .blog-page .player, .blog-page .mini-player, .blog-page .crumbs, .blog-page .related, .blog-page .side-list, .blog-page .share, .blog-page .theme-toggle { display: none !important; }
 }
+
+/* A carol's four parts (hymn pages, lib/carol-parts.mjs): a line at a time, S A T B stacked, each with its letter. */
+.parts-grid { display: grid; gap: 14px; }
+.parts-system { display: grid; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line, #e2e8f0); overflow-x: auto; }
+/* The parts keep their bars in line with each other: a line scrolls sideways rather than wrapping. */
+.blog-page .parts-grid table.hymn tr { flex-wrap: nowrap; }
+.parts-system:last-child { border-bottom: 0; padding-bottom: 0; }
+.parts-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.parts-row table.hymn { margin: 0; }
+.parts-voice { flex: none; width: 1.5em; font-weight: 700; font-size: 0.8125rem; color: var(--muted, #64748b); text-align: center; }

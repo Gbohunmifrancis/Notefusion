@@ -28,6 +28,7 @@
 //   node tools/blog/build.mjs --site DIR            build into a copy of web-site/ (check.mjs does)
 //   node tools/blog/build.mjs --drafts              include draft posts and hymns (for a local preview only)
 import fs from "node:fs";
+import { carolsBySlug } from "./lib/carol-parts.mjs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { SITE_DIR, ORIGIN, PAGE_SIZE, INDEXNOW_KEY } from "./lib/site.mjs";
@@ -112,7 +113,8 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
   put(PEOPLE_PATH, renderPeopleHub(people));
   for (const p of people) put(p.url, renderPerson(p, { people }));
   put(FIRST_LINES_PATH, renderFirstLines(firstLines));
-  for (const h of hymns) put(`/hymns/${h.slug}`, renderHymn(h, { hymns, posts, occasions, personByKey }));
+  const carols = carolsBySlug();
+  for (const h of hymns) put(`/hymns/${h.slug}`, renderHymn(h, { hymns, posts, occasions, personByKey, carols }));
   for (const t of tunePages) put(t.view.url, renderTune(t, { hymns, posts, personByKey }));
   // The free tools (/tools, each with the home page's try box) and the comparisons (/compare).
   for (const [urlPath, html] of renderToolPages({ hymnsBySlug, posts })) put(urlPath, html);

@@ -1,6 +1,7 @@
 // Hymn pages: the engine's solfa grid with the first verse, the same as plain text line by line,
 // the staff (MusicXML drawn by OSMD in the browser), every verse, and facts read off the melody.
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
+import { FREE_CAROL, partsHtml } from "./carol-parts.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
 import { page, breadcrumbs, breadcrumbLd, ctaBox } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
@@ -97,22 +98,59 @@ const SPAN_WORDS = { 12: "an octave", 11: "a seventh", 10: "a seventh", 9: "a si
 
 export function hymnName(h) { return h.shortTitle || h.title; }
 
-export function hymnPageTitle(h) {
+export function hymnPageTitle(h, { parts = false } = {}) {
+  // A carol whose four parts are on its page says so: choirs search for the SATB parts.
+  if (parts) {
+    const satb = `${hymnName(h)} — Tonic Solfa, SATB Parts & Sheet Music (${h.view.header})`;
+    if (satb.length <= 70) return satb;
+  }
   const base = `${hymnName(h)} — Tonic Solfa & Sheet Music (${h.view.header})`;
   return base.length <= 70 ? base : `${hymnName(h)} in Tonic Solfa (${h.view.header})`;
 }
 
-function faqFor(h) {
+/** The FAQ answer about four parts, for a carol in the Christmas carol pack: shown in full for the free one, else the pack. */
+function partsFaq(h, carol) {
+  const n = hymnName(h);
+  if (!carol) return [];
+  return carol.slug === FREE_CAROL
+    ? [{ q: `Is there an SATB version of ${n} in Tonic Solfa?`, a: `Yes. The soprano, alto, tenor and bass parts of ${n} are on this page in Tonic Solfa, every part marked from the same doh, and NoteFusion's web app plays each part as a rehearsal track in your choir's key, free.` }]
+    : [{ q: `Is there an SATB version of ${n} in Tonic Solfa?`, a: `Yes. ${n} is in NoteFusion's Christmas carol pack: soprano, alto, tenor and bass in Tonic Solfa, with a rehearsal track for each part in your choir's key to send to your singers. Silent Night's four parts are free to try.` }];
+}
+
+function faqFor(h, carol = null) {
   const v = h.view, n = hymnName(h);
   const pdPeople = [...h.text, ...h.tuneData.music].filter((p) => !p.traditional);
   return [
     { q: `What is the doh of ${n}?`, a: `In this version, in ${v.key}, doh is ${v.doh}. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.` },
     { q: `What note does ${n} start on?`, a: `It starts on ${v.first.solfa} (${v.first.letter} in ${v.key})${v.pickupWord ? `, a pickup on ${v.pickupWord} before the first full bar` : ""}. Find doh first, then sing up or down to ${v.first.solfa}.` },
+    ...partsFaq(h, carol),
     { q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. Everyone named died before ${PD_DIED_BEFORE} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` },
   ];
 }
 
-export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new Map() }) {
+/**
+ * A carol in the Christmas carol pack: the free one shows its four parts in solfa (the soprano is the tune at a soprano's
+ * octave); every other one says its parts and rehearsal tracks are in the pack. Nothing for any other hymn.
+ */
+function partsSection(h, carol) {
+  if (!carol) return "";
+  const n = hymnName(h);
+  if (carol.slug === FREE_CAROL) return `
+<section aria-labelledby="parts-title" class="card">
+  <h2 id="parts-title">${escapeHtml(n)} in four parts (SATB)</h2>
+  <p>Soprano, alto, tenor and bass in Tonic Solfa, every part marked from the same doh, so a choir reads them together. S is the tune, written at a soprano's pitch.</p>
+${partsHtml(carol)}
+  <p class="inline-cta"><a href="/app?view=carols&amp;utm_source=hymn-parts" data-track="Carol: parts tracks">Rehearsal tracks for each part, in your choir's key →</a></p>
+</section>`;
+  return `
+<section aria-labelledby="parts-title">
+  <h2 id="parts-title">Alto, tenor and bass for ${escapeHtml(n)}</h2>
+  <p>${escapeHtml(n)} is one of the 20 carols in NoteFusion's Christmas carol pack: all four parts (soprano, alto, tenor and bass) in Tonic Solfa, and a rehearsal track for each part with that part loud, in your choir's key, ready to send to your singers on WhatsApp. <a href="/hymns/${FREE_CAROL}#parts-title">See Silent Night's four parts</a>, free.</p>
+  <p class="inline-cta"><a href="/app?view=carols&amp;utm_source=hymn-parts" data-track="Carol: parts pack">Get the parts for ${escapeHtml(n)} →</a></p>
+</section>`;
+}
+
+export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new Map(), carols = new Map() }) {
   const v = h.view, t = h.tuneData, n = hymnName(h);
   const path = `/hymns/${h.slug}`;
   const pdf = pdfPath(path);
@@ -124,7 +162,8 @@ export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new 
   const tuneKey = (x) => x.tuneData.name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const sameTune = hymns.filter((o) => o !== h && (o.tune === h.tune || (tuneKey(o) === tuneKey(h) && o.tuneData.melody === h.tuneData.melody)));
   const usedIn = posts.filter((p) => p.hymnsUsed.includes(h.slug));
-  const faq = faqFor(h);
+  const carol = carols.get(h.slug) || null;
+  const faq = faqFor(h, carol);
   const verse1 = h.verses[0].lines.join("\n");
 
   const facts = [
@@ -166,6 +205,7 @@ ${facts.map(([k, val, html]) => `  <div><dt>${k}</dt><dd>${html ? val : escapeHt
 </dl>
 <p class="credit-line">${v.credit.html} <a href="/hymns/credits">Sources and licences</a>.</p>
 
+${partsSection(h, carol)}
 <section aria-labelledby="lines-title">
   <h2 id="lines-title">The solfa line by line</h2>
   <p>The same solfa as plain text, a line of the hymn at a time, with the words of the first verse under it — easy to copy into your own notes or a message to the choir. To print it, <a href="${pdf}" type="application/pdf" data-track="Hymn: download PDF (text)">download the solfa as a PDF</a>.</p>
@@ -247,7 +287,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
   ];
   const scripts = `<script src="/assets/choir.js?v=${ASSET_VERSION.choirJs}" defer></script>
 <script src="/assets/hymn.js?v=${ASSET_VERSION.hymnJs}" defer></script>`;
-  return page({ path, title: hymnPageTitle(h), description: h.description, jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
+  return page({ path, title: hymnPageTitle(h, { parts: carol?.slug === FREE_CAROL }), description: h.description, jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
 }
 
 /** The letter a title is filed under: its first letter, past quotation marks ("'Tis" under T). */

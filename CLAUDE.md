@@ -1295,7 +1295,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   230 kB a minute; WAV where there is none), shared straight to WhatsApp where the browser shares files. The way in is the
   sidebar's Carols and Home's pine line while the Christmas season is on (`showCarolsWay`); the return from its checkout is
   `snap.carols` (landed when `GET /api/carols` says owned). Phone: not yet (the app sells no pack; Pro members could get the
-  view later as an OTA).
+  view later as an OTA). The site shows the parts too (`tools/blog/lib/carol-parts.mjs`, reading the same JSON at build):
+  Silent Night's page has its four parts in solfa, stacked a line at a time, each marked from the soprano's doh
+  (`engineGrid`'s `ref`), and its title says SATB; every other pack carol's page says its parts are in the pack, with an
+  FAQ answer on four parts. The Christmas occasion page is the carols' hub (its own title, the best known first, the pack's
+  box, an FAQ with its markup; `OCCASIONS` `carolPack`/`faq`), linked from every page's footer. Migration
+  `QueueSeasonBlogTopics` put 15 Advent, Christmas and crossover-night topics at the front of the blog writer's queue.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans (standard and regional), never naira, choir, one song or Google Play.
