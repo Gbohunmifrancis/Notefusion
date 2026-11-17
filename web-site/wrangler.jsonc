@@ -1,7 +1,7 @@
 // The website and web app (web-site/) on Cloudflare: the folder, served as Workers static assets at notefusion.studio.
 // No Worker code runs, so no request counts against the Workers plan. Deployed by .github/workflows/deploy-web.yml
 // (`wrangler deploy` from the staged copy the blog is built into); the zone notefusion.studio must be on this Cloudflare
-// account. _headers is the site's headers; .assetsignore keeps the repo's own files off the site.
+// account. _headers is the site's headers, _redirects its permanent moves; .assetsignore keeps the repo's own files off the site.
 {
   "name": "notefusion-web",
   "compatibility_date": "2026-10-01",

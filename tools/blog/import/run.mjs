@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CONTENT_DIR } from "../lib/site.mjs";
 import { slugify } from "../lib/util.mjs";
 import { decodeAbc } from "./abc.mjs";
-import { convertScore, normalizeTitle, retextUnderlay, titleCase, SOURCE_NAME } from "./ohp.mjs";
+import { convertScore, describe, normalizeTitle, retextUnderlay, titleCase, SOURCE_NAME } from "./ohp.mjs";
 import { parseMelody } from "../lib/solfa.mjs";
 
 const HYMNS_DIR = path.join(CONTENT_DIR, "hymns");
@@ -135,7 +135,8 @@ export function runImport({ src, today, dryRun = false, hymnsDir = HYMNS_DIR, tu
     const base = r.base;
     if (r.variantOf || titleCount.get(normalizeTitle(r.title)) > 1) {
       r.hymn.title = `${r.title.replace(/\s*\([^)]*\)$/, "")} (${tuneLabel(r.tune.name)})`;
-      r.hymn.description = r.hymn.description.replace(r.title, r.hymn.title).length <= 155 ? r.hymn.description.replace(r.title, r.hymn.title) : r.hymn.description;
+      // Each tune its own description, shortened to fit, rather than two pages saying the same.
+      r.hymn.description = describe(r.hymn.title, r.hymn.verses.length);
     }
     let slug = slugify(r.hymn.title);
     for (let n = 2; usedSlugs.has(slug); n++) slug = `${slugify(r.hymn.title)}-${n}`;

@@ -38,6 +38,17 @@ export function titleCase(t) {
   }).join(" ");
 }
 
+/**
+ * A hymn's title made from its first line, as a words book prints it: trailing punctuation off, title case, and a quotation
+ * mark left without its partner dropped (a line that opens a speech that runs on, "\"Simon, beware! the Savior said").
+ */
+export function firstLineTitle(first) {
+  let t = String(first).replace(/[\s,;:.!?—-]+$/u, "");
+  if ((t.match(/"/g) || []).length % 2) t = t.replace(/"/g, "");
+  if ((t.match(/“/g) || []).length !== (t.match(/”/g) || []).length) t = t.replace(/[“”]/g, "");
+  return titleCase(t.replace(/\s+/g, " ").replace(/^[\s,;:—-]+/u, ""));
+}
+
 /** Lowercase letters only, Saviour/Savior folded: for matching titles and first lines. */
 export function normalizeTitle(t) {
   return String(t).toLowerCase().replace(/saviour/g, "savior").replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -570,7 +581,8 @@ export function convertScore(text, { base, today }) {
   return { base, title, slug, tune, hymn, problems, copyright, notes, firstLine, parsed, tuneAliases };
 }
 
-function describe(title, nVerses) {
+/** A hymn page's meta description: the longest of these that fits in 155 characters. */
+export function describe(title, nVerses) {
   const all = nVerses > 1 ? `all ${nVerses} verses` : "the words";
   const options = [
     `${title} in Tonic Solfa: the solfa line by line with the words, staff notation, ${all}, and a piano to sing along with.`,

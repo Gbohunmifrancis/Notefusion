@@ -3,7 +3,7 @@
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { FREE_CAROL, partsHtml } from "./carol-parts.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -99,13 +99,15 @@ const SPAN_WORDS = { 12: "an octave", 11: "a seventh", 10: "a seventh", 9: "a si
 export function hymnName(h) { return h.shortTitle || h.title; }
 
 export function hymnPageTitle(h, { parts = false } = {}) {
+  const n = hymnName(h), doh = h.view.header;
   // A carol whose four parts are on its page says so: choirs search for the SATB parts.
-  if (parts) {
-    const satb = `${hymnName(h)} — Tonic Solfa, SATB Parts & Sheet Music (${h.view.header})`;
-    if (satb.length <= 70) return satb;
-  }
-  const base = `${hymnName(h)} — Tonic Solfa & Sheet Music (${h.view.header})`;
-  return base.length <= 70 ? base : `${hymnName(h)} in Tonic Solfa (${h.view.header})`;
+  const tries = [
+    ...(parts ? [`${n} — Tonic Solfa, SATB Parts & Sheet Music (${doh})`] : []),
+    `${n} — Tonic Solfa & Sheet Music (${doh})`,
+    `${n} in Tonic Solfa (${doh})`,
+  ];
+  // A long name keeps its words: "in Tonic Solfa" is what the page is found by, the doh what it can lose.
+  return tries.find((t) => t.length <= TITLE_MAX) || `${n} in Tonic Solfa`;
 }
 
 /** The FAQ answer about four parts, for a carol in the Christmas carol pack: shown in full for the free one, else the pack. */

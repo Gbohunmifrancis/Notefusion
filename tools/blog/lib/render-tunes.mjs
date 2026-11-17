@@ -4,7 +4,7 @@
 // fit it, and the credits. A tune page is a tune file with "draft": false (lib/content.mjs loadTunes).
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -209,8 +209,12 @@ ${moreLinks({ item: t, people: myPeople })}
   ];
   const scripts = `<script src="/assets/choir.js?v=${ASSET_VERSION.choirJs}" defer></script>
 <script src="/assets/hymn.js?v=${ASSET_VERSION.hymnJs}" defer></script>`;
-  const titleTag = `${v.title} (${tuneForm(t)}) — Tonic Solfa & Sheet Music (${v.header})`;
-  return page({ path, title: titleTag.length <= 70 ? titleTag : `${v.title} ${tuneForm(t)} in Tonic Solfa (${v.header})`, description, jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, `${v.title} (${tuneForm(t)})`) });
+  const titleTag = [
+    `${v.title} (${tuneForm(t)}) — Tonic Solfa & Sheet Music (${v.header})`,
+    `${v.title} (${tuneForm(t)}) in Tonic Solfa (${v.header})`,
+    `${v.title} ${tuneForm(t)} in Tonic Solfa`,
+  ].find((x) => x.length <= TITLE_MAX) || `${v.title} in Tonic Solfa`;
+  return page({ path, title: titleTag, description, jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, `${v.title} (${tuneForm(t)})`) });
 }
 
 /** What the hymn index's filter box matches for a tune page: its names, composers, metre and doh. */

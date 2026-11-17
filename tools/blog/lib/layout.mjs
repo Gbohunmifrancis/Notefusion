@@ -59,6 +59,9 @@ export function icon(id, cls = "") {
 /** The header's Light / Dark / System button (assets/site-theme.js; styled in site-pages.css). */
 export const THEME_TOGGLE = `<button type="button" class="theme-toggle" data-theme-toggle data-track="Theme toggle" aria-label="Colour theme" title="Colour theme">${icon("sun", "tt-light")}${icon("moon", "tt-dark")}${icon("monitor", "tt-system")}</button>`;
 
+/** The longest page title kept whole: Google shows about this much of one and cuts the rest off with "…". */
+export const TITLE_MAX = 65;
+
 export function page({ path, title, description, ogType = "website", image = DEFAULT_OG, jsonLd = [], robots = null, head = "", body, active = null, scripts = "", article = null, bodyClass = "", ads = true }) {
   const url = ORIGIN + path;
   const img = image.src.startsWith("http") ? image.src : ORIGIN + image.src;

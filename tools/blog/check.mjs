@@ -5,7 +5,8 @@
 //      the worker's hymn index, server/app/data/hymn_index.json.
 //   2. Links: every internal href/src (and canonical, og:image) on every page resolves to a file,
 //      and every #fragment to an id on its page.
-//   3. Pages the build writes: one <h1>, a <title>, a description of at most 160 characters, a
+//   3. Pages the build writes: one <h1>, a <title> and a description of at most 160 characters, both
+//      their own (no other page shares either), a
 //      canonical URL; every JSON-LD block and the hymn data parse as JSON; every page a JSON-LD
 //      list or breadcrumb names on this site exists; the MusicXML, sitemap.xml and feed.xml are
 //      well-formed XML; every sitemap URL exists.
@@ -74,6 +75,12 @@ export function checkSite(siteDir, { generatedOnly = false } = {}) {
   const files = walk(siteDir).filter((f) => f.endsWith(".html"));
   const cache = new Map();
   const read = (f) => { if (!cache.has(f)) cache.set(f, fs.readFileSync(f, "utf8")); return cache.get(f); };
+  // Two pages with one title or one description compete for the same search, and Google shows neither as it should.
+  const titled = new Map(), described = new Map();
+  const once = (seen, what, value, rel) => {
+    if (seen.has(value)) errors.push(`${rel}: the same ${what} as ${seen.get(value)}`);
+    else seen.set(value, rel);
+  };
 
   for (const file of files) {
     const rel = path.relative(siteDir, file);
@@ -102,9 +109,13 @@ export function checkSite(siteDir, { generatedOnly = false } = {}) {
     if (h1 !== 1) errors.push(`${rel}: ${h1} <h1> elements (want exactly one)`);
     const title = /<title>([^<]*)<\/title>/.exec(html);
     if (!title || !title[1].trim()) errors.push(`${rel}: no <title>`);
+    else once(titled, "<title>", title[1].trim(), rel);
     const desc = /<meta name="description" content="([^"]*)">/.exec(html);
     if (!desc) errors.push(`${rel}: no meta description`);
-    else if (desc[1].replace(/&[a-z#0-9]+;/g, "x").length > 160) errors.push(`${rel}: meta description over 160 characters`);
+    else {
+      once(described, "meta description", desc[1], rel);
+      if (desc[1].replace(/&[a-z#0-9]+;/g, "x").length > 160) errors.push(`${rel}: meta description over 160 characters`);
+    }
     if (!/<link rel="canonical" href="https:\/\/notefusion\.studio\/[^"]*">/.test(html)) errors.push(`${rel}: no canonical URL`);
     if (!/<html lang="en/.test(html)) errors.push(`${rel}: no lang="en…" on <html>`);
     if (!html.includes("/assets/track.js")) errors.push(`${rel}: the first-party tracker (track.js) is missing`);

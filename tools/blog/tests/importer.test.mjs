@@ -8,11 +8,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseAbc, readMusicLine, lyricTokens, parseKeyField, parseMeter, decodeAbc } from "../import/abc.mjs";
-import { convertScore, parsePeople, firstYear, creditClauses, retextUnderlay, titleCase, toLines } from "../import/ohp.mjs";
+import { convertScore, parsePeople, firstYear, creditClauses, retextUnderlay, titleCase, toLines, firstLineTitle } from "../import/ohp.mjs";
 import { runImport } from "../import/run.mjs";
 import { loadEngine } from "../lib/solfa.mjs";
 import { loadAll } from "../lib/content.mjs";
-import { prepareHymn, renderHymn, creditLine } from "../lib/render-hymns.mjs";
+import { prepareHymn, renderHymn, creditLine, hymnPageTitle } from "../lib/render-hymns.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(here, "fixtures", "ohp");
@@ -248,4 +248,20 @@ test("every imported hymn page shows the credit line, linking the source and the
   }
   const tg = published.find((h) => h.slug === "to-god-be-the-glory");
   assert.equal(creditLine(tg).text, "Melody from the Open Hymnal Project (public domain), edited by Brian J. Dumont; tune TO GOD BE THE GLORY by William Howard Doane (1832–1915); words by Fanny Crosby (1820–1915).");
+});
+
+test("a title made from a first line drops a quotation mark left without its partner, and keeps a pair", () => {
+  assert.equal(firstLineTitle('"Simon, beware! the Savior said,'), "Simon, Beware! the Savior Said");
+  assert.equal(firstLineTitle('Thus saith the Lord, "the spacious fields'), "Thus Saith the Lord, the Spacious Fields");
+  assert.equal(firstLineTitle("“Come unto me, ye weary,"), "Come unto Me, Ye Weary");
+  assert.equal(firstLineTitle('"Blest are the meek," he said;'), '"Blest Are the Meek," He Said');
+});
+
+test("a hymn page's title fits what Google shows: the doh goes before the words do", () => {
+  const h = (title) => ({ title, view: { header: "Doh is Eb" } });
+  assert.equal(hymnPageTitle(h("Amazing Grace")), "Amazing Grace — Tonic Solfa & Sheet Music (Doh is Eb)");
+  assert.equal(hymnPageTitle(h("Eternal, Spotless Lamb of God")), "Eternal, Spotless Lamb of God in Tonic Solfa (Doh is Eb)");
+  const long = "Look Down, O Lord, from Heaven Behold (Es Ist Das Heil Uns Kommen Her)";
+  assert.equal(hymnPageTitle(h(long)), `${long} in Tonic Solfa`);
+  assert.equal(hymnPageTitle(h("Silent Night"), { parts: true }), "Silent Night — Tonic Solfa, SATB Parts & Sheet Music (Doh is Eb)");
 });
