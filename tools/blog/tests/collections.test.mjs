@@ -58,8 +58,8 @@ test("an occasions list in a hymn file must name occasions the site knows", () =
 test("an occasion page: its hymns with their PDFs, the other occasions, CollectionPage + ItemList + BreadcrumbList", () => {
   const o = occasions.find((x) => x.slug === "christmas");
   const html = renderOccasion(o, { occasions });
-  assert.match(html, /<h1>Christmas hymns in Tonic Solfa<\/h1>/);
-  assert.match(html, new RegExp(`<title>Christmas hymns in Tonic Solfa — ${o.hymns.length} carols with words \\| NoteFusion</title>`));
+  assert.match(html, /<h1>Christmas carols in Tonic Solfa<\/h1>/);
+  assert.match(html, /<title>Christmas carols in Tonic Solfa: SATB parts &amp; free PDF \| NoteFusion<\/title>/);
   assert.ok(occasionTitle(o).length <= 70);
   assert.match(html, /<link rel="canonical" href="https:\/\/notefusion\.studio\/hymns\/occasions\/christmas">/);
   assert.match(html, /<a href="\/hymns\/silent-night">Silent Night<\/a>/);
@@ -70,7 +70,8 @@ test("an occasion page: its hymns with their PDFs, the other occasions, Collecti
   assert.equal(page["@type"], "CollectionPage");
   assert.equal(page.mainEntity["@type"], "ItemList");
   assert.equal(page.mainEntity.numberOfItems, o.hymns.length);
-  assert.equal(page.mainEntity.itemListElement[0].url, `https://notefusion.studio/hymns/${o.hymns[0].slug}`);
+  // The best known first (the occasion's `first` list), not A–Z.
+  assert.equal(page.mainEntity.itemListElement[0].url, "https://notefusion.studio/hymns/silent-night");
   assert.equal(crumbs["@type"], "BreadcrumbList");
   assert.deepEqual(crumbs.itemListElement.map((c) => c.name), ["Home", "Hymns", "Seasons and occasions", "Christmas"]);
   const hub = renderOccasionsHub(occasions);
@@ -186,7 +187,7 @@ test("a person's page: their hymns grouped by what they wrote, Person + ItemList
 test("a hymn page links its writers and composers, and lists more by them and more for its season", () => {
   const h = hymns.find((x) => x.slug === "silent-night");
   const html = moreLinks({ item: h, occasions: occasions.filter((o) => o.hymns.includes(h)), people: [] });
-  assert.match(html, /<h2 id="more-christmas">More Christmas hymns<\/h2>/);
+  assert.match(html, /<h2 id="more-christmas">More Christmas carols<\/h2>/);
   assert.equal((html.match(/<li>/g) || []).length, 5);
   assert.ok(!html.includes('href="/hymns/silent-night"'), "never itself");
   assert.match(html, /All 25 carols and hymns for Christmas|All \d+ carols and hymns for Christmas/);

@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CONTENT_DIR } from "../lib/site.mjs";
 import { slugify } from "../lib/util.mjs";
 import { parseMelody } from "../lib/solfa.mjs";
-import { titleCase, normalizeTitle } from "./ohp.mjs";
+import { normalizeTitle, firstLineTitle } from "./ohp.mjs";
 import { fitLine, underlayDictionary, underlayOf } from "./syllables.mjs";
 
 const HYMNS_DIR = path.join(CONTENT_DIR, "hymns");
@@ -181,7 +181,7 @@ export function runImport({ src, today, book = "hymns", publish = false, dryRun 
     const underlay = underlayFor(h.verses[0], metre, dict);
     if (!underlay) { report.skipped.push({ ref, first, why: `its first verse cannot be sung as ${METRES[metre].name}` }); continue; }
 
-    const title = titleCase(first.replace(/[\s,;:.!?—-]+$/u, ""));
+    const title = firstLineTitle(first);
     let slug = slugify(title);
     const taken = (x) => keep.has(x) || (fs.existsSync(path.join(hymnsDir, `${x}.json`)) && !mine.has(x) && !later.has(x));
     if (taken(slug)) slug = `${slug}-watts${h.psalm ? "-psalm" : ""}`;

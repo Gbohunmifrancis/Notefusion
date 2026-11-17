@@ -3,7 +3,7 @@
 // doh, the time and a link to each hymn's printable PDF; no script.
 import { ORIGIN } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, icon } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, TITLE_MAX } from "./layout.mjs";
 import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE } from "./content.mjs";
 import { firstLineSortKey, surname, personKey } from "./collections.mjs";
 import { pdfPath } from "./render-pdf.mjs";
@@ -174,7 +174,7 @@ function worksNoun(p) {
 export function personTitle(p) {
   const what = p.works.some((w) => w.kind === "tune") && !p.works.some((w) => w.kind === "hymn") ? "hymn tunes" : "hymns";
   const t = `${p.name} ${what} in Tonic Solfa — words and solfa | NoteFusion`;
-  return t.length <= 70 ? t : `${p.name} ${what} in Tonic Solfa | NoteFusion`;
+  return t.length <= TITLE_MAX ? t : `${p.name} ${what} in Tonic Solfa | NoteFusion`;
 }
 
 export function renderPerson(p, { people }) {

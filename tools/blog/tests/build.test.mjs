@@ -170,7 +170,7 @@ test("a hymn page names its PDF (button, <link rel=alternate>, JSON-LD) and link
   assert.equal(comp.associatedMedia.contentUrl, "https://notefusion.studio/hymns/amazing-grace/amazing-grace-tonic-solfa.pdf");
   assert.equal(comp.lyricist[0].url, "https://notefusion.studio/hymns/people/john-newton");
   assert.ok(fs.statSync(path.join(dir, "hymns/amazing-grace/amazing-grace-tonic-solfa.pdf")).size > 10000);
-  assert.match(read("hymns/silent-night/index.html"), /<h2 id="more-christmas">More Christmas hymns<\/h2>/);
+  assert.match(read("hymns/silent-night/index.html"), /<h2 id="more-christmas">More Christmas carols<\/h2>/);
 });
 
 test("the hymn index links every season's page (no buttons to wait for), the people and the first lines", () => {
@@ -286,6 +286,10 @@ test("the checker catches broken links, missing ids and stale output", () => {
   assert.ok(errors.some((e) => e.includes("broken link /blog/nope")), errors.join("\n"));
   assert.ok(errors.some((e) => e.includes("no id for #missing")));
   assert.deepEqual(staleFiles(dir, copy), ["blog/index.html (differs)"]);
+  // Two pages with one title compete for the same search.
+  const grace = /<title>[^<]*<\/title>/.exec(fs.readFileSync(path.join(copy, "hymns", "amazing-grace", "index.html"), "utf8"))[0];
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/<title>[^<]*<\/title>/, grace));
+  assert.ok(checkSite(copy).some((e) => /the same <title> as/.test(e)), "a shared title is caught");
   fs.rmSync(copy, { recursive: true, force: true });
 });
 

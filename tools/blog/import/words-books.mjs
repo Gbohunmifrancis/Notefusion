@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { CONTENT_DIR } from "../lib/site.mjs";
 import { slugify } from "../lib/util.mjs";
 import { parseMelody } from "../lib/solfa.mjs";
-import { titleCase, normalizeTitle } from "./ohp.mjs";
+import { titleCase, normalizeTitle, firstLineTitle } from "./ohp.mjs";
 import { fitLine, underlayDictionary, underlayOf, vowelSyllables } from "./syllables.mjs";
 import { TUNES as WATTS_TUNES, dohOf, fromLaterBook } from "./watts.mjs";
 import { parseLutheran, lutheranLabel, creditLutheran, NAMES as LUTHERAN_NAMES } from "./lutheran-1927.mjs";
@@ -715,7 +715,7 @@ export function runImport({ src, today, book, publish = false, dryRun = false, h
     const iambs = iambsOnTrochees(h.verses, pattern.split(" ").map(Number));
     if (iambs && !METRES[pattern].iambs) { report.skipped.push({ ref, first, why: `words in iambs; the ${METRES[pattern].name} tunes we hold are in trochees` }); continue; }
     if (METRES[pattern].iambic && offBeat(h.verses, pattern.split(" ").map(Number), dict) > OFF_BEAT) { report.skipped.push({ ref, first, why: `stresses off the beat of the ${METRES[pattern].name} tunes we hold, which are iambic` }); continue; }
-    const title = titleCase(first.replace(/[\s,;:.!?—-]+$/u, ""));
+    const title = firstLineTitle(first);
     const slug = slugify(title);
     const tune = pickTune(slug, pattern, iambs ? METRES[pattern].iambs : undefined), t = tunes[tune];
     const { underlay, why } = fitHymn(h.verses, pattern.split(" ").map(Number), dict, shapes[`${pattern}|${tune}`].holds);
