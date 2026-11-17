@@ -209,11 +209,12 @@ export function quarterBars(labelled, underlay, time) {
  * of {solfa, lyric, beat} cells, a split cell also carrying its two `parts`), the doh header, and
  * the labelled notes.
  */
-export function engineGrid(melody, { key, underlay = "", transpose = 0 }) {
+export function engineGrid(melody, { key, underlay = "", transpose = 0, ref = null }) {
   const N = loadEngine();
   const notes = melody.notes.map((n) => ({ pitchMidi: n.pitchMidi + transpose, startBeat: n.startBeat, durBeats: n.durBeats }));
-  // The engine runs in its own VM realm; its arrays are copied into this one at the boundary.
-  const labelled = Array.from(N.label(notes, key), (n) => ({ ...n }));
+  // The engine runs in its own VM realm; its arrays are copied into this one at the boundary. A part (`ref`, the
+  // soprano's notes) is labelled from the soprano's doh, as a hymn book marks its parts (SolfaLabels.LabelParts).
+  const labelled = Array.from(ref ? N.label(notes, key, ref) : N.label(notes, key), (n) => ({ ...n }));
   const bpb = N.beatsPerBar(melody.time);
   let bars;
   if (onHalfBeatGrid(notes)) {

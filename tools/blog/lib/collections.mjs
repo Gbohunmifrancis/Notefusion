@@ -23,7 +23,35 @@ export const PEOPLE_ADDRESSES_PATH = "hymns/people/addresses.json";
  */
 export const OCCASIONS = [
   { slug: "advent", name: "Advent", categories: ["Advent"], noun: "hymns", intro: "Advent is the four Sundays before Christmas, when the church prepares to celebrate the coming of Christ. Its hymns look forward: to his birth at Bethlehem and to his coming again." },
-  { slug: "christmas", name: "Christmas", categories: ["Christmas"], noun: "carols and hymns", intro: "Carols and hymns for Christmas Eve, Christmas Day and the twelve days that follow. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger." },
+  {
+    slug: "christmas", name: "Christmas", categories: ["Christmas"], noun: "carols and hymns", what: "carols",
+    title: "Christmas carols in Tonic Solfa: SATB parts & free PDF",
+    heading: "Christmas carols in Tonic Solfa",
+    description: "Christmas carols in Tonic Solfa: Silent Night, O Come All Ye Faithful, Hark! The Herald Angels Sing and more, with the words, SATB parts and a free PDF.",
+    intro: "Christmas carols in Tonic Solfa for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
+    first: [
+      "/hymns/silent-night",
+      "/hymns/o-come-all-ye-faithful",
+      "/hymns/hark-the-herald-angels-sing",
+      "/hymns/joy-to-the-world",
+      "/hymns/away-in-a-manger",
+      "/hymns/o-little-town-of-bethlehem",
+      "/hymns/the-first-noel",
+      "/hymns/once-in-royal-davids-city",
+      "/hymns/it-came-upon-a-midnight-clear",
+      "/hymns/angels-from-the-realms-of-glory",
+      "/hymns/angels-we-have-heard-on-high",
+      "/hymns/good-king-wenceslas",
+    ],
+    // The Christmas carol pack: every part of these carols for a choir (lib/carol-parts.mjs), said on this page.
+    carolPack: true,
+    faq: [
+      { q: "Where can I find Christmas carols in Tonic Solfa?", a: "On this page: the best-known Christmas carols, each written out in Tonic Solfa under the words, with the doh, staff notation, a piano to sing along with and a free PDF to print for your choir." },
+      { q: "Are there SATB parts for these carols in Tonic Solfa?", a: "Yes. Silent Night's soprano, alto, tenor and bass are free on its page. The Christmas carol pack in NoteFusion's web app has all four parts of 20 carols in Tonic Solfa, with a rehearsal track for each part in your choir's key." },
+      { q: "Can I print these carols for my choir?", a: "Yes. Every carol here is in the public domain, and each page has a free PDF of the solfa and the words to print or share." },
+      { q: "How do I get a carol in Tonic Solfa that is not on this list?", a: "Record it, upload the recording or paste a YouTube link into NoteFusion, and it writes the tune out in Tonic Solfa with staff notation, in the key it was sung in." },
+    ],
+  },
   { slug: "epiphany", name: "Epiphany", categories: ["Epiphany"], noun: "hymns", intro: "Epiphany, on 6 January, remembers the wise men who followed the star to the child Jesus. The Sundays after it recall how he was made known to the world, from his baptism in the Jordan onwards." },
   { slug: "lent", name: "Lent", categories: ["Lent"], noun: "hymns", intro: "Lent is the forty days before Easter, from Ash Wednesday, kept with prayer, fasting and repentance. Its hymns turn to sorrow for sin, to Christ's forty days in the wilderness and to his cross." },
   { slug: "holy-week", name: "Holy Week", categories: ["Palm Sunday", "Good Thursday", "Good Friday"], noun: "hymns", intro: "Holy Week runs from Palm Sunday, when Jesus rode into Jerusalem, through Maundy Thursday and Good Friday to Easter Eve. These hymns follow it: the palms and hosannas, the Last Supper and Gethsemane, and the cross." },

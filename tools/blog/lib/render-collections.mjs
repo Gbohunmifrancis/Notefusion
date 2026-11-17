@@ -103,10 +103,31 @@ ${occasionLinks(occasions, o.slug)}
 ${items.map((x) => (x.view && x.view.url ? tuneRow(x) : hymnRow(x))).join("\n")}
 </ul>
 <p class="note">${PD_NOTE} Want a song that is not here? <a href="/app">Transcribe it with NoteFusion</a>.</p>
+${o.carolPack ? carolPackBox() : ""}
+${o.faq ? occasionFaq(o) : ""}
 ${browseLinks()}
 ${ctaBox("occasion")}`;
   const list = itemList(heading, items.map((x) => [itemUrl(x), itemTitle(x)]));
-  return page({ path, title: occasionTitle(o), description, body, active: "/hymns", jsonLd: [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)] });
+  const ld = [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)];
+  if (o.faq) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
+  return page({ path, title: occasionTitle(o), description, body, active: "/hymns", jsonLd: ld });
+}
+
+/** The Christmas carol pack for a choir: Silent Night's parts free on its page, every part of 20 carols in the app. */
+function carolPackBox() {
+  return `<section class="card" aria-labelledby="carol-parts-title">
+  <h2 id="carol-parts-title">Every part for your choir</h2>
+  <p>Soprano, alto, tenor and bass in Tonic Solfa, and a rehearsal track for each part with that part loud, in your choir's key, ready to send to your singers on WhatsApp. <a href="/hymns/silent-night#parts-title">Silent Night's four parts</a> are free; the Christmas carol pack has all 20 carols.</p>
+  <p class="inline-cta"><a href="/app?view=carols&amp;utm_source=christmas-hub" data-track="Carol: hub pack">Open the Christmas carol pack →</a></p>
+</section>`;
+}
+
+/** An occasion's questions, answered on the page and as FAQ markup. */
+function occasionFaq(o) {
+  return `<section class="faq" aria-labelledby="occasion-faq-title">
+  <h2 id="occasion-faq-title">Questions about ${escapeHtml(o.name)} ${escapeHtml(o.what || "hymns")}</h2>
+${o.faq.map((f) => `  <h3>${escapeHtml(f.q)}</h3>\n  <p>${escapeHtml(f.a)}</p>`).join("\n")}
+</section>`;
 }
 
 /** "Silent Night, Away in a Manger, Hark! The Herald Angels Sing and 22 more": the hand-encoded hymns first (an ordered list's own order). */
