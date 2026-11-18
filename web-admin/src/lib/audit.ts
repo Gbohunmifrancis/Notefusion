@@ -47,6 +47,9 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   { value: "BlockNotes", label: "Block Notes", tone: "danger" },
   { value: "UnblockNotes", label: "Unblock Notes", tone: "success" },
   { value: "ClearNotesPause", label: "Clear Notes pause", tone: "blue" },
+  // Admin security, from the emailed links: "not me" on a sign-in, and an address blocked for probing.
+  { value: "SecureAdminAccount", label: "Secure admin account", tone: "danger" },
+  { value: "BlockAddress", label: "Block an address", tone: "danger" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));

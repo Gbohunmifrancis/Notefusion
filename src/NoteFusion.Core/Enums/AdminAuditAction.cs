@@ -123,5 +123,11 @@ public enum AdminAuditAction
     UnblockNotes = 41,
 
     /// <summary>An admin cleared an account's automatic Notes pause: the requests declined until then no longer count.</summary>
-    ClearNotesPause = 42
+    ClearNotesPause = 42,
+
+    /// <summary>An admin said a sign-in to their account was not them: every session ended, devices retired, the password reset, the address blocked.</summary>
+    SecureAdminAccount = 43,
+
+    /// <summary>An admin blocked an address that probed the admin routes, from the security email.</summary>
+    BlockAddress = 44
 }

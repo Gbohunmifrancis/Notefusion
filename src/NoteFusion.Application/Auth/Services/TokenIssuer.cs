@@ -15,6 +15,7 @@ public sealed class TokenIssuer : ITokenIssuer
     private readonly IDateTimeProvider _clock;
     private readonly AuthSettings _settings;
     private readonly IClientApp? _clientApp;
+    private readonly IClientIpAddress? _ip;
 
     public TokenIssuer(
         IJwtTokenService jwt,
@@ -22,7 +23,8 @@ public sealed class TokenIssuer : ITokenIssuer
         IApplicationDbContext db,
         IDateTimeProvider clock,
         AuthSettings settings,
-        IClientApp? clientApp = null)
+        IClientApp? clientApp = null,
+        IClientIpAddress? ip = null)
     {
         _jwt = jwt;
         _tokenGenerator = tokenGenerator;
@@ -30,6 +32,7 @@ public sealed class TokenIssuer : ITokenIssuer
         _clock = clock;
         _settings = settings;
         _clientApp = clientApp;
+        _ip = ip;
     }
 
     public TokenPairResponse Issue(User user, string? client = null)
@@ -62,6 +65,8 @@ public sealed class TokenIssuer : ITokenIssuer
         if (newAccount)
             _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignUp, detail, client, _clock.UtcNow));
         _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignIn, detail, client, _clock.UtcNow));
+        // An admin's sign-in is kept to tell their own devices from an intruder's (AdminSignIns).
+        Admin.Security.AdminSignInRecorder.Record(_db, user, method, client, _clientApp, _ip, _clock.UtcNow);
         return tokens;
     }
 }

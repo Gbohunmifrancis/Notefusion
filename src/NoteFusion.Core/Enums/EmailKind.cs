@@ -87,4 +87,10 @@ public enum EmailKind
     /// <c>EmailBudget.AdminNoticesPerDay</c> a day; the console and the phones are told every time regardless.
     /// </summary>
     AdminNotice = 20,
+
+    /// <summary>
+    /// The admins' security mail: a sign-in from a new device to confirm, the routes being probed, an account locked by
+    /// wrong passwords, an account secured. A stranger can cause some, so at most <c>EmailBudget.AdminSecurityPerDay</c> a day.
+    /// </summary>
+    AdminSecurity = 21,
 }

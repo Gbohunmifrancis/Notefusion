@@ -165,6 +165,16 @@ public interface IEmailSender
         => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
 
     /// <summary>
+    /// The admins' security mail (a sign-in from a new device, routes being probed, an account secured), in the custom
+    /// layout, counted as <see cref="NoteFusion.Core.Enums.EmailKind.AdminSecurity"/> (at most
+    /// <c>EmailBudget.AdminSecurityPerDay</c>, as a prober can cause some).
+    /// </summary>
+    Task SendAdminSecurityAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
+
+    /// <summary>
     /// The account deletion page's emails (the confirmation link, the "deleted" notice): the custom layout, counted
     /// as <see cref="NoteFusion.Core.Enums.EmailKind.AccountDeletion"/>, which anyone can ask for by typing an address.
     /// </summary>

@@ -15,6 +15,8 @@ public interface IApplicationDbContext
     DbSet<DeviceToken> DeviceTokens { get; }
     DbSet<AdminPhoneKey> AdminPhoneKeys { get; }
     DbSet<AdminTrustedBrowser> AdminTrustedBrowsers { get; }
+    DbSet<AdminSignIn> AdminSignIns { get; }
+    DbSet<BlockedAddress> BlockedAddresses { get; }
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<AdminSeen> AdminSeen { get; }

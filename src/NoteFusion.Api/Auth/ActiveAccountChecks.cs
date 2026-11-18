@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Api.Auth;
 
@@ -29,7 +30,18 @@ public static class ActiveAccountChecks
             .GetAsync(userId, services.GetRequiredService<IApplicationDbContext>(), context.HttpContext.RequestAborted);
 
         if (!access.CanSignIn)
+        {
             context.Fail("This account is no longer active.");
+            return;
+        }
+        if (context.SecurityToken is { } token && !access.IssuedAfterSessionsEnded(token.ValidFrom))
+        {
+            context.Fail("This session was ended.");
+            return;
+        }
+        // An admin account is not usable from an address kept away from it, whatever token it shows.
+        if (access.Role == UserRole.Admin && await AdminAddressBlock.IsBlockedAsync(context.HttpContext))
+            context.Fail("This address is blocked.");
     }
 
     internal static Guid? UserIdOf(ClaimsPrincipal? principal)

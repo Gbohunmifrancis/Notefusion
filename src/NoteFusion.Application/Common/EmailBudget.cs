@@ -93,6 +93,20 @@ public static class EmailBudget
     public const int AdminNoticesPerDay = 12;
 
     /// <summary>
+    /// The admins' security mail (<see cref="EmailKind.AdminSecurity"/>) in 24 hours, in all: a prober can cause some, so
+    /// it cannot spend the room a receipt needs. Each admin gets every one, so this is a few events a day at most.
+    /// </summary>
+    public const int AdminSecurityPerDay = 40;
+
+    /// <summary>The kinds with a daily ceiling of their own, in all; null for the rest.</summary>
+    public static int? DailyCeiling(EmailKind kind) => kind switch
+    {
+        EmailKind.AdminNotice => AdminNoticesPerDay,
+        EmailKind.AdminSecurity => AdminSecurityPerDay,
+        _ => null,
+    };
+
+    /// <summary>
     /// The share of each capped window at which mail of <paramref name="kind"/> stops: 1 for mail that is never held
     /// on the windows (a receipt, an admin's code, a letter from the console).
     /// </summary>

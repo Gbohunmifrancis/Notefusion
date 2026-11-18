@@ -129,6 +129,11 @@ public sealed class EmailSender : IEmailSender
         CancellationToken ct = default)
         => TrySendAsync(EmailKind.AdminNotice, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
 
+    public Task SendAdminSecurityAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => TrySendAsync(EmailKind.AdminSecurity, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
+
     public Task SendAccountDeletionAsync(
         EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
         CancellationToken ct = default)

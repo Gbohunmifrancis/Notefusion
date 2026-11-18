@@ -36,6 +36,9 @@ public static class DependencyInjection
         services.AddScoped<Blog.Drafting.BlogGenerationRunner>();
         services.AddSingleton<Transcriptions.Tuning.EngineTuningState>();
         services.AddSingleton<Analytics.Seo.SeoSearchCache>();
+        services.AddSingleton<Admin.Security.BlockedAddresses>();
+        services.AddScoped<Admin.Security.AdminSecurityNotices>();
+        services.AddScoped<Admin.Security.AdminLockdown>();
         services.AddScoped<Blog.Publishing.BlogSitePublisher>();
         services.AddScoped<Billing.GooglePlay.GooglePlaySync>();
 

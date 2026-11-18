@@ -87,6 +87,12 @@ public class User : BaseEntity
     public DateTime? LastLoginAt { get; private set; }
     public int FailedLoginAttempts { get; private set; }
     public DateTime? LockoutEndAt { get; private set; }
+
+    /// <summary>
+    /// Every token issued before this moment is refused, access tokens included (they are otherwise good for their 15
+    /// minutes): set when an admin says a sign-in to their account was not them.
+    /// </summary>
+    public DateTime? SessionsEndedAtUtc { get; private set; }
     public DateTime CreatedAt { get; private set; }
 
     /// <summary>
@@ -559,6 +565,9 @@ public class User : BaseEntity
             FailedLoginAttempts = 0;
         }
     }
+
+    /// <summary>Ends every session at once: no token issued before <paramref name="utcNow"/> is accepted again.</summary>
+    public void EndSessions(DateTime utcNow) => SessionsEndedAtUtc = utcNow;
 
     public void ChangePassword(string newPasswordHash, DateTime utcNow)
     {
