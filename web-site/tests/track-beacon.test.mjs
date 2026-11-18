@@ -22,7 +22,16 @@ function jwt(sub, expSeconds = Date.now() / 1000 + 900) {
 }
 
 /** One page load. `local`/`session` are shared between loads to stand for the same browser tab. */
-function load({ local = store({ "nf.web.device": "device-0001" }), session = store(), status = () => 204, beaconOk = true } = {}) {
+/** The cookie choice as assets/consent.js reports it; "accepted" unless a test says otherwise. */
+function consentAs(initial) {
+  let choice = initial; const fns = [];
+  return {
+    state: () => choice, analytics: () => choice === "accepted", onChange: (f) => fns.push(f),
+    choose: (c) => { choice = c; fns.forEach((f) => f(c)); },
+  };
+}
+
+function load({ local = store({ "nf.web.device": "device-0001" }), session = store(), status = () => 204, beaconOk = true, consent = consentAs("accepted") } = {}) {
   const on = { win: {}, doc: {} };
   const beacons = [], fetches = [], intervals = [];
   const doc = { referrer: "", visibilityState: "visible", addEventListener: (t, f) => (on.doc[t] ||= []).push(f) };
@@ -32,6 +41,7 @@ function load({ local = store({ "nf.web.device": "device-0001" }), session = sto
     addEventListener: (t, f) => (on.win[t] ||= []).push(f),
   };
   win.self = win; win.top = win;
+  if (consent) win.NfConsent = consent;
   const context = {
     window: win, document: doc, location: win.location, localStorage: local, sessionStorage: session,
     history: { pushState() {}, replaceState() {} }, crypto: { randomUUID: () => "uuid" },
@@ -42,7 +52,7 @@ function load({ local = store({ "nf.web.device": "device-0001" }), session = sto
   };
   vm.runInNewContext(src, context);
   return {
-    win, doc, beacons, fetches, local,
+    win, doc, beacons, fetches, local, consent,
     signIn: (token) => local.setItem("nf.web.tokens", JSON.stringify({ accessToken: token, refreshToken: "r" })),
     signOut: () => local.removeItem("nf.web.tokens"),
     stored: () => JSON.parse(local.getItem("nf.web.events") || "[]"),
@@ -228,4 +238,54 @@ test("a request still out when the page is left is beaconed too: the navigation 
   p.leave();
   assert.equal(p.beacons.length, 1);
   assert.deepEqual((await beaconBody(p.beacons[0])).events.map((e) => e.id), p.fetches[0].body.events.map((e) => e.id));
+});
+
+// ── Cookie consent (assets/consent.js) ──────────────────────────────────────────────────────────────────
+
+test("before the visitor chooses, nothing is stored or sent, and the page's actions wait for Accept", async () => {
+  const p = load({ local: store({ "nf.web.device": "device-0001" }), consent: consentAs("unset") });
+  p.win.nfTrack("Preview started");
+  p.leave(); p.minute();
+  assert.equal(p.beacons.length, 0);
+  assert.equal(p.local.getItem("nf.web.visitor"), null);
+  assert.equal(p.local.getItem("nf.web.events"), null);
+
+  p.consent.choose("accepted");
+  p.win.nfTrackNow("Checkout started");
+  const body = await beaconBody(p.events()[0]);
+  assert.deepEqual(body.events.map((e) => [e.kind, e.name]),
+    [["pageview", null], ["action", "Preview started"], ["action", "Checkout started"]]);
+  assert.ok(p.local.getItem("nf.web.visitor"));
+});
+
+test("Reject sends nothing, keeps no ids, and nfTrackNow still lets the page go on", async () => {
+  const p = load({ local: store({ "nf.web.device": "device-0001" }), consent: consentAs("rejected") });
+  p.win.nfTrack("Saved sheet");
+  await p.win.nfTrackNow("Checkout started");
+  p.leave(); p.minute();
+  await settle();
+  assert.equal(p.beacons.length, 0);
+  assert.equal(p.fetches.length, 0);
+  assert.equal(p.local.getItem("nf.web.visitor"), null);
+});
+
+test("a Reject from Cookie settings after Accept stops the analytics and forgets its ids", async () => {
+  const p = load();
+  assert.ok(p.local.getItem("nf.web.visitor"));
+  p.consent.choose("rejected");
+  p.win.nfTrack("After reject");
+  p.leave(); p.minute();
+  assert.equal(p.local.getItem("nf.web.visitor"), null);
+  assert.equal(p.local.getItem("nf.web.events"), null);
+  assert.equal(p.events().length, 0);
+  assert.equal(p.heartbeats().length, 0);
+  // The device id the free preview is counted by is the site's own working storage, and stays.
+  assert.equal(p.local.getItem("nf.web.device"), "device-0001");
+});
+
+test("without the consent script nothing is tracked", async () => {
+  const p = load({ consent: null });
+  p.win.nfTrack("Anything");
+  p.leave();
+  assert.equal(p.beacons.length, 0);
 });
