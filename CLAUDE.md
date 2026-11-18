@@ -1195,7 +1195,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `utm_source`), by assistant and landing page, against the 28 days before. Not connected, it says why and how to add the account.
   Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
   slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
-  share image too), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,
+  share image too; the deploy's build fetches each once and writes 480/800/1200 px WebP copies to `/blog/covers/`, which the
+  pages offer by srcset, `tools/blog/lib/cover-images.mjs` on sharp, a cover it cannot fetch keeping its R2 address), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,
   `BlogPost.SetCover`, not a revision; `Blog__CoversEnabled`). With Gemini: a 429/5xx
   or dropped call is tried 5 times (15/30/60/60 s, `Retry-After` wins), then `Gemini__FallbackModels`
   (`gemini-flash-latest`, `gemini-flash-lite-latest`, 2 tries each; never on 401/403 or a block); the revision uses

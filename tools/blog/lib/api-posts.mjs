@@ -61,7 +61,7 @@ export function toPost(p) {
   if (p.updated) post.updated = p.updated;
   if (p.seoTitle) post.seoTitle = p.seoTitle;
   if (p.seoDescription) post.seoDescription = p.seoDescription;
-  if (p.cover) post.cover = { src: p.cover.src, alt: p.cover.alt, width: p.cover.width, height: p.cover.height };
+  if (p.cover) post.cover = { src: p.cover.src, alt: p.cover.alt, width: p.cover.width, height: p.cover.height, ...(p.cover.sources ? { sources: p.cover.sources } : {}) };
   return post;
 }
 

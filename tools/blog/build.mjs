@@ -45,6 +45,7 @@ import { renderOccasion, renderOccasionsHub, renderPerson, renderPeopleHub, rend
 import { buildSolfaPdf, hymnPdfItem, tunePdfItem, pdfPath } from "./lib/render-pdf.mjs";
 import { handWrittenEntries, sitemapXml, feedXml } from "./lib/sitemap-feed.mjs";
 import { DEFAULT_API_URL, fetchPublished, postsFromApi } from "./lib/api-posts.mjs";
+import { prepareCovers } from "./lib/cover-images.mjs";
 import { catalogueJson, sitePages } from "./lib/catalogue.mjs";
 import { hymnIndexJson, HYMN_INDEX_PATH } from "./lib/hymn-index.mjs";
 import { assistantCatalogueJson, ASSISTANT_CATALOGUE_PATH } from "./lib/assistant-catalogue.mjs";
@@ -197,10 +198,11 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
  * hundred binary files that change whenever a hymn, the layout or a font does would grow the repository with
  * every edit, and a PDF is rebuilt from the same content and code as its page, so it cannot go stale.
  */
-export async function writeSite({ siteDir = SITE_DIR, includeDrafts = false, api = null, indexPath = siteDir === SITE_DIR && !includeDrafts ? HYMN_INDEX_PATH : null, cataloguePath = siteDir === SITE_DIR && !includeDrafts ? ASSISTANT_CATALOGUE_PATH : null, pdfs = true } = {}) {
+export async function writeSite({ siteDir = SITE_DIR, includeDrafts = false, api = null, covers = null, indexPath = siteDir === SITE_DIR && !includeDrafts ? HYMN_INDEX_PATH : null, cataloguePath = siteDir === SITE_DIR && !includeDrafts ? ASSISTANT_CATALOGUE_PATH : null, pdfs = true } = {}) {
   const { files, pdfs: jobs, hymnIndex, assistantCatalogue, summary } = buildSite({ siteDir, includeDrafts, api });
   for (const dir of GENERATED_DIRS) fs.rmSync(path.join(siteDir, dir), { recursive: true, force: true });
   for (const [rel, content] of files) writeFile(path.join(siteDir, rel), content);
+  if (covers) for (const [rel, bytes] of covers) writeFile(path.join(siteDir, rel), bytes);
   if (indexPath) writeFile(indexPath, hymnIndex);
   if (cataloguePath) writeFile(cataloguePath, assistantCatalogue);
   summary.pdfs = 0;
@@ -227,7 +229,10 @@ async function main() {
       api = await fetchPublished({ apiUrl, waitSeconds: w >= 0 ? Number(args[w + 1]) || 0 : 0, log: (m) => console.log(m) });
       console.log(`Read ${api.posts.length} live post${api.posts.length === 1 ? "" : "s"} from ${apiUrl} (version ${api.version || "?"}).`);
     }
-    const s = await writeSite({ siteDir, includeDrafts, api });
+    // The posts' covers as WebP for phones (lib/cover-images.mjs), made before the pages so they can offer them.
+    const covers = api ? await prepareCovers(api.posts, { log: (m) => console.log(`::warning::${m}`) }) : null;
+    if (covers) console.log(`Made ${covers.size} cover images for phones.`);
+    const s = await writeSite({ siteDir, includeDrafts, api, covers });
     for (const k of s.skipped) console.log(`::warning::Left out /blog/${k.slug}: ${k.reason.replace(/\n/g, " ")}`);
     console.log(`Built ${s.posts} posts, ${s.hymns} hymns, ${s.tunes} tune pages, ${s.occasions} occasion pages, ${s.people} people pages, ${s.firstLines} first lines and ${s.tags} tag pages (${s.pages} files), and ${s.pdfs} PDFs into ${path.relative(process.cwd(), siteDir) || "."}`);
   } catch (e) {
