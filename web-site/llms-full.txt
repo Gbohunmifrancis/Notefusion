@@ -1,0 +1,174 @@
+# NoteFusion — the full text for language models
+
+> NoteFusion (notefusion.studio) transcribes music into Tonic Solfa (movable doh) and staff notation. This file holds the facts about it and the full text of its guides to Tonic Solfa. The short index is https://notefusion.studio/llms.txt.
+
+## Facts
+
+- What it is: a music transcription app that writes any tune in movable-doh Tonic Solfa with the staff notation under it.
+- Where: in any web browser at https://notefusion.studio/app, and as an Android app (Google Play, com.notefusion.com). Sheets sync between them.
+- Input: singing, humming or playing into the microphone; an uploaded recording (a song with a band has its voice separated first); a YouTube, Spotify or Apple Music link; a photo or PDF of sheet music in staff notation or in Tonic Solfa.
+- Output: Tonic Solfa as hymn books print it (doh from the key in all 24 keys, la-based minor, chromatics named de re fe se le / ra ma ta, octave marks, bars and beats), staff notation, a piano that plays it back, PDF, and MusicXML and MIDI with Pro.
+- For choirs: alto, tenor and bass written under a tune on request, or a choir recording read part by part; "Learn my part" plays your line loud and the others soft.
+- Hymns: 2,500+ public-domain hymns and 500+ hymn tunes written out in Tonic Solfa with staff notation and words at https://notefusion.studio/hymns, each with a free PDF, and a "hum to find a hymn" search at https://notefusion.studio/hymns/identify.
+- Practice: a sight-singing path, scales, intervals, rhythm and pitch matching, with singing marked note by note.
+- Free: the first 30 seconds on the website need no account. A free account gets 1 transcription with everything Pro has, then 1 a week of anything recorded or uploaded (its first minute), with no card.
+- Paid: Pro (monthly or yearly) for whole songs from links, six-minute recordings, parts, every export and playback; one song can be bought on its own; a choir plan covers a director and 25 singers.
+- Made for: choir directors, worship teams, music teachers, singers and instrumentalists who read Tonic Solfa, notably church choirs in Nigeria, Ghana and across Africa, and in the UK.
+- Contact: hello@notefusion.studio. On X: @NoteFusion.
+
+## Tools
+
+- Tonic Solfa converter (free): https://notefusion.studio/tools/tonic-solfa-converter
+- Hum to sheet music (free): https://notefusion.studio/tools/hum-to-sheet-music
+- YouTube to sheet music (free): https://notefusion.studio/tools/youtube-to-sheet-music
+- Sheet music to Tonic Solfa (free): https://notefusion.studio/tools/sheet-music-to-tonic-solfa
+- Tonic Solfa of worship songs (free): https://notefusion.studio/tools/tonic-solfa-of-worship-songs
+- Backing track maker (Pro): https://notefusion.studio/tools/backing-track-maker
+
+## What is Tonic Solfa?
+https://notefusion.studio/guides/what-is-tonic-solfa
+
+Short answer: Tonic Solfa is a way of writing music with syllables instead of notes on a staff: doh, ray, me, fah, soh, lah, te (d r m f s l t). Doh is always the key note of the song, so a tune is written the same way in every key. Bar lines and colons show the rhythm. John Curwen developed it in England in the 1840s, and church choirs across Africa and beyond still learn their parts from it.
+
+The seven syllables
+Each note of the scale has a syllable, written by its first letter. Doh is the key note; the others are counted up from it.
+Syllable | Written | Step of the scale | In the key of C | In the key of G
+doh | d | 1st, the key note | C | G
+ray | r | 2nd | D | A
+me | m | 3rd | E | B
+fah | f | 4th | F | C
+soh | s | 5th | G | D
+lah | l | 6th (the key note of a minor key) | A | E
+te | t | 7th | B | F♯
+Because doh moves with the key (“movable doh”), the tune of a hymn is written with the same syllables whether the choir sings it in C or in G. A singer learns how the notes sound against doh, not which key they are in.
+Minor keys
+A minor key is written with lah as its key note, the way hymn books print it: a tune in A minor has doh on C and ends on lah.
+Sharps and flats
+A note raised by a semitone changes its vowel to “e” (a raised fah is fe, a raised soh is se); a note lowered by a semitone changes it to “a” (a lowered te is ta, a lowered me is ma). The name follows where the note is going: fe leads up to soh, ta falls back to lah.
+High and low notes
+A mark above or after a syllable puts it an octave higher (d′, the top doh), and a mark below or after it an octave lower (s,, the soh below doh). Notes without a mark sit in the octave from doh up to te.
+Rhythm
+Tonic Solfa shows time with punctuation between the syllables rather than with note shapes:
+| a bar line, and : the start of each beat (a short bar line marks the middle of a four-beat bar).
+. splits a beat in half, and , into quarters.
+– holds the note before it through the beat; an empty beat is a rest.
+So | d :d .r | m :– | is two beats of doh and doh-ray, then me held for two beats.
+Where it comes from, and where it is used
+John Curwen (1816–1880), an English minister, built Tonic Sol-fa in the 1840s from Sarah Glover's Norwich Sol-fa, to teach whole congregations to sing at sight. He spelt the syllables so each starts with a different letter (te rather than si) and added the hand signs still used in classrooms. Missionaries and teachers took it around the world. It is how many choirs in Nigeria, Ghana, Kenya, South Africa and across Africa read their parts, and it lives on in schools in the UK and elsewhere, through the Kodály method's movable doh.
+Getting any tune in Tonic Solfa
+You can write it out by hand (see how to convert a song to Tonic Solfa (https://notefusion.studio/guides/how-to-convert-a-song-to-tonic-solfa)), or let NoteFusion's Tonic Solfa converter (https://notefusion.studio/tools/tonic-solfa-converter) do it: sing, hum or play the tune, upload a recording, paste a song link or photograph the sheet music, and it writes the solfa with the staff notation under it.
+
+Q: Is Tonic Solfa the same as solfège?
+A: They share the syllables but not the system. In fixed-do solfège, used in much of Europe and Latin America, do always means the note C. In Tonic Solfa, doh is the key note of each song, so it moves with the key.
+
+Q: Why is it te and not ti or si?
+A: John Curwen changed si to te so that every syllable starts with a different letter and can be written as one: d r m f s l t. American books often spell it ti.
+
+Q: Who invented Tonic Solfa?
+A: John Curwen developed Tonic Sol-fa in England in the 1840s, building on Sarah Ann Glover's Norwich Sol-fa.
+
+Q: Can I turn staff notation into Tonic Solfa?
+A: Yes. Find the key from the key signature, call its key note doh, and name each note by its step from doh. NoteFusion does it from a photo or PDF of the page.
+
+
+## Tonic Solfa vs staff notation
+https://notefusion.studio/guides/tonic-solfa-vs-staff-notation
+
+Short answer: Staff notation shows the exact pitch of every note on five lines; Tonic Solfa shows where each note sits in the key, with syllables (d r m f s l t). Staff is the language of instruments and a fixed key. Solfa is quicker for singers to learn and reads the same in any key. Many choirs use both: solfa to learn their parts, staff for the instruments.
+
+Side by side
+| Tonic Solfa | Staff notation
+Pitch is shown as | A syllable: its step in the key (d r m f s l t) | A note's place on five lines and the clef
+Changing the key | Nothing changes but the doh at the top | Every note moves and the key signature changes
+Rhythm is shown by | Bar lines, colons, dots and dashes between syllables | Note shapes, flags, beams and rests
+Learning to read it | Days to start singing from it | Months to read fluently
+Best for | Singers, choirs, sight-singing, ear training | Instruments, conductors, exact printed keys
+Choir parts | Four lines of solfa under one doh | Two or four staves
+Typing and sending | Plain text: easy to type and share | Needs notation software or a photo
+What staff notation does better
+An instrumentalist plays the written note at once, without working out the key.
+Long, chromatic or fast-changing music stays readable, where solfa fills up with fe, ta and key changes.
+Almost all published music for instruments, and most of the world's choral music, is printed in it.
+What Tonic Solfa does better
+A singer reads how a note sounds against the key, which is how a voice finds it.
+The same hymn reads the same in any key, so a choir can move it up or down for its voices without re-learning it.
+It is quick to teach a whole choir, and quick to write out by hand or type into a message.
+Moving between them
+From staff to solfa: read the key signature, call its key note doh (lah for a minor key), and name every note by its step from doh. From solfa to staff: put doh on the key note and write each syllable at its step above it. NoteFusion reads a photo or PDF of staff notation (https://notefusion.studio/tools/sheet-music-to-tonic-solfa) and writes the solfa, or a page of solfa and writes the staff, and every transcription it makes has both, one under the other.
+
+Q: Is Tonic Solfa easier than staff notation?
+A: For singers, usually yes: most people sing simple tunes from solfa within days, because each syllable says how the note sounds in the key. Staff notation takes longer but says more, especially for instruments.
+
+Q: Can a piano or keyboard player use Tonic Solfa?
+A: Yes, once they know the key: doh is the key note, so in G doh is G, ray is A, and so on. Many church keyboardists play from solfa this way.
+
+Q: Should a choir learn both?
+A: Many do. Solfa lets the singers learn their parts fast; staff lets them read published music and work with the band. A sheet with both, like NoteFusion's, teaches one through the other.
+
+
+## How to convert a song to Tonic Solfa
+https://notefusion.studio/guides/how-to-convert-a-song-to-tonic-solfa
+
+Short answer: Find the song's key note and call it doh. Name every note of the melody by its step in the scale (d r m f s l t), mark the notes above or below that octave, and set the rhythm in bars with a colon before each beat. Or let NoteFusion do it: hum the tune, upload the song, paste its YouTube, Spotify or Apple Music link, or photograph the sheet music, and it writes the Tonic Solfa and the staff notation for you.
+
+By hand, in six steps
+Get the melody. Sing it, play it on a keyboard, or read it from sheet music: you need the tune itself, not the chords.
+Find the key note, and call it doh. Most tunes end on their key note. On sheet music, the key signature tells you. If the tune is minor and ends on lah, doh is a minor third above it.
+Name each note from doh. Count each note's step up from doh: d r m f s l t. A note a semitone off the scale is a chromatic: fe, se, ta, ma.
+Mark the octave. Mark notes above te as high (d′) and notes below doh as low (s,).
+Write the rhythm. Draw a bar line for each bar and a colon before each beat; a dot halves a beat, a dash holds the note on.
+Sing it back. Sing the solfa against doh on a keyboard. Where it sounds wrong, the note or the doh is wrong.
+In seconds, with NoteFusion
+NoteFusion writes the solfa for you in the browser at notefusion.studio/app (https://notefusion.studio/app) or in the Android app:
+Sing, hum or play the tune into your phone or computer.
+Upload a recording of the song. With a band behind the singer, the voice is separated from the instruments first.
+Paste a link from YouTube, Spotify or Apple Music and choose the part of the song you want.
+Photograph or upload sheet music (a photo or a PDF) to turn staff notation into solfa.
+It finds the doh, writes every note in movable-doh Tonic Solfa the way a hymn book prints it (la-based minor, chromatics, octave marks, bars), and puts the staff notation under it. If two dohs fit the tune, it asks which one your choir sings. You can change the key, fix a note, add alto, tenor and bass, and download a PDF.
+Try it below: the first 30 seconds need no account.
+
+Q: Can I convert a YouTube song to Tonic Solfa?
+A: Yes. Paste the YouTube link into NoteFusion, pick the part of the song you want, and it separates the singer from the band and writes the melody in Tonic Solfa and staff notation. Spotify and Apple Music links work too.
+
+Q: Is it free?
+A: The first 30 seconds on the website need no account. A free account gets one full transcription with everything Pro has, then one a week of anything you sing, hum, play or upload (its first minute), with no card. Whole songs from links need Pro, or one song bought on its own.
+
+Q: What if the doh is wrong?
+A: When two keys fit the tune, NoteFusion asks which doh it is and rewrites the solfa for your choice. You can also set the key yourself, and change it later without re-transcribing.
+
+Q: Can it write the alto, tenor and bass?
+A: Yes. NoteFusion writes soprano, alto, tenor and bass under a tune on request, or reads a recording of a choir part by part.
+
+
+## Tonic Solfa apps: which ones write movable-doh solfa?
+https://notefusion.studio/guides/tonic-solfa-apps
+
+Short answer: NoteFusion writes every transcription in movable-doh Tonic Solfa with the staff notation under it, from singing, humming, an uploaded song, a YouTube, Spotify or Apple Music link, or a photo of sheet music, in any browser and on Android. The other transcription apps compared below, Sing2Notes, Melody Scanner and ScoreCloud, are made for staff notation; their own listings don't mention Tonic Solfa (checked October 2026).
+
+What to look for
+Movable doh. An app that calls C “do” in every key is using fixed-do solfège, not Tonic Solfa. In Tonic Solfa, doh is the key note of the song.
+Minor keys on lah, as hymn books print them.
+Chromatic notes by name (fe, se, ta, ma), not as sharps and flats.
+Octave marks on high and low notes, and bars and beats in Curwen's rhythm.
+Where the music comes from: your voice, a recording, a song link, or printed sheet music.
+Parts for a choir, and a way to share the sheet: a PDF, or a link.
+Transcription apps compared
+App | Made by | Tonic Solfa | Made for
+NoteFusion | NoteFusion | Yes, movable doh, on every sheet | Voices, songs, hymns and choirs; staff notation too
+Sing2Notes | Klangio | Not in its listing | Turns a vocal recording into staff notation, from the microphone, a file or a YouTube link.
+Melody Scanner | Klangio | Not in its listing | Transcribes solo piano and flute, with violin and acoustic guitar in beta, from the microphone, YouTube or a file.
+ScoreCloud | DoReMIR | Not on its website | ScoreCloud Studio and Songwriter for Windows and Mac, and ScoreCloud Express for iPhone and iPad.
+What this table says of each other app comes from its own listing or website (Sing2Notes: Sing2Notes' Google Play and App Store listings; Melody Scanner: Melody Scanner's Google Play listing; ScoreCloud: scorecloud.com), as of October 2026, and may have changed since. None of them has anything to do with NoteFusion.
+Side by side, one at a time: NoteFusion and Sing2Notes (https://notefusion.studio/compare/sing2notes-alternative), NoteFusion and Melody Scanner (https://notefusion.studio/compare/melody-scanner-alternative), NoteFusion and ScoreCloud (https://notefusion.studio/compare/scorecloud-alternative).
+What NoteFusion writes
+Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.
+
+Q: Is there an app that converts songs to Tonic Solfa?
+A: Yes. NoteFusion converts a sung, hummed or recorded tune, a song from a YouTube, Spotify or Apple Music link, or a photo of sheet music into movable-doh Tonic Solfa with the staff notation under it, on Android and in any browser.
+
+Q: Is there a free Tonic Solfa app?
+A: NoteFusion is free to start: 30 seconds on its website with no account, then one full transcription and one a week on a free account, with no card.
+
+Q: Does it work on iPhone?
+A: NoteFusion runs in any browser, Safari on iPhone and iPad included, at notefusion.studio/app. The installable app is on Android.
+

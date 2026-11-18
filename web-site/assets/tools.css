@@ -25,3 +25,8 @@
 .tool-page .post-body .tool-table th[scope="row"] { width: 30%; font-weight: 600; }
 @media (min-width: 600px) { .tool-page .post-body .tool-table table { font-size: 15px; } .tool-page .post-body .tool-table th, .tool-page .post-body .tool-table td { padding: 9px 10px; } }
 .tool-page .post-body .tool-source { margin-top: 0; color: var(--muted); font-family: var(--sans); font-size: 14px; line-height: 1.55; }
+
+/* A guide's short answer (/guides/<slug>): first, set apart, the lines an assistant or a search result quotes. */
+.tool-page .post-body .answer { margin: 0 0 28px; padding: 16px 18px; border: 1px solid var(--tint-line); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--tint); }
+.tool-page .post-body .answer h2 { margin: 0 0 6px; font-family: var(--sans); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.tool-page .post-body .answer p { margin: 0; font-size: 18px; line-height: 1.55; }

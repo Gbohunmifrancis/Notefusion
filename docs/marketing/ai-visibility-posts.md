@@ -13,6 +13,25 @@ The facts to keep straight wherever you post: the first 30 seconds on the websit
 starts with 1 transcription that has everything Pro has, then 1 a week (its first minute); whole songs from links,
 parts and every export need Pro, or one song can be bought on its own; web at notefusion.studio/app, and Android.
 
+**One description, everywhere.** Assistants trust a product they find described the same way in many places. Use
+these words (or the short one) on every listing, profile and bio, and keep them in step with `web-site/llms.txt` and
+the home page's `Organization` markup:
+
+> **Short (under 160):** NoteFusion turns singing, humming, songs and sheet music into movable-doh Tonic Solfa and
+> staff notation, for choirs, worship teams and music teachers.
+>
+> **Long:** NoteFusion is a music transcription app that writes any tune in movable-doh Tonic Solfa with the staff
+> notation under it. Sing, hum or play into it, upload a recording, paste a YouTube, Spotify or Apple Music link, or
+> photograph a page of sheet music. It is made for choir directors, worship teams, music teachers and singers who read
+> Tonic Solfa, especially church choirs across Africa, and runs in any browser at notefusion.studio and on Android.
+
+**Where an answer can link.** The guides at notefusion.studio/guides each open with a short answer written to be
+quoted: [what Tonic Solfa is](https://notefusion.studio/guides/what-is-tonic-solfa),
+[Tonic Solfa vs staff notation](https://notefusion.studio/guides/tonic-solfa-vs-staff-notation),
+[how to convert a song](https://notefusion.studio/guides/how-to-convert-a-song-to-tonic-solfa) and
+[which apps write Tonic Solfa](https://notefusion.studio/guides/tonic-solfa-apps). Link the one that answers the
+question rather than the home page; the full text is in notefusion.studio/llms-full.txt for the assistants that read it.
+
 ---
 
 ## 1. MuseScore forum
@@ -161,6 +180,25 @@ Subject: **Correction for your NoteFusion listing**
 >
 > Thank you,
 > Gbohunmi Francis, NoteFusion
+
+---
+
+## 8. Directories (once each)
+
+Listings on directories that assistants and search engines read. Each takes the long description above, the logo
+(`web-site/assets/icon-512.png`), the home page and the Play link, and "Music", "Education" or "AI tools" as its
+category. Say what the free plan is in the words of the facts above; never a rating or a user count we cannot show.
+
+- **Product Hunt** (producthunt.com/products/notefusion, already listed): bring its tagline and description up to the
+  short and long ones above, and add the web app and Android links, so the page says what the site says.
+- **SaaSHub** (saashub.com, "Submit a product"): alternatives to name, as its form asks, are ScoreCloud, Sing2Notes and
+  Melody Scanner, the apps our comparison pages cover.
+- **There's An AI For That** and **Futurepedia** (AI tool directories, free listings): the transcription and the
+  voice separation are machine learning, so it belongs; tagline: "Turn any song or hum into Tonic Solfa".
+- **Crunchbase** (a free organisation profile): the long description, the website, the X account, and the founder.
+- **Google Business Profile**: not for us (it wants a place or a service area people visit).
+- **Wikipedia**: do not write or edit an article about NoteFusion or add it to "Tonic sol-fa" ourselves (a conflict
+  of interest its rules forbid). If an independent source writes about NoteFusion, a Wikipedia editor may cite it.
 
 ---
 

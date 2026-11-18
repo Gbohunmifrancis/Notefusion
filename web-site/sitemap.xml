@@ -99,6 +99,36 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://notefusion.studio/guides</loc>
+    <lastmod>2026-11-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/guides/what-is-tonic-solfa</loc>
+    <lastmod>2026-11-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/guides/tonic-solfa-vs-staff-notation</loc>
+    <lastmod>2026-11-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/guides/how-to-convert-a-song-to-tonic-solfa</loc>
+    <lastmod>2026-11-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/guides/tonic-solfa-apps</loc>
+    <lastmod>2026-11-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://notefusion.studio/hymns/credits</loc>
     <lastmod>2026-10-26</lastmod>
     <changefreq>monthly</changefreq>

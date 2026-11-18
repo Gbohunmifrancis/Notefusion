@@ -1143,6 +1143,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   says of the other app only what its own listing or website says, names that source and date, never
   its price or ratings. No AdSense on the home page or these pages (`page({ ads: false })`); the blog and hymn pages keep
   it. Every post's and hymn's CTA box points to the converter. The Play listing's words live in `docs/STORE_LISTING.md`.
+  The guides (`tools/blog/lib/guides.mjs`, `/guides`, `/guides/<slug>`): answer-first pages on what people ask a search
+  engine or an assistant about Tonic Solfa (what it is, against staff notation, converting a song, which apps write it),
+  each opening with a short answer of 40 to 90 words, then a table, steps (HowTo) and questions (FAQPage), on the tool
+  pages' try box; what one says of another app is only `COMPARISONS`' sourced words. Their plain text and the product's
+  facts are built into `web-site/llms-full.txt` (beside the hand-written `llms.txt`); every page's publisher is the home
+  page's `Organization` by `@id` (`#organization`). Off-site wording and listings: `docs/marketing/ai-visibility-posts.md`.
 - The blog (`docs/BLOG.md`): posts live in the database (`BlogPost`; `Application/Blog`), written, checked and
   published in the admin console's Blog section — no post files in the repo. Publishing, unpublishing, archiving,
   a live edit or a scheduled post going live stages a `BlogSiteRebuild`; the `BlogSiteWorker` coalesces them into
