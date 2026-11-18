@@ -111,6 +111,21 @@ public class SeoInsightsTests
     }
 
     [Fact]
+    public void A_refusal_carries_google_s_own_reason_so_the_page_says_what_to_fix()
+    {
+        const string disabled = """
+        {"error":{"code":403,"message":"Google Search Console API has not been used in project 123456 before or it is disabled. Enable it by visiting https://console.developers.google.com/apis/api/searchconsole.googleapis.com/overview?project=123456 then retry.","status":"PERMISSION_DENIED"}}
+        """;
+        Assert.StartsWith("Google Search Console API has not been used in project 123456", GoogleSearchConsole.Refusal(disabled));
+        Assert.Equal("User does not have sufficient permission for site 'sc-domain:notefusion.studio'.",
+            GoogleSearchConsole.Refusal("""{"error":{"code":403,"message":"User does not have sufficient permission for site 'sc-domain:notefusion.studio'."}}"""));
+        Assert.Null(GoogleSearchConsole.Refusal("<html>Forbidden</html>"));
+        Assert.Null(GoogleSearchConsole.Refusal("{}"));
+        var longOne = "{\"error\":{\"message\":\"" + new string('x', 500) + "\"}}";
+        Assert.True(GoogleSearchConsole.Refusal(longOne)!.Length <= 301);
+    }
+
+    [Fact]
     public async Task The_page_compares_the_last_28_days_with_the_28_before_and_keeps_google_s_half_six_hours()
     {
         using var h = new TestHarness(Now);
