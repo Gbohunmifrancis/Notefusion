@@ -174,7 +174,9 @@ function worksNoun(p) {
 export function personTitle(p) {
   const what = p.works.some((w) => w.kind === "tune") && !p.works.some((w) => w.kind === "hymn") ? "hymn tunes" : "hymns";
   const t = `${p.name} ${what} in Tonic Solfa — words and solfa | NoteFusion`;
-  return t.length <= TITLE_MAX ? t : `${p.name} ${what} in Tonic Solfa | NoteFusion`;
+  // A long name drops "| NoteFusion" before the words the page is found by.
+  return [t, `${p.name} ${what} in Tonic Solfa | NoteFusion`, `${p.name} ${what} in Tonic Solfa`].find((x) => x.length <= TITLE_MAX)
+    || `Tonic Solfa ${what}: ${p.name}`;
 }
 
 export function renderPerson(p, { people }) {

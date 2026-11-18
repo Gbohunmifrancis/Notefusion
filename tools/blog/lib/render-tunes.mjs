@@ -8,7 +8,7 @@ import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
-import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE } from "./content.mjs";
+import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE, everyoneNamed } from "./content.mjs";
 import { personKey } from "./collections.mjs";
 import { moreLinks, personLink, pdfButton, pdfAlternate, playerHtml, tuneForm } from "./render-collections.mjs";
 import { pdfPath } from "./render-pdf.mjs";
@@ -91,7 +91,7 @@ function faqFor(t, fits) {
     { q: `What note does ${v.title} start on?`, a: `It starts on ${v.first.solfa} (${v.first.letter} in ${v.key})${t.pickup ? ", a pickup before the first full bar" : ""}. Find doh first, then sing up or down to ${v.first.solfa}.` },
   ];
   if (t.metre && t.metre !== "Irregular") out.push({ q: `What words can be sung to ${v.title}?`, a: `${v.title} is in the metre ${metreLabel(t.metre)}: lines of ${t.metre.replace(/ \+ /g, ", then ").replace(/ /g, ", ")} syllables. Words written in the same metre fit it${fits.length ? `, such as ${fits.slice(0, 3).map((h) => h.title).join(", ")}` : ""}; check where the stresses fall before you sing them together.` });
-  out.push({ q: `Is ${v.title} in the public domain?`, a: `Yes. ${pd.length ? `${pd.map((p) => (p.lived ? `${p.name} lived in the ${p.lived}` : !p.died && p.activeBy ? `${p.name}'s work dates from ${p.activeBy}` : `${p.name} died in ${p.died}`)).join(", ")}; ` : ""}the tune was first published in ${t.musicPublished}. Everyone named died before ${PD_DIED_BEFORE} and it was published before ${PD_PUBLISHED_BEFORE}, so the tune is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements of it can still be under copyright.` });
+  out.push({ q: `Is ${v.title} in the public domain?`, a: `Yes. ${pd.length ? `${pd.map((p) => (p.lived ? `${p.name} lived in the ${p.lived}` : !p.died && p.activeBy ? `${p.name}'s work dates from ${p.activeBy}` : `${p.name} died in ${p.died}`)).join(", ")}; ` : ""}the tune was first published in ${t.musicPublished}. ${everyoneNamed(t.music)} and it was published before ${PD_PUBLISHED_BEFORE}, so the tune is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements of it can still be under copyright.` });
   return out;
 }
 

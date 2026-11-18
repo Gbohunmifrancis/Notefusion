@@ -11,9 +11,9 @@
       "role": "Music, attributed (1676)"
     },
     {
-      "name": "Nurnberg",
-      "activeBy": 1676,
-      "role": "Music (1676)"
+      "name": "Nürnbergisches Gesangbuch",
+      "traditional": true,
+      "role": "Melody (1676)"
     }
   ],
   "musicPublished": 1676,
@@ -33,7 +33,7 @@
   "scoreUrl": "https://www.ccel.org/cceh/0006/000694a.mid",
   "licence": "Public domain. The Christian Classics Ethereal Hymnary (ccel.org/cceh) states “This music is in the public domain” and that all its files — sheet music, MIDIs and electronic scores — “are free to use in any manner: download, copy, modify, use, distribute, publish, and perform”.",
   "credits": "Melody from the Christian Classics Ethereal Hymnary (CCEH), tune 000694; public domain.",
-  "reviewNotes": "Imported from CCEH tune 000694 (the melody read from 000694a.mid, checked against the page's do-re-mi incipit, 2 notes off in 21); check the notes and the bar lines against a hymn book you trust, then set \"reviewed\": true. Martin Herbst has no death year on CCEH's page or ours; their work is dated 1676, before 1850, so they died before 1955 (they would have been over 105). Nurnberg has no death year on CCEH's page or ours; their work is dated 1676, before 1850, so they died before 1955 (they would have been over 105). The bar lines are those of CCEH's Noteworthy score (000694a.nwc).",
+  "reviewNotes": "Imported from CCEH tune 000694 (the melody read from 000694a.mid, checked against the page's do-re-mi incipit, 2 notes off in 21); check the notes and the bar lines against a hymn book you trust, then set \"reviewed\": true. Martin Herbst has no death year on CCEH's page or ours; their work is dated 1676, before 1850, so they died before 1955 (they would have been over 105). CCEH credits \"Nurnberg\" as a second composer: that is the Nürnbergisches Gesangbuch of 1676, where the tune was printed, so it is credited as that book (a source, not a person). The bar lines are those of CCEH's Noteworthy score (000694a.nwc).",
   "importedFrom": "cceh:000694",
   "updated": "2026-10-17"
 }

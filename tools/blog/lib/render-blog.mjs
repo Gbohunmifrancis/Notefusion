@@ -221,6 +221,17 @@ ${relHtml}`;
   });
 }
 
+/** A later page of the blog says which posts it holds, so no two pages share a description (at most 160 characters). */
+export function pageDescription(pageNo, posts) {
+  let d = `Page ${pageNo} of the NoteFusion blog: `;
+  for (const [i, p] of posts.entries()) {
+    const next = `${i ? "; " : ""}${p.title}`;
+    if ((d + next).length > 158) break;
+    d += next;
+  }
+  return d.endsWith(": ") ? `Page ${pageNo} of the NoteFusion blog's guides to Tonic Solfa, choirs and church music.` : `${d}.`;
+}
+
 export function blogPagePath(n) { return n === 1 ? "/blog" : `/blog/page/${n}`; }
 
 function allTags(posts) { return [...new Set(posts.flatMap((p) => p.tags))].sort(); }
@@ -280,7 +291,9 @@ ${pageNo === 1 ? ctaBox("blog-index") : ""}
 ${pageNo === 1 && hymns.length ? hymnal(hymns) : ""}`;
   return page({
     path, title: pageNo === 1 ? "Blog: Tonic Solfa, choirs and church music | NoteFusion" : `Blog, page ${pageNo} | NoteFusion`,
-    description: "Guides to reading and teaching Tonic Solfa, running choir rehearsals, and getting any song written down for your choir, from the team behind NoteFusion.",
+    description: pageNo === 1
+      ? "Guides to reading and teaching Tonic Solfa, running choir rehearsals, and getting any song written down for your choir, from the team behind NoteFusion."
+      : pageDescription(pageNo, slice),
     head, body, active: "/blog", scripts: blogScripts(), bodyClass: "is-front",
     jsonLd: [{ "@context": "https://schema.org", "@type": "Blog", name: "The NoteFusion blog", url: ORIGIN + "/blog", publisher: PUBLISHER, inLanguage: "en",
       blogPost: slice.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: ORIGIN + p.url, datePublished: p.date })) }, breadcrumbLd(crumbs)],

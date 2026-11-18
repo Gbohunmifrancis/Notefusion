@@ -70,6 +70,9 @@ export function resolveSitePath(siteDir, urlPath) {
 
 function idsIn(html) { return new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])); }
 
+/** What a template prints when it reads a field that is not there. */
+export const LEAKED_VALUE = /\b(?:undefined|NaN)\b|\[object Object\]/;
+
 export function checkSite(siteDir, { generatedOnly = false } = {}) {
   const errors = [];
   const files = walk(siteDir).filter((f) => f.endsWith(".html"));
@@ -105,6 +108,9 @@ export function checkSite(siteDir, { generatedOnly = false } = {}) {
     }
     if (!generated) continue;
 
+    // A value the template never had, printed as words ("Thomas Este (died undefined)"): in the page or its markup.
+    const leaked = LEAKED_VALUE.exec(markup.replace(/<[^>]*>/g, " ")) || [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => LEAKED_VALUE.exec(m[1])).find(Boolean);
+    if (leaked) errors.push(`${rel}: "${leaked[0]}" printed on the page (a value the template never had)`);
     const h1 = (markup.match(/<h1[\s>]/g) || []).length;
     if (h1 !== 1) errors.push(`${rel}: ${h1} <h1> elements (want exactly one)`);
     const title = /<title>([^<]*)<\/title>/.exec(html);

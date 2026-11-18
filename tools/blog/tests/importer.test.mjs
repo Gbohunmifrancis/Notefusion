@@ -13,6 +13,8 @@ import { runImport } from "../import/run.mjs";
 import { loadEngine } from "../lib/solfa.mjs";
 import { loadAll } from "../lib/content.mjs";
 import { prepareHymn, renderHymn, creditLine, hymnPageTitle } from "../lib/render-hymns.mjs";
+import { everyoneNamed } from "../lib/content.mjs";
+import { LEAKED_VALUE } from "../check.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FIX = path.join(here, "fixtures", "ohp");
@@ -262,6 +264,31 @@ test("a hymn page's title fits what Google shows: the doh goes before the words 
   assert.equal(hymnPageTitle(h("Amazing Grace")), "Amazing Grace — Tonic Solfa & Sheet Music (Doh is Eb)");
   assert.equal(hymnPageTitle(h("Eternal, Spotless Lamb of God")), "Eternal, Spotless Lamb of God in Tonic Solfa (Doh is Eb)");
   const long = "Look Down, O Lord, from Heaven Behold (Es Ist Das Heil Uns Kommen Her)";
-  assert.equal(hymnPageTitle(h(long)), `${long} in Tonic Solfa`);
+  assert.equal(hymnPageTitle(h(long)), `Tonic Solfa: ${long}`);   // too long even without the doh: the search words first
+  const longish = "Happy the Man Who Feareth God (Wo Gott Zum Haus)";
+  assert.equal(hymnPageTitle(h(longish)), `${longish} in Tonic Solfa`);
   assert.equal(hymnPageTitle(h("Silent Night"), { parts: true }), "Silent Night — Tonic Solfa, SATB Parts & Sheet Music (Doh is Eb)");
+});
+
+test("a writer known only by when their work was in print is dated so, never \"died undefined\"", () => {
+  const tune = { name: "HEINLEIN", music: [{ name: "Martin Herbst", activeBy: 1676, role: "Music, attributed (1676)" }, { name: "Nürnbergisches Gesangbuch", traditional: true, role: "Melody (1676)" }], musicPublished: 1676 };
+  const h = { title: "All Ye Nations", text: [{ name: "James Montgomery", born: 1771, died: 1854, role: "Words" }], tuneData: tune, source: "CCEH" };
+  const line = creditLine(h).text;
+  assert.match(line, /Martin Herbst \(fl\. 1676\)/);
+  assert.doesNotMatch(line, /undefined/);
+  assert.equal(everyoneNamed(tune.music), "Everyone named died before 1955 or was in print before 1850");
+  assert.equal(everyoneNamed(h.text), "Everyone named died before 1955");
+});
+
+test("the site check catches a value the template never had", () => {
+  for (const bad of ["Thomas Este (died undefined)", "NaN bars", "[object Object]"]) assert.ok(LEAKED_VALUE.test(bad), bad);
+  for (const fine of ["Undefined Love", "nan", "fundefined"]) assert.ok(!LEAKED_VALUE.test(fine), fine);
+});
+
+test("a later page of the blog names its own posts, so no two pages share a description", async () => {
+  const { pageDescription } = await import("../lib/render-blog.mjs");
+  const posts = [{ title: "How to Read Tonic Solfa" }, { title: "Choir Warm-Ups in Solfa" }, { title: "A".repeat(120) }];
+  assert.equal(pageDescription(3, posts), "Page 3 of the NoteFusion blog: How to Read Tonic Solfa; Choir Warm-Ups in Solfa.");
+  assert.notEqual(pageDescription(4, posts), pageDescription(3, posts));
+  assert.ok(pageDescription(2, [{ title: "B".repeat(200) }]).length <= 160);
 });

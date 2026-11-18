@@ -18,6 +18,10 @@ public sealed record BlogTopicInput(
     int? Position,
     string? Status)
 {
+    /// <summary>A topic typed as a request ("write more blogpost on Christmas") is the brief, not the search: the writer used it as one.</summary>
+    public const string WriterNoteProblem =
+        "That reads as a request to write a post, and the writer would use it as the post's search phrase and title. Give the words people type into Google instead, e.g. \"christmas carols in tonic solfa\".";
+
     public Error? Problem()
     {
         var problems = new List<string>();
@@ -26,6 +30,8 @@ public sealed record BlogTopicInput(
             problems.Add("The slug must be lowercase words joined by hyphens (it becomes /blog/<slug>).");
         if (string.IsNullOrWhiteSpace(Keyword) || Keyword.Trim().Length > BlogTopic.KeywordMaxLength)
             problems.Add($"Give the search phrase the post answers (at most {BlogTopic.KeywordMaxLength} characters).");
+        else if (BlogChecks.IsWriterNote(Keyword))
+            problems.Add(WriterNoteProblem);
         if ((Intent?.Trim().Length ?? 0) > BlogTopic.IntentMaxLength)
             problems.Add($"The intent is at most {BlogTopic.IntentMaxLength} characters.");
         if ((Angle?.Trim().Length ?? 0) > BlogTopic.AngleMaxLength)
@@ -164,6 +170,8 @@ public sealed class GenerateBlogDraftsCommandHandler : IRequestHandler<GenerateB
         var text = string.IsNullOrWhiteSpace(request.Topic) ? null : request.Topic.Trim();
         if (text is not null && text.Length > BlogGenerationRun.TopicTextMaxLength)
             return Error.Validation("BLOG_GENERATE_TOPIC", $"Keep the topic to {BlogGenerationRun.TopicTextMaxLength} characters.");
+        if (text is not null && BlogChecks.IsWriterNote(text))
+            return Error.Validation("BLOG_GENERATE_TOPIC", BlogTopicInput.WriterNoteProblem);
         if ((text is not null || request.TopicId is not null) && request.Count != 1)
             return Error.Validation("BLOG_GENERATE_COUNT", "A chosen topic makes one draft; leave the topic empty to draft several from the queue.");
         if (text is not null && request.TopicId is not null)
