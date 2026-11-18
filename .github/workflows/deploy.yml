@@ -464,6 +464,14 @@ jobs:
             # The API's own login (ops/db/app-role.sql), derived the same way: no superuser, no extra secret.
             APP_DB_PASSWORD=$(printf 'notefusion-app-role:%s' "$POSTGRES_PASSWORD" | sha256sum | cut -c1-48)
 
+            # The Google service account's key (Play billing, Search Console) goes into .env base64-encoded: the JSON
+            # Google hands out has double quotes and line breaks, which end a quoted .env value early and leave the API
+            # with no key. A secret kept as the raw JSON is encoded here; one already base64-encoded passes as it is.
+            GOOGLEPLAY_KEY="$(printf '%s' "${GOOGLEPLAY__SERVICEACCOUNTJSON:-}" | sed -e '1s/^[[:space:]]*//')"
+            case "$GOOGLEPLAY_KEY" in
+              "{"*) GOOGLEPLAY_KEY="$(printf '%s' "$GOOGLEPLAY_KEY" | base64 -w0)" ;;
+            esac
+
             echo "─── Writing .env ───"
             cat > .env <<EOF
             YTDLP_COOKIES_HOST="${YTDLP_COOKIES_HOST}"
@@ -510,7 +518,7 @@ jobs:
             Flutterwave__SecretKey="${FLUTTERWAVE__SECRETKEY}"
             Flutterwave__WebhookSecret="${FLUTTERWAVE__WEBHOOKSECRET}"
             Flutterwave__SupportedCurrencies="${FLUTTERWAVE__SUPPORTEDCURRENCIES:-USD}"
-            GooglePlay__ServiceAccountJson="${GOOGLEPLAY__SERVICEACCOUNTJSON}"
+            GooglePlay__ServiceAccountJson="${GOOGLEPLAY_KEY}"
             GooglePlay__PushServiceAccount="${GOOGLEPLAY__PUSHSERVICEACCOUNT}"
             GooglePlay__PushAudience="${GOOGLEPLAY__PUSHAUDIENCE:-https://api.notefusion.studio/api/billing/google-play/notifications}"
             Squad__BaseUrl="${SQUAD__BASEURL}"
