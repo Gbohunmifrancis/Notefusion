@@ -17,7 +17,7 @@ import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
 /** The pages' own date for the sitemap: change it when the words change, so a rebuild stays byte-for-byte the same. */
-export const TOOLS_UPDATED = "2026-11-15";
+export const TOOLS_UPDATED = "2026-11-18";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.notefusion.com";
 
@@ -66,6 +66,34 @@ function openBox(t) {
   </div>
 </div>`;
 }
+
+/** Live Tonic Solfa's box (assets/live-solfa-page.js drives it): the doh, Start, the syllable, the modulator and the line. */
+function liveBox() {
+  return `<div class="home"><div class="live-box" id="live">
+  <div class="live-controls">
+    <button class="btn btn-primary" id="live-start" type="button">${icon("mic")}Start</button>
+    <label class="sr-only" for="live-doh">Doh</label>
+    <select id="live-doh"></select>
+  </div>
+  <p class="live-say" id="live-say" aria-live="polite"></p>
+  <div class="live-stage">
+    <div class="live-now-box"><span class="live-now" id="live-now" aria-live="off">–</span><span class="live-word" id="live-word"></span></div>
+    <div class="live-ladder-wrap" aria-hidden="true"><ol class="live-ladder" id="live-ladder"></ol><span class="live-needle" id="live-needle" hidden></span></div>
+  </div>
+  <div class="live-line-head">
+    <h2>What you sang</h2>
+    <span class="live-line-actions"><button class="btn btn-secondary" id="live-copy" type="button">Copy</button> <button class="btn btn-secondary" id="live-clear" type="button">Clear</button></span>
+  </div>
+  <p class="live-line is-empty" id="live-line" aria-live="polite"></p>
+  <p class="live-note">Nothing is recorded or sent: your singing is read on this device and thrown away. For a whole song written out with its rhythm and bars, <a href="/app?utm_source=tool-live-tonic-solfa">transcribe it in NoteFusion</a>.</p>
+</div></div>`;
+}
+
+export const LIVE_SCRIPTS = `<link rel="stylesheet" href="/assets/live-solfa.css?v=${ASSET_VERSION.liveSolfaCss}">
+<script src="/assets/choir.js?v=${ASSET_VERSION.choirJs}" defer></script>
+<script src="/assets/pitch-track.js?v=${ASSET_VERSION.pitchTrackJs}" defer></script>
+<script src="/assets/live-solfa.js?v=${ASSET_VERSION.liveSolfaJs}" defer></script>
+<script src="/assets/live-solfa-page.js?v=${ASSET_VERSION.liveSolfaPageJs}" defer></script>`;
 
 /** The sheet NoteFusion writes, from the home page: the opening of Amazing Grace in solfa, with the same bars on the staff. */
 export function sample(hymn) {
@@ -192,6 +220,50 @@ const TOOLS = [
       { q: "Does it work for whistling or an instrument?", a: "Yes. Whistling, a flute, a violin or a keyboard melody work the same way. For a song with a band, the singer is separated from the instruments first (Pro, or buy that one song)." },
     ],
     guides: ["how-to-read-tonic-solfa", "time-signatures-for-choir-singers", "what-is-a-pickup-note", "how-to-read-staff-notation-if-you-know-solfa"],
+  },
+  {
+    slug: "live-tonic-solfa",
+    name: "Live Tonic Solfa",
+    live: true,
+    title: "Live Tonic Solfa: See the Solfa as You Sing | NoteFusion",
+    description: "Sing into your phone and see each note in Tonic Solfa as you sing it, with how in tune you are. Free in your browser, no account, nothing recorded.",
+    h1: "See your singing in Tonic Solfa, live",
+    dek: "Sing into your phone or laptop and watch each note appear in Tonic Solfa the moment you sing it, with how close to the note you are. Free, in your browser, and nothing is recorded.",
+    summary: "Each note you sing named in solfa as you sing it, with a tuning needle.",
+    body: () => `<h2>How to use Live Tonic Solfa</h2>
+<ol>
+  <li><strong>Press Start</strong> and allow the microphone. The sound is read on your device and thrown away; nothing is recorded or sent.</li>
+  <li><strong>Sing your doh</strong> and hold it for a moment, or choose the doh from the list if you know the key. A sung doh also sets your own tuning, so a choir that sits a little under concert pitch is read in tune.</li>
+  <li><strong>Sing.</strong> The big letter is the note you are on, the needle shows where it sits on the modulator, and the word under it says whether you are in tune. Each note you hold is written into the line below, and a held note gets a dash.</li>
+  <li><strong>Copy the line</strong> to keep it, or press Clear and start again.</li>
+</ol>
+
+<h2>What it is good for</h2>
+<ul>
+  <li><strong>Learning solfa by ear.</strong> Sing a scale, an interval or a phrase and see its names straight away, the same names a hymn book prints.</li>
+  <li><strong>Checking your pitch.</strong> The needle and the word under the syllable show whether a note is in tune, sharp or flat, while you hold it.</li>
+  <li><strong>Teaching a choir.</strong> Put it on a screen in rehearsal: a section sings a line and everyone sees what they sang.</li>
+  <li><strong>Catching a tune in your head</strong> before it goes: hum it and copy the solfa.</li>
+</ul>
+
+<h2>The names are NoteFusion's own</h2>
+<p>Each note is named by the same solfa engine that writes every NoteFusion sheet: movable doh, a sharpened or flattened note named for where it goes (fe on the way up to soh, ta on the way down to lah), and the octave marks where a hymn book puts them. A note can change its name a moment after you sing it, when the next note shows which way it went.</p>
+
+<h2>Honest limits</h2>
+<ul>
+  <li><strong>One voice, one note at a time.</strong> It follows a single line; a chord or two singers at once is not read.</li>
+  <li><strong>Notes, not rhythm.</strong> It writes which notes you sang, not their beats or the bars. For a whole song written out with its rhythm, bars and key, <a href="/app">transcribe it in NoteFusion</a>.</li>
+  <li><strong>A quiet room helps.</strong> Background music or talking can be heard as notes. Headphones are not needed.</li>
+  <li><strong>A browser with a microphone.</strong> It works in Chrome, Edge, Firefox and Safari on phones and computers.</li>
+</ul>`,
+    faq: [
+      { q: "Is Live Tonic Solfa free?", a: "Yes. It runs in your browser with no account and no limit. Nothing you sing is recorded or sent anywhere: the sound is read on your device, a moment at a time." },
+      { q: "How does it know my doh?", a: "Sing your doh first and hold it for half a second; that note becomes doh, and its tuning becomes yours. If you know the key, choose the doh from the list instead." },
+      { q: "Does it write the rhythm and the bars?", a: "No, it writes the notes you sing as you sing them. To get a whole song in Tonic Solfa and staff notation with its rhythm, bars and key, record or upload it in NoteFusion." },
+      { q: "Why did a note change its name?", a: "A note between two scale notes is named for where it goes, as a hymn book names it: fe if it rises to soh, ma if it falls to ray. Until you sing the next note, it shows the likelier name." },
+      { q: "Can I use it to check if I am singing in tune?", a: "Yes. While you hold a note, the word under the syllable says In tune, a little sharp or flat, with how many cents off you are, measured from your own doh." },
+    ],
+    guides: ["how-to-read-tonic-solfa", "what-is-movable-doh", "chromatic-notes-in-tonic-solfa", "how-to-find-the-doh-of-a-song"],
   },
   {
     slug: "youtube-to-sheet-music",
@@ -522,8 +594,8 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
     <h1>${escapeHtml(t.h1)}</h1>
     <p class="post-lede">${escapeHtml(t.dek)}</p>
   </header>
-${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
-${sample(hymnsBySlug.get(SAMPLE_HYMN))}
+${t.live ? liveBox() : t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
+${t.live ? "" : sample(hymnsBySlug.get(SAMPLE_HYMN))}
   <div class="post-body">
 ${t.body({ hymnsBySlug })}
   </div>
@@ -535,7 +607,7 @@ ${guideLinks(t.guides, postsBySlug)}
 ${ctaBox("tool-" + t.slug)}
 </article>`;
   return page({
-    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: false, head: STYLES, scripts: t.pro ? "" : TRY_SCRIPTS,
+    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: false, head: STYLES, scripts: t.live ? LIVE_SCRIPTS : t.pro ? "" : TRY_SCRIPTS,
     // A Pro page is not marked up as a free web application.
     jsonLd: [...(t.pro ? [] : [appLd(t.name, path, t.description)]), breadcrumbLd(crumbs), faqLd(t.faq)],
   });

@@ -20,6 +20,7 @@
 
 - Tonic Solfa converter (free): https://notefusion.studio/tools/tonic-solfa-converter
 - Hum to sheet music (free): https://notefusion.studio/tools/hum-to-sheet-music
+- Live Tonic Solfa (free): https://notefusion.studio/tools/live-tonic-solfa
 - YouTube to sheet music (free): https://notefusion.studio/tools/youtube-to-sheet-music
 - Sheet music to Tonic Solfa (free): https://notefusion.studio/tools/sheet-music-to-tonic-solfa
 - Tonic Solfa of worship songs (free): https://notefusion.studio/tools/tonic-solfa-of-worship-songs

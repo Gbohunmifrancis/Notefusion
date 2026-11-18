@@ -1065,8 +1065,8 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=20", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=27"]);
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=21", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=28"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -1111,7 +1111,7 @@
   // ── The Christmas carol pack (assets/carols-view.js): every carol's parts as rehearsal tracks ──
   // Open to anyone (a visitor rehearses the free carol); the way in shows while the Christmas season is on
   // (assets/season.js), and /app?view=carols (the pack's receipt) opens it whenever. Its files load on first open.
-  var CAROLS_ASSETS = ["/assets/carols-view.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/carols-view.js?v=1"];
+  var CAROLS_ASSETS = ["/assets/carols-view.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/carols-view.js?v=2"];
   var carolsViewOpen = false;
   function openCarolsView() {
     carolsViewOpen = true;
@@ -4924,7 +4924,8 @@
   // already wired to it (ids, handlers, state) keeps working unchanged.
   var TOOL_LOCKS = {
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
-    sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."]
+    sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
+    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."]
   };
   var openToolId = null, toolReturn = null;
   function openTool(id, opener) {
@@ -4941,6 +4942,7 @@
     $("tool-modal").setAttribute("aria-label", h ? h.textContent.replace(/\s*Pro\s*$/, "").trim() : "Tool");
     show($("tool-modal"));
     if (id === "practice") enterPractice();
+    if (id === "kit-section" && !locked) openKit();
     var first = locked ? $("tool-unlock") : panel.querySelector("button:not([disabled]), input, select, textarea");
     (first || $("tool-close")).focus();
     track("Tool: " + id + (locked ? " (locked)" : ""));
@@ -4948,6 +4950,7 @@
   function closeTool() {
     if (!openToolId) return;
     if (openToolId === "practice") leavePractice();
+    if (openToolId === "kit-section" && window.NfRehearsalKit) window.NfRehearsalKit.leave();
     var panel = $(openToolId);
     if (panel) $("tool-dock").appendChild(panel);
     openToolId = null;
@@ -5423,30 +5426,118 @@
     if (guest) { openAuth("register"); return; }
     if (!isPro() && !free) { openUpgrade(); return; }
     if (!current || !current.result) return;
-    var r = current.result, owner = current;
+    var r = current.result;
     if (P.hasParts(r)) { revealParts(); return; }
     var btn = $("harmony-add"), html = btn.innerHTML;
     btn.disabled = true; btn.textContent = "Writing alto, tenor and bass…";
     hide($("harmony-alert"));
-    request("/api/transcriptions/harmonise", { method: "POST", body: { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] } })
-      .then(function (written) {
-        if (current !== owner || current.result !== r) return; // another sheet opened meanwhile
+    harmoniseCurrent()
+      .then(function (wrote) {
         // Said in the panel: it is in the pop-up, which covers the page's own alert.
-        if (!written || !P.hasParts(written)) { alertIn($("harmony-alert"), "info", "The tune needs a few notes before parts can be written under it."); return; }
+        if (wrote === false) { alertIn($("harmony-alert"), "info", "The tune needs a few notes before parts can be written under it."); return; }
+        if (wrote) revealParts();
+      })
+      .catch(function (err) { alertIn($("harmony-alert"), "danger", "The parts could not be written: " + (err.message || err)); })
+      .finally(function () { btn.disabled = false; btn.innerHTML = html; renderHarmonyOffer(); });
+  });
+  /**
+   * Writes alto, tenor and bass under the open sheet's tune and keeps them with its saved copy. Answers true when they
+   * were written, false when the tune is too short for parts, null when another sheet was opened meanwhile. The
+   * "Four parts" pop-up and the rehearsal kit both write them here.
+   */
+  function harmoniseCurrent() {
+    var r = current.result, owner = current;
+    return request("/api/transcriptions/harmonise", { method: "POST", body: { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] } })
+      .then(function (written) {
+        if (current !== owner || current.result !== r) return null; // another sheet opened meanwhile
+        if (!written || !P.hasParts(written)) return false;
         r.parts = written.parts; r.partsMusicXml = written.partsMusicXml || "";
         // The free one is spent now: the next sheet's button goes to the plans.
         if (!isPro() && sub) { sub.freeHarmonyAvailable = false; track("Used free harmony"); }
         showParts(r); setupRehearsal(r); setupSing(r); setupPractice(r);
-        revealParts();
+        show($("tab-parts")); syncActions();
         sfx.play("saved");
         if (current.savedId) {
           request("/api/library/" + current.savedId + "/parts", { method: "PUT", body: { parts: r.parts, partsMusicXml: r.partsMusicXml } })
             .catch(function (err) { alertIn($("app-alert"), "danger", "The parts were written but could not be kept with the saved sheet: " + (err.message || err)); });
         }
-      })
-      .catch(function (err) { alertIn($("harmony-alert"), "danger", "The parts could not be written: " + (err.message || err)); })
-      .finally(function () { btn.disabled = false; btn.innerHTML = html; renderHarmonyOffer(); });
-  });
+        return true;
+      });
+  }
+
+  // ── The rehearsal kit (assets/rehearsal-kit.js): parts, a track for every voice, the parts PDF, one choir link ──
+  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=1", "/assets/rehearsal-kit.js?v=1"];
+  function openKit() {
+    if (guest) { closeTool(); openAuth("register"); return; }
+    if (!current || !current.result) return;
+    var root = $("kit-root"), owner = current;
+    var go = function () {
+      if (current !== owner || openToolId !== "kit-section") return;
+      var src = current.result.source || current.source;
+      window.NfRehearsalKit.open(root, {
+        result: current.result,
+        title: current.title || (src && src.title) || "Untitled",
+        savedId: current.savedId,
+        choir: C,
+        track: track,
+        writeParts: function () { return harmoniseCurrent().then(function (w) { return !!w; }); },
+        partsPdf: renderPartsPdf,
+        choirLink: choirLink
+      });
+    };
+    if (window.NfRehearsalKit) { go(); return; }
+    root.innerHTML = "";
+    var wait = document.createElement("p"); wait.className = "small muted"; wait.textContent = "Opening the kit…"; root.appendChild(wait);
+    Promise.all(KIT_ASSETS.map(loadAsset)).then(go, function () {
+      wait.textContent = "The kit didn't load. Check your connection and try again.";
+    });
+  }
+  /** The open sheet's share link, made now if it has none: the choir opens it on "Learn your part". */
+  function choirLink() {
+    if (!current || !current.savedId) return Promise.reject(new Error("save the sheet first"));
+    var owner = current;
+    var token = current.shareToken ? Promise.resolve(current.shareToken)
+      : request("/api/library/" + current.savedId + "/share", { method: "POST" }).then(function (link) {
+        if (current === owner) { current.shareToken = link.token; renderShare(); }
+        track("Shared sheet", "rehearsal kit");
+        return link.token;
+      });
+    return token.then(function (t) { return window.NfKitRules.choirUrl(t); });
+  }
+  /** The parts PDF: the four voices stacked bar by bar (kit-rules.js), under the sheet's title. */
+  function renderPartsPdf(lines, subtitle) {
+    if (!window.jspdf) return ensureJsPdf().then(function () { return renderPartsPdf(lines, subtitle); });
+    var src = current.result.source || current.source;
+    var title = current.title || (src && src.title) || "Untitled";
+    var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    var W = 210, H = 297, margin = 14, y;
+    function head() {
+      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+      doc.text(title, margin, margin + 6);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+      doc.text("Soprano, alto, tenor and bass in Tonic Solfa · " + subtitle, margin, margin + 12);
+      doc.setFont("courier", "normal"); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42);
+      y = margin + 24;
+    }
+    head();
+    // A system (its four lines and the gap after) is never split across pages.
+    var system = [];
+    function flush() {
+      if (!system.length) return;
+      if (y + system.length * 4.6 > H - margin - 8) { doc.addPage(); head(); }
+      system.forEach(function (line) { doc.text(line, margin, y); y += 4.6; });
+      y += 3; system = [];
+    }
+    lines.forEach(function (line) { if (line) system.push(line); else flush(); });
+    flush();
+    var pages = doc.getNumberOfPages();
+    for (var p = 1; p <= pages; p++) {
+      doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text("Rehearsal kit from NoteFusion · notefusion.studio", margin, H - margin + 4);
+      doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
+    }
+    doc.save(baseName() + "-parts.pdf");
+  }
 
   /** Four-part harmony: the four solfa blocks and the SATB score, Pro only. */
   function showParts(result) {
