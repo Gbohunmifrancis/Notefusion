@@ -2178,3 +2178,73 @@ export interface EngineSample {
   heard: EngineSampleSheet | null;
   kept: EngineSampleSheet | null;
 }
+
+// ── Search (GET /api/admin/analytics/seo; mirrors SeoInsightsDto) ─────────────────────────────
+
+export interface SeoTotals {
+  clicks: number;
+  impressions: number;
+  /** Clicks over impressions, 0–1. */
+  ctr: number;
+  /** The average position shown at (1 = first). */
+  position: number;
+}
+
+export interface SeoQuery {
+  query: string;
+  /** The page Google showed most for it, when known. */
+  page: string | null;
+  clicks: number;
+  clicksBefore: number;
+  impressions: number;
+  position: number;
+  /** Null when it was not shown in the 28 days before. */
+  positionBefore: number | null;
+}
+
+export interface SeoPage {
+  page: string;
+  clicks: number;
+  clicksBefore: number;
+  impressions: number;
+  position: number;
+  positionBefore: number | null;
+}
+
+export interface SeoSearch {
+  /** Search Console answered; when false, `problem` says why and the lists are empty. */
+  connected: boolean;
+  problem: string | null;
+  from: string;
+  to: string;
+  beforeFrom: string;
+  beforeTo: string;
+  now: SeoTotals | null;
+  before: SeoTotals | null;
+  topQueries: SeoQuery[];
+  nearPageOne: SeoQuery[];
+  losing: SeoPage[];
+  gaining: SeoPage[];
+  readAtUtc: string;
+}
+
+export interface AiSource {
+  assistant: string;
+  visits: number;
+  visitsBefore: number;
+}
+
+export interface AiVisits {
+  from: string;
+  to: string;
+  visits: number;
+  visitsBefore: number;
+  visitors: number;
+  assistants: AiSource[];
+  landing: { path: string; visits: number }[];
+}
+
+export interface SeoInsights {
+  search: SeoSearch;
+  ai: AiVisits;
+}

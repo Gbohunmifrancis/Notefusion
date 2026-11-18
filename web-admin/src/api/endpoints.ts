@@ -72,6 +72,7 @@ import type {
   NotesDeclined,
   NotesFlag,
   RecognisedHymns,
+  SeoInsights,
   UnpaidCheckouts,
 } from "@/api/types";
 import type { WebAuthnJson } from "@/lib/webauthn";
@@ -607,6 +608,10 @@ export const getRecognisedHymns = (from?: string, to?: string, includeInternal?:
     `/api/admin/analytics/hymns${query({ from, to, internal: includeInternal || undefined })}`,
     signal ? { signal } : {},
   );
+
+/** The Search page: Google Search's last 28 days against the 28 before (kept six hours unless `fresh`), and AI assistants' visits. */
+export const getSeoInsights = (fresh?: boolean, signal?: AbortSignal) =>
+  request<SeoInsights>(`/api/admin/analytics/seo${query({ fresh: fresh || undefined })}`, signal ? { signal } : {});
 
 /** The most active accounts and how engaged users were over a window. */
 export const getEngagement =(from?: string, to?: string, top = 20, signal?: AbortSignal) =>

@@ -55,7 +55,36 @@ internal sealed class GoogleSearchConsole : ISearchConsole
     public bool Ready => _options.Enabled && !string.IsNullOrWhiteSpace(_options.SiteUrl)
                          && GooglePlayAccessTokens.ServiceAccountKey.Read(_keyJson) is not null;
 
+    public DateOnly LastCompleteDay => DateOnly.FromDateTime(_clock.UtcNow).AddDays(-2);
+
     public async Task<Result<IReadOnlyList<SearchQueryRow>>> TopQueriesAsync(int days, int rows, CancellationToken ct)
+    {
+        // Google's data runs two or three days behind; the window ends where it is complete.
+        var end = LastCompleteDay;
+        var start = end.AddDays(-Math.Clamp(days, 1, 90) + 1);
+        var raw = await QueryAsync(start, end, ["query", "page"], Math.Clamp(rows * 4, 50, 1000), ct);
+        if (raw.IsFailure)
+            return raw.Error;
+        return Result.Success(Read(raw.Value, rows));
+    }
+
+    public async Task<Result<IReadOnlyList<SearchRow>>> ReadAsync(
+        DateOnly from, DateOnly to, SearchDimension by, int rows, CancellationToken ct)
+    {
+        string[] dimensions = by switch
+        {
+            SearchDimension.Query => ["query"],
+            SearchDimension.Page => ["page"],
+            _ => [],
+        };
+        var raw = await QueryAsync(from, to, dimensions, Math.Clamp(rows, 1, 25_000), ct);
+        if (raw.IsFailure)
+            return raw.Error;
+        return Result.Success(ReadRows(raw.Value, rows));
+    }
+
+    /// <summary>One search analytics call: the answer's JSON, or why there is none.</summary>
+    private async Task<Result<string>> QueryAsync(DateOnly start, DateOnly end, string[] dimensions, int rowLimit, CancellationToken ct)
     {
         if (!Ready)
             return Error.Failure("SEO_SEARCH_CONSOLE", "Search Console is not set up.");
@@ -64,9 +93,6 @@ internal sealed class GoogleSearchConsole : ISearchConsole
             return Error.Failure("SEO_SEARCH_CONSOLE", "Google did not hand out a Search Console token.");
         try
         {
-            // Google's data runs two or three days behind; the window ends where it is complete.
-            var end = DateOnly.FromDateTime(_clock.UtcNow).AddDays(-2);
-            var start = end.AddDays(-Math.Clamp(days, 1, 90) + 1);
             var client = _http.CreateClient(HttpClientName);
             using var request = new HttpRequestMessage(HttpMethod.Post,
                 $"https://searchconsole.googleapis.com/webmasters/v3/sites/{Uri.EscapeDataString(_options.SiteUrl)}/searchAnalytics/query")
@@ -75,9 +101,9 @@ internal sealed class GoogleSearchConsole : ISearchConsole
                 {
                     startDate = start.ToString("yyyy-MM-dd"),
                     endDate = end.ToString("yyyy-MM-dd"),
-                    dimensions = new[] { "query", "page" },
+                    dimensions,
                     type = "web",
-                    rowLimit = Math.Clamp(rows * 4, 50, 1000),
+                    rowLimit,
                 }),
             };
             request.Headers.Authorization = new("Bearer", token);
@@ -89,7 +115,7 @@ internal sealed class GoogleSearchConsole : ISearchConsole
                 _logger.LogWarning("Search Console refused the query: {Status}", (int)response.StatusCode);
                 return Error.Failure("SEO_SEARCH_CONSOLE", $"Search Console answered {(int)response.StatusCode}.");
             }
-            return Result.Success(Read(raw, rows));
+            return Result.Success(raw);
         }
         catch (Exception ex) when (ex is HttpRequestException || OutboundFailure.IsUnanswered(ex, ct))
         {
@@ -97,6 +123,23 @@ internal sealed class GoogleSearchConsole : ISearchConsole
             return Error.Failure("SEO_SEARCH_CONSOLE", "Search Console could not be reached.");
         }
     }
+
+    /// <summary>The rows of one dimension (or the total, keyed ""), as Google gives them, most clicks first.</summary>
+    internal static IReadOnlyList<SearchRow> ReadRows(string json, int rows)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("rows", out var list) || list.ValueKind != JsonValueKind.Array)
+            return [];
+        var read = new List<SearchRow>();
+        foreach (var row in list.EnumerateArray())
+        {
+            var key = row.TryGetProperty("keys", out var keys) && keys.GetArrayLength() > 0 ? keys[0].GetString() ?? "" : "";
+            read.Add(new SearchRow(key, (int)Num(row, "clicks"), (int)Num(row, "impressions"), Math.Round(Num(row, "position"), 1)));
+        }
+        return read.OrderByDescending(r => r.Clicks).ThenByDescending(r => r.Impressions).Take(rows).ToList();
+    }
+
+    private static double Num(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.TryGetDouble(out var d) ? d : 0;
 
     /// <summary>
     /// One row per search, the page Google showed most for it, the clicks, impressions and position over all its pages
@@ -131,8 +174,6 @@ internal sealed class GoogleSearchConsole : ISearchConsole
             .ThenBy(r => r.Position)
             .Take(rows)
             .ToList();
-
-        static double Num(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.TryGetDouble(out var d) ? d : 0;
     }
 
     private async Task<string?> TokenAsync(CancellationToken ct)

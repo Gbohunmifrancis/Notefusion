@@ -133,5 +133,10 @@ public class SearchConsoleTopicsTests
                 ? Result.Failure<IReadOnlyList<SearchQueryRow>>(Error.Failure("SEO_SEARCH_CONSOLE", "Search Console answered 403."))
                 : Result.Success<IReadOnlyList<SearchQueryRow>>(rows));
         }
+
+        public DateOnly LastCompleteDay => new(2026, 11, 1);
+
+        public Task<Result<IReadOnlyList<SearchRow>>> ReadAsync(DateOnly from, DateOnly to, SearchDimension by, int rows, CancellationToken ct)
+            => Task.FromResult(Result.Success<IReadOnlyList<SearchRow>>([]));
     }
 }
