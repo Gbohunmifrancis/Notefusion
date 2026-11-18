@@ -144,6 +144,42 @@
 
   if (window.self !== window.top) return;
 
+  // Consent (assets/consent.js, which runs first): nothing is stored or sent until the visitor accepts. Until they choose,
+  // the page's actions wait in memory (and go once they accept); Reject drops them and stops the analytics, and a later
+  // Reject from Cookie settings stops it and forgets its ids. Without the consent script, nothing is tracked.
+  var consent = window.NfConsent, real = null, stopped = false, early = [], earlyLeave = [];
+  window.nfTrack = function (name, detail) {
+    if (stopped) return;
+    if (real) return real.track(name, detail);
+    if (consent && consent.state() === "unset" && early.length < 100) early.push([name, detail]);
+  };
+  window.nfTrackNow = function (name, detail, maxWaitMs) {
+    if (real && !stopped) return real.now(name, detail, maxWaitMs);
+    window.nfTrack(name, detail);
+    return Promise.resolve();
+  };
+  window.nfTrackOnLeave = function (fn) {
+    if (typeof fn !== "function") return;
+    if (real) real.onLeave(fn); else earlyLeave.push(fn);
+  };
+  function begin() {
+    stopped = false;
+    if (real) return;
+    real = {};
+    start();
+    earlyLeave.forEach(real.onLeave); earlyLeave = [];
+    early.forEach(function (a) { real.track(a[0], a[1]); }); early = [];
+  }
+  function stop() {
+    stopped = true; early = [];
+    try { localStorage.removeItem("nf.web.visitor"); localStorage.removeItem("nf.web.events"); } catch (e) { /* nothing kept */ }
+  }
+  if (consent) consent.onChange(function (choice) { if (choice === "accepted") begin(); else stop(); });
+  if (consent && consent.analytics()) begin();
+  return;
+
+  function start() {
+
   var API = location.hostname === "localhost" || location.hostname === "127.0.0.1"
     ? "http://localhost:5080"
     : "https://api.notefusion.studio";
@@ -221,6 +257,7 @@
    */
   function flush() {
     if (timer) { clearTimeout(timer); timer = null; }
+    if (stopped) return Promise.resolve();
     if (sending) return sending;
     var now = Date.now(), list = read(), batch = nextBatch(list, now, MAX_BATCH);
     if (!batch.length) return Promise.resolve();
@@ -262,7 +299,7 @@
    * beacons), and marks it beaconed. True when nothing ready is left behind.
    */
   function beacon() {
-    if (!navigator.sendBeacon || navigator.onLine === false) return false;
+    if (stopped || !navigator.sendBeacon || navigator.onLine === false) return false;
     var now = Date.now(), list = read(), raw = token();
     list.forEach(function (e) { if (inFlight[e.id]) delete e.f; });
     for (var n = 0; n < 3; n++) {
@@ -284,6 +321,7 @@
   }
 
   function push(kind, name, target, detail) {
+    if (stopped) return;
     var now = Date.now();
     var e = { id: id(), kind: kind, name: name || null, path: path(), target: target || null, detail: detail || null, referrer: firstPage ? referrer() : null, device: device(), at: now, s: sessionId };
     if (firstPage && kind === "pageview") {
@@ -342,7 +380,7 @@
   // A reader on one page sends nothing for minutes, so a tab in sight says it is still open every minute (and on coming
   // back to it): the Traffic page's "on the site now". Held in the API's memory, never an event or a stored row.
   function present() {
-    if (document.visibilityState !== "visible" || !navigator.sendBeacon) return;
+    if (stopped || document.visibilityState !== "visible" || !navigator.sendBeacon) return;
     try { navigator.sendBeacon(API + "/api/web/presence", JSON.stringify({ visitorId: visitorId, path: path() })); } catch (e) { /* only a count */ }
   }
   setInterval(present, 60000);
@@ -352,9 +390,9 @@
   window.addEventListener("online", function () { failures = 0; retryAt = 0; flush(); });
 
   /** Runs `fn` each time the page is hidden or left, just before the batch is sent, so it can add final figures. */
-  window.nfTrackOnLeave = function (fn) { if (typeof fn === "function") leaveHooks.push(fn); };
+  real.onLeave = function (fn) { if (typeof fn === "function") leaveHooks.push(fn); };
 
-  window.nfTrack = function (name, detail) {
+  real.track = function (name, detail) {
     if (name) push("action", String(name).slice(0, 120), null, detail == null ? null : String(detail).slice(0, 300));
   };
 
@@ -365,8 +403,8 @@
    * for 11 "Checkout started"). Without beacons, a fetch waited on for at most `maxWaitMs` (default 1200),
    * so a slow or blocked analytics call never holds the visitor back.
    */
-  window.nfTrackNow = function (name, detail, maxWaitMs) {
-    window.nfTrack(name, detail);
+  real.now = function (name, detail, maxWaitMs) {
+    real.track(name, detail);
     if (beacon()) return Promise.resolve();
     return new Promise(function (resolve) {
       setTimeout(resolve, maxWaitMs == null ? 1200 : maxWaitMs);
@@ -391,4 +429,5 @@
     var r = e.reason;
     pageError(r && r.message ? r.message : String(r || "Unhandled rejection"), "promise");
   });
+  }
 })();

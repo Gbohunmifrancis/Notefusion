@@ -1440,6 +1440,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   all (phone events the server also records, `ActivityNames.ServerTwinAppEvents`, are left out of the feeds). Kept
   `UserActivity.RetentionDays` (730); deleting an account deletes its rows and leaves one nameless `account_deleted`.
   The migration backfilled past sign-ins from refresh tokens that replaced none.
+- Cookie consent, for everyone, on every page of the site and the web app (`web-site/assets/consent.js`, loaded first in
+  `<head>`: `tools/blog/lib/layout.mjs` and each hand-written page): a bottom banner on the first visit, Reject and Accept
+  side by side and equal, the choice in `nf.consent` and `window.NfConsent` (`state`, `analytics`, `onChange`, `open`);
+  every footer's "Cookie settings" (`[data-consent-open]`, `/privacy#cookies` without script) opens it again. Until a
+  choice Google's Auto ads on the blog and hymn pages are paused (`adsbygoogle.pauseAdRequests`), then resumed
+  personalised (Accept) or non-personalised (Reject, `requestNonPersonalizedAds`). `track.js` stores and sends nothing
+  until Accept (the page's `nfTrack` calls wait in memory and go once accepted), nothing at all after a Reject or without
+  the consent script, and a later Reject forgets `nf.web.visitor`/`nf.web.events` (tests in `track-beacon.test.mjs`).
+  What the site needs to work is kept whatever the choice: the tokens, `nf.web.device` (the free preview's and free
+  allowance's device), and settings. The privacy policy's "Cookies and browser storage" (`#cookies`) says so.
 - Error reports go to Sentry (docs/DEPLOYMENT.md, "Error reports"), one project per surface, each off until its DSN is
   set: the API (`Sentry__Dsn` from `SENTRY_DSN_API`; unhandled exceptions and `LogError` lines, SendDefaultPii off, every
   email address masked by `Api/Common/SentryScrub`; the SDK's own background transport is the one outside client not

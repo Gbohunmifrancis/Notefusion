@@ -101,6 +101,8 @@ export function page({ path, title, description, ogType = "website", image = DEF
     `<link rel="stylesheet" href="/assets/blog.css?v=${ASSET_VERSION.blogCss}">`,
     head,
     ...jsonLd.map((d) => `<script type="application/ld+json">\n${jsonForScript(d)}\n</script>`),
+    // Cookie consent first: it holds Google's ad requests until the visitor chooses, and our own analytics waits on it.
+    `<script src="/assets/consent.js?v=${ASSET_VERSION.consentJs}"></script>`,
     ADSENSE_CLIENT && ads ? `<!-- Google AdSense (blog and hymn pages; never the home page, the free tools or the signed-in /app). -->\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : "",
   ].filter(Boolean).join("\n");
 
@@ -119,7 +121,7 @@ ${body}
 </main>
 
 <footer class="wrap">
-  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a><a href="/tools">Free tools</a><a href="/guides">Tonic Solfa guides</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
+  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a><a href="/tools">Free tools</a><a href="/guides">Tonic Solfa guides</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/privacy#cookies" data-consent-open>Cookie settings</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
   <p>NoteFusion. Hear it. See it. Notate it. &copy; 2026 NoteFusion.</p>
 </footer>
 <script src="/assets/site-theme.js?v=${ASSET_VERSION.siteTheme}" defer></script>
