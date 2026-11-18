@@ -119,7 +119,7 @@ ${body}
 </main>
 
 <footer class="wrap">
-  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="/tools">Free tools</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
+  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="/tools">Free tools</a><a href="/guides">Tonic Solfa guides</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
   <p>NoteFusion. Hear it. See it. Notate it. &copy; 2026 NoteFusion.</p>
 </footer>
 <script src="/assets/site-theme.js?v=${ASSET_VERSION.siteTheme}" defer></script>
@@ -148,6 +148,8 @@ export function breadcrumbLd(items) {
 
 export const PUBLISHER = {
   "@type": "Organization",
+  // The same organisation as the home page's (web-site/index.html), so every page names one NoteFusion.
+  "@id": ORIGIN + "/#organization",
   name: SITE_NAME,
   url: ORIGIN + "/",
   logo: { "@type": "ImageObject", url: ORIGIN + "/assets/icon-512.png", width: 512, height: 512 },

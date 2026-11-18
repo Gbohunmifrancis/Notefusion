@@ -38,7 +38,8 @@ import { preparePosts, renderPost, renderBlogIndex, renderTag, renderAuthor, ren
 import { prepareHymn, renderHymn, renderHymnIndex, renderHymnCredits, hymnName } from "./lib/render-hymns.mjs";
 import { prepareTune, renderTune } from "./lib/render-tunes.mjs";
 import { renderIdentify, IDENTIFY_PATH, IDENTIFY_UPDATED } from "./lib/render-identify.mjs";
-import { renderToolPages, toolSitemapEntries } from "./lib/render-tools.mjs";
+import { renderToolPages, toolSitemapEntries, TOOL_ENTRIES } from "./lib/render-tools.mjs";
+import { renderGuidePages, guideSitemapEntries, llmsFull } from "./lib/guides.mjs";
 import { occasionPages, collectPeople, peopleAddresses, PEOPLE_ADDRESSES_PATH, firstLineEntries } from "./lib/collections.mjs";
 import { renderOccasion, renderOccasionsHub, renderPerson, renderPeopleHub, renderFirstLines, OCCASIONS_PATH, PEOPLE_PATH, FIRST_LINES_PATH } from "./lib/render-collections.mjs";
 import { buildSolfaPdf, hymnPdfItem, tunePdfItem, pdfPath } from "./lib/render-pdf.mjs";
@@ -118,6 +119,9 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
   for (const t of tunePages) put(t.view.url, renderTune(t, { hymns, posts, personByKey }));
   // The free tools (/tools, each with the home page's try box) and the comparisons (/compare).
   for (const [urlPath, html] of renderToolPages({ hymnsBySlug, posts })) put(urlPath, html);
+  // The guides (/guides): answer-first pages on Tonic Solfa, and their full text for language models.
+  for (const [urlPath, html] of renderGuidePages({ hymnsBySlug })) put(urlPath, html);
+  files.set("llms-full.txt", llmsFull({ hymnCount: hymns.length, tuneCount: tunePages.length, tools: TOOL_ENTRIES }));
   // The printable solfa next to each hymn and tune page, built by writeSite (pdf-lib is asynchronous).
   const named = (list) => list.filter((p) => !p.traditional).map((p) => p.name);
   const pdfs = [
@@ -138,6 +142,7 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
     { loc: ORIGIN + "/hymns", lastmod: newest([...hymns.map((h) => h.updated), ...tunePages.map((t) => t.updated)]), changefreq: "weekly", priority: "0.8" },
     { loc: ORIGIN + IDENTIFY_PATH, lastmod: IDENTIFY_UPDATED, changefreq: "monthly", priority: "0.8" },
     ...toolSitemapEntries(),
+    ...guideSitemapEntries(),
     { loc: ORIGIN + "/hymns/credits", lastmod: newest([...hymns.map((h) => h.updated), ...tunePages.map((t) => t.updated)]), changefreq: "monthly", priority: "0.3" },
     { loc: ORIGIN + OCCASIONS_PATH, lastmod: newest(occasions.flatMap((o) => o.hymns.map((h) => h.updated))), changefreq: "monthly", priority: "0.6" },
     ...occasions.map((o) => ({ loc: ORIGIN + o.url, lastmod: newest(o.hymns.map((h) => h.updated)), changefreq: "monthly", priority: "0.6" })),

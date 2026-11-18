@@ -39,26 +39,40 @@
 {
   "@context": "https://schema.org",
   "@type": "MobileApplication",
+  "@id": "https://notefusion.studio/#app",
   "name": "NoteFusion",
   "url": "https://notefusion.studio/",
-  "operatingSystem": "Android",
+  "operatingSystem": "Android, any web browser",
   "applicationCategory": "MultimediaApplication",
   "applicationSubCategory": "Music",
   "inLanguage": "en",
-  "description": "NoteFusion turns recorded or imported melodies into movable-do Tonic Solfa and staff notation in seconds.",
+  "description": "NoteFusion turns singing, humming, recordings, song links and photos of sheet music into movable-doh Tonic Solfa and staff notation in seconds.",
+  "featureList": [
+    "Movable-doh Tonic Solfa in all 24 keys, la-based minor, chromatics and octave marks",
+    "Staff notation, PDF, MusicXML and MIDI",
+    "Transcribe singing, humming or playing from the microphone",
+    "Songs from YouTube, Spotify and Apple Music links, with the voice separated from the band",
+    "Photos and PDFs of sheet music in staff notation or Tonic Solfa",
+    "Soprano, alto, tenor and bass parts for choirs",
+    "Public-domain hymns in Tonic Solfa with their words",
+    "Sight-singing practice marked note by note"
+  ],
   "installUrl": "https://play.google.com/store/apps/details?id=com.notefusion.com",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "publisher": { "@type": "Organization", "name": "NoteFusion", "url": "https://notefusion.studio/" }
+  "publisher": { "@id": "https://notefusion.studio/#organization" }
 }
 </script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "Organization",
+  "@id": "https://notefusion.studio/#organization",
   "name": "NoteFusion",
   "url": "https://notefusion.studio/",
   "logo": "https://notefusion.studio/assets/icon-512.png",
   "email": "hello@notefusion.studio",
+  "description": "NoteFusion makes the music transcription app that writes any tune in movable-doh Tonic Solfa and staff notation, for choirs, worship teams, music teachers and singers.",
+  "knowsAbout": ["Tonic sol-fa", "Movable do solfège", "Music transcription", "Sheet music", "Choral music", "Hymns"],
   "sameAs": [
     "https://play.google.com/store/apps/details?id=com.notefusion.com",
     "https://www.producthunt.com/products/notefusion",
@@ -72,8 +86,11 @@
 {
   "@context": "https://schema.org",
   "@type": "WebSite",
+  "@id": "https://notefusion.studio/#website",
   "name": "NoteFusion",
-  "url": "https://notefusion.studio/"
+  "url": "https://notefusion.studio/",
+  "description": "Tonic Solfa and staff notation from any tune, with hymns, guides and free tools.",
+  "publisher": { "@id": "https://notefusion.studio/#organization" }
 }
 </script>
 <!-- No ads on the home page: it and the free tools (/tools) are the site's front doors. The blog and hymn pages carry them. -->
@@ -424,6 +441,7 @@
         <li><a href="/tools/hum-to-sheet-music">Hum to sheet music</a></li>
         <li><a href="/tools/youtube-to-sheet-music">YouTube to sheet music</a></li>
         <li><a href="/tools">All free tools</a></li>
+        <li><a href="/guides">Tonic Solfa guides</a></li>
         <li><a href="mailto:hello@notefusion.studio">Contact</a></li>
         <li><a href="mailto:security@notefusion.studio">Report a vulnerability</a></li>
       </ul>

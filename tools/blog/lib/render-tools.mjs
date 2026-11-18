@@ -25,7 +25,7 @@ const PLAY_URL = "https://play.google.com/store/apps/details?id=com.notefusion.c
  * The home page's try box (web-site/index.html #try), the same ids so assets/preview.js drives it. `linkFirst` opens
  * the song-link panel and puts it on top, for the page about links.
  */
-function tryBox({ linkFirst = false } = {}) {
+export function tryBox({ linkFirst = false } = {}) {
   const main = `    <div class="try-main">
       <button class="btn btn-primary" id="try-record" type="button">${icon("mic")}Record a tune</button>
       <label class="btn btn-secondary try-file">
@@ -68,16 +68,16 @@ function openBox(t) {
 }
 
 /** The sheet NoteFusion writes, from the home page: the opening of Amazing Grace in solfa, with the same bars on the staff. */
-function sample(hymn) {
+export function sample(hymn) {
   return `<div class="home tool-sample">
 ${sheetFigure(hymn, { id: "sheet-title", staff: "/assets/sample-staff.svg", staffHeight: 236, open: "Open the whole hymn" })}
 </div>`;
 }
 
-const STYLES = `<link rel="stylesheet" href="/assets/home.css?v=${ASSET_VERSION.homeCss}">
+export const STYLES = `<link rel="stylesheet" href="/assets/home.css?v=${ASSET_VERSION.homeCss}">
 <link rel="stylesheet" href="/assets/tools.css?v=${ASSET_VERSION.toolsCss}">`;
 // The try box's scripts, in the home page's order; the picker's and recorder's styles load after the page, as /hymns/identify's do.
-const TRY_SCRIPTS = `<link rel="stylesheet" href="/assets/rangepicker.css?v=${ASSET_VERSION.rangepickerCss}">
+export const TRY_SCRIPTS = `<link rel="stylesheet" href="/assets/rangepicker.css?v=${ASSET_VERSION.rangepickerCss}">
 <link rel="stylesheet" href="/assets/recorder.css?v=${ASSET_VERSION.recorderCss}">
 <script src="/assets/songlink.js?v=${ASSET_VERSION.songlinkJs}" defer></script>
 <script src="/assets/rangepicker.js?v=${ASSET_VERSION.rangepickerJs}" defer></script>
@@ -382,7 +382,7 @@ const WORSHIP_HYMNS = [
  * The comparisons. What each says of the other app is what that app's own listing or website says (October 2026), and
  * each page names its source; nothing about its price or its ratings.
  */
-const COMPARISONS = [
+export const COMPARISONS = [
   {
     slug: "sing2notes-alternative",
     other: "Sing2Notes",
@@ -489,14 +489,14 @@ ${tools.join("\n")}
 </ul>${pro.length ? `\n<h2>With Pro</h2>\n<ul class="tool-links">\n${pro.join("\n")}\n</ul>` : ""}`;
 }
 
-function faqSection(faq) {
+export function faqSection(faq) {
   return `<section class="faq" aria-labelledby="faq-title">
   <h2 id="faq-title">Questions</h2>
 ${faq.map((f) => `  <h3>${escapeHtml(f.q)}</h3>\n  <p>${escapeHtml(f.a)}</p>`).join("\n")}
 </section>`;
 }
 
-const faqLd = (faq) => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
+export const faqLd = (faq) => ({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
 
 const appLd = (name, path, description) => ({
   "@context": "https://schema.org",
@@ -621,6 +621,12 @@ ${FREE_TOOLS.map(toolLine).join("\n")}
 <ul class="tool-links">
 ${PRO_TOOLS.map(toolLine).join("\n")}
 </ul>
+<h2>Guides</h2>
+<ul class="tool-links">
+  <li><a href="/guides/what-is-tonic-solfa">What is Tonic Solfa?</a> <span>The syllables, movable doh, rhythm and where it is used.</span></li>
+  <li><a href="/guides/how-to-convert-a-song-to-tonic-solfa">How to convert a song to Tonic Solfa</a> <span>By hand in six steps, or in seconds.</span></li>
+  <li><a href="/guides">Every guide</a> <span>Tonic Solfa against staff notation, and which apps write it.</span></li>
+</ul>
 <h2>Comparing apps</h2>
 <ul class="tool-links">
 ${COMPARISONS.map((c) => `  <li><a href="/compare/${c.slug}">NoteFusion and ${escapeHtml(c.other)}</a> <span>${escapeHtml(c.description.split(". ")[0].replace(/\?$/, ""))}.</span></li>`).join("\n")}
@@ -664,3 +670,6 @@ export function toolSitemapEntries() {
 
 /** The tool pages' paths, for the footers' links. */
 export const TOOL_LINKS = TOOLS.map((t) => [`${TOOLS_PATH}/${t.slug}`, t.name]);
+
+/** The same, saying which are Pro's (for llms-full.txt). */
+export const TOOL_ENTRIES = TOOLS.map((t) => ({ path: `${TOOLS_PATH}/${t.slug}`, name: t.name, pro: !!t.pro }));
