@@ -244,7 +244,7 @@ notification from the Play Console; the API answers 204.
 
 | Secret (GitHub) | Value |
 |-----------------|-------|
-| `GOOGLEPLAY__SERVICEACCOUNTJSON` | The JSON key on one line: `base64 -w0 key.json`. |
+| `GOOGLEPLAY__SERVICEACCOUNTJSON` | The JSON key, as Google hands it out or on one line (`base64 -w0 key.json`): the deploy base64-encodes a raw key before it reaches the server's `.env`, whose quotes it would otherwise break. |
 | `GOOGLEPLAY__PUSHSERVICEACCOUNT` | The push subscription's service account email. Without it every notification is refused (401) and only the app's own call and the sweep apply purchases. |
 | `GOOGLEPLAY__PUSHAUDIENCE` | Optional; defaults to the endpoint URL above. |
 

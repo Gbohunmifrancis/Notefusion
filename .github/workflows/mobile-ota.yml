@@ -99,6 +99,10 @@ jobs:
               print("::warning::No GOOGLEPLAY__SERVICEACCOUNTJSON or GOOGLE_PLAY_SUBMIT_KEY secret: what Play serves cannot be read.")
               out.write("codes=\n")
               raise SystemExit(0)
+          if not key.startswith("{"):
+              # Kept base64-encoded on one line, as the API's own secret may be (docs/DEPLOYMENT.md).
+              import base64
+              key = base64.b64decode(key).decode("utf-8")
           creds = service_account.Credentials.from_service_account_info(
               json.loads(key), scopes=["https://www.googleapis.com/auth/androidpublisher"])
           s = AuthorizedSession(creds)
