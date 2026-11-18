@@ -248,7 +248,7 @@ export function DeleteAccountSheet({
       // The session is dead server-side; signing out swaps the navigator back to the welcome screens, where the toast
       // says it is done (it would otherwise look like any sign-out).
       await signOut();
-      showToast("Your account and its sheets are deleted");
+      showToast("Your account is closed");
     } catch (e) {
       const err = toApiError(e);
       setError(
@@ -266,7 +266,7 @@ export function DeleteAccountSheet({
     <Sheet visible={visible} onClose={busy ? undefined : onClose} avoidKeyboard>
       <SheetTitle>Delete your account?</SheetTitle>
       <SheetMessage>
-        This removes your account and every transcription in your library. It can't be undone.
+        Your account closes now. After 30 days it is deleted with every transcription in your library; until then only our support team can restore it.
         {playNote ? ` ${playNote}` : ""}
         {proNote ? ` ${proNote}` : ""}
       </SheetMessage>

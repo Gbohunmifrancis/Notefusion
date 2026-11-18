@@ -53,6 +53,8 @@ public static class DependencyInjection
         services.AddOffers(configuration);
         services.AddPracticeReminders(configuration);
         Push.TipPushDependencyInjection.AddTipPushes(services, configuration);
+        // Closed accounts: erased 30 days after their owners close them, unless a legal hold keeps them.
+        services.AddHostedService<Accounts.ClosedAccountWorker>();
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);

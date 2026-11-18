@@ -154,7 +154,14 @@ public sealed record AdminUserDetailDto(
     /// <summary>The inbox the address delivers to (aliases share one), whose free allowance every account on it shares.</summary>
     string? CanonicalEmail = null,
     /// <summary>Other accounts on the same inbox: they and this one share the free transcriptions.</summary>
-    int SharedMailboxAccounts = 0);
+    int SharedMailboxAccounts = 0,
+    /// <summary>When the owner closed the account (null while open); only an admin can restore it.</summary>
+    DateTime? ClosedAtUtc = null,
+    /// <summary>When a closed account is erased, unless a legal hold keeps it.</summary>
+    DateTime? EraseAtUtc = null,
+    /// <summary>When an admin placed a legal hold (null when none): the account is never erased while held.</summary>
+    DateTime? LegalHoldAtUtc = null,
+    string? LegalHoldReason = null);
 
 public sealed record AdminTranscriptionSummaryDto(
     Guid Id,

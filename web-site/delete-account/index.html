@@ -98,7 +98,7 @@
       <div class="checkbox-group">
         <input id="confirm-check" type="checkbox" required aria-describedby="confirm-problem">
         <label for="confirm-check">
-          I understand that this action is permanent and cannot be undone. All my musical transcriptions, solfa data, and profile information will be permanently deleted.
+          I understand that my account closes now and, after 30 days, it is deleted with all my musical transcriptions, solfa data and profile information. Within those 30 days only NoteFusion support can restore it.
         </label>
       </div>
       <p class="hint bad" id="confirm-problem" aria-live="polite" hidden></p>
@@ -113,7 +113,7 @@
       At NoteFusion, your privacy and control over your personal data are paramount. Under Google Play Data Safety requirements and global privacy regulations (GDPR / NDPR), you have the right to permanently delete your account and all associated data at any time.
     </p>
 
-    <h3>What will be permanently deleted</h3>
+    <h3>What will be deleted</h3>
     <ul>
       <li><strong>Account and profile:</strong> Your full name, registered email address, authentication credentials, and account profile settings.</li>
       <li><strong>Music transcriptions:</strong> All saved Tonic Solfa transcriptions, solfa syllables, staff notation scores, audio pitch analyses, and chord sheets.</li>
@@ -125,10 +125,13 @@
     <p>
       If you have an active or previous paid subscription (e.g. NoteFusion Pro), anonymized financial payment transaction logs (e.g. Paystack / Google Play transaction references, invoice records, and statutory tax receipts) are retained strictly as required by applicable tax, commercial accounting, and anti-fraud laws. All associated personal profile identities and musical files are completely scrubbed.
     </p>
+    <p>
+      Where the law requires it, for example a request from the police, a court or a regulator, we may keep an account and its data for as long as that request lasts, even after it is closed. Its data is deleted once the request no longer applies.
+    </p>
 
     <h3>Retention timeline</h3>
     <p>
-      Account deletion requests initiated with your password or confirmed via email are <strong>processed immediately</strong>. Your account access will be terminated right away and all database records and storage objects will be irreversibly removed.
+      A deletion request made with your password or confirmed by email <strong>closes your account at once</strong>: you are signed out everywhere and cannot sign in. The account and its data are kept for <strong>30 days</strong>, in case you change your mind (write to <a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a> and we can restore it), and then all its database records and storage objects are irreversibly removed.
     </p>
   </div>
 
@@ -140,10 +143,10 @@
 
     <div id="token-prompt">
       <div class="notice bad">
-        <p><strong>Warning:</strong> You are about to permanently delete the NoteFusion account for <strong id="token-email-display"></strong>.</p>
-        <p>All your saved Tonic Solfa notes, transcriptions, and audio records will be permanently erased. This cannot be undone.</p>
+        <p><strong>Warning:</strong> You are about to delete the NoteFusion account for <strong id="token-email-display"></strong>.</p>
+        <p>It closes now. After 30 days your saved Tonic Solfa notes, transcriptions and audio records are permanently erased; within those 30 days only NoteFusion support can restore it.</p>
       </div>
-      <button id="btn-token-confirm" class="btn-danger" type="button">Confirm permanent deletion</button>
+      <button id="btn-token-confirm" class="btn-danger" type="button">Confirm deletion</button>
       <p style="text-align: center; margin-top: 14px;">
         <a href="/" style="display: inline-block; padding-block: 10px; margin-block: -10px;">Keep my account &mdash; return to NoteFusion</a>
       </p>
@@ -283,11 +286,11 @@
         reason: "Confirmed via web email link"
       }).then(function (res) {
         tokenPrompt.hidden = true;
-        tokenDone.innerHTML = "<p><strong>Account deleted</strong></p><p>" + escapeHtml(res.message || "Your NoteFusion account and all associated data have been permanently deleted.") + "</p>";
+        tokenDone.innerHTML = "<p><strong>Account closed</strong></p><p>" + escapeHtml(res.message || "Your NoteFusion account is closed. It is kept for 30 days, then it and all its data are deleted.") + "</p>";
         tokenDone.hidden = false;
       }).catch(function (err) {
         btnTokenConfirm.disabled = false;
-        btnTokenConfirm.textContent = "Confirm permanent deletion";
+        btnTokenConfirm.textContent = "Confirm deletion";
         showLines(tokenError, problemLines(err, "Failed to confirm account deletion. The link may have expired or is invalid. Please request a new link."));
       });
     });
@@ -351,7 +354,7 @@
       }
       form.hidden = true;
       if (data.confirmed) {
-        successBox.innerHTML = "<p><strong>Account deleted</strong></p><p>" + escapeHtml(data.message) + "</p>";
+        successBox.innerHTML = "<p><strong>Account closed</strong></p><p>" + escapeHtml(data.message) + "</p>";
         successBox.hidden = false;
       } else {
         // With a password the server answers "not deleted" in the same words whether the account exists

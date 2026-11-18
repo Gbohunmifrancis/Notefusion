@@ -29,6 +29,12 @@ public class UserActivity : BaseEntity
     /// <summary>The account was deleted; the only row kept after it.</summary>
     public const string AccountDeleted = "account_deleted";
 
+    /// <summary>The owner closed the account: kept for the grace period, then erased (<see cref="AccountDeleted"/>).</summary>
+    public const string AccountClosed = "account_closed";
+
+    /// <summary>An admin restored a closed account.</summary>
+    public const string AccountRestored = "account_restored";
+
     private UserActivity() { } // EF Core
 
     public Guid UserId { get; private set; }

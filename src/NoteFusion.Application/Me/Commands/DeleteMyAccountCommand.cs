@@ -3,13 +3,13 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
-using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Me.Commands;
 
 /// <summary>
-/// Self-service account closure. Irreversible, so the caller re-proves who they are:
+/// Self-service account closure (<see cref="AccountClosure"/>): shut out at once, erased after the grace period unless an
+/// admin restores it or a legal hold keeps it. The caller re-proves who they are:
 /// a valid access token alone is a weaker signal than intent (an unlocked handset is
 /// enough for the former, not the latter).
 ///
@@ -65,25 +65,9 @@ public sealed class DeleteMyAccountCommandHandler : IRequestHandler<DeleteMyAcco
         if (!reauthenticated)
             return AuthErrors.ReauthenticationRequired;
 
-        // Transcriptions carry a UserId but no navigation, so EF declares no relationship
-        // and no cascade fires for them — they have to go explicitly or they outlive the
-        // account as unreachable rows. Refresh tokens and device tokens do cascade.
-        var transcriptions = await _db.Transcriptions
-            .Where(t => t.UserId == userId)
-            .ToListAsync(cancellationToken);
-        _db.Transcriptions.RemoveRange(transcriptions);
-
-        // Folder links have no relationship either. Left behind, a public link would come back to life for
-        // whoever next registers this address (the id is derived from it) and files sheets under that name.
-        _db.FolderShares.RemoveRange(await _db.FolderShares.Where(f => f.UserId == userId).ToListAsync(cancellationToken));
-
-        // The phone's own events and the activity log are the account's: they go with it, and one nameless row says
-        // the account was deleted, so the console's feed does not simply go quiet about someone who left.
-        _db.AppEvents.RemoveRange(await _db.AppEvents.Where(e => e.UserId == userId).ToListAsync(cancellationToken));
-        _db.UserActivities.RemoveRange(await _db.UserActivities.Where(e => e.UserId == userId).ToListAsync(cancellationToken));
-        _db.UserActivities.Add(UserActivity.Record(userId, UserActivity.AccountDeleted, "via=app", null, _clock?.UtcNow ?? DateTime.UtcNow));
-
-        _db.Users.Remove(user);
+        // Closed, not erased: kept for AccountClosure.GraceDays, in which only an admin can restore it, then erased
+        // unless a legal hold keeps it.
+        await AccountClosure.CloseAsync(_db, user, "app", _clock?.UtcNow ?? DateTime.UtcNow, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

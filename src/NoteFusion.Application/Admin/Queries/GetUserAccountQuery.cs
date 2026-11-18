@@ -204,6 +204,10 @@ public sealed class GetUserAccountQueryHandler : IRequestHandler<GetUserAccountQ
             previewsUsed,
             charged,
             mailbox,
-            sharedMailboxAccounts);
+            sharedMailboxAccounts,
+            user.ClosedAtUtc,
+            Me.AccountClosure.EraseAtUtc(user),
+            user.LegalHoldAtUtc,
+            user.LegalHoldReason);
     }
 }

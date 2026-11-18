@@ -133,7 +133,7 @@ public sealed class DeleteAccountRequestCommandHandler
             return Result.Success(new DeleteAccountResponse(
                 Success: true,
                 Confirmed: true,
-                Message: "Your NoteFusion account, profile, and all saved transcriptions have been permanently deleted."));
+                Message: "Your NoteFusion account is closed. It is kept for 30 days, then it and all your saved transcriptions are deleted. Changed your mind? Write to hello@notefusion.studio within 30 days."));
         }
 
         // Case 2: Direct password verification. A password check anyone can reach without signing in, so it
@@ -164,7 +164,7 @@ public sealed class DeleteAccountRequestCommandHandler
             return Result<DeleteAccountResponse>.Success(new DeleteAccountResponse(
                 Success: true,
                 Confirmed: true,
-                Message: "Your NoteFusion account, profile, and all saved transcriptions have been permanently deleted."));
+                Message: "Your NoteFusion account is closed. It is kept for 30 days, then it and all your saved transcriptions are deleted. Changed your mind? Write to hello@notefusion.studio within 30 days."));
         }
 
         // Case 3: No password or token provided (e.g. Google auth or forgot password).
@@ -181,8 +181,8 @@ public sealed class DeleteAccountRequestCommandHandler
                 new EmailRecipient(user.Email, user.FullName),
                 subject: SentMailPrivacy.DeletionConfirmSubject,
                 heading: "Account Deletion Request",
-                bodyHtml: "Hello,\n\nWe received a request from the web deletion portal to permanently delete your NoteFusion account and all associated musical transcriptions and recordings.\n\nTo confirm this request and permanently delete your account and all data, please tap the button below. This action is permanent and cannot be undone.\n\nIf you did not request account deletion, you can ignore this email — your account and data remain safe.",
-                ctaText: "Confirm Permanent Deletion",
+                bodyHtml: "Hello,\n\nWe received a request from the web deletion portal to delete your NoteFusion account and all its musical transcriptions and recordings.\n\nTo confirm, tap the button below. Your account closes at once; it is kept for 30 days, then it and all its data are deleted. Within those 30 days you can write to hello@notefusion.studio to ask for it back.\n\nIf you did not request account deletion, you can ignore this email — your account and data remain safe.",
+                ctaText: "Confirm Deletion",
                 ctaUrl: confirmationUrl,
                 ct: cancellationToken);
         }
@@ -196,30 +196,20 @@ public sealed class DeleteAccountRequestCommandHandler
 
     private async Task ExecuteAccountDeletionAsync(User user, string? reason, CancellationToken ct)
     {
-        var transcriptions = await _db.Transcriptions
-            .Where(t => t.UserId == user.Id)
-            .ToListAsync(ct);
-
-        _db.Transcriptions.RemoveRange(transcriptions);
-        // Folder links too: they would otherwise reopen for whoever next registers this address (DeleteMyAccountCommand).
-        _db.FolderShares.RemoveRange(await _db.FolderShares.Where(f => f.UserId == user.Id).ToListAsync(ct));
-        // The phone's events and the activity log go with the account too (DeleteMyAccountCommand), leaving one nameless row.
-        _db.AppEvents.RemoveRange(await _db.AppEvents.Where(e => e.UserId == user.Id).ToListAsync(ct));
-        _db.UserActivities.RemoveRange(await _db.UserActivities.Where(e => e.UserId == user.Id).ToListAsync(ct));
-        _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.AccountDeleted, "via=web", null, _clock.UtcNow));
-        _db.Users.Remove(user);
+        // Closed, not erased: kept for AccountClosure.GraceDays, in which only an admin can restore it (DeleteMyAccountCommand).
+        await Me.AccountClosure.CloseAsync(_db, user, "web", _clock.UtcNow, ct);
         await _db.SaveChangesAsync(ct);
 
-        _logger.LogInformation("User {UserId} ({Email}) account and data deleted via web portal. Reason: {Reason}",
+        _logger.LogInformation("User {UserId} ({Email}) closed their account via the web portal. Reason: {Reason}",
             user.Id, user.Email, reason ?? "None specified");
 
         try
         {
             await _email.SendAccountDeletionAsync(
                 new EmailRecipient(user.Email, user.FullName),
-                subject: "Your NoteFusion account has been deleted",
+                subject: "Your NoteFusion account is closed",
                 heading: "Account Deletion Confirmation",
-                bodyHtml: "Your NoteFusion account, profile information, and all saved musical transcriptions and recordings have been permanently deleted from our servers as requested.\n\nIf you did not make this request or have questions, please contact our support team at hello@notefusion.studio.",
+                bodyHtml: "Your NoteFusion account is closed, as you asked, and you have been signed out everywhere. It is kept for 30 days; after that your account, profile and all saved musical transcriptions and recordings are deleted from our servers.\n\nChanged your mind, or did not make this request? Write to hello@notefusion.studio within 30 days and we can restore it.",
                 ctaText: "Visit NoteFusion",
                 ctaUrl: "https://notefusion.studio",
                 ct: ct);

@@ -23,7 +23,8 @@ public sealed class GetSharedTranscriptionQueryHandler : IRequestHandler<GetShar
 
         var item = await _db.Transcriptions
             .FirstOrDefaultAsync(t => t.ShareToken == request.Token, cancellationToken);
-        if (item is null)
+        // A closed account's links stop with it, as they would once it is erased.
+        if (item is null || await _db.Users.AnyAsync(u => u.Id == item.UserId && u.ClosedAtUtc != null, cancellationToken))
             return LibraryErrors.ShareNotFound;
 
         // Counted on the read, which is the only event there is: a link opened is a link seen.

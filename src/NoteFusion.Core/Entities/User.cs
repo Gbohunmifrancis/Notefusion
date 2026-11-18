@@ -93,6 +93,24 @@ public class User : BaseEntity
     /// minutes): set when an admin says a sign-in to their account was not them.
     /// </summary>
     public DateTime? SessionsEndedAtUtc { get; private set; }
+
+    /// <summary>
+    /// When the owner closed the account (the app's or the web's "Delete account"). A closed account is shut out at once
+    /// (<see cref="IsActive"/> false, every token refused) but kept for <c>AccountClosure.GraceDays</c>, in which only an
+    /// admin can restore it; then it is erased, unless a legal hold keeps it. Null while open.
+    /// </summary>
+    public DateTime? ClosedAtUtc { get; private set; }
+
+    /// <summary>
+    /// When an admin placed a legal hold (a request from the police, a court or a regulator): while set, the account and
+    /// its data are never erased, closed or not. Null when there is none.
+    /// </summary>
+    public DateTime? LegalHoldAtUtc { get; private set; }
+
+    /// <summary>Why the hold was placed, in the admin's words.</summary>
+    public string? LegalHoldReason { get; private set; }
+
+    public const int LegalHoldReasonMaxLength = 300;
     public DateTime CreatedAt { get; private set; }
 
     /// <summary>
@@ -568,6 +586,48 @@ public class User : BaseEntity
 
     /// <summary>Ends every session at once: no token issued before <paramref name="utcNow"/> is accepted again.</summary>
     public void EndSessions(DateTime utcNow) => SessionsEndedAtUtc = utcNow;
+
+    /// <summary>
+    /// Closes the account at its owner's request: shut out at once (inactive, every token issued before now refused) and
+    /// kept until it is erased or an admin restores it. False when it was closed already.
+    /// </summary>
+    public bool Close(DateTime utcNow)
+    {
+        if (ClosedAtUtc is not null) return false;
+        ClosedAtUtc = utcNow;
+        IsActive = false;
+        SessionsEndedAtUtc = utcNow;
+        return true;
+    }
+
+    /// <summary>
+    /// An admin's restore of a closed account: open and able to sign in again (its old sessions stay ended). False when it
+    /// was not closed.
+    /// </summary>
+    public bool Restore()
+    {
+        if (ClosedAtUtc is null) return false;
+        ClosedAtUtc = null;
+        IsActive = true;
+        return true;
+    }
+
+    /// <summary>Places a legal hold, or replaces its reason. While held the account is never erased.</summary>
+    public void PlaceLegalHold(string reason, DateTime utcNow)
+    {
+        var why = Guard.NotNullOrWhiteSpace(reason).Trim();
+        LegalHoldReason = why.Length > LegalHoldReasonMaxLength ? why[..LegalHoldReasonMaxLength] : why;
+        LegalHoldAtUtc ??= utcNow;
+    }
+
+    /// <summary>Lifts the legal hold. False when there was none.</summary>
+    public bool LiftLegalHold()
+    {
+        if (LegalHoldAtUtc is null) return false;
+        LegalHoldAtUtc = null;
+        LegalHoldReason = null;
+        return true;
+    }
 
     public void ChangePassword(string newPasswordHash, DateTime utcNow)
     {

@@ -73,6 +73,8 @@ public static class ActivityNames
         [UserActivity.SignIn] = "Signed in",
         [UserActivity.SignUp] = "Created an account",
         [UserActivity.AccountDeleted] = "Deleted their account",
+        [UserActivity.AccountClosed] = "Closed their account",
+        [UserActivity.AccountRestored] = "Account restored by an admin",
         ["auth.logout"] = "Signed out",
         ["auth.changepassword"] = "Changed their password",
         ["me.update"] = "Changed their name",

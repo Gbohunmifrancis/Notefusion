@@ -11,6 +11,13 @@ public static class AuthErrors
     public static readonly Error AccountInactive =
         Error.Forbidden("AUTH_ACCOUNT_INACTIVE", "This account has been deactivated. Contact support.");
 
+    /// <summary>The owner closed this account; within the grace period only an admin can restore it.</summary>
+    public static readonly Error AccountClosed =
+        Error.Forbidden("AUTH_ACCOUNT_CLOSED", "This account was closed. Write to hello@notefusion.studio within 30 days of closing it to ask for it back.");
+
+    /// <summary>Why an inactive account cannot sign in: closed by its owner, or suspended.</summary>
+    public static Error Inactive(Core.Entities.User user) => user.ClosedAtUtc is null ? AccountInactive : AccountClosed;
+
     public static readonly Error InvalidRefreshToken =
         Error.Unauthorized("AUTH_INVALID_REFRESH_TOKEN", "The refresh token is invalid or has expired.");
 

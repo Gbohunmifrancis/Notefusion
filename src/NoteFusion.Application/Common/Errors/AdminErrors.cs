@@ -87,4 +87,14 @@ public static class AdminErrors
     public static Error GiftPlanMissing(string planCode) =>
         Error.Failure("ADMIN_GIFT_PLAN_MISSING",
             $"The plan this grant needs ({planCode}) is not in the database. Check that the billing seeder ran.");
+
+    /// <summary>A suspension's Reactivate asked of an account its owner closed: that is a restore.</summary>
+    public static readonly Error AccountClosed =
+        Error.Conflict("ADMIN_ACCOUNT_CLOSED", "The owner closed this account. Use Restore to open it again.");
+
+    public static readonly Error AccountNotClosed =
+        Error.Conflict("ADMIN_ACCOUNT_NOT_CLOSED", "This account is not closed.");
+
+    public static readonly Error LegalHoldReasonRequired =
+        Error.Validation("ADMIN_LEGAL_HOLD_REASON", "Say why the account is held (who asked, and their reference), in 300 characters or fewer.");
 }

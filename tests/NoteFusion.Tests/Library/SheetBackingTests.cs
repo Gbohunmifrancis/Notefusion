@@ -428,10 +428,12 @@ public class SheetBackingTests
         await h.Backing.SaveAsync(user.Id, Mp3, default);
         var theirs = (await h.Backing.SaveAsync(other.Id, Mp3, default)).Value;
 
-        var closed = await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id))
+        var closed = await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id), h.Clock)
             .Handle(new DeleteMyAccountCommand(Password, null), default);
 
         Assert.True(closed.IsSuccess);
+        Assert.Empty(h.Backing.SweptAccounts); // closed, kept for the grace period
+        await ClosedAccounts.EraseAfterGraceAsync(h);
         Assert.Equal([user.Id], h.Backing.SweptAccounts);
         Assert.Equal([theirs], h.Backing.Files.Keys);
     }

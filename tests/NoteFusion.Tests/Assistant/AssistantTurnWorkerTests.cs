@@ -421,10 +421,12 @@ public class AssistantTurnWorkerTests
         await h.AssistantUploads.SaveAsync(user.Id, [4, 5, 6], "application/pdf", default);
         var theirs = (await h.AssistantUploads.SaveAsync(other.Id, [7, 8, 9], "image/jpeg", default)).Value;
 
-        var closed = await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id))
+        var closed = await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id), h.Clock)
             .Handle(new DeleteMyAccountCommand(Password, null), default);
 
         Assert.True(closed.IsSuccess);
+        Assert.Empty(h.AssistantUploads.SweptAccounts); // closed, kept for the grace period
+        await ClosedAccounts.EraseAfterGraceAsync(h);
         Assert.Equal([user.Id], h.AssistantUploads.SweptAccounts);
         Assert.Equal([theirs], h.AssistantUploads.Files.Keys);
     }

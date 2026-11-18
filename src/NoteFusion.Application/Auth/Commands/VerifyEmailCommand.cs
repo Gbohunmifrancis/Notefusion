@@ -75,7 +75,7 @@ public sealed class VerifyEmailCommandHandler : IRequestHandler<VerifyEmailComma
         }
 
         if (!user.IsActive)
-            return AuthErrors.AccountInactive;
+            return AuthErrors.Inactive(user);
 
         user.RecordSuccessfulLogin(now);
         var tokens = _tokenIssuer.IssueForSignIn(user, "email_code");

@@ -1409,6 +1409,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   or not, from any name at the sending domain (`OutgoingLetter`, `BrandedEmailTemplate.Letter`: no logo, the admin's words, links
   made clickable; `EmailMessage.FromAddress`, replies to that From; the From remembered per browser, `nf.console.composeFrom`), up to
   20 addresses each its own copy, refused whole (`EMAIL_LIMIT_REACHED`) when it would pass any window's limit, in the audit log.
+- Closing an account is not erasing it (`Application/Me/AccountClosure`): the owner's Delete (app `DELETE /api/me`, the web
+  app's link and `/delete-account`, `DeleteMyAccountCommand`/`DeleteAccountRequestCommand`) closes it (`User.ClosedAtUtc`:
+  inactive, every token issued before refused, refresh tokens revoked, phones and browsers dropped, its share and folder
+  links 404, sign-in answers `AUTH_ACCOUNT_CLOSED`) and keeps everything `AccountClosure.GraceDays` (30); only an admin
+  restores it (`POST /api/admin/users/{id}/restore`, fresh unlock, audit `RestoreAccount`; the owner cannot, and a
+  suspension's Reactivate refuses a closed account, `ADMIN_ACCOUNT_CLOSED`). `ClosedAccountWorker` (every 6 h,
+  `PurgeClosedAccountsCommand`) then erases it as deletion always did (library, folder links, app events, activity, one
+  nameless `account_deleted` row, the user row and its cascades; payment rows carry no link and stay), unless an admin's
+  legal hold keeps it (`User.LegalHoldAtUtc`/`LegalHoldReason`, `POST /api/admin/users/{id}/legal-hold {hold, reason}`,
+  fresh unlock, audit `PlaceLegalHold`/`LiftLegalHold`; a reason is required; the owner is not told). The console: the
+  account's Closed and Legal hold badges, banners, Restore account and Legal hold buttons, and the Users page's Closed
+  accounts card (`GET /api/admin/accounts/closed`). The privacy policy, terms §17, the deletion page and both apps' delete
+  wording say so. Users can always close their account (Google Play and the data-protection laws require it).
 - The activity log (board-less; `Core/Entities/UserActivity`, `Application/Activity`): what accounts do, recorded where it
   happens so no client can lose it. `TokenIssuer.IssueForSignIn` writes every fresh sign-in (`sign_in`, method + client;
   a refresh or password change issues tokens but is not one; sign-ups `sign_up`), and `Api/Common/UserActivityFilter`
