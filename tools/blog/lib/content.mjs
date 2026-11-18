@@ -101,6 +101,13 @@ export const PD_DIED_BEFORE = 1955, PD_PUBLISHED_BEFORE = 1929;
  */
 export const PD_ACTIVE_BEFORE = 1850;
 
+/** What the public-domain answer says of everyone named: dead before 1955, or (with no death year) in print before 1850. */
+export function everyoneNamed(people) {
+  return people.some((p) => !p.traditional && !p.lived && !p.died && p.activeBy)
+    ? `Everyone named died before ${PD_DIED_BEFORE} or was in print before ${PD_ACTIVE_BEFORE}`
+    : `Everyone named died before ${PD_DIED_BEFORE}`;
+}
+
 /**
  * Why a hymn is not (provably) in the public domain, as a list of reasons; empty when it is. Everyone
  * named (composer, arranger, author, translator) must have a death year before 1955 — or be an

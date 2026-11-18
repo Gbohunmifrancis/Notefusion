@@ -73,6 +73,41 @@ public class BlogChecksTests
         Assert.Contains("A post titled \"How to read Tonic Solfa\" already exists.", dup.Blockers);
     }
 
+    [Fact]
+    public void A_note_to_the_writer_printed_as_the_post_is_a_blocker()
+    {
+        // The two posts that went live as "Write More Blogpost on Christmas: …", in the title, a heading and the opening.
+        var titled = BlogChecks.Check(Post(BlogSamples.GoodBody(), title: "Write More Blogpost on Christmas: 6 Carol Openings"), Ctx);
+        Assert.Contains(titled.Blockers, b => b.StartsWith("The title reads as a note to the writer (\"Write More Blogpost\")"));
+        var heading = BlogChecks.Check(Post(BlogSamples.GoodBody() + "\n\n## Why write more blogpost on Christmas carols at all?\n\nBecause.\n"), Ctx);
+        Assert.Contains(heading.Blockers, b => b.StartsWith("The heading reads as a note to the writer"));
+        var opening = BlogChecks.Check(Post("My own note to myself was short: write more blog posts on Christmas.\n\n" + BlogSamples.GoodBody()), Ctx);
+        Assert.Contains(opening.Blockers, b => b.StartsWith("The opening reads as a note to the writer (\"write more blog posts\")"));
+    }
+
+    [Theory]
+    [InlineData("Beautiful Savior Tonic Solfa for Choir: Sing It A Cappella", "\"A\" as \"a\"")]
+    [InlineData("Choir Singing Sharp? How to Fix It With 4 Solfa Drills", "\"With\" as \"with\"")]
+    [InlineData("How to Train a Choir to Sing a Cappella: 6 Solfa Steps", null)]
+    [InlineData("Christmas Carols: A Rehearsal Plan for Your Choir", null)]
+    public void A_small_word_capitalised_mid_title_is_advice(string title, string? expected)
+    {
+        var advice = BlogChecks.Check(Post(BlogSamples.GoodBody(), title: title), Ctx).Advice.Where(a => a.StartsWith("In the title, write")).ToList();
+        if (expected is null) Assert.Empty(advice);
+        else Assert.Contains(expected, Assert.Single(advice));
+    }
+
+    [Theory]
+    [InlineData("write more blogpost on Christmas", true)]
+    [InlineData("Write a blog post about carols", true)]
+    [InlineData("writing new articles for advent", true)]
+    [InlineData("How to Write a Rest in Tonic Solfa", false)]
+    [InlineData("Write Down a Song You Composed in Solfa in 6 Steps", false)]
+    [InlineData("christmas carols in tonic solfa", false)]
+    [InlineData("posts and rails of a stave", false)]
+    public void A_writer_note_is_a_request_for_a_post_not_a_post_about_writing_music(string text, bool note)
+        => Assert.Equal(note, BlogChecks.IsWriterNote(text));
+
     [Theory]
     [InlineData("https://x.example/a.jpg\"><script>alert(1)</script><meta x=\"")]
     [InlineData("/assets/blog/a.jpg onerror=alert(1)")]

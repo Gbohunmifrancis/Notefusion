@@ -428,6 +428,11 @@ public class BlogTests
         var badLink = await new CreateBlogTopicCommandHandler(f.H.Db, f.H.Clock).Handle(
             new CreateBlogTopicCommand(new BlogTopicInput("third-topic", "third", null, null, ["https://example.com"], null, null)), default);
         Assert.Equal("BLOG_TOPIC_INVALID", badLink.Error.Code);
+
+        var note = await new CreateBlogTopicCommandHandler(f.H.Db, f.H.Clock).Handle(
+            new CreateBlogTopicCommand(new BlogTopicInput("christmas-carols", "Write more blogpost on Christmas", null, null, null, null, null)), default);
+        Assert.Equal("BLOG_TOPIC_INVALID", note.Error.Code);
+        Assert.Contains("people type into Google", note.Error.Message);
     }
 
     [Fact]

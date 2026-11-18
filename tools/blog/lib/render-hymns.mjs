@@ -7,7 +7,7 @@ import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
-import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE } from "./content.mjs";
+import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE, everyoneNamed } from "./content.mjs";
 import { CCEH, tuneIndexItem } from "./render-tunes.mjs";
 import { identifyCallout, IDENTIFY_PATH } from "./render-identify.mjs";
 import { personKey } from "./collections.mjs";
@@ -17,10 +17,13 @@ import { pdfPath } from "./render-pdf.mjs";
 const DIATONIC = ["d", "r", "m", "f", "s", "l", "t"];
 const TIME_WORDS = { "2/4": "two crotchet beats", "3/4": "three crotchet beats", "4/4": "four crotchet beats", "6/8": "two dotted-crotchet beats (six quavers)", "3/2": "three minim beats", "9/8": "three dotted-crotchet beats (nine quavers)", "12/8": "four dotted-crotchet beats (twelve quavers)", "2/2": "two minim beats", "6/4": "six crotchet beats (two dotted minims)", "8/4": "eight crotchet beats", "9/4": "nine crotchet beats (three dotted minims)" };
 
-/** A person's dates as the source gives them: "(1725–1807)", "(died 1604)", "(5th century)", "(fl. c. 1400)". */
-function years(p) { return p.traditional ? "" : p.lived ? ` (${p.lived})` : p.born ? ` (${p.born}–${p.died})` : ` (died ${p.died})`; }
-/** "died in 1807", or for a writer the source dates only roughly, "lived in the 5th century". */
-function diedPhrase(p) { return p.lived ? (/^fl\./.test(p.lived) ? `${p.name} lived around ${p.lived.replace(/^fl\.\s*c\.\s*/, "")}` : `${p.name} lived in the ${p.lived}`) : `${p.name} died in ${p.died}`; }
+/**
+ * A person's dates as the source gives them: "(1725–1807)", "(died 1604)", "(5th century)", "(fl. c. 1400)", and for
+ * one known only by when their work was in print, "(fl. 1676)" — as the tune pages and collections write them.
+ */
+function years(p) { return p.traditional ? "" : p.lived ? ` (${p.lived})` : !p.died ? (p.activeBy ? ` (fl. ${p.activeBy})` : "") : p.born ? ` (${p.born}–${p.died})` : ` (died ${p.died})`; }
+/** "died in 1807"; for a writer the source dates only roughly, "lived in the 5th century"; with no death year, "'s work dates from 1676". */
+function diedPhrase(p) { return p.lived ? (/^fl\./.test(p.lived) ? `${p.name} lived around ${p.lived.replace(/^fl\.\s*c\.\s*/, "")}` : `${p.name} lived in the ${p.lived}`) : !p.died && p.activeBy ? `${p.name}'s work dates from ${p.activeBy}` : `${p.name} died in ${p.died}`; }
 
 export const OHP = { name: "Open Hymnal Project", url: "http://openhymnal.org/", copying: "http://openhymnal.org/copying.html", editor: "Brian J. Dumont" };
 
@@ -106,8 +109,10 @@ export function hymnPageTitle(h, { parts = false } = {}) {
     `${n} — Tonic Solfa & Sheet Music (${doh})`,
     `${n} in Tonic Solfa (${doh})`,
   ];
-  // A long name keeps its words: "in Tonic Solfa" is what the page is found by, the doh what it can lose.
-  return tries.find((t) => t.length <= TITLE_MAX) || `${n} in Tonic Solfa`;
+  // A long name keeps its words: "Tonic Solfa" is what the page is found by, the doh what it can lose. A name too long
+  // even for that puts "Tonic Solfa" first, where Google's cut of a long title cannot reach it.
+  tries.push(`${n} in Tonic Solfa`);
+  return tries.find((t) => t.length <= TITLE_MAX) || `Tonic Solfa: ${n}`;
 }
 
 /** The FAQ answer about four parts, for a carol in the Christmas carol pack: shown in full for the free one, else the pack. */
@@ -126,7 +131,7 @@ function faqFor(h, carol = null) {
     { q: `What is the doh of ${n}?`, a: `In this version, in ${v.key}, doh is ${v.doh}. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.` },
     { q: `What note does ${n} start on?`, a: `It starts on ${v.first.solfa} (${v.first.letter} in ${v.key})${v.pickupWord ? `, a pickup on ${v.pickupWord} before the first full bar` : ""}. Find doh first, then sing up or down to ${v.first.solfa}.` },
     ...partsFaq(h, carol),
-    { q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. Everyone named died before ${PD_DIED_BEFORE} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` },
+    { q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. ${everyoneNamed([...h.text, ...h.tuneData.music])} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` },
   ];
 }
 
@@ -262,7 +267,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
 
   const personLd = (p) => {
     const page = personByKey.get(personKey(p));
-    return { "@type": "Person", name: p.name, ...(p.born && !p.lived ? { birthDate: String(p.born) } : {}), ...(p.lived ? {} : { deathDate: String(p.died) }), ...(page ? { url: ORIGIN + page.url } : {}) };
+    return { "@type": "Person", name: p.name, ...(p.born && !p.lived ? { birthDate: String(p.born) } : {}), ...(p.lived || !p.died ? {} : { deathDate: String(p.died) }), ...(page ? { url: ORIGIN + page.url } : {}) };
   };
   const composers = t.music.filter((p) => !p.traditional).map(personLd);
   const ld = [

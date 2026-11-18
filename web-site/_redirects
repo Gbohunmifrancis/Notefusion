@@ -1,3 +1,8 @@
 # Permanent moves of pages Google may still hold (Workers static assets read this file; no Worker code runs).
 # William Chatterton Dix had two writer pages while three hymns gave his death as 1865 (he died in 1898).
 /hymns/people/william-chatterton-dix-1837-1865 /hymns/people/william-chatterton-dix 301
+# Nürnberg (1676) is the hymn book HEINLEIN was printed in, not a composer: it had a writer page of its own.
+/hymns/people/nurnberg /hymns/tunes/heinlein 301
+# Two Christmas posts went live titled with the request typed into the blog writer (migration RetitleChristmasBlogPosts).
+/blog/write-more-blogpost-on-christmas-2 /blog/how-to-count-in-christmas-carols 301
+/blog/write-more-blogpost-on-christmas /blog/christmas-carol-openings-in-tonic-solfa 301

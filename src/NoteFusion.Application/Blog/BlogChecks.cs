@@ -132,6 +132,10 @@ public static partial class BlogChecks
             blockers.Add("The post contains raw HTML (a <tag>); use Markdown only.");
         if (title.Length > 0 && ctx.OtherLivePosts.Any(p => string.Equals(p.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)))
             blockers.Add($"A post titled \"{title}\" already exists.");
+        // A note to the writer read as the post's own words: "Write More Blogpost on Christmas" went live twice, in the
+        // title, the headings and the opening, before anyone read it.
+        if (WriterNoteIn(post) is { } note)
+            blockers.Add($"The {note.Where} reads as a note to the writer (\"{note.Words}\"); write it for the reader, about the search the post answers.");
 
         var links = Links(body);
         var faqLinks = post.Faq.SelectMany(f => FaqLink().Matches(f.Answer ?? string.Empty).Select(m => m.Groups[1].Value)).ToList();
@@ -148,6 +152,9 @@ public static partial class BlogChecks
         // ── Advice: quality.mjs ────────────────────────────────────────────────────────────────
         if (title.Length < TitleMin || title.Length > TitleMax)
             advice.Add($"The title is {title.Length} characters; it must be {TitleMin}–{TitleMax}.");
+        // Title case keeps articles and short joining words small mid-title: "Sing It a Cappella", "Fix It with 4 Drills".
+        if (SmallWordCapitalised().Match(title) is { Success: true } small)
+            advice.Add($"In the title, write \"{small.Groups[1].Value}\" as \"{small.Groups[1].Value.ToLowerInvariant()}\": articles and short joining words stay lower case mid-title.");
         if (desc.Length < DescMin || desc.Length > DescMax)
             advice.Add($"The description is {desc.Length} characters; it must be {DescMin}–{DescMax}.");
         var words = CountWords(prose);
@@ -362,6 +369,39 @@ public static partial class BlogChecks
 
     [GeneratedRegex(@"[A-Za-zÀ-ÿ0-9'’]+")]
     private static partial Regex Word();
+
+    /// <summary>
+    /// Whether the words ask for a post rather than being one: "write more blogpost on Christmas", "write a blog post
+    /// about…", "blogpost". A topic typed so is the brief, not the search phrase, and was printed as a title.
+    /// </summary>
+    public static bool IsWriterNote(string? text) => WriterNote().IsMatch(text ?? string.Empty);
+
+    /// <summary>Where a post carries a note to the writer: its title, description, a heading or its opening 150 words.</summary>
+    public static (string Where, string Words)? WriterNoteIn(BlogCheckInput post)
+    {
+        var prose = StripFences(post.Body ?? string.Empty);
+        var opening = string.Join(' ', Word().Matches(Heading().Replace(prose, " ")).Take(150).Select(m => m.Value));
+        (string, string)[] fields =
+        [
+            ("title", post.Title),
+            ("description", post.Description),
+            .. Heading().Matches(prose).Select(m => ("heading", m.Value.Trim())),
+            ("opening", opening),
+        ];
+        foreach (var (where, text) in fields)
+            if (WriterNote().Match(text ?? string.Empty) is { Success: true } m)
+                return (where, m.Value);
+        return null;
+    }
+
+    [GeneratedRegex(@"\bblog\s?posts?\b|\b(?:write|writing)\s+(?:(?:more|a|an|another|some|new)\s+)?(?:blog\s?)?(?:posts|post|articles?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex WriterNote();
+
+    [GeneratedRegex(@"^ {0,3}#{2,6} [^\n]*$", RegexOptions.Multiline)]
+    private static partial Regex Heading();
+
+    [GeneratedRegex(@"(?<![:?!.—–-]) (A|An|The|And|Or|Nor|But|Of|To|At|By|For|With|Via) (?=\S)")]
+    private static partial Regex SmallWordCapitalised();
 
     [GeneratedRegex(@"^#\s", RegexOptions.Multiline)]
     private static partial Regex H1();
