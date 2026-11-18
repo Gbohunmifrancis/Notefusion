@@ -7,6 +7,12 @@ import { ORIGIN, PAGE_SIZE, DEFAULT_OG, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml, humanDate, countWords } from "./util.mjs";
 import { page, breadcrumbs, breadcrumbLd, PUBLISHER, ctaBox, icon } from "./layout.mjs";
 import { renderMarkdown, renderInline } from "./markdown.mjs";
+import { coverImg } from "./cover-images.mjs";
+
+// How wide a cover is drawn (blog.css): a post's at the 680px measure inside a 16px gutter; the front page's feature
+// in the left of two columns from 760px up.
+const POST_SIZES = "(min-width: 712px) 680px, calc(100vw - 32px)";
+const FEATURE_SIZES = "(min-width: 760px) 520px, calc(100vw - 32px)";
 
 const WORDS_PER_MINUTE = 200;
 
@@ -77,7 +83,7 @@ function story(p, headingLevel = 2) {
 /** The newest post, set large at the top of the blog's front page. */
 function feature(p) {
   const a = p.authorInfo;
-  const cover = p.cover ? `<a class="feature-cover" href="${p.url}" tabindex="-1" aria-hidden="true"><img src="${escapeHtml(p.cover.src)}" alt="" width="${p.cover.width}" height="${p.cover.height}"></a>` : "";
+  const cover = p.cover ? `<a class="feature-cover" href="${p.url}" tabindex="-1" aria-hidden="true">${coverImg(p.cover, { alt: "", sizes: FEATURE_SIZES })}</a>` : "";
   return `<article class="feature${p.cover ? " has-cover" : ""}" aria-labelledby="feature-title">
   ${cover}
   <div class="feature-text">
@@ -158,7 +164,7 @@ export function renderPost(post, { posts, authors, hymnsBySlug }) {
   const hymnsHtml = post.hymnsUsed.length ? `<section class="side-list" aria-labelledby="hymns-in-post"><h2 id="hymns-in-post">Hymns in this post</h2><ul>${post.hymnsUsed.map((s) => hymnsBySlug.get(s)).map((h) => `<li><a href="/hymns/${h.slug}">${escapeHtml(h.title)}</a> <span>in Tonic Solfa, ${escapeHtml(h.view.header.replace(/^Doh/, "doh"))}</span></li>`).join("")}</ul></section>` : "";
   const rel = related(post, posts);
   const relHtml = rel.length ? `<section class="related" aria-labelledby="related-title"><h2 id="related-title">Keep reading</h2><div class="story-list">${rel.map((p) => story(p, 3)).join("\n")}</div></section>` : "";
-  const cover = post.cover ? `<figure class="cover"><img src="${escapeHtml(post.cover.src)}" alt="${escapeHtml(post.cover.alt)}" width="${post.cover.width}" height="${post.cover.height}" fetchpriority="high"></figure>` : "";
+  const cover = post.cover ? `<figure class="cover">${coverImg(post.cover, { alt: post.cover.alt, sizes: POST_SIZES, attrs: ' fetchpriority="high"' })}</figure>` : "";
   const updated = post.updated && post.updated !== post.date ? `<span>Updated <time datetime="${post.updated}">${humanDate(post.updated)}</time></span>` : "";
 
   const body = `${breadcrumbs(crumbs)}
