@@ -11,10 +11,11 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Admin.Security;
 
 /// <summary>What one run of the security alert told the admins.</summary>
-public sealed record AdminSecurityRun(int SignIns, int Browsers, int Passkeys, int Probes, int Lockouts = 0)
+/// <param name="Asked">Admin sign-ins from a new device or network the admin was emailed about.</param>
+public sealed record AdminSecurityRun(int SignIns, int Browsers, int Passkeys, int Probes, int Lockouts = 0, int Asked = 0)
 {
     public static readonly AdminSecurityRun Nothing = new(0, 0, 0, 0);
-    public int Total => SignIns + Browsers + Passkeys + Probes + Lockouts;
+    public int Total => SignIns + Browsers + Passkeys + Probes + Lockouts + Asked;
 }
 
 /// <summary>
@@ -40,10 +41,12 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
     private readonly AdminProbeLog _probes;
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<SendAdminSecurityAlertsCommandHandler> _logger;
+    private readonly AdminSecurityNotices? _notices;
+    private readonly ISecureTokenGenerator? _tokens;
 
     public SendAdminSecurityAlertsCommandHandler(
         IApplicationDbContext db, IWebPushSender webPush, IPushSender push, AdminProbeLog probes, IDateTimeProvider clock,
-        ILogger<SendAdminSecurityAlertsCommandHandler> logger)
+        ILogger<SendAdminSecurityAlertsCommandHandler> logger, AdminSecurityNotices? notices = null, ISecureTokenGenerator? tokens = null)
     {
         _db = db;
         _webPush = webPush;
@@ -51,6 +54,8 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
         _probes = probes;
         _clock = clock;
         _logger = logger;
+        _notices = notices;
+        _tokens = tokens;
     }
 
     public async Task<Result<AdminSecurityRun>> Handle(SendAdminSecurityAlertsCommand request, CancellationToken ct)
@@ -88,6 +93,8 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             .Select(u => u.FullName)
             .Take(SendAdminSecurityAlertsCommand.MaxPerRun).ToListAsync(ct);
         var probes = _probes.Drain(_clock.UtcNow);
+        var asked = await AskAboutNewDevicesAsync(ct);
+        await EmailAsync(probes, lockouts, ct);
 
         var alerts = new List<WebPushNotification>();
         alerts.AddRange(signIns.Select(s => AdminSecurityAlertCopy.SignIn(s.FullName, s.Detail, s.Client)));
@@ -101,7 +108,7 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
             alerts.Add(AdminSecurityAlertCopy.Probed(probes.Sum(p => p.Requests), probes.Count));
         }
         if (alerts.Count == 0)
-            return AdminSecurityRun.Nothing;
+            return AdminSecurityRun.Nothing with { Asked = asked };
 
         var phones = await AdminAlertDevices.ReadAsync(AdminAlertDevices.Query(_db), _db, ct);
         foreach (var alert in alerts)
@@ -112,7 +119,63 @@ public sealed class SendAdminSecurityAlertsCommandHandler : IRequestHandler<Send
                     alert.Title, alert.Body, new Dictionary<string, string> { ["kind"] = "security" },
                     Sound: "default", ChannelId: "admin-activity", TimeToLiveSeconds: SendAdminSecurityAlertsCommand.TimeToLiveSeconds), ct);
         }
-        return new AdminSecurityRun(signIns.Count, browsers.Count, passkeys.Count, probes.Count, lockouts.Count);
+        return new AdminSecurityRun(signIns.Count, browsers.Count, passkeys.Count, probes.Count, lockouts.Count, asked);
+    }
+
+    /// <summary>
+    /// Each new admin sign-in: known when it is the admin's own device on a network they have used, else asked about by
+    /// email (the account's own admin with a link to answer, every other admin told).
+    /// </summary>
+    private async Task<int> AskAboutNewDevicesAsync(CancellationToken ct)
+    {
+        if (_notices is null || _tokens is null)
+            return 0;
+        var fresh = await _db.AdminSignIns.Where(s => s.Status == AdminSignInStatus.New)
+            .OrderBy(s => s.AtUtc).Take(SendAdminSecurityAlertsCommand.MaxPerRun * 4).ToListAsync(ct);
+        var asks = new List<(AdminSignIn SignIn, string Token)>();
+        foreach (var signIn in fresh)
+        {
+            if (await AdminSignInRules.IsFamiliarAsync(_db, signIn, ct))
+            {
+                signIn.MarkKnown();
+                continue;
+            }
+            var token = _tokens.GenerateToken();
+            signIn.Ask(AdminSecurityLinks.Hash(token), _clock.UtcNow);
+            asks.Add((signIn, token));
+        }
+        if (fresh.Count == 0)
+            return 0;
+        // Saved before the email goes, so a link is never sent for a question that is not on record.
+        await _db.SaveChangesAsync(ct);
+        foreach (var (signIn, token) in asks)
+        {
+            var owner = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == signIn.UserId, ct);
+            if (owner is not null)
+                await _notices.NewDeviceAsync(owner, signIn, token, ct);
+        }
+        return asks.Count;
+    }
+
+    /// <summary>The quick mail beside the pushes: a probing address (with a block to start) and an account locked by wrong passwords.</summary>
+    private async Task EmailAsync(IReadOnlyList<AdminProbe> probes, IReadOnlyList<string> lockouts, CancellationToken ct)
+    {
+        if (_notices is null || _tokens is null)
+            return;
+        var now = _clock.UtcNow;
+        foreach (var probe in probes)
+        {
+            var key = AdminNetworkKeys.AddressKey(probe.Address);
+            if (key is null || await _db.BlockedAddresses.AnyAsync(b => b.AddressKey == key && b.BlockedAtUtc != null && b.UntilUtc > now, ct))
+                continue;
+            var token = _tokens.GenerateToken();
+            _db.BlockedAddresses.Add(BlockedAddress.Propose(key,
+                $"{probe.Requests} refused admin requests in {(int)AdminProbeLog.Window.TotalMinutes} minutes", AdminSecurityLinks.Hash(token), now));
+            await _db.SaveChangesAsync(ct);
+            await _notices.ProbedAsync(probe.Requests, token, ct);
+        }
+        foreach (var name in lockouts)
+            await _notices.LockedOutAsync(name, ct);
     }
 }
 

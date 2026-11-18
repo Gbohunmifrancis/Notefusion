@@ -73,9 +73,16 @@ public sealed class AdminProbeMiddleware
 
     public async Task InvokeAsync(HttpContext context, AdminProbeLog probes, IClientIpAddress address, IDateTimeProvider clock)
     {
+        var adminRoute = context.Request.Path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase);
+        // A blocked address gets the 404 of a route that is not there, whatever it sends (AdminAddressBlock).
+        if (adminRoute && await AdminAddressBlock.IsBlockedAsync(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            probes.Record(address.Current, clock.UtcNow);
+            return;
+        }
         await _next(context);
-        if (!context.Request.Path.StartsWithSegments("/api/admin", StringComparison.OrdinalIgnoreCase)
-            || context.User.IsInRole(nameof(UserRole.Admin)))
+        if (!adminRoute || context.User.IsInRole(nameof(UserRole.Admin)))
             return;
 
         // The right path with the wrong verb is answered 405 with an Allow header by routing itself, before any policy
@@ -87,5 +94,25 @@ public sealed class AdminProbeMiddleware
         }
         if (context.Response.StatusCode == StatusCodes.Status404NotFound)
             probes.Record(address.Current, clock.UtcNow);
+    }
+}
+
+/// <summary>
+/// Whether the request comes from an address kept away from the admin routes and admin accounts
+/// (<see cref="BlockedAddresses"/>: an admin said a sign-in from it was not them, or blocked it for probing).
+/// </summary>
+public static class AdminAddressBlock
+{
+    public static Task<bool> IsBlockedAsync(HttpContext context)
+    {
+        // The app always has these; a request built bare (a unit test of a middleware) has nothing to block with.
+        var services = context.RequestServices;
+        if (services?.GetService<BlockedAddresses>() is not { } blocked
+            || services.GetService<IApplicationDbContext>() is not { } db
+            || services.GetService<IClientIpAddress>() is not { } ip
+            || services.GetService<IDateTimeProvider>() is not { } clock
+            || AdminNetworkKeys.AddressKey(ip.Current) is not { } key)
+            return Task.FromResult(false);
+        return blocked.IsBlockedAsync(db, key, clock.UtcNow, context.RequestAborted);
     }
 }

@@ -46,7 +46,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `AdminProbeLog`, in memory), and `AdminSecurityAlertWorker`
   (30 s, `SendAdminSecurityAlertsCommand`, `AdminSecurityAlerts__Enabled`) tells every admin's console and phone of an admin
   sign-in, a newly remembered browser, an added passkey, an admin account locked by 5 wrong passwords, and 10 refused requests in 10 minutes from one address (once an
-  hour each; the address goes to the log). The console is served with a content policy and HSTS (`web-admin/public/_headers`:
+  hour each; the address goes to the log). Beside those pushes, mail (`EmailKind.AdminSecurity`, essential, at most
+  `EmailBudget.AdminSecurityPerDay` 40 a day; `Admin/Security/AdminSignIns.cs`): every sign-in to an admin account is kept
+  (`AdminSignIn`, by `TokenIssuer.IssueForSignIn`: the device as `IClientApp.Platform` names it and SHA-256 hashes of the
+  subscriber and its IPv4 /16 or IPv6 /48, never the address), and the alert marks one Known when the same device on the same
+  network signed in before (Known or Confirmed, 180 days) or else emails every admin, the account's own with "Review this
+  sign-in" (`/api/security/sign-ins/{token}`, anonymous, single use, 3 days; the GET only shows the page, its buttons POST
+  `…/yes` or `…/no`, rate limit `auth-credentials`). "No" is `AdminLockdown`: `User.SessionsEndedAtUtc` (every token
+  issued before it refused by `ActiveAccountChecks`, access tokens included, the same second too), refresh tokens revoked,
+  browsers and phone keys retired, passkeys added since that sign-in deleted, the password replaced and a reset link sent,
+  the address blocked 30 days (`BlockedAddress`; `BlockedAddresses` re-read every minute: an admin route from it is the bare
+  404 and an admin account's token from it is refused, nobody else's), the audit log (`SecureAdminAccount`) and every admin
+  told by mail, console and phone. A probing address is emailed with "Review and block" (`/api/security/blocks/{token}`,
+  a proposed `BlockedAddress` started by its button, `BlockAddress` in the audit log); a lockout is emailed too. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
   Web push (the web app with its tab closed): `WebPushSubscription` rows (unique endpoint, known push services only,

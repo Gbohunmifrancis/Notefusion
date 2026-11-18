@@ -427,7 +427,9 @@ export type AuditAction =
   | "ReadNotesDeclined"
   | "BlockNotes"
   | "UnblockNotes"
-  | "ClearNotesPause";
+  | "ClearNotesPause"
+  | "SecureAdminAccount"
+  | "BlockAddress";
 
 /**
  * One line of the audit trail. The emails are stored snapshots rather than joins, so a row still

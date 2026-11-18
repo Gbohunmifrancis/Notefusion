@@ -1,4 +1,3 @@
-using System.Net;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -48,53 +47,7 @@ public sealed class EmailController : ApiControllerBase
         return result.IsSuccess ? Ok() : BadRequest();
     }
 
-    /// <summary>Nothing loads or runs on the page; its one form may post back here.</summary>
-    internal const string PagePolicy =
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
-
     private ContentResult Page(int status, string heading, string message, string? confirmToken = null)
-    {
-        Response.Headers.ContentSecurityPolicy = PagePolicy;
-        var form = confirmToken is null
-            ? string.Empty
-            : $"<form method=\"post\" action=\"/api/email/unsubscribe/confirm?token={WebUtility.HtmlEncode(Uri.EscapeDataString(confirmToken))}\"><button type=\"submit\">Unsubscribe</button></form>";
-        return new ContentResult
-        {
-        StatusCode = status,
-        ContentType = "text/html; charset=utf-8",
-        Content = $$"""
-            <!DOCTYPE html>
-            <html lang="en">
-            <head>
-              <meta charset="utf-8" />
-              <meta name="viewport" content="width=device-width,initial-scale=1" />
-              <meta name="robots" content="noindex" />
-              <title>{{WebUtility.HtmlEncode(heading)}} · NoteFusion</title>
-              <style>
-                body { margin: 0; background: #f4f7fc; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
-                main { max-width: 480px; margin: 12vh auto 0; padding: 32px 24px; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; }
-                h1 { font-size: 22px; margin: 0 0 12px; }
-                p { color: #5d6d82; line-height: 1.6; margin: 0 0 16px; }
-                a { color: #2563eb; }
-                button { min-height: 48px; padding: 0 20px; margin: 0 0 16px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font: inherit; font-weight: 600; font-size: 16px; cursor: pointer; }
-                @media (prefers-color-scheme: dark) {
-                  body { background: #09090b; color: #f1f5f9; }
-                  main { background: #18181b; border-color: #27272a; }
-                  p { color: #a1a1aa; }
-                  a { color: #60a5fa; }
-                }
-              </style>
-            </head>
-            <body>
-              <main>
-                <h1>{{WebUtility.HtmlEncode(heading)}}</h1>
-                <p>{{WebUtility.HtmlEncode(message)}}</p>
-                {{form}}
-                <p><a href="https://notefusion.studio">notefusion.studio</a></p>
-              </main>
-            </body>
-            </html>
-            """,
-        };
-    }
+        => PlainPage.Render(Response, status, heading, [message],
+            confirmToken is null ? [] : [new PlainPageButton("Unsubscribe", $"/api/email/unsubscribe/confirm?token={Uri.EscapeDataString(confirmToken)}")]);
 }

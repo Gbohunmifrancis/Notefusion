@@ -9,9 +9,18 @@ namespace NoteFusion.Api.Auth;
 /// <param name="Exists">False when the account has been deleted since its token was issued.</param>
 /// <param name="IsActive">False when the account has been suspended.</param>
 /// <param name="Role">The role the account holds now, whatever its token says.</param>
-public sealed record UserAccess(bool Exists, bool IsActive, UserRole Role)
+/// <param name="SessionsEndedAtUtc">Tokens issued before this are refused (an admin's "not me").</param>
+public sealed record UserAccess(bool Exists, bool IsActive, UserRole Role, DateTime? SessionsEndedAtUtc = null)
 {
     public static readonly UserAccess Missing = new(false, false, UserRole.User);
+
+    /// <summary>
+    /// Whether a token issued at <paramref name="issuedAtUtc"/> came after the sessions were ended. A token's issue time is
+    /// in whole seconds, so one issued in the same second as the end is refused too.
+    /// </summary>
+    public bool IssuedAfterSessionsEnded(DateTime issuedAtUtc)
+        => SessionsEndedAtUtc is not { } ended
+           || issuedAtUtc > new DateTime(ended.Ticks - ended.Ticks % TimeSpan.TicksPerSecond, DateTimeKind.Utc);
 
     /// <summary>True when an access token for this account may still be honoured at all.</summary>
     public bool CanSignIn => Exists && IsActive;
@@ -48,7 +57,7 @@ public sealed class UserAccessCache
         var access = await db.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new UserAccess(true, u.IsActive, u.Role))
+            .Select(u => new UserAccess(true, u.IsActive, u.Role, u.SessionsEndedAtUtc))
             .FirstOrDefaultAsync(ct) ?? UserAccess.Missing;
 
         _cache.Set(key, access, Lifetime);

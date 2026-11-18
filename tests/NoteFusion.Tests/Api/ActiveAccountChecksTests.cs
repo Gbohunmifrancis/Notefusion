@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
 using NoteFusion.Api.Auth;
+using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
 using NoteFusion.Tests.Support;
@@ -91,6 +93,58 @@ public class ActiveAccountChecksTests
         // Within UserAccessCache.Lifetime the earlier answer stands; that window is the documented cost.
         Assert.True((await cache.GetAsync(user.Id, h.Db, default)).CanSignIn);
         Assert.True(UserAccessCache.Lifetime <= TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task A_token_issued_before_an_admin_said_not_me_is_refused_and_a_newer_one_is_not()
+    {
+        // Access tokens carry the real time they were issued, so the sessions' end is set around it.
+        using var h = new TestHarness(DateTime.UtcNow);
+        var admin = Seed(h, admin: true);
+        var token = h.Jwt.GenerateAccessToken(admin).Value;
+
+        admin.EndSessions(DateTime.UtcNow.AddSeconds(1));
+        h.Db.SaveChanges();
+        Assert.NotNull((await ValidateToken(h, admin.Id, token)).Result?.Failure);
+
+        admin.EndSessions(DateTime.UtcNow.AddMinutes(-1));   // ended before this token was issued
+        h.Db.SaveChanges();
+        Assert.Null((await ValidateToken(h, admin.Id, token)).Result?.Failure);
+    }
+
+    [Fact]
+    public async Task An_admin_token_from_a_blocked_address_is_refused_and_a_member_s_is_not()
+    {
+        using var h = new TestHarness();
+        var admin = Seed(h, admin: true);
+        var member = Seed(h, admin: false, email: "member@example.com");
+        h.Db.BlockedAddresses.Add(BlockedAddress.Block(AdminNetworkKeys.AddressKey("185.220.101.4")!, "test", null, h.Clock.UtcNow));
+        h.Db.SaveChanges();
+
+        Assert.NotNull((await ValidateToken(h, admin.Id, h.Jwt.GenerateAccessToken(admin).Value, "185.220.101.4")).Result?.Failure);
+        Assert.Null((await ValidateToken(h, admin.Id, h.Jwt.GenerateAccessToken(admin).Value, "102.89.34.17")).Result?.Failure);
+        Assert.Null((await ValidateToken(h, member.Id, h.Jwt.GenerateAccessToken(member).Value, "185.220.101.4")).Result?.Failure);
+    }
+
+    private static async Task<TokenValidatedContext> ValidateToken(TestHarness h, Guid userId, string token, string address = "102.89.34.17")
+    {
+        var services = new ServiceCollection()
+            .AddSingleton(new UserAccessCache(new MemoryCache(new MemoryCacheOptions())))
+            .AddSingleton<IApplicationDbContext>(h.Db)
+            .AddSingleton(new BlockedAddresses())
+            .AddSingleton<IClientIpAddress>(new StubClientIpAddress(address))
+            .AddSingleton<IDateTimeProvider>(h.Clock)
+            .BuildServiceProvider();
+        var context = new TokenValidatedContext(
+            new DefaultHttpContext { RequestServices = services },
+            new AuthenticationScheme(JwtBearerDefaults.AuthenticationScheme, null, typeof(JwtBearerHandler)),
+            new JwtBearerOptions())
+        {
+            Principal = Principal(userId),
+            SecurityToken = new JsonWebToken(token),
+        };
+        await ActiveAccountChecks.RejectInactiveAccountAsync(context);
+        return context;
     }
 
     private static User Seed(TestHarness h, bool admin, string email = "pat@notefusion.studio")

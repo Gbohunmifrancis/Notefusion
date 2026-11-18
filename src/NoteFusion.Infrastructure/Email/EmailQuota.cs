@@ -64,14 +64,14 @@ public sealed class EmailQuota : IEmailQuota
                 return false;
 
             var dayAgo = now - EmailBudget.Day;
-            if (kind == EmailKind.AdminNotice)
+            if (EmailBudget.DailyCeiling(kind) is int ceiling)
             {
                 var notices = await _db.EmailSends.CountAsync(s => s.Kind == kind && s.SentAtUtc > dayAgo, ct);
-                if (notices < EmailBudget.AdminNoticesPerDay)
+                if (notices < ceiling)
                     return true;
                 _logger.LogWarning(
-                    "Admin notice email held back: {EmailsSent} sent in 24 hours (at most {EmailLimit}). The console and phones are still told.",
-                    notices, EmailBudget.AdminNoticesPerDay);
+                    "{EmailKind} email held back: {EmailsSent} sent in 24 hours (at most {EmailLimit}). The console and phones are still told.",
+                    kind, notices, ceiling);
                 return false;
             }
 
