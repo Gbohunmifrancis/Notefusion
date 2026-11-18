@@ -1326,6 +1326,22 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   FAQ answer on four parts. The Christmas occasion page is the carols' hub (its own title, the best known first, the pack's
   box, an FAQ with its markup; `OCCASIONS` `carolPack`/`faq`), linked from every page's footer. Migration
   `QueueSeasonBlogTopics` put 15 Advent, Christmas and crossover-night topics at the front of the blog writer's queue.
+- The rehearsal kit (Pro, web `/app`: the sheet's "Rehearsal kit" action, `kit-section` in `TOOL_LOCKS`; `assets/rehearsal-kit.js`
+  + `.css`, pure `kit-rules.js` with `tests/kit-rules.test.mjs`, loaded on first open): from any sheet, the four parts (written
+  by `harmoniseCurrent`, the "Four parts" harmoniser, when it has none), a practice track per voice (that voice loud, the others
+  0.3, a bar of count-in, the choir's key −5…+6, SATB or SAT, slower) played or sent/saved one by one or all at once, the parts
+  PDF (`renderPartsPdf`: the four voices in solfa stacked a system at a time, each bar padded to its widest voice,
+  `kit-rules.js` `stackedLines`, named from the soprano's doh) and one choir link (the sheet's share link with `&learn=1`,
+  `choirLink`). The shared sheet (`app/sheet`, `assets/sheet.js` `setupLearn`) has "Learn your part" on any sheet with parts:
+  the singer picks a voice (kept as `nf.shared.part`), hears it loud, and saves their own track; no account. Tracks are made on
+  the device by `assets/part-audio.js` (the rehearsal piano, live or rendered, Ogg Opus by WebCodecs else WAV), which the carol
+  pack plays through too. Phone: not yet.
+- Live Tonic Solfa (`/tools/live-tonic-solfa`, a tool page with `live: true`, free, no account; `assets/live-solfa.js`, pure,
+  `tests/live-solfa.test.mjs`, and `live-solfa-page.js` + `.css`): the microphone read in the browser (`pitch-track.js`'s YIN,
+  nothing recorded or sent), a note held 110 ms within 0.6 st becomes a note, the doh is chosen or sung (the first note held
+  500 ms, which also sets the singer's own tuning), and the notes are named by the solfa engine (`choir.js` `label`, octave
+  marks and all, renamed as the next note shows where a chromatic went); the syllable now, the tuning word and cents, the
+  modulator needle and the line to copy.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans (standard and regional), never naira, choir, one song or Google Play.

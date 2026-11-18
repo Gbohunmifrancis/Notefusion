@@ -1,0 +1,22 @@
+/* The rehearsal kit (assets/rehearsal-kit.js), in the result's tool pop-up. Phone first; the app's own tokens. */
+.kit-head { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+.kit-step { padding: 16px 0; border-top: 1px solid var(--line); }
+.kit-step:first-of-type { border-top: 0; padding-top: 8px; }
+.kit-step h3 { margin: 0 0 4px; font-size: 17px; }
+.kit-lead { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.kit-said { margin: 10px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.kit-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.kit-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.kit-field select { min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.kit-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.kit-seg button { min-height: 44px; padding: 0 12px; border: 0; background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+.kit-seg button[aria-checked="true"] { background: var(--blue, #2563eb); color: #fff; }
+.kit-tracks { list-style: none; margin: 0 0 12px; padding: 0; }
+.kit-track { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.kit-track-name { flex: 1; min-width: 0; font-weight: 600; }
+.kit-track.is-playing .kit-track-name { color: var(--blue, #2563eb); }
+.kit-track-acts { display: flex; gap: 4px; }
+.kit-play { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.kit-track.is-playing .kit-play { background: var(--blue, #2563eb); border-color: transparent; color: #fff; }
+.kit-link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 400px) { .kit-track-acts .btn { padding: 0 8px; } }

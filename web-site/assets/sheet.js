@@ -107,7 +107,12 @@
       });
     }
     setupPlayer();
+    if (parts) setupLearn(data);
     hide($("loading")); show($("sheet"));
+    if (parts && params.get("learn")) {
+      var card = $("learn-card"); card.classList.add("is-called");
+      setTimeout(function () { card.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50);
+    }
   }
 
   function renderSolfa() {
@@ -172,6 +177,67 @@
       for (var i = 0; i < cells.length; i++) if (cells[i].beat <= t.beat + 1e-6) now = i;
       cells.forEach(function (c, i) { c.el.className = t.playing && i === now ? "now" : ""; });
     });
+  }
+
+  /**
+   * Learn your part (the rehearsal kit's choir link opens here, ?learn=1): the singer picks a voice, remembered on this
+   * device, and hears it loud with the others soft after a bar of count-in, or saves it as a track
+   * (assets/part-audio.js, the kit's and the carol pack's own sound). Nothing is uploaded.
+   */
+  var PART_KEY = "nf.shared.part";
+  function setupLearn(data) {
+    var K = window.NfKitRules, T = window.NfCarolTracks, A = window.NfPartAudio;
+    if (!K || !T || !A) return;
+    var song = K.songFromSheet({ key: data.key, timeSignature: data.timeSignature, tempo: data.tempoBpm, notes: data.notes || [], parts: data.parts }, { id: token || folderItem, title: data.title || "Shared sheet" });
+    var sets = K.setsFor(song);
+    if (!sets.length) return;
+    var set = sets[0], voices = T.voicesOf(set), chosen = null, live = null;
+    try { chosen = localStorage.getItem(PART_KEY); } catch (e) { /* no storage */ }
+    if (voices.indexOf(chosen) < 0) chosen = null;
+    var box = $("learn-voices"), play = $("learn-play"), save = $("learn-save"), said = $("learn-said");
+    function choice() { return { set: set, shift: 0, speed: Number($("learn-speed").value) || 1 }; }
+    function track() { return T.tracksFor(set).filter(function (t) { return t.id === chosen; })[0]; }
+    function pick(v) {
+      chosen = v; stopLive();
+      try { localStorage.setItem(PART_KEY, v); } catch (e) { /* no storage */ }
+      box.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-checked", String(b.dataset.voice === v)); });
+      play.disabled = save.disabled = false;
+      said.textContent = "";
+      if (window.nfTrack) window.nfTrack("Shared sheet: picked part", v);
+    }
+    voices.forEach(function (v) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; b.dataset.voice = v;
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", "false");
+      b.textContent = T.VOICE_NAMES[v];
+      b.addEventListener("click", function () { pick(v); });
+      box.appendChild(b);
+    });
+    function playLabel(on, text) { play.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-' + (on ? "stop" : "play") + '"/></svg>' + (text || (on ? "Stop" : "Play my part")); }
+    function stopLive() { if (live) { var was = live; live = null; was.stop(); } playLabel(false); }
+    play.addEventListener("click", function () {
+      if (live) { stopLive(); return; }
+      if (player) player.stop();
+      var mine = live = A.play(song, choice(), track(), function (state) {
+        if (live !== mine) return;
+        if (state === "loading") playLabel(true, "Loading…");
+        else if (state === "playing") playLabel(true);
+        else { live = null; playLabel(false); if (state === "failed") said.textContent = "The piano didn't load. Check your connection and try again."; }
+      });
+      if (window.nfTrack) window.nfTrack("Shared sheet: played part", chosen);
+    });
+    $("learn-speed").addEventListener("change", stopLive);
+    save.addEventListener("click", function () {
+      stopLive();
+      var t = track(), was = save.innerHTML;
+      save.disabled = true; save.textContent = "Making…";
+      A.makeFile(song, choice(), t).then(function (file) {
+        if (window.nfTrack) window.nfTrack("Shared sheet: saved part", chosen + " · " + file.type);
+        return A.deliver([file], song.title + " · " + t.label, T.shareText(song.title, t, song.key), true);
+      }).catch(function () { said.textContent = "Your track couldn't be made on this browser. Try again, or use Chrome."; })
+        .then(function () { save.disabled = false; save.innerHTML = was; });
+    });
+    if (chosen) pick(chosen);
+    show($("learn-card"));
   }
 
   document.querySelectorAll(".tab[data-view]").forEach(function (tab) {

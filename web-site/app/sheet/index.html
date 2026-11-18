@@ -28,6 +28,12 @@
   .cta-card { text-align: center; }
   .cta-card h2 { justify-content: center; }
   .cta-card p { max-width: 48ch; margin-left: auto; margin-right: auto; }
+  .learn-voices { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
+  .learn-voices .btn { min-height: 44px; min-width: 96px; }
+  .learn-voices .btn[aria-checked="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .learn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .learn-row select { min-height: 44px; font-size: 16px; }
+  #learn-card.is-called { box-shadow: 0 0 0 3px var(--blue-soft, rgba(37,99,235,.25)); }
 </style>
 </head>
 <body class="guest">
@@ -92,6 +98,20 @@
       <div class="chord-list" id="chord-list"></div>
     </div>
 
+    <!-- Learn your part (assets/sheet.js setupLearn): on a sheet with parts, each singer picks theirs and hears it loud;
+         the rehearsal kit's choir link (?learn=1) opens here. -->
+    <div class="card hidden no-print" id="learn-card">
+      <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg>Learn your part</h2>
+      <p class="card-lead">Choose your voice: you hear your part loud and the others soft, after a bar of count-in. Save it to practise anywhere.</p>
+      <div class="learn-voices" id="learn-voices" role="radiogroup" aria-label="Your part"></div>
+      <div class="learn-row">
+        <button class="btn btn-primary" id="learn-play" type="button" disabled><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Play my part</button>
+        <span class="group"><label for="learn-speed">Speed</label>
+          <select id="learn-speed"><option value="1" selected>As written</option><option value="0.75">Slower</option></select></span>
+        <button class="btn btn-ghost" id="learn-save" type="button" disabled><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>Save my track</button>
+      </div>
+      <p class="small muted" id="learn-said" role="status"></p>
+    </div>
     <div class="card">
       <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Rehearse</h2>
       <p class="card-lead no-print">Hear the tune or just your part. Mute a voice to sing it against the others; loop a few bars; slow it down.</p>
@@ -124,7 +144,10 @@
 </div>
 <script src="/assets/choir.js?v=9"></script>
 <script src="/assets/chords.js?v=2"></script>
-<script src="/assets/sheet.js?v=11"></script>
+<script src="/assets/carol-tracks.js?v=1"></script>
+<script src="/assets/part-audio.js?v=1"></script>
+<script src="/assets/kit-rules.js?v=1"></script>
+<script src="/assets/sheet.js?v=12"></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=8" defer></script>
 </body>

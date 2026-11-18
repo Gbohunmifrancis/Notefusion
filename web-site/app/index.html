@@ -683,6 +683,7 @@
            the parts tile reads "See parts" once the sheet has them (app.js syncActions). -->
       <div class="result-actions" role="toolbar" aria-label="What to do with this sheet">
         <button class="btn btn-primary" id="play" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Play</button>
+        <button class="act act-pro act-kit" type="button" data-tool="kit-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg><span>Rehearsal kit</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Learn my part</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="rehearse"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-restart"/></svg><span>Slow &amp; loop</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="save-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-save"/></svg><span>Save &amp; share</span></button>
@@ -794,6 +795,12 @@
         <button class="btn btn-primary" id="harmony-add" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>Write the four parts</button>
         <p class="small muted hidden" id="harmony-free-note">Free accounts can try this once. Pro writes parts for every sheet.</p>
         <div id="harmony-alert" class="alert hidden" role="status"></div>
+      </div>
+
+      <!-- The rehearsal kit (assets/rehearsal-kit.js, loaded on first open): parts, a track for every voice, the parts PDF and one choir link. -->
+      <div class="section" id="kit-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Rehearsal kit <span class="pill pill-pro gate">Pro</span></h2>
+        <div id="kit-root"></div>
       </div>
 
       <div class="section" id="sing">
@@ -1260,7 +1267,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=116" defer></script>
+<script src="/assets/app.js?v=117" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=9" defer></script>
   <script src="/assets/support.js?v=8" defer></script>
