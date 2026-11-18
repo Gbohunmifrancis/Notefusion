@@ -1175,6 +1175,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   without access, and it plans as before). The console's Blog › Topics shows them ("What Google shows us for": connected or the
   refusal, `GET /api/admin/blog/searches`) with "Plan topics from these now" (`POST /api/admin/blog/topics/plan`, whatever the
   queue holds).
+  The console's Search & AI page (`/seo`, `GET /api/admin/analytics/seo[?fresh=true]`, `Analytics/Seo/SeoInsights.cs`): the same
+  Search Console account's last 28 complete days against the 28 before (`ISearchConsole.ReadAsync`: totals, searches, pages),
+  kept 6 hours (`SeoSearchCache`, a refusal 10 minutes): clicks, impressions, CTR and position, the searches close to page one
+  (positions 8 to 20, 10+ impressions; `SeoMath`), the top searches, and pages losing and gaining clicks; and the visits AI
+  assistants sent, read from our own `WebEvent` rows every time (`AiAssistants`: the referring site or ChatGPT's
+  `utm_source`), by assistant and landing page, against the 28 days before. Not connected, it says why and how to add the account.
   Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
   slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
   share image too), and at start-up every post without one that is not archived gets one (`AddMissingCoversAsync`,

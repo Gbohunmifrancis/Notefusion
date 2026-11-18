@@ -99,6 +99,15 @@ public sealed class AnalyticsController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetAssistantAnalyticsQuery(from, to), ct));
 
     /// <summary>
+    /// The Search page: what Google Search shows the site for over the last 28 complete days against the 28 before
+    /// (Search Console, kept six hours unless <paramref name="fresh"/>), and the visits AI assistants sent
+    /// (see <see cref="Application.Analytics.Seo.GetSeoInsightsQuery"/>).
+    /// </summary>
+    [HttpGet("seo")]
+    public async Task<IActionResult> Seo([FromQuery] bool fresh, CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Analytics.Seo.GetSeoInsightsQuery(fresh), ct));
+
+    /// <summary>
     /// The Hymns recognised page: which hymns people's takes matched, how often, by how many accounts, and how many
     /// kept the hymnbook version (see <see cref="GetRecognisedHymnsQuery"/>). <paramref name="internal"/> counts the
     /// team's own accounts too.
