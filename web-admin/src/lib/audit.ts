@@ -50,6 +50,10 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   // Admin security, from the emailed links: "not me" on a sign-in, and an address blocked for probing.
   { value: "SecureAdminAccount", label: "Secure admin account", tone: "danger" },
   { value: "BlockAddress", label: "Block an address", tone: "danger" },
+  // A closed account: restored within its 30 days, or held for the authorities.
+  { value: "RestoreAccount", label: "Restore account", tone: "success" },
+  { value: "PlaceLegalHold", label: "Place legal hold", tone: "danger" },
+  { value: "LiftLegalHold", label: "Lift legal hold", tone: "blue" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));

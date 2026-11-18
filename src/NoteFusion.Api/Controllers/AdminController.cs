@@ -205,6 +205,23 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> Suspend(Guid id, NoteBody? body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new SuspendUserCommand(id, body?.Note), ct));
 
+    /// <summary>Accounts their owners closed (kept 30 days, then erased) and accounts under a legal hold.</summary>
+    [HttpGet("accounts/closed")]
+    public async Task<IActionResult> ClosedAccounts(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetClosedAccountsQuery(), ct));
+
+    /// <summary>Restores an account its owner closed, within the 30 days; 409 <c>ADMIN_ACCOUNT_NOT_CLOSED</c> otherwise.</summary>
+    [HttpPost("users/{id:guid}/restore")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> Restore(Guid id, NoteBody? body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new RestoreAccountCommand(id, body?.Note), ct));
+
+    /// <summary>Places a legal hold (a reason is required) or lifts it: while held the account is never erased.</summary>
+    [HttpPost("users/{id:guid}/legal-hold")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> LegalHold(Guid id, LegalHoldBody body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SetLegalHoldCommand(id, body.Hold, body.Reason), ct));
+
     /// <summary>Lets a suspended account sign in again. Their old refresh tokens stay revoked.</summary>
     [HttpPost("users/{id:guid}/reactivate")]
     public async Task<IActionResult> Reactivate(Guid id, NoteBody? body, CancellationToken ct)
@@ -457,6 +474,8 @@ public sealed class AdminController : ApiControllerBase
     /// <summary>The role to leave the account in — not a direction, so the call is unambiguous on retry.</summary>
     public sealed record RoleBody(UserRole Role, string? Note);
     public sealed record InternalBody(bool IsInternal, string? Note);
+
+    public sealed record LegalHoldBody(bool Hold, string? Reason);
 
     /// <summary>Details for a custom email message drafted by an administrator.</summary>
     public sealed record SendEmailBody(

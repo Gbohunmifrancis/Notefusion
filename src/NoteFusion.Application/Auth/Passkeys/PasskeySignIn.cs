@@ -120,7 +120,7 @@ public sealed class PasskeySignInCommandHandler : IRequestHandler<PasskeySignInC
         if (!user.IsActive)
         {
             await _db.SaveChangesAsync(ct);
-            return AuthErrors.AccountInactive;
+            return AuthErrors.Inactive(user);
         }
 
         user.RecordSuccessfulLogin(now);

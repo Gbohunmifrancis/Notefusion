@@ -24,7 +24,8 @@ public sealed class GetSharedFolderQueryHandler(IApplicationDbContext db)
         if (string.IsNullOrWhiteSpace(request.Token) || request.Token.Length > 64)
             return LibraryErrors.ShareNotFound;
         var share = await db.FolderShares.FirstOrDefaultAsync(f => f.Token == request.Token, ct);
-        if (share is null)
+        // A closed account's links stop with it.
+        if (share is null || await db.Users.AnyAsync(u => u.Id == share.UserId && u.ClosedAtUtc != null, ct))
             return LibraryErrors.ShareNotFound;
 
         var sheets = await db.Transcriptions.AsNoTracking()

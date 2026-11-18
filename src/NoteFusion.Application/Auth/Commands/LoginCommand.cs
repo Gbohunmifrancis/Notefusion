@@ -80,7 +80,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, Result<L
         }
 
         if (!user.IsActive)
-            return AuthErrors.AccountInactive;
+            return AuthErrors.Inactive(user);
 
         // Password was right, so this caller owns the account — which is the only point at which it is safe
         // to say anything specific about it. Someone who abandoned the code screen at sign-up lands here;

@@ -334,8 +334,8 @@ public class AdminPhoneLockTests
             ["AdminAssistantController.Block", "AdminAssistantController.ClearPause", "AdminAssistantController.Declined",
              "AdminAssistantController.Unblock",
              "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
-             "AdminController.GiftPro", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
-             "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
+             "AdminController.GiftPro", "AdminController.LegalHold", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
+             "AdminController.Restore", "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminPhonesController.Codes", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
              "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send"],
             fresh);

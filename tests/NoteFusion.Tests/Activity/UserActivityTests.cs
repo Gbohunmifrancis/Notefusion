@@ -159,9 +159,12 @@ public class UserActivityTests
             .Handle(new DeleteMyAccountCommand("password123", null), default);
 
         Assert.True(result.IsSuccess);
+        // Closed: kept, with a row that says so, for the grace period.
+        Assert.Contains(await h.Db.UserActivities.Select(a => a.Name).ToListAsync(), n => n == UserActivity.AccountClosed);
+        await ClosedAccounts.EraseAfterGraceAsync(h);
         Assert.Empty(await h.Db.AppEvents.ToListAsync());
         var left = await h.Db.UserActivities.SingleAsync();
-        Assert.Equal((UserActivity.AccountDeleted, "via=app", (string?)null), (left.Name, left.Detail, left.Client));
+        Assert.Equal((UserActivity.AccountDeleted, "via=closed", (string?)null), (left.Name, left.Detail, left.Client));
     }
 
     [Fact]
@@ -173,12 +176,14 @@ public class UserActivityTests
         var user = Seed(h);
         await new DeleteMyAccountCommandHandler(h.Db, h.Hasher, new StubGoogleTokenValidator(), new StubCurrentUser(user.Id), h.Clock)
             .Handle(new DeleteMyAccountCommand("password123", null), default);
+        await ClosedAccounts.EraseAfterGraceAsync(h);
+        var erasedAt = h.Clock.UtcNow;
 
-        var again = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("password123"), Now);
-        await ReturningAccount.ApplyAsync(h.Db, again, Now);
+        var again = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("password123"), erasedAt);
+        await ReturningAccount.ApplyAsync(h.Db, again, erasedAt);
         Assert.NotNull(again.FreeHarmonyUsedAtUtc);
 
-        h.Clock.UtcNow = Now.AddDays(UserActivity.RetentionDays + 1);
+        h.Clock.UtcNow = erasedAt.AddDays(UserActivity.RetentionDays + 1);
         await new PurgeOldActivityCommandHandler(h.Db, h.Clock).Handle(new PurgeOldActivityCommand(), default);
         var later = User.Create("Ada Obi", "ada@example.com", h.Hasher.Hash("password123"), h.Clock.UtcNow);
         await ReturningAccount.ApplyAsync(h.Db, later, h.Clock.UtcNow);

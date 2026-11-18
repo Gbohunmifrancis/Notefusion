@@ -32,7 +32,7 @@ public class DeleteAccountRequestTests
     }
 
     [Fact]
-    public async Task Valid_password_immediately_deletes_account_and_associated_transcriptions()
+    public async Task Valid_password_closes_the_account_and_its_data_goes_after_thirty_days()
     {
         using var h = new TestHarness(Now);
         var user = CreateUser(h, "alice@example.com", "Password123!");
@@ -60,12 +60,16 @@ public class DeleteAccountRequestTests
         Assert.True(result.Value.Success);
         Assert.True(result.Value.Confirmed);
 
-        // Verify user and data are deleted from the database
+        // Closed at once and kept for the grace period, in which only an admin can restore it.
+        Assert.NotNull(h.Db.Users.Find(user.Id)!.ClosedAtUtc);
+        Assert.NotEmpty(h.Db.Transcriptions.Where(t => t.UserId == user.Id));
+        Assert.Contains(h.Email.CustomEmails, e => e.To.Email == user.Email && e.Subject.Contains("closed"));
+
+        // Then erased with its data.
+        await ClosedAccounts.EraseAfterGraceAsync(h);
+        h.Db.ChangeTracker.Clear();
         Assert.Null(h.Db.Users.Find(user.Id));
         Assert.Empty(h.Db.Transcriptions.Where(t => t.UserId == user.Id));
-
-        // Verify goodbye confirmation email was sent
-        Assert.Contains(h.Email.CustomEmails, e => e.To.Email == user.Email && e.Subject.Contains("deleted"));
     }
 
     [Fact]
@@ -209,7 +213,7 @@ public class DeleteAccountRequestTests
     }
 
     [Fact]
-    public async Task Valid_token_from_confirmation_link_deletes_account()
+    public async Task Valid_token_from_confirmation_link_closes_the_account()
     {
         using var h = new TestHarness(Now);
         var user = CreateUser(h, "dave@example.com", "Password123!");
@@ -232,8 +236,8 @@ public class DeleteAccountRequestTests
         Assert.True(confirmResult.Value.Success);
         Assert.True(confirmResult.Value.Confirmed);
 
-        // Account is deleted
-        Assert.Null(h.Db.Users.Find(user.Id));
+        // Account is closed (erased after the grace period)
+        Assert.NotNull(h.Db.Users.Find(user.Id)!.ClosedAtUtc);
     }
 
     [Fact]

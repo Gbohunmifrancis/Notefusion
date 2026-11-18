@@ -429,7 +429,21 @@ export type AuditAction =
   | "UnblockNotes"
   | "ClearNotesPause"
   | "SecureAdminAccount"
-  | "BlockAddress";
+  | "BlockAddress"
+  | "RestoreAccount"
+  | "PlaceLegalHold"
+  | "LiftLegalHold";
+
+/** An account its owner closed (kept 30 days, then erased) or one under a legal hold. */
+export interface ClosedAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  closedAtUtc: string | null;
+  eraseAtUtc: string | null;
+  legalHoldAtUtc: string | null;
+  legalHoldReason: string | null;
+}
 
 /**
  * One line of the audit trail. The emails are stored snapshots rather than joins, so a row still
@@ -558,6 +572,13 @@ export interface AdminUserDetail {
   canonicalEmail?: string | null;
   /** Other accounts on the same inbox, which share this account's free transcriptions. */
   sharedMailboxAccounts?: number;
+  /** When the owner closed the account (null while open). Kept 30 days, in which only an admin can restore it. */
+  closedAtUtc?: string | null;
+  /** When a closed account is erased, unless a legal hold keeps it. */
+  eraseAtUtc?: string | null;
+  /** When an admin placed a legal hold (null when none): never erased while held. */
+  legalHoldAtUtc?: string | null;
+  legalHoldReason?: string | null;
   /** Null when the account has never had one, gifted or paid. */
   subscription: AdminSubscription | null;
   payments: AdminPayment[];

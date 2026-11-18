@@ -95,7 +95,7 @@ public sealed class GoogleSignInCommandHandler : IRequestHandler<GoogleSignInCom
         else
         {
             if (!user.IsActive)
-                return AuthErrors.AccountInactive;
+                return AuthErrors.Inactive(user);
 
             // Found by address but already tied to a different Google account: the address has changed hands
             // at Google (a recycled Workspace mailbox, say), and its new holder is not this account's owner.

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getUsers } from "@/api/endpoints";
 import type { AdminUserRow } from "@/api/types";
 import { Avatar } from "@/components/Avatar";
+import { ClosedAccounts } from "./ClosedAccounts";
 import { Badge } from "@/components/Badge";
 import { SendEmailDialog, type SendEmailTarget } from "@/components/SendEmailDialog";
 import { StateView } from "@/components/StateView";
@@ -544,6 +545,8 @@ export function UsersView() {
           )}
         </StateView>
       </div>
+
+      <ClosedAccounts />
 
       <SendEmailDialog
         open={emailDialogOpen}

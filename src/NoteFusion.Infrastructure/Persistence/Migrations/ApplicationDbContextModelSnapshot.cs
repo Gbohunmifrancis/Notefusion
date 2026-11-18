@@ -3346,6 +3346,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("CheckoutReminderSentAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Country")
                         .HasMaxLength(2)
                         .HasColumnType("character(2)")
@@ -3416,6 +3419,13 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("LearnPartFromRange")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LegalHoldAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LegalHoldReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<DateTime?>("LockoutEndAt")
                         .HasColumnType("timestamp with time zone");

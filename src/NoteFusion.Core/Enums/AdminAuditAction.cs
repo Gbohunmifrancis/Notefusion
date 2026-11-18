@@ -129,5 +129,14 @@ public enum AdminAuditAction
     SecureAdminAccount = 43,
 
     /// <summary>An admin blocked an address that probed the admin routes, from the security email.</summary>
-    BlockAddress = 44
+    BlockAddress = 44,
+
+    /// <summary>An admin restored an account its owner had closed, within the grace period.</summary>
+    RestoreAccount = 45,
+
+    /// <summary>An admin placed (or reworded) a legal hold: the account is never erased while it holds (the reason is the note).</summary>
+    PlaceLegalHold = 46,
+
+    /// <summary>An admin lifted a legal hold; a closed account past its grace period is then erased on the next run.</summary>
+    LiftLegalHold = 47
 }

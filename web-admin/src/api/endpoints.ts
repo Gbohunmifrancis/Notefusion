@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  ClosedAccount,
   EngineFeedback,
   EngineSample,
   AdminAttention,
@@ -406,6 +407,16 @@ export const endSubscription = (id: string, note?: string) =>
 export const suspendUser = (id: string, note?: string) => act(id, "suspend", { note });
 
 export const reactivateUser = (id: string, note?: string) => act(id, "reactivate", { note });
+
+/** Opens an account its owner closed, within its 30 days (only an admin can). */
+export const restoreAccount = (id: string, note?: string) => act(id, "restore", { note });
+
+/** Places a legal hold (a reason is required) or lifts it: a held account is never erased. */
+export const setLegalHold = (id: string, hold: boolean, reason?: string) => act(id, "legal-hold", { hold, reason });
+
+/** Accounts their owners closed and accounts under a legal hold, newest first. */
+export const getClosedAccounts = (signal?: AbortSignal) =>
+  request<ClosedAccount[]>("/api/admin/accounts/closed", signal ? { signal } : {});
 
 /** A team or test account is left out of every analytics figure and list (admins always are). */
 export const setInternalAccount = (id: string, isInternal: boolean, note?: string) =>

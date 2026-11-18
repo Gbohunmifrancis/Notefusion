@@ -8,9 +8,9 @@ using NoteFusion.Tests.Support;
 namespace NoteFusion.Tests.Me;
 
 /// <summary>
-/// Account-closure tests. Deletion is irreversible and reaches beyond the users table,
-/// so these pin both halves of the contract: nothing goes when re-authentication fails,
-/// and nothing is left behind when it succeeds. Google accounts have no password, so they
+/// Account-closure tests. Closing shuts the account out at once and keeps it for the grace
+/// period (erasing it is AccountClosureTests'), so these pin both halves of the contract:
+/// nothing changes when re-authentication fails, and the account is closed when it succeeds. Google accounts have no password, so they
 /// re-authenticate with a fresh ID token instead — covered here too, because an account
 /// that cannot be closed is a compliance problem, not just a missing feature.
 /// </summary>
@@ -19,7 +19,7 @@ public class DeleteMyAccountTests
     private const string Password = "password123";
 
     [Fact]
-    public async Task Deletes_the_account_and_everything_hanging_off_it()
+    public async Task Closes_the_account_keeping_its_data_and_shutting_it_out()
     {
         using var h = new TestHarness();
         var user = await SeedUser(h);
@@ -35,13 +35,15 @@ public class DeleteMyAccountTests
         var result = await Handler(h, user.Id).Handle(new DeleteMyAccountCommand(Password, null), default);
 
         Assert.True(result.IsSuccess);
-        Assert.False(await h.Db.Users.AnyAsync(u => u.Id == user.Id));
-        // A folder link would otherwise reopen for whoever registers this address next (ids derive from it).
-        Assert.False(await h.Db.FolderShares.AnyAsync(f => f.UserId == user.Id));
-        // Transcriptions have no FK to users, so nothing cascades them — the handler
-        // has to remove them or they survive as rows no one can ever reach.
-        Assert.False(await h.Db.Transcriptions.AnyAsync(t => t.UserId == user.Id));
-        Assert.False(await h.Db.RefreshTokens.AnyAsync(t => t.UserId == user.Id));
+        // Kept for the grace period, in which only an admin can restore it: nothing of it is erased yet.
+        var closed = await h.Db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+        Assert.Equal(h.Clock.UtcNow, closed.ClosedAtUtc);
+        Assert.False(closed.IsActive);
+        Assert.Equal(h.Clock.UtcNow, closed.SessionsEndedAtUtc);
+        Assert.True(await h.Db.Transcriptions.AnyAsync(t => t.UserId == user.Id));
+        Assert.True(await h.Db.FolderShares.AnyAsync(f => f.UserId == user.Id));
+        // Shut out: no device can renew a session, and nothing is pushed to it.
+        Assert.All(await h.Db.RefreshTokens.Where(t => t.UserId == user.Id).ToListAsync(), t => Assert.True(t.IsRevoked));
         Assert.False(await h.Db.DeviceTokens.AnyAsync(t => t.UserId == user.Id));
     }
 
@@ -72,7 +74,7 @@ public class DeleteMyAccountTests
             .Handle(new DeleteMyAccountCommand(null, "fresh-token"), default);
 
         Assert.True(result.IsSuccess);
-        Assert.False(await h.Db.Users.AnyAsync(u => u.Id == user.Id));
+        Assert.NotNull((await h.Db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id)).ClosedAtUtc);
     }
 
     [Fact]
@@ -142,7 +144,7 @@ public class DeleteMyAccountTests
 
     private static DeleteMyAccountCommandHandler Handler(
         TestHarness h, Guid userId, StubGoogleTokenValidator? google = null)
-        => new(h.Db, h.Hasher, google ?? new StubGoogleTokenValidator(), new StubCurrentUser(userId));
+        => new(h.Db, h.Hasher, google ?? new StubGoogleTokenValidator(), new StubCurrentUser(userId), h.Clock);
 
     private static SaveTranscriptionCommand SaveCommand() =>
         new("My Song", "C", 120, "4/4", "<score/>",

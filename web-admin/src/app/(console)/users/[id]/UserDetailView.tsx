@@ -3,7 +3,9 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  ArchiveRestore,
   ArrowLeft,
+  Gavel,
   CalendarPlus,
   Gift,
   KeyRound,
@@ -39,9 +41,11 @@ import {
   giftPro,
   reactivateUser,
   resetTrialQuota,
+  restoreAccount,
   revokePro,
   sendPasswordReset,
   setInternalAccount,
+  setLegalHold,
   setUserRole,
   suspendUser,
   unblockNotes,
@@ -240,11 +244,16 @@ function IdentityCard({ user, offset }: { user: AdminUserDetail; offset: number 
           <Badge>{user.role}</Badge>
         </Field>
         <Field label="Status">
-          {user.isActive ? (
-            <Badge tone="success">Active</Badge>
-          ) : (
-            <Badge tone="danger">Suspended</Badge>
-          )}
+          <span className="flex flex-wrap gap-1">
+            {user.closedAtUtc ? (
+              <Badge tone="danger">Closed</Badge>
+            ) : user.isActive ? (
+              <Badge tone="success">Active</Badge>
+            ) : (
+              <Badge tone="danger">Suspended</Badge>
+            )}
+            {user.legalHoldAtUtc && <Badge tone="danger">Legal hold</Badge>}
+          </span>
         </Field>
         <Field label="Sign-in">
           <span className="flex flex-wrap gap-1">
@@ -598,7 +607,31 @@ function LifecyclePanel({
           onClick={onOpenEmail}
         />
 
-        {user.isActive ? (
+        {user.closedAtUtc ? (
+          <ActionButton
+            label="Restore account"
+            icon={ArchiveRestore}
+            onClick={() =>
+              ask({
+                title: "Restore this closed account",
+                body: (
+                  <>
+                    <p>
+                      <span className="font-semibold text-foreground">{user.email}</span> closed this account.
+                      Restoring it opens it again with everything as it was: the library, the membership and the
+                      history. Only an admin can do this, and only before it is erased.
+                    </p>
+                    <p>They sign in afresh on every device: the sessions ended when it closed stay ended.</p>
+                  </>
+                ),
+                confirmLabel: "Restore account",
+                confirmIdentity: true,
+                noteLabel: "Why (who asked)",
+                onConfirm: perform("Account restored.", (note) => restoreAccount(user.id, note)),
+              })
+            }
+          />
+        ) : user.isActive ? (
           <ActionButton
             label="Suspend"
             icon={UserX}
@@ -652,6 +685,58 @@ function LifecyclePanel({
                 confirmLabel: "Reactivate",
                 noteLabel: "Why (optional)",
                 onConfirm: perform("Account reactivated.", (note) => reactivateUser(user.id, note)),
+              })
+            }
+          />
+        )}
+
+        {user.legalHoldAtUtc ? (
+          <ActionButton
+            label="Lift legal hold"
+            icon={Gavel}
+            tone="quiet"
+            onClick={() =>
+              ask({
+                title: "Lift the legal hold",
+                body: (
+                  <p>
+                    The hold placed for “{user.legalHoldReason}” comes off. {user.closedAtUtc
+                      ? "This account is closed, so it is erased once its 30 days have passed, on the next run if they already have."
+                      : "The account is open, so nothing else changes."}
+                  </p>
+                ),
+                confirmLabel: "Lift hold",
+                confirmIdentity: true,
+                tone: "danger",
+                noteLabel: "Why (optional)",
+                onConfirm: perform("Legal hold lifted.", (note) => setLegalHold(user.id, false, note)),
+              })
+            }
+          />
+        ) : (
+          <ActionButton
+            label="Legal hold"
+            icon={Gavel}
+            tone="quiet"
+            onClick={() =>
+              ask({
+                title: "Place a legal hold",
+                body: (
+                  <>
+                    <p>
+                      While held, <span className="font-semibold text-foreground">{user.email}</span> and all
+                      its data are never erased, even if the owner closes the account. Use it for a request from
+                      the police, a court or a regulator.
+                    </p>
+                    <p>The owner is not told. Lift it once the request is dealt with.</p>
+                  </>
+                ),
+                confirmLabel: "Place hold",
+                confirmIdentity: true,
+                tone: "danger",
+                noteLabel: "Who asked, and their reference",
+                noteRequired: true,
+                onConfirm: perform("Legal hold placed.", (note) => setLegalHold(user.id, true, note)),
               })
             }
           />
@@ -1243,7 +1328,33 @@ export function UserDetailView({ id }: { id: string }) {
       <StateView state={state} loadingLabel="Loading account">
         {(loaded) => (
           <div className="space-y-5">
-            {!loaded.isActive && (
+            {loaded.closedAtUtc && (
+              <p
+                className="flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-[13px] text-danger-deep"
+                role="status"
+              >
+                <AlertTriangle className="mt-[1px] size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  The owner closed this account on {formatInstantDateTime(loaded.closedAtUtc, offset)}. It cannot sign
+                  in, and its links no longer open.{" "}
+                  {loaded.legalHoldAtUtc
+                    ? "A legal hold keeps it: it is not erased until the hold is lifted."
+                    : `It is erased on ${formatInstantDateTime(loaded.eraseAtUtc ?? loaded.closedAtUtc, offset)} unless you restore it or place a legal hold.`}
+                </span>
+              </p>
+            )}
+            {loaded.legalHoldAtUtc && (
+              <p
+                className="flex items-start gap-2.5 rounded-md border border-border bg-muted px-4 py-3 text-[13px]"
+                role="status"
+              >
+                <Gavel className="mt-[1px] size-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Legal hold since {formatInstantDateTime(loaded.legalHoldAtUtc, offset)}: {loaded.legalHoldReason}
+                </span>
+              </p>
+            )}
+            {!loaded.isActive && !loaded.closedAtUtc && (
               <p
                 className="flex items-start gap-2.5 rounded-md border border-danger/30 bg-danger/10 px-4 py-3 text-[13px] text-danger-deep"
                 role="status"

@@ -156,7 +156,7 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
 
     private static string ActivityTone(string name) => name switch
     {
-        UserActivity.AccountDeleted or "billing.cancel" or "choirs.leave" => "warn",
+        UserActivity.AccountDeleted or UserActivity.AccountClosed or "billing.cancel" or "choirs.leave" => "warn",
         _ => "ok",
     };
 }

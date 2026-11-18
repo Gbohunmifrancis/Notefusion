@@ -43,6 +43,9 @@ public sealed class ReactivateUserCommandHandler : IRequestHandler<ReactivateUse
 
         // No self-guard and no last-admin guard here, unlike suspension: restoring access cannot lock
         // anyone out, so there is nothing to protect against.
+        if (user.ClosedAtUtc is not null)
+            return AdminErrors.AccountClosed;
+
         if (!user.Reactivate())
             return Result.Success();
 

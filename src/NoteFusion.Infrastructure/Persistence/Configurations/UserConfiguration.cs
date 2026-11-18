@@ -20,6 +20,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .ValueGeneratedNever(); // deterministic (MD5 of email) — never let Postgres assign one
 
         builder.Property(u => u.FullName).HasMaxLength(100).IsRequired();
+        builder.Property(u => u.LegalHoldReason).HasMaxLength(User.LegalHoldReasonMaxLength);
         builder.Property(u => u.Email).HasMaxLength(254).IsRequired();
         builder.Property(u => u.PhoneNumber).HasMaxLength(30);
         // Nullable: Google-created accounts have no password (see User.PasswordHash).
