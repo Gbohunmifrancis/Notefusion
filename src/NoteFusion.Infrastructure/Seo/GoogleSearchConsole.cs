@@ -111,9 +111,13 @@ internal sealed class GoogleSearchConsole : ISearchConsole
             var raw = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)
             {
-                // 403: the service account is not (yet) a user of the property.
-                _logger.LogWarning("Search Console refused the query: {Status}", (int)response.StatusCode);
-                return Error.Failure("SEO_SEARCH_CONSOLE", $"Search Console answered {(int)response.StatusCode}.");
+                // 403: the service account is not (yet) a user of the property, or the API is off in its Cloud project.
+                // Google's own sentence says which, so it goes to the console's page and the log.
+                var why = Refusal(raw);
+                _logger.LogWarning("Search Console refused the query: {Status} {Reason}", (int)response.StatusCode, why);
+                return Error.Failure("SEO_SEARCH_CONSOLE", why is null
+                    ? $"Search Console answered {(int)response.StatusCode}."
+                    : $"Search Console answered {(int)response.StatusCode}: {why}");
             }
             return Result.Success(raw);
         }
@@ -122,6 +126,30 @@ internal sealed class GoogleSearchConsole : ISearchConsole
             _logger.LogWarning("Search Console could not be reached: {Message}", ex.Message);
             return Error.Failure("SEO_SEARCH_CONSOLE", "Search Console could not be reached.");
         }
+    }
+
+    /// <summary>
+    /// Google's reason for a refusal (<c>error.message</c>, e.g. "Google Search Console API has not been used in project
+    /// … or it is disabled", or "User does not have sufficient permission for site …"), at most 300 characters; null when
+    /// the answer is not Google's error shape.
+    /// </summary>
+    internal static string? Refusal(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object
+                && error.TryGetProperty("message", out var message) && message.GetString() is { Length: > 0 } text)
+            {
+                text = text.Trim();
+                return text.Length <= 300 ? text : text[..300].TrimEnd() + "…";
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON: no reason to show.
+        }
+        return null;
     }
 
     /// <summary>The rows of one dimension (or the total, keyed ""), as Google gives them, most clicks first.</summary>
