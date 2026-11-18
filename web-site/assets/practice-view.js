@@ -518,16 +518,19 @@
       b.addEventListener("click", function () { openMode(r.id); });
       li.appendChild(b); list.appendChild(li);
     });
-    // Live Tonic Solfa (/tools/live-tonic-solfa): the free page that writes the solfa as you sing; never marked.
-    var liveLi = el("li"), live = el("a", "pv-mode-row");
-    live.href = "/tools/live-tonic-solfa"; live.target = "_blank"; live.rel = "noopener";
-    live.appendChild(modeIcon("pitch-match", "pv-mode-tile"));
-    var lt = el("span", "pv-mode-text");
-    lt.appendChild(el("strong", null, "Live Tonic Solfa"));
-    lt.appendChild(el("span", null, "Sing and see your solfa as you go"));
-    live.appendChild(lt);
-    live.addEventListener("click", function () { if (window.nfTrack) window.nfTrack("Practice: opened Live Tonic Solfa"); });
-    liveLi.appendChild(live); list.appendChild(liveLi);
+    // Live Tonic Solfa (Pro, the app's live view): every note named as it is sung; never marked. A free account's tile
+    // says Pro, and the view shows them what it is.
+    if (ctx && ctx.openLive) {
+      var liveLi = el("li"), live = el("button", "pv-mode-row"); live.type = "button";
+      live.appendChild(modeIcon("pitch-match", "pv-mode-tile"));
+      var lt = el("span", "pv-mode-text");
+      lt.appendChild(el("strong", null, "Live Tonic Solfa"));
+      lt.appendChild(el("span", null, "Sing and see your solfa as you go"));
+      live.appendChild(lt);
+      if (!(ctx.isPro && ctx.isPro())) live.appendChild(el("span", "pv-mode-value", "Pro"));
+      live.addEventListener("click", function () { if (window.nfTrack) window.nfTrack("Practice: opened Live Tonic Solfa"); ctx.openLive(); });
+      liveLi.appendChild(live); list.appendChild(liveLi);
+    }
     sec.appendChild(list);
     return sec;
   }

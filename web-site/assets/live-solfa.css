@@ -1,32 +1,38 @@
-/* Live Tonic Solfa (/tools/live-tonic-solfa; assets/live-solfa-page.js). Phone first: the syllable large in the middle,
-   the modulator beside it, the line under; on the tool pages' quiet tint, in the blog's colour tokens (light and dark). */
-.tool-page .home .live-box { max-width: var(--measure); margin: 0 auto 28px; padding: clamp(16px, 4vw, 26px); border: 1px solid var(--tint-line); border-radius: 12px; background: var(--tint); font-family: var(--sans); }
+/* Live Tonic Solfa (Pro, /app?view=live; assets/live-solfa-view.js). Phone first: the syllable large in the middle, the
+   modulator beside it, the line under; in the app's own tokens (light and dark). */
+.live-box { padding: clamp(16px, 4vw, 24px); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .live-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.live-controls select { min-height: 44px; padding: 0 12px; border: 1px solid var(--rule-strong); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.live-controls select { min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
 .live-controls .btn { min-height: 44px; }
+.live-time { margin-left: auto; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.live-box.is-live .live-time { color: var(--ink); font-weight: 600; }
 .live-say { margin: 12px 0 0; color: var(--muted); font-size: 15px; min-height: 1.5em; }
 
 .live-stage { display: grid; grid-template-columns: 1fr 64px; gap: 16px; align-items: stretch; margin-top: 16px; }
-.live-now-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 270px; border-radius: 12px; background: var(--bg); border: 1px solid var(--rule); transition: border-color .15s ease; }
-.live-now { font-family: var(--serif); font-size: clamp(72px, 22vw, 112px); font-weight: 650; line-height: 1; color: var(--muted); }
+.live-now-box { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 270px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--line); transition: border-color .15s ease; }
+.live-now { font-size: clamp(72px, 22vw, 112px); font-weight: 650; line-height: 1; color: var(--muted); }
 .live-word { margin-top: 10px; min-height: 1.4em; font-size: 15px; color: var(--muted); }
 .live-box.is-sounding .live-now { color: var(--ink); }
-.live-box.is-sounding.in-tune .live-now-box { border-color: #16a34a; }
-.live-box.is-sounding.in-tune .live-word { color: #15803d; }
+.live-box.is-sounding.in-tune .live-now-box { border-color: var(--success); }
+.live-box.is-sounding.in-tune .live-word { color: var(--success); }
 
 /* The modulator: d at the foot, d' at the head, the needle where the voice is. */
-.live-ladder-wrap { position: relative; border-left: 2px solid var(--rule-strong); margin: 12px 0; }
+.live-ladder-wrap { position: relative; border-left: 2px solid var(--line-strong); margin: 12px 0; }
 .live-ladder { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
-.live-ladder li { position: absolute; left: 10px; transform: translateY(50%); font-family: var(--serif); font-size: 15px; line-height: 1; color: var(--muted); }
-.live-ladder li.is-on { color: var(--accent); font-weight: 700; }
-.live-needle { position: absolute; left: -7px; width: 12px; height: 12px; margin-bottom: -6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--tint); transition: bottom .06s linear; }
+.live-ladder li { position: absolute; left: 10px; transform: translateY(50%); font-size: 15px; line-height: 1; color: var(--muted); }
+.live-ladder li.is-on { color: var(--blue); font-weight: 700; }
+.live-needle { position: absolute; left: -7px; width: 12px; height: 12px; margin-bottom: -6px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 3px var(--surface); transition: bottom .06s linear; }
 
 .live-line-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 18px; }
-.live-line-head h2 { margin: 0; font-family: var(--sans); font-weight: 600; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.live-line-head h2 { margin: 0; font-weight: 600; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .live-line-actions { display: flex; gap: 8px; }
-.live-line-head .btn { min-height: 40px; padding: 0 12px; font-size: 14px; }
-.live-line { margin: 8px 0 0; min-height: 3.2em; padding: 12px 14px; border-radius: 10px; background: var(--bg); border: 1px solid var(--rule); font-family: var(--mono); font-size: 18px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
-.live-line.is-empty::before { content: "The notes you sing appear here."; color: var(--muted); font-family: var(--sans); font-size: 15px; }
+.live-line { margin: 8px 0 0; min-height: 3.2em; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--bg); border: 1px solid var(--line); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; white-space: pre-wrap; }
+.live-line.is-empty::before { content: "The notes you sing appear here."; color: var(--muted); font-family: inherit; font-size: 15px; }
 .live-note { margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+
+.live-gate h2 { margin: 0 0 6px; font-size: 18px; }
+.live-gate p { margin: 0; color: var(--copy); line-height: 1.55; }
+.live-gate-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.live-loading { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) { .live-needle, .live-now-box { transition: none; } }

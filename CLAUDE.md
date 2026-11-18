@@ -1336,12 +1336,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the singer picks a voice (kept as `nf.shared.part`), hears it loud, and saves their own track; no account. Tracks are made on
   the device by `assets/part-audio.js` (the rehearsal piano, live or rendered, Ogg Opus by WebCodecs else WAV), which the carol
   pack plays through too. Phone: not yet.
-- Live Tonic Solfa (`/tools/live-tonic-solfa`, a tool page with `live: true`, free, no account; `assets/live-solfa.js`, pure,
-  `tests/live-solfa.test.mjs`, and `live-solfa-page.js` + `.css`): the microphone read in the browser (`pitch-track.js`'s YIN,
-  nothing recorded or sent), a note held 110 ms within 0.6 st becomes a note, the doh is chosen or sung (the first note held
-  500 ms, which also sets the singer's own tuning), and the notes are named by the solfa engine (`choir.js` `label`, octave
-  marks and all, renamed as the next note shows where a chromatic went); the syllable now, the tuning word and cents, the
-  modulator needle and the line to copy.
+- Live Tonic Solfa is Pro's (web `/app?view=live`, `assets/live-solfa-view.js` + `live-solfa.css`, loaded on first open; the
+  pure `assets/live-solfa.js`, `tests/live-solfa.test.mjs`): the microphone read in the browser (`pitch-track.js`'s YIN, nothing
+  recorded or sent), a note held 110 ms within 0.6 st becomes a note, the doh is chosen or sung (the first note held 500 ms,
+  which also sets the singer's own tuning), and the notes are named by the solfa engine (`choir.js` `label`, octave marks and
+  all, renamed as the next note shows where a chromatic went); the syllable now, the tuning word and cents, the modulator
+  needle and the line to copy. The server meters it (`Application/LiveSolfa`, `LiveSolfaController`, `LiveSolfaSession`
+  rows, gone with the account): `GET /api/live-solfa` (Pro, the limits, seconds left today, when they come back), `POST
+  …/sessions` (403 `LIVE_SOLFA_PRO_ONLY` or `LIVE_SOLFA_DAY_USED`; ends any other of the account's), `…/{id}/beat` every 15 s
+  and `…/{id}/end`; a session runs at most 3 minutes (`LiveSolfaRules.SessionSeconds`), a member 30 a local day
+  (`DailySeconds`, `users.TimeZone`, else `X-Time-Zone`, else Lagos), counted on the server's clock from its start to its
+  latest beat; the view stops when a beat says so, when its own countdown ends, or after two unanswered beats. A free
+  account or a visitor is shown what it is and Pro. Ways in: Practice's "Live Tonic Solfa" tile (a Pro chip for a free
+  account) and the tool page `/tools/live-tonic-solfa`, now a With Pro page (`pro: true`, `openPath`) with one button into
+  the view; the home page's and every page's footer link that page.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans (standard and regional), never naira, choir, one song or Google Play.

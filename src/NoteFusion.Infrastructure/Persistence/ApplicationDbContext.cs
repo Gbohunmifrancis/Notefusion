@@ -64,6 +64,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<PracticeSession> PracticeSessions => Set<PracticeSession>();
     public DbSet<Achievement> Achievements => Set<Achievement>();
     public DbSet<PracticeReminder> PracticeReminders => Set<PracticeReminder>();
+    public DbSet<LiveSolfaSession> LiveSolfaSessions => Set<LiveSolfaSession>();
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
     public DbSet<FeatureFlag> FeatureFlags => Set<FeatureFlag>();
     public DbSet<StudioProject> StudioProjects => Set<StudioProject>();

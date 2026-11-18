@@ -126,6 +126,7 @@ public static class ActivityNames
         ["choirs.sheet"] = "Opened a choir sheet",
 
         // Practice.
+        ["livesolfa.start"] = "Started Live Tonic Solfa",
         ["practice.gradedrill"] = "Sang a practice drill",
         ["practice.grademode"] = "Sang a practice exercise",
         ["practice.measurerange"] = "Measured their voice range",

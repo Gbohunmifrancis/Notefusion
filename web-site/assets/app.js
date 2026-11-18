@@ -971,11 +971,11 @@
       name === "transcribe" ? url.searchParams.delete("view") : url.searchParams.set("view", name);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (e) { /* the address keeps the old view; nothing depends on it */ }
-    ["transcribe", "library", "practice", "assistant", "carols", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
+    ["transcribe", "library", "practice", "assistant", "carols", "live", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
     // A sheet Notes changed while it was out of sight is drawn now, in a frame the engraver can measure.
     if (name === "transcribe" && current && current.redraw) { current.redraw = false; showResult(current.result); }
     // A phone's top bar names the section (app.css, under 641 px); Home keeps the logo's name.
-    var section = { library: "Library", practice: "Practice", assistant: "Notes", carols: "Carols", account: "Account" }[name] || "";
+    var section = { library: "Library", practice: "Practice", assistant: "Notes", carols: "Carols", live: "Live solfa", account: "Account" }[name] || "";
     $("topbar-title").textContent = section;
     $("topbar-title").parentNode.classList.toggle("has-title", !!section);
     // The nav says where you are, to the eye and to a screen reader; Search lights itself, not Library.
@@ -991,6 +991,7 @@
     name === "practice" ? openPracticeView() : leavePracticeView();
     name === "assistant" ? openAssistantView() : leaveAssistantView();
     name === "carols" ? openCarolsView() : leaveCarolsView();
+    name === "live" ? openLiveView() : leaveLiveView();
     closeDrawer(); closeUserMenu();
     window.scrollTo({ top: 0, behavior: glide() });
   }
@@ -1065,8 +1066,8 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=21", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=28"]);
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=22", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=29"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -1090,7 +1091,7 @@
     practiceOpensOn = null;
     var go = function () {
       if (at !== epoch || !practiceViewOpen) return;
-      window.NfPracticeView.open(root, { request: request, track: track, choir: C, onProgress: renderPracticeChip, loadAsset: loadAsset, mark: markSpan, show: opensOn, upgrade: function () { openUpgrade(); } });
+      window.NfPracticeView.open(root, { request: request, track: track, choir: C, onProgress: renderPracticeChip, loadAsset: loadAsset, mark: markSpan, show: opensOn, upgrade: function () { openUpgrade(); }, isPro: function () { return isPro(); }, openLive: function () { goView("live"); } });
     };
     if (window.NfPracticeView) { go(); return; }
     Promise.all(PRACTICE_ASSETS.map(loadAsset)).then(go, function () {
@@ -1141,6 +1142,39 @@
   function leaveCarolsView() {
     carolsViewOpen = false;
     if (window.NfCarolsView) window.NfCarolsView.leave();
+  }
+  // ── Live Tonic Solfa (Pro; assets/live-solfa-view.js): every note named in solfa as it is sung ──
+  // Reached from Practice's "Live Tonic Solfa" tile and /app?view=live (the tool page's button). The server meters it
+  // (api/live-solfa: 3 minutes a session, 30 a day); a free account or a visitor is shown what it is and Pro. Its files
+  // load on first open.
+  var LIVE_ASSETS = ["/assets/live-solfa.css?v=2", "/assets/pitch-track.js?v=1", "/assets/live-solfa.js?v=1", "/assets/live-solfa-view.js?v=1"];
+  var liveViewOpen = false;
+  function openLiveView() {
+    liveViewOpen = true;
+    var at = epoch, root = $("live-root");
+    var go = function () {
+      if (at !== epoch || !liveViewOpen) return;
+      window.NfLiveSolfaView.open(root, {
+        request: request, track: track,
+        guest: function () { return guest || !tokens(); },
+        signUp: function () { openAuth("login"); },
+        upgrade: function (why) { openUpgrade("locked", why); }
+      });
+    };
+    if (window.NfLiveSolfaView) { go(); return; }
+    Promise.all(LIVE_ASSETS.map(loadAsset)).then(go, function () {
+      if (at !== epoch || !liveViewOpen) return;
+      root.innerHTML = "";
+      var card = document.createElement("div"); card.className = "card";
+      var p = document.createElement("p"); p.textContent = "Live Tonic Solfa didn't load. Check your connection and try again.";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; label(b, "restart", "Try again");
+      b.addEventListener("click", openLiveView);
+      card.appendChild(p); card.appendChild(b); root.appendChild(card);
+    });
+  }
+  function leaveLiveView() {
+    liveViewOpen = false;
+    if (window.NfLiveSolfaView) window.NfLiveSolfaView.leave();
   }
   /** The ways in (the sidebar's Carols, Home's pine line): while the Christmas season is on for this page. */
   function showCarolsWay() {
@@ -2637,7 +2671,7 @@
         (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
         return;
       }
-      if (["library", "practice", "carols", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
+      if (["library", "practice", "carols", "live", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
     }
     // The account as this browser last saw it paints the shell now, instead of a skeleton until /api/me and the
     // subscription answer. It is shown, not acted on: a Pro copy is held (holdShell) and everything below that
