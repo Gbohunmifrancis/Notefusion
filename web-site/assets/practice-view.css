@@ -323,7 +323,6 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; min-height: 118px; padding: 12px;
   border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
-a.pv-mode-row { text-decoration: none; }
 .pv-mode-row:hover { background: var(--wash); }
 .pv-mode-row:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .pv-mode-tile { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 10px; flex: none; border-radius: 12px; background: var(--wash); color: var(--ink); }
