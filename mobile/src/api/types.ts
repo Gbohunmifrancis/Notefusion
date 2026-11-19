@@ -286,7 +286,7 @@ export interface TranscriptionResult {
    * sheet by (`savedTitle`). Mirrors C# `FileTagsDto`.
    */
   fileTags?: { title?: string | null; artist?: string | null } | null;
-  /** True when the sheet was read from the song's instruments, the voice taken out, as asked. Mirrors C# `Instruments`. */
+  /** True when the sheet was read from the song's instruments rather than the singing, as asked. Mirrors C# `Instruments`. */
   instruments?: boolean;
   /**
    * Separated jobs only: the instrumental (mix minus the isolated vocal) as a small mono MP3. Left out when the job is

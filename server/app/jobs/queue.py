@@ -702,7 +702,8 @@ class JobQueue:
         from app.pipeline import separate
 
         span = 0.55 - progress_from
-        if job.instruments:
+        if job.instruments and mode != "melody":
+            # An instrument's line in melody mode is read as a song's voice is, below; chords and every note are not.
             return self._read_instruments(job, wav, work_dir, mode, key, tempo, time_signature, progress_from,
                                           audio_preview, harmony, keyboard_transpose, song_start)
         # What the mixture is read as when the vocal stem is not used: the job's own mode, or chords
@@ -789,7 +790,12 @@ class JobQueue:
         result.separated = separated
         if separated:
             result.backing_audio_base64 = _encode_backing(backing)
-            _hear_words(job, vocals, result)
+            if not job.instruments:
+                _hear_words(job, vocals, result)
+        if job.instruments:
+            # The lead instrument the separation lifted out with the voices (``Job.instruments``): no words to hear,
+            # and how much of it is sung says nothing of a saxophone.
+            result.instruments, result.singing = True, None
         if not result.backing_audio_base64:
             # The beat map is for playing the sheet over the backing (``_beat_map``); a sheet
             # read from the mixture, or a backing ffmpeg could not encode, has none to play.
@@ -799,15 +805,15 @@ class JobQueue:
     def _read_instruments(self, job: Job, wav: Path, work_dir: Path, mode: str, key: str | None, tempo: int | None,
                           time_signature: str | None, progress_from: float, audio_preview: bool, harmony: bool,
                           keyboard_transpose: int, song_start: bool) -> TranscriptionResult:
-        """The instruments, not the singer (``Job.instruments``): the song separated and its instrumental read in
-        the job's mode — melody mode keeps the band's lead line above its chords (a sax intro, a guitar solo), as
-        it does for any mixture — with the beat read off the mix.  No words are heard and no backing is kept: the
-        sheet is the backing's own.  Without a separation, the mixture is read as it is."""
+        """The instruments, not the singer (``Job.instruments``), in chords or polyphonic mode.  Chords are read from
+        the song's instrumental, the voice taken out, which then plays under the sheet; every note is read from the
+        mixture, as a lead instrument (a sax, a trumpet) goes with the voice in the separation.  A melody (an
+        instrument's lead line) is read off the lead stem by ``_separate_and_transcribe`` itself."""
         from app.pipeline import separate
 
         span = 0.55 - progress_from
         source, separated = wav, False
-        if separate.available():
+        if mode == "chords" and separate.available():
             job.stage = STAGE_SEPARATING
             try:
                 with _clocked(job, "separation"), separate.ranked(_PRIORITY_RANK[job.priority]):
@@ -820,23 +826,20 @@ class JobQueue:
             except (MemoryError, separate.SeparationFailed) as ex:
                 logger.warning("Job %s: %s; reading the instruments from the mixture", job.id[:8],
                                "out of memory separating vocals" if isinstance(ex, MemoryError) else ex)
-        else:
-            logger.warning("Job %s: no separation model at %s; reading the instruments from the mixture",
-                           job.id[:8], separate.model_path())
         logger.info("Job %s: reading the instruments (%s) in %s mode", job.id[:8],
                     "the instrumental" if separated else "the mixture", mode)
         job.stage = STAGE_TRANSCRIBING
-        # The lead line is read above the bass and the kick (``LEAD_HIGHPASS_HZ``); the chords from all of it.
-        heard = _above_the_bass(source, work_dir) if mode == "melody" else source
         result = _timed_transcribe(
-            job, heard, mode=mode, key_override=key, tempo_override=tempo, time_signature=time_signature,
+            job, source, mode=mode, key_override=key, tempo_override=tempo, time_signature=time_signature,
             progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
-            # A band's line wants the mixture guard and Basic Pitch's melody floor, which the fast lane drops.
             fast=False, audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
-            chord_source=source if mode == "melody" else None, song_start=song_start)
-        result.separated = False  # the voice was taken out, not kept: nothing to say of an isolated vocal
+            song_start=song_start, backing_clock=separated)
+        result.separated = False
         result.instruments = True
-        result.beat_times_sec = None
+        # The band plays under the sheet, as under any song's: its instrumental, on the beat map read off it.
+        result.backing_audio_base64 = _encode_backing(source) if separated else None
+        if not result.backing_audio_base64:
+            result.beat_times_sec = None
         return result
 
     def _run_link(self, job: Job, url: str, mode: str,
@@ -1165,34 +1168,6 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
     if result.words:
         logger.info("Job %s: words, %d lines", job.id[:8], len(result.words["lines"]))
-
-
-#: A band's lead line (a sax intro, a guitar solo) is read with everything under this cut out first: left in, the pitch
-#: tracker follows the bass, the loudest steady pitch in an instrumental (Kidd Carder's "Oh My" read MIDI 35-45, every
-#: note the bass's).  Measured on mixes with a known reed-like lead over bass, kick and chords: a lead in an alto sax's
-#: range read 0.21 -> 0.69 of its notes in order at 250 Hz (twice-filtered, 24 dB an octave), and one in a tenor's,
-#: under brighter chords, -0.50 -> 0.18 (150 Hz measured alike).  A low fundamental cut out is still heard through its
-#: harmonics.
-LEAD_HIGHPASS_HZ = 250
-
-
-def _above_the_bass(path: Path, work_dir: Path) -> Path:
-    """``path`` with everything under ``LEAD_HIGHPASS_HZ`` filtered out, as a new WAV in ``work_dir``; ``path`` itself
-    when ffmpeg cannot make it (the lead is then read from it as it is)."""
-    import subprocess
-
-    from app.pipeline.ffmpeg_input import INPUT_GUARD
-
-    out = work_dir / "lead.wav"
-    cut = f"highpass=f={LEAD_HIGHPASS_HZ}:poles=2"
-    try:
-        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *INPUT_GUARD, "-i", str(path),
-                        "-af", f"{cut},{cut}", "-c:a", "pcm_s16le", str(out)],
-                       capture_output=True, timeout=120, check=True)
-        return out
-    except (OSError, subprocess.SubprocessError) as ex:
-        logger.warning("Filtering the bass out failed (%s); reading the lead from the instrumental as it is", ex)
-        return path
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

@@ -16,7 +16,7 @@ export interface LinkJobOptions {
   keyboardTranspose?: number;
   startSeconds?: number;
   endSeconds?: number;
-  /** Write down the instruments, the voice taken out (a sax intro), rather than the singing. */
+  /** Write down an instrument's line (a sax intro) rather than the singing. */
   instruments?: boolean;
 }
 

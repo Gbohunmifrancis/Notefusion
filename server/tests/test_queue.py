@@ -434,61 +434,51 @@ def test_a_song_in_polyphonic_or_chords_mode_is_read_whole_never_its_vocal_stem(
         queue.shutdown(wait=True)
 
 
-@pytest.mark.parametrize("mode", ["melody", "poly", "chords"])
-def test_asked_for_the_instruments_the_song_is_separated_and_its_instrumental_read(monkeypatch, mode):
-    """A sax intro, a guitar solo: the voice is taken out and the instrumental read in the mode asked (melody: the
-    band's lead line, on the normal lane's mixture guard), whatever the band check says; no words, no backing kept."""
+def test_an_instruments_lead_line_is_read_off_the_lead_stem_with_the_band_under_it(monkeypatch):
+    """A sax intro, a guitar solo: the separation lifts a lead instrument out with the voices (a real tenor sax over a
+    real live band: notes.f1 0.36 off the lead stem, 0.06 off the instrumental), so its line is read off that stem as a
+    song's voice is, the beat from the mix, the instrumental kept to play under the sheet; no words are heard."""
     _fake_separation(monkeypatch, peaks=1.0, voice_db=-3.0)
-    seen = []
-    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
-        (Path(path).name, kw["mode"], kw["fast"], kw.get("tempo_source"), Path(kw["chord_source"]).name if kw.get("chord_source") else None))
-        or _result(8))
+    monkeypatch.setattr("app.jobs.queue._encode_backing", lambda path: "QkFORA==" if Path(path).name == "backing.wav" else "")
     monkeypatch.setattr("app.jobs.queue._hear_words", lambda *a: pytest.fail("words were heard"))
-    # The bass filter itself is ffmpeg's (tested apart, where ffmpeg is); here, the copy it would make.
-    monkeypatch.setattr("app.jobs.queue._above_the_bass", lambda path, work_dir: work_dir / "lead.wav")
+    seen = []
+    result = _result(8)
+    result.singing, result.beat_times_sec = {"score": 90}, [0.5, 1.0]
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
+        (Path(path).name, kw["mode"], kw.get("tempo_source") is not None, Path(kw["chord_source"]).name)) or result)
     queue = JobQueue(workers=1)
     try:
-        audio = _temp_audio()
-        job = _await_status(queue, queue.submit(audio, mode=mode, key=None, tempo=None, priority="high", instruments=True),
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, instruments=True),
                             STATUS_DONE)
-        # Melody mode reads the lead line above the bass (a filtered copy), its chords from the whole instrumental.
-        assert seen == [("lead.wav" if mode == "melody" else "backing.wav", mode, False, None,
-                         "backing.wav" if mode == "melody" else None)]
-        assert job.result.instruments is True and job.result.separated is False
-        assert not job.result.backing_audio_base64 and job.result.beat_times_sec is None
+        assert seen == [("vocals.wav", "melody", True, "backing.wav")]
+        assert job.result.instruments is True and job.result.singing is None
+        assert job.result.backing_audio_base64 == "QkFORA==" and job.result.beat_times_sec == [0.5, 1.0]
     finally:
         queue.shutdown(wait=True)
 
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
-def test_the_lead_line_is_read_above_the_bass(tmp_path):
-    import numpy as np
-    import soundfile as sf
+def test_an_instruments_chords_are_read_off_the_band_and_every_note_off_the_mixture(monkeypatch):
+    from app.pipeline import separate
 
-    from app.jobs.queue import LEAD_HIGHPASS_HZ, _above_the_bass
-
-    t = np.arange(22_050) / 22_050
-    bass, lead = np.sin(2 * np.pi * 55 * t), np.sin(2 * np.pi * 660 * t)
-    sf.write(str(tmp_path / "backing.wav"), (0.4 * bass + 0.4 * lead).astype(np.float32), 22_050)
-    out = _above_the_bass(tmp_path / "backing.wav", tmp_path)
-    y, _ = sf.read(str(out))
-    spectrum = np.abs(np.fft.rfft(y))
-    freqs = np.fft.rfftfreq(y.size, 1 / 22_050)
-    level = lambda hz: spectrum[np.argmin(np.abs(freqs - hz))]  # noqa: E731
-    assert out.name == "lead.wav" and LEAD_HIGHPASS_HZ == 250
-    assert level(55) < 0.01 * level(660)  # the bass is gone, the lead kept
-
-
-def test_without_ffmpeg_the_lead_is_read_from_the_instrumental_as_it_is(monkeypatch, tmp_path):
-    import subprocess
-
-    from app.jobs.queue import _above_the_bass
-
-    def missing(*a, **k):
-        raise FileNotFoundError("ffmpeg")
-
-    monkeypatch.setattr(subprocess, "run", missing)
-    assert _above_the_bass(tmp_path / "backing.wav", tmp_path) == tmp_path / "backing.wav"
+    calls = _fake_separation(monkeypatch, peaks=1.0, voice_db=-3.0)
+    monkeypatch.setattr("app.jobs.queue._encode_backing", lambda path: "QkFORA==" if Path(path).name == "backing.wav" else "")
+    separated = []
+    real = separate.separate_file
+    monkeypatch.setattr(separate, "separate_file", lambda *a, **k: separated.append(1) or real(*a, **k))
+    seen = []
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
+        (Path(path).name, kw["mode"], kw.get("backing_clock"))) or _result(8))
+    queue = JobQueue(workers=1)
+    try:
+        chords = _await_status(queue, queue.submit(_temp_audio(), mode="chords", key=None, tempo=None, instruments=True),
+                               STATUS_DONE)
+        assert seen[-1] == ("backing.wav", "chords", True) and chords.result.backing_audio_base64 == "QkFORA=="
+        audio = _temp_audio()
+        poly = _await_status(queue, queue.submit(audio, mode="poly", key=None, tempo=None, instruments=True), STATUS_DONE)
+        assert seen[-1] == (audio.name, "poly", False) and len(separated) == 1  # nothing separated for every note
+        assert chords.result.instruments is True and poly.result.instruments is True
+    finally:
+        queue.shutdown(wait=True)
 
 
 def test_asked_for_the_instruments_with_no_separation_the_mixture_is_read(monkeypatch):

@@ -3986,6 +3986,7 @@ def _transcribe_inner(
     keyboard_transpose: int = 0,
     chord_source: Path | None = None,
     song_start: bool = True,
+    backing_clock: bool = False,
 ) -> TranscriptionResult:
     target_path, is_temp_wav = _ensure_wav_path(audio_path)
     tempo_path, tempo_is_temp = (None, False)
@@ -4010,6 +4011,7 @@ def _transcribe_inner(
             tempo_source=tempo_path,
             audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_path, song_start=song_start,
+            backing_clock=backing_clock,
         )
     finally:
         if is_temp_wav:
@@ -4033,6 +4035,7 @@ def transcribe(
     keyboard_transpose: int = 0,
     chord_source: Path | None = None,
     song_start: bool = True,
+    backing_clock: bool = False,
 ) -> TranscriptionResult:
     """Audio file -> ``TranscriptionResult``.
 
@@ -4097,6 +4100,7 @@ def transcribe(
             audio_path, mode, key_override, tempo_override, time_signature, clock, fast=fast,
             tempo_source=tempo_source, audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
+            backing_clock=backing_clock,
         )
         return res
     except Exception as e:
@@ -5727,6 +5731,7 @@ def _transcribe_wav(
     keyboard_transpose: int = 0,
     chord_source: Path | None = None,
     song_start: bool = True,
+    backing_clock: bool = False,
 ) -> TranscriptionResult:
     from music21 import key as m21key
     from music21 import meter, stream
@@ -6490,12 +6495,13 @@ def _transcribe_wav(
         overall_confidence=_overall_confidence(notes, headline_doh if vocal_fit is not None else None),
         audio_preview_base64=audio_preview_b64,
         beat_origin_sec=round(float(beat_origin), 4),
-        # The queue hands a mix in as ``tempo_source`` only with a separated song's stem, the
-        # one sheet that has a backing to be played over.
+        # The queue hands a mix in as ``tempo_source`` only with a separated song's stem, and asks for
+        # ``backing_clock`` when it reads a song's instrumental itself: the sheets that have a backing to
+        # be played over.
         beat_times_sec=_beat_map(
             beat_origin, bpm, heard, max(n.start_beat + n.dur_beats for n in notes),
             step=1.0 / grid[0] if len(grid) == 1 else None)
-        if tempo_source is not None else None,
+        if tempo_source is not None or backing_clock else None,
         pickup_beats=pickup,
         # Read off the events rather than re-testing duration against the cap, so this
         # cannot drift from what _pyin_track actually did: _refine_pitches sets

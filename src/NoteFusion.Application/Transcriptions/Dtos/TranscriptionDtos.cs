@@ -71,9 +71,10 @@ public sealed record TranscribeOptions
     public bool NoVoiceAsChords { get; init; }
 
     /// <summary>
-    /// Read the instruments, not the singer: the song is separated and its instrumental, the voice taken out, is
-    /// transcribed in <see cref="Mode"/> (melody: the band's lead line, such as a sax intro or a guitar solo; poly:
-    /// every note; chords: its chords). It needs the separation a song does, and is charged as one.
+    /// Read the instruments, not the singer, in <see cref="Mode"/>: melody, the lead instrument's line (a sax intro, a
+    /// guitar solo), which the separation lifts out of the band with the voices, so it is read off that stem with the band
+    /// playing under the sheet; chords, the band's chords off the instrumental; poly, every note of the mixture. It needs
+    /// the separation a song does, and is charged as one.
     /// </summary>
     public bool Instruments { get; init; }
 
@@ -323,7 +324,7 @@ public sealed record TranscriptionResultDto(
     /// sheet is named by them (<c>LibraryFiling.TitleFor</c>). Null for a recording, a link or a file with none.
     /// </summary>
     FileTagsDto? FileTags = null,
-    /// <summary>True when the sheet was read from the song's instruments with the voice taken out, as the sender asked.</summary>
+    /// <summary>True when the sheet was read from the song's instruments rather than the singing, as the sender asked.</summary>
     bool Instruments = false);
 
 /// <summary>An uploaded file's own title and artist tags; either may be absent.</summary>
