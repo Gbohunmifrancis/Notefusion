@@ -197,7 +197,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--seed", type=int, default=7)
-    ap.add_argument("--resume", type=Path)
+    ap.add_argument("--resume", type=Path, help="start from these weights (a fine-tune)")
+    ap.add_argument("--every", type=int, default=500, help="steps between saves of the run's state")
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
 
@@ -210,9 +211,18 @@ def main(argv: list[str] | None = None) -> int:
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.steps, pct_start=0.05)
     ctc = torch.nn.CTCLoss(blank=0, zero_infinity=True)
-    lines = stream(args.seed, args.batch)
     step, best, t0 = 0, 1.0, time.time()
     args.out.mkdir(parents=True, exist_ok=True)
+    # A run stopped part way (the machine restarted) carries on where its last saved state left it.
+    state_path = args.out / "state.pt"
+    if state_path.exists():
+        state = torch.load(state_path)
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        step, best = state["step"], state["best"]
+        print(f"carrying on from step {step} (best character error {best:.4f})", flush=True)
+    lines = stream(args.seed + step, args.batch)
     while step < args.steps:
         x, targets, lengths, _ = next(lines)
         logp = model(x)
@@ -233,6 +243,10 @@ def main(argv: list[str] | None = None) -> int:
             if err < best:
                 best = err
                 torch.save(model.state_dict(), args.out / "best.pt")
+        if step % args.every == 0 or step == args.steps:
+            torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "step": step, "best": best}, args.out / "state.tmp")
+            (args.out / "state.tmp").replace(state_path)
     model.load_state_dict(torch.load(args.out / "best.pt"))
     export(model, args.out)
     print(f"best character error {best:.4f}; exported to {args.out}", flush=True)
