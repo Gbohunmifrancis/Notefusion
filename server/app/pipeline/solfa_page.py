@@ -105,7 +105,24 @@ def even_light(gray: np.ndarray) -> np.ndarray:
 
 
 def ink_of(gray: np.ndarray) -> np.ndarray:
-    """Where the ink is (Otsu's threshold on an evened page, never above 200 so a blank page stays blank)."""
+    """Where the ink is (Otsu's threshold on an evened page, never above 200 so a blank page stays blank), less
+    whatever dark touches the picture's edge: the table or the background a photo shows around the page (print
+    never runs off it)."""
+    return _off_the_edge(_threshold(gray))
+
+
+def _off_the_edge(ink: np.ndarray) -> np.ndarray:
+    from scipy import ndimage
+
+    labels, n = ndimage.label(ink)
+    if n == 0:
+        return ink
+    edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+    edge = edge[edge != 0]
+    return ink & ~np.isin(labels, edge) if len(edge) else ink
+
+
+def _threshold(gray: np.ndarray) -> np.ndarray:
     hist = np.bincount(gray.ravel(), minlength=256).astype(np.float64)
     total, levels = hist.sum(), np.arange(256)
     w0 = np.cumsum(hist)
@@ -308,17 +325,26 @@ def key_of(text: str) -> str | None:
 
 
 def systems(music: list[Line], width: int) -> list[list[Line]]:
-    """Lines of music grouped into systems: a line whose bar lines stand under the line before's (each within 2% of
-    the page's width, the same number of them, three or more) is one more part of that line's system."""
-    groups: list[list[Line]] = []
-    for line in music:
-        if groups:
-            above = groups[-1][-1]
-            a, b = above.bars(), line.bars()
-            if len(a) >= 3 and len(a) == len(b) and all(abs(x - y) < width * 0.02 for x, y in zip(a, b)):
-                groups[-1].append(line)
-                continue
-        groups.append([line])
+    """Lines of music grouped into systems, as parts are printed: a line set closer under the line before than the
+    page's lines of music are set apart (the gap between systems), whose bar lines stand under that line's (the same
+    number, three or more, each within 2% of the page's width), is one more part of its system. A page whose lines are
+    evenly spaced has no systems: every line is the tune's."""
+    groups: list[list[Line]] = [[line] for line in music[:1]]
+    gaps = [b.top - a.bottom for a, b in zip(music, music[1:])]
+    if not gaps:
+        return groups
+    small, large = min(gaps), max(gaps)
+    if large < small * 1.5 + 4:
+        return [[line] for line in music]
+    between = (small + large) / 2
+    for gap, line in zip(gaps, music[1:]):
+        above = groups[-1][-1]
+        a, b = above.bars(), line.bars()
+        if (gap < between and len(a) >= 3 and len(a) == len(b)
+                and all(abs(x - y) < width * 0.02 for x, y in zip(a, b))):
+            groups[-1].append(line)
+        else:
+            groups.append([line])
     return groups
 
 

@@ -218,18 +218,32 @@ def rng_len(i: int) -> int:
     return 6 + (i // 9) % 5
 
 
+def made_up_name(rng: random.Random) -> str:
+    """One to four made-up words in a tune name's letters (vowels and consonants in turn)."""
+    vowels, consonants = "aeiouy", "bcdfghjklmnprstvwz"
+    words = []
+    for _ in range(rng.choice((1, 1, 2, 3, 4))):
+        n, start = rng.randint(3, 10), rng.random() < 0.5
+        words.append("".join(rng.choice(vowels if (i % 2 == 0) == start else consonants) for i in range(n)).capitalize())
+    return " ".join(words)
+
+
 def text_sample(rng: random.Random) -> str:
     """One line's text: mostly music, then key lines, titles and verse lines."""
     tunes, titles, verses = corpus()
     r = rng.random()
-    if r < 0.62:
+    if r < 0.52:
         lines = tune_lines(tunes, rng) if rng.random() < 0.6 else random_lines(rng)
         return fold(rng.choice(lines)) if lines else key_line(rng)
-    if r < 0.74:
+    if r < 0.66:
         return fold(key_line(rng))
     if r < 0.86:
-        title = rng.choice(titles)
-        return title.upper() if rng.random() < 0.5 else title
+        # Hymn books head a tune with its name in capitals: the dev half's tune names, hymn titles, and made-up
+        # words of the same letters (so a name never seen is read letter by letter).
+        pick = rng.random()
+        title = (fold(rng.choice(tunes)[1].get("name") or "") if pick < 0.4 else rng.choice(titles) if pick < 0.8
+                 else made_up_name(rng))
+        return (title.upper() if rng.random() < 0.7 else title) or made_up_name(rng)
     verse = rng.choice(verses)
     return (f"{rng.randint(1, 6)}. " + verse) if rng.random() < 0.3 else verse
 
