@@ -135,6 +135,38 @@ class HymnMatchDto(ApiModel):
     chosen: str | None = None
 
 
+class SingingSectionDto(ApiModel):
+    """A stretch of a song's voice, on the clip's clock (seconds): ``kind`` "sung" or "rapped"."""
+    start: float
+    end: float
+    kind: str
+
+
+class SingingDto(ApiModel):
+    """How much of a separated song's voice is sung (``app.pipeline.singing``): ``score`` 0-100 and
+    its ``label``; rapped sections were left out of the notes and their words are in ``lyrics``."""
+    score: int
+    label: str
+    sung_seconds: float
+    rapped_seconds: float
+    sections: list[SingingSectionDto]
+
+
+class LyricLineDto(ApiModel):
+    """A line of the song's words as heard, on the clip's clock; ``kind`` "sung" or "rapped"."""
+    start: float
+    end: float
+    text: str
+    kind: str
+
+
+class LyricsDto(ApiModel):
+    """A separated song's words (``app.pipeline.lyrics``): ``underlay`` one syllable a note in the
+    clients' lyrics format (``a-maz-ing``, ``_`` to hold), and every line heard, rapped ones too."""
+    underlay: str
+    lines: list[LyricLineDto]
+
+
 class ResultDto(ApiModel):
     key: str
     key_confidence: float
@@ -192,6 +224,10 @@ class ResultDto(ApiModel):
     key_alternatives: list[KeyAlternativeDto] | None = None
     # Only when the tune clearly matches a hymn we hold: the hymn, and its hymnbook version.
     hymn_match: HymnMatchDto | None = None
+    # A separated song only: how much of it is sung, and where it is rapped.
+    singing: SingingDto | None = None
+    # A separated song only, when its words were heard: the words under the notes and every line.
+    lyrics: LyricsDto | None = None
 
 
 class IdentifiedHymnDto(ApiModel):

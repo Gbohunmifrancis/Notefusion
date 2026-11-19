@@ -16,6 +16,22 @@
   first pages of a photographed or PDF score, to read the title and words printed there and name the hymn among those
   sung to the matched tune. The text is used for that job only and kept nowhere.
 
+## faster-whisper, CTranslate2 and Whisper small — a song's words
+
+- faster-whisper: https://github.com/SYSTRAN/faster-whisper (version 1.2.1 from PyPI), MIT; CTranslate2:
+  https://github.com/OpenNMT/CTranslate2 (from PyPI with it), MIT.
+- The model: OpenAI's Whisper "small" (https://github.com/openai/whisper), MIT, as converted by Systran
+  (https://huggingface.co/Systran/faster-whisper-small, revision 536b0662742c02347bc0e980a01041f333bce120), MIT;
+  fetched into the image at build time and checked against its hashes.
+- How it is used: run on our own server, in a child process, by `app/pipeline/lyrics.py` on a song's separated vocal,
+  to hear its words and lay them under its notes. Nothing is sent anywhere else, and the audio is deleted with the job.
+
+## Pyphen — syllables
+
+- Source: https://github.com/Kozea/Pyphen (version 0.18.1 from PyPI), GPL 2.0+ / LGPL 2.1+ / MPL 1.1 (used under the
+  LGPL); its English hyphenation patterns come from LibreOffice (LGPL/MPL).
+- How it is used: imported unmodified by `app/pipeline/lyrics.py` to split a song's English words into syllables.
+
 ## Verovio, CairoSVG, pypdf and the fonts — the publishing studio's PDFs
 
 - Verovio: https://github.com/rism-digital/verovio (version 6.4.1 from PyPI), GNU Lesser General Public License v3.0.

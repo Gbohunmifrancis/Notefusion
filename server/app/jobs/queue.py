@@ -771,6 +771,7 @@ class JobQueue:
         result.separated = separated
         if separated:
             result.backing_audio_base64 = _encode_backing(backing)
+            _hear_words(job, vocals, result)
         if not result.backing_audio_base64:
             # The beat map is for playing the sheet over the backing (``_beat_map``); a sheet
             # read from the mixture, or a backing ffmpeg could not encode, has none to play.
@@ -1087,6 +1088,23 @@ def _clocked(job: Job, name: str):
         yield
     finally:
         job.timings[name] = job.timings.get(name, 0.0) + time.monotonic() - started
+
+
+def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
+    """A separated song's words (``app.pipeline.lyrics``): every line heard, and the sung ones laid
+    under the notes, on ``result.lyrics``.  Nothing when Whisper is off, missing or hears none."""
+    from app.pipeline import lyrics
+
+    if not lyrics.available():
+        return
+    with _clocked(job, "lyrics"):
+        try:
+            lines = lyrics.hear(vocals)
+            result.lyrics = lyrics.build(lines, result, (result.singing or {}).get("sections"))
+        except Exception as exc:  # noqa: BLE001 - the sheet stands without its words
+            logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
+    if result.lyrics:
+        logger.info("Job %s: lyrics, %d lines", job.id[:8], len(result.lyrics["lines"]))
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

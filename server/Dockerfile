@@ -59,6 +59,22 @@ PY
 # that was reviewed.  A deliberate model change updates this hash with it.
 RUN echo "534b2070fcc7df514b13ef660dc8cbb328679c2374d04354a5c42bb14ecce111  /app/models/UVR-MDX-NET-Voc_FT.onnx" | sha256sum -c -
 
+# Whisper "small" for a song's words (app/pipeline/lyrics.py; OpenAI's weights, MIT, converted for
+# faster-whisper by Systran, MIT; ~464 MB): fetched at a pinned revision and checked, as the
+# separation model is, so a cold container never downloads and the model never changes unseen.
+ENV NF_WHISPER_MODEL=/app/models/whisper-small
+RUN python - <<'PY'
+from huggingface_hub import hf_hub_download
+for name in ("config.json", "model.bin", "tokenizer.json", "vocabulary.txt"):
+    hf_hub_download("Systran/faster-whisper-small", name, revision="536b0662742c02347bc0e980a01041f333bce120",
+                    local_dir="/app/models/whisper-small")
+PY
+RUN cd /app/models/whisper-small && printf '%s\n' \
+    "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828  config.json" \
+    "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671  model.bin" \
+    "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  tokenizer.json" \
+    "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  vocabulary.txt" | sha256sum -c -
+
 # The reader for photos and PDFs of printed music (homr, AGPL-3.0; THIRD_PARTY.md): installed unmodified in a
 # virtual environment of its own and run as its own program by app/pipeline/sheet_reader.py, never imported.
 # Its models (~180 MB) are fetched at build time, as the other models are; poppler-utils draws a PDF's pages.
