@@ -116,7 +116,7 @@ import {
 } from "../design/theme";
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
-import { singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
+import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
@@ -2784,7 +2784,9 @@ export function ResultScreen({ route, navigation }: Props) {
           {/* Every result says how sure it is: the level and the number (lib/confidence `accuracyLabel`). */}
           <AccuracyBadge conf={overallConfidence} />
           {/* A song says how melodic it is, and what was rapped and left out of the notes (lib/songWords). */}
-          {singingLine(result.singing) ? <Text style={styles.notice}>{singingLine(result.singing)}</Text> : null}
+          {instrumentsLine(result) ?? singingLine(result.singing) ? (
+            <Text style={styles.notice}>{instrumentsLine(result) ?? singingLine(result.singing)}</Text>
+          ) : null}
 
           {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
               a middling one points at them. */}

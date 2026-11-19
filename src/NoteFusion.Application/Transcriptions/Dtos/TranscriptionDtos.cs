@@ -71,6 +71,13 @@ public sealed record TranscribeOptions
     public bool NoVoiceAsChords { get; init; }
 
     /// <summary>
+    /// Read the instruments, not the singer: the song is separated and its instrumental, the voice taken out, is
+    /// transcribed in <see cref="Mode"/> (melody: the band's lead line, such as a sax intro or a guitar solo; poly:
+    /// every note; chords: its chords). It needs the separation a song does, and is charged as one.
+    /// </summary>
+    public bool Instruments { get; init; }
+
+    /// <summary>
     /// A score file only: the score was read off a page (a photo of tonic solfa, read by Claude), so the worker treats it
     /// as a page it read itself: the sheet asks for a check and is offered its hymnbook version, with
     /// <see cref="PageWords"/> naming which hymn sung to the tune it is.
@@ -310,7 +317,17 @@ public sealed record TranscriptionResultDto(
     /// note in the lyrics format (<c>Underlay</c>), every line heard with its kind, and the sung stretches where no
     /// word was caught (<c>Unheard</c>: Yoruba, which it cannot write yet, or unclear). Null otherwise.
     /// </summary>
-    SongLyricsDto? Words = null);
+    SongLyricsDto? Words = null,
+    /// <summary>
+    /// An uploaded audio file's own title and artist tags (ID3 and the like), as the file carries them: the filed
+    /// sheet is named by them (<c>LibraryFiling.TitleFor</c>). Null for a recording, a link or a file with none.
+    /// </summary>
+    FileTagsDto? FileTags = null,
+    /// <summary>True when the sheet was read from the song's instruments with the voice taken out, as the sender asked.</summary>
+    bool Instruments = false);
+
+/// <summary>An uploaded file's own title and artist tags; either may be absent.</summary>
+public sealed record FileTagsDto(string? Title, string? Artist);
 
 /// <summary>A stretch of a song's voice, on the clip's clock (seconds): <c>Kind</c> "sung" or "rapped".</summary>
 public sealed record SingingSectionDto(double Start, double End, string Kind);

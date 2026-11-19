@@ -152,6 +152,22 @@ public class LinkSectionTests
     }
 
     [Fact]
+    public async Task A_sax_intro_asked_for_as_an_instrument_reaches_the_worker_with_its_section()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        GoPro(h, user);
+        var api = new FakeApi { Duration = 213 };
+
+        Assert.True((await Submit(h, user, api, start: 17, end: 35, instruments: true)).IsSuccess);
+        Assert.True(api.LastOptions!.Instruments);
+        Assert.Equal((17d, 35d), (api.LastOptions.StartSeconds!.Value, api.LastOptions.EndSeconds!.Value));
+
+        Assert.True((await Submit(h, user, api, start: 17, end: 35)).IsSuccess);
+        Assert.False(api.LastOptions!.Instruments);
+    }
+
+    [Fact]
     public async Task A_start_alone_runs_from_there_to_the_cap()
     {
         using var h = new TestHarness(Now);
@@ -363,11 +379,13 @@ public class LinkSectionTests
     private static SubmitPreviewLinkCommandHandler PreviewLink(TestHarness h, FakeApi api)
         => new(api, h.Db, h.Clock, new StubDeviceFingerprint("browser-a"), h.ClientIp, h.Activity(), h.QuotaGate);
 
-    private static Task<Result<string>> Submit(TestHarness h, User user, FakeApi api, double? start = null, double? end = null)
+    private static Task<Result<string>> Submit(TestHarness h, User user, FakeApi api, double? start = null, double? end = null,
+        bool instruments = false)
         => new SubmitLinkTranscriptionCommandHandler(
                 api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
                 h.Activity(user.Id), h.QuotaGate)
-            .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, null, StartSeconds: start, EndSeconds: end), default);
+            .Handle(new SubmitLinkTranscriptionCommand(Link, TranscriptionMode.Melody, null, null, StartSeconds: start, EndSeconds: end,
+                Instruments: instruments), default);
 
     private sealed class FakeApi : ITranscriptionApi
     {

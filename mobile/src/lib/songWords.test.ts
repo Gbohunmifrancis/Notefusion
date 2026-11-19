@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { singingLine, startingLyrics, unheardNote, wordLines } from "./songWords.ts";
+import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "./songWords.ts";
 
 // The same cases as web-site/tests/song-words.test.mjs.
 test("a sung song says how melodic it is and nothing more", () => {
@@ -36,4 +36,10 @@ test("the heard words fill the lyrics only when none were typed", () => {
   assert.equal(startingLyrics("", { underlay: "ba-by", lines: [], unheard: [] }), "ba-by");
   assert.equal(startingLyrics("my words", { underlay: "ba-by", lines: [], unheard: [] }), "my words");
   assert.equal(startingLyrics("", null), "");
+});
+
+test("a sheet read from the instruments says so, and nothing else does", () => {
+  assert.match(instrumentsLine({ instruments: true }) ?? "", /^Written from the instruments, with the voice taken out/);
+  assert.equal(instrumentsLine({ instruments: false }), null);
+  assert.equal(instrumentsLine(null), null);
 });

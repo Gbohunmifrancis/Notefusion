@@ -524,7 +524,11 @@ export const transcriptionsApi = {
    */
   submitLink: (
     url: string,
-    opts: Pick<SubmitOptions, "mode" | "key" | "tempo" | "timeSignature" | "keyboardTranspose"> & { startSeconds?: number; endSeconds?: number },
+    opts: Pick<SubmitOptions, "mode" | "key" | "tempo" | "timeSignature" | "keyboardTranspose"> & {
+      startSeconds?: number;
+      endSeconds?: number;
+      instruments?: boolean;
+    },
   ) =>
     api
       .post<TranscriptionJob>(
@@ -539,6 +543,7 @@ export const transcriptionsApi = {
           audioPreview: false,
           startSeconds: opts.startSeconds,
           endSeconds: opts.endSeconds,
+          instruments: opts.instruments || undefined,
         },
         { timeout: 30_000 },
       )

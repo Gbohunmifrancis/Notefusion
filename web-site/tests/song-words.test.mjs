@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const window = {};
 vm.runInNewContext(readFileSync(new URL("../assets/song-words.js", import.meta.url), "utf8"), { window });
-const { singingLine, wordLines, unheardNote, startingLyrics } = window.NfSongWords;
+const { singingLine, instrumentsLine, wordLines, unheardNote, startingLyrics } = window.NfSongWords;
 const plain = (x) => JSON.parse(JSON.stringify(x)); // objects from the script's own realm
 
 test("a sung song says how melodic it is and nothing more", () => {
@@ -25,6 +25,12 @@ test("a rapped verse is named as left out of the notes", () => {
 test("a song rapped nearly throughout keeps its notes and says so", () => {
   assert.match(singingLine({ score: 8, label: "Rapped or spoken", sungSeconds: 3, rappedSeconds: 70, sections: [{ start: 0, end: 70, kind: "rapped" }] }),
     /every part was written as notes/);
+});
+
+test("a sheet read from the instruments says so, and nothing else does", () => {
+  assert.match(instrumentsLine({ instruments: true }), /^Written from the instruments, with the voice taken out/);
+  assert.equal(instrumentsLine({ instruments: false }), null);
+  assert.equal(instrumentsLine(null), null);
 });
 
 test("heard lines list with their time and rapped mark", () => {

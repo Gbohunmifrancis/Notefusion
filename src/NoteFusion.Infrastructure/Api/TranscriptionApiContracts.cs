@@ -152,7 +152,12 @@ internal sealed record JobResultResponse(
     IReadOnlyList<double>? BeatTimesSec = null,
     // A separated song only (app/pipeline/singing.py and lyrics.py); absent from an older worker.
     WireSinging? Singing = null,
-    WireLyrics? Words = null);
+    WireLyrics? Words = null,
+    WireFileTags? FileTags = null,
+    bool? Instruments = null);
+
+/// <summary>An uploaded file's own title and artist tags (the worker's <c>file_tags</c>).</summary>
+internal sealed record WireFileTags(string? Title, string? Artist);
 
 internal sealed record WireSingingSection(double Start, double End, string Kind);
 

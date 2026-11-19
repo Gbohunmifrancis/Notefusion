@@ -463,12 +463,19 @@
       <p class="small studio-status link-hint" id="link-hint" aria-live="polite"></p>
       <p class="link-upload-row hidden" id="link-upload-row"><button class="btn-link" id="link-upload" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-upload"/></svg>Switch to Upload</button></p>
       <div id="link-section"></div>
+      <!-- What to write down from the song: its singing (the voice isolated) or an instrument (the voice taken out). -->
+      <div class="upload-kind studio-kind link-read" id="link-read" role="radiogroup" aria-label="What should we write down?" aria-describedby="link-read-hint">
+        <label><input type="radio" name="link-read" value="voice" checked><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg>The singing</label>
+        <label><input type="radio" name="link-read" value="instruments"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg>An instrument</label>
+      </div>
+      <p class="studio-hint hidden" id="link-read-hint">The voice is taken out and the band’s lead line written: a sax intro, a guitar solo. Pick the part of the song where it plays.</p>
       </div>
 
       <div id="kind-block">
       <div class="upload-kind studio-kind" role="radiogroup" aria-label="What is in the recording?" aria-describedby="kind-hint">
         <label><input type="radio" name="upload-kind" value="hum"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-mic"/></svg>Just a voice</label>
         <label><input type="radio" name="upload-kind" value="song" checked><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Voice with instruments</label>
+        <label><input type="radio" name="upload-kind" value="instruments"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg>An instrument over a band</label>
         <label><input type="radio" name="upload-kind" value="choir"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg>A choir in parts</label>
         <label><input type="radio" name="upload-kind" value="chords"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg>Chords (piano, guitar)</label>
       </div>
@@ -1273,7 +1280,7 @@
 <script src="/assets/meter.js?v=1" defer></script>
 <script src="/assets/preview.js?v=20" defer></script>
 <script src="/assets/confidence.js?v=1" defer></script>
-<script src="/assets/song-words.js?v=1" defer></script>
+<script src="/assets/song-words.js?v=2" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
 <script src="/assets/practice.js?v=2" defer></script>
@@ -1284,7 +1291,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=120" defer></script>
+<script src="/assets/app.js?v=121" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=8" defer></script>

@@ -43,6 +43,11 @@ public sealed record SubmitTranscriptionCommand(
     /// <summary>Melody only: no voice in the take means read it as chords. See <see cref="TranscribeOptions.NoVoiceAsChords"/>.</summary>
     bool NoVoiceAsChords = false,
     /// <summary>
+    /// Read the instruments, not the singer (<see cref="TranscribeOptions.Instruments"/>). Sent with <see cref="Separate"/>
+    /// true, so every allowance and charge treats it as the song it is.
+    /// </summary>
+    bool Instruments = false,
+    /// <summary>
     /// A photo or PDF of a page of tonic solfa (the Sheet music tab's "Tonic solfa"): Claude reads its tune
     /// (<see cref="ISolfaPageReader"/>) and the worker is sent that as a score; a page that turns out to be staff
     /// notation goes to the worker's own page reader as any photo does.
@@ -332,6 +337,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             AudioPreview = request.AudioPreview,
             KeyboardTranspose = request.KeyboardTranspose,
             NoVoiceAsChords = request.NoVoiceAsChords && request.Mode == TranscriptionMode.Melody,
+            Instruments = request.Instruments && request.Separate && !isScore,
             // Pro reads the whole file up to six minutes, as it does a linked song, and so do a trial transcription and one
             // paid for with a bought transcription; the week's free one reads its first minute.
             MaxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
@@ -401,7 +407,8 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             if (trial)
                 row.StartTrial(trialAddress);
             row.KeyBy(idempotencyKey);
-            row.NameFromPage(pageTitle);
+            // A page by its printed title; an uploaded song by its file's name until its tags (read by the worker) say better.
+            row.NameFromPage(isScore ? pageTitle : Library.SongNames.FromFileName(request.FileName));
             _db.TranscriptionJobs.Add(row);
             fastLane?.MarkUsed(_clock.UtcNow);
 

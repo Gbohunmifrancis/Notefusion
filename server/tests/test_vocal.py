@@ -236,6 +236,28 @@ def test_drop_ghosts_leaves_a_songs_line_and_drops_what_sits_far_under_it():
     assert vocal.drop_ghosts([]) == []
 
 
+def test_fold_octaves_brings_a_jump_out_and_back_onto_the_line_and_leaves_its_leaps():
+    hop = 0.1
+    # A line around E4 (64): an ad-lib an octave up (78), a run an octave up (77, 75) and pyin an octave
+    # low on a breathy note (52), each jumping out and straight back, come onto the line.
+    spans = [(0, 5, 64.0), (5, 10, 66.0), (10, 15, 78.0), (15, 20, 62.0), (20, 25, 77.0), (25, 30, 75.0),
+             (30, 35, 64.0), (35, 40, 52.0), (40, 45, 67.0), (45, 50, 64.0)]
+    assert [m for _, _, m in vocal.fold_octaves(spans, hop)] == [64.0, 66.0, 66.0, 62.0, 65.0, 63.0,
+                                                                 64.0, 64.0, 67.0, 64.0]
+    # A reply sung lower (nine semitones down and back) and a jump of two octaves (as often the
+    # neighbours' own error) are left as they are.
+    reply = [(0, 5, 61.0), (5, 10, 52.0), (10, 15, 62.0), (15, 20, 64.0), (20, 25, 88.0), (25, 30, 64.0)]
+    assert vocal.fold_octaves(reply, hop) == reply
+    # A climb that stays up (an octave leap held, d ... d') is the tune, and so is the first or last note.
+    climb = [(0, 5, 64.0), (5, 10, 67.0), (10, 15, 76.0), (15, 20, 76.0), (20, 25, 74.0), (25, 30, 72.0)]
+    assert vocal.fold_octaves(climb, hop) == climb
+    edges = [(0, 5, 76.0), (5, 10, 64.0), (10, 15, 65.0), (15, 20, 52.0)]
+    assert vocal.fold_octaves(edges, hop) == edges
+    # A jump an octave does not land near both neighbours (a tritone and an octave out) is left as it is.
+    odd = [(0, 5, 64.0), (5, 10, 82.0), (10, 15, 64.0)]
+    assert vocal.fold_octaves(odd, hop) == odd
+
+
 def test_clean_does_not_split_on_tremolo():
     midi = np.full(60, 60.0)
     t = np.arange(60) * HOP_SEC

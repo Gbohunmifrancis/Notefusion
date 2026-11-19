@@ -181,6 +181,18 @@ RESTRIKE_CLEAR_VOICING = 0.6
 # under were ghosts.  Their pitch classes also voted in the scale fit (a ta in a tune that never
 # sings one made its subdominant the doh).
 GHOST_BELOW_SEMITONES = 15.0
+# A song's separated vocal also carries notes that jump an octave or two off the line and straight
+# back: pyin locking an octave out on a breathy or auto-tuned note, and the lead's own doubled or
+# falsetto ad-libs stacked over it (Asake's "WHY LOVE" read from MIDI 41 to 80 in thirty seconds).
+# A run of at most FOLD_MAX_RUN notes further than FOLD_FROM_SEMITONES from the notes either side of
+# it, both on the same side, is moved by whole octaves when that lands every note of it within
+# FOLD_TO_SEMITONES of both (``fold_octaves``); its pitch class, which the scale fit and the solfa
+# read, is kept.  Only out and straight back: the Afrobeats set's lines climb a ninth from their
+# middle and hold there, and moving every note far from the line around it (a 4-second median)
+# cost that set 0.04 of notes.f1.
+FOLD_FROM_SEMITONES = 10.5
+FOLD_TO_SEMITONES = 5.0
+FOLD_MAX_RUN = 3
 SCOOP_MAX_SEC = 0.35
 SCOOP_MIN_RATIO = 1.5
 SCOOP_MAX_STEP = 2.5
@@ -905,6 +917,35 @@ def drop_ghosts(spans: list[tuple[int, int, float]]) -> list[tuple[int, int, flo
     return [x for x in spans if x[2] >= floor]
 
 
+def fold_octaves(spans: list[tuple[int, int, float]], hop: float) -> list[tuple[int, int, float]]:
+    """A song's spans with each short jump an octave out and back moved onto the line: see ``FOLD_FROM_SEMITONES``.
+
+    ``hop`` is kept for callers; the rule reads the notes' order and pitches only.
+    """
+    out = list(spans)
+    i = 1
+    while i < len(out) - 1:
+        before = out[i - 1][2]
+        for run in range(1, FOLD_MAX_RUN + 1):
+            j = i + run  # the note after the run
+            if j >= len(out):
+                break
+            after = out[j][2]
+            pitches = [m for _, _, m in out[i:j]]
+            ups = [m - before > FOLD_FROM_SEMITONES and m - after > FOLD_FROM_SEMITONES for m in pitches]
+            downs = [before - m > FOLD_FROM_SEMITONES and after - m > FOLD_FROM_SEMITONES for m in pitches]
+            if not (all(ups) or all(downs)):
+                continue
+            centre = (before + after) / 2.0
+            shift = 12.0 if float(np.mean(pitches)) > centre else -12.0  # one octave: a two-octave jump is
+            moved = [m - shift for m in pitches]                               # as often its neighbours' error
+            if all(abs(m - before) <= FOLD_TO_SEMITONES and abs(m - after) <= FOLD_TO_SEMITONES for m in moved):
+                out[i:j] = [(a, b, m) for (a, b, _), m in zip(out[i:j], moved)]
+                break
+        i += 1
+    return out
+
+
 def absorb_scoops(c: Contour, spans: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
     """Fold a singer's slide up onto a note into the note: see ``SCOOP_MAX_SEC``.
 
@@ -1409,7 +1450,11 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     if contour is None:
         spans = fix_octaves(y, sr, c, spans)
     if song:
+        from app.config import settings  # the one switch this module reads
+
         spans = drop_ghosts(absorb_scoops(c, spans))
+        if settings.song_octaves:
+            spans = fold_octaves(spans, _hop_sec(c))
     hop = _hop_sec(c)
 
     # Noise goes before the scale fit: a span too quiet and too unvoiced to be written must not

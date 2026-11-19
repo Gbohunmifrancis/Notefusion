@@ -65,6 +65,12 @@ public sealed class SubmitTranscriptionRequest
     public bool NoVoiceAsChords { get; init; }
 
     /// <summary>
+    /// Read the instruments, not the singer (a sax intro, a guitar solo): the voice is taken out and the band read in
+    /// <see cref="Mode"/>. It needs the separation a song does, so it is allowed and charged as <see cref="Separate"/> is.
+    /// </summary>
+    public bool Instruments { get; init; }
+
+    /// <summary>
     /// "solfa" for a photo or PDF of a page of tonic solfa (the Sheet music tab's choice): its tune is read by Claude. Anything
     /// else (or nothing) reads a page as staff notation, as before.
     /// </summary>
@@ -95,6 +101,9 @@ public sealed class SubmitLinkRequest
 
     /// <summary>Where in the song to stop, in seconds; the section may not exceed the account's allowance.</summary>
     public double? EndSeconds { get; init; }
+
+    /// <summary>Read the instruments, not the singer: the band with the voice taken out (a sax intro, a guitar solo).</summary>
+    public bool Instruments { get; init; }
 }
 
 /// <summary>JSON body for asking what a song link points at.</summary>
@@ -132,8 +141,10 @@ public sealed class TranscriptionsController : ApiControllerBase
                 Application.Common.Errors.TranscriptionErrors.InvalidAudio));
 
         await using var stream = request.Audio.OpenReadStream();
-        var command = new SubmitTranscriptionCommand(stream, request.Audio.FileName, request.Mode, request.Key, request.Tempo, request.TimeSignature, request.Separate, request.AudioPreview, request.KeyboardTranspose, request.Audio.ContentType, request.Audio.Length, idempotencyKey,
+        // The instruments are read off the separated song, so they are allowed and charged as a song is.
+        var command = new SubmitTranscriptionCommand(stream, request.Audio.FileName, request.Mode, request.Key, request.Tempo, request.TimeSignature, request.Separate || request.Instruments, request.AudioPreview, request.KeyboardTranspose, request.Audio.ContentType, request.Audio.Length, idempotencyKey,
             NoVoiceAsChords: request.NoVoiceAsChords,
+            Instruments: request.Instruments,
             SolfaPage: string.Equals(request.Notation, "solfa", StringComparison.OrdinalIgnoreCase));
         var result = await _sender.Send(command, ct);
 
@@ -162,7 +173,7 @@ public sealed class TranscriptionsController : ApiControllerBase
         var result = await _sender.Send(
             new SubmitLinkTranscriptionCommand(
                 request.Url, request.Mode, request.Key, request.Tempo, request.TimeSignature, request.AudioPreview, request.KeyboardTranspose,
-                request.StartSeconds, request.EndSeconds), ct);
+                request.StartSeconds, request.EndSeconds, request.Instruments), ct);
 
         if (result.IsFailure)
             return HandleResult(Result.Failure<TranscriptionJobDto>(result.Error));

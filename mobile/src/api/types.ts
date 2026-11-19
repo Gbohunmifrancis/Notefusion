@@ -282,6 +282,13 @@ export interface TranscriptionResult {
    */
   words?: SongLyrics | null;
   /**
+   * An uploaded audio file only, when it names itself: its title and artist tags, which the server names the filed
+   * sheet by (`savedTitle`). Mirrors C# `FileTagsDto`.
+   */
+  fileTags?: { title?: string | null; artist?: string | null } | null;
+  /** True when the sheet was read from the song's instruments, the voice taken out, as asked. Mirrors C# `Instruments`. */
+  instruments?: boolean;
+  /**
    * Separated jobs only: the instrumental (mix minus the isolated vocal) as a small mono MP3. Left out when the job is
    * read with `?backing=false`, as the app reads it; an older server may still send it.
    */

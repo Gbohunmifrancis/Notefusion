@@ -47,6 +47,12 @@ class SourceDto(ApiModel):
     duration_seconds: float | None = None
 
 
+class FileTagsDto(ApiModel):
+    """An uploaded file's own title and artist tags (ID3 and the like), as the file carries them; either may be absent."""
+    title: str | None = None
+    artist: str | None = None
+
+
 class LinkInfoRequest(ApiModel):
     url: str
 
@@ -237,6 +243,10 @@ class ResultDto(ApiModel):
     # A separated song only, when its words were heard: the words under the notes and every line.
     # ``words``, not ``lyrics``: a saved sheet's lyrics are its owner's typed text, which these only start.
     words: LyricsDto | None = None
+    # An uploaded audio file only, when it names itself: its title and artist tags, to name the sheet by.
+    file_tags: FileTagsDto | None = None
+    # True when the sheet was read from the song's instruments, the voice taken out, as the sender asked.
+    instruments: bool | None = None
 
 
 class IdentifiedHymnDto(ApiModel):

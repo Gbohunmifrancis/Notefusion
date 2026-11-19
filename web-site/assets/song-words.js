@@ -29,6 +29,13 @@
     return head + " Rapped (" + spans + ", " + seconds(singing.rappedSeconds) + "): left out of the notes; their words are with the lyrics.";
   }
 
+  /** The line for a sheet read from the instruments (the voice taken out, as asked), or null. */
+  function instrumentsLine(result) {
+    return result && result.instruments
+      ? "Written from the instruments, with the voice taken out: the band's lead line. Check it by ear, it can pick up a riff under the solo."
+      : null;
+  }
+
   /** The heard lines to list: {time, text, rapped}, in order. */
   function wordLines(lyrics) {
     return ((lyrics && lyrics.lines) || []).map(function (l) {
@@ -51,5 +58,5 @@
     return (lyrics && lyrics.underlay) || typed || "";
   }
 
-  window.NfSongWords = { singingLine: singingLine, wordLines: wordLines, unheardNote: unheardNote, startingLyrics: startingLyrics, clock: clock };
+  window.NfSongWords = { singingLine: singingLine, instrumentsLine: instrumentsLine, wordLines: wordLines, unheardNote: unheardNote, startingLyrics: startingLyrics, clock: clock };
 })();

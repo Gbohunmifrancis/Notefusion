@@ -1352,6 +1352,10 @@ class TranscriptionResult:
     # sung stretches where none was caught (``unheard``).  ``words``, not ``lyrics``: a saved sheet's
     # ``lyrics`` are its owner's typed text, which these only start.
     words: dict | None = None
+    # An uploaded audio file's own ``title`` and ``artist`` tags, when it carries them (``tags.read``).
+    file_tags: dict | None = None
+    # Read from the song's instruments with the voice taken out, at the sender's asking (``Job.instruments``).
+    instruments: bool = False
 
 
 # ── Key name helpers ──────────────────────────────────────────────────────────

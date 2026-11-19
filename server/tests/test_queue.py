@@ -434,6 +434,46 @@ def test_a_song_in_polyphonic_or_chords_mode_is_read_whole_never_its_vocal_stem(
         queue.shutdown(wait=True)
 
 
+@pytest.mark.parametrize("mode", ["melody", "poly", "chords"])
+def test_asked_for_the_instruments_the_song_is_separated_and_its_instrumental_read(monkeypatch, mode):
+    """A sax intro, a guitar solo: the voice is taken out and the instrumental read in the mode asked (melody: the
+    band's lead line, on the normal lane's mixture guard), whatever the band check says; no words, no backing kept."""
+    _fake_separation(monkeypatch, peaks=1.0, voice_db=-3.0)
+    seen = []
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
+        (Path(path).name, kw["mode"], kw["fast"], kw.get("tempo_source"), Path(kw["chord_source"]).name if kw.get("chord_source") else None))
+        or _result(8))
+    monkeypatch.setattr("app.jobs.queue._hear_words", lambda *a: pytest.fail("words were heard"))
+    queue = JobQueue(workers=1)
+    try:
+        audio = _temp_audio()
+        job = _await_status(queue, queue.submit(audio, mode=mode, key=None, tempo=None, priority="high", instruments=True),
+                            STATUS_DONE)
+        # Melody mode reads the lead line above the bass (a filtered copy), its chords from the whole instrumental.
+        assert seen == [("lead.wav" if mode == "melody" else "backing.wav", mode, False, None,
+                         "backing.wav" if mode == "melody" else None)]
+        assert job.result.instruments is True and job.result.separated is False
+        assert not job.result.backing_audio_base64 and job.result.beat_times_sec is None
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_asked_for_the_instruments_with_no_separation_the_mixture_is_read(monkeypatch):
+    from app.pipeline import separate
+
+    _fake_separation(monkeypatch, peaks=1.0, voice_db=-3.0)
+    monkeypatch.setattr(separate, "available", lambda: False)
+    seen = []
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(Path(path).name) or _result(8))
+    queue = JobQueue(workers=1)
+    try:
+        audio = _temp_audio()
+        job = _await_status(queue, queue.submit(audio, mode="melody", key=None, tempo=None, instruments=True), STATUS_DONE)
+        assert seen == [audio.name] and job.result.instruments is True
+    finally:
+        queue.shutdown(wait=True)
+
+
 def test_a_band_with_no_voice_in_it_is_transcribed_as_the_mixture(monkeypatch):
     """An instrumental upload reads as accompanied too, but its vocal stem comes back empty;
     the tune is then in the mixture, so that is what gets transcribed."""
