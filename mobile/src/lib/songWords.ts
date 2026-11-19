@@ -15,10 +15,10 @@ function seconds(n: number): string {
 }
 
 /** The line under a song's sheet: how melodic it is, and what was left out; null for no score. */
-/** The line for a sheet read from the instruments (the voice taken out, as asked), or null. Mirrors song-words.js. */
+/** The line for a sheet read from the instruments rather than the singing, as asked, or null. Mirrors song-words.js. */
 export function instrumentsLine(result: { instruments?: boolean } | null | undefined): string | null {
   return result?.instruments
-    ? "Written from the instruments, with the voice taken out: the band's lead line. Check it by ear, it can pick up a riff under the solo."
+    ? "Written from the instruments, not the singing: the lead instrument lifted out of the band. Where someone sings over it, the voice can come through."
     : null;
 }
 

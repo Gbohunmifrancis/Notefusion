@@ -39,7 +39,7 @@ test("the heard words fill the lyrics only when none were typed", () => {
 });
 
 test("a sheet read from the instruments says so, and nothing else does", () => {
-  assert.match(instrumentsLine({ instruments: true }) ?? "", /^Written from the instruments, with the voice taken out/);
+  assert.match(instrumentsLine({ instruments: true }) ?? "", /^Written from the instruments, not the singing/);
   assert.equal(instrumentsLine({ instruments: false }), null);
   assert.equal(instrumentsLine(null), null);
 });

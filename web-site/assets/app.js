@@ -2903,7 +2903,7 @@
   // picks, that choice is kept on this browser for both.
   var KIND_KEY = "nf.web.uploadKind", CHOIR_BAND_KEY = "nf.web.choirBand", KB_KEY = "nf.web.kbTranspose";
   var KINDS = ["hum", "song", "instruments", "choir", "chords"];
-  /** A kind whose voice is taken out (a song) or kept out (its instruments): both are separated, and both are songs to pay for. */
+  /** A kind with a band to take apart (a song's voice, or its lead instrument): both are separated, and both are songs to pay for. */
   function separatedKind(kind) { return kind === "song" || kind === "instruments" || (kind === "choir" && $("choir-band").checked); }
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
@@ -2943,7 +2943,7 @@
   function kbTranspose() { var n = parseInt(stored(KB_KEY), 10); return n >= -11 && n <= 11 ? n : 0; }
   /** What a kind does, said under the kinds when it needs saying (board n-ux-low V1f); the voice kinds say it already. */
   var KIND_HINTS = {
-    instruments: "The voice is taken out and the band’s lead line written: a sax intro, a guitar solo, a keyboard riff.",
+    instruments: "The lead instrument is lifted out of the band and written: a sax intro, a guitar solo. Pick a recording where no one sings over it.",
     choir: "Soprano, alto, tenor and bass come back as they were sung.",
     chords: "Piano or guitar: the chords as they were played, with the top line as the tune."
   };
@@ -3067,7 +3067,7 @@
     form.append("mode", kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody");
     // A song with a band behind the voice (or the voices) is separated first; a hummed tune is not.
     form.append("separate", song ? "true" : "false");
-    // The instruments, not the singer: the voice is taken out and the band's lead line read.
+    // The instruments, not the singer: the lead instrument's line, lifted out of the band.
     if (!sheet && kind === "instruments") form.append("instruments", "true");
     // The sheet in the keys pressed on a transposed keyboard: always sent for chords, otherwise only when set.
     if (!sheet && (kind === "chords" || kbTranspose() !== 0)) form.append("keyboardTranspose", String(kbTranspose()));

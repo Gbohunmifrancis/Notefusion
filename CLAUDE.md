@@ -426,11 +426,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Asked for the instruments (`instruments=true` on an upload or a link; the API's `TranscribeOptions.Instruments`, an
   upload's sent with `separate` so it is allowed and charged as a song; web the link card's "Write down: An instrument" and
   the upload kind "An instrument over a band", phone LinkScreen's "Write down" chips; result `instruments`, said under the
-  sheet by `song-words.js`/`lib/songWords` `instrumentsLine`), the song is separated and its instrumental read in the mode
-  asked (`queue._read_instruments`: no words, no backing kept, `separated` false, the beat its own; a visitor's preview is
-  always the singer's): melody mode reads the band's lead line (a sax intro, a guitar solo) with everything under
-  `LEAD_HIGHPASS_HZ` (250) filtered out first, as left in the pitch tracker follows the bass (measured on mixes with a known
-  lead: alto range 0.21 -> 0.69 of the notes in order, tenor range under brighter chords -0.50 -> 0.18).
+  sheet by `song-words.js`/`lib/songWords` `instrumentsLine`; a visitor's preview is always the singer's): melody mode reads
+  the lead instrument's line off the separation's lead stem, as a song's voice is read (the beat off the mix, the
+  instrumental played under the sheet), with no words heard and no `singing`, since MDX lifts a sax or trumpet out of the
+  band with the voices: a real tenor sax (a public-domain solo set) over a real live Afrobeats band read notes.f1 0.36 off
+  the lead stem against 0.06 off the instrumental with the bass filtered out (the first version), 0.20 against 0.01 with the
+  sax 9 dB under; chords mode reads the instrumental (`queue._read_instruments`, the band under the sheet), poly mode the
+  mixture.
   A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
   phone's speaker counts 5.0 to 5.1 at its lowest, and one that counted 4.7 was read as a voice alone, none of its notes
   right) is separated all the same and its backing decides (`queue.BAND_UNSURE`, `separate.backing_share_db` against

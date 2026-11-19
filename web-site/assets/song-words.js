@@ -29,10 +29,10 @@
     return head + " Rapped (" + spans + ", " + seconds(singing.rappedSeconds) + "): left out of the notes; their words are with the lyrics.";
   }
 
-  /** The line for a sheet read from the instruments (the voice taken out, as asked), or null. */
+  /** The line for a sheet read from the instruments rather than the singing, as asked, or null. */
   function instrumentsLine(result) {
     return result && result.instruments
-      ? "Written from the instruments, with the voice taken out: the band's lead line. Check it by ear, it can pick up a riff under the solo."
+      ? "Written from the instruments, not the singing: the lead instrument lifted out of the band. Where someone sings over it, the voice can come through."
       : null;
   }
 

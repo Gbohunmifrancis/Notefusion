@@ -148,7 +148,7 @@ export function LinkScreen() {
   const [lastStepHeight, setLastStepHeight] = useState(0);
   /** Beats in a bar for this song; null is Not sure. Back to Not sure once a song is sent (lib/meter). */
   const [meter, setMeter] = useState<Meter | null>(null);
-  /** Write down an instrument (the voice taken out: a sax intro, a guitar solo) rather than the singing. */
+  /** Write down an instrument's line (a sax intro, a guitar solo) rather than the singing. */
   const [readInstruments, setReadInstruments] = useState(false);
   /** "More options" unfolded: the Beats-in-a-bar chips, folded away by default (board l-ux-high 02b). */
   const [moreOpen, setMoreOpen] = useState(false);
@@ -730,11 +730,11 @@ export function LinkScreen() {
             <Text style={[styles.pickTitle, styles.meterTitle]}>Write down</Text>
             <View style={styles.chips}>
               {chip("The singing", !readInstruments, () => setReadInstruments(false), "Write down the singing")}
-              {chip("An instrument", readInstruments, () => setReadInstruments(true), "Write down an instrument, the voice taken out")}
+              {chip("An instrument", readInstruments, () => setReadInstruments(true), "Write down an instrument's line")}
             </View>
             {readInstruments ? (
               <Text style={styles.hint}>
-                The voice is taken out and the band’s lead line written: a sax intro, a guitar solo. Pick the part where it plays.
+                The lead instrument is lifted out of the band and written: a sax intro, a guitar solo. Pick a part where it plays and no one sings.
               </Text>
             ) : null}
 
