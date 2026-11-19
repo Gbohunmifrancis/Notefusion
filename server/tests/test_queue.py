@@ -444,6 +444,8 @@ def test_asked_for_the_instruments_the_song_is_separated_and_its_instrumental_re
         (Path(path).name, kw["mode"], kw["fast"], kw.get("tempo_source"), Path(kw["chord_source"]).name if kw.get("chord_source") else None))
         or _result(8))
     monkeypatch.setattr("app.jobs.queue._hear_words", lambda *a: pytest.fail("words were heard"))
+    # The bass filter itself is ffmpeg's (tested apart, where ffmpeg is); here, the copy it would make.
+    monkeypatch.setattr("app.jobs.queue._above_the_bass", lambda path, work_dir: work_dir / "lead.wav")
     queue = JobQueue(workers=1)
     try:
         audio = _temp_audio()
@@ -456,6 +458,37 @@ def test_asked_for_the_instruments_the_song_is_separated_and_its_instrumental_re
         assert not job.result.backing_audio_base64 and job.result.beat_times_sec is None
     finally:
         queue.shutdown(wait=True)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_the_lead_line_is_read_above_the_bass(tmp_path):
+    import numpy as np
+    import soundfile as sf
+
+    from app.jobs.queue import LEAD_HIGHPASS_HZ, _above_the_bass
+
+    t = np.arange(22_050) / 22_050
+    bass, lead = np.sin(2 * np.pi * 55 * t), np.sin(2 * np.pi * 660 * t)
+    sf.write(str(tmp_path / "backing.wav"), (0.4 * bass + 0.4 * lead).astype(np.float32), 22_050)
+    out = _above_the_bass(tmp_path / "backing.wav", tmp_path)
+    y, _ = sf.read(str(out))
+    spectrum = np.abs(np.fft.rfft(y))
+    freqs = np.fft.rfftfreq(y.size, 1 / 22_050)
+    level = lambda hz: spectrum[np.argmin(np.abs(freqs - hz))]  # noqa: E731
+    assert out.name == "lead.wav" and LEAD_HIGHPASS_HZ == 250
+    assert level(55) < 0.01 * level(660)  # the bass is gone, the lead kept
+
+
+def test_without_ffmpeg_the_lead_is_read_from_the_instrumental_as_it_is(monkeypatch, tmp_path):
+    import subprocess
+
+    from app.jobs.queue import _above_the_bass
+
+    def missing(*a, **k):
+        raise FileNotFoundError("ffmpeg")
+
+    monkeypatch.setattr(subprocess, "run", missing)
+    assert _above_the_bass(tmp_path / "backing.wav", tmp_path) == tmp_path / "backing.wav"
 
 
 def test_asked_for_the_instruments_with_no_separation_the_mixture_is_read(monkeypatch):
