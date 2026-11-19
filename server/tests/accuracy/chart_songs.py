@@ -12,12 +12,12 @@ How right it is can only be said against what a musician heard. A reference (``N
 the repository: song melodies and words are copyright, so they are never committed) is one JSON file a song, named
 by its Apple id, written from the same 30-second preview:
 
-    {"doh": "A", "time": "4/4", "from": 3.5, "to": 18.0,
+    {"doh": "A", "time": "4/4", "bpm": 104, "from": 3.5, "to": 18.0,
      "solfa": "| d : r . m : - : s | l : - : s : m |",           <- the sung line in that window, Curwen
      "words": "If you like, I could lie ...",                     <- the words in that window, as sung
      "rapped": [[18.0, 29.0]]}                                     <- stretches that are rapped, seconds
 
-and the run scores the doh, the syllables of the notes that start in the window against the reference's (edit
+and the run scores the doh, the tempo (within 4%), the syllables of the notes that start in the window against the reference's (edit
 distance, octave marks left out), the words heard in it against the reference's (word error rate), and the seconds
 read as rapped against the reference's.
 
@@ -129,6 +129,8 @@ def score(song: dict, out: dict, ref: dict) -> dict:
     heard = [n.solfa for n, s in zip(r.notes, starts) if a <= s < b]
     truth = _syllables(ref.get("solfa", ""))
     marks = {"doh": float(doh_of(ref.get("doh", "")) == doh_of(r.key.split()[0]) if ref.get("doh") else 0.0)}
+    if ref.get("bpm"):
+        marks["tempo"] = float(abs(r.tempo / float(ref["bpm"]) - 1.0) <= 0.04)
     if truth:
         marks["syllables"] = max(0.0, 1 - _distance(truth, [re.sub(r"[',]", "", h) for h in heard]) / len(truth))
     if ref.get("words") and r.words:
