@@ -1,9 +1,11 @@
-# How well Claude reads photographed pages of tonic solfa: the accuracy bench of the API's solfa page reader
-# (src/NoteFusion.Application/Transcriptions/SolfaPages). It draws hymn-book pages of the website's published hymn tunes in
-# Curwen's notation, as clean scans and as phone photos, sends each to Claude exactly as the API does, and scores the
-# reading against the tune (server/tests/accuracy/solfa_pages.py). The report is the job's summary and its artifact.
+# How well photographed pages of tonic solfa are read: the accuracy bench of the solfa page readers, our own on the worker
+# (server/app/pipeline/solfa_page.py) and Claude's (src/NoteFusion.Application/Transcriptions/SolfaPages). It draws
+# hymn-book pages of the website's published hymn tunes in Curwen's notation, as clean scans and as phone photos, has the
+# chosen reader read each as the API would, and scores the reading against the tune (server/tests/accuracy/solfa_pages.py).
+# The report is the job's summary and its artifact.
 #
-# Runs by hand, and on a pull request that changes the reader's rules or the bench (12 pages, about $2 on the key).
+# Runs by hand, and on a pull request that changes either reader or the bench: our own reader on 40 held-out pages (free),
+# and Claude on 12 when its rules change (about $2 on the key).
 #   Secrets:   ANTHROPIC_API_KEY (the key the API and the promo videos use)
 #   Variables: ANTHROPIC_MODEL (default claude-opus-5-5)
 name: Solfa page bench
@@ -11,6 +13,11 @@ name: Solfa page bench
 on:
   workflow_dispatch:
     inputs:
+      reader:
+        description: "Who reads: our own reader (free) or Claude (about 20 US cents a page)"
+        type: choice
+        options: [own, claude]
+        default: own
       split:
         description: "Which tunes: dev (to tune on), test (held out) or all"
         type: choice
@@ -24,6 +31,8 @@ on:
     paths:
       - "src/NoteFusion.Application/Transcriptions/SolfaPages/solfa-reader.*"
       - "server/tests/accuracy/solfa_pages.py"
+      - "server/app/pipeline/solfa_page.py"
+      - "server/app/data/solfa_ocr/**"
 
 permissions:
   contents: read
@@ -43,6 +52,8 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
 
       - name: Setup Python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -59,9 +70,25 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           NF_ALLOW_NO_AUTH: "1"
-          SPLIT: ${{ inputs.split || 'dev' }}
-          LIMIT: ${{ inputs.limit || '12' }}
-        run: python -m tests.accuracy.solfa_pages --split "$SPLIT" --limit "$LIMIT" --out solfa-bench.json --save-pages solfa-pages
+          READER: ${{ inputs.reader || 'own' }}
+          SPLIT: ${{ inputs.split || 'test' }}
+          LIMIT: ${{ inputs.limit || '40' }}
+        run: python -m tests.accuracy.solfa_pages --reader "$READER" --split "$SPLIT" --limit "$LIMIT" --out solfa-bench.json --save-pages solfa-pages
+
+      - name: Read the pages with Claude (its rules changed)
+        if: github.event_name == 'pull_request'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          NF_ALLOW_NO_AUTH: "1"
+        run: |
+          if git diff --quiet "origin/${{ github.base_ref }}" -- ../src/NoteFusion.Application/Transcriptions/SolfaPages/; then
+            echo "Claude's rules are unchanged; not asked."
+          elif [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "ANTHROPIC_API_KEY is not set; Claude's reading is not measured."
+          else
+            python -m tests.accuracy.solfa_pages --reader claude --split dev --limit 12 --out solfa-bench-claude.json
+          fi
 
       - name: Keep the report and the pages
         if: always()
@@ -70,5 +97,6 @@ jobs:
           name: solfa-bench
           path: |
             server/solfa-bench.json
+            server/solfa-bench-claude.json
             server/solfa-pages
           if-no-files-found: ignore

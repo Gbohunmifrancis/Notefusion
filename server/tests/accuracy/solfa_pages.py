@@ -15,10 +15,13 @@ score the worker labels again.  This bench measures the reading, the one step th
   pickup, the title, the notes' syllables (with and without their octave marks, by edit distance) and their lengths.
 
     ANTHROPIC_API_KEY=… python -m tests.accuracy.solfa_pages --split dev --limit 20
+    python -m tests.accuracy.solfa_pages --reader own --split test --limit 400   # our own reader, no Claude
     python -m tests.accuracy.solfa_pages --dry --save-pages /tmp/pages    # draw the pages only, no Claude
 
 Tune on ``--split dev``; report the held-out ``--split test``.  Each page is one Claude call (an image and a few
-thousand tokens out): about 20 US cents a page at Opus 5.5's prices; ``--limit`` keeps a run small.
+thousand tokens out): about 20 US cents a page at Opus 5.5's prices; ``--limit`` keeps a run small.  ``--reader own``
+reads the same pages with NoteFusion's own reader (``app/pipeline/solfa_page.py``), on this machine and free; it
+learnt only from the dev half's tunes (``tools/solfa_ocr``), so the test half is new to it.
 """
 
 from __future__ import annotations
@@ -114,7 +117,7 @@ def pages(split: str = "dev", limit: int = 20) -> list[Page]:
             printed = _UP.get(octave, "") if octave > 0 else _DOWN.get(-octave, "")
             notes.append(Note(n.pitch_midi, n.start_beat, n.dur_beats, syl, octave, printed))
         bpb = int(round(melody.bpb))
-        lines = solfa_render.render_curwen_lines(notes, "", tune["time"], bars_per_line=int(tune.get("lineBars") or 4))[1:]
+        lines = solfa_render.render_curwen_lines(notes, "", tune["time"], bars_per_line=_line_bars(tune))[1:]
         h = _hash("look:" + slug)
         out.append(Page(
             slug=slug, name=tune.get("name") or slug, split=split_of(slug), look=LOOKS[h % len(LOOKS)],
@@ -134,6 +137,12 @@ def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
         return ImageFont.truetype(path, size)
     except OSError:
         return ImageFont.load_default(size)
+
+
+def _line_bars(tune: dict) -> int:
+    """Bars a printed line: ``lineBars`` is a number, or a list of line lengths (the first one taken here)."""
+    bars = tune.get("lineBars") or 4
+    return int(bars[0] if isinstance(bars, list) and bars else bars if not isinstance(bars, list) else 4)
 
 
 def draw(page: Page) -> bytes:
@@ -192,6 +201,20 @@ def _look(img: Image.Image, look: str, h: int) -> bytes:
 
 
 # ── Asking Claude, as the API does ────────────────────────────────────────────
+
+
+def ask_own(image: bytes) -> tuple[dict, dict, float]:
+    """Our own reader's reading of one page, as ``POST /v1/solfa/read`` gives it (no usage: it costs nothing)."""
+    import tempfile
+
+    from app.pipeline import solfa_page
+
+    with tempfile.TemporaryDirectory(prefix="nf-solfa-bench-") as work:
+        path = Path(work) / "page.jpg"
+        path.write_bytes(image)
+        started = time.time()
+        read = solfa_page.read_page(path)
+    return read, {}, time.time() - started
 
 
 def ask(image: bytes, api_key: str, model: str) -> tuple[dict, dict, float]:
@@ -377,6 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--split", default="dev", choices=["dev", "test", "all"])
     p.add_argument("--limit", type=int, default=20)
     p.add_argument("--dry", action="store_true", help="draw the pages only; no Claude call")
+    p.add_argument("--reader", default="claude", choices=["claude", "own"], help="who reads the pages")
     p.add_argument("--save-pages", type=Path, help="write each page's image here")
     p.add_argument("--out", type=Path, help="write the report's JSON here")
     args = p.parse_args(argv)
@@ -385,7 +409,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.save_pages:
         args.save_pages.mkdir(parents=True, exist_ok=True)
     api_key, model = os.environ.get("ANTHROPIC_API_KEY", ""), os.environ.get("ANTHROPIC_MODEL") or "claude-opus-5-5"
-    if not args.dry and not api_key:
+    if args.reader == "own":
+        model = "NoteFusion's own reader"
+    if not args.dry and args.reader == "claude" and not api_key:
         print("ANTHROPIC_API_KEY is not set (use --dry to draw the pages only).", file=sys.stderr)
         return 2
     rows, cost, seconds = [], 0.0, 0.0
@@ -396,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry:
             print(f"{page.slug} ({page.look}): {len(page.notes)} notes, {page.doh_header}, {page.time}")
             continue
-        read, usage, took = ask(image, api_key, model)
+        read, usage, took = ask(image, api_key, model) if args.reader == "claude" else ask_own(image)
         row = score(page, read)
         rows.append(row)
         seconds += took

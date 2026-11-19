@@ -211,6 +211,37 @@ export interface HymnCredit {
   credit: string;
 }
 
+/** A stretch of a song's voice, on the clip's clock (seconds). Mirrors the C# SingingSectionDto. */
+export interface SingingSection {
+  start: number;
+  end: number;
+  kind: "sung" | "rapped";
+}
+
+/** How much of a separated song is sung: 0-100 and its label. Mirrors the C# SingingDto. */
+export interface Singing {
+  score: number;
+  label: string;
+  sungSeconds: number;
+  rappedSeconds: number;
+  sections: SingingSection[];
+}
+
+/** A line of a song's words as heard. Mirrors the C# LyricLineDto. */
+export interface LyricLine {
+  start: number;
+  end: number;
+  text: string;
+  kind: "sung" | "rapped";
+}
+
+/** A song's words: the underlay (one syllable a note), every line, and the sung stretches not caught. Mirrors the C# SongLyricsDto. */
+export interface SongLyrics {
+  underlay: string;
+  lines: LyricLine[];
+  unheard: { start: number; end: number }[];
+}
+
 export interface TranscriptionResult {
   key: string;
   keyConfidence: number;
@@ -243,6 +274,13 @@ export interface TranscriptionResult {
   hasBacking?: boolean;
   /** Too unsure to cost anything: the free (or bought) transcription was handed back (C# `NotCounted`). */
   notCounted?: boolean;
+  /** A separated song only: how much of it is sung, and its rapped sections (left out of the notes). Mirrors C# `SingingDto`. */
+  singing?: Singing | null;
+  /**
+   * A separated song only, when its words were heard: the underlay, every line, and what was not caught. Mirrors C#
+   * `Words` (SongLyricsDto). Not `lyrics`, which is a saved sheet's typed text that these only start.
+   */
+  words?: SongLyrics | null;
   /**
    * Separated jobs only: the instrumental (mix minus the isolated vocal) as a small mono MP3. Left out when the job is
    * read with `?backing=false`, as the app reads it; an older server may still send it.

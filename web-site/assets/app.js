@@ -3801,6 +3801,26 @@
   // ── Result ───────────────────────────────────────────────────────────────
   function providerName(p) { return { youtube: "YouTube", spotify: "Spotify", apple_music: "Apple Music", instagram: "Instagram", tiktok: "TikTok" }[p] || p; }
 
+  // A song's singing score and the words heard (worker singing.py / lyrics.py; sentences in song-words.js).
+  function renderSongWords(result) {
+    var W = window.NfSongWords;
+    var line = W ? W.singingLine(result.singing) : null;
+    if (line) alertIn($("r-singing"), "info", line); else hide($("r-singing"));
+    var lines = W ? W.wordLines(result.words) : [];
+    var list = $("song-words-list");
+    list.innerHTML = "";
+    lines.forEach(function (l) {
+      var li = document.createElement("li");
+      var t = document.createElement("time"); t.textContent = l.time; li.appendChild(t);
+      var p = document.createElement("span"); p.textContent = l.text; li.appendChild(p);
+      if (l.rapped) { var r = document.createElement("span"); r.className = "rapped"; r.textContent = "Rapped"; li.appendChild(r); }
+      list.appendChild(li);
+    });
+    var unheard = W ? W.unheardNote(result.words) : null;
+    if (unheard) { $("song-words-unheard").textContent = unheard; show($("song-words-unheard")); } else hide($("song-words-unheard"));
+    if (lines.length || unheard) show($("song-words")); else hide($("song-words"));
+  }
+
   function showResult(result) {
     var src = result.source || current.source;
     $("r-title").textContent = src ? (src.title || "Untitled") : (current.title || "Your recording");
@@ -3841,6 +3861,8 @@
     renderDohAsk(result);
     renderSolfa(result);
     renderChords(result);
+    renderSongWords(result);
+    if (window.NfSongWords) current.lyrics = window.NfSongWords.startingLyrics(current.lyrics, result.words);
     $("lyrics").value = current.lyrics || "";
     setupRehearsal(result);
     setupSing(result);

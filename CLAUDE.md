@@ -389,6 +389,33 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   and the band leaking into that stem silenced before any pitch is read (`transcriber._gate_bleed`: frames
   `BLEED_BELOW_DB` 14 under the song's vocal-to-instrumental level where the instrumental sounds; the intro's
   leaked notes used to start the sheet before the singer; `NF_SONG_BLEED=0` off).
+  How much of a separated song is sung, and where it is rapped, is judged on the stem's own pitch track before any
+  note is read (`app/pipeline/singing.py`, `NF_SONG_RAP=0` off; the one pyin pass then handed to the voice engine,
+  `_segment_vocal(contour=…)`): 4-second windows a second apart scored on how steadily the voice holds pitch, how long
+  it holds, and how much of it sits on the song's own semitone grid (a logistic rule fitted on Vocadito's 40 singers,
+  five sung hooks of Apple Music Nigeria's top songs, read speech and three Nigerian rap previews: hooks 99% sung,
+  singers 89%, speech 12%); a run of seconds under `RAPPED_BELOW` for `MIN_RAPPED_SECONDS` (6) averaging under
+  `RUN_MEAN_BELOW` (0.22) is a rapped section, silenced in the stem (and its pitch track) so its syllables are not
+  written as a tune, unless under `MIN_SUNG_SECONDS_TO_MASK` (8) would be left sung, when the song is read whole;
+  none of Vocadito's 40 takes loses a note, every rap verse in the previews is found. The result's `singing`: `score`
+  0-100 (sung share x (0.6 + 0.4 x mean sung chance)), `label` (Very melodic / Mostly sung / Sung and rapped / Mostly
+  rapped / Rapped or spoken), seconds sung and rapped, `sections`. Its words (`app/pipeline/lyrics.py`, `NF_LYRICS=0`
+  off): Whisper "small" (faster-whisper, int8, `NF_WHISPER_MODEL` = the image's `/app/models/whisper-small`, pinned
+  revision and hashes in the Dockerfile; `server/THIRD_PARTY.md`) in a child process after the notes, on our own server,
+  always told English (`NF_LYRICS_LANGUAGE`; its own guess called sung Nigerian English and Pidgin Yoruba, and it writes
+  no Yoruba: text in another script is dropped), its sampling seeded and a pass that hears nothing tried on two more
+  seeds (`SEEDS`), so a song is heard the same way every time; segments it doubts and words over silence dropped, a
+  segment repeated 5+ times running dropped as a stuck model; about 5 s a 30 s preview on four cores, under 1 GB. The
+  result's `words` (never `lyrics`, a saved sheet's typed text): `underlay` (the sung words in syllables, Pyphen then a
+  vowel rule for Yoruba and Pidgin, laid one a note in choir.js `syllabify`'s format, `lyrics.underlay`; tested so its
+  entries always equal the notes), every `lines` entry with its kind, and `unheard` (sung stretches of 4 s+ with no word
+  caught). The C# `TranscriptionResultDto.Singing`/`Words`, mobile `types.ts` `singing`/`words`; a filed song sheet
+  starts with the underlay as its lyrics (`LibraryFiling.ToSheet`), so the words go wherever the sheet goes; web /app's
+  `#r-singing` line and Lyrics' "Words we heard" (`assets/song-words.js`) and the phone's Result (`lib/songWords.ts`,
+  the same tests) say them, and the lyrics start with them only when nothing was typed. Bench of real records:
+  `python -m tests.accuracy.chart_songs` (Apple Music Nigeria's most-played, `chart_frozen.json` names and ids only, the
+  store previews cached outside the repo, read as a linked song is; scored against a musician's references in
+  `NF_CHART_REFS`, never committed: doh, syllables in a window, word error, rapped seconds).
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
   A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
@@ -471,9 +498,21 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   unless its key, meter and 90% of the hymn's notes (`amazing-grace.json`, repeats joined) come back.
   A page of tonic solfa is read by the API instead (homr reads staff only): the Sheet music tab's "Tonic solfa" (web
   `sheet-notation`, kept as `nf.web.sheetNotation`; phone Import asks of a photo or PDF, `lib/importFile` `isPageFile`) sends
-  `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has Claude read it
-  (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/ClaudeSolfaPageReader`, a photo upright and at most
-  2000 px, a PDF as it is; rules `solfa-reader.md`, answer `solfa-reader.schema.json`, effort medium): Curwen's `|` `:` `.` `,`
+  `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has it read
+  (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/SolfaPageReader`): by our own reader on the worker
+  first (`ISolfaPageWorker`, `POST /v1/solfa/read`, `app/pipeline/solfa_page.py`: a photo or a PDF's first page evened,
+  straightened (a photo's background, dark ink touching the picture's edge, left out) and cut into lines; each line read
+  by the line model, `app/data/solfa_ocr/line_reader.onnx` (CNN + BiLSTM + CTC, onnxruntime; a line of words read again
+  with more room, `WORDS_PAD`); lines sorted into music, key ("Doh is G", "KEY E♭."), title (the largest words above the
+  music) and verse; lines of music whose bar lines stand together and whose spacing shows systems are parts, the top one
+  the tune; Curwen read into the same JSON with a `confidence`), and by Claude only when ours is under
+  `SolfaPages__SureAbove` (0.8) or the worker cannot answer, and Claude is set up (`SolfaPages__Reader=claude`: Claude alone;
+  `ClaudeSolfaPageReader`, a photo upright and at most 2000 px, a PDF as it is; rules `solfa-reader.md`, answer
+  `solfa-reader.schema.json`, effort medium); unsure with no Claude, ours is taken (the job is checked as every page is);
+  the worker unanswered with no Claude, `TRANS_SOLFA_READER_UNAVAILABLE`. The line model is trained by `server/tools/solfa_ocr`
+  (`synth.py`: printed lines of the hymn corpus's dev half and random tunes, key lines, tune names and verses, in the
+  machine's fonts, octave marks drawn as figures or strokes, scan and photo damage; `train.py` on CPU, resumable, its ONNX
+  export; never in the image). Either reader reads: Curwen's `|` `:` `.` `,`
   `-`, the doh, the tune (the top line of parts), title, first verse and anything unclear; a pickup printed as a full-width
   first bar with blank opening beats is a pickup, never rests (the rules say so, and `SolfaPageRead.PickupFromBlanks` turns
   rests before the first note into it and drops those after the last; the bench scores the tidied reading and keeps
@@ -486,8 +525,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`LibraryFiling.PageTitle`), which names the filed sheet when no hymn or song does; refusals
   `TRANS_NOT_SOLFA`, `TRANS_SOLFA_NO_DOH`, `TRANS_SOLFA_TOO_FEW`, `AI_OFF`. Bench: `python -m tests.accuracy.solfa_pages`
   (the published tunes drawn as Curwen pages, scans and phone photos, sent as the API sends them, scored on doh, bar,
-  pickup, title, syllables with and without octave marks, lengths; `--dry` draws only), run by `solfa-bench.yml` (by hand,
-  and on a PR changing the reader's rules; `ANTHROPIC_API_KEY`).
+  pickup, title, syllables with and without octave marks, lengths; `--dry` draws only; `--reader own` our reader, free,
+  else Claude), run by `solfa-bench.yml` (by hand, and on a PR changing either reader: ours on 40 held-out pages, Claude
+  on 12 when its rules change, `ANTHROPIC_API_KEY`). Measured, ours on all 176 held-out (test half) pages, drawn by the bench (never on a real hymn-book photo yet): seen as
+  solfa, doh and bar 100%, pickup 98.3%, title 94.3%, syllables with octave marks 99.6% (scans 100%, photos 99.0%),
+  lengths 99.4%, 86.9% of pages note-perfect, about 0.3 s a page on one core (line model 0.03% character error).
   `app/pipeline/harmony.py` writes SATB under the tune (Viterbi chord choice, then Viterbi over each
   note's voicings so the inner parts move as lines — steps, light passing notes off the beat, no parallels —
   homorhythmic parts; bench against CCEH's own harmonisations: `python -m tests.accuracy.harmony_bench`,

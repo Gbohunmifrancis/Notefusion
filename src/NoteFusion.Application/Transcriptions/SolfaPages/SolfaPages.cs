@@ -83,6 +83,33 @@ public interface ISolfaPageReader
     Task<Result<SolfaPageRead>> ReadAsync(byte[] file, string fileName, CancellationToken ct);
 }
 
+/// <summary>
+/// The worker's own reader of a solfa page (server/app/pipeline/solfa_page.py, <c>POST /v1/solfa/read</c>): the same
+/// answer Claude gives, with how sure the reader is of it (0 to 1).
+/// </summary>
+public interface ISolfaPageWorker
+{
+    Task<Result<WorkerSolfaPageRead>> ReadSolfaPageAsync(byte[] file, string fileName, CancellationToken ct);
+}
+
+/// <summary>A page as the worker read it, and how sure it is (0 to 1).</summary>
+public sealed record WorkerSolfaPageRead(SolfaPageRead Read, double Confidence);
+
+/// <summary>Which reader reads a solfa page first (<c>SolfaPages__Reader</c>).</summary>
+public sealed class SolfaPageReaderOptions
+{
+    public const string Section = "SolfaPages";
+
+    /// <summary>
+    /// "own" (the default): the worker's reader, with Claude asked only when the worker is not sure of a page
+    /// (<see cref="SureAbove"/>) or cannot answer, and Claude is set up. "claude": Claude alone, as before.
+    /// </summary>
+    public string Reader { get; set; } = "own";
+
+    /// <summary>The worker's confidence at or above which its reading is taken without asking Claude.</summary>
+    public double SureAbove { get; set; } = 0.8;
+}
+
 /// <summary>A page read, written as a score the worker's score path takes: ABC text, its doh as the key, and the meter.</summary>
 public sealed record SolfaScoreFile(string Abc, string Doh, string TimeSignature, string Words, int Notes);
 
@@ -200,6 +227,9 @@ public static class SolfaPageErrors
 
     public static readonly Error NoDoh = Error.Validation(
         "TRANS_SOLFA_NO_DOH", "We couldn't read the page's doh (\"Doh is G\"). Include the top of the page in the photo, or choose the key before sending it.");
+
+    public static readonly Error ReaderUnavailable = Error.Network(
+        "TRANS_SOLFA_READER_UNAVAILABLE", "We couldn't read the page just now. Try again in a minute.");
 
     public static readonly Error TooFew = Error.Validation(
         "TRANS_SOLFA_TOO_FEW", "We could read only a few notes on that page. Take the photo closer, straight on and in good light.");

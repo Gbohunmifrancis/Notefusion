@@ -687,6 +687,34 @@ class Settings:
         return os.getenv("NF_BAND_BARS", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def lyrics(self) -> bool:
+        """Hear a separated song's words with Whisper and lay them under its notes
+        (``app.pipeline.lyrics``).  ``NF_LYRICS=0`` turns it off."""
+        return os.getenv("NF_LYRICS", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def whisper_model(self) -> str:
+        """The faster-whisper model: a directory (the image's ``/app/models/whisper-small``) or a
+        name it downloads (``small``).  ``NF_WHISPER_MODEL``."""
+        return os.getenv("NF_WHISPER_MODEL", "/app/models/whisper-small").strip()
+
+    @property
+    def whisper_threads(self) -> int:
+        return max(1, int(os.getenv("NF_WHISPER_THREADS", "4")))
+
+    @property
+    def lyrics_language(self) -> str:
+        """The language Whisper is told the words are in (``en``: English and Nigerian Pidgin; left to
+        guess it took Pidgin for Yoruba); empty lets it guess.  ``NF_LYRICS_LANGUAGE``."""
+        return os.getenv("NF_LYRICS_LANGUAGE", "en").strip()
+
+    @property
+    def song_rap(self) -> bool:
+        """Judge how much of a separated song's voice is sung and leave its rapped sections out of
+        the notes (``app.pipeline.singing``).  ``NF_SONG_RAP=0`` reads every section as a tune."""
+        return os.getenv("NF_SONG_RAP", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_bleed(self) -> bool:
         """Silence the band leaking into a separated song's vocal stem before its pitches are read
         (``transcriber._gate_bleed``).  ``NF_SONG_BLEED=0`` reads the stem as it came."""

@@ -344,6 +344,8 @@ public static class DependencyInjection
 
         // The practice graders are the same worker client: its key, correlation id, timeouts and breaker.
         services.AddTransient<IPracticeAudioApi>(sp => (IPracticeAudioApi)sp.GetRequiredService<ITranscriptionApi>());
+        services.AddTransient<Application.Transcriptions.SolfaPages.ISolfaPageWorker>(
+            sp => (Application.Transcriptions.SolfaPages.ISolfaPageWorker)sp.GetRequiredService<ITranscriptionApi>());
 
         // Watches jobs through to completion so a recording finishes whether or not the app is open.
         services.AddHostedService<TranscriptionCompletionWorker>();

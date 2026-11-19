@@ -61,6 +61,9 @@ bgutil-ytdlp-pot-provider==2.0.2
 # The publishing studio (app/studio, admin only): Verovio engraves the arrangement (LGPL-3.0),
 # CairoSVG turns each page into PDF (LGPL-3.0; needs libcairo2 and the fonts the Dockerfile
 # installs), pypdf joins the pages and checks them against ArrangeMe's rules (BSD).
+faster-whisper==1.2.1   # a song's words (app/pipeline/lyrics.py); the model is fetched by the Dockerfile
+pyphen==0.18.1          # English syllables for the words under the notes
+
 verovio==6.4.1
 CairoSVG==2.9.1
 pypdf==7.0.0

@@ -1190,3 +1190,9 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 /* A free account's sheet outside its trial: why Play opens the plans (app.js playLocked). */
 .r-play-locked { margin: 8px 0 0; }
 .r-play-locked .btn-link { min-height: 44px; padding: 0 4px; }
+
+/* A song's heard words (assets/song-words.js): one line each, the rapped ones marked. */
+.song-words-list{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:15px;line-height:1.45}
+.song-words-list li{display:flex;gap:10px;align-items:baseline}
+.song-words-list time{flex:none;width:3.2em;color:var(--text-muted);font-variant-numeric:tabular-nums;font-size:13px}
+.song-words-list .rapped{flex:none;font-size:12px;padding:1px 6px;border-radius:6px;border:1px solid var(--border);color:var(--text-muted)}

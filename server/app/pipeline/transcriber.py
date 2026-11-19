@@ -46,6 +46,7 @@ from app.config import TEMP_PREFIX, settings
 from app.pipeline.ffmpeg_input import INPUT_GUARD
 from app.pipeline import chords
 from app.pipeline import downbeats
+from app.pipeline import singing
 from app.pipeline import solfa
 from app.pipeline import solfa_render
 from app.pipeline import tuning
@@ -1342,6 +1343,15 @@ class TranscriptionResult:
     # A hymn we hold that the tune clearly matches (``app.pipeline.hymn_match.offer``, set by the
     # queue after a melody transcription), with its hymnbook version in the sung key; None otherwise.
     hymn_match: dict | None = None
+    # A separated song only (``app.pipeline.singing``): how much of its voice is sung (``score``
+    # 0-100, ``label``), the seconds sung and rapped, and its ``sections`` on the clip's clock;
+    # rapped sections were left out of the notes.  None otherwise.
+    singing: dict | None = None
+    # A separated song's words (``app.pipeline.lyrics``): ``underlay`` one syllable a note, in the
+    # clients' lyrics format, ``lines`` [{start, end, text, kind}] including the rapped ones, and the
+    # sung stretches where none was caught (``unheard``).  ``words``, not ``lyrics``: a saved sheet's
+    # ``lyrics`` are its owner's typed text, which these only start.
+    words: dict | None = None
 
 
 # ── Key name helpers ──────────────────────────────────────────────────────────
@@ -3216,6 +3226,7 @@ def _segment_vocal(
     note_events: Sequence[tuple] = (),
     post: "Posteriorgram | None" = None,
     song: bool = False,
+    contour: "vocal.Contour | None" = None,
 ) -> tuple[list[Event], float | None, "vocal.ScaleFit | None"]:
     """Notes from ``app.pipeline.vocal``: the melody path for hummed and sung clips.
 
@@ -3231,10 +3242,11 @@ def _segment_vocal(
     the key detection then keeps to: the notes were snapped into that scale, so a key with
     another doh would read its own scale tones as accidentals.
 
-    ``song`` says ``y`` is a song's separated vocal (``vocal.analyse``).
+    ``song`` says ``y`` is a song's separated vocal (``vocal.analyse``); ``contour`` is its pitch
+    track when the caller has it already (the singing assessment's, rapped sections unvoiced).
     """
     try:
-        raw = vocal.track(vocal.condition(y, sr), sr)
+        raw = contour if contour is not None else vocal.track(vocal.condition(y, sr), sr)
     except Exception as exc:  # noqa: BLE001 - the fallback paths still exist
         print(f"[notefusion] vocal engine: pyin failed ({exc}); falling back", flush=True)
         return [], None, None
@@ -5774,6 +5786,25 @@ def _transcribe_wav(
         except Exception as exc:  # noqa: BLE001 - the stem is read as it came
             print(f"[notefusion] bleed gate skipped: {exc!r}", flush=True)
 
+    # How much of a song's voice is sung, and where it is rapped (``app.pipeline.singing``): the
+    # stem's pitch is tracked once here and handed to the voice engine, and a rapped section is
+    # silenced in both before any note is read, so its syllables are not written as a tune.  A
+    # song with too little singing left is read whole, as before; its score says so.
+    singing_report: "singing.Singing | None" = None
+    song_contour: "vocal.Contour | None" = None
+    if song_stem and settings.song_rap:
+        try:
+            song_contour = vocal.track(vocal.condition(y, sr), sr)
+            singing_report = singing.assess(song_contour)
+            if singing_report.rapped and singing_report.sung_seconds >= singing.MIN_SUNG_SECONDS_TO_MASK:
+                y = singing.mask(y, sr, singing_report.sections)
+                song_contour = singing.mask_contour(song_contour, singing_report.sections)
+            print(f"[notefusion] singing: score {singing_report.score} ({singing_report.label}), "
+                  f"{singing_report.sung_seconds:.0f} s sung, {singing_report.rapped_seconds:.0f} s rapped", flush=True)
+        except Exception as exc:  # noqa: BLE001 - the stem is read as it came
+            print(f"[notefusion] singing assessment skipped: {exc!r}", flush=True)
+            singing_report, song_contour = None, None
+
     # The fast lane (see ``transcribe``) tries the voice engine before paying for Basic
     # Pitch at all, and skips it when the engine found the line.
     fast_events: list[Event] = []
@@ -5781,7 +5812,8 @@ def _transcribe_wav(
     vocal_fit: "vocal.ScaleFit | None" = None
     skip_basic_pitch = fast and strategy.contour_first and settings.vocal_engine
     if skip_basic_pitch:
-        fast_events, _floor, vocal_fit = _segment_vocal(y, sr, [], None, song=song_stem and settings.song_scoops)
+        fast_events, _floor, vocal_fit = _segment_vocal(y, sr, [], None, song=song_stem and settings.song_scoops,
+                                                        contour=song_contour)
         skip_basic_pitch = bool(fast_events)
     progress(0.15)
 
@@ -5832,7 +5864,7 @@ def _transcribe_wav(
     chord_events: list[Event] | None = None
     if not contour_events and settings.vocal_engine and strategy.contour_first:
         contour_events, melody_floor_midi, vocal_fit = _segment_vocal(
-            y, sr, note_events, post, song=song_stem and settings.song_scoops)
+            y, sr, note_events, post, song=song_stem and settings.song_scoops, contour=song_contour)
     if not contour_events and settings.contour_first and strategy.contour_first:
         contour_events, melody_floor_midi = _segment_contour(y, note_events, post)
 
@@ -6473,6 +6505,7 @@ def _transcribe_wav(
         chords=chord_list,
         chords_source="heard" if chord_list else None,
         key_alternatives=key_alternatives,
+        singing=singing_report.as_dict() if singing_report is not None else None,
     )
 
 
