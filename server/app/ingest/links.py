@@ -686,6 +686,7 @@ _NOT_THE_RECORDING = re.compile(
     r"\b(cover|karaoke|instrumental|loop|live|slowed|sped up|reverb|nightcore|reaction|tutorial|\d+\s*hours?"
     r"|remix|mix|mashup|medley|acoustic|unplugged|stripped|session|orchestral|symphonic|performance|extended"
     r"|bass boosted|8d|432\s*hz|528\s*hz)\b", re.I)
+_NAMED_SHOW = re.compile(r"\blive (in|at|from|on)\b|\bspotify live\b", re.I)
 _PREFERRED = re.compile(r"official (audio|lyric video)|\(audio\)", re.I)
 
 
@@ -988,7 +989,8 @@ def _rank_results(lines: list[str], source: Source) -> list[str]:
 
     A result is the song only when its title names the song (``_core_title``, word for word), it is not some other
     recording of it (a ``_NOT_THE_RECORDING`` word outside the song's name, unless the store's own version says
-    so: a "(Live)" album takes live uploads), and its length agrees with the store's (±``DURATION_TOLERANCE``);
+    so: a "(Live)" album takes live uploads, first; a named show's, "Live in London", only those, as the studio
+    recording is another), and its length agrees with the store's (±``DURATION_TOLERANCE``);
     without a known length, the artist must be named (title or channel) instead.  Among those the label's own upload
     comes first (a "… - Topic" channel, "Official Audio"), then ones naming the artist.  Only after all of them, the
     artist's own "official" upload (on a channel in their name) up to ``PADDED_TOLERANCE`` longer: an official
@@ -999,6 +1001,12 @@ def _rank_results(lines: list[str], source: Source) -> list[str]:
     """
     core = _words(_core_title(source.title))
     qualifiers = set(_without(_words(source.title), core))
+    # A store's live take of a named show ("Live in London", "Live at Red Rocks") is a recording of its own, never the
+    # studio one: an upload must say "live" too.  A plain "(Live)" album is often the only recording (worship albums),
+    # uploaded without the word, so there a live upload only comes first.
+    store_rest = " ".join(_without(_words(source.title), core))
+    named_show = bool(_NAMED_SHOW.search(store_rest))
+    live_store = "live" in qualifiers
     artist = _words(re.split(r",|&| x | feat\.?| ft\.?| with ", source.artist or "", flags=re.I)[0])
     ranked = []
     for index, line in enumerate(lines):
@@ -1014,6 +1022,9 @@ def _rank_results(lines: list[str], source: Source) -> list[str]:
         rest_of_title = " ".join(_without(heard, core))
         if any(not set(_words(m.group(0))) <= qualifiers for m in _NOT_THE_RECORDING.finditer(rest_of_title)):
             continue  # another recording of it
+        says_live = "live" in heard
+        if named_show and not says_live:
+            continue  # the studio recording where the store's is a show's
         named = not artist or all(word in heard or word in _words(channel) for word in artist)
         try:
             seconds = float(duration)
@@ -1029,7 +1040,7 @@ def _rank_results(lines: list[str], source: Source) -> list[str]:
         elif not named:
             continue
         preferred = channel.strip().lower().endswith("- topic") or bool(_PREFERRED.search(title))
-        ranked.append((padded, not preferred, not named, index, video_id))
+        ranked.append((padded, live_store and not says_live, not preferred, not named, index, video_id))
     return [r[-1] for r in sorted(ranked)]
 
 
@@ -1422,6 +1433,10 @@ def _to_wav(audio: Path, max_seconds: float, work: Path, offset: float = 0.0) ->
     return wav
 
 
+#: A section starting this far in or more is not answered with the store's preview, which is some other 30 seconds.
+_PREVIEW_UP_TO_START = 1.0
+
+
 def _preview_fallback(source: Source, failure: _YtdlpFailed, max_seconds: float, work: Path) -> FetchedAudio:
     """The store's 30-second preview, when YouTube turned the song away; else ``failure``.
 
@@ -1453,7 +1468,9 @@ def fetch_audio(source: Source, max_seconds: float, work_dir: Path | None = None
     The caller owns the file and its folder.  A Spotify or Apple Music source is found on
     YouTube by title, artist and length.  When YouTube refuses, the store's 30-second
     preview stands in and ``preview`` says so; a preview has no position in the song, so
-    the section is not applied to it.
+    it stands in only for a section from the song's start: a part chosen further in (a sax
+    intro's 0:17 to 0:35, a bridge) is never answered with some other 30 seconds, and the
+    refusal stands (the clients then offer uploading the file).
     """
     start_seconds = max(0.0, float(start_seconds or 0.0))
     chosen = start_seconds > 0 or end_seconds is not None
@@ -1464,6 +1481,8 @@ def fetch_audio(source: Source, max_seconds: float, work_dir: Path | None = None
                 try:
                     got = _download_song(base, source, max_seconds, work, start_seconds, end_seconds)
                 except _YtdlpFailed as failure:
+                    if start_seconds >= _PREVIEW_UP_TO_START:
+                        raise failure
                     fetched = _preview_fallback(source, failure, max_seconds, work)
                     attempt.outcome, attempt.preview = _outcome_of(failure), True
                     return fetched

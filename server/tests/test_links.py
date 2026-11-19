@@ -353,6 +353,21 @@ def test_a_search_result_must_name_the_song_and_be_its_recording():
                                goodness) == ["n0FBb6hnwTo"]
 
 
+def test_a_named_shows_live_take_is_never_matched_by_the_studio_upload():
+    # Asake's "Forgiveness - Live in London" (a Spotify Live take, sax intro and all) is not the studio "Forgiveness".
+    london = _song(title="Forgiveness - Live in London", artist="Asake", duration=181.0)
+    studio = "AAAAAAAAAAA\t178\tAsakeVEVO\tAsake - Forgiveness (Official Audio)"
+    live = "BBBBBBBBBBB\t183\tSomeone\tAsake - Forgiveness (Live in London)"
+    assert links._rank_results([studio], london) == []
+    assert links._rank_results([studio, live], london) == ["BBBBBBBBBBB"]
+    # A plain "(Live)" album is often the only recording, uploaded without the word: still taken, after a live upload.
+    goodness = _song(title="Goodness of God (Live)", artist="Bethel Music", duration=296.0)
+    lyric = "IvSuGyJQ6oM\t295\tBethel Music and Jenn Johnson\tGoodness of God (Official Lyric Video) - Bethel Music"
+    says_live = "n0FBb6hnwTo\t300\tBethel Music and Jenn Johnson\tGoodness Of God (LIVE) - Jenn Johnson | VICTORY"
+    assert links._rank_results([lyric], goodness) == ["IvSuGyJQ6oM"]
+    assert links._rank_results([lyric, says_live], goodness) == ["n0FBb6hnwTo", "IvSuGyJQ6oM"]
+
+
 def test_the_artists_own_official_upload_may_run_longer_as_a_last_resort():
     terminator = _song(title="Terminator", artist="Asake", duration=155.0)
     lines = [
@@ -582,13 +597,24 @@ def test_preview_stands_in_when_youtube_refuses(monkeypatch, tmp_path):
 
     monkeypatch.setattr(links, "_download_preview", download)
     fetched = links.fetch_audio(_song(preview_url="https://p.scdn.co/mp3-preview/abc"), 30, work_dir=tmp_path,
-                                start_seconds=60, end_seconds=90)
+                                start_seconds=0, end_seconds=30)
     assert fetched.preview is True and fetched.song_seconds == 214.0 and fetched.truncated is True
     assert fetched.path.is_file()
     assert fetched_urls == ["https://p.scdn.co/mp3-preview/abc"]
     # A 30-second preview has no position in the song: the chosen section does not apply to it.
     assert fetched.start_seconds is None and fetched.end_seconds is None
     assert "-ss" not in _ffmpeg_call(calls)
+
+
+def test_a_part_chosen_further_in_is_never_answered_with_the_preview(monkeypatch, tmp_path):
+    # The preview is some other 30 seconds: asked for 0:17 to 0:35 (a sax intro), the refusal stands.
+    monkeypatch.setattr(links.subprocess, "run", _fake_ytdlp([], fail_on="--flat-playlist", stderr=BOT))
+    monkeypatch.setattr(links, "_download_preview", lambda url, work: pytest.fail("no preview for a part further in"))
+    with pytest.raises(LinkError) as caught:
+        links.fetch_audio(_song(preview_url="https://p.scdn.co/mp3-preview/abc"), 30, work_dir=tmp_path,
+                          start_seconds=17, end_seconds=35)
+    assert "upload the audio file" in str(caught.value).lower()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_preview_is_found_on_itunes_by_title_artist_and_length(monkeypatch, tmp_path):
