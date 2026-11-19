@@ -43,6 +43,11 @@ PDF_DPI = 200
 PAGE_TIMEOUT_SECONDS = 60
 #: Below this the API asks Claude (when it is set up) rather than take our reading.
 SURE = 0.8
+#: Space kept above and below a line's ink when it is cut out (a share of its height): a line of music has its octave
+#: marks in its ink already; a line of words (a title in capitals above all) wants more, or it is read larger than
+#: the model ever saw print.
+MUSIC_PAD = 0.3
+WORDS_PAD = 0.6
 
 SYLLABLES = ("de", "ra", "re", "ma", "fe", "sa", "se", "la", "le", "ta", "d", "r", "m", "f", "s", "l", "t")
 _TOKEN = re.compile(r"^(de|ra|re|ma|fe|sa|se|la|le|ta|d|r|m|f|s|l|t)([¹²₁₂']*)$")
@@ -291,15 +296,25 @@ class LineReader:
 
 
 def read_lines(gray: np.ndarray, lines: list[Line], reader: LineReader) -> None:
-    h, w = gray.shape
+    """Each line read as music first; one that is not music is read again with the room a line of words wants."""
     for line in lines:
-        pad_y = int(line.height * 0.3) + 2
-        pad_x = int(line.height * 0.3) + 2
-        top, bottom = max(0, line.top - pad_y), min(h, line.bottom + pad_y)
-        left, right = max(0, line.left - pad_x), min(w, line.right + pad_x)
-        text, sure, xs = reader.read(gray[top:bottom, left:right])
-        line.text, line.sure = text, sure
-        line.xs = [left + x * (right - left) for x in xs]
+        _read(gray, line, reader, MUSIC_PAD)
+        if not is_music(line.text):
+            first = (line.text, line.sure, line.xs)
+            _read(gray, line, reader, WORDS_PAD)
+            if is_music(line.text):  # a line of words read with more room is still words
+                line.text, line.sure, line.xs = first
+
+
+def _read(gray: np.ndarray, line: Line, reader: LineReader, pad: float) -> None:
+    h, w = gray.shape
+    pad_y = int(line.height * pad) + 2
+    pad_x = int(line.height * 0.3) + 2
+    top, bottom = max(0, line.top - pad_y), min(h, line.bottom + pad_y)
+    left, right = max(0, line.left - pad_x), min(w, line.right + pad_x)
+    text, sure, xs = reader.read(gray[top:bottom, left:right])
+    line.text, line.sure = text, sure
+    line.xs = [left + x * (right - left) for x in xs]
 
 
 # ── The lines sorted ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -310,10 +325,9 @@ def is_music(text: str) -> bool:
     if text.count("|") + text.count(":") < 2:
         return False
     tokens = [t for t in re.split(r"[|:.,\s+]+", text) if t]
-    if not tokens:
-        return True
-    music = sum(1 for t in tokens if t == "-" or _TOKEN.match(t))
-    return music >= 0.7 * len(tokens)
+    notes = sum(1 for t in tokens if _TOKEN.match(t))
+    music = notes + sum(1 for t in tokens if t == "-")
+    return notes >= 1 and music >= 0.7 * len(tokens)
 
 
 def key_of(text: str) -> str | None:
@@ -333,7 +347,10 @@ def systems(music: list[Line], width: int) -> list[list[Line]]:
     gaps = [b.top - a.bottom for a, b in zip(music, music[1:])]
     if not gaps:
         return groups
-    small, large = min(gaps), max(gaps)
+    # Systems show as gaps between lines of music larger than the gaps inside them; a large gap only before the
+    # first line or after the last (a line read wrongly as music, far from the rest) shows none.
+    inner = gaps[1:-1]
+    small, large = min(gaps), max(inner) if inner else 0
     if large < small * 1.5 + 4:
         return [[line] for line in music]
     between = (small + large) / 2

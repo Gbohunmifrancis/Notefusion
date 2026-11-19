@@ -54,6 +54,8 @@ def test_stacked_notes_keep_the_first_and_unreadable_ones_are_counted():
 def test_lines_are_sorted_into_music_keys_and_words():
     assert is_music("| d : r . m : f : - |")
     assert is_music("| s₁ : - | d : r |")
+    assert is_music("| d : - : - : - |")
+    assert not is_music(" :f- - \" - :  - -  - : - - - |")
     assert not is_music("O God, our help in ages past,")
     assert not is_music("8.6.8.6.")
     assert key_of("Doh is G") == "G"
@@ -73,10 +75,15 @@ def test_parts_whose_bar_lines_stand_together_are_one_system():
         return Line(top, top + 40, 0, 1700, text=text, xs=xs)
 
     soprano, alto = line(100, [100, 500, 900, 1300]), line(150, [102, 498, 905, 1297])
-    next_line = line(300, [100, 620, 1100, 1500])
-    groups = systems([soprano, alto, next_line], 1700)
-    assert [len(g) for g in groups] == [2, 1]
-    assert groups[0][0] is soprano
+    soprano2, alto2 = line(300, [100, 620, 1100, 1500]), line(350, [98, 622, 1103, 1499])
+    groups = systems([soprano, alto, soprano2, alto2], 1700)
+    assert [len(g) for g in groups] == [2, 2]
+    assert [g[0] for g in groups] == [soprano, soprano2]
+    # Evenly spaced lines are all the tune's, though their bar lines stand together; so is a line far below the rest.
+    evenly = [line(100 + 90 * i, [100, 500, 900, 1300]) for i in range(4)]
+    assert [len(g) for g in systems(evenly, 1700)] == [1, 1, 1, 1]
+    stray = evenly + [line(900, [100, 500, 900, 1300])]
+    assert [len(g) for g in systems(stray, 1700)] == [1, 1, 1, 1, 1]
 
 
 def test_a_page_of_lines_is_cut_into_its_lines_with_octave_marks_kept_on_theirs():
