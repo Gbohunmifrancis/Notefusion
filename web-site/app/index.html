@@ -27,7 +27,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=49">
+<link rel="stylesheet" href="/assets/app.css?v=50">
 <link rel="stylesheet" href="/assets/night.css?v=17">
 </head>
 <body class="guest">
@@ -616,6 +616,7 @@
       </div>
       <div id="r-truncated" class="alert alert-info hidden"></div>
       <div id="r-confidence" class="alert alert-info hidden"></div>
+      <div id="r-singing" class="alert alert-info hidden"></div>
       <div id="r-hymnbook" class="alert alert-info doh-ask hidden" role="group" aria-label="Is this a hymn?"></div>
       <div id="r-doh" class="alert alert-info doh-ask hidden" role="group" aria-label="Which doh is it?"></div>
 
@@ -823,6 +824,11 @@
 
       <div class="section" id="lyrics-section">
         <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg>Lyrics</h2>
+        <div id="song-words" class="song-words hidden">
+          <p class="muted small" style="margin:0 0 8px">Words we heard. The sung ones are under the notes; check them against the song.</p>
+          <ol class="song-words-list" id="song-words-list"></ol>
+          <p class="muted small hidden" id="song-words-unheard" style="margin:8px 0 0"></p>
+        </div>
         <textarea id="lyrics" rows="5" placeholder="A-ma-zing grace, how sweet the sound…" aria-label="Lyrics" aria-describedby="lyrics-help"></textarea>
         <p class="muted small" id="lyrics-help" style="margin:8px 0 0">Split syllables with hyphens (a-ma-zing); each goes under the next note. Use grace_ to hold a syllable over two notes. The Tonic Solfa tab shows the hymn-book layout.</p>
       </div>
@@ -1267,6 +1273,7 @@
 <script src="/assets/meter.js?v=1" defer></script>
 <script src="/assets/preview.js?v=20" defer></script>
 <script src="/assets/confidence.js?v=1" defer></script>
+<script src="/assets/song-words.js?v=1" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
 <script src="/assets/practice.js?v=2" defer></script>
@@ -1277,7 +1284,7 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=119" defer></script>
+<script src="/assets/app.js?v=120" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=8" defer></script>

@@ -11,7 +11,7 @@ What it hears is kept only where the voice is: a segment Whisper itself doubts (
 was silence, or its words are improbable, or repeat themselves as a stuck model's do) is
 dropped, and so is a word over a silent stretch of the stem.
 
-``build`` makes the result's ``lyrics``: every line heard, sung or rapped (by
+``build`` makes the result's ``words``: every line heard, sung or rapped (by
 ``app.pipeline.singing``'s sections), and the sung words split into syllables (``syllables``)
 and laid one a note in the clients' own lyrics format (``choir.js`` ``syllabify``: ``a-maz-ing``,
 ``_`` holds a syllable over one more note), each word on the notes that start while it is sung.
@@ -35,7 +35,6 @@ from app.config import settings
 # Whisper's own doubts, past which a segment is not kept.
 MAX_NO_SPEECH = 0.6
 MIN_AVG_LOGPROB = -1.0
-MAX_COMPRESSION = 2.4
 # A word is laid on the notes that start from this long before it to just before it ends.
 LEAD_SECONDS = 0.12
 TAIL_SECONDS = 0.02
@@ -90,6 +89,24 @@ def hear(vocal_path: Path) -> list[Line]:
     return [Line(l["start"], l["end"], tuple(Word(**w) for w in l["words"])) for l in raw]
 
 
+# Whisper small writes no Yoruba: asked to, it wrote strings of one Sinhala or Georgian letter, and its
+# language guess is no help (sung Nigerian English and Pidgin read as Yoruba on 14 of 20 previews, Davido's
+# and Kidd Carder's among them, which it then wrote plainly in English).  So the words are always heard as
+# English, text in another script is dropped, and a sung stretch where nothing was heard is said so
+# (``unheard``): the clients tell the user those words were not caught (Yoruba, or too unclear).
+UNHEARD_MIN_SECONDS = 4.0
+# A model stuck in a loop repeats a segment word for word; a real chorus line seldom comes back as
+# its own segment this many times running.
+MAX_SAME_SEGMENTS = 4
+# Whisper decodes again, warmer, when a try loops or is improbable; three tries at most, as an
+# unbounded fallback took 83 s over one 30-second preview.
+TEMPERATURES = (0.0, 0.2, 0.4)
+# A warmer try samples, so its seed is fixed and a song is heard the same way every time; a pass that
+# hears nothing is tried again with the next seed (Asake's "Forgiveness": nothing on one seed, eight lines
+# on another).
+SEEDS = (0, 1, 2)
+
+
 def _hear_here(vocal_path: Path) -> list[Line]:
     import librosa
     from faster_whisper import WhisperModel
@@ -97,24 +114,46 @@ def _hear_here(vocal_path: Path) -> list[Line]:
     audio, _ = librosa.load(str(vocal_path), sr=16_000, mono=True)
     model = WhisperModel(settings.whisper_model, device="cpu", compute_type="int8",
                          cpu_threads=settings.whisper_threads)
+    for seed in SEEDS:
+        lines = _decode(model, audio, seed)
+        if lines:
+            return lines
+    return []
+
+
+def _decode(model, audio: np.ndarray, seed: int) -> list[Line]:
+    """One pass of Whisper with its sampling seeded, so a song is heard the same way every time."""
+    import ctranslate2
+
+    ctranslate2.set_random_seed(seed)
     segments, _info = model.transcribe(
         audio, language=settings.lyrics_language or None, beam_size=5, word_timestamps=True,
-        condition_on_previous_text=False, vad_filter=False)
-    lines = []
+        condition_on_previous_text=False, vad_filter=False, temperature=TEMPERATURES)
+    lines, same, last_text = [], 0, None
     for seg in segments:
         # Whisper's own rule: silence only when it thinks so and its words are improbable too (it
         # gives a sung line a high chance of silence: 0.74 on BNXN's "If You Like").
         if seg.no_speech_prob > MAX_NO_SPEECH and seg.avg_logprob < MIN_AVG_LOGPROB:
             continue
-        if seg.avg_logprob < MIN_AVG_LOGPROB - 0.5:
+        if seg.avg_logprob < MIN_AVG_LOGPROB - 0.5 or not _latin(seg.text):
             continue
-        if seg.compression_ratio > MAX_COMPRESSION:
-            continue
+        text = seg.text.strip().lower()
+        same = same + 1 if text == last_text else 1
+        last_text = text
         words = tuple(Word(float(w.start), float(w.end), w.word.strip(), float(w.probability))
                       for w in (seg.words or []) if w.word.strip())
         if words:
-            lines.append(Line(float(seg.start), float(seg.end), words))
-    return _where_the_voice_is(lines, audio, 16_000)
+            lines.append((same, text, Line(float(seg.start), float(seg.end), words)))
+    # A segment repeated past MAX_SAME_SEGMENTS times running is a stuck model: the whole run goes.
+    stuck = {t for n, t, _l in lines if n > MAX_SAME_SEGMENTS}
+    return _where_the_voice_is([l for _n, t, l in lines if t not in stuck], audio, 16_000)
+
+
+def _latin(text: str) -> bool:
+    """True when every letter of ``text`` is Latin (with its accents): Whisper's Yoruba came out in other scripts."""
+    import unicodedata
+
+    return all(not c.isalpha() or "LATIN" in unicodedata.name(c, "") for c in text)
 
 
 def _where_the_voice_is(lines: list[Line], audio: np.ndarray, sr: int) -> list[Line]:
@@ -299,8 +338,11 @@ def underlay(note_times: list[float], words: list[Word]) -> str:
 
 
 def build(lines: list[Line], result, sections: list[dict] | None) -> dict | None:
-    """The result's ``lyrics``: ``lines`` with their kind, and the sung words under the notes."""
-    if not lines:
+    """The result's ``words``: ``lines`` with their kind, the sung words under the notes, and the sung
+    stretches where no word was heard (``unheard``)."""
+    sung = [(s["start"], s["end"]) for s in (sections or []) if s["kind"] == "sung"]
+    unheard = _unheard(sung, lines)
+    if not lines and not unheard:
         return None
 
     def kind(a: float, b: float) -> str:
@@ -311,7 +353,21 @@ def build(lines: list[Line], result, sections: list[dict] | None) -> dict | None
                   "text": " ".join(w.text for w in l.words).strip()} for l in lines]
     sung_words = [w for l, o in zip(lines, out_lines) if o["kind"] == "sung" for w in l.words]
     under = underlay(note_seconds(result), sung_words) if result.notes and sung_words else ""
-    return {"underlay": under, "lines": out_lines}
+    return {"underlay": under, "lines": out_lines, "unheard": unheard}
+
+
+def _unheard(sung: list[tuple[float, float]], lines: list[Line]) -> list[dict]:
+    """The stretches of ``sung`` at least ``UNHEARD_MIN_SECONDS`` long with no word heard in them."""
+    words = [(w.start, w.end) for l in lines for w in l.words]
+    out = []
+    for a, b in sung:
+        inside = sorted((max(a, ws), min(b, we)) for ws, we in words if we > a and ws < b)
+        cursor = a
+        for ws, we in inside + [(b, b)]:
+            if ws - cursor >= UNHEARD_MIN_SECONDS:
+                out.append({"start": round(cursor, 2), "end": round(ws, 2)})
+            cursor = max(cursor, we)
+    return out
 
 
 def _main(argv: list[str]) -> int:

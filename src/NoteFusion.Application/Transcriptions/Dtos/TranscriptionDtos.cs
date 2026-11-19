@@ -299,7 +299,33 @@ public sealed record TranscriptionResultDto(
     /// <c>JobCharge</c>): the trial's, the week's or a bought transcription was handed back, and the sheet says so.
     /// Set on the way out (<see cref="ProGate.For"/>), never by the worker.
     /// </summary>
-    bool NotCounted = false);
+    bool NotCounted = false,
+    /// <summary>
+    /// A separated song only: how much of its voice is sung (0-100 and a label), the seconds sung and rapped,
+    /// and its sections on the clip's clock; rapped sections were left out of the notes. Null otherwise.
+    /// </summary>
+    SingingDto? Singing = null,
+    /// <summary>
+    /// A separated song only, when its words were heard (the worker's Whisper): the sung words laid one syllable a
+    /// note in the lyrics format (<c>Underlay</c>), every line heard with its kind, and the sung stretches where no
+    /// word was caught (<c>Unheard</c>: Yoruba, which it cannot write yet, or unclear). Null otherwise.
+    /// </summary>
+    SongLyricsDto? Words = null);
+
+/// <summary>A stretch of a song's voice, on the clip's clock (seconds): <c>Kind</c> "sung" or "rapped".</summary>
+public sealed record SingingSectionDto(double Start, double End, string Kind);
+
+/// <summary>How much of a separated song is sung: <c>Score</c> 0-100 and its <c>Label</c> ("Very melodic" … "Rapped or spoken").</summary>
+public sealed record SingingDto(int Score, string Label, double SungSeconds, double RappedSeconds, IReadOnlyList<SingingSectionDto> Sections);
+
+/// <summary>A line of a song's words as heard, on the clip's clock; <c>Kind</c> "sung" or "rapped".</summary>
+public sealed record LyricLineDto(double Start, double End, string Text, string Kind);
+
+/// <summary>A sung stretch where no word was caught.</summary>
+public sealed record UnheardWordsDto(double Start, double End);
+
+/// <summary>A separated song's words: the underlay under the notes, every line heard, and what was not caught.</summary>
+public sealed record SongLyricsDto(string Underlay, IReadOnlyList<LyricLineDto> Lines, IReadOnlyList<UnheardWordsDto> Unheard);
 
 /// <summary>
 /// A hymn in the library the transcribed tune clearly matches (the worker's <c>hymn_match</c>). <c>Kind</c>

@@ -653,7 +653,16 @@ internal sealed partial class TranscriptionApiClient(
             wire.Result.KeyAlternatives?.Select(k => new KeyAlternativeDto(k.Key, k.Pitches, k.MusicXml ?? "")).ToList(),
             MapHymnMatch(wire.Result.HymnMatch),
             wire.Result.BeatTimesSec is { Count: > 0 } beats ? beats : null,
-            HasBacking: !string.IsNullOrEmpty(wire.Result.BackingAudioBase64));
+            HasBacking: !string.IsNullOrEmpty(wire.Result.BackingAudioBase64),
+            Singing: wire.Result.Singing is { } sing
+                ? new SingingDto(sing.Score, sing.Label, sing.SungSeconds, sing.RappedSeconds,
+                    (sing.Sections ?? []).Select(x => new SingingSectionDto(x.Start, x.End, x.Kind)).ToList())
+                : null,
+            Words: wire.Result.Words is { } words
+                ? new SongLyricsDto(words.Underlay ?? "",
+                    (words.Lines ?? []).Select(l => new LyricLineDto(l.Start, l.End, l.Text, l.Kind)).ToList(),
+                    (words.Unheard ?? []).Select(u => new UnheardWordsDto(u.Start, u.End)).ToList())
+                : null);
 
         return new TranscriptionJobDto(jobId, status, wire.Progress ?? 0, result, wire.Error, wire.Stage, MapSource(wire.Source), wire.QueuePosition,
             ErrorCode: status == TranscriptionStatus.Failed ? Application.Transcriptions.JobFailures.CodeFor(wire.Error, wire.FailureCode) : null,

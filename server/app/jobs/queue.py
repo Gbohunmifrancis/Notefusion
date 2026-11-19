@@ -1092,19 +1092,18 @@ def _clocked(job: Job, name: str):
 
 def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
     """A separated song's words (``app.pipeline.lyrics``): every line heard, and the sung ones laid
-    under the notes, on ``result.lyrics``.  Nothing when Whisper is off, missing or hears none."""
+    under the notes, on ``result.words``.  Nothing when Whisper is off, missing or hears none."""
     from app.pipeline import lyrics
 
     if not lyrics.available():
         return
     with _clocked(job, "lyrics"):
         try:
-            lines = lyrics.hear(vocals)
-            result.lyrics = lyrics.build(lines, result, (result.singing or {}).get("sections"))
+            result.words = lyrics.build(lyrics.hear(vocals), result, (result.singing or {}).get("sections"))
         except Exception as exc:  # noqa: BLE001 - the sheet stands without its words
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
-    if result.lyrics:
-        logger.info("Job %s: lyrics, %d lines", job.id[:8], len(result.lyrics["lines"]))
+    if result.words:
+        logger.info("Job %s: words, %d lines", job.id[:8], len(result.words["lines"]))
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

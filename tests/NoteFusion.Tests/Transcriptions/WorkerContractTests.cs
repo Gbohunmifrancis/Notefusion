@@ -151,6 +151,42 @@ public class WorkerContractTests
     }
 
     [Fact]
+    public async Task A_songs_singing_score_and_words_come_through_as_the_worker_wrote_them()
+    {
+        const string payload = """
+            {"status":"done","result":{"key":"F# minor","keyConfidence":0.8,"tempo":110,"timeSignature":"4/4","musicxml":"<s/>","midiBase64":"",
+             "notes":[],"solfaLines":[],"overallConfidence":0.7,"separated":true,
+             "singing":{"score":57,"label":"Sung and rapped","sungSeconds":18.0,"rappedSeconds":11.0,
+                        "sections":[{"start":0.0,"end":11.0,"kind":"rapped"},{"start":11.0,"end":29.0,"kind":"sung"}]},
+             "words":{"underlay":"Fa-ther for-give_ me","lines":[{"start":0.5,"end":4.0,"text":"Money dey","kind":"rapped"},
+                       {"start":12.0,"end":15.0,"text":"Father forgive me","kind":"sung"}],
+                       "unheard":[{"start":20.0,"end":28.0}]}}}
+            """;
+
+        var result = (await Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, payload)).GetJobAsync("j1")).Value.Result!;
+
+        Assert.Equal((57, "Sung and rapped", 18.0, 11.0), (result.Singing!.Score, result.Singing.Label, result.Singing.SungSeconds, result.Singing.RappedSeconds));
+        Assert.Equal(new SingingSectionDto(0.0, 11.0, "rapped"), result.Singing.Sections[0]);
+        Assert.Equal("Fa-ther for-give_ me", result.Words!.Underlay);
+        Assert.Equal(new LyricLineDto(0.5, 4.0, "Money dey", "rapped"), result.Words.Lines[0]);
+        Assert.Equal(new UnheardWordsDto(20.0, 28.0), Assert.Single(result.Words.Unheard));
+    }
+
+    [Fact]
+    public async Task A_result_from_an_older_worker_has_no_singing_or_words()
+    {
+        const string payload = """
+            {"status":"done","result":{"key":"C major","keyConfidence":0.9,"tempo":100,"timeSignature":"4/4","musicxml":"<s/>","midiBase64":"",
+             "notes":[],"solfaLines":[],"overallConfidence":0.9}}
+            """;
+
+        var result = (await Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, payload)).GetJobAsync("j1")).Value.Result!;
+
+        Assert.Null(result.Singing);
+        Assert.Null(result.Words);
+    }
+
+    [Fact]
     public async Task A_recognised_incipit_names_the_hymn_without_a_score()
     {
         const string payload = """

@@ -98,3 +98,18 @@ def test_words_over_silence_are_dropped():
     lines = [Line(0.5, 3.5, (Word(0.5, 1.0, "sung", 0.9), Word(3.0, 3.5, "made-up", 0.4)))]
     kept = lyrics._where_the_voice_is(lines, audio, sr)
     assert [w.text for w in kept[0].words] == ["sung"]
+
+
+def test_a_sung_stretch_with_no_word_heard_is_said_so():
+    lines = [Line(2.0, 3.0, (Word(2.0, 3.0, "baby", 0.9),)), Line(12.0, 13.0, (Word(12.0, 13.0, "go", 0.9),))]
+    result = _Result(notes=[_Note(4.0)])
+    out = lyrics.build(lines, result, [{"start": 0.0, "end": 14.0, "kind": "sung"}, {"start": 14.0, "end": 20.0, "kind": "rapped"}])
+    assert out["unheard"] == [{"start": 3.0, "end": 12.0}]
+    # Nothing heard at all over a sung song: the whole of it is unheard, and there are still lyrics to say so.
+    assert lyrics.build([], result, [{"start": 0.0, "end": 9.0, "kind": "sung"}]) == {
+        "underlay": "", "lines": [], "unheard": [{"start": 0.0, "end": 9.0}]}
+
+
+def test_text_in_another_script_is_not_latin():
+    assert lyrics._latin("Forgiveness, Ọlọ́run, wahala!")
+    assert not lyrics._latin("වවවවව")

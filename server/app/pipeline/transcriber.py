@@ -1348,8 +1348,10 @@ class TranscriptionResult:
     # rapped sections were left out of the notes.  None otherwise.
     singing: dict | None = None
     # A separated song's words (``app.pipeline.lyrics``): ``underlay`` one syllable a note, in the
-    # clients' lyrics format, and ``lines`` [{start, end, text, kind}] including the rapped ones.
-    lyrics: dict | None = None
+    # clients' lyrics format, ``lines`` [{start, end, text, kind}] including the rapped ones, and the
+    # sung stretches where none was caught (``unheard``).  ``words``, not ``lyrics``: a saved sheet's
+    # ``lyrics`` are its owner's typed text, which these only start.
+    words: dict | None = None
 
 
 # ── Key name helpers ──────────────────────────────────────────────────────────

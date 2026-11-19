@@ -133,6 +133,10 @@ public static class LibraryFiling
             string.IsNullOrWhiteSpace(result.PartsMusicXml) ? null : result.PartsMusicXml);
         sheet.SetChords(SheetChords.FromDtos(result.Chords));
         sheet.KeepTiming(result.BeatOriginSec, result.BeatTimesSec);
+        // A song's words, heard by the worker, are the sheet's lyrics until the owner changes them; they go
+        // wherever the sheet goes (share links, the choir), as typed ones do.
+        if (result.Words is { Underlay: { Length: > 0 and <= MaxLyricsLength } underlay })
+            sheet.SetLyrics(underlay);
         if (IsFromLink(job, result))
             sheet.MarkFromLink();
         sheet.MarkSavedAutomatically();
@@ -142,6 +146,9 @@ public static class LibraryFiling
     /// <summary>A job for a pasted song link (its kind, or the song it names), as opposed to the owner's own audio.</summary>
     public static bool IsFromLink(TranscriptionJob job, TranscriptionResultDto result)
         => job.Kind == TranscriptionJobKind.Link || result.Source is not null;
+
+    /// <summary>As long as lyrics a person types may be (<c>UpdateTranscriptionLyricsCommand</c>).</summary>
+    internal const int MaxLyricsLength = 20_000;
 
     /// <summary>The largest backing kept: a ten-minute song at the worker's 48 kbps is under 4 MB.</summary>
     internal const int MaxBackingBytes = 16 * 1024 * 1024;

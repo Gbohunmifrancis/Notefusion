@@ -160,11 +160,19 @@ class LyricLineDto(ApiModel):
     kind: str
 
 
+class UnheardWordsDto(ApiModel):
+    """A sung stretch where no word was caught (sung in Yoruba, which the words engine cannot write yet, or unclear)."""
+    start: float
+    end: float
+
+
 class LyricsDto(ApiModel):
     """A separated song's words (``app.pipeline.lyrics``): ``underlay`` one syllable a note in the
-    clients' lyrics format (``a-maz-ing``, ``_`` to hold), and every line heard, rapped ones too."""
+    clients' lyrics format (``a-maz-ing``, ``_`` to hold), every line heard, rapped ones too, and the
+    sung stretches where no word was caught (``unheard``)."""
     underlay: str
     lines: list[LyricLineDto]
+    unheard: list[UnheardWordsDto] = []
 
 
 class ResultDto(ApiModel):
@@ -227,7 +235,8 @@ class ResultDto(ApiModel):
     # A separated song only: how much of it is sung, and where it is rapped.
     singing: SingingDto | None = None
     # A separated song only, when its words were heard: the words under the notes and every line.
-    lyrics: LyricsDto | None = None
+    # ``words``, not ``lyrics``: a saved sheet's lyrics are its owner's typed text, which these only start.
+    words: LyricsDto | None = None
 
 
 class IdentifiedHymnDto(ApiModel):

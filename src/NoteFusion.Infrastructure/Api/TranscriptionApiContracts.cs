@@ -149,7 +149,20 @@ internal sealed record JobResultResponse(
     WireHymnMatch? HymnMatch = null,
     // ``beat_times_sec``: the audio time of each notated beat, when the worker tracked them. Optional: a worker
     // that predates it sends nothing, and the clock is then beatOriginSec + b × 60 / tempo.
-    IReadOnlyList<double>? BeatTimesSec = null);
+    IReadOnlyList<double>? BeatTimesSec = null,
+    // A separated song only (app/pipeline/singing.py and lyrics.py); absent from an older worker.
+    WireSinging? Singing = null,
+    WireLyrics? Words = null);
+
+internal sealed record WireSingingSection(double Start, double End, string Kind);
+
+internal sealed record WireSinging(int Score, string Label, double SungSeconds, double RappedSeconds, IReadOnlyList<WireSingingSection>? Sections);
+
+internal sealed record WireLyricLine(double Start, double End, string Text, string Kind);
+
+internal sealed record WireUnheard(double Start, double End);
+
+internal sealed record WireLyrics(string? Underlay, IReadOnlyList<WireLyricLine>? Lines, IReadOnlyList<WireUnheard>? Unheard);
 
 /// <summary>
 /// A hymn the tune clearly matches (<c>app.pipeline.hymn_match</c>): for <c>kind</c> "score" with its

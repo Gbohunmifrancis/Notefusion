@@ -95,7 +95,7 @@ def read(song: dict, path: Path, work: Path) -> dict:
     timings["transcription"] = time.time() - t
     if lyrics.available():
         t = time.time()
-        result.lyrics = lyrics.build(lyrics.hear(vocals), result, (result.singing or {}).get("sections"))
+        result.words = lyrics.build(lyrics.hear(vocals), result, (result.singing or {}).get("sections"))
         timings["words"] = time.time() - t
     return {"result": result, "timings": {k: round(v, 1) for k, v in timings.items()}}
 
@@ -131,8 +131,8 @@ def score(song: dict, out: dict, ref: dict) -> dict:
     marks = {"doh": float(doh_of(ref.get("doh", "")) == doh_of(r.key.split()[0]) if ref.get("doh") else 0.0)}
     if truth:
         marks["syllables"] = max(0.0, 1 - _distance(truth, [re.sub(r"[',]", "", h) for h in heard]) / len(truth))
-    if ref.get("words") and r.lyrics:
-        said = " ".join(l["text"] for l in r.lyrics["lines"] if l["end"] > a and l["start"] < b)
+    if ref.get("words") and r.words:
+        said = " ".join(l["text"] for l in r.words["lines"] if l["end"] > a and l["start"] < b)
         tw = _words(ref["words"])
         marks["word_error"] = _distance(tw, _words(said)) / max(1, len(tw))
     if "rapped" in ref:
@@ -172,7 +172,7 @@ def main(argv: list[str] | None = None) -> int:
                "score": sing.get("score"), "label": sing.get("label"), "sung_seconds": sing.get("sung_seconds"),
                "rapped_seconds": sing.get("rapped_seconds"), "notes": len(r.notes), "key": r.key,
                "key_confidence": r.key_confidence, "tempo": r.tempo, "time": r.time_signature,
-               "lines": len((r.lyrics or {}).get("lines", [])), "timings": out["timings"]}
+               "lines": len((r.words or {}).get("lines", [])), "timings": out["timings"]}
         ref = refs / f"{song['id']}.json" if refs else None
         if ref and ref.exists():
             row["marks"] = score(song, out, json.loads(ref.read_text(encoding="utf-8")))

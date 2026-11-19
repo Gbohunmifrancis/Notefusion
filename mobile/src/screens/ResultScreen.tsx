@@ -116,6 +116,7 @@ import {
 } from "../design/theme";
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
+import { singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
@@ -527,12 +528,14 @@ export function ResultScreen({ route, navigation }: Props) {
   const rateBeforePractice = useRef(1);
 
   // ── Lyrics & sharing ─────────────────────────────────────────────────────
-  const [lyrics, setLyrics] = useState(result.lyrics ?? "");
+  // A song's heard words (the worker's Whisper, `result.words`) start the lyrics when none were typed (lib/songWords).
+  const startLyrics = useMemo(() => startingLyrics(result.lyrics, result.words), [result.lyrics, result.words]);
+  const [lyrics, setLyrics] = useState(startLyrics);
   /** "Fix a note" (lib/sheetEdit): the words typed, what the last one did (or why not), and each change to undo. */
   const [fixText, setFixText] = useState("");
   const [fixSaid, setFixSaid] = useState<string | null>(null);
   const [fixUndo, setFixUndo] = useState<{ draft: Draft; said: string }[]>([]);
-  const committedLyrics = useRef(result.lyrics ?? "");
+  const committedLyrics = useRef(startLyrics);
   const [shareToken, setShareToken] = useState<string | null>(result.shareToken ?? null);
   const [sharing, setSharing] = useState(false);
   const [tempo, setTempo] = useState(result.tempo);
@@ -1857,7 +1860,7 @@ export function ResultScreen({ route, navigation }: Props) {
       key !== result.key ||
       tempo !== result.tempo ||
       timeSignature !== result.timeSignature ||
-      lyrics.trim() !== (result.lyrics ?? "").trim() ||
+      lyrics.trim() !== startLyrics.trim() ||
       parts !== (result.parts ?? null) ||
       title !== firstTitle.current);
   usePreventRemove(unsavedChanges, ({ data }) => {
@@ -2780,6 +2783,8 @@ export function ResultScreen({ route, navigation }: Props) {
 
           {/* Every result says how sure it is: the level and the number (lib/confidence `accuracyLabel`). */}
           <AccuracyBadge conf={overallConfidence} />
+          {/* A song says how melodic it is, and what was rapped and left out of the notes (lib/songWords). */}
+          {singingLine(result.singing) ? <Text style={styles.notice}>{singingLine(result.singing)}</Text> : null}
 
           {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
               a middling one points at them. */}
@@ -3033,6 +3038,20 @@ export function ResultScreen({ route, navigation }: Props) {
           {/* ── Lyrics: the words under the solfa ──────────────────────────── */}
           {panel === "lyrics" ? (
             <View style={styles.panel}>
+              {/* The words the worker heard in a song, the rapped ones marked, and what it did not catch. */}
+              {wordLines(result.words).length ? (
+                <View style={styles.wordsHeard} accessibilityLabel="Words we heard">
+                  <Text style={styles.panelHint}>Words we heard. The sung ones are under the notes; check them against the song.</Text>
+                  {wordLines(result.words).map((l, i) => (
+                    <Text key={i} style={styles.wordLine}>
+                      <Text style={styles.wordTime}>{l.time}  </Text>
+                      {l.text}
+                      {l.rapped ? <Text style={styles.wordTime}>  · Rapped</Text> : null}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+              {unheardNote(result.words) ? <Text style={styles.panelHint}>{unheardNote(result.words)}</Text> : null}
               <TextField
                 label="Lyrics"
                 value={lyrics}
@@ -4009,6 +4028,10 @@ const makeStyles = (c: Palette) =>
       color: c.textMuted,
     },
     panelHint: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: c.textMuted },
+    /** A song's heard words (lib/songWords), one line each, above the lyrics box. */
+    wordsHeard: { gap: 4, marginBottom: spacing.sm },
+    wordLine: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: c.text },
+    wordTime: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted },
     /** A word a hint leans on (Pro's price in Export's sentence). */
     panelHintStrong: { fontFamily: fonts.semibold, color: c.text },
     fixActions: { flexDirection: "row", gap: spacing.sm, flexWrap: "wrap" },
