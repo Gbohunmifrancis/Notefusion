@@ -471,9 +471,21 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   unless its key, meter and 90% of the hymn's notes (`amazing-grace.json`, repeats joined) come back.
   A page of tonic solfa is read by the API instead (homr reads staff only): the Sheet music tab's "Tonic solfa" (web
   `sheet-notation`, kept as `nf.web.sheetNotation`; phone Import asks of a photo or PDF, `lib/importFile` `isPageFile`) sends
-  `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has Claude read it
-  (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/ClaudeSolfaPageReader`, a photo upright and at most
-  2000 px, a PDF as it is; rules `solfa-reader.md`, answer `solfa-reader.schema.json`, effort medium): Curwen's `|` `:` `.` `,`
+  `notation=solfa`, and `SubmitTranscriptionCommand` (`SolfaPage`, past every allowance check) has it read
+  (`Transcriptions/SolfaPages`: `ISolfaPageReader` = `Infrastructure/Ai/SolfaPageReader`): by our own reader on the worker
+  first (`ISolfaPageWorker`, `POST /v1/solfa/read`, `app/pipeline/solfa_page.py`: a photo or a PDF's first page evened,
+  straightened (a photo's background, dark ink touching the picture's edge, left out) and cut into lines; each line read
+  by the line model, `app/data/solfa_ocr/line_reader.onnx` (CNN + BiLSTM + CTC, onnxruntime; a line of words read again
+  with more room, `WORDS_PAD`); lines sorted into music, key ("Doh is G", "KEY E♭."), title (the largest words above the
+  music) and verse; lines of music whose bar lines stand together and whose spacing shows systems are parts, the top one
+  the tune; Curwen read into the same JSON with a `confidence`), and by Claude only when ours is under
+  `SolfaPages__SureAbove` (0.8) or the worker cannot answer, and Claude is set up (`SolfaPages__Reader=claude`: Claude alone;
+  `ClaudeSolfaPageReader`, a photo upright and at most 2000 px, a PDF as it is; rules `solfa-reader.md`, answer
+  `solfa-reader.schema.json`, effort medium); unsure with no Claude, ours is taken (the job is checked as every page is);
+  the worker unanswered with no Claude, `TRANS_SOLFA_READER_UNAVAILABLE`. The line model is trained by `server/tools/solfa_ocr`
+  (`synth.py`: printed lines of the hymn corpus's dev half and random tunes, key lines, tune names and verses, in the
+  machine's fonts, octave marks drawn as figures or strokes, scan and photo damage; `train.py` on CPU, resumable, its ONNX
+  export; never in the image). Either reader reads: Curwen's `|` `:` `.` `,`
   `-`, the doh, the tune (the top line of parts), title, first verse and anything unclear; a pickup printed as a full-width
   first bar with blank opening beats is a pickup, never rests (the rules say so, and `SolfaPageRead.PickupFromBlanks` turns
   rests before the first note into it and drops those after the last; the bench scores the tidied reading and keeps
@@ -486,8 +498,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`LibraryFiling.PageTitle`), which names the filed sheet when no hymn or song does; refusals
   `TRANS_NOT_SOLFA`, `TRANS_SOLFA_NO_DOH`, `TRANS_SOLFA_TOO_FEW`, `AI_OFF`. Bench: `python -m tests.accuracy.solfa_pages`
   (the published tunes drawn as Curwen pages, scans and phone photos, sent as the API sends them, scored on doh, bar,
-  pickup, title, syllables with and without octave marks, lengths; `--dry` draws only), run by `solfa-bench.yml` (by hand,
-  and on a PR changing the reader's rules; `ANTHROPIC_API_KEY`).
+  pickup, title, syllables with and without octave marks, lengths; `--dry` draws only; `--reader own` our reader, free,
+  else Claude), run by `solfa-bench.yml` (by hand, and on a PR changing either reader: ours on 40 held-out pages, Claude
+  on 12 when its rules change, `ANTHROPIC_API_KEY`). Measured, ours on all 176 held-out (test half) pages, drawn by the bench (never on a real hymn-book photo yet): seen as
+  solfa, doh and bar 100%, pickup 98.3%, title 94.3%, syllables with octave marks 99.6% (scans 100%, photos 99.0%),
+  lengths 99.4%, 86.9% of pages note-perfect, about 0.3 s a page on one core (line model 0.03% character error).
   `app/pipeline/harmony.py` writes SATB under the tune (Viterbi chord choice, then Viterbi over each
   note's voicings so the inner parts move as lines — steps, light passing notes off the beat, no parallels —
   homorhythmic parts; bench against CCEH's own harmonisations: `python -m tests.accuracy.harmony_bench`,

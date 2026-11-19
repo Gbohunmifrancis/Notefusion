@@ -343,7 +343,8 @@ def to_line(gray: np.ndarray) -> np.ndarray:
 def sample(rng: random.Random) -> tuple[np.ndarray, str]:
     text = ""
     while not text:
-        text = text_sample(rng)
+        # Folded last: upper-casing a folded title can bring back a letter the model cannot write ("µ" to "Μ").
+        text = fold(text_sample(rng))
     return draw_line(text, rng), text
 
 
