@@ -222,9 +222,10 @@ public static class LibraryFiling
     }
 
     /// <summary>
-    /// The hymn the job recognised; else "Song — Artist" for a linked song; else the title printed on a page Claude read
-    /// (<see cref="TranscriptionJob.TitleHint"/>); else when it was sent in the owner's time zone, e.g. "Recording · Sun
-    /// 17:10", which tells an afternoon's takes apart in the list.
+    /// The hymn the job recognised; else "Song — Artist" for a linked song; else an uploaded song's own title and
+    /// artist tags (<see cref="TranscriptionResultDto.FileTags"/>, tidied by <see cref="SongNames"/>); else the title
+    /// printed on a page that was read or an uploaded song's file name (<see cref="TranscriptionJob.TitleHint"/>); else
+    /// when it was sent in the owner's time zone, e.g. "Recording · Sun 17:10", which tells an afternoon's takes apart.
     /// </summary>
     public static string TitleFor(TranscriptionJob job, TranscriptionResultDto result, TimeZoneInfo zone)
     {
@@ -233,11 +234,13 @@ public static class LibraryFiling
             ? hymn.ShownTitle().Trim()
             : src is not null && !string.IsNullOrWhiteSpace(src.Title)
                 ? src.Title.Trim() + (string.IsNullOrWhiteSpace(src.Artist) ? "" : " — " + src.Artist.Trim())
-                : !string.IsNullOrWhiteSpace(job.TitleHint)
-                    ? job.TitleHint.Trim()
-                    : "Recording · " + TimeZoneInfo
-                    .ConvertTimeFromUtc(DateTime.SpecifyKind(job.CreatedAtUtc, DateTimeKind.Utc), zone)
-                    .ToString("ddd HH:mm", CultureInfo.InvariantCulture);
+                : SongNames.FromTags(result.FileTags?.Title, result.FileTags?.Artist) is { } tagged
+                    ? tagged
+                    : !string.IsNullOrWhiteSpace(job.TitleHint)
+                        ? job.TitleHint.Trim()
+                        : "Recording · " + TimeZoneInfo
+                        .ConvertTimeFromUtc(DateTime.SpecifyKind(job.CreatedAtUtc, DateTimeKind.Utc), zone)
+                        .ToString("ddd HH:mm", CultureInfo.InvariantCulture);
         return title.Length <= 120 ? title : title[..120];
     }
 }

@@ -2743,6 +2743,7 @@
   /** A visitor with a preview and no account: the app, read-only, with the sign-up card ready. */
   function startGuest() {
     guest = true;
+    hide($("link-read")); // a visitor's free preview is always the singer's; the choice is an account's
     hide($("boot-skel")); leaveAuth(); show($("view-app")); show($("guest-bar")); hide($("upgrade-panel")); hide($("top-nav")); showTabbar(false); showAccountUi(false); setView("transcribe");
     warmEngraver();
     document.body.classList.add("guest"); show($("topbar-signin"));
@@ -2852,6 +2853,8 @@
   });
   function submitLink(url) {
     var body = { url: url, mode: "melody", audioPreview: false };
+    // The instruments, not the singer (a sax intro, a guitar solo); a visitor's preview is the singer's.
+    if (!guest && linkReadsInstruments()) body.instruments = true;
     // The part of the song that was picked, when the card is showing for this very link.
     var section = linkInfo.card && linkInfo.url === url ? linkInfo.card.selection() : null;
     if (section) { body.startSeconds = section.startSeconds; body.endSeconds = section.endSeconds; }
@@ -2861,6 +2864,17 @@
     if (meter) body.timeSignature = meter;
     sendLink(body);
   }
+  /** Whether the link card asks for the instruments rather than the singing. */
+  function linkReadsInstruments() { var el = document.querySelector('input[name="link-read"]:checked'); return !!el && el.value === "instruments"; }
+  (function () {
+    document.querySelectorAll('input[name="link-read"]').forEach(function (r) {
+      r.addEventListener("change", function () {
+        if (!r.checked) return;
+        r.value === "instruments" ? show($("link-read-hint")) : hide($("link-read-hint"));
+        track("Link reads " + (r.value === "instruments" ? "instruments" : "singing"));
+      });
+    });
+  })();
   /** The link as it was sent, kept so "Try again" on a job that never finishes can send the same again (`again`). */
   function sendLink(body, again) {
     sfx.prime(); // from the click that sent it: the chime for a job that finishes out of sight can play
@@ -2888,7 +2902,9 @@
   // the better road for anything with a band) and a take recorded here for a voice. Once someone
   // picks, that choice is kept on this browser for both.
   var KIND_KEY = "nf.web.uploadKind", CHOIR_BAND_KEY = "nf.web.choirBand", KB_KEY = "nf.web.kbTranspose";
-  var KINDS = ["hum", "song", "choir", "chords"];
+  var KINDS = ["hum", "song", "instruments", "choir", "chords"];
+  /** A kind whose voice is taken out (a song) or kept out (its instruments): both are separated, and both are songs to pay for. */
+  function separatedKind(kind) { return kind === "song" || kind === "instruments" || (kind === "choir" && $("choir-band").checked); }
   function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
   function store(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* private mode */ } }
   function chosenKind() { var k = stored(KIND_KEY); return KINDS.indexOf(k) >= 0 ? k : null; }
@@ -2927,6 +2943,7 @@
   function kbTranspose() { var n = parseInt(stored(KB_KEY), 10); return n >= -11 && n <= 11 ? n : 0; }
   /** What a kind does, said under the kinds when it needs saying (board n-ux-low V1f); the voice kinds say it already. */
   var KIND_HINTS = {
+    instruments: "The voice is taken out and the band’s lead line written: a sax intro, a guitar solo, a keyboard riff.",
     choir: "Soprano, alto, tenor and bass come back as they were sung.",
     chords: "Piano or guitar: the chords as they were played, with the top line as the tune."
   };
@@ -2968,7 +2985,7 @@
     var link = source === "link", kind = source === "sheet" ? "hum" : checkedKind();
     var kept = ", and deleting its sheet doesn't give it back.";
     if (isPro()) {
-      if (!link && kind !== "song" && !(kind === "choir" && $("choir-band").checked)) return null;
+      if (!link && !separatedKind(kind)) return null;
       var left = sub.songCreditsRemaining, total = sub.songCreditsTotal;
       return {
         text: left > 0 ? "Uses 1 song \u00b7 " + left + " of " + total + " left" : "No songs left until " + resetDay(),
@@ -2986,7 +3003,7 @@
     }
     var u = usage(), bought = boughtLeft();
     var weekly = "Hums and recordings use your " + u.total + " free transcriptions a week. They come back each week, next on " + u.back + ".";
-    if (kind === "song" || (kind === "choir" && $("choir-band").checked)) {
+    if (separatedKind(kind)) {
       // A recording with instruments has its voice isolated first: a song, which the free weekly ones do not cover.
       return bought > 0
         ? { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "A recording with instruments has its voice isolated first, so it's a song: a bought song or Pro pays for it. A bought song never expires and is used only when it finishes: one that fails costs nothing" + kept }
@@ -3043,13 +3060,15 @@
     // A sheet's meter is the page's own, so none is sent with it.
     if (!again) meter = sheet ? null : chosenMeter();
     // A sheet is read, not heard: one tune, never separated, whatever the picker says.
-    var kind = sheet ? "hum" : uploadKind(fromMic), song = !sheet && (kind === "song" || (kind === "choir" && $("choir-band").checked));
+    var kind = sheet ? "hum" : uploadKind(fromMic), song = !sheet && separatedKind(kind);
     var form = new FormData();
     form.append("audio", file, name);
     // A choir in parts keeps every voice; chords keep the harmony, with the top line as the tune; anything else is one line.
     form.append("mode", kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody");
     // A song with a band behind the voice (or the voices) is separated first; a hummed tune is not.
     form.append("separate", song ? "true" : "false");
+    // The instruments, not the singer: the voice is taken out and the band's lead line read.
+    if (!sheet && kind === "instruments") form.append("instruments", "true");
     // The sheet in the keys pressed on a transposed keyboard: always sent for chords, otherwise only when set.
     if (!sheet && (kind === "chords" || kbTranspose() !== 0)) form.append("keyboardTranspose", String(kbTranspose()));
     if (meter) form.append("timeSignature", meter);
@@ -3059,7 +3078,7 @@
     // 10 MB and nine seconds of synthesis for a three-minute song) is not wanted here.
     form.append("audioPreview", "false");
     hide($("app-alert"));
-    track(guest ? "Preview started (audio)" : sheet ? "Sheet music uploaded" : song ? "Song uploaded" : kind === "choir" ? "Choir uploaded" : kind === "chords" ? "Chords uploaded" : "Tune uploaded");
+    track(guest ? "Preview started (audio)" : sheet ? "Sheet music uploaded" : kind === "instruments" ? "Instruments uploaded" : song ? "Song uploaded" : kind === "choir" ? "Choir uploaded" : kind === "chords" ? "Chords uploaded" : "Tune uploaded");
     if (!again && window.NfMeter) track(window.NfMeter.eventName(meter));
     // The recording's own journey up is the first stage on the card, with a real percentage. When a
     // job is still being followed (Try again), that card is left alone and the button carries the count.
@@ -3804,7 +3823,7 @@
   // A song's singing score and the words heard (worker singing.py / lyrics.py; sentences in song-words.js).
   function renderSongWords(result) {
     var W = window.NfSongWords;
-    var line = W ? W.singingLine(result.singing) : null;
+    var line = W ? (W.instrumentsLine(result) || W.singingLine(result.singing)) : null;
     if (line) alertIn($("r-singing"), "info", line); else hide($("r-singing"));
     var lines = W ? W.wordLines(result.words) : [];
     var list = $("song-words-list");

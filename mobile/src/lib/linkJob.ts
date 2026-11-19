@@ -16,6 +16,8 @@ export interface LinkJobOptions {
   keyboardTranspose?: number;
   startSeconds?: number;
   endSeconds?: number;
+  /** Write down the instruments, the voice taken out (a sax intro), rather than the singing. */
+  instruments?: boolean;
 }
 
 /** The song as the link was looked up before it was sent, so "On its way" names it before the worker has. */

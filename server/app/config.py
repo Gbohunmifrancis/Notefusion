@@ -715,6 +715,12 @@ class Settings:
         return os.getenv("NF_SONG_RAP", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def song_octaves(self) -> bool:
+        """Move a separated song's notes that sit an octave or more off the line around them onto it
+        (``vocal.fold_octaves``).  ``NF_SONG_OCTAVES=0`` writes them where pyin heard them."""
+        return os.getenv("NF_SONG_OCTAVES", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_bleed(self) -> bool:
         """Silence the band leaking into a separated song's vocal stem before its pitches are read
         (``transcriber._gate_bleed``).  ``NF_SONG_BLEED=0`` reads the stem as it came."""

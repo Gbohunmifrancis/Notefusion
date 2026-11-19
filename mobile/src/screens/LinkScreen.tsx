@@ -148,6 +148,8 @@ export function LinkScreen() {
   const [lastStepHeight, setLastStepHeight] = useState(0);
   /** Beats in a bar for this song; null is Not sure. Back to Not sure once a song is sent (lib/meter). */
   const [meter, setMeter] = useState<Meter | null>(null);
+  /** Write down an instrument (the voice taken out: a sax intro, a guitar solo) rather than the singing. */
+  const [readInstruments, setReadInstruments] = useState(false);
   /** "More options" unfolded: the Beats-in-a-bar chips, folded away by default (board l-ux-high 02b). */
   const [moreOpen, setMoreOpen] = useState(false);
   const inputRef = useRef<TextInput>(null);
@@ -379,9 +381,11 @@ export function LinkScreen() {
     logAppEvent("link_submitted", {
       provider: provider ?? "other",
       sec: section ? Math.round(section.end - section.start) : null,
+      reads: readInstruments ? "instruments" : "singing",
     });
     const opts: LinkJobOptions = {
       mode: "melody",
+      instruments: readInstruments || undefined,
       keyboardTranspose: keyboardTranspose() || undefined,
       timeSignature: meter ?? undefined,
       startSeconds: section?.start,
@@ -721,6 +725,17 @@ export function LinkScreen() {
                 <Icon name="problem" size={16} color={colors.warning} />
                 <Text style={styles.noteText}>{notNow ? NOT_NOW_LINE : infoError.message}</Text>
               </View>
+            ) : null}
+
+            <Text style={[styles.pickTitle, styles.meterTitle]}>Write down</Text>
+            <View style={styles.chips}>
+              {chip("The singing", !readInstruments, () => setReadInstruments(false), "Write down the singing")}
+              {chip("An instrument", readInstruments, () => setReadInstruments(true), "Write down an instrument, the voice taken out")}
+            </View>
+            {readInstruments ? (
+              <Text style={styles.hint}>
+                The voice is taken out and the band’s lead line written: a sax intro, a guitar solo. Pick the part where it plays.
+              </Text>
             ) : null}
 
             <Touchable

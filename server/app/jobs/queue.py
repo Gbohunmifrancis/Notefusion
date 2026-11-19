@@ -118,6 +118,10 @@ class Job:
     #: Title/artist of a linked song, known as soon as the link resolves — before the
     #: result exists — so a client can show what is being transcribed while it waits.
     source: dict | None = None
+    #: Read the instruments, not the singer: the song is separated and its instrumental (the voice
+    #: taken out) is transcribed in the job's mode — the band's lead line in melody mode, every note in
+    #: poly, its chords in chords mode.  Asked for at submit (a sax intro, a guitar solo, a live band).
+    instruments: bool = False
     #: When the completion webhook was answered 2xx: the API has banked the result by then,
     #: so this job's audio fields are the first to go when results outgrow their budget.
     delivered_at: float | None = None
@@ -243,21 +247,25 @@ class JobQueue:
                harmony: bool = False,
                keyboard_transpose: int = 0,
                no_voice_as_chords: bool = False,
-               tuning: dict[str, float] | None = None) -> str:
+               tuning: dict[str, float] | None = None,
+               file_tags: dict | None = None,
+               instruments: bool = False) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
+        job.instruments = instruments
         if self._journal is not None:
             audio_path = self._journal.keep(job.id, audio_path)
         self._journal_write(job, kind="upload", audio=str(audio_path), mode=mode, key=key, tempo=tempo,
                             time_signature=time_signature, song_seconds=song_seconds, separate=separate,
                             audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
-                            no_voice_as_chords=no_voice_as_chords, tuning=tuning or None)
+                            no_voice_as_chords=no_voice_as_chords, tuning=tuning or None, file_tags=file_tags,
+                            instruments=instruments)
         logger.info("Job %s queued: mode=%s key=%s tempo=%s meter=%s priority=%s separate=%s harmony=%s transpose=%d%s%s",
                     job.id[:8], mode, key or "auto", tempo or "auto", time_signature or "auto",
                     job.priority, separate, harmony, keyboard_transpose,
                     " no-voice-as-chords" if no_voice_as_chords else "", self._trail(job))
         self._enqueue(job, tuned(tuning, lambda: self._run(job, audio_path, mode, key, tempo, time_signature, song_seconds,
                                                            separate, audio_preview, harmony, keyboard_transpose,
-                                                           no_voice_as_chords)))
+                                                           no_voice_as_chords, file_tags)))
         return job.id
 
     def submit_link(self, url: str, mode: str,
@@ -272,16 +280,18 @@ class JobQueue:
                     keyboard_transpose: int = 0,
                     start_seconds: float = 0.0,
                     end_seconds: float | None = None,
-                    tuning: dict[str, float] | None = None) -> str:
+                    tuning: dict[str, float] | None = None,
+                    instruments: bool = False) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
+        job.instruments = instruments
         cap = float(max_seconds or settings.link_max_seconds)
         self._journal_write(job, kind="link", url=url, mode=mode, key=key, tempo=tempo, time_signature=time_signature,
                             max_seconds=cap, audio_preview=audio_preview, harmony=harmony,
                             keyboard_transpose=keyboard_transpose, start_seconds=start_seconds, end_seconds=end_seconds,
-                            tuning=tuning or None)
-        logger.info("Link job %s queued: mode=%s cap=%.0fs section=%.0f-%s priority=%s harmony=%s%s",
+                            tuning=tuning or None, instruments=instruments)
+        logger.info("Link job %s queued: mode=%s cap=%.0fs section=%.0f-%s priority=%s harmony=%s%s%s",
                     job.id[:8], mode, cap, start_seconds, "end" if end_seconds is None else f"{end_seconds:.0f}",
-                    job.priority, harmony, self._trail(job))
+                    job.priority, harmony, " instruments" if instruments else "", self._trail(job))
         self._enqueue(job, tuned(tuning, lambda: self._run_link(job, url, mode, key, tempo, time_signature, cap,
                                                                 audio_preview, harmony, keyboard_transpose,
                                                                 start_seconds, end_seconds)), fetch=True)
@@ -477,6 +487,7 @@ class JobQueue:
     def _replay(self, job: Job, record: dict):
         """The job's body from its journal entry, or None when the entry cannot be run."""
         kind = record.get("kind")
+        job.instruments = bool(record.get("instruments", False))
         if kind == "link":
             return lambda: self._run_link(
                 job, str(record.get("url") or ""), record.get("mode") or "melody", record.get("key"), record.get("tempo"),
@@ -492,7 +503,8 @@ class JobQueue:
                 job, audio, record.get("mode") or "melody", record.get("key"), record.get("tempo"),
                 record.get("time_signature") or None, record.get("song_seconds"), bool(record.get("separate", False)),
                 bool(record.get("audio_preview", True)), bool(record.get("harmony", False)),
-                int(record.get("keyboard_transpose") or 0), bool(record.get("no_voice_as_chords", False)))
+                int(record.get("keyboard_transpose") or 0), bool(record.get("no_voice_as_chords", False)),
+                record.get("file_tags") or None)
         if kind == "score":
             score = Path(str(record.get("score") or ""))
             if not score.is_file():
@@ -586,7 +598,8 @@ class JobQueue:
              key: str | None, tempo: int | None,
              time_signature: str | None = None, song_seconds: float | None = None,
              separate_vocals: bool = False, audio_preview: bool = True,
-             harmony: bool = False, keyboard_transpose: int = 0, no_voice_as_chords: bool = False) -> None:
+             harmony: bool = False, keyboard_transpose: int = 0, no_voice_as_chords: bool = False,
+             file_tags: dict | None = None) -> None:
         self._left_line(job)
         # The attempt is on disk before the job is seen as processing, so anyone who sees it running
         # (a poll, a test) also sees the attempt counted.
@@ -599,9 +612,9 @@ class JobQueue:
                 # Not asked to isolate, but a band can be heard: a song uploaded as a
                 # tune is isolated all the same (the account is not charged a song for it).
                 with _clocked(job, "band_check"):
-                    heard = BAND_NONE if separate_vocals else _sounds_like_a_song(job, audio_path, mode)
+                    heard = BAND_NONE if separate_vocals or job.instruments else _sounds_like_a_song(job, audio_path, mode)
                 result = None
-                if separate_vocals or heard != BAND_NONE:
+                if separate_vocals or job.instruments or heard != BAND_NONE:
                     # A song with a band behind the voice, uploaded as a file: the same
                     # road a linked song takes — isolate the vocal, read the beat from the
                     # mix, keep the instrumental for rehearsal.  A take the band check was
@@ -621,11 +634,13 @@ class JobQueue:
                         fast=job.priority == PRIORITY_HIGH,
                         audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose)
                 job.result = result
+                # The file's own title and artist, to name the sheet by (and as words that may name its hymn).
+                job.result.file_tags = file_tags or None
                 if song_seconds is not None:
                     # The route kept only the head of a longer clip (a preview).
                     job.result.song_duration_sec = round(song_seconds, 1)
                     job.result.truncated = True
-                _offer_hymn(job, "chords" if job.result.read_as_chords else mode)
+                _offer_hymn(job, "chords" if job.result.read_as_chords else mode, _link_words(file_tags))
             finally:
                 # Stamped on every path out of transcribe() and before any terminal
                 # status is written. _purge_expired ignores a job whose finished_at is
@@ -687,6 +702,9 @@ class JobQueue:
         from app.pipeline import separate
 
         span = 0.55 - progress_from
+        if job.instruments:
+            return self._read_instruments(job, wav, work_dir, mode, key, tempo, time_signature, progress_from,
+                                          audio_preview, harmony, keyboard_transpose, song_start)
         # What the mixture is read as when the vocal stem is not used: the job's own mode, or chords
         # for a melody take that asked for it (see ``no_voice_as_chords`` above).
         mixture_mode = "chords" if no_voice_as_chords and mode == "melody" else mode
@@ -776,6 +794,49 @@ class JobQueue:
             # The beat map is for playing the sheet over the backing (``_beat_map``); a sheet
             # read from the mixture, or a backing ffmpeg could not encode, has none to play.
             result.beat_times_sec = None
+        return result
+
+    def _read_instruments(self, job: Job, wav: Path, work_dir: Path, mode: str, key: str | None, tempo: int | None,
+                          time_signature: str | None, progress_from: float, audio_preview: bool, harmony: bool,
+                          keyboard_transpose: int, song_start: bool) -> TranscriptionResult:
+        """The instruments, not the singer (``Job.instruments``): the song separated and its instrumental read in
+        the job's mode — melody mode keeps the band's lead line above its chords (a sax intro, a guitar solo), as
+        it does for any mixture — with the beat read off the mix.  No words are heard and no backing is kept: the
+        sheet is the backing's own.  Without a separation, the mixture is read as it is."""
+        from app.pipeline import separate
+
+        span = 0.55 - progress_from
+        source, separated = wav, False
+        if separate.available():
+            job.stage = STAGE_SEPARATING
+            try:
+                with _clocked(job, "separation"), separate.ranked(_PRIORITY_RANK[job.priority]):
+                    separate.separate_file(
+                        wav, work_dir / "vocals.wav",
+                        progress=lambda f: setattr(job, "progress", progress_from + span * f),
+                        backing_path=work_dir / "backing.wav")
+                if (work_dir / "backing.wav").is_file():
+                    source, separated = work_dir / "backing.wav", True
+            except (MemoryError, separate.SeparationFailed) as ex:
+                logger.warning("Job %s: %s; reading the instruments from the mixture", job.id[:8],
+                               "out of memory separating vocals" if isinstance(ex, MemoryError) else ex)
+        else:
+            logger.warning("Job %s: no separation model at %s; reading the instruments from the mixture",
+                           job.id[:8], separate.model_path())
+        logger.info("Job %s: reading the instruments (%s) in %s mode", job.id[:8],
+                    "the instrumental" if separated else "the mixture", mode)
+        job.stage = STAGE_TRANSCRIBING
+        # The lead line is read above the bass and the kick (``LEAD_HIGHPASS_HZ``); the chords from all of it.
+        heard = _above_the_bass(source, work_dir) if mode == "melody" else source
+        result = _timed_transcribe(
+            job, heard, mode=mode, key_override=key, tempo_override=tempo, time_signature=time_signature,
+            progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
+            # A band's line wants the mixture guard and Basic Pitch's melody floor, which the fast lane drops.
+            fast=False, audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
+            chord_source=source if mode == "melody" else None, song_start=song_start)
+        result.separated = False  # the voice was taken out, not kept: nothing to say of an isolated vocal
+        result.instruments = True
+        result.beat_times_sec = None
         return result
 
     def _run_link(self, job: Job, url: str, mode: str,
@@ -1104,6 +1165,34 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
     if result.words:
         logger.info("Job %s: words, %d lines", job.id[:8], len(result.words["lines"]))
+
+
+#: A band's lead line (a sax intro, a guitar solo) is read with everything under this cut out first: left in, the pitch
+#: tracker follows the bass, the loudest steady pitch in an instrumental (Kidd Carder's "Oh My" read MIDI 35-45, every
+#: note the bass's).  Measured on mixes with a known reed-like lead over bass, kick and chords: a lead in an alto sax's
+#: range read 0.21 -> 0.69 of its notes in order at 250 Hz (twice-filtered, 24 dB an octave), and one in a tenor's,
+#: under brighter chords, -0.50 -> 0.18 (150 Hz measured alike).  A low fundamental cut out is still heard through its
+#: harmonics.
+LEAD_HIGHPASS_HZ = 250
+
+
+def _above_the_bass(path: Path, work_dir: Path) -> Path:
+    """``path`` with everything under ``LEAD_HIGHPASS_HZ`` filtered out, as a new WAV in ``work_dir``; ``path`` itself
+    when ffmpeg cannot make it (the lead is then read from it as it is)."""
+    import subprocess
+
+    from app.pipeline.ffmpeg_input import INPUT_GUARD
+
+    out = work_dir / "lead.wav"
+    cut = f"highpass=f={LEAD_HIGHPASS_HZ}:poles=2"
+    try:
+        subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *INPUT_GUARD, "-i", str(path),
+                        "-af", f"{cut},{cut}", "-c:a", "pcm_s16le", str(out)],
+                       capture_output=True, timeout=120, check=True)
+        return out
+    except (OSError, subprocess.SubprocessError) as ex:
+        logger.warning("Filtering the bass out failed (%s); reading the lead from the instrumental as it is", ex)
+        return path
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

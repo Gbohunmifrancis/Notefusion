@@ -386,6 +386,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   that starts a syllable and runs, unre-struck, up at most 2.5 st into a note 1.5x as long; `NF_SONG_SCOOPS=0` off),
   and its notes more than `GHOST_BELOW_SEMITONES` (15) under the line's median dropped before the scale fit (`vocal.drop_ghosts`:
   pyin on a sixth of the voice, or the band; no sung line in the song sets goes an octave under its median),
+  and a run of at most 3 notes jumping more than `FOLD_FROM_SEMITONES` (10.5) away from the notes either side, both the
+  same way, moved one octave onto them when that lands within 5 (`vocal.fold_octaves`, `NF_SONG_OCTAVES=0` off: pyin an
+  octave out, a doubled ad-lib; only out and straight back and one octave, as the Afrobeats set's lines climb a ninth and
+  hold and drop a ninth for a reply; Afrobeats notes.f1 0.754 -> 0.755, hymn songs level, stray jumps on today's chart
+  previews 10 -> 7 and 9 -> 7 on two; most strays there are backing vocals layered on the lead, which it cannot tell),
   and the band leaking into that stem silenced before any pitch is read (`transcriber._gate_bleed`: frames
   `BLEED_BELOW_DB` 14 under the song's vocal-to-instrumental level where the instrumental sounds; the intro's
   leaked notes used to start the sheet before the singer; `NF_SONG_BLEED=0` off).
@@ -418,6 +423,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `NF_CHART_REFS`, never committed: doh, syllables in a window, word error, rapped seconds).
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
+  Asked for the instruments (`instruments=true` on an upload or a link; the API's `TranscribeOptions.Instruments`, an
+  upload's sent with `separate` so it is allowed and charged as a song; web the link card's "Write down: An instrument" and
+  the upload kind "An instrument over a band", phone LinkScreen's "Write down" chips; result `instruments`, said under the
+  sheet by `song-words.js`/`lib/songWords` `instrumentsLine`), the song is separated and its instrumental read in the mode
+  asked (`queue._read_instruments`: no words, no backing kept, `separated` false, the beat its own; a visitor's preview is
+  always the singer's): melody mode reads the band's lead line (a sax intro, a guitar solo) with everything under
+  `LEAD_HIGHPASS_HZ` (250) filtered out first, as left in the pitch tracker follows the bass (measured on mixes with a known
+  lead: alto range 0.21 -> 0.69 of the notes in order, tenor range under brighter chords -0.50 -> 0.18).
   A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
   phone's speaker counts 5.0 to 5.1 at its lowest, and one that counted 4.7 was read as a voice alone, none of its notes
   right) is separated all the same and its backing decides (`queue.BAND_UNSURE`, `separate.backing_share_db` against
@@ -1140,7 +1153,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Every finished transcription is filed in its owner's library the moment its job is settled Done (option A,
   board 12: `Library/LibraryFiling`, from `GetTranscriptionJobQuery` and `NotifyTranscriptionReadyCommand` under the
   save lock, one sheet per job, a deleted one stays deleted; `AutoSaveFinishedTranscriptionsCommand` is the fallback):
-  named after the hymn it recognised, else "Recording · Sun 17:10" in `users.TimeZone`, gated by `ProGate.ForFree` for
+  named after the hymn it recognised, else a linked song's "Song — Artist", else an uploaded song's own title and artist
+  tags (the worker's `file_tags`, read by ffprobe at upload, `app/pipeline/file_tags.py`), else its file's name, else a
+  page's printed title (`TranscriptionJob.TitleHint`), all tidied by `Library/SongNames` (download sites' "(TrendyBeatz.com)",
+  "| NaijaLoaded", "[Official Audio]", "320kbps", track numbers; a name a phone or recorder made up, "AUD-20261119-WA0003",
+  "Recording 12", "take.mp4", names nothing), else "Recording · Sun 17:10" in `users.TimeZone`; the clients' title box
+  starts with that name, so it is offered for a rename before Save, gated by `ProGate.ForFree` for
   a free owner, `SavedAutomatically` and unopened until `POST /api/library/{id}/opened` or a rename (only then
   counted as kept: `KeptSheets`); the job DTO carries `savedId`/`savedTitle`. On the phone saving is the owner's tap:
   the Result opens it with edits saved to that copy as made and a Save to Library button (`keep`: a typed name, then

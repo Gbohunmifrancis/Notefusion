@@ -371,3 +371,43 @@ def test_health_checks_stay_out_of_the_access_log():
 
     assert _HealthCheckFilter().filter(record("/healthz")) is False
     assert _HealthCheckFilter().filter(record("/v1/jobs/abc")) is True
+
+
+def test_an_uploaded_files_own_name_is_journaled_and_reaches_its_result(monkeypatch, tmp_path):
+    gate = threading.Event()
+
+    def transcribe(path, **kwargs):
+        gate.wait(5)
+        return _result()
+
+    monkeypatch.setattr(queue_mod, "transcribe", transcribe)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
+    monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))
+    journal = tmp_path / "journal"
+    queue = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(journal))
+    tags = {"title": "Last Last", "artist": "Burna Boy"}
+    try:
+        jid = queue.submit(_audio(tmp_path), "melody", None, None, file_tags=tags)
+        _wait(queue, jid, (STATUS_PROCESSING,))
+        assert json.loads((journal / f"{jid}.json").read_text())["file_tags"] == tags  # a restart replays it
+        gate.set()
+        assert _wait(queue, jid, (STATUS_DONE,)).result.file_tags == tags
+    finally:
+        gate.set()
+        queue.shutdown(wait=True, timeout=2)
+
+
+def test_asking_for_the_instruments_is_journaled_and_replayed(monkeypatch, tmp_path):
+    monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kwargs: _result())
+    monkeypatch.setattr(queue_mod.httpx, "Client", _Posts([200]))
+    journal = tmp_path / "journal"
+    queue = JobQueue(workers=0, pro_lane_workers=0, job_dir=str(journal))  # nothing runs: the entry stays as written
+    try:
+        jid = queue.submit(_audio(tmp_path), "melody", None, None, instruments=True)
+        assert json.loads((journal / f"{jid}.json").read_text())["instruments"] is True
+        job = queue.get(jid)
+        job.instruments = False
+        queue._replay(job, json.loads((journal / f"{jid}.json").read_text()))
+        assert job.instruments is True
+    finally:
+        queue.shutdown(wait=False, timeout=1)

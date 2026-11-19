@@ -439,6 +439,8 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent(options.KeyboardTranspose.ToString(System.Globalization.CultureInfo.InvariantCulture)), "keyboard_transpose");
         if (withMode && options.NoVoiceAsChords && options.Mode == TranscriptionMode.Melody)
             form.Add(new StringContent("true"), "no_voice_as_chords");
+        if (withMode && options.Instruments)
+            form.Add(new StringContent("true"), "instruments");
         // The settings tuned from what users correct (EngineTuner); none until the first tuning, and the worker clamps them.
         if (withMode && tuning?.Current is { Count: > 0 } tuned)
             form.Add(new StringContent(System.Text.Json.JsonSerializer.Serialize(tuned)), "tuning");
@@ -662,7 +664,11 @@ internal sealed partial class TranscriptionApiClient(
                 ? new SongLyricsDto(words.Underlay ?? "",
                     (words.Lines ?? []).Select(l => new LyricLineDto(l.Start, l.End, l.Text, l.Kind)).ToList(),
                     (words.Unheard ?? []).Select(u => new UnheardWordsDto(u.Start, u.End)).ToList())
-                : null);
+                : null,
+            FileTags: wire.Result.FileTags is { } tags && (!string.IsNullOrWhiteSpace(tags.Title) || !string.IsNullOrWhiteSpace(tags.Artist))
+                ? new FileTagsDto(tags.Title, tags.Artist)
+                : null,
+            Instruments: wire.Result.Instruments == true);
 
         return new TranscriptionJobDto(jobId, status, wire.Progress ?? 0, result, wire.Error, wire.Stage, MapSource(wire.Source), wire.QueuePosition,
             ErrorCode: status == TranscriptionStatus.Failed ? Application.Transcriptions.JobFailures.CodeFor(wire.Error, wire.FailureCode) : null,

@@ -184,6 +184,20 @@ public class WorkerContractTests
 
         Assert.Null(result.Singing);
         Assert.Null(result.Words);
+        Assert.Null(result.FileTags);
+    }
+
+    [Fact]
+    public async Task An_uploaded_files_own_title_and_artist_come_through()
+    {
+        const string payload = """
+            {"status":"done","result":{"key":"C major","keyConfidence":0.9,"tempo":100,"timeSignature":"4/4","musicxml":"<s/>","midiBase64":"",
+             "notes":[],"solfaLines":[],"overallConfidence":0.9,"fileTags":{"title":"Last Last","artist":"Burna Boy"}}}
+            """;
+
+        var result = (await Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, payload)).GetJobAsync("j1")).Value.Result!;
+
+        Assert.Equal(new FileTagsDto("Last Last", "Burna Boy"), result.FileTags);
     }
 
     [Fact]
@@ -279,6 +293,35 @@ public class WorkerContractTests
 
         await client.SubmitScoreAsync(new MemoryStream([1, 2, 3]), "song.musicxml", new TranscribeOptions { KeyboardTranspose = 2 });
         Assert.DoesNotContain("keyboard_transpose", handler.Body);
+    }
+
+    [Fact]
+    public async Task Asking_for_the_instruments_reaches_the_worker_for_an_upload_or_a_link_and_nothing_else_sends_it()
+    {
+        var handler = new CapturingHandler();
+        var client = Client(handler);
+
+        await client.SubmitAsync(new MemoryStream([1, 2, 3]), "song.mp3", new TranscribeOptions { Separate = true, Instruments = true });
+        Assert.Equal("true", FormField(handler.Body, "instruments"));
+
+        await client.SubmitLinkAsync("https://open.spotify.com/track/x", new TranscribeOptions { Instruments = true, StartSeconds = 17, EndSeconds = 35 });
+        Assert.Equal("true", FormField(handler.Body, "instruments"));
+
+        await client.SubmitAsync(new MemoryStream([1, 2, 3]), "song.mp3", new TranscribeOptions { Separate = true });
+        Assert.DoesNotContain("instruments", handler.Body);
+    }
+
+    [Fact]
+    public async Task A_sheet_read_from_the_instruments_says_so()
+    {
+        const string payload = """
+            {"status":"done","result":{"key":"C major","keyConfidence":0.9,"tempo":100,"timeSignature":"4/4","musicxml":"<s/>","midiBase64":"",
+             "notes":[],"solfaLines":[],"overallConfidence":0.9,"instruments":true}}
+            """;
+
+        var result = (await Client(StubHttpMessageHandler.Returning(HttpStatusCode.OK, payload)).GetJobAsync("j1")).Value.Result!;
+
+        Assert.True(result.Instruments);
     }
 
     [Fact]

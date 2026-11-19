@@ -222,11 +222,13 @@ public class TranscriptionJob : BaseEntity
     public const int TitleHintMaxLength = 120;
 
     /// <summary>
-    /// The title printed on a page Claude read (or its first words), for naming the filed sheet when no hymn names it.
-    /// Null for a recording, a link (its song names it) or a page with nothing printed.
+    /// What the job's own upload says it is, for naming the filed sheet when no hymn names it: the title printed on a
+    /// page that was read (or its first words), or an uploaded song's file name tidied (<c>SongNames.FromFileName</c>).
+    /// Null for a recording, a link (its song names it), a page with nothing printed or a file name that names nothing.
     /// </summary>
     public string? TitleHint { get; private set; }
 
+    /// <summary>Names the job by its page's title, or an uploaded song by its file name (null leaves it unnamed).</summary>
     public void NameFromPage(string? title)
     {
         var t = title?.Trim();

@@ -38,7 +38,9 @@ public sealed record SubmitLinkTranscriptionCommand(
     /// <summary>Where in the song to start, in seconds; null is the start. See <see cref="TranscribeOptions.StartSeconds"/>.</summary>
     double? StartSeconds = null,
     /// <summary>Where in the song to stop, in seconds; null runs to the allowance. See <see cref="TranscribeOptions.EndSeconds"/>.</summary>
-    double? EndSeconds = null) : IRequest<Result<string>>;
+    double? EndSeconds = null,
+    /// <summary>Read the instruments, not the singer. See <see cref="TranscribeOptions.Instruments"/>.</summary>
+    bool Instruments = false) : IRequest<Result<string>>;
 
 public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<SubmitLinkTranscriptionCommand, Result<string>>
 {
@@ -173,7 +175,8 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             StartSeconds = section.Value.StartSeconds,
             EndSeconds = section.Value.EndSeconds,
             AudioPreview = request.AudioPreview,
-            KeyboardTranspose = request.KeyboardTranspose
+            KeyboardTranspose = request.KeyboardTranspose,
+            Instruments = request.Instruments
         };
 
         var submitted = await _api.SubmitLinkAsync(url, options, ct);
