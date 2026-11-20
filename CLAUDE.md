@@ -428,7 +428,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the upload kind "An instrument over a band", phone LinkScreen's "Write down" chips; result `instruments`, said under the
   sheet by `song-words.js`/`lib/songWords` `instrumentsLine`; a visitor's preview is always the singer's): melody mode reads
   the lead instrument's line off the separation's lead stem, as a song's voice is read (the beat off the mix, the
-  instrumental played under the sheet), with no words heard and no `singing`, since MDX lifts a sax or trumpet out of the
+  instrumental played under the sheet), with no words heard and no `singing`, and none of the singer's own steps
+  (`transcribe(lead_instrument=True)`: no bleed gate, rap masking, scoops, ghosts or octave folds; the real sax below
+  0.45 to 0.55 of its pitch frames at 3 dB under, 0.25 to 0.34 at 9 dB), since MDX lifts a sax or trumpet out of the
   band with the voices: a real tenor sax (a public-domain solo set) over a real live Afrobeats band read notes.f1 0.36 off
   the lead stem against 0.06 off the instrumental with the bass filtered out (the first version), 0.20 against 0.01 with the
   sax 9 dB under; chords mode reads the instrumental (`queue._read_instruments`, the band under the sheet), poly mode the

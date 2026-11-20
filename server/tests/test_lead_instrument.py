@@ -1,0 +1,42 @@
+"""An instrument's lead line read off the separated stem (the queue's "An instrument") takes none of the singer's own
+steps: no band gate, no rap masking, no slides folded or low notes dropped. On a real sax over a live band those cost
+9 points of the sax's pitch."""
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from app.pipeline import singing, transcriber
+
+SR = 22050
+
+
+def _line(path, freqs, seconds=0.5, level=0.3):
+    t = np.arange(int(seconds * SR)) / SR
+    y = np.concatenate([level * np.sin(2 * np.pi * f * t) for f in freqs]).astype(np.float32)
+    sf.write(path, y, SR)
+    return path
+
+
+@pytest.mark.parametrize("lead_instrument", [False, True])
+def test_a_lead_instrument_skips_the_singers_own_steps(tmp_path, monkeypatch, lead_instrument):
+    stem = _line(tmp_path / "vocals.wav", [440, 494, 523, 587, 659, 587, 523, 494] * 2)
+    band = _line(tmp_path / "backing.wav", [110, 147] * 8, level=0.1)
+    mix = _line(tmp_path / "mix.wav", [440, 494, 523, 587, 659, 587, 523, 494] * 2)
+    calls = []
+    monkeypatch.setattr(transcriber, "_gate_bleed", lambda y, band_y, sr: calls.append("gate") or y)
+    real_assess = singing.assess
+    monkeypatch.setattr(singing, "assess", lambda contour: calls.append("rap") or real_assess(contour))
+    real_segment = transcriber._segment_vocal
+
+    def segment(*a, song=False, **k):
+        calls.append(f"song={song}")
+        return real_segment(*a, song=song, **k)
+
+    monkeypatch.setattr(transcriber, "_segment_vocal", segment)
+    transcriber.transcribe(stem, mode="melody", audio_preview=False, tempo_source=mix, chord_source=band, fast=True,
+                           lead_instrument=lead_instrument)
+    if lead_instrument:
+        assert "gate" not in calls and "rap" not in calls and "song=True" not in calls
+    else:
+        assert "gate" in calls and "rap" in calls and "song=True" in calls
