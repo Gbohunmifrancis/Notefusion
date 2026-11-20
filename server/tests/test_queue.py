@@ -459,6 +459,24 @@ def test_an_instruments_lead_line_is_read_off_the_lead_stem_with_the_band_under_
         queue.shutdown(wait=True)
 
 
+def test_an_instrument_the_separation_left_in_the_band_is_read_as_the_mixes_lead_line(monkeypatch):
+    """A trumpet or clarinet goes out with the band: the stem holds nothing, and the mixture is read for its strongest
+    line (``lead_from_mix``), not the mixture's own melody read, which wrote nothing of it."""
+    _fake_separation(monkeypatch, peaks=1.0, voice_db=-60.0)
+    seen = []
+    monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
+        (Path(path).name, kw.get("lead_instrument"), kw.get("lead_from_mix"))) or _result(8))
+    queue = JobQueue(workers=1)
+    try:
+        audio = _temp_audio()
+        _await_status(queue, queue.submit(audio, mode="melody", key=None, tempo=None, instruments=True), STATUS_DONE)
+        _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None), STATUS_DONE)
+        assert seen[0] == (audio.name, False, True)
+        assert not seen[1][2]  # a song's mixture read is as it was
+    finally:
+        queue.shutdown(wait=True)
+
+
 def test_an_instruments_chords_are_read_off_the_band_and_every_note_off_the_mixture(monkeypatch):
     from app.pipeline import separate
 
