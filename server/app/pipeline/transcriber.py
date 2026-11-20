@@ -3224,6 +3224,52 @@ def _segment_contour(
     return events, floor_midi
 
 
+# An instrument's lead line read off a whole mix (``lead_from_mix``): the strongest path through Basic Pitch's pitch map,
+# a step costing ``LEAD_LINE_JUMP`` per semitone past the first, voiced where the map is past ``LEAD_LINE_MIN``, nothing
+# under ``LEAD_LINE_LOW_MIDI`` (the bass).  The queue asks for it on an instruments job's mixture read: the separation
+# throws a trumpet, clarinet or violin out with the band, and the mixture's own melody read then wrote nothing of it.
+# Measured as the queue runs an instruments job, the sheet's pitch against the lead's (exact, known) per frame, on 18
+# real band mixes with an instrument lead (MDB-melody-synth: trumpets, saxes, clarinets, flutes, oboe, violins, erhus):
+# 0.254 -> 0.322, seven songs up (three trumpets 0.00 -> 0.16-0.38), two down (a violin 0.29 -> 0.18, an oboe
+# 0.03 -> 0.00); a real sax over a live Afrobeats band 0.505 -> 0.506 at 3 dB under, 0.218 -> 0.248 at 9 dB.
+LEAD_LINE_LOW_MIDI = 45.0
+LEAD_LINE_MIN = 0.3
+LEAD_LINE_JUMP = 2.0 / 12.0
+
+
+def _lead_line_contour(y: np.ndarray, sr: int, post: "Posteriorgram") -> "vocal.Contour":
+    """The strongest line through the mix's pitch map as a contour the voice engine segments, on its own clock and
+    with the mix's loudness for the dips between notes."""
+    import librosa
+
+    sal = np.asarray(post.contour, dtype=np.float64)
+    bins = sal.shape[1]
+    midi_of = POSTERIOR_MIDI_LOW + np.arange(bins) / CONTOUR_BINS_PER_SEMITONE
+    sal = np.where(midi_of[None, :] >= LEAD_LINE_LOW_MIDI, sal, 0.0)
+    cost = LEAD_LINE_JUMP * np.maximum(0.0, np.abs(midi_of[:, None] - midi_of[None, :]) - 1.0)
+    n = sal.shape[0]
+    score = sal[0].copy()
+    back = np.zeros((n, bins), dtype=np.int32)
+    for i in range(1, n):
+        cand = score[:, None] - cost
+        back[i] = np.argmax(cand, axis=0)
+        score = cand[back[i], np.arange(bins)] + sal[i]
+    path = np.zeros(n, dtype=np.int64)
+    path[-1] = int(np.argmax(score))
+    for i in range(n - 1, 0, -1):
+        path[i - 1] = back[i][path[i]]
+    strength = sal[np.arange(n), path]
+    line = np.where(strength > LEAD_LINE_MIN, midi_of[path], np.nan)
+
+    y = np.asarray(y, dtype=np.float32)
+    rms = librosa.feature.rms(y=y, frame_length=vocal.FRAME, hop_length=vocal.HOP)[0]
+    rms_fast = librosa.feature.rms(y=y, frame_length=vocal.HOP, hop_length=vocal.HOP)[0]
+    k = min(rms.size, rms_fast.size)
+    times = librosa.frames_to_time(np.arange(k), sr=sr, hop_length=vocal.HOP)
+    at = np.clip(np.searchsorted(post.times, times), 0, n - 1)
+    return vocal.Contour(times=times, midi=line[at], voiced_prob=strength[at], rms=rms[:k], rms_fast=rms_fast[:k])
+
+
 def _segment_vocal(
     y: np.ndarray,
     sr: int,
@@ -3988,6 +4034,7 @@ def _transcribe_inner(
     song_start: bool = True,
     backing_clock: bool = False,
     lead_instrument: bool = False,
+    lead_from_mix: bool = False,
 ) -> TranscriptionResult:
     target_path, is_temp_wav = _ensure_wav_path(audio_path)
     tempo_path, tempo_is_temp = (None, False)
@@ -4012,7 +4059,7 @@ def _transcribe_inner(
             tempo_source=tempo_path,
             audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_path, song_start=song_start,
-            backing_clock=backing_clock, lead_instrument=lead_instrument,
+            backing_clock=backing_clock, lead_instrument=lead_instrument, lead_from_mix=lead_from_mix,
         )
     finally:
         if is_temp_wav:
@@ -4038,6 +4085,7 @@ def transcribe(
     song_start: bool = True,
     backing_clock: bool = False,
     lead_instrument: bool = False,
+    lead_from_mix: bool = False,
 ) -> TranscriptionResult:
     """Audio file -> ``TranscriptionResult``.
 
@@ -4102,7 +4150,7 @@ def transcribe(
             audio_path, mode, key_override, tempo_override, time_signature, clock, fast=fast,
             tempo_source=tempo_source, audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
-            backing_clock=backing_clock, lead_instrument=lead_instrument,
+            backing_clock=backing_clock, lead_instrument=lead_instrument, lead_from_mix=lead_from_mix,
         )
         return res
     except Exception as e:
@@ -5735,6 +5783,7 @@ def _transcribe_wav(
     song_start: bool = True,
     backing_clock: bool = False,
     lead_instrument: bool = False,
+    lead_from_mix: bool = False,
 ) -> TranscriptionResult:
     from music21 import key as m21key
     from music21 import meter, stream
@@ -5878,6 +5927,14 @@ def _transcribe_wav(
     melody_voice = "soprano"
     # Chords mode: every note Basic Pitch kept, which the chords are read from.
     chord_events: list[Event] | None = None
+    if lead_from_mix and not contour_events and post is not None and mode == "melody" and settings.vocal_engine:
+        # An instrument's lead the separation left in the band (``lead_from_mix``): the strongest line through the
+        # mix's pitch map, segmented by the voice engine as a line it tracked itself would be.
+        try:
+            contour_events, melody_floor_midi, vocal_fit = _segment_vocal(
+                y, sr, [], None, contour=_lead_line_contour(y, sr, post))
+        except Exception as exc:  # noqa: BLE001 - the mixture is read as before
+            print(f"[notefusion] lead line skipped: {exc!r}", flush=True)
     if not contour_events and settings.vocal_engine and strategy.contour_first:
         contour_events, melody_floor_midi, vocal_fit = _segment_vocal(
             y, sr, note_events, post, song=voice_steps and settings.song_scoops, contour=song_contour)

@@ -433,8 +433,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   0.45 to 0.55 of its pitch frames at 3 dB under, 0.25 to 0.34 at 9 dB), since MDX lifts a sax or trumpet out of the
   band with the voices: a real tenor sax (a public-domain solo set) over a real live Afrobeats band read notes.f1 0.36 off
   the lead stem against 0.06 off the instrumental with the bass filtered out (the first version), 0.20 against 0.01 with the
-  sax 9 dB under; chords mode reads the instrumental (`queue._read_instruments`, the band under the sheet), poly mode the
-  mixture.
+  sax 9 dB under. A lead the separation threw out with the band (a trumpet, clarinet, violin: the stem holds no voice or
+  too few notes) is read off the mixture as the strongest line through Basic Pitch's pitch map (`lead_from_mix`,
+  `transcriber._lead_line_contour`: a Viterbi path over the contour bins above MIDI 45, voiced past 0.3, segmented by the
+  voice engine), not the mixture's own melody read: measured as the queue runs the job on 18 real band mixes with an
+  instrument lead (MDB-melody-synth, CC BY-NC, test only, exact lead pitch), the sheet's pitch frames 0.254 -> 0.322
+  (seven up, three trumpets from nothing; a violin 0.29 -> 0.18 and an oboe 0.03 -> 0.00 down), the real sax level.
+  Chords mode reads the instrumental (`queue._read_instruments`, the band under the sheet), poly mode the mixture.
   A melody upload the band check cannot call (`separate.accompaniment` 4 to 5, `ACCOMPANIMENT_UNSURE_PEAKS`: a song off a
   phone's speaker counts 5.0 to 5.1 at its lowest, and one that counted 4.7 was read as a voice alone, none of its notes
   right) is separated all the same and its backing decides (`queue.BAND_UNSURE`, `separate.backing_share_db` against

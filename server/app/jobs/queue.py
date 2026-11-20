@@ -762,7 +762,7 @@ class JobQueue:
                 tempo_source=wav if stem else None,
                 audio_preview=audio_preview, harmony=harmony,
                 keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
-                lead_instrument=job.instruments and stem)
+                lead_instrument=job.instruments and stem, lead_from_mix=job.instruments and not stem)
             result.read_as_chords = read_mode == "chords" and mode != "chords"
             return result
 
