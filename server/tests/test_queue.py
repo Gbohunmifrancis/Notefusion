@@ -445,12 +445,14 @@ def test_an_instruments_lead_line_is_read_off_the_lead_stem_with_the_band_under_
     result = _result(8)
     result.singing, result.beat_times_sec = {"score": 90}, [0.5, 1.0]
     monkeypatch.setattr("app.jobs.queue.transcribe", lambda path, **kw: seen.append(
-        (Path(path).name, kw["mode"], kw.get("tempo_source") is not None, Path(kw["chord_source"]).name)) or result)
+        (Path(path).name, kw["mode"], kw.get("tempo_source") is not None, Path(kw["chord_source"]).name,
+         kw.get("lead_instrument"))) or result)
     queue = JobQueue(workers=1)
     try:
         job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, instruments=True),
                             STATUS_DONE)
-        assert seen == [("vocals.wav", "melody", True, "backing.wav")]
+        # read as a lead instrument: none of the singer's own steps (band gate, rap masking, slides, dropped low notes)
+        assert seen == [("vocals.wav", "melody", True, "backing.wav", True)]
         assert job.result.instruments is True and job.result.singing is None
         assert job.result.backing_audio_base64 == "QkFORA==" and job.result.beat_times_sec == [0.5, 1.0]
     finally:

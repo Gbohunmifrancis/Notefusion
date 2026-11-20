@@ -3987,6 +3987,7 @@ def _transcribe_inner(
     chord_source: Path | None = None,
     song_start: bool = True,
     backing_clock: bool = False,
+    lead_instrument: bool = False,
 ) -> TranscriptionResult:
     target_path, is_temp_wav = _ensure_wav_path(audio_path)
     tempo_path, tempo_is_temp = (None, False)
@@ -4011,7 +4012,7 @@ def _transcribe_inner(
             tempo_source=tempo_path,
             audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_path, song_start=song_start,
-            backing_clock=backing_clock,
+            backing_clock=backing_clock, lead_instrument=lead_instrument,
         )
     finally:
         if is_temp_wav:
@@ -4036,6 +4037,7 @@ def transcribe(
     chord_source: Path | None = None,
     song_start: bool = True,
     backing_clock: bool = False,
+    lead_instrument: bool = False,
 ) -> TranscriptionResult:
     """Audio file -> ``TranscriptionResult``.
 
@@ -4100,7 +4102,7 @@ def transcribe(
             audio_path, mode, key_override, tempo_override, time_signature, clock, fast=fast,
             tempo_source=tempo_source, audio_preview=audio_preview, harmony=harmony,
             keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
-            backing_clock=backing_clock,
+            backing_clock=backing_clock, lead_instrument=lead_instrument,
         )
         return res
     except Exception as e:
@@ -5732,6 +5734,7 @@ def _transcribe_wav(
     chord_source: Path | None = None,
     song_start: bool = True,
     backing_clock: bool = False,
+    lead_instrument: bool = False,
 ) -> TranscriptionResult:
     from music21 import key as m21key
     from music21 import meter, stream
@@ -5783,12 +5786,16 @@ def _transcribe_wav(
     # slides onto notes are folded into them (``vocal.absorb_scoops``) and an unsure doh is
     # settled by its band (step 7c).  A hum, or a song read from its mixture, keeps the rest.
     song_stem = mode == "melody" and tempo_source is not None
+    # An instrument's line lifted out with the voices (``lead_instrument``: the queue's "An instrument") is read as a
+    # song's stem is, its band's beat, bars and doh, but none of the singer's own steps: no band gate, no rap masking,
+    # no slides folded or low notes dropped, which on a real sax over a live band cost 9 points of the sax's pitch.
+    voice_steps = song_stem and not lead_instrument
 
     # The band leaking into a song's vocal stem is silenced before anything reads a pitch from
     # it (``_gate_bleed``): read as the tune it began the sheet before the singer did, and the
     # pitch tracker followed the intro's bass into the singer's first notes.
     band_y: np.ndarray | None = None
-    if song_stem and chord_source is not None and settings.song_bleed:
+    if voice_steps and chord_source is not None and settings.song_bleed:
         try:
             band_y = _load_audio(chord_source, sr=sr)[0]
             y = _gate_bleed(y, band_y, sr)
@@ -5801,7 +5808,7 @@ def _transcribe_wav(
     # song with too little singing left is read whole, as before; its score says so.
     singing_report: "singing.Singing | None" = None
     song_contour: "vocal.Contour | None" = None
-    if song_stem and settings.song_rap:
+    if voice_steps and settings.song_rap:
         try:
             song_contour = vocal.track(vocal.condition(y, sr), sr)
             singing_report = singing.assess(song_contour)
@@ -5821,7 +5828,7 @@ def _transcribe_wav(
     vocal_fit: "vocal.ScaleFit | None" = None
     skip_basic_pitch = fast and strategy.contour_first and settings.vocal_engine
     if skip_basic_pitch:
-        fast_events, _floor, vocal_fit = _segment_vocal(y, sr, [], None, song=song_stem and settings.song_scoops,
+        fast_events, _floor, vocal_fit = _segment_vocal(y, sr, [], None, song=voice_steps and settings.song_scoops,
                                                         contour=song_contour)
         skip_basic_pitch = bool(fast_events)
     progress(0.15)
@@ -5873,7 +5880,7 @@ def _transcribe_wav(
     chord_events: list[Event] | None = None
     if not contour_events and settings.vocal_engine and strategy.contour_first:
         contour_events, melody_floor_midi, vocal_fit = _segment_vocal(
-            y, sr, note_events, post, song=song_stem and settings.song_scoops, contour=song_contour)
+            y, sr, note_events, post, song=voice_steps and settings.song_scoops, contour=song_contour)
     if not contour_events and settings.contour_first and strategy.contour_first:
         contour_events, melody_floor_midi = _segment_contour(y, note_events, post)
 
