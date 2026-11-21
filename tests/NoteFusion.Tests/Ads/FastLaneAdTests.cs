@@ -353,7 +353,8 @@ public class FastLaneAdTests : IDisposable
 
     private string Signed(string message)
     {
-        var sig = _google.SignData(Encoding.UTF8.GetBytes(message), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        // Google signs the query decoded (its own verifier reads java.net.URI.getQuery()), not as it travels.
+        var sig = _google.SignData(Encoding.UTF8.GetBytes(Uri.UnescapeDataString(message)), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
         var websafe = Convert.ToBase64String(sig).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         return $"?{message}&signature={websafe}&key_id={KeyId}";
     }

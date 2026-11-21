@@ -48,6 +48,26 @@ public static class AdMobRewardCallback
         return (q[..at], rest[..keyAt], keyId);
     }
 
+    /// <summary>
+    /// Whether <paramref name="signature"/> is Google's signature of the callback's query: Google signs it percent-decoded
+    /// (its own verifier reads <c>java.net.URI.getQuery()</c>), so <c>custom_data=sheet%3A…</c> is signed as <c>sheet:…</c>.
+    /// The query as it travelled is tried too. A real reward carries an escaped <c>:</c> in its custom data, so checking
+    /// the raw query alone refused every one while AdMob's own test, with nothing escaped, passed.
+    /// </summary>
+    public static bool VerifyQuery(string message, string signature, string pem)
+    {
+        string decoded;
+        try
+        {
+            decoded = Uri.UnescapeDataString(message);
+        }
+        catch (UriFormatException)
+        {
+            decoded = message;
+        }
+        return Verify(decoded, signature, pem) || (decoded != message && Verify(message, signature, pem));
+    }
+
     /// <summary>Whether <paramref name="signature"/> is Google's signature of <paramref name="message"/> under the key.</summary>
     public static bool Verify(string message, string signature, string pem)
     {
@@ -247,7 +267,7 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
             _logger.LogWarning("AdMob reward callback: refused, Google's key {KeyId} could not be had.", signed.KeyId);
             return BadSignature;
         }
-        if (!AdMobRewardCallback.Verify(signed.Message, signed.Signature, pem))
+        if (!AdMobRewardCallback.VerifyQuery(signed.Message, signed.Signature, pem))
         {
             _logger.LogWarning("AdMob reward callback: refused, the signature did not verify under key {KeyId}.", signed.KeyId);
             return BadSignature;
