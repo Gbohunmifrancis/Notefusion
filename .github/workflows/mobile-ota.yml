@@ -35,6 +35,10 @@ on:
         description: "For the store build made before ads (AdMob): take the AdMob native side out first, so the update has that build's runtime"
         type: boolean
         default: false
+      without_mediation:
+        description: "For a store build made before AdMob mediation (build 74 and earlier): take the mediation adapters out first, so the update has that build's runtime"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -71,11 +75,16 @@ jobs:
       - name: Install
         env:
           WITHOUT_ADS: ${{ inputs.without_ads }}
+          WITHOUT_MEDIATION: ${{ inputs.without_mediation }}
         run: |
           if [ -z "$EXPO_TOKEN" ]; then echo "::error::Add the repository secret EXPO_TOKEN (expo.dev › Account settings › Access tokens)."; exit 1; fi
           npm ci
           # The store build made before AdMob (#357) has a runtime without it: put this checkout's native side back to
           # that (scripts/ota-without-ads.mjs), so the fingerprint below is that build's and the update reaches it.
+          # A store build made before mediation: its adapters come out (without_ads takes them out too).
+          if [ "$WITHOUT_MEDIATION" = "true" ] && [ "$WITHOUT_ADS" != "true" ]; then
+            node scripts/ota-without-mediation.mjs
+          fi
           if [ "$WITHOUT_ADS" = "true" ]; then
             node scripts/ota-without-ads.mjs
             npm uninstall react-native-google-mobile-ads --no-audit --no-fund
