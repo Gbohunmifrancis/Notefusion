@@ -1398,6 +1398,12 @@ export interface Subscription {
   fastLaneAdsLeft?: number | null;
   /** The AdMob rewarded ad unit the fast lane plays (its own, else the practice unit), beside `showAds` only; null otherwise. */
   adFastLaneUnitId?: string | null;
+  /** The banner unit above the tab bar (its own, else `adBannerUnitId`), beside `showAds` only. */
+  adTabBannerUnitId?: string | null;
+  /** The banner unit under a hymn's player (its own, else `adBannerUnitId`), beside `showAds` only. */
+  adHymnBannerUnitId?: string | null;
+  /** The native ad unit for the Library and Hymns lists, beside `showAds` only; null while none is set. */
+  adNativeUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------

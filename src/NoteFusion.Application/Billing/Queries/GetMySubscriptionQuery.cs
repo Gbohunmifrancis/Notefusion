@@ -136,6 +136,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role);
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
+        // One unit per placement, so AdMob reports each apart; a banner placement without its own shows the shared one.
+        string? Unit(string? own, string? fallback = null)
+            => !string.IsNullOrWhiteSpace(own) ? own.Trim() : string.IsNullOrWhiteSpace(fallback) ? null : fallback.Trim();
         string? PracticeUnit() => string.IsNullOrWhiteSpace(_ads.AndroidPracticeRewardedUnitId) ? null : _ads.AndroidPracticeRewardedUnitId.Trim();
         // The fast-lane ad ("Watch an ad · fast lane") plays its own unit, else the practice unit: how many are left, beside it only.
         string? FastLaneUnit() => string.IsNullOrWhiteSpace(_ads.AndroidFastLaneRewardedUnitId)
@@ -171,7 +174,10 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 AdRewardedUnitId: showAds ? RewardedUnit() : null,
                 AdPracticeUnitId: practiceUnit,
                 FastLaneAdsLeft: await FastLaneLeft(fastUnit),
-                AdFastLaneUnitId: fastUnit);
+                AdFastLaneUnitId: fastUnit,
+                AdTabBannerUnitId: showAds ? Unit(_ads.AndroidTabBannerUnitId, _ads.AndroidBannerUnitId) : null,
+                AdHymnBannerUnitId: showAds ? Unit(_ads.AndroidHymnBannerUnitId, _ads.AndroidBannerUnitId) : null,
+                AdNativeUnitId: showAds ? Unit(_ads.AndroidNativeUnitId) : null);
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
@@ -205,7 +211,10 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             AdRewardedUnitId: memberAds ? RewardedUnit() : null,
             AdPracticeUnitId: memberPracticeUnit,
             FastLaneAdsLeft: await FastLaneLeft(memberFastUnit),
-            AdFastLaneUnitId: memberFastUnit);
+            AdFastLaneUnitId: memberFastUnit,
+            AdTabBannerUnitId: memberAds ? Unit(_ads.AndroidTabBannerUnitId, _ads.AndroidBannerUnitId) : null,
+            AdHymnBannerUnitId: memberAds ? Unit(_ads.AndroidHymnBannerUnitId, _ads.AndroidBannerUnitId) : null,
+            AdNativeUnitId: memberAds ? Unit(_ads.AndroidNativeUnitId) : null);
     }
 
     /// <summary>

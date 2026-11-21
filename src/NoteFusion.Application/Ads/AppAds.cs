@@ -39,6 +39,18 @@ public sealed class AdsSettings
     /// none and the fast lane rides on <see cref="AndroidPracticeRewardedUnitId"/>. Its callback is the same.
     /// </summary>
     public string? AndroidFastLaneRewardedUnitId { get; init; }
+
+    /// <summary>
+    /// The banner unit for the strip above the tab bar, so AdMob reports it apart; none and it shows
+    /// <see cref="AndroidBannerUnitId"/>.
+    /// </summary>
+    public string? AndroidTabBannerUnitId { get; init; }
+
+    /// <summary>The banner unit under a hymn's player; none and it shows <see cref="AndroidBannerUnitId"/>.</summary>
+    public string? AndroidHymnBannerUnitId { get; init; }
+
+    /// <summary>The native ad unit (AdMob "Native advanced") for the Library and Hymns lists; none and no native ad shows.</summary>
+    public string? AndroidNativeUnitId { get; init; }
 }
 
 /// <summary>
