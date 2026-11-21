@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useStripBannerRoom } from "../lib/stripBannerRoom";
+import { nativeAdAfter, nativeAdUnit } from "../lib/adRules";
+import { useDataSaver } from "../lib/dataSaver";
+import { NativeAdRow } from "../components/ads/NativeAdRow";
 import {
   ActivityIndicator,
   BackHandler,
@@ -245,6 +248,17 @@ export function LibraryScreen() {
   );
 
   const selectedItems = items.filter((i) => selected.has(i.id));
+
+  // The native ad (lib/adRules): under the third sheet, for a free account shown ads; never while searching or picking.
+  const dataSaver = useDataSaver();
+  const nativeUnit = nativeAdUnit(
+    { showAds: subscription?.showAds, nativeUnitId: subscription?.adNativeUnitId },
+    { dataSaver, searching: !!query.trim(), selecting },
+  );
+  const nativeUnder = React.useMemo(
+    () => (nativeUnit ? nativeAdAfter(entries.flatMap((e) => (e.kind === "sheet" ? [e.item.id] : []))) : null),
+    [nativeUnit, entries],
+  );
 
   // ── Search: the round icon grows into a pill across the tab's header ──────
   // The header is every tab's (TabHeader, board n-ux-low Q4d); the search button's place in it is measured, so the
@@ -594,7 +608,7 @@ export function LibraryScreen() {
       <FlatList
         ref={listRef}
         data={entries}
-        extraData={[selected, actions.folding, opening.opening, actions.actionsFor]}
+        extraData={[selected, actions.folding, opening.opening, actions.actionsFor, nativeUnder]}
         keyExtractor={(e) => (e.kind === "month" ? e.key : e.item.id)}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -648,6 +662,7 @@ export function LibraryScreen() {
                       : null
                 }
               />
+              {nativeUnit && item.id === nativeUnder ? <NativeAdRow unitId={nativeUnit} where="library" /> : null}
             </FoldAway>
           );
         }}
