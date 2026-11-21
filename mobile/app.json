@@ -52,7 +52,9 @@
         {
           "icon": "./assets/notification-icon.png",
           "color": "#2563EB",
-          "sounds": ["./assets/sounds/payment.wav"]
+          "sounds": [
+            "./assets/sounds/payment.wav"
+          ]
         }
       ],
       [
@@ -95,7 +97,6 @@
       ],
       "./plugins/withKeepPaymentSound",
       "./plugins/withAndroidR8Optimization",
-      "./plugins/withAdMediation",
       [
         "@sentry/react-native/expo",
         {
@@ -109,8 +110,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "enableBundleCompression": true,
-            "extraMavenRepos": ["https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea"],
-            "extraProguardRules": "-keep class com.mbridge.** { *; }\n-keep interface com.mbridge.** { *; }\n-dontwarn com.mbridge.**\n-keepclassmembers class **.R$* { public static final int mbridge*; }\n-keep class com.swmansion.reanimated.** { *; }\n-keep class com.swmansion.worklets.** { *; }\n-dontwarn com.swmansion.reanimated.**\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.swmansion.rnscreens.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }\n-keep class com.facebook.react.bridge.** { *; }\n-keep class expo.modules.** { *; }\n-keep class com.google.android.gms.auth.api.signin.** { *; }\n-keep class com.reactnativegooglesignin.** { *; }\n-keep class io.sentry.** { *; }\n-dontwarn io.sentry.**\n-keep class com.airbnb.lottie.** { *; }\n-keep class com.horcrux.svg.** { *; }\n-keep class com.reactnativecommunity.webview.** { *; }\n-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod"
+            "extraProguardRules": "-keep class com.swmansion.reanimated.** { *; }\n-keep class com.swmansion.worklets.** { *; }\n-dontwarn com.swmansion.reanimated.**\n-keep class com.swmansion.gesturehandler.** { *; }\n-keep class com.swmansion.rnscreens.** { *; }\n-keep class com.facebook.react.turbomodule.** { *; }\n-keep class com.facebook.react.bridge.** { *; }\n-keep class expo.modules.** { *; }\n-keep class com.google.android.gms.auth.api.signin.** { *; }\n-keep class com.reactnativegooglesignin.** { *; }\n-keep class io.sentry.** { *; }\n-dontwarn io.sentry.**\n-keep class com.airbnb.lottie.** { *; }\n-keep class com.horcrux.svg.** { *; }\n-keep class com.reactnativecommunity.webview.** { *; }\n-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod"
           }
         }
       ]

@@ -30,7 +30,11 @@ module.exports = function withAdMediation(config) {
     const at = gradle.search(/^dependencies\s*\{/m);
     if (at < 0) throw new Error('withAdMediation: no dependencies block in app/build.gradle.');
     const open = gradle.indexOf('{', at) + 1;
-    const lines = ['', `    ${MARK}`, ...ADAPTERS.map((a) => `    implementation("${a}")`)].join('\n');
+    // runtimeOnly: AdMob finds the adapters by reflection, and the app's own code never names them. As `implementation`
+    // they put play-services-ads on :app's Kotlin compile path, whose classes carry Kotlin 2.3 metadata the app's 2.1
+    // compiler refuses ("Module was compiled with an incompatible version of Kotlin"); in the library's module only, it
+    // never reached :app's compiler.
+    const lines = ['', `    ${MARK}`, ...ADAPTERS.map((a) => `    runtimeOnly("${a}")`)].join('\n');
     mod.modResults.contents = gradle.slice(0, open) + lines + gradle.slice(open);
     return mod;
   });

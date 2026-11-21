@@ -705,12 +705,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Reads are gated (`lib/freshness`): the library list 45 s, shared by Home and the Library (`loadLibraryList`, `force` on a pull; stale on sheet events, `libraryChanged`, a finished take or job), Home's practice progress 60 s (stale after a marked take), the membership 3 min on foreground with `billing/confirm` only while this phone holds a pending checkout. App events batch over 25 s (`SEND_AFTER_MS`); the outbox reads an unwatched job at 30/60/120 s (`jobReadDue`); Home's support bubble asks for the thread only on a phone that has chatted (`nf.support.seen`).
   The Library lists unsaved results first under "Not saved yet" (`libraryMonths.withUnsavedFirst`); Home's day of recent rows is unchanged. Record has a "Sheet music" entry (gallery photo via expo-image-picker at quality 0.8, or a PDF; never the camera).
   "How did you hear about us?" rises only after a result is closed, never over a sheet (`components/Sheet` `isSheetShowing`), and a Skip is kept (`nf.heardAbout.skipped`, `lib/heardAbout`). A YouTube refusal offers Record or upload (`youTubeRefusedTip`), never a screen recording.
-  AdMob mediation (`plugins/withAdMediation.js`, a store build): Meta Audience Network, AppLovin, Unity Ads and Mintegral
+  AdMob mediation is built but off (owner's call, 21 Nov 2026: not in this store build): turning it on is adding
+  `./plugins/withAdMediation` to app.json's plugins and the Mintegral repository and keep rules back to expo-build-properties
+  (as #431 had them), then a store build. `plugins/withAdMediation.js` (a store build): Meta Audience Network, AppLovin, Unity Ads and Mintegral
   adapters, each pinned to the newest version Google built against the Google Mobile Ads SDK react-native-google-mobile-ads
   ships (25.4.0 for 17.0.0, its `sdkVersions.android`; a newer adapter pulls a newer play-services-ads in under the library,
   so raise them with it); Mintegral's SDK from its own repository and its keep rules in expo-build-properties. A network is
-  called only once it is in a mediation group in the AdMob console. An OTA for a store build made before mediation (74 and
-  earlier): `mobile-ota.yml` `without_mediation` runs `scripts/ota-without-mediation.mjs` (the plugin and the Mintegral
+  called only once it is in a mediation group in the AdMob console; the adapters are `runtimeOnly` (as `implementation` they
+  put play-services-ads, Kotlin 2.3 metadata, on :app's Kotlin 2.1 compile path, which refused it). An OTA for a store build
+  made before the in-app update (74 and earlier): `mobile-ota.yml` `without_mediation` runs `scripts/ota-without-mediation.mjs` (the plugin and the Mintegral
   settings out of app.json, lib/appUpdate's require of expo-in-app-updates stubbed, the package uninstalled: that build's
   runtime; `without_ads` does it too).
   An OTA for the store build made before ads (#357): `mobile-ota.yml` `without_ads` runs `scripts/ota-without-ads.mjs` (the app.json plugin back to `./plugins/withRemoveAdId`, restored from `scripts/before-ads`, the AdMob package uninstalled, `lib/ads` without its require), which gives that build's runtime; pass it with that build's `build_run_id`.
