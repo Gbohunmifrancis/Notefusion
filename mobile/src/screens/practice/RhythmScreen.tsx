@@ -89,6 +89,8 @@ export function RhythmScreen({ track }: { track: PracticeTrack | null }) {
     return (
       <ModePathView
         title={pathState.title}
+        subtitle={pathState.subtitle}
+        mode={pathState.mode}
         path={pathState.path}
         data={data}
         loading={loading}

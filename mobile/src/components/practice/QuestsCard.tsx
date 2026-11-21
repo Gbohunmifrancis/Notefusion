@@ -1,72 +1,162 @@
 /**
- * The day's three quests (the game-coloured Practice, as the web's `questsCard`): each with its bar, and the chest they
- * open — its XP on top of the day's cap — shut until all three are done, then open, "Chest opened!". Read off the
- * server's `progress.quests`; the phone reports nothing.
+ * The day's three quests (the unslopped Practice): "Today's quests" with "n of 3 done" beside it, then one card led by
+ * the 3D chest ("Open today's chest", "Finish all three for +20 XP"), each quest a line with a thin mint bar and its
+ * count in mono. Read off the server's `progress.quests`; the phone reports nothing.
+ *
+ * The chest opening, once the take's marks have landed (`landsAt`), never looping: it crouches, jumps with a stretch,
+ * lands, a shine sweeps across it and "+20 XP" rises. Reduce Motion: the open chest, still.
  */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Card } from "../Card";
-import { Chest } from "./GameGlyphs";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { Object3d } from "./Object3d";
 import type { DailyQuests } from "../../api/types";
-import { gameColorsFor, toneText } from "../../design/gameColors";
-import { fonts, spacing, typography, type Palette } from "../../design/theme";
-import { useTheme, useThemedStyles } from "../../lib/theme";
-import { chestWords, questProgress } from "../../lib/practiceArcade";
+import { fonts, nightFonts, type Palette } from "../../design/theme";
+import { useThemedStyles } from "../../lib/theme";
+import { questProgress } from "../../lib/practiceArcade";
+import { chestLead, questsDone } from "../../lib/practiceLook";
 
-export function QuestsCard({ quests }: { quests: DailyQuests }) {
-  const { mode, palette: c } = useTheme();
+const CHEST = 40;
+
+export function QuestsCard({ quests, landsAt = 0 }: { quests: DailyQuests; landsAt?: number }) {
   const styles = useThemedStyles(makeStyles);
-  const g = gameColorsFor(mode);
+  const reduceMotion = useReducedMotion();
   const open = quests.chestOpened;
-  const words = chestWords(quests);
+  const lead = chestLead(quests);
+
+  // -1 crouch, 1 the top of the jump, 0 at rest; the shine runs 0 → 1 across; the XP rises 0 → 1.
+  const jump = useSharedValue(0);
+  const shine = useSharedValue(0);
+  const rise = useSharedValue(open ? 1 : 0);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const opened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (!opened || reduceMotion) {
+      rise.value = open ? 1 : 0;
+      return;
+    }
+    const after = Math.max(0, landsAt - Date.now()) + 400;
+    jump.value = withDelay(
+      after,
+      withSequence(
+        withTiming(-1, { duration: 160, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }),
+        withTiming(-0.5, { duration: 180, easing: Easing.in(Easing.quad) }),
+        withSpring(0, { damping: 10, stiffness: 240 }),
+      ),
+    );
+    shine.value = 0;
+    shine.value = withDelay(after + 560, withTiming(1, { duration: 480, easing: Easing.inOut(Easing.quad) }));
+    rise.value = 0;
+    rise.value = withDelay(after + 700, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reduceMotion]);
+
+  const chestStyle = useAnimatedStyle(() => {
+    const v = jump.value;
+    return {
+      transform: [
+        { translateY: v > 0 ? -16 * v : 0 },
+        { scaleX: v < 0 ? 1 + 0.16 * -v : 1 - 0.1 * v },
+        { scaleY: v < 0 ? 1 - 0.18 * -v : 1 + 0.14 * v },
+      ],
+    };
+  });
+  const shineStyle = useAnimatedStyle(() => ({
+    opacity: shine.value > 0 && shine.value < 1 ? 0.55 : 0,
+    transform: [{ translateX: -CHEST + shine.value * CHEST * 2 }, { rotate: "20deg" }],
+  }));
+  const xpStyle = useAnimatedStyle(() => ({
+    opacity: rise.value,
+    transform: [{ translateY: (1 - rise.value) * 10 }],
+  }));
+
   return (
-    <Card style={styles.card}>
+    <View style={styles.wrap}>
       <View style={styles.head}>
-        <Text style={styles.title} accessibilityRole="header">Daily quests</Text>
-        <View style={styles.chest} accessible accessibilityLabel={open ? `Chest opened, ${quests.chestXp} XP` : `Chest: ${quests.chestXp} XP for all three`}>
-          <Chest open={open} width={30} color={open ? g.tones.green.fill : g.tones.orange.fill} />
-          <Text style={[styles.chestText, { color: open ? c.successText : toneText(mode, "orange") }]}>{words.chest}</Text>
-        </View>
+        <Text style={styles.title} accessibilityRole="header">Today's quests</Text>
+        <Text style={styles.meta}>{questsDone(quests)}</Text>
       </View>
-      {quests.quests.map((q) => {
-        const pr = questProgress(q);
-        return (
-          <View key={q.code} style={styles.quest} accessible accessibilityLabel={`${q.title}: ${pr.text}${q.done ? ", done" : ""}`}>
-            <View style={styles.row}>
-              <Text style={styles.questTitle}>{q.title}</Text>
-              <Text style={[styles.count, q.done && { color: c.successText }]}>{q.done ? "Done" : pr.text}</Text>
+      <View style={styles.card}>
+        <View
+          style={styles.lead}
+          accessible
+          accessibilityLabel={open ? `Chest opened, ${quests.chestXp} XP` : `Chest: ${quests.chestXp} XP for all three`}
+        >
+          <Animated.View style={[styles.chest, chestStyle]}>
+            <Object3d name="chest" size={CHEST} />
+            <View style={styles.shineClip} pointerEvents="none">
+              <Animated.View style={[styles.shine, shineStyle]} />
             </View>
-            <View style={styles.track}>
-              {pr.fraction > 0 ? (
-                <View style={[styles.fill, { width: `${Math.round(pr.fraction * 100)}%`, backgroundColor: q.done ? g.tones.green.fill : g.tones.orange.fill }]}>
-                  <View style={styles.shine} />
-                </View>
-              ) : null}
-            </View>
+          </Animated.View>
+          <View style={styles.leadText}>
+            <Text style={styles.leadTitle}>{lead.title}</Text>
+            {open ? (
+              <Animated.Text style={[styles.leadLine, styles.opened, xpStyle]} accessibilityLiveRegion="polite">
+                {lead.line}
+              </Animated.Text>
+            ) : (
+              <Text style={styles.leadLine}>{lead.line}</Text>
+            )}
           </View>
-        );
-      })}
-      <Text style={[styles.note, open && styles.noteOpen]} accessibilityLiveRegion="polite">{words.note}</Text>
-    </Card>
+        </View>
+        {quests.quests.map((q) => {
+          const pr = questProgress(q);
+          return (
+            <View key={q.code} style={styles.quest} accessible accessibilityLabel={`${q.title}: ${pr.text}${q.done ? ", done" : ""}`}>
+              <View style={styles.row}>
+                <Text style={styles.questTitle}>{q.title}</Text>
+                <Text style={styles.count}>{pr.text}</Text>
+              </View>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.round(pr.fraction * 100)}%` }]} />
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    card: { marginBottom: spacing.md, gap: spacing.md },
-    head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
-    title: { ...typography.heading, color: c.text },
-    chest: { flexDirection: "row", alignItems: "center", gap: 6 },
-    chestText: { fontFamily: fonts.bold, fontSize: 14 },
-    quest: { gap: 6 },
-    row: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm },
-    questTitle: { fontFamily: fonts.semibold, fontSize: 15, color: c.text, flexShrink: 1 },
-    count: { fontFamily: fonts.bold, fontSize: 13, color: c.textMuted },
-    track: { height: 14, borderRadius: 7, backgroundColor: c.surfaceAlt, overflow: "hidden" },
-    fill: { height: 14, borderRadius: 7, overflow: "hidden" },
-    /** The chunky fill's highlight along its top, as the web's inset. */
-    shine: { position: "absolute", left: 6, right: 6, top: 3, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.35)" },
-    note: { ...typography.caption, color: c.textMuted, fontSize: 13, lineHeight: 18 },
-    noteOpen: { color: c.text, fontFamily: fonts.semibold },
+    wrap: { marginTop: 20, marginBottom: 12 },
+    head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+    title: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: c.text },
+    meta: { fontFamily: fonts.regular, fontSize: 13, color: c.textMuted },
+    card: {
+      marginTop: 12,
+      paddingVertical: 16,
+      paddingHorizontal: 20,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    lead: { flexDirection: "row", alignItems: "center", gap: 12, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
+    chest: { width: CHEST, height: CHEST },
+    shineClip: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, overflow: "hidden", borderRadius: 8 },
+    shine: { position: "absolute", top: -8, bottom: -8, width: 10, backgroundColor: "#FFFFFF" },
+    leadText: { flex: 1, minWidth: 0 },
+    leadTitle: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: c.text },
+    leadLine: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: c.textMuted },
+    opened: { color: c.successText },
+    quest: { paddingTop: 12 },
+    row: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+    questTitle: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20, color: c.text, flexShrink: 1 },
+    count: { fontFamily: nightFonts.mono, fontSize: 12, color: c.textMuted, fontVariant: ["tabular-nums"] },
+    track: { height: 4, borderRadius: 2, marginTop: 8, backgroundColor: c.surfaceAlt, overflow: "hidden" },
+    fill: { height: 4, borderRadius: 2, backgroundColor: c.success },
   });

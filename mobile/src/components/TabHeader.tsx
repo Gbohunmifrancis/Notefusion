@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { HeaderAvatar } from "./HeaderAvatar";
-import { spacing, typography, type Palette } from "../design/theme";
+import { fonts, spacing, typography, type Palette } from "../design/theme";
 import { useThemedStyles } from "../lib/theme";
 
 /**
@@ -12,10 +12,13 @@ import { useThemedStyles } from "../lib/theme";
 export function TabHeader({
   title,
   eyebrow,
+  quiet = false,
   children,
 }: {
   title: string;
   eyebrow?: string | null;
+  /** The title in Geist medium, a size up, as a calm tab's (Practice). */
+  quiet?: boolean;
   children?: React.ReactNode;
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -28,7 +31,7 @@ export function TabHeader({
           </Text>
         ) : null}
         <Text
-          style={styles.title}
+          style={[styles.title, quiet && styles.titleQuiet]}
           numberOfLines={1}
           // A large system text size (or a long pill beside it) shrinks the name a little rather than cutting it.
           adjustsFontSizeToFit
@@ -65,5 +68,6 @@ const makeStyles = (c: Palette) =>
       // The caption's own 12: the app's smallest words, never under (it was 10).
     },
     title: { ...typography.pageTitle, color: c.text, marginTop: 1 },
+    titleQuiet: { fontFamily: fonts.medium, fontSize: 28, lineHeight: 32, letterSpacing: -0.3 },
     actions: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   });

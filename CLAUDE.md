@@ -980,13 +980,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `TempoStep` quicker up to `MaxTempo` and never a note under `ShortestNoteSeconds`, every key, and lines of two joined and
   labelled afresh by the solfa engine (`DrillCatalogue.EngineLabels`; one it would label differently in any key is left out);
   Playful's own three units of its gentle tunes, plain beats and held notes only. Codes `mf3u5-a+b`/`mp2u1-a+b`.
-  The tab (board s1, game-coloured as the web's hub: `design/gameColors`): the top bar (`PracticeTopBar`: level emblem,
-  streak, XP, quests chip; opens `PracticeProgress`: `components/practice/ProgressCards`, stat cards, week, badges), the
-  unit's path (`PathMap`: banner, done/START/locked stops, the unit's chest, Playful's Doh beside START; START scrolls to
-  the drill card and starts its take), the drill card (its Doh steps aside while the path is drawn), the season card as one
-  compact row, the day's quests (`QuestsCard`, its chest from `progress.quests`), the Arcade (`GameTiles`, each game's kept
-  level), and the modes as a two-column grid (`ModeList grid`; "Sing more",
-  Playful "More ways to play"). The marking moment (board s2):
+  The tab is quiet on the phone (the unslopped redesign; the web's hub stays game-coloured): "Practice" in Geist medium
+  with the track as a raised "Playful ▾" button; one stats line (`PracticeTopBar`: 3D flame + days, heart, jewel + XP,
+  ribbon + grade, numbers in JetBrains Mono; opens `PracticeProgress`: `components/practice/ProgressCards`, stat cards,
+  week, badges); the unit as a modulator (`UnitCard`: "Grade 1 · Unit 1 of 3", a column of the scale's rungs a semitone
+  apart with the drill's own lit in soft blue, the unit's drills as rows: the current raised with a blue mic dot (a tap
+  scrolls to the drill card and starts its take), done a mint check, ahead a lock; the chest; Playful's Doh beside the
+  title); the drill card ("Today's drill · Doh is C", the notes as a hymn-book line `| m :r | d :– ||` in mono, a thin
+  mint bar, Listen and Sing it); the season card as one compact row; "Today's quests" led by the 3D chest (`QuestsCard`);
+  the Arcade as four neutral cards with their 3D objects (`GameTiles`); "More ways to sing" as one list (`ModeList`).
+  One blue for actions, mint for progress and done; the colour is the 3D objects' (Icons8 Skeuomorphism PNGs,
+  `assets/practice-3d/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
+  shapes are `lib/practiceLook` (tested). Motion (reanimated, once the marks land, never looping, none with Reduce
+  Motion): XP counts up with "+N" rising, the flame hops and the days roll, a passed drill's dot turns to a mint check,
+  the next drill's lock turns to the mic, a finished unit fills the column from doh upward and raises its trophy, and the
+  chest crouches, jumps, lands and shines. A mode's path (`ModePath`) is list cards too: "Unit 1 · <group>", the mode's
+  line icon (a hand to clap, the mic to sing), three star dots, Start on the current row, "Jump here" on a locked unit,
+  a 3D trophy row at its end; its header says what the mode asks and the stars. The marking moment (board s2):
   "Listening back…" while the take uploads, "Checking each note…", "Still marking — slow connection" after 8 s; then
   `useMarkReveal` lands the marks 120 ms apart (in tune pops with a light buzz and plays as a run, sound on), counts the
   score up, and the reward toast and confetti wait for it; Reduce Motion shows it at once.
