@@ -36,8 +36,11 @@ public class RewardedAdsTests : IDisposable
         var split = AdMobRewardCallback.Split(query);
         Assert.NotNull(split);
         Assert.Equal(KeyId, split.Value.KeyId);
-        Assert.True(AdMobRewardCallback.Verify(split.Value.Message, split.Value.Signature, Pem()));
-        Assert.False(AdMobRewardCallback.Verify(split.Value.Message.Replace("t1", "t2"), split.Value.Signature, Pem()));
+        // Google signs the decoded query: the raw one, with custom_data's %3A, never verifies, as every real reward
+        // showed in production on 21 Nov (AdMob's own test, nothing escaped, passed).
+        Assert.False(AdMobRewardCallback.Verify(split.Value.Message, split.Value.Signature, Pem()));
+        Assert.True(AdMobRewardCallback.VerifyQuery(split.Value.Message, split.Value.Signature, Pem()));
+        Assert.False(AdMobRewardCallback.VerifyQuery(split.Value.Message.Replace("t1", "t2"), split.Value.Signature, Pem()));
 
         var reward = AdMobRewardCallback.Parse(split.Value.Message);
         Assert.Equal("5550001111", reward!.AdUnit);
@@ -163,7 +166,8 @@ public class RewardedAdsTests : IDisposable
 
     private string Signed(string message)
     {
-        var sig = _google.SignData(Encoding.UTF8.GetBytes(message), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        // Google signs the query decoded (its own verifier reads java.net.URI.getQuery()), not as it travels.
+        var sig = _google.SignData(Encoding.UTF8.GetBytes(Uri.UnescapeDataString(message)), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
         var websafe = Convert.ToBase64String(sig).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         return $"?{message}&signature={websafe}&key_id={KeyId}";
     }
