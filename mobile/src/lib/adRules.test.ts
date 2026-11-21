@@ -15,6 +15,7 @@ import {
   xpDoubledLine,
   xpRose,
   pollUntil,
+  rewardWait,
   practiceRewardUnit,
   xpTarget,
   bannerUnit,
@@ -227,4 +228,13 @@ test("the hymn banner: a hymn opened from the Hymns tab only, never one's own sh
   assert.equal(hymnBannerUnit(on, { openedFrom: undefined }), null);
   assert.equal(hymnBannerUnit(on, { openedFrom: "hymn", dataSaver: true }), null);
   assert.equal(hymnBannerUnit({ showAds: false, bannerUnitId: "u1" }, { openedFrom: "hymn" }), null);
+});
+
+test("rewardWait keeps asking past the quick checks, as AdMob's callback can lag", async () => {
+  let asked = 0;
+  assert.equal(await rewardWait(async () => ++asked >= 6, { everyMs: 0, times: 3 }, { everyMs: 0, times: 5 }), true);
+  assert.equal(asked, 6);
+  asked = 0;
+  assert.equal(await rewardWait(async () => { asked++; return false; }, { everyMs: 0, times: 2 }, { everyMs: 0, times: 3 }), false);
+  assert.equal(asked, 5);
 });

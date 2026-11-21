@@ -234,28 +234,53 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
 
     public async Task<Result<RewardOutcome>> Handle(GrantRewardedAdCommand request, CancellationToken ct)
     {
+        // Every callback says what became of it in one log line ("AdMob reward callback: …"): a reward that never
+        // reaches the sheet can then be told apart from one AdMob never sent. No user, sheet or job id is logged.
         if (AdMobRewardCallback.Split(request.RawQuery) is not { } signed)
+        {
+            _logger.LogWarning("AdMob reward callback: refused, no signature in the query ({Length} characters).", request.RawQuery?.Length ?? 0);
             return BadSignature;
+        }
         var pem = await _keys.PemAsync(signed.KeyId, ct);
-        if (pem is null || !AdMobRewardCallback.Verify(signed.Message, signed.Signature, pem))
+        if (pem is null)
+        {
+            _logger.LogWarning("AdMob reward callback: refused, Google's key {KeyId} could not be had.", signed.KeyId);
             return BadSignature;
+        }
+        if (!AdMobRewardCallback.Verify(signed.Message, signed.Signature, pem))
+        {
+            _logger.LogWarning("AdMob reward callback: refused, the signature did not verify under key {KeyId}.", signed.KeyId);
+            return BadSignature;
+        }
         if (AdMobRewardCallback.Parse(signed.Message) is not { } reward)
+        {
+            _logger.LogWarning("AdMob reward callback: verified but without an ad unit or a transaction id.");
             return Result.Success(RewardOutcome.NotGranted);
+        }
 
         // AdMob's own test from its console carries no user: answered 200, nothing kept.
         if (!Guid.TryParse(reward.UserId, out var userId))
+        {
+            _logger.LogInformation("AdMob reward callback: verified, ad unit {Unit}, no user (AdMob's own test).", reward.AdUnit);
             return Result.Success(RewardOutcome.NotGranted);
+        }
         // Only our rewarded units' rewards count: the sheet unlock's, Practice's and the fast lane's.
         if (!OurUnit(reward.AdUnit))
         {
-            _logger.LogWarning("A rewarded-ad callback for ad unit {Unit}, not ours, was refused.", reward.AdUnit);
+            _logger.LogWarning("AdMob reward callback: refused, ad unit {Unit} is not one of ours.", reward.AdUnit);
             return Result.Success(RewardOutcome.NotGranted);
         }
 
         if (await _db.RewardedAdGrants.AnyAsync(g => g.TransactionId == reward.TransactionId, ct))
+        {
+            _logger.LogInformation("AdMob reward callback: verified, ad unit {Unit}, already recorded.", reward.AdUnit);
             return Result.Success(RewardOutcome.AlreadyRecorded);
+        }
         if (!await _db.Users.AnyAsync(u => u.Id == userId, ct))
+        {
+            _logger.LogWarning("AdMob reward callback: verified, ad unit {Unit}, but no such account.", reward.AdUnit);
             return Result.Success(RewardOutcome.NotGranted);
+        }
 
         var now = _clock.UtcNow;
         var target = RewardedAds.Target(reward.CustomData);
@@ -282,6 +307,8 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
             // The same callback, sent twice at once: the first one's row stands.
             return Result.Success(RewardOutcome.AlreadyRecorded);
         }
+        _logger.LogInformation("AdMob reward callback: verified, ad unit {Unit}, for {Kind}: {Outcome}.",
+            reward.AdUnit, target?.Kind ?? "nothing named", granted ? "granted" : "not granted");
         return Result.Success(granted ? RewardOutcome.Granted : RewardOutcome.NotGranted);
     }
 

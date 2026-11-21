@@ -119,7 +119,7 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
-import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, rewardTarget, rewardedUnit } from "../lib/adRules";
+import { REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
 import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
@@ -394,19 +394,18 @@ export function ResultScreen({ route, navigation }: Props) {
         return;
       }
       if (outcome !== "earned") return;
-      for (let i = 0; i < REWARD_CHECKS; i++) {
-        await new Promise((r) => setTimeout(r, REWARD_CHECK_EVERY_MS));
-        const open = await (savedId
+      // AdMob tells the server (signed) a moment after the ad closes, sometimes far behind: about a minute of asking.
+      const open = await rewardWait(() =>
+        savedId
           ? libraryApi.get(savedId).then((t) => t.proFeatures === true)
           : sourceJobId
             ? transcriptionsApi.getJob(sourceJobId).then((j) => j.proFeatures === true)
-            : Promise.resolve(false)
-        ).catch(() => false);
-        if (open) {
-          setRewardOpened(true);
-          showToast(REWARD_OPENED);
-          return;
-        }
+            : Promise.resolve(false),
+      );
+      if (open) {
+        setRewardOpened(true);
+        showToast(REWARD_OPENED);
+        return;
       }
       showToast(REWARD_NOT_YET);
     } finally {

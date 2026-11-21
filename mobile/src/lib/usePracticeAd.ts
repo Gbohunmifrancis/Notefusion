@@ -10,21 +10,7 @@ import { useCallback, useState } from "react";
 import { practiceApi } from "../api/endpoints";
 import type { Hearts, PracticeProgress } from "../api/types";
 import { logAppEvent } from "./appEvents";
-import {
-  HEART_BACK,
-  HEART_TARGET,
-  REWARD_NOT_YET,
-  XP_NOT_YET,
-  canDoubleXp,
-  heartAdUnit,
-  heartsRose,
-  pollUntil,
-  practiceAdLine,
-  practiceRewardUnit,
-  xpDoubledLine,
-  xpRose,
-  xpTarget,
-} from "./adRules";
+import { HEART_BACK, HEART_TARGET, REWARD_NOT_YET, XP_NOT_YET, canDoubleXp, heartAdUnit, heartsRose, practiceAdLine, practiceRewardUnit, rewardWait, xpDoubledLine, xpRose, xpTarget } from "./adRules";
 import { adsInstalled, watchRewardedAd } from "./ads";
 import { useAuth } from "./auth";
 import { setHearts, setPracticeAdShowing } from "./practiceHearts";
@@ -80,7 +66,7 @@ function useRewardedPractice(
       }
       onEarned?.();
       let fresh: PracticeProgress | null = null;
-      const ok = await pollUntil(async () => {
+      const ok = await rewardWait(async () => {
         const p = await practiceApi.progress();
         if (!counted(before, p)) return false;
         fresh = p;
