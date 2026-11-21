@@ -32,6 +32,14 @@ public interface IGooglePlayClient
 
     /// <summary><c>purchases.products.consume</c>: acknowledges a one-song purchase and lets it be bought again.</summary>
     Task<Result> ConsumeAsync(string productId, string purchaseToken, CancellationToken ct);
+
+    /// <summary>
+    /// The newest build Google Play's production track serves to everyone (a release rolled out fully, "completed"): its
+    /// version code, its name and its English release notes. An edit is opened, the track read and the edit deleted, so
+    /// nothing is changed. Needs the service account's "View app information" in Play Console.
+    /// </summary>
+    Task<Result<Settings.AppReleaseSettings.StoreRelease>> GetProductionReleaseAsync(CancellationToken ct)
+        => Task.FromResult<Result<Settings.AppReleaseSettings.StoreRelease>>(Error.Failure("PLAY_RELEASE_UNREAD", "Not read."));
 }
 
 /// <summary>

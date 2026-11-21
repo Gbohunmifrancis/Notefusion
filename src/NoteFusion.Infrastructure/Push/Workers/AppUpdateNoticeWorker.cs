@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Application.Devices.Commands;
 using NoteFusion.Infrastructure.Persistence;
@@ -65,8 +66,33 @@ internal sealed class AppUpdateNoticeWorker : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Reads the build Google Play's production track serves to everyone into <see cref="AppReleaseSettings.FromStore"/>, so a
+    /// release prompts (and notifies) every older phone without a deploy. Nothing without Play access; a failed read keeps
+    /// the last one.
+    /// </summary>
+    internal async Task ReadStoreAsync(CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var play = scope.ServiceProvider.GetService<IGooglePlayClient>();
+        if (play is null || !play.IsConfigured)
+            return;
+        var read = await play.GetProductionReleaseAsync(ct);
+        if (read.IsFailure)
+        {
+            _logger.LogWarning("Could not read Google Play's production track: {Error}", read.Error.Message);
+            return;
+        }
+        var before = _settings.Store;
+        _settings.FromStore(read.Value);
+        if (before?.Build != read.Value.Build)
+            _logger.LogInformation("Google Play's production track serves build {Build} ({Version}).", read.Value.Build, read.Value.Version);
+    }
+
     private async Task SweepAsync(CancellationToken ct)
     {
+        await ReadStoreAsync(ct);
+
         // Cheapest possible no-op for the overwhelmingly common case: no release to announce. Checked
         // before the scope so an idle deployment does not build a DI scope every interval either.
         if (_settings.LatestBuild <= 0)

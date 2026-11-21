@@ -12,14 +12,42 @@ namespace NoteFusion.Application.Common.Settings;
 /// </remarks>
 public sealed class AppReleaseSettings
 {
-    /// <summary>Human-readable version of the newest store build, for display only.</summary>
-    public string LatestVersion { get; init; } = "1.0.0";
+    private readonly string _latestVersion = "1.0.0";
+    private readonly int _latestBuild;
+    private readonly string _releaseNotes = "";
+    private volatile StoreRelease? _store;
 
     /// <summary>
-    /// Build number of the newest store release. Clients below this are offered an update.
-    /// Zero means "nothing to announce", so a deploy that forgets to set it prompts nobody.
+    /// Human-readable version of the newest store build, for display only: Google Play's own name for the build it serves
+    /// (<see cref="FromStore"/>) when that is newer than the configured one.
     /// </summary>
-    public int LatestBuild { get; init; }
+    public string LatestVersion
+    {
+        get => StoreIsNewer ? _store!.Version : _latestVersion;
+        init => _latestVersion = value;
+    }
+
+    /// <summary>
+    /// Build number of the newest store release. Clients below this are offered an update. The configured value or the build
+    /// Google Play's production track serves (<see cref="FromStore"/>, read hourly by <c>AppUpdateNoticeWorker</c>), whichever
+    /// is higher, so a release prompts every older phone without a deploy. Zero means "nothing to announce".
+    /// </summary>
+    public int LatestBuild
+    {
+        get => Math.Max(_latestBuild, _store?.Build ?? 0);
+        init => _latestBuild = value;
+    }
+
+    /// <summary>What Google Play's production track last served: its newest fully rolled-out build, its name and its notes.</summary>
+    public sealed record StoreRelease(int Build, string Version, string Notes);
+
+    /// <summary>What the store was last read to serve (null before the first read, or with no Play access).</summary>
+    public StoreRelease? Store => _store;
+
+    /// <summary>Takes the build Google Play serves: from here it answers <see cref="LatestBuild"/> when newer than the configured one.</summary>
+    public void FromStore(StoreRelease release) => _store = release;
+
+    private bool StoreIsNewer => _store is { } s && s.Build > _latestBuild;
 
     /// <summary>
     /// Oldest build still allowed to run. Clients below this are hard-blocked — no dismiss, no
@@ -32,8 +60,15 @@ public sealed class AppReleaseSettings
     /// </remarks>
     public int MinimumBuild { get; init; }
 
-    /// <summary>What changed, shown in the update dialog. Empty is fine; the dialog omits the line.</summary>
-    public string ReleaseNotes { get; init; } = "";
+    /// <summary>
+    /// What changed, shown in the update dialog. Empty is fine; the dialog omits the line. The configured notes, else the
+    /// release notes Google Play shows for the build it serves when that is the newer one.
+    /// </summary>
+    public string ReleaseNotes
+    {
+        get => !string.IsNullOrWhiteSpace(_releaseNotes) || !StoreIsNewer ? _releaseNotes : _store!.Notes;
+        init => _releaseNotes = value;
+    }
 
     /// <summary>Where the Android update button goes.</summary>
     public string AndroidStoreUrl { get; init; } =
