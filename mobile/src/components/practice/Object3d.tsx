@@ -8,19 +8,19 @@ import React from "react";
 import { Image, type ImageStyle, type StyleProp } from "react-native";
 
 const SOURCES = {
-  fire: require("../../../assets/practice-3d/fire.png"),
-  heart: require("../../../assets/practice-3d/heart.png"),
-  jewel: require("../../../assets/practice-3d/jewel.png"),
-  ribbon: require("../../../assets/practice-3d/ribbon.png"),
-  chest: require("../../../assets/practice-3d/chest.png"),
-  trophy: require("../../../assets/practice-3d/trophy.png"),
-  piano: require("../../../assets/practice-3d/piano.png"),
-  clef: require("../../../assets/practice-3d/clef.png"),
-  book: require("../../../assets/practice-3d/book.png"),
-  note: require("../../../assets/practice-3d/note.png"),
-  lock: require("../../../assets/practice-3d/lock.png"),
-  mic: require("../../../assets/practice-3d/mic.png"),
-  headphones: require("../../../assets/practice-3d/headphones.png"),
+  fire: require("../../../assets/practice-objects/fire.png"),
+  heart: require("../../../assets/practice-objects/heart.png"),
+  jewel: require("../../../assets/practice-objects/jewel.png"),
+  ribbon: require("../../../assets/practice-objects/ribbon.png"),
+  chest: require("../../../assets/practice-objects/chest.png"),
+  trophy: require("../../../assets/practice-objects/trophy.png"),
+  piano: require("../../../assets/practice-objects/piano.png"),
+  clef: require("../../../assets/practice-objects/clef.png"),
+  book: require("../../../assets/practice-objects/book.png"),
+  note: require("../../../assets/practice-objects/note.png"),
+  lock: require("../../../assets/practice-objects/lock.png"),
+  mic: require("../../../assets/practice-objects/mic.png"),
+  headphones: require("../../../assets/practice-objects/headphones.png"),
 } as const;
 
 export type ObjectName = keyof typeof SOURCES;

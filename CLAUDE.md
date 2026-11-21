@@ -1005,7 +1005,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   mint bar, Listen and Sing it); the season card as one compact row; "Today's quests" led by the 3D chest (`QuestsCard`);
   the Arcade as four neutral cards with their 3D objects (`GameTiles`); "More ways to sing" as one list (`ModeList`).
   One blue for actions, mint for progress and done; the colour is the 3D objects' (Icons8 Skeuomorphism PNGs,
-  `assets/practice-3d/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
+  `assets/practice-objects/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
   shapes are `lib/practiceLook` (tested). Motion (reanimated, once the marks land, never looping, none with Reduce
   Motion): XP counts up with "+N" rising, the flame hops and the days roll, a passed drill's dot turns to a mint check,
   the next drill's lock turns to the mic, a finished unit fills the column from doh upward and raises its trophy, and the
