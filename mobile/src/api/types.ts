@@ -2034,7 +2034,23 @@ export interface AdImpressionCount {
   last7Days: number;
 }
 
-/** Admin › More › Ad check (C# `AdsCheckDto`, `GET /api/admin/ads/check`). */
+/** One account as the ad rule reads it (C# `AdsAccountCheckDto`). */
+export interface AdsAccountCheck {
+  userId: string;
+  email: string;
+  shownAds: boolean;
+  /** Why no ads, in words; empty when the account is shown them. */
+  reasons: string[];
+  isPro: boolean;
+  trialRemaining: number;
+  role: string;
+  isInternal: boolean;
+  appBuild: number | null;
+  lastAppEventUtc: string | null;
+  adEventsLast7Days: number;
+}
+
+/** Admin › More › Ad check (C# `AdsCheckDto`, `GET /api/admin/ads/check[?email=]`). */
 export interface AdsCheck {
   enabled: boolean;
   bannerUnitId: string | null;
@@ -2043,6 +2059,8 @@ export interface AdsCheck {
   fastLaneRewardedUnitId: string | null;
   impressions: AdImpressionCount[];
   accountsShownLast7Days: number;
+  /** The account asked about by `email`; null when none was asked or none has that email. */
+  account?: AdsAccountCheck | null;
 }
 
 export interface Growth {

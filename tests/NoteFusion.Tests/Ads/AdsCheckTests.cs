@@ -35,6 +35,32 @@ public class AdsCheckTests
         Assert.Equal((1, 1), (rewarded.Last24Hours, rewarded.Last7Days));
     }
 
+    [Fact]
+    public async Task An_account_named_says_whether_it_is_shown_ads_and_why_not()
+    {
+        using var h = new TestHarness(Now);
+        var free = Seed(h, "free@example.com");
+        h.Db.AppEvents.Add(AppEvent.TryCreate(free.Id, "rewarded_ad_tap", "target=job:1", Now.AddHours(-1), null, 74, Now)!);
+        h.Db.AppEvents.Add(AppEvent.TryCreate(free.Id, "screen_view", null, Now.AddMinutes(-5), null, 74, Now)!);
+        await h.Db.SaveChangesAsync();
+        var on = new AdsSettings { Enabled = true, AndroidBannerUnitId = "ca-app-pub-1/2" };
+
+        var check = (await new GetAdsCheckQueryHandler(h.Db, h.Clock, on).Handle(new GetAdsCheckQuery(" Free@Example.com "), default)).Value;
+        var account = check.Account!;
+        Assert.True(account.ShownAds);
+        Assert.Empty(account.Reasons);
+        Assert.Equal(74, account.AppBuild);
+        Assert.Equal(1, account.AdEventsLast7Days);
+
+        var off = new AdsSettings { Enabled = false };
+        var why = (await new GetAdsCheckQueryHandler(h.Db, h.Clock, off).Handle(new GetAdsCheckQuery("free@example.com"), default)).Value.Account!;
+        Assert.False(why.ShownAds);
+        Assert.Contains(why.Reasons, r => r.Contains("switched off"));
+        Assert.Contains(why.Reasons, r => r.Contains("No banner unit"));
+
+        Assert.Null((await new GetAdsCheckQueryHandler(h.Db, h.Clock, on).Handle(new GetAdsCheckQuery("nobody@example.com"), default)).Value.Account);
+    }
+
     private static User Seed(TestHarness h, string email)
     {
         var user = User.Create("Ada Obi", email, h.Hasher.Hash("password123"), Now.AddDays(-10));

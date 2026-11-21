@@ -19,6 +19,9 @@ public sealed class AdminAdsController : ApiControllerBase
 
     public AdminAdsController(ISender sender) => _sender = sender;
 
+    /// <param name="email">An account to read as the ad rule does: whether it is shown ads and, if not, why.</param>
+    /// <param name="ct">Cancellation token.</param>
     [HttpGet("check")]
-    public async Task<IActionResult> Check(CancellationToken ct) => HandleResult(await _sender.Send(new GetAdsCheckQuery(), ct));
+    public async Task<IActionResult> Check([FromQuery] string? email, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetAdsCheckQuery(email), ct));
 }

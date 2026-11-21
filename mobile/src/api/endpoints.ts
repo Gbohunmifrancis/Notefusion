@@ -968,8 +968,8 @@ export const adminApi = {
       .get<Growth>("/api/admin/analytics/growth", { params: { from, to } })
       .then((r) => r.data),
 
-  /** More › Ad check: the server's ad settings and the ads phones showed. */
-  adsCheck: () => api.get<AdsCheck>("/api/admin/ads/check").then((r) => r.data),
+  /** More › Ad check: the server's ad settings and the ads phones showed; with `email`, that account as the ad rule reads it. */
+  adsCheck: (email?: string) => api.get<AdsCheck>("/api/admin/ads/check", { params: { email } }).then((r) => r.data),
 
   payments: (params: {
     page?: number;
