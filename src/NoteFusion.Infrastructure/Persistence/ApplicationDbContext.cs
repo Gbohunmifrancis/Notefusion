@@ -19,6 +19,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AdminPhoneKey> AdminPhoneKeys => Set<AdminPhoneKey>();
     public DbSet<AdminTrustedBrowser> AdminTrustedBrowsers => Set<AdminTrustedBrowser>();
     public DbSet<AdminSignIn> AdminSignIns => Set<AdminSignIn>();
+    public DbSet<AdminSession> AdminSessions => Set<AdminSession>();
     public DbSet<BlockedAddress> BlockedAddresses => Set<BlockedAddress>();
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();

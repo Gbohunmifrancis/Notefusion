@@ -37,6 +37,8 @@ public static class OutboundProviders
     public const string WebPush = "webpush";
     public const string Transcription = "transcriber";
     public const string GeoIp = "geoip";
+    /// <summary>Where an admin session's address is (city, region, network): the console's Security page, apart from pricing's country.</summary>
+    public const string GeoPlace = "geoip-place";
     public const string Gemini = "gemini";
     public const string GitHub = "github";
     public const string Website = "website";

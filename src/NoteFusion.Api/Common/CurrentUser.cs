@@ -41,4 +41,6 @@ public sealed class CurrentUser : ICurrentUser
 
     public string? Email => Principal?.FindFirstValue(JwtRegisteredClaimNames.Email);
     public string? FullName => Principal?.FindFirstValue(JwtRegisteredClaimNames.Name);
+
+    public Guid? SessionId => Guid.TryParse(Principal?.FindFirstValue(Core.Entities.AdminSession.Claim), out var id) ? id : null;
 }

@@ -23,7 +23,7 @@ public sealed class JwtTokenService : IJwtTokenService
         _auth = auth;
     }
 
-    public AccessToken GenerateAccessToken(User user, string? client = null)
+    public AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null)
     {
         var now = DateTime.UtcNow;
         var expires = now.AddMinutes(_auth.AccessTokenMinutes);
@@ -38,6 +38,8 @@ public sealed class JwtTokenService : IJwtTokenService
         };
         if (client is not null)
             claims.Add(new Claim(ClientKinds.Claim, client));
+        if (sessionId is { } sid)
+            claims.Add(new Claim(AdminSession.Claim, sid.ToString("D")));
 
         var token = new JwtSecurityToken(
             issuer: _jwt.Issuer,

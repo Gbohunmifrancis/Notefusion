@@ -432,7 +432,9 @@ export type AuditAction =
   | "BlockAddress"
   | "RestoreAccount"
   | "PlaceLegalHold"
-  | "LiftLegalHold";
+  | "LiftLegalHold"
+  | "EndAdminSession"
+  | "SignOutAdminEverywhere";
 
 /** An account its owner closed (kept 30 days, then erased) or one under a legal hold. */
 export interface ClosedAccount {
@@ -2270,4 +2272,50 @@ export interface AiVisits {
 export interface SeoInsights {
   search: SeoSearch;
   ai: AiVisits;
+}
+
+/** One admin session (`GET /api/admin/security/sessions`): a sign-in to an admin account and the tokens it was given. */
+export interface AdminSession {
+  id: string;
+  device: string;
+  /** "web" or "app". */
+  client: string | null;
+  /** password, passkey, google, email_code. */
+  method: string;
+  /** The full address it signed in from; null when unreadable or forgotten after 90 days. */
+  ipAddress: string | null;
+  city: string | null;
+  region: string | null;
+  country: string | null;
+  network: string | null;
+  /** Where it is has not been looked up yet (a moment after the sign-in). */
+  placePending: boolean;
+  startedAtUtc: string;
+  lastSeenAtUtc: string;
+  /** The session this console is signed in with. */
+  current: boolean;
+  /** Its address is blocked from the admin routes and admin accounts now. */
+  addressBlocked: boolean;
+  endedAtUtc: string | null;
+  endReason: string | null;
+  endedBy: string | null;
+}
+
+export interface AdminAccountSessions {
+  id: string;
+  fullName: string;
+  email: string;
+  profilePictureUrl: string | null;
+  status: "Active" | "Suspended" | "Closed" | "Locked";
+  isYou: boolean;
+  lastSignInAtUtc: string | null;
+  lastSignInMethod: string | null;
+  lastSeenAtUtc: string | null;
+  open: AdminSession[];
+  ended: AdminSession[];
+}
+
+export interface AdminSecurity {
+  admins: AdminAccountSessions[];
+  nowUtc: string;
 }

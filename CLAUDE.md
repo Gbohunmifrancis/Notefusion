@@ -58,7 +58,24 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the address blocked 30 days (`BlockedAddress`; `BlockedAddresses` re-read every minute: an admin route from it is the bare
   404 and an admin account's token from it is refused, nobody else's), the audit log (`SecureAdminAccount`) and every admin
   told by mail, console and phone. A probing address is emailed with "Review and block" (`/api/security/blocks/{token}`,
-  a proposed `BlockedAddress` started by its button, `BlockAddress` in the audit log); a lockout is emailed too. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
+  a proposed `BlockedAddress` started by its button, `BlockAddress` in the audit log); a lockout is emailed too.
+  The console's Security page (`/security`, System; `Admin/Security/AdminSessions.cs`, `AdminSecurityController`
+  `api/admin/security`): every admin sign-in starts an `AdminSession` (`TokenIssuer.IssueForSignIn`, admins only) whose id is
+  the access token's `sid` claim and the refresh token's `SessionId`, both kept through every refresh (and a password change);
+  `GET …/sessions` lists every admin account, its sessions signed in now (an unrevoked refresh token, or an access token not yet
+  run out; this console's `current`) with device, method, the full address, city, region, country and network (geojs.io's
+  JSON, `IGeoPlaceLookup`, `Geo__PlaceUrl`, `OutboundResilience.GeoPlace`, looked up after the sign-in by
+  `AdminSessionPlaceWorker`, rung as the row is saved, never holding the sign-in up; address and place forgotten after 90 days
+  by the retention sweep, the address's hash kept), last seen (`LastSeenMiddleware`, once a minute a session) and those ended in
+  7 days, why and by whom. Behind a fresh unlock and audited: End session (`…/sessions/{id}/end`, `EndAdminSession`: its
+  refresh tokens revoked and its id in the in-memory `EndedAdminSessions`, filled from the database on first use after a start,
+  which `ActiveAccountChecks` reads, so its access token is refused on its next request), Block address (`…/block`, the session
+  ended and a 30-day `BlockedAddress`, `BlockAddress`; never the caller's own address, `ADMIN_BLOCK_OWN_ADDRESS`), Sign out
+  everywhere (`…/admins/{id}/sign-out-everywhere`, `SignOutAdminEverywhere`: `SessionsEndedAtUtc`, every refresh token and
+  session, and `IUserAccessReset` so it bites at once, a token without a `sid` included) and Lock down
+  (`…/admins/{id}/lockdown`, `AdminLockdown` with the acting admin, `SecureAdminAccount`). An admin token from before sessions
+  were kept has no `sid` and lasts its 15 minutes unless the account is signed out everywhere. The live notice `security` (a
+  session saved, placed or ended) has the page read again. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
   Web push (the web app with its tab closed): `WebPushSubscription` rows (unique endpoint, known push services only,

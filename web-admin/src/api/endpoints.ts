@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  AdminSecurity,
   ClosedAccount,
   EngineFeedback,
   EngineSample,
@@ -809,3 +810,25 @@ export const arrangeStudioSong = (id: string) =>
 
 export const getStudioFile = (id: string, kind: "pdf" | "musicxml", signal?: AbortSignal) =>
   requestBlob(`/api/admin/studio/projects/${encodeURIComponent(id)}/files/${kind}`, signal ? { signal } : {});
+
+// ------------------------------------------------------------------------------------------- Security (admin sessions)
+
+/** Every admin account, its sessions signed in now (this console's marked `current`) and those ended in the last 7 days. */
+export const getAdminSessions = (signal?: AbortSignal) =>
+  request<AdminSecurity>("/api/admin/security/sessions", signal ? { signal } : {});
+
+/** Ends one session: its tokens are refused from its next request. A fresh unlock. */
+export const endAdminSession = (id: string, reason?: string) =>
+  request<void>(`/api/admin/security/sessions/${id}/end`, { method: "POST", body: { reason } });
+
+/** Ends one session and blocks its address from the admin routes and admin accounts for 30 days. A fresh unlock. */
+export const blockAdminSessionAddress = (id: string, reason?: string) =>
+  request<void>(`/api/admin/security/sessions/${id}/block`, { method: "POST", body: { reason } });
+
+/** Signs an admin account out on every device: every session and token ended at once. A fresh unlock. */
+export const signOutAdminEverywhere = (userId: string, reason?: string) =>
+  request<void>(`/api/admin/security/admins/${userId}/sign-out-everywhere`, { method: "POST", body: { reason } });
+
+/** Locks an admin account down: every session ended, devices retired, the password reset by email. A fresh unlock. */
+export const lockDownAdmin = (userId: string, sessionId?: string) =>
+  request<void>(`/api/admin/security/admins/${userId}/lockdown`, { method: "POST", body: { sessionId: sessionId ?? null } });

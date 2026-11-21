@@ -32,6 +32,9 @@ public enum Work
 
     /// <summary>A member asked Notes something (<see cref="AssistantTurn"/>): <c>AssistantTurnWorker</c>, which runs it at once.</summary>
     AssistantTurns,
+
+    /// <summary>An admin signed in (<see cref="AdminSession"/>): <c>AdminSessionPlaceWorker</c> looks up where from.</summary>
+    AdminSessionPlaces,
 }
 
 /// <summary>

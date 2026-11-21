@@ -86,7 +86,8 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
         // An admin's remembered browsers and phone keys open the console without the password: they go with it.
         if (user.Role == UserRole.Admin)
             await AdminCredentials.RevokeDevicesAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
-        var tokens = _tokenIssuer.Issue(user);
+        // The caller's admin session goes on with the new pair (AdminSessions), so the Security page still lists it.
+        var tokens = _tokenIssuer.Issue(user, null, user.Role == UserRole.Admin ? _currentUser.SessionId : null);
         await _db.SaveChangesAsync(cancellationToken);
 
         // Security notice, sent whether or not the user expected it: if the change was not theirs, this

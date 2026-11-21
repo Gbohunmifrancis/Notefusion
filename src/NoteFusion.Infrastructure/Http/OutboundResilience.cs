@@ -167,6 +167,18 @@ internal static class OutboundResilience
     };
 
     /// <summary>
+    /// Where an admin session's address is, for the Security page: looked up after the sign-in by a background loop, so a
+    /// slow answer holds nobody up. One GET, retried once; its own breaker, so it never closes pricing's country lookup.
+    /// </summary>
+    public static readonly OutboundResilienceOptions GeoPlace = new()
+    {
+        Provider = OutboundProviders.GeoPlace,
+        AttemptTimeout = TimeSpan.FromSeconds(5),
+        TotalTimeout = TimeSpan.FromSeconds(12),
+        MaxRetryAttempts = 1,
+    };
+
+    /// <summary>
     /// The Gemini API (blog drafts). A draft is one slow POST — a thinking model can take a couple of minutes —
     /// never repeated here: the drafter paces its own retries (up to five tries, 15/30/60/60 s apart, then the
     /// fallback models), so the total timeout is one attempt's. Gemini's "high demand" 503s and its 429s are it

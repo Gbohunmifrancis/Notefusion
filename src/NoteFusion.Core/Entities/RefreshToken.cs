@@ -25,8 +25,14 @@ public class RefreshToken : BaseEntity
     /// </summary>
     public string? Client { get; private set; }
 
+    /// <summary>
+    /// The admin session (<see cref="AdminSession"/>) the chain belongs to, kept through every rotation, so ending the
+    /// session revokes it. Null for everyone else's tokens and for admin chains from before sessions were kept.
+    /// </summary>
+    public Guid? SessionId { get; private set; }
+
     public static RefreshToken Issue(
-        Guid userId, string tokenHash, DateTime issuedAt, DateTime expiresAt, string? client = null)
+        Guid userId, string tokenHash, DateTime issuedAt, DateTime expiresAt, string? client = null, Guid? sessionId = null)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -35,7 +41,8 @@ public class RefreshToken : BaseEntity
             IssuedAt = issuedAt,
             ExpiresAt = expiresAt,
             IsRevoked = false,
-            Client = client
+            Client = client,
+            SessionId = sessionId
         };
 
     public bool IsActive(DateTime utcNow) => !IsRevoked && ExpiresAt > utcNow;

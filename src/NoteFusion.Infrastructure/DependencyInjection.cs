@@ -380,5 +380,17 @@ public static class DependencyInjection
         {
             services.AddScoped<IGeoIpLookup, DisabledGeoIpLookup>();
         }
+
+        // Where an admin session's address is (the Security page): a loop looks it up after the sign-in has answered.
+        if (geo.PlaceIsConfigured)
+        {
+            services.AddHttpClient<IGeoPlaceLookup, HttpGeoPlaceLookup>()
+                .AddOutboundResilience(OutboundResilience.GeoPlace);
+        }
+        else
+        {
+            services.AddScoped<IGeoPlaceLookup, DisabledGeoPlaceLookup>();
+        }
+        services.AddHostedService<NoteFusion.Infrastructure.Security.AdminSessionPlaceWorker>();
     }
 }

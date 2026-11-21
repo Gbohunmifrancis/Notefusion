@@ -3,6 +3,7 @@ using NoteFusion.Application.Auth.Dtos;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Auth.Services;
 
@@ -35,10 +36,10 @@ public sealed class TokenIssuer : ITokenIssuer
         _ip = ip;
     }
 
-    public TokenPairResponse Issue(User user, string? client = null)
+    public TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null)
     {
         client ??= _clientApp?.Current;
-        var access = _jwt.GenerateAccessToken(user, client);
+        var access = _jwt.GenerateAccessToken(user, client, sessionId);
 
         var secret = _tokenGenerator.GenerateToken();
         var now = _clock.UtcNow;
@@ -47,7 +48,8 @@ public sealed class TokenIssuer : ITokenIssuer
             RefreshTokenSecrets.Hash(secret),
             now,
             now.AddDays(_settings.RefreshTokenDays),
-            client);
+            client,
+            sessionId);
 
         _db.RefreshTokens.Add(refreshToken);
 
@@ -59,14 +61,18 @@ public sealed class TokenIssuer : ITokenIssuer
 
     public TokenPairResponse IssueForSignIn(User user, string method, bool newAccount = false)
     {
-        var tokens = Issue(user);
+        // An admin's sign-in starts a session the console's Security page lists and can end (AdminSessions).
+        Guid? sessionId = user.Role == UserRole.Admin ? Guid.NewGuid() : null;
+        var tokens = Issue(user, null, sessionId);
         var client = ActivityClient.From(_clientApp?.Current);
         var detail = $"method={method}";
         if (newAccount)
             _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignUp, detail, client, _clock.UtcNow));
         _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignIn, detail, client, _clock.UtcNow));
         // An admin's sign-in is kept to tell their own devices from an intruder's (AdminSignIns).
-        Admin.Security.AdminSignInRecorder.Record(_db, user, method, client, _clientApp, _ip, _clock.UtcNow);
+        var signIn = Admin.Security.AdminSignInRecorder.Record(_db, user, method, client, _clientApp, _ip, _clock.UtcNow);
+        if (sessionId is { } id)
+            Admin.Security.AdminSessionRecorder.Start(_db, id, user, signIn, method, _clientApp, _ip, _clock.UtcNow);
         return tokens;
     }
 }

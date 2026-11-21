@@ -22,6 +22,7 @@ namespace NoteFusion.Api.Middleware;
 public sealed class LastSeenMiddleware
 {
     private static readonly ConcurrentDictionary<Guid, DateTime> Recent = new();
+    private static readonly ConcurrentDictionary<Guid, DateTime> RecentSessions = new();
     private const int MaxRemembered = 50_000;
 
     private readonly RequestDelegate _next;
@@ -38,6 +39,8 @@ public sealed class LastSeenMiddleware
             return;
 
         var now = clock.UtcNow;
+        if (currentUser.SessionId is { } sessionId)
+            await StampSessionAsync(sessionId, db, now, logger);
         var known = Recent.TryGetValue(userId, out var written);
         if (known && now - written < LastSeen.WriteEvery)
             return;
@@ -59,6 +62,27 @@ public sealed class LastSeenMiddleware
         catch (Exception ex)
         {
             logger.LogDebug(ex, "Could not record last seen for {UserId}.", userId);
+        }
+    }
+
+    /// <summary>An admin session's last seen (the Security page), at most once a minute per session.</summary>
+    private static async Task StampSessionAsync(Guid sessionId, IApplicationDbContext db, DateTime now, ILogger logger)
+    {
+        if (RecentSessions.TryGetValue(sessionId, out var written) && now - written < LastSeen.WriteEvery)
+            return;
+        if (RecentSessions.Count > MaxRemembered)
+            RecentSessions.Clear();
+        RecentSessions[sessionId] = now;
+        try
+        {
+            var stale = now - LastSeen.WriteEvery;
+            await db.AdminSessions
+                .Where(s => s.Id == sessionId && s.LastSeenAtUtc < stale)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.LastSeenAtUtc, now), CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "Could not record last seen for admin session {SessionId}.", sessionId);
         }
     }
 }
