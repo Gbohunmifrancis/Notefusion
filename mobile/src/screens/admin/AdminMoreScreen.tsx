@@ -65,7 +65,7 @@ export function AdminMoreScreen() {
       <GroupLabel>This phone</GroupLabel>
       <ActionGroup>
         <ActionRow icon="bell" label="Payment alerts" hint="The sound when someone pays, quiet hours, names" onPress={() => nav.navigate("AdminAlerts")} />
-        <ActionRow icon="growth" label="Ad check" hint="Whether ads load here: Google's test ads and ours" onPress={() => nav.navigate("AdminAdCheck")} />
+        <ActionRow icon="growth" label="Ad check" hint="Whether our real ads load on this phone" onPress={() => nav.navigate("AdminAdCheck")} />
       </ActionGroup>
       <Text style={s.foot}>Pages marked with an arrow open in the browser, where the console asks you to sign in.</Text>
     </AdminPage>

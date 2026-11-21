@@ -17,9 +17,10 @@ type Load = { state: "loading" } | { state: "loaded" } | { state: "failed"; line
 const LOAD_TIMEOUT_MS = 20_000;
 
 /**
- * More › Ad check: an admin is never shown ads (Ads/AppAds), so this is where one sees whether they work at all. Google's
- * own test banner and test rewarded ad prove this build, consent and the SDK; our banner unit then proves AdMob serves
- * this app, and says why when it does not. Nothing here is counted as an ad shown (no `ad_impression`).
+ * More › Ad check: an admin is never shown ads (Ads/AppAds), so this is where one sees whether they work at all, on our
+ * own units (never Google's test ones): the banner, and the sheet unlock's rewarded video, each saying in words why when
+ * AdMob fills nothing. The video goes without an account, so its reward callback grants nothing (RewardedAds: no user).
+ * Nothing here is counted as an ad shown (no `ad_impression`).
  */
 export function AdminAdCheckScreen() {
   const s = useAdminStyles(makeStyles);
@@ -29,7 +30,6 @@ export function AdminAdCheckScreen() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [ready, setReady] = useState<boolean | null>(null);
   const [consent, setConsent] = useState<string>("…");
-  const [testBanner, setTestBanner] = useState<Load>({ state: "loading" });
   const [ourBanner, setOurBanner] = useState<Load>({ state: "loading" });
   const [rewarded, setRewarded] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -60,12 +60,12 @@ export function AdminAdCheckScreen() {
     };
   }, [read]);
 
-  const playTestRewarded = useCallback(() => {
+  const playRewarded = useCallback((unitId: string) => {
     const ads = adsSdk();
     if (!ads) return;
     setPlaying(true);
     setRewarded(null);
-    const ad = ads.RewardedAd.createForAdRequest(ads.TestIds.REWARDED);
+    const ad = ads.RewardedAd.createForAdRequest(unitId);
     const off: (() => void)[] = [];
     let settled = false;
     const done = (line: string) => {
@@ -135,12 +135,6 @@ export function AdminAdCheckScreen() {
 
       {!sdk ? <WarnNote style={s.gap}>This build carries no AdMob, so no ad can show on it.</WarnNote> : null}
 
-      <GroupLabel>Google's test banner</GroupLabel>
-      <Panel hint="Google's own test ad, always filled. If it shows, this build, consent and the SDK work.">
-        <DefRows rows={[{ term: "Result", value: said(testBanner), tone: tone(testBanner) }]} />
-        {sdk ? banner(sdk.TestIds.ADAPTIVE_BANNER, setTestBanner) : null}
-      </Panel>
-
       <GroupLabel>Our banner unit</GroupLabel>
       <Panel hint="The unit free accounts are shown under a running transcription. Don't tap it: AdMob counts taps on your own ads as invalid.">
         <DefRows
@@ -152,16 +146,17 @@ export function AdminAdCheckScreen() {
         {server?.bannerUnitId ? banner(server.bannerUnitId, setOurBanner) : null}
       </Panel>
 
-      <GroupLabel>Full-screen test ad</GroupLabel>
-      <Panel hint="Google's test rewarded video, the kind that opens a locked sheet. Nothing is granted.">
+      <GroupLabel>Our rewarded video</GroupLabel>
+      <Panel hint="The full-screen ad that opens a locked sheet, on its real unit. Watched here it unlocks nothing. Don't tap it either.">
+        <DefRows rows={[{ term: "Unit", value: server?.rewardedUnitId ?? (server ? "None set on the server" : "…"), mono: true }]} />
         {rewarded ? <Text style={s.line}>{rewarded}</Text> : null}
         <Button
-          label="Play Google's test ad"
+          label="Play our rewarded ad"
           variant="secondary"
           size="sm"
           loading={playing}
-          disabled={!sdk || !ready}
-          onPress={playTestRewarded}
+          disabled={!sdk || !ready || !server?.rewardedUnitId}
+          onPress={() => server?.rewardedUnitId && playRewarded(server.rewardedUnitId)}
         />
       </Panel>
 
@@ -171,7 +166,6 @@ export function AdminAdCheckScreen() {
           <DefRows
             rows={[
               { term: "Ads switched on", value: server.enabled ? "Yes" : "No (ADS_ENABLED)", tone: server.enabled ? "ok" : "warn" },
-              { term: "Unlock rewarded unit", value: server.rewardedUnitId ?? "None", mono: true },
               { term: "Practice rewarded unit", value: server.practiceRewardedUnitId ?? "None", mono: true },
               { term: "Fast lane rewarded unit", value: server.fastLaneRewardedUnitId ?? "None", mono: true },
               { term: "Ads shown, last 24 h", value: String(shown24) },
