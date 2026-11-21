@@ -26,7 +26,9 @@ import {
   TAB_DOCKED_SIDE,
   tabBarLayout,
 } from "../lib/tabBarLayout";
-import type { TabParams } from "../navigation/types";
+import type { RootStackParams, TabParams } from "../navigation/types";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { StripBanner } from "../components/ads/StripBanner";
 import { stripBannerUnit } from "../lib/adRules";
 import { useSubscription } from "../lib/subscription";
@@ -74,6 +76,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const [keyboardVisible, setKeyboardVisible] = useState(false);
   const { subscription } = useSubscription();
   const dataSaver = useDataSaver();
+  const rootNav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   /** The strip's height plus the gap over the bar: what Home, Library and Hymns leave under their content. */
   const onBannerHeight = useCallback((h: number) => setStripBannerHeight(h > 0 ? h + spacing.sm : 0), []);
 
@@ -108,7 +111,14 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
     >
       {bannerUnit ? (
         <View style={[styles.banner, !docked && styles.bannerFloating]}>
-          <StripBanner unitId={bannerUnit} where="tab" onHeight={onBannerHeight} background={colors.bg} />
+          <StripBanner
+            unitId={bannerUnit}
+            where="tab"
+            onHeight={onBannerHeight}
+            background={colors.bg}
+            onRemove={() => rootNav.navigate("Upgrade")}
+            collapsible
+          />
         </View>
       ) : null}
       {/* A tab list of tabs, so a screen reader says "tab, 2 of 5, selected" rather than five loose buttons. */}

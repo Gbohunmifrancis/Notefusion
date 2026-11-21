@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  collapsibleOnce,
   FAST_LANE_READY,
   FAST_LANE_WINDOW_MS,
   FAST_TARGET,
@@ -237,4 +238,10 @@ test("rewardWait keeps asking past the quick checks, as AdMob's callback can lag
   asked = 0;
   assert.equal(await rewardWait(async () => { asked++; return false; }, { everyMs: 0, times: 2 }, { everyMs: 0, times: 3 }), false);
   assert.equal(asked, 5);
+});
+
+test("collapsibleOnce: one collapsible banner a session, the first time it is asked", () => {
+  assert.equal(collapsibleOnce(), true);
+  assert.equal(collapsibleOnce(), false);
+  assert.equal(collapsibleOnce(), false);
 });

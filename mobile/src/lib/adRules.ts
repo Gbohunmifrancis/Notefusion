@@ -279,3 +279,16 @@ export function adErrorLine(code: string | null | undefined): string {
       return reason ? `It did not load (${reason}).` : "It did not load.";
   }
 }
+
+/** Whether this app session has asked for its one collapsible banner yet (`collapsibleOnce`). */
+let collapsibleAsked = false;
+
+/**
+ * True the first time it is asked in this app session, then false: the tab strip's banner opens large over the screen
+ * once a session, not on every return to Home, Library or Hymns.
+ */
+export function collapsibleOnce(): boolean {
+  if (collapsibleAsked) return false;
+  collapsibleAsked = true;
+  return true;
+}
