@@ -63,7 +63,7 @@ import { toApiError } from "../api/client";
 import type { AxiosError } from "axios";
 import { classifySendFailure } from "../lib/sendQueue";
 import type { ChoirLeague, Drill, GradeResult, PracticeProgress, PracticeSeason, PracticeTrack } from "../api/types";
-import { fonts, radii, spacing, typography, type Palette } from "../design/theme";
+import { fonts, nightFonts, radii, spacing, typography, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
 import { leadInFor, noteDueAt, partSeconds } from "../lib/take";
 import { synthesizeMelodyWavBase64 } from "../lib/synth";
@@ -105,13 +105,15 @@ import { DoubleXp } from "../components/practice/DoubleXp";
 import { HeartLoss } from "../components/practice/HeartLoss";
 import { marksMayStart, recordTake, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
 import { QuestsCard } from "../components/practice/QuestsCard";
-import { PathMap } from "../components/practice/PathMap";
+import { UnitCard } from "../components/practice/UnitCard";
+import { Object3d } from "../components/practice/Object3d";
 import { chestJustOpened, pathStops, type ArcadeKept } from "../lib/practiceArcade";
 import { recallAllArcade } from "../lib/arcadeStore";
 import type { PracticeGameId } from "../api/types";
 import { MarkingBar } from "../components/practice/MarkingBar";
 import { MARK_STEP_MS } from "../components/practice/useMarkReveal";
-import { hubModes, modesHeading } from "../lib/practiceModes";
+import { hubModes } from "../lib/practiceModes";
+import { drillOf, hymnLine } from "../lib/practiceLook";
 import { momentsFor, type MomentPiece } from "../lib/practiceMoments";
 import type { RootStackParams } from "../navigation/types";
 import { useRecorderWatched } from "../lib/micLive";
@@ -174,6 +176,8 @@ export function PracticeScreen() {
   const [toast, setToast] = useState<{ line: string; art: ArtName | null } | null>(null);
   /** The marked take's reward line went up in the toast, so the marks do not say it a second time. */
   const [rewardToasted, setRewardToasted] = useState(false);
+  /** When the latest take's marks have landed (ms since the epoch): the stats, the unit card and the chest move then. */
+  const [landsAt, setLandsAt] = useState(0);
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -199,9 +203,8 @@ export function PracticeScreen() {
   /** Each quick game's level kept on this phone (the arcade's tiles). */
   const [arcade, setArcade] = useState<Partial<Record<PracticeGameId, ArcadeKept>> | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
-  /** Where the drill card and the quests card sit in the scroll, for START and the top bar's quests chip. */
+  /** Where the drill card and the arcade sit in the scroll, for the unit card's current row and "Play the Arcade". */
   const drillY = useRef<number | null>(null);
-  const questsY = useRef<number | null>(null);
   const arcadeY = useRef<number | null>(null);
 
   const load = useCallback(async () => {
@@ -466,6 +469,7 @@ export function PracticeScreen() {
       const how = celebrationFor(sung.track, result.score, result.reward, !!result.milestone);
       // The confetti and the reward line wait for the marks to land and the score to count up (board s-practice-fun/s2).
       const landed = reduceMotion ? 0 : result.notes.length * MARK_STEP_MS + 700;
+      setLandsAt(Date.now() + landed);
       // Each line once: a milestone is said by its card, and what the take earned by the toast, or else under the marks.
       const earned = sung.track === "playful" ? playfulRewardLine(result.reward) : moment?.line ?? null;
       const toasted = how !== "quiet" && !result.milestone && !!earned;
@@ -603,14 +607,15 @@ export function PracticeScreen() {
   const cardDoh = !!seasonPath && !showPicker && (pathSeason === "halloween" ? playful : !playful);
   // A reward moment's Doh is the one Doh on screen while it cheers.
   const buddyShown = playful && !showPicker && !!drill && !(cardDoh && pathSeason === "halloween") && momentPiece !== "doh";
-  // The unit as a winding path of stops above its drill card (the game-coloured Practice): Playful's Doh stands beside
-  // START then, and the card's steps aside (one Doh on screen). A drill with no place on a path draws none.
-  // Only the last drill sung is drawn above START (audit M17): every one done was, 76 px each, and on a unit's later
-  // drills they pushed START and the card's notes below the fold of a 360 × 740 phone. The banner says the unit.
-  const stops = drill && !showPicker && !savingTrack
-    ? pathStops(drill).filter((s) => s.kind !== "done" || s.index >= (drill.drillIndex ?? 0) - 1)
-    : [];
-  const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : playful ? "Sing it!" : "Sing it";
+  // The unit as the modulator card above its drill card (rows of 52 px, so every drill of the unit is listed): Playful's
+  // Doh stands beside its title then, and the drill card's steps aside (one Doh on screen). A drill with no place on a
+  // path draws none.
+  const stops = drill && !showPicker && !savingTrack ? pathStops(drill) : [];
+  /** The take just marked moves the path on: the unit card ticks its drill, and a milestone means the unit is done. */
+  const movedOn = !!grade && !!onward && !onward.same;
+  const line = drill ? hymnLine(drill.notes, drill.timeSignature) : null;
+  const drillCount = drill ? drillOf(drill) : null;
+  const mainLabel = doneForToday ? "Done for today" : onward ? onward.label : "Sing it";
 
   // Android back (audit L56): mid-take it stops the take, which the singer sees end, rather than leaving the tab and
   // throwing it away unseen; with the style picker open over a chosen track it closes the picker. Otherwise it leaves.
@@ -652,19 +657,18 @@ export function PracticeScreen() {
         contentStyle={styles.screen}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />}
       >
-        <TabHeader title="Practice">
+        <TabHeader title="Practice" quiet>
           {track && !showPicker && !busy ? (
             <Touchable
               onPress={() => { setTrackError(null); setPicking(true); }}
               accessibilityRole="button"
               accessibilityLabel={`Practice style: ${trackTitle(track)}. Change it`}
-              radius={radii.pill}
+              radius={10}
+              hitSlop={4}
             >
-              <View style={[styles.trackPill, playful && styles.trackPillPlayful]}>
-                {/* One Doh on screen: Playful's is the buddy below, so the pill takes an icon (the level's emblem is the top bar's). */}
-                <Icon name={playful ? "playful" : "intervals"} size={18} color={playful ? colors.play : colors.icon} />
-                <Text style={styles.trackPillText}>{trackTitle(track)}</Text>
-                <Icon name="switch" size={14} color={colors.textMuted} />
+              <View style={styles.trackButton}>
+                <Text style={styles.trackButtonText}>{trackTitle(track)}</Text>
+                <Icon name="down" size={16} color={colors.textMuted} />
               </View>
             </Touchable>
           ) : null}
@@ -699,11 +703,12 @@ export function PracticeScreen() {
             <PracticeTopBar
               progress={progress}
               hearts={hearts}
+              grade={drill?.grade}
+              landsAt={landsAt}
               onOpenProgress={() => {
                 if (busy) return;
                 nav.navigate("PracticeProgress");
               }}
-              onOpenQuests={() => scrollToY(questsY.current)}
             />
 
             {showPicker ? (
@@ -727,16 +732,18 @@ export function PracticeScreen() {
               // A fragment, not a view: the card's layout is then its place in the scroll, where START scrolls to.
               <>
                 {stops.length > 0 ? (
-                  <PathMap
+                  <UnitCard
                     drill={drill}
                     stops={stops}
                     startLabel={resendable ? "Send it again" : mainLabel}
-                    bubble={doneForToday ? "DONE" : resendable ? "SEND AGAIN" : onward && !onward.same ? "NEXT" : "START"}
                     done={doneForToday && !resendable}
+                    sung={movedOn}
+                    unitDone={movedOn && !!grade?.milestone}
+                    landsAt={landsAt}
                     onStart={startFromPath}
                     doh={
                       buddyShown ? (
-                        <LiveDoh mood={liveMood} line={buddy.line} size={72} costume={costume} dohMidi={dohMidi} tappable={false} />
+                        <LiveDoh mood={liveMood} line={buddy.line} size={64} costume={costume} dohMidi={dohMidi} tappable={false} />
                       ) : null
                     }
                   />
@@ -744,23 +751,12 @@ export function PracticeScreen() {
                 <View onLayout={(e) => { drillY.current = e.nativeEvent.layout.y; }}>
                   {outIdle && hearts ? <OutOfHearts hearts={hearts} onProgress={setProgress} /> : null}
                   {outIdle && !grade ? null : (
-                  <Card style={playful ? { ...styles.card, ...styles.cardPlayful } : styles.card}>
-                    {/* Ink, not blue: the eyebrow is a label, not a control (board n-ux-low Q2a c). Playful's is its orange. */}
-                    {/* Playful's Doh sits in the card as its one bird (board s-practice-fun/s1), not in a bubble above it;
-                        beside START instead while the path is drawn. */}
+                  <Card style={styles.drillCard}>
                     <View style={styles.drillHead}>
                       <View style={styles.drillHeadText}>
-                        <Text style={[styles.eyebrow, playful && styles.eyebrowPlayful]}>
-                          {playful ? "Your singing game" : `Practice path · ${drill.levelName}`}
-                        </Text>
-                        {/* Above the section titles round it (18): the thing to sing reads first, a second line wraps. */}
+                        <Text style={styles.meta}>Today's drill · {drill.dohHeader}</Text>
                         <Text style={styles.drillTitle} accessibilityRole="header">
                           {drill.title}
-                        </Text>
-                        <Text style={styles.meta}>
-                          {playful
-                            ? `${drill.dohHeader} · ${drill.notes.length} notes`
-                            : `${drill.dohHeader} · ${drill.key} · ${drill.tempoBpm} BPM${focused ? ` · ${drill.notes.length} notes` : ""}`}
                         </Text>
                       </View>
                       {buddyShown && stops.length === 0 ? (
@@ -768,29 +764,43 @@ export function PracticeScreen() {
                       ) : null}
                     </View>
 
-                    <View style={styles.solfaRow} accessible accessibilityLabel={`Sing: ${drill.notes.map((n) => n.solfa + n.octaveMark).join(" ")}`}>
-                      {drill.notes.map((n, i) => (
-                        <View key={i} style={[styles.solfaChip, playful && styles.solfaChipPlayful, due === i && styles.solfaChipOn]}>
-                          <Text style={[styles.solfa, playful && styles.solfaPlayful, due === i && styles.solfaOn]}>{n.solfa}{n.octaveMark}</Text>
+                    {/* The drill as a hymn book prints a line (| m :r | d :– ||), the note due underlined while it is
+                        sung; spaced syllables when it would not sit on one line. */}
+                    <View style={styles.score} accessible accessibilityLabel={`Sing: ${drill.notes.map((n) => n.solfa + n.octaveMark).join(" ")}`}>
+                      {line ? (
+                        <Text style={styles.scoreLine}>
+                          {line.map((p, i) => (
+                            <Text key={i} style={p.note == null ? styles.scoreMark : due === p.note ? styles.scoreOn : undefined}>
+                              {p.text}
+                            </Text>
+                          ))}
+                        </Text>
+                      ) : (
+                        <View style={styles.spaced}>
+                          {drill.notes.map((n, i) => (
+                            <Text key={i} style={[styles.spacedSyl, due === i && styles.scoreOn]}>{n.solfa}{n.octaveMark}</Text>
+                          ))}
                         </View>
-                      ))}
+                      )}
                     </View>
 
-                    {/* The unit bar by the buttons (board n-ux-low Q2a a): a tenth in at a unit's first drill, 6 px, in ink on
-                        a stronger track, with the unit and drill beside it; the grade stays in the eyebrow (Playful's eyebrow
-                        has none, so its line keeps it). */}
                     {where ? (
-                      <View style={styles.unitRow} accessible accessibilityLabel={where}>
+                      <View accessible accessibilityLabel={where}>
                         <View style={styles.unitBar}>
                           <View style={[styles.unitBarFill, { width: `${Math.round(unitBarFraction(drill) * 100)}%` }]} />
                         </View>
-                        <Text style={styles.unitLabel}>{playful ? where : unitLine(drill) ?? where}</Text>
+                        <View style={styles.keyline}>
+                          <Text style={styles.meta}>{drillCount ?? unitLine(drill) ?? where}</Text>
+                          <Text style={styles.meta}>
+                            {focused ? `${drill.key} · ${drill.tempoBpm} BPM` : `${drill.notes.length} notes`}
+                          </Text>
+                        </View>
                       </View>
                     ) : null}
 
                     {phase === "leadin" || phase === "singing" ? (
                       <View style={styles.live}>
-                        <Text style={styles.liveLabel}>{phase === "leadin" ? `Starting note… sing in ${countdown}` : "Sing!"}</Text>
+                        <Text style={styles.liveLabel}>{phase === "leadin" ? `Starting note… sing in ${countdown}` : "Sing now"}</Text>
                         <Button label="Stop" variant="secondary" icon="stop" onPress={stop} />
                       </View>
                     ) : phase === "grading" ? (
@@ -801,7 +811,7 @@ export function PracticeScreen() {
                     ) : outIdle ? null : (
                       // The main action takes two parts of the row and Hear it one (board n-ux-low Q2a b).
                       <View style={styles.actions}>
-                        <Button label={playful ? "Listen" : "Hear it"} icon="hear" variant="secondary" onPress={hear} style={styles.action} snug />
+                        <Button label="Listen" icon="headphones" variant="secondary" onPress={hear} style={styles.action} snug />
                         {resendable ? (
                           <Button label="Send it again" icon="retry" onPress={sendAgain} style={styles.actionMain} />
                         ) : (
@@ -812,16 +822,15 @@ export function PracticeScreen() {
                             onPress={mainAction}
                             loading={starting === "main"}
                             disabled={doneForToday || starting === "again"}
-                            // START on the path above is the primary while it is drawn (audit M14): two primaries that
-                            // do one thing made the screen ask which to press.
-                            variant={stops.length > 0 ? "secondary" : "primary"}
+                            // The one primary: the unit card's current row is a quiet row, not a second START.
+                            variant="primary"
                             style={styles.actionMain}
                           />
                         )}
                       </View>
                     )}
                     {phase === "idle" && !outIdle && ((onward && !onward.same) || resendable) ? (
-                      <Button label={playful ? "Sing again!" : "Sing it again"} icon="mic" variant="secondary" onPress={() => void sing("again")} loading={starting === "again"} disabled={left === 0 || starting === "main"} />
+                      <Button label="Sing it again" icon="mic" variant="secondary" onPress={() => void sing("again")} loading={starting === "again"} disabled={left === 0 || starting === "main"} />
                     ) : null}
 
                     {/* Marking takes up to a minute and the button shows only its spinner, so the line under it says so. */}
@@ -913,9 +922,7 @@ export function PracticeScreen() {
 
             {/* ── The day's three quests and the chest they open ── */}
             {progress.quests && progress.quests.quests.length > 0 && !showPicker ? (
-              <View onLayout={(e) => { questsY.current = e.nativeEvent.layout.y; }}>
-                <QuestsCard quests={progress.quests} />
-              </View>
+              <QuestsCard quests={progress.quests} landsAt={landsAt} />
             ) : null}
 
             {/* ── The choir's league this week, for a choir's director and singers ── */}
@@ -925,8 +932,8 @@ export function PracticeScreen() {
             {!showPicker ? (
               <View style={styles.games} onLayout={(e) => { arcadeY.current = e.nativeEvent.layout.y; }}>
                 <View style={styles.gamesHead}>
-                  <Text style={styles.modesTitle} accessibilityRole="header">Arcade</Text>
-                  <Text style={styles.gamesNote}>Never ends · harder as you go</Text>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">Arcade</Text>
+                  <Text style={styles.gamesNote}>Harder each level</Text>
                 </View>
                 <GameTiles
                   track={track}
@@ -943,13 +950,9 @@ export function PracticeScreen() {
             {/* ── More ways to practise: the modes the server says are live ── */}
             {modeRows.length > 0 && !showPicker ? (
               <View style={styles.modes}>
-                <Text style={[styles.modesTitle, styles.modesHead]} accessibilityRole="header">
-                  {playful ? modesHeading(track) : "Sing more"}
-                </Text>
+                <Text style={styles.sectionTitle} accessibilityRole="header">More ways to sing</Text>
                 <ModeList
-                  grid
                   rows={modeRows}
-                  track={track}
                   onOpen={(mode) => {
                     if (busy) return;
                     void logAnalyticsEvent("practice_mode_opened", { mode });
@@ -979,7 +982,7 @@ export function PracticeScreen() {
             },
           ]}
         >
-          {toast.art ? <Art name={toast.art} width={28} /> : <Icon name="reward" size={16} color={playful ? colors.play : colors.icon} />}
+          {toast.art ? <Art name={toast.art} width={28} /> : <Object3d name="jewel" size={24} />}
           <Text style={styles.toastText}>{toast.line}</Text>
         </Animated.View>
       ) : null}
@@ -1050,8 +1053,8 @@ function PracticeSkeleton({ styles }: { styles: Styles }) {
       {/* The page as it comes (audit M16): the top bar's chips, the unit's path, then the card, so nothing jumps
           down by a path's height when it lands. */}
       <View style={styles.skeletonTopBar}>
-        {[56, 64, 72, 88].map((w, i) => (
-          <Skeleton key={i} width={w} height={32} radius={radii.pill} />
+        {[64, 40, 88, 72].map((w, i) => (
+          <Skeleton key={i} width={w} height={22} radius={radii.sm} />
         ))}
       </View>
       <PathSkeleton styles={styles} />
@@ -1060,17 +1063,21 @@ function PracticeSkeleton({ styles }: { styles: Styles }) {
   );
 }
 
-/** The unit's path while it comes: its banner and three stops, START's the largest, as PathMap draws them. */
+/** The unit card while it comes: its heading, the modulator column and three rows, as UnitCard draws them. */
 function PathSkeleton({ styles }: { styles: Styles }) {
   return (
-    <View style={styles.skeletonPath}>
-      <Skeleton height={72} radius={radii.lg} />
+    <Card style={styles.skeletonPath}>
+      <Skeleton width="45%" height={12} radius={radii.sm} />
+      <Skeleton width="60%" height={22} radius={radii.sm} />
       <View style={styles.skeletonRoad}>
-        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: -44 }] }} />
-        <Skeleton width={68} height={68} radius={34} style={{ transform: [{ translateX: 36 }] }} />
-        <Skeleton width={78} height={110} radius={39} />
+        <Skeleton width={40} height={180} radius={radii.sm} />
+        <View style={styles.skeletonRows}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} height={52} radius={12} />
+          ))}
+        </View>
       </View>
-    </View>
+    </Card>
   );
 }
 
@@ -1081,11 +1088,7 @@ function DrillSkeleton({ styles }: { styles: Styles }) {
       <View accessible accessibilityLabel="Loading your drill" accessibilityState={{ busy: true }} style={styles.skeletonCard}>
         <Skeleton width="40%" height={11} radius={radii.sm} />
         <Skeleton width="70%" height={20} radius={radii.sm} />
-        <View style={styles.solfaRow}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} width={44} height={38} radius={radii.sm} />
-          ))}
-        </View>
+        <Skeleton height={66} radius={12} />
         <View style={styles.actions}>
           <Skeleton height={48} radius={radii.pill} style={styles.action} />
           <Skeleton height={48} radius={radii.pill} style={styles.actionMain} />
@@ -1110,75 +1113,63 @@ function EmptyState({ art, title, body, onRetry, styles }: { art: ArtName; title
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     refreshNote: { marginBottom: spacing.md },
-    skeletonTopBar: { flexDirection: "row", gap: 6, paddingBottom: spacing.sm, marginBottom: spacing.md },
-    skeletonPath: { marginBottom: spacing.md },
-    skeletonRoad: { alignItems: "center", gap: 14, paddingTop: spacing.md, paddingBottom: spacing.xs },
+    skeletonTopBar: { flexDirection: "row", gap: 14, minHeight: 44, alignItems: "center", marginBottom: spacing.md },
+    skeletonPath: { marginBottom: spacing.md, gap: spacing.sm },
+    skeletonRoad: { flexDirection: "row", gap: spacing.lg, marginTop: spacing.sm },
+    skeletonRows: { flex: 1, gap: spacing.sm },
     flex: { flex: 1, backgroundColor: c.bg },
     /** Clears the floating tab bar. */
     screen: { paddingBottom: 120 },
-    trackPill: {
+    /** The track switch: a quiet raised button beside the avatar. */
+    trackButton: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      minHeight: 44,
+      height: 36,
       paddingHorizontal: spacing.md,
-      borderRadius: radii.pill,
-      backgroundColor: c.surface,
+      borderRadius: 10,
+      backgroundColor: c.surfaceAlt,
       borderWidth: 1,
       borderColor: c.border,
     },
-    trackPillPlayful: { borderColor: c.playBorder, backgroundColor: c.playSoft },
-    trackPillText: { ...typography.label, color: c.text, fontSize: 13 },
+    trackButtonText: { fontFamily: fonts.medium, fontSize: 14, color: c.textMuted },
 
     drillHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
     drillHeadText: { flex: 1, minWidth: 0, gap: spacing.xs },
     card: { marginBottom: spacing.md, gap: spacing.sm },
+    drillCard: { marginBottom: spacing.md, gap: spacing.lg, padding: 20, borderRadius: 16, shadowOpacity: 0, elevation: 0 },
     /** The card's own gap, inside the stand-in's one accessible element. */
     skeletonCard: { gap: spacing.sm },
-    cardPlayful: { borderColor: c.playBorder, borderWidth: 1.5 },
     // Sentences are 16 px, meta and labels 13, and nothing is under 12 (board m-ux-medium P5c).
     body: { ...typography.body, color: c.textMuted, fontSize: 16, lineHeight: 23 },
 
 
-    eyebrow: { ...typography.caption, color: c.textMuted, textTransform: "uppercase", letterSpacing: 1, fontSize: 12 },
-    eyebrowPlayful: { color: c.play },
     cardTitle: { ...typography.label, color: c.text, fontSize: 16, fontFamily: fonts.bold },
     /** The drill's name, on both tracks: above the 18 px section titles round it (board n-ux-low Q2b f). */
-    drillTitle: { ...typography.heading, color: c.text, fontSize: 20 },
-    meta: { ...typography.caption, color: c.textMuted, fontSize: 13, lineHeight: 18 },
-    unitRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 2 },
-    // The track is the muted grey at 28 % (`47` in hex; both palettes' textMuted are six-digit hex): 1.56:1 to the card.
-    unitBar: { flex: 1, minWidth: 48, height: 6, borderRadius: 3, backgroundColor: `${c.textMuted}47`, overflow: "hidden" },
-    unitBarFill: { height: 6, borderRadius: 3, backgroundColor: c.text },
-    unitLabel: { ...typography.caption, color: c.textMuted, fontSize: 13, lineHeight: 18, flexShrink: 1 },
+    drillTitle: { fontFamily: fonts.medium, fontSize: 22, lineHeight: 28, color: c.text },
+    meta: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 13, lineHeight: 18 },
+    /** The drill as a line from a hymn book, in mono on a raised plate. */
+    score: {
+      paddingVertical: spacing.lg,
+      paddingHorizontal: spacing.md,
+      borderRadius: 12,
+      backgroundColor: c.surfaceAlt,
+      borderWidth: 1,
+      borderColor: c.border,
+      alignItems: "center",
+    },
+    scoreLine: { fontFamily: nightFonts.mono, fontSize: 24, lineHeight: 32, color: c.text, textAlign: "center" },
+    scoreMark: { color: c.textMuted },
+    // The note being sung is more than a colour (audit L55): blue and underlined, so it reads to a colour-blind singer.
+    scoreOn: { color: c.accent, textDecorationLine: "underline" },
+    spaced: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 4 },
+    spacedSyl: { fontFamily: nightFonts.mono, fontSize: 22, lineHeight: 30, color: c.text },
+    // A thin mint bar for the unit behind the singer, the drill and its notes under it.
+    unitBar: { height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt, overflow: "hidden" },
+    unitBarFill: { height: 4, borderRadius: 2, backgroundColor: c.success },
+    keyline: { flexDirection: "row", justifyContent: "space-between", gap: spacing.sm, marginTop: spacing.md },
     milestone: { gap: 2, padding: spacing.sm, borderRadius: radii.sm, borderWidth: 1.5, borderColor: c.border, backgroundColor: c.surfaceAlt },
     milestoneTitle: { ...typography.label, color: c.text, fontFamily: fonts.bold },
-    solfaRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginVertical: spacing.xs },
-    solfaChip: {
-      minWidth: 44,
-      alignItems: "center",
-      paddingVertical: 8,
-      paddingHorizontal: 10,
-      borderRadius: radii.sm,
-      backgroundColor: c.surfaceAlt,
-      borderWidth: 1.5,
-      borderColor: c.border,
-    },
-    solfaChipPlayful: {
-      minWidth: 56,
-      minHeight: 56,
-      justifyContent: "center",
-      borderRadius: 28,
-      borderWidth: 2,
-      borderColor: c.playBorder,
-      backgroundColor: c.playSoft,
-    },
-    // The note being sung is more than a colour (audit L55): it grows a little and its syllable is underlined, so it
-    // reads to a colour-blind singer and at a glance. A transform, not a wider border, so the row never reflows.
-    solfaChipOn: { borderColor: c.accent, backgroundColor: c.accentSoft, transform: [{ scale: 1.12 }] },
-    solfa: { ...typography.mono, color: c.text, fontSize: 20 },
-    solfaPlayful: { fontSize: 24 },
-    solfaOn: { color: c.accent, textDecorationLine: "underline" },
     actions: { flexDirection: "row", gap: spacing.sm },
     action: { flex: 1 },
     actionMain: { flex: 2 },
@@ -1216,12 +1207,12 @@ const makeStyles = (c: Palette) =>
     carolsSeg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.surfaceAlt },
     carolsNext: { ...typography.caption, color: c.textMuted, fontSize: 13 },
 
-    games: { marginTop: spacing.sm, marginBottom: spacing.lg },
-    gamesHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm, marginBottom: spacing.sm },
-    gamesNote: { ...typography.caption, color: c.textFaint, fontSize: 13 },
-    modes: { marginTop: spacing.sm, marginBottom: spacing.lg },
-    modesHead: { marginBottom: spacing.sm },
-    modesTitle: { ...typography.heading, color: c.text },
+    games: { marginTop: spacing.xl },
+    gamesHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: spacing.sm },
+    gamesNote: { fontFamily: fonts.regular, color: c.textMuted, fontSize: 13 },
+    modes: { marginTop: spacing.xl, marginBottom: spacing.lg },
+    /** A section's heading on the page: Geist medium, sentence case. */
+    sectionTitle: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 24, color: c.text },
 
 
 

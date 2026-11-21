@@ -231,6 +231,11 @@ export function modeTitle(id: PracticeModeId, track: PracticeTrack | null): stri
   return modeWords(id, track, false).title;
 }
 
+/** What a mode asks, in the track's words, under its name on its path ("Copy the rhythm"). */
+export function modeSubtitle(id: PracticeModeId, track: PracticeTrack | null): string {
+  return modeWords(id, track, false).subtitle;
+}
+
 /** The section's heading: Playful plays, Focused practises. */
 export function modesHeading(track: PracticeTrack | null): string {
   return track === "playful" ? "More ways to play" : "More ways to practise";

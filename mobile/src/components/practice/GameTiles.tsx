@@ -1,28 +1,22 @@
 /**
- * The Practice tab's arcade (board s-practice-fun/s1, game-coloured as the web's `arcadeSection`): the quick games as
- * chunky tiles two by two, each tinted in its own colour on a lip of it — Which note? blue, Staff to solfa orange, Name
- * that hymn cyan, Which scale? pink — with its name, one line, and the level kept on this phone (and the best, when
- * higher). Tinted, not filled (audit M13): four full-colour tiles were as loud as START, the tab's one main action.
- * The games never end: each opens at its kept level and climbs stage after stage.
+ * The Practice tab's arcade (the unslopped Practice): the quick games as four neutral cards two by two, each with its
+ * 3D object top right — the piano for Which note?, the clef for Staff to solfa (Playful's Note race), the hymn book
+ * for Name that hymn, the note for Which scale? — its name and its level kept on this phone ("Level 4", or with the
+ * best when higher). No tints or lips: the objects carry the colour. The games never end: each opens at its kept
+ * level and climbs stage after stage.
  */
 
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Icon } from "../Icon";
 import { Touchable } from "../Touchable";
+import { Object3d, type ObjectName } from "./Object3d";
 import type { PracticeGameId, PracticeTrack } from "../../api/types";
 import { gameTiles } from "../../lib/practiceGames";
-import { tileLevelLine, type ArcadeKept, type GameTone } from "../../lib/practiceArcade";
-import { gameColorsFor, toneText } from "../../design/gameColors";
-import { fonts, motion, radii, type Palette } from "../../design/theme";
-import { useTheme, useThemedStyles } from "../../lib/theme";
+import { startLevel, tileLevelLine, type ArcadeKept } from "../../lib/practiceArcade";
+import { fonts, motion, type Palette } from "../../design/theme";
+import { useThemedStyles } from "../../lib/theme";
 
-const GAME_TONE: Record<PracticeGameId, GameTone> = { "which-note": "blue", staff: "orange", hymn: "cyan", "which-scale": "pink" };
-const LIP = 5;
-/** The tile's wash, edge and lip as alpha on the tone's fill (hex): soft, so the words are the page's own ink. */
-const TINT = "29";
-const EDGE = "40";
-const LIP_TINT = "73";
+const GAME_OBJECT: Record<PracticeGameId, ObjectName> = { "which-note": "piano", staff: "clef", hymn: "book", "which-scale": "note" };
 
 export function GameTiles({
   track,
@@ -34,14 +28,10 @@ export function GameTiles({
   kept: Partial<Record<PracticeGameId, ArcadeKept>> | null;
   onOpen: (game: PracticeGameId) => void;
 }) {
-  const { mode } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const g = gameColorsFor(mode);
   return (
     <View style={styles.grid}>
       {gameTiles(track).map((t) => {
-        const tone = g.tones[GAME_TONE[t.id]];
-        const ink = toneText(mode, GAME_TONE[t.id]);
         const level = kept?.[t.id];
         return (
           <Touchable
@@ -49,15 +39,15 @@ export function GameTiles({
             onPress={() => onOpen(t.id)}
             scaleTo={motion.scale.default}
             haptic="light"
-            radius={radii.lg}
+            radius={16}
             accessibilityRole="button"
             accessibilityLabel={`${t.title}. ${t.line}${level ? `. Level ${level.level}, best ${level.best}` : ""}`}
             style={styles.cell}
           >
-            <View style={[styles.card, { backgroundColor: tone.fill + TINT, borderColor: tone.fill + EDGE, borderBottomColor: tone.fill + LIP_TINT }]}>
-              <Icon name={t.icon} size={26} strokeWidth={2.2} color={ink} />
+            <View style={styles.card}>
+              <Object3d name={GAME_OBJECT[t.id]} size={56} style={styles.object} />
               <Text style={styles.title} numberOfLines={2}>{t.title}</Text>
-              <Text style={styles.line} numberOfLines={2}>{level ? tileLevelLine(level) : t.line}</Text>
+              <Text style={styles.line} numberOfLines={1}>{level ? tileLevelLine(level) : `Level ${startLevel(track)}`}</Text>
             </View>
           </Touchable>
         );
@@ -68,10 +58,19 @@ export function GameTiles({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 12 },
     /** Two a row on every phone: half the row less half the gap. */
-    cell: { width: "48%", flexGrow: 1 },
-    card: { minHeight: 112, padding: 12, gap: 4, borderRadius: radii.lg, borderWidth: 1, borderBottomWidth: LIP },
-    title: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 20, marginTop: 4, color: c.text },
-    line: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: c.textMuted },
+    cell: { width: "47%", flexGrow: 1 },
+    card: {
+      height: 128,
+      padding: 16,
+      justifyContent: "flex-end",
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    object: { position: "absolute", top: 12, right: 12 },
+    title: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: c.text },
+    line: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 16, color: c.textMuted, marginTop: 4 },
   });

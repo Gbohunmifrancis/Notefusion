@@ -14,12 +14,16 @@ import { useColors, useThemedStyles } from "../../lib/theme";
 export function ModeHeader({
   eyebrow,
   title,
+  subtitle,
   pill,
   pillIcon,
   onBack,
 }: {
-  eyebrow: string;
+  /** Small above the title; none on a mode's path, which says what the mode asks under it instead. */
+  eyebrow?: string;
   title: string;
+  /** A quiet line under the title, in sentence case. */
+  subtitle?: string | null;
   pill?: string | null;
   pillIcon?: IconName;
   /** Instead of leaving the screen (a step inside it, such as the range finder back to the routine). */
@@ -40,8 +44,9 @@ export function ModeHeader({
         <Icon name="back" size={20} color={c.text} />
       </Touchable>
       <View style={styles.text}>
-        <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text>
-        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        {eyebrow ? <Text style={styles.eyebrow} numberOfLines={1}>{eyebrow}</Text> : null}
+        <Text style={[styles.title, !eyebrow && styles.titleAlone]} numberOfLines={1} accessibilityRole="header">{title}</Text>
+        {subtitle ? <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
       </View>
       {pill ? (
         <View style={styles.pill}>
@@ -69,6 +74,8 @@ const makeStyles = (c: Palette) =>
     text: { flex: 1, minWidth: 0 },
     eyebrow: { ...typography.caption, color: c.textFaint, textTransform: "uppercase", letterSpacing: 1, fontSize: 12 },
     title: { fontFamily: fonts.semibold, fontSize: 22, letterSpacing: -0.3, color: c.text, marginTop: 2 },
+    titleAlone: { fontFamily: fonts.medium, fontSize: 20, lineHeight: 24, letterSpacing: 0, marginTop: 0 },
+    subtitle: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 16, color: c.textMuted, marginTop: 2 },
     pill: {
       flexDirection: "row",
       alignItems: "center",

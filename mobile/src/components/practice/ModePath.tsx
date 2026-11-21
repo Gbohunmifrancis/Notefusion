@@ -1,154 +1,191 @@
 /**
- * A practice mode as a path (Duolingo-like), the web's mode path mirrored (assets/practice-mode-view.js): each unit a
- * coloured banner, its exercises as stops snaking down with their stars, then the unit's chest, open once every stop
- * has a star. A unit is locked until the one before is starred; its first stop says "Jump here". The arithmetic is
- * `lib/practiceModes` `modePath`, read off the best marks the server lists.
+ * A practice mode as a path (the unslopped Practice; the arithmetic is `lib/practiceModes` `modePath`, the web's
+ * mirrored, read off the best marks the server lists): each unit a list card titled "Unit 1 · <its group>", its
+ * exercises as rows — the mode's own line icon (a hand to clap, the mic to sing), the name, the best mark or "Not
+ * tried yet", and three small star dots; the one to sing now raised with a Start button. A locked unit has a quiet
+ * "Jump here" (its first exercise) and its rows locked. The unit ends on a 3D trophy row: what opens the next, or done.
+ * A unit starred while the path is on screen raises its trophy once (Reduce Motion: still).
  */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { Icon } from "../Icon";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
+import { Button } from "../Button";
+import { Icon, type IconName } from "../Icon";
 import { Touchable } from "../Touchable";
-import type { ModePath as Path, PathStop, PathTone, PathUnit } from "../../lib/practiceModes";
-import { fonts, spacing, type Palette } from "../../design/theme";
-import { useTheme, useThemedStyles } from "../../lib/theme";
+import { Object3d } from "./Object3d";
+import type { PracticeModeId } from "../../api/types";
+import type { ModePath as Path, PathStop, PathUnit } from "../../lib/practiceModes";
+import { modeUnitTitle, stopLine, unitTrophyLine } from "../../lib/practiceLook";
+import { fonts, motion, nightFonts, type Palette } from "../../design/theme";
+import { useColors, useThemedStyles } from "../../lib/theme";
 
-/** The game colours (web practice-view.css `--gg-*`): a fill, its darker lip and the ink on it. Never Pro gold, violet or red. */
-const TONES: Record<"light" | "dark", Record<PathTone | "locked", { fill: string; lip: string; ink: string }>> = {
-  light: {
-    green: { fill: "#1FB874", lip: "#138A54", ink: "#04261A" },
-    blue: { fill: "#2F6FED", lip: "#1E4FB5", ink: "#FFFFFF" },
-    orange: { fill: "#FF9640", lip: "#CC6A16", ink: "#2A1300" },
-    cyan: { fill: "#1FB6D6", lip: "#12819A", ink: "#032A33" },
-    pink: { fill: "#FF6FAE", lip: "#CF4886", ink: "#3A0A20" },
-    locked: { fill: "#E6EAF2", lip: "#C9D1DF", ink: "#7A869E" },
-  },
-  dark: {
-    green: { fill: "#3DDC97", lip: "#22A06E", ink: "#04261A" },
-    blue: { fill: "#4C8DFF", lip: "#2B5FD0", ink: "#FFFFFF" },
-    orange: { fill: "#FF9F43", lip: "#D9771E", ink: "#2A1300" },
-    cyan: { fill: "#2EC5E6", lip: "#1B95B3", ink: "#032A33" },
-    pink: { fill: "#FF6FAE", lip: "#D44A86", ink: "#3A0A20" },
-    locked: { fill: "#232C44", lip: "#161D30", ink: "#6E7A96" },
-  },
-};
-
-export function ModePath({ path, onOpen }: { path: Path; onOpen: (index: number) => void }) {
+export function ModePath({
+  path,
+  mode,
+  title,
+  onOpen,
+}: {
+  path: Path;
+  /** The mode: its rows wear what you do in it. */
+  mode: PracticeModeId;
+  /** The mode's name, so a unit named after it is just "Unit 1". */
+  title: string;
+  onOpen: (index: number) => void;
+}) {
+  const icon: IconName = mode === "rhythm" ? "clap" : "mic";
   return (
     <View>
-      {path.units.map((u) => (
-        <Unit key={u.eyebrow} unit={u} onOpen={onOpen} />
+      {path.units.map((u, i) => (
+        <Unit key={u.eyebrow} unit={u} index={i} count={path.units.length} modeTitle={title} icon={icon} onOpen={onOpen} />
       ))}
     </View>
   );
 }
 
-function Unit({ unit, onOpen }: { unit: PathUnit; onOpen: (index: number) => void }) {
-  const { mode } = useTheme();
+function Unit({
+  unit,
+  index,
+  count,
+  modeTitle,
+  icon,
+  onOpen,
+}: {
+  unit: PathUnit;
+  index: number;
+  count: number;
+  modeTitle: string;
+  icon: IconName;
+  onOpen: (index: number) => void;
+}) {
   const styles = useThemedStyles(makeStyles);
-  const tones = TONES[mode === "dark" ? "dark" : "light"];
-  const tone = unit.open ? tones[unit.tone] : tones.locked;
+  const reduceMotion = useReducedMotion();
+  const name = modeUnitTitle(unit.title, index, modeTitle);
+  const jump = unit.open ? null : unit.stops.find((s) => s.state === "jump") ?? null;
+
+  const rise = useSharedValue(1);
+  const wasComplete = useRef(unit.complete);
+  useEffect(() => {
+    const turned = unit.complete && !wasComplete.current;
+    wasComplete.current = unit.complete;
+    if (!turned || reduceMotion) return;
+    rise.value = 0;
+    rise.value = withSpring(1, { damping: 7, stiffness: 160 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit.complete, reduceMotion]);
+  const trophyStyle = useAnimatedStyle(() => ({
+    opacity: Math.min(1, rise.value * 2),
+    transform: [{ translateY: (1 - rise.value) * 16 }, { scale: 0.6 + 0.4 * rise.value }],
+  }));
+
   return (
-    <View style={styles.unit} accessibilityLabel={`${unit.eyebrow}: ${unit.title}. ${unit.stars} of ${unit.maxStars} stars.${unit.open ? "" : " Locked."}`}>
-      <View style={[styles.banner, { backgroundColor: tone.fill, shadowColor: tone.lip, borderBottomColor: tone.lip }]}>
-        <View style={styles.bannerText}>
-          <Text style={[styles.eyebrow, { color: tone.ink }]}>{unit.eyebrow}</Text>
-          <Text style={[styles.unitTitle, { color: tone.ink }]} numberOfLines={2}>{unit.title}</Text>
-        </View>
-        <View style={styles.bannerStars}>
-          <Text style={[styles.bannerStarsText, { color: tone.ink }]}>{unit.open ? `★ ${unit.stars}/${unit.maxStars}` : "Locked"}</Text>
-        </View>
+    <View style={styles.unit} accessibilityLabel={`${name}. ${unit.stars} of ${unit.maxStars} stars.${unit.open ? "" : " Locked."}`}>
+      <View style={styles.head}>
+        <Text style={[styles.unitTitle, !unit.open && styles.muted]} numberOfLines={2} accessibilityRole="header">{name}</Text>
+        {jump ? (
+          <Touchable onPress={() => onOpen(jump.index)} radius={8} accessibilityLabel={`Jump here: ${jump.title}`}>
+            <View style={styles.jump}>
+              <Text style={styles.jumpText}>Jump here</Text>
+            </View>
+          </Touchable>
+        ) : (
+          <Text style={styles.count}>{unit.stars}/{unit.maxStars}</Text>
+        )}
       </View>
-      <View style={styles.road}>
-        {unit.stops.map((s) => (
-          <Stop key={s.index} stop={s} tone={tones[unit.tone]} locked={tones.locked} onOpen={onOpen} />
-        ))}
-        <View style={styles.chest} accessible={false}>
-          <Icon name="reward" size={34} color={unit.complete ? tones.orange.fill : tones.locked.ink} />
-        </View>
+      {unit.stops.map((s) => (
+        <Row key={s.index} stop={s} icon={icon} onOpen={onOpen} />
+      ))}
+      <View style={styles.reward}>
+        <Animated.View style={trophyStyle}>
+          <Object3d name="trophy" size={32} />
+        </Animated.View>
+        <Text style={[styles.rewardText, unit.complete && styles.rewardDone]}>{unitTrophyLine(unit, index, count)}</Text>
       </View>
     </View>
   );
 }
 
-function Stop({
-  stop,
-  tone,
-  locked,
-  onOpen,
-}: {
-  stop: PathStop;
-  tone: { fill: string; lip: string; ink: string };
-  locked: { fill: string; lip: string; ink: string };
-  onOpen: (index: number) => void;
-}) {
+function Row({ stop, icon, onOpen }: { stop: PathStop; icon: IconName; onOpen: (index: number) => void }) {
+  const c = useColors();
   const styles = useThemedStyles(makeStyles);
   const shut = stop.state === "locked" || stop.state === "jump";
-  const fill = stop.state === "done" || stop.state === "current" ? tone.fill : stop.state === "open" ? "transparent" : locked.fill;
-  const lip = shut ? locked.lip : tone.lip;
-  const ink = stop.state === "open" ? tone.lip : shut ? locked.ink : tone.ink;
-  const big = stop.state === "current";
-  const label = `${stop.title}${shut ? (stop.state === "jump" ? ", jump ahead to this unit" : ", locked") : `, ${stop.stars} of 3 stars`}`;
-  return (
-    <View style={[styles.stop, { transform: [{ translateX: stop.offset * 0.8 }] }]}>
-      {big || stop.state === "jump" ? (
-        <View style={styles.tag}>
-          <Text style={[styles.tagText, big && { color: tone.lip }]}>{big ? "START" : "JUMP HERE"}</Text>
-        </View>
-      ) : null}
-      <Touchable
-        onPress={() => onOpen(stop.index)}
-        disabled={stop.state === "locked"}
-        scaleTo={0.94}
-        radius={36}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-      >
-        <View
-          style={[
-            styles.button,
-            big && styles.buttonBig,
-            { backgroundColor: fill, borderBottomColor: lip },
-            stop.state === "open" && { borderColor: tone.fill, borderWidth: 3, borderBottomWidth: 6 },
-          ]}
-        >
-          <Icon name={stop.state === "done" ? "check" : shut ? "lock" : "mic"} size={big ? 28 : 24} color={ink} />
-        </View>
-      </Touchable>
-      {!shut ? (
-        <Text style={styles.stars} accessible={false}>
+  const now = stop.state === "current";
+  const label = `${stop.title}${shut ? ", locked" : `, ${stop.stars} of 3 stars`}`;
+  const body = (
+    <View style={[styles.row, now && styles.rowNow]}>
+      <Icon name={shut ? "lock" : icon} size={18} color={now ? c.accent : c.textMuted} />
+      <View style={styles.rowText}>
+        <Text style={[styles.rowTitle, shut && styles.muted]} numberOfLines={1}>{stop.title}</Text>
+        <Text style={styles.rowLine} numberOfLines={1}>{stopLine(stop)}</Text>
+      </View>
+      {now ? (
+        <Button label="Start" size="sm" onPress={() => onOpen(stop.index)} accessibilityLabel={`Start: ${stop.title}`} />
+      ) : shut ? null : (
+        <View style={styles.stars}>
           {[0, 1, 2].map((k) => (
-            <Text key={k} style={k < stop.stars ? styles.starOn : styles.starOff}>★</Text>
+            <View key={k} style={[styles.star, k < stop.stars && styles.starOn]} />
           ))}
-        </Text>
-      ) : null}
-      <Text style={[styles.name, (big || stop.state === "done") && styles.nameOn]} numberOfLines={2}>{stop.title}</Text>
+        </View>
+      )}
     </View>
+  );
+  if (shut) {
+    return (
+      <View accessible accessibilityLabel={label}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Touchable onPress={() => onOpen(stop.index)} scaleTo={motion.scale.row} radius={0} accessibilityRole="button" accessibilityLabel={label}>
+      {body}
+    </Touchable>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    unit: { marginTop: spacing.lg },
-    banner: {
-      flexDirection: "row", alignItems: "center", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: 14,
-      borderRadius: 18, borderBottomWidth: 5,
+    unit: {
+      marginTop: 12,
+      paddingVertical: 4,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      overflow: "hidden",
     },
-    bannerText: { flex: 1, minWidth: 0, gap: 3 },
-    eyebrow: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1, opacity: 0.85 },
-    unitTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 24 },
-    bannerStars: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.28)" },
-    bannerStarsText: { fontFamily: fonts.bold, fontSize: 14 },
-    road: { alignItems: "center", gap: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
-    stop: { alignItems: "center", gap: 6, maxWidth: 170 },
-    tag: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, borderWidth: 2, borderColor: c.border, backgroundColor: c.surface },
-    tagText: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 0.8, color: c.textMuted },
-    button: { width: 68, height: 62, borderRadius: 31, alignItems: "center", justifyContent: "center", borderBottomWidth: 6 },
-    buttonBig: { width: 78, height: 70, borderRadius: 35 },
-    stars: { fontSize: 15, letterSpacing: 1 },
-    starOn: { color: "#FF9F43" },
-    starOff: { color: c.textFaint },
-    name: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, color: c.textMuted, textAlign: "center" },
-    nameOn: { color: c.text },
-    chest: { paddingTop: spacing.xs },
+    head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingTop: 16, paddingBottom: 8, paddingHorizontal: 16 },
+    unitTitle: { flex: 1, fontFamily: fonts.medium, fontSize: 15, lineHeight: 20, color: c.text },
+    muted: { color: c.textMuted },
+    count: { fontFamily: nightFonts.mono, fontSize: 12, color: c.textMuted },
+    jump: { height: 32, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: c.border, justifyContent: "center" },
+    jumpText: { fontFamily: fonts.medium, fontSize: 13, color: c.textMuted },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minHeight: 60,
+      paddingHorizontal: 16,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+    },
+    rowNow: { backgroundColor: c.surfaceAlt },
+    rowText: { flex: 1, minWidth: 0 },
+    rowTitle: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 20, color: c.text },
+    rowLine: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 16, color: c.textMuted, marginTop: 2 },
+    stars: { flexDirection: "row", gap: 4 },
+    star: { width: 8, height: 8, borderRadius: 4, borderWidth: 1, borderColor: c.controlEdge, backgroundColor: c.surfaceAlt },
+    starOn: { backgroundColor: c.success, borderColor: c.success },
+    reward: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingTop: 12,
+      paddingBottom: 12,
+      paddingHorizontal: 16,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+    },
+    rewardText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 16, color: c.textMuted },
+    rewardDone: { color: c.successText },
   });

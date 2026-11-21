@@ -22,7 +22,8 @@ import { countInFor, takeClip } from "../../lib/modeAudio";
 import { allowanceLine } from "../../lib/practiceProgress";
 import { recordTake, refreshHearts, useHeartsOut } from "../../lib/practiceHearts";
 import { acknowledgeGrade } from "../../lib/practiceReward";
-import { modePath, modeTitle, pathStarsLabel, takeSeconds, unitJustCompleted, type ModePath as Path } from "../../lib/practiceModes";
+import { modePath, modeSubtitle, modeTitle, takeSeconds, unitJustCompleted, type ModePath as Path } from "../../lib/practiceModes";
+import { pathSubtitle } from "../../lib/practiceLook";
 import { MicDenied, type useModeTake } from "../../lib/useModeTake";
 import { fonts, spacing, typography, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
@@ -200,12 +201,14 @@ export function useModePath(data: PracticeMode | null, mode: Exclude<PracticeMod
     if (done) showToast(`Unit done! ${done.title}`);
     before.current = path;
   }, [data, path]);
-  return { onPath, setOnPath, path, title };
+  return { onPath, setOnPath, path, title, mode, subtitle: modeSubtitle(mode, track) };
 }
 
-/** The path screen: the mode's name, its stars, the day's allowance, and its units of stops. */
+/** The path screen: the mode's name, what it asks and its stars, the day's allowance, and its units. */
 export function ModePathView({
   title,
+  subtitle,
+  mode,
   path,
   data,
   loading,
@@ -214,6 +217,9 @@ export function ModePathView({
   onOpen,
 }: {
   title: string;
+  /** What the mode asks ("Copy the rhythm"), before its stars under the name. */
+  subtitle: string;
+  mode: Exclude<PracticeModeId, "warm-up">;
   path: Path;
   data: PracticeMode | null;
   loading: boolean;
@@ -225,10 +231,10 @@ export function ModePathView({
   return (
     <View style={styles.pathScreen}>
       <Screen scroll contentStyle={styles.pathContent}>
-        <ModeHeader eyebrow="Path" title={title} pill={data ? pathStarsLabel(path) : null} />
+        <ModeHeader title={title} subtitle={data ? pathSubtitle(subtitle, path) : subtitle} />
         <ModeState loading={loading && !data} error={data ? null : error} onRetry={onRetry} />
         <AllowanceLine data={data} />
-        {data ? <ModePath path={path} onOpen={onOpen} /> : null}
+        {data ? <ModePath path={path} mode={mode} title={title} onOpen={onOpen} /> : null}
       </Screen>
     </View>
   );
