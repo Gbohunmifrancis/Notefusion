@@ -24,6 +24,29 @@ export function bannerUnit(
   return unit ? unit : null;
 }
 
+/** The tabs that carry the banner strip above the tab bar: never Record (a take) or Practice (marked takes). */
+export const STRIP_BANNER_TABS: readonly string[] = ["Home", "Library", "Hymns"];
+
+/**
+ * The banner strip just above the tab bar on Home, Library and Hymns, for the free accounts the server shows ads to;
+ * never with Data saver on. It sits in its own strip, so it covers nothing (AdMob's rule as much as ours).
+ */
+export function stripBannerUnit(account: AdAccount | null | undefined, at: { tab?: string | null; dataSaver?: boolean }): string | null {
+  if (!account?.showAds || at.dataSaver || !at.tab || !STRIP_BANNER_TABS.includes(at.tab)) return null;
+  const unit = account.bannerUnitId?.trim();
+  return unit ? unit : null;
+}
+
+/**
+ * The banner under the player on a hymn opened from the Hymns tab (the published hymn, never the person's own
+ * transcription), for the free accounts the server shows ads to; never with Data saver on.
+ */
+export function hymnBannerUnit(account: AdAccount | null | undefined, at: { openedFrom?: string | null; dataSaver?: boolean }): string | null {
+  if (!account?.showAds || at.dataSaver || at.openedFrom !== "hymn") return null;
+  const unit = account.bannerUnitId?.trim();
+  return unit ? unit : null;
+}
+
 /** "Watch an ad to play it" on a locked sheet: the rewarded unit, beside banner ads only. */
 export function rewardedUnit(account: AdAccount | null | undefined, sheet: { locked: boolean }): string | null {
   if (!account?.showAds || !sheet.locked) return null;
@@ -214,4 +237,29 @@ export function practiceAdLine(outcome: "earned" | "dismissed" | "failed" | "blo
 
 export function xpDoubledLine(xp: number | null | undefined): string {
   return typeof xp === "number" && xp > 0 ? `XP doubled: +${xp} XP` : "Your XP is doubled.";
+}
+
+// ── Admin › Ad check ──────────────────────────────────────────────────────────
+
+/**
+ * What an AdMob load error means, in plain words, for Admin's Ad check: the error's `code`
+ * (`googleMobileAds/error-code-no-fill`) or its bare reason (`no-fill`).
+ */
+export function adErrorLine(code: string | null | undefined): string {
+  const reason = (code ?? "").replace(/^googleMobileAds\//, "").replace(/^error-code-/, "");
+  switch (reason) {
+    case "no-fill":
+    case "mediation-no-fill":
+      return "Google had no ad to give this unit (no fill). Usual for a new app or unit, or while AdMob still reviews the app or limits its ads.";
+    case "invalid-request":
+      return "Google refused the request: the unit ID is wrong, or it belongs to another app.";
+    case "app-id-missing":
+      return "This build has no AdMob app ID.";
+    case "network-error":
+      return "Google could not be reached from this phone.";
+    case "internal-error":
+      return "Google's side failed; try again in a minute.";
+    default:
+      return reason ? `It did not load (${reason}).` : "It did not load.";
+  }
 }

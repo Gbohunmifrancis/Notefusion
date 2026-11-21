@@ -853,14 +853,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
   true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
-  is free; Pro, a choir seat or a gift running is not), not an admin or a team account, while `Ads__Enabled` and a banner
+  is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner
   unit (`Ads__AndroidBannerUnitId`) are set; the phone shows nothing it was not told to, nor before billing answers. The
   test ended 14 Nov 2026: the half (`AppAds.InTestGroup`, `Ads__SharePercent`) no longer decides, and Growth's Ads test
   (`AdsTestReport`) reads its history (trial spent, active 7 days, paid, Pro, banners from the phone's `ad_impression`).
   The phone (react-native-google-mobile-ads, App ID in `app.json`'s plugin, AD_ID kept; a store build): `lib/ads` loads it
   lazily, asks Google's consent message (UMP) where the law wants one, then starts the SDK; pure `lib/adRules` decides.
-  A banner sits under a running job only (`components/ads/JobBanner`: Record's job card and the link card; never while
-  uploading, a guest's preview, a job wanting Try again, or with Data saver on), and a locked sheet's dock offers
+  Banners sit in strips of their own, never over content, never with Data saver on: under a running job
+  (`components/ads/JobBanner`: Record's job card and the link card; never while uploading, a guest's preview or a job
+  wanting Try again), a full-width strip just above the tab bar on Home, Library and Hymns (`components/ads/StripBanner`,
+  `adRules.stripBannerUnit`; its height in `lib/stripBannerRoom`, which those lists, the Library's selection bar and Home's
+  support bubble add, so it covers nothing) and under the player on a hymn opened from the Hymns tab, never a person's own
+  sheet (`hymnBannerUnit`, the dock, Save and the sheet's end lifted by it); admins see theirs in Profile › Admin › More ›
+  Ad check (`GET /api/admin/ads/check[?email=]`: the server's settings, the ads phones reported, and why an account is or
+  is not shown them). A locked sheet's dock offers
   "Watch an ad to play it" (a rewarded ad, `SubscriptionDto.adRewardedUnitId` beside `showAds` only,
   `Ads__AndroidRewardedUnitId`). Only AdMob's signed server-side verification callback unlocks (`GET /api/ads/admob/reward`,
   `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our two
@@ -879,7 +885,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
   studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
   5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
-  (`RewardedAds.FastLaneAdsPerDay`). Never ads on the sheet, while the microphone records (`lib/micLive`: every
+  (`RewardedAds.FastLaneAdsPerDay`). Never ads on a person's own sheet, while the microphone records (`lib/micLive`: every
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
   showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
   shows), or as an interstitial or app-open ad.

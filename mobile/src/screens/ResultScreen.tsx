@@ -119,7 +119,8 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
-import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, rewardTarget, rewardedUnit } from "../lib/adRules";
+import { REWARD_BUTTON, REWARD_CHECKS, REWARD_CHECK_EVERY_MS, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, rewardTarget, rewardedUnit } from "../lib/adRules";
+import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
 import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
@@ -807,6 +808,16 @@ export function ResultScreen({ route, navigation }: Props) {
   // The backing's switch and balance (per phone), what the dock says about it, and its file.
   const backingPrefs = useBackingPrefs();
   const dataSaver = useDataSaver();
+  /**
+   * The banner under the player on a hymn opened from the Hymns tab (lib/adRules `hymnBannerUnit`): never on the
+   * person's own sheets. Its height lifts the dock, the Save button and the sheet's end, so it covers nothing.
+   */
+  const hymnAdUnit = guest || example ? null : hymnBannerUnit(
+    { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+    { openedFrom, dataSaver },
+  );
+  const [hymnAdRoom, setHymnAdRoom] = useState(0);
+  const adRoom = hymnAdUnit ? hymnAdRoom : 0;
   /** Play was pressed on this screen: on Data saver that is when the backing is fetched. */
   const [playedOnce, setPlayedOnce] = useState(false);
   const backingFacts = {
@@ -2567,7 +2578,8 @@ export function ResultScreen({ route, navigation }: Props) {
                 (preview ? DOCK_CLEARANCE + backingClearance : spacing.xl) +
                 insets.bottom +
                 (guest ? keepHeight + KEEP_GAP : 0) +
-                (offerSave ? SAVE_PILL_ROOM : 0),
+                (offerSave ? SAVE_PILL_ROOM : 0) +
+                adRoom,
             },
           ]}
           keyboardShouldPersistTaps="handled"
@@ -3430,7 +3442,7 @@ export function ResultScreen({ route, navigation }: Props) {
         <PlayerDock
           practice={practice}
           onPractise={practiseNow}
-          lift={guest ? keepHeight + KEEP_GAP : 0}
+          lift={guest ? keepHeight + KEEP_GAP : adRoom}
           onHeight={setDockHeight}
           backing={backingControl}
           // Why, then what opens it, at Pro's price once known (audit L69). Pro, not the one-song purchase: a bought
@@ -3460,7 +3472,7 @@ export function ResultScreen({ route, navigation }: Props) {
       {offerSave && !naming ? (
         <View
           pointerEvents="box-none"
-          style={[styles.savePill, { bottom: insets.bottom + 10 + (preview ? dockHeight + SAVE_PILL_GAP : 0) }]}
+          style={[styles.savePill, { bottom: insets.bottom + 10 + adRoom + (preview ? dockHeight + SAVE_PILL_GAP : 0) }]}
         >
           <Button
             label="Save to Library"
@@ -3603,6 +3615,11 @@ export function ResultScreen({ route, navigation }: Props) {
           onHide={endCelebration}
           onGone={() => setCelebrate(null)}
         />
+      ) : null}
+      {hymnAdUnit ? (
+        <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom, backgroundColor: colors.bg }}>
+          <StripBanner unitId={hymnAdUnit} where="hymn" onHeight={setHymnAdRoom} background={colors.bg} />
+        </View>
       ) : null}
     </Screen>
   );

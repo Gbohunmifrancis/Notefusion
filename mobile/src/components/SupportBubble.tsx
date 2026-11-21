@@ -6,6 +6,7 @@
  * the website asks only once its browser has written): reading the thread marks it read on the server, so asking for
  * everyone marked answers read for people who had never opened the chat, and cost every Home visit a request.
  */
+import { useStripBannerRoom } from "../lib/stripBannerRoom";
 import React, { useCallback, useState } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,7 +34,7 @@ export function SupportBubble() {
   // The tab bar floats over Home's content, so the bubble stands above the bar's top, not the screen's edge.
   const { fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const bottom = tabBarTop(fontScale, insets.bottom) + spacing.md;
+  const bottom = tabBarTop(fontScale, insets.bottom) + spacing.md + useStripBannerRoom();
 
   useFocusEffect(
     useCallback(() => {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useStripBannerRoom } from "../lib/stripBannerRoom";
 import {
   ActivityIndicator,
   BackHandler,
@@ -75,6 +76,8 @@ type SortOrder = "newest" | "oldest";
  * sheets.
  */
 export function LibraryScreen() {
+  /** The ad strip above the tab bar (components/ads/StripBanner): its height comes under the list too. */
+  const bannerRoom = useStripBannerRoom();
   const nav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -596,7 +599,11 @@ export function LibraryScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         onScrollBeginDrag={() => setScrolls((n) => n + 1)}
-        contentContainerStyle={[styles.listContent, selecting && styles.listContentSelecting]}
+        contentContainerStyle={[
+          styles.listContent,
+          selecting && styles.listContentSelecting,
+          bannerRoom > 0 && { paddingBottom: (selecting ? 200 : 120) + bannerRoom },
+        ]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

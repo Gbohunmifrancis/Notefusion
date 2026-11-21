@@ -21,6 +21,7 @@ import { AdminUserScreen } from "./AdminUserScreen";
 import { AdminGrowthScreen } from "./AdminGrowthScreen";
 import { AdminFlagsScreen } from "./AdminFlagsScreen";
 import { AdminAlertsScreen } from "./AdminAlertsScreen";
+import { AdminAdCheckScreen } from "./AdminAdCheckScreen";
 
 const Stack = createNativeStackNavigator<AdminStackParams>();
 const Tabs = createBottomTabNavigator<AdminTabParams>();
@@ -70,6 +71,11 @@ const AlertsPage = () => (
     <AdminAlertsScreen />
   </WithBar>
 );
+const AdCheckPage = () => (
+  <WithBar tab="More">
+    <AdminAdCheckScreen />
+  </WithBar>
+);
 
 /** Admin once the lock is open: who is online and the Payments pip kept fresh, and this phone's alerts sent once. */
 function AdminOpen() {
@@ -111,6 +117,7 @@ function AdminOpen() {
         <Stack.Screen name="AdminGrowth" component={GrowthPage} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="AdminFlags" component={FlagsPage} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="AdminAlerts" component={AlertsPage} options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="AdminAdCheck" component={AdCheckPage} options={{ animation: "slide_from_right" }} />
       </Stack.Navigator>
     </View>
   );

@@ -66,14 +66,14 @@ public static class AppAds
 
     /// <summary>
     /// Whether this account sees ads: the switch on, a banner unit set, a free account (no running Pro of its own or
-    /// through a choir), its trial spent (<c>FreeTrial</c>: the trial is everything Pro has, ads included), not an admin
-    /// or a team account.
+    /// through a choir), its trial spent (<c>FreeTrial</c>: the trial is everything Pro has, ads included), not an admin.
+    /// A team or test account is shown them like any free account (it is only left out of the numbers), so the team can
+    /// see the ads its customers see.
     /// </summary>
-    public static bool Show(AdsSettings settings, bool isPro, int trialRemaining, UserRole role, bool isInternal)
+    public static bool Show(AdsSettings settings, bool isPro, int trialRemaining, UserRole role)
         => settings.Enabled
            && !string.IsNullOrWhiteSpace(settings.AndroidBannerUnitId)
            && !isPro
            && trialRemaining <= 0
-           && role != UserRole.Admin
-           && !isInternal;
+           && role != UserRole.Admin;
 }

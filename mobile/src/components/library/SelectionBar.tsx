@@ -1,4 +1,5 @@
 import React from "react";
+import { useStripBannerRoom } from "../../lib/stripBannerRoom";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeOutDown, SlideInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -30,7 +31,8 @@ export function SelectionBar({
   const insets = useSafeAreaInsets();
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
-  const bottom = 64 + Math.max(insets.bottom, spacing.sm) + spacing.xs + 10;
+  // Above the ad strip too, when one shows over the tab bar.
+  const bottom = 64 + Math.max(insets.bottom, spacing.sm) + spacing.xs + 10 + useStripBannerRoom();
 
   return (
     <Animated.View

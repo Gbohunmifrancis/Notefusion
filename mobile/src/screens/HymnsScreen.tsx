@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useStripBannerRoom } from "../lib/stripBannerRoom";
 import {
   BackHandler,
   FlatList,
@@ -79,6 +80,8 @@ type HymnSection = SectionListData<PackHymn, LetterSection<PackHymn>>;
  * book reads A to Z under sticky letters, with a letter rail down the right edge (board n-ux-low Q4l).
  */
 export function HymnsScreen() {
+  /** The ad strip above the tab bar (components/ads/StripBanner): its height comes under the list too. */
+  const bannerRoom = useStripBannerRoom();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -583,7 +586,7 @@ export function HymnsScreen() {
             showsVerticalScrollIndicator={false}
             initialNumToRender={20}
             windowSize={7}
-            contentContainerStyle={[styles.tabBarRoom, styles.listPad]}
+            contentContainerStyle={[styles.tabBarRoom, styles.listPad, bannerRoom > 0 && { paddingBottom: 120 + bannerRoom }]}
             ListHeaderComponent={listHeader}
             renderItem={({ item }) => (
               <ShelfCard h={item} solfa={openings.get(item.slug) ?? ""} saints={isAllSaints(item)} onOpen={() => setOpen(item)} styles={styles} grid />
@@ -607,7 +610,7 @@ export function HymnsScreen() {
             onScrollToIndexFailed={(info) =>
               sectionList.current?.getScrollResponder()?.scrollTo({ y: info.averageItemLength * info.index, animated: false })
             }
-            contentContainerStyle={[styles.tabBarRoom, styles.listPad]}
+            contentContainerStyle={[styles.tabBarRoom, styles.listPad, bannerRoom > 0 && { paddingBottom: 120 + bannerRoom }]}
             ListHeaderComponent={listHeader}
             renderSectionHeader={({ section }) =>
               section.letter ? (
