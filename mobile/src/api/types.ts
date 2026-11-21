@@ -2027,6 +2027,24 @@ export interface AppVersions {
 }
 
 /** `GET /api/admin/analytics/growth` (C# `GrowthDto`). */
+/** One ad format's impressions as the phones reported them (C# `AdImpressionCountDto`). */
+export interface AdImpressionCount {
+  format: string;
+  last24Hours: number;
+  last7Days: number;
+}
+
+/** Admin › More › Ad check (C# `AdsCheckDto`, `GET /api/admin/ads/check`). */
+export interface AdsCheck {
+  enabled: boolean;
+  bannerUnitId: string | null;
+  rewardedUnitId: string | null;
+  practiceRewardedUnitId: string | null;
+  fastLaneRewardedUnitId: string | null;
+  impressions: AdImpressionCount[];
+  accountsShownLast7Days: number;
+}
+
 export interface Growth {
   fromUtc: string;
   toUtc: string;

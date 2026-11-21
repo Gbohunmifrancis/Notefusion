@@ -198,6 +198,8 @@ export type AdminStackParams = {
   AdminFlags: undefined;
   /** More › Payment alerts: how this phone is told when someone pays. */
   AdminAlerts: undefined;
+  /** More › Ad check: whether ads load on this phone, Google's test ads and ours. */
+  AdminAdCheck: undefined;
 };
 
 /** The admin's bottom bar, left to right (`lib/navTargets` ADMIN_TAB_ORDER): Overview · Payments · Users · Health · More. */

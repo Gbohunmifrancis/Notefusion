@@ -18,6 +18,7 @@ import {
   practiceRewardUnit,
   xpTarget,
   bannerUnit,
+  adErrorLine,
   canWatchForFastLane,
   fastLaneArmed,
   fastLaneConfirmed,
@@ -193,4 +194,13 @@ test("doubled XP's toast", () => {
   assert.equal(xpDoubledLine(15), "XP doubled: +15 XP");
   assert.equal(xpDoubledLine(0), "Your XP is doubled.");
   assert.equal(xpDoubledLine(null), "Your XP is doubled.");
+});
+
+test("Ad check: an AdMob error code in plain words", () => {
+  assert.match(adErrorLine("googleMobileAds/error-code-no-fill"), /no fill/);
+  assert.match(adErrorLine("no-fill"), /no fill/);
+  assert.match(adErrorLine("googleMobileAds/error-code-invalid-request"), /unit ID is wrong/);
+  assert.match(adErrorLine("googleMobileAds/error-code-network-error"), /could not be reached/);
+  assert.equal(adErrorLine("googleMobileAds/error-code-request-id-mismatch"), "It did not load (request-id-mismatch).");
+  assert.equal(adErrorLine(undefined), "It did not load.");
 });

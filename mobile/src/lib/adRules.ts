@@ -215,3 +215,28 @@ export function practiceAdLine(outcome: "earned" | "dismissed" | "failed" | "blo
 export function xpDoubledLine(xp: number | null | undefined): string {
   return typeof xp === "number" && xp > 0 ? `XP doubled: +${xp} XP` : "Your XP is doubled.";
 }
+
+// ── Admin › Ad check ──────────────────────────────────────────────────────────
+
+/**
+ * What an AdMob load error means, in plain words, for Admin's Ad check: the error's `code`
+ * (`googleMobileAds/error-code-no-fill`) or its bare reason (`no-fill`).
+ */
+export function adErrorLine(code: string | null | undefined): string {
+  const reason = (code ?? "").replace(/^googleMobileAds\//, "").replace(/^error-code-/, "");
+  switch (reason) {
+    case "no-fill":
+    case "mediation-no-fill":
+      return "Google had no ad to give this unit (no fill). Usual for a new app or unit, or while AdMob still reviews the app or limits its ads.";
+    case "invalid-request":
+      return "Google refused the request: the unit ID is wrong, or it belongs to another app.";
+    case "app-id-missing":
+      return "This build has no AdMob app ID.";
+    case "network-error":
+      return "Google could not be reached from this phone.";
+    case "internal-error":
+      return "Google's side failed; try again in a minute.";
+    default:
+      return reason ? `It did not load (${reason}).` : "It did not load.";
+  }
+}

@@ -13,6 +13,7 @@ import type {
   AdminUserRow,
   AdminWebhookEventDetail,
   AdminWebhookEventRow,
+  AdsCheck,
   AnalyticsOverview,
   AppSeason,
   FeatureFlag,
@@ -966,6 +967,9 @@ export const adminApi = {
     api
       .get<Growth>("/api/admin/analytics/growth", { params: { from, to } })
       .then((r) => r.data),
+
+  /** More › Ad check: the server's ad settings and the ads phones showed. */
+  adsCheck: () => api.get<AdsCheck>("/api/admin/ads/check").then((r) => r.data),
 
   payments: (params: {
     page?: number;
