@@ -15,6 +15,9 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// A build before ads is a build before mediation too: that comes out first (it rewrites app.json).
+await import("./ota-without-mediation.mjs");
+
 const appJsonPath = join(root, "app.json");
 const app = JSON.parse(readFileSync(appJsonPath, "utf8"));
 const plugins = app.expo.plugins;
