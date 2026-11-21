@@ -3617,7 +3617,13 @@ export function ResultScreen({ route, navigation }: Props) {
       ) : null}
       {hymnAdUnit ? (
         <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom, backgroundColor: colors.bg }}>
-          <StripBanner unitId={hymnAdUnit} where="hymn" onHeight={setHymnAdRoom} background={colors.bg} />
+          <StripBanner
+            unitId={hymnAdUnit}
+            where="hymn"
+            onHeight={setHymnAdRoom}
+            background={colors.bg}
+            onRemove={() => navigation.navigate("Upgrade")}
+          />
         </View>
       ) : null}
     </Screen>

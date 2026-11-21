@@ -864,7 +864,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   wanting Try again), a full-width strip just above the tab bar on Home, Library and Hymns (`components/ads/StripBanner`,
   `adRules.stripBannerUnit`; its height in `lib/stripBannerRoom`, which those lists, the Library's selection bar and Home's
   support bubble add, so it covers nothing) and under the player on a hymn opened from the Hymns tab, never a person's own
-  sheet (`hymnBannerUnit`, the dock, Save and the sheet's end lifted by it); admins see theirs in Profile › Admin › More ›
+  sheet (`hymnBannerUnit`, the dock, Save and the sheet's end lifted by it); both strips carry a quiet "Remove ads with Pro"
+  line over the ad that opens Upgrade (`remove_ads_tap`), and the tab strip's first banner of a session is a collapsible one
+  (`networkExtras.collapsible: "bottom"`, `adRules.collapsibleOnce`; impressions say `collapsible`); admins see theirs in Profile › Admin › More ›
   Ad check (`GET /api/admin/ads/check[?email=]`: the server's settings, the ads phones reported, and why an account is or
   is not shown them). A locked sheet's dock offers
   "Watch an ad to play it" (a rewarded ad, `SubscriptionDto.adRewardedUnitId` beside `showAds` only,
