@@ -224,6 +224,64 @@ def test_pro_lane_runs_while_the_general_worker_is_busy(monkeypatch):
         queue.shutdown(wait=True, timeout=5.0)
 
 
+def test_a_promoted_job_leaves_the_queue_by_the_pro_lane(monkeypatch):
+    """A rewarded ad buys a free job waiting in line the fast lane: promoted, it is taken by the Pro
+    lane's worker while the general worker is still busy, and jumps the normal jobs queued before it."""
+    import threading
+    release = threading.Event()
+
+    def slow_or_quick(audio_path, **kwargs):
+        if "slow" in audio_path.name:
+            release.wait(5.0)
+        return _result()
+
+    monkeypatch.setattr("app.jobs.queue.transcribe", slow_or_quick)
+    queue = JobQueue(workers=1, pro_lane_workers=1)
+    try:
+        with tempfile.NamedTemporaryFile(suffix="-slow.wav", delete=False) as tmp:
+            tmp.write(b"RIFF")
+            slow = Path(tmp.name)
+        slow_id = queue.submit(slow, mode="melody", key=None, tempo=120)
+        _await_status(queue, slow_id, STATUS_PROCESSING)
+
+        ahead_id = queue.submit(_temp_audio(), mode="melody", key=None, tempo=120)
+        free_id = queue.submit(_temp_audio(), mode="melody", key=None, tempo=120)
+        assert queue.queue_position(free_id) == 1
+
+        assert queue.promote(free_id) is True
+        assert queue.get(free_id).priority == PRIORITY_HIGH
+        _await_status(queue, free_id, STATUS_DONE)
+        assert queue.get(ahead_id).status != STATUS_DONE
+        assert queue.promote(free_id) is False  # it has run: nothing left to move
+
+        release.set()
+        _await_status(queue, ahead_id, STATUS_DONE)
+    finally:
+        release.set()
+        queue.shutdown(wait=True, timeout=5.0)
+
+
+def test_only_a_waiting_job_not_already_in_the_fast_lane_is_promoted(monkeypatch):
+    release = threading.Event()
+
+    def slow(audio_path, **kwargs):
+        release.wait(5.0)
+        return _result()
+
+    monkeypatch.setattr("app.jobs.queue.transcribe", slow)
+    queue = JobQueue(workers=1)
+    try:
+        running = queue.submit(_temp_audio(), mode="melody", key=None, tempo=120)
+        _await_status(queue, running, STATUS_PROCESSING)
+        pro = queue.submit(_temp_audio(), mode="melody", key=None, tempo=120, priority=PRIORITY_HIGH)
+        assert queue.promote(running) is False  # already started
+        assert queue.promote(pro) is False  # already in the fast lane
+        assert queue.promote("no-such-job") is False
+    finally:
+        release.set()
+        queue.shutdown(wait=True, timeout=5.0)
+
+
 def test_backing_is_encoded_as_mp3_when_ffmpeg_is_present(tmp_path):
     """The instrumental goes to the client as a small mono MP3; without ffmpeg it is simply
     absent (an empty string), never an error."""

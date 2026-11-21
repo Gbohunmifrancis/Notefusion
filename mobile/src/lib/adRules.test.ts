@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BREAK_EVERY_TAKES,
+  breakPrize,
+  interstitialUnit,
+  introCountdown,
+  introWords,
+  laneOfferDue,
+  laneTarget,
   nativeAdAfter,
   nativeAdUnit,
   collapsibleOnce,
@@ -266,4 +273,50 @@ test("nativeAdAfter: under the third row, the last of fewer, none in an empty li
   assert.equal(nativeAdAfter(["a"]), "a");
   assert.equal(nativeAdAfter([]), null);
   assert.equal(nativeAdAfter(["a", "b", "c"], 1), "a");
+});
+
+test("interstitialUnit: the rewarded interstitial for a free account shown ads, never Pro", () => {
+  assert.equal(interstitialUnit({ showAds: true, adRewardedInterstitialUnitId: " u/1 " }), "u/1");
+  assert.equal(interstitialUnit({ showAds: true, isActive: true, adRewardedInterstitialUnitId: "u/1" }), null);
+  assert.equal(interstitialUnit({ showAds: false, adRewardedInterstitialUnitId: "u/1" }), null);
+  assert.equal(interstitialUnit({ showAds: true }), null);
+  assert.equal(interstitialUnit(null), null);
+});
+
+test("breakPrize: a heart back when one is missing, else a good take's XP doubled, every third take at most", () => {
+  const hearts = { hearts: 3, max: 5, unlimited: false, heartAdsLeft: 2, doubleXpAdsLeft: 2 };
+  const take = { score: 90, sessionId: "s1", doubleXp: 12, hearts };
+  const none = new Set<string>();
+  assert.deepEqual(breakPrize(take, BREAK_EVERY_TAKES, none), { target: "hearts", kind: "hearts" });
+  assert.equal(breakPrize(take, BREAK_EVERY_TAKES - 1, none), null);
+  const full = { ...hearts, hearts: 5 };
+  assert.deepEqual(breakPrize({ ...take, hearts: full }, 3, none), { target: "xp:s1", kind: "xp" });
+  assert.equal(breakPrize({ ...take, hearts: full }, 3, new Set(["s1"])), null, "doubled already by its button");
+  assert.equal(breakPrize({ ...take, score: 70, hearts: full }, 3, none), null);
+  assert.equal(breakPrize({ ...take, hearts: { ...full, doubleXpAdsLeft: 0 } }, 3, none), null);
+  assert.equal(breakPrize({ ...take, hearts: { ...hearts, heartAdsLeft: 0 } }, 3, none)?.kind, "xp");
+  assert.equal(breakPrize({ ...take, hearts: { ...hearts, unlimited: true } }, 3, none), null);
+  assert.equal(breakPrize(null, 3, none), null);
+});
+
+test("laneOfferDue: a job waiting behind another, once, with a fast lane left", () => {
+  const job = { stage: "queued", queuePosition: 2, inFastLane: false, guest: false, offered: false, adsLeft: 1 };
+  assert.equal(laneOfferDue(job), true);
+  assert.equal(laneOfferDue({ ...job, queuePosition: 0 }), false);
+  assert.equal(laneOfferDue({ ...job, stage: "transcribing" }), false);
+  assert.equal(laneOfferDue({ ...job, inFastLane: true }), false);
+  assert.equal(laneOfferDue({ ...job, guest: true }), false);
+  assert.equal(laneOfferDue({ ...job, offered: true }), false);
+  assert.equal(laneOfferDue({ ...job, adsLeft: 0 }), false);
+  assert.equal(laneOfferDue({ ...job, adsLeft: null }), false);
+  assert.equal(laneTarget("abc"), "lane:abc");
+});
+
+test("introWords and introCountdown: the prize named, then the countdown", () => {
+  assert.equal(introWords("hearts").title, "Get a heart back");
+  assert.equal(introWords("xp", { xp: 12 }).title, "Double your +12 XP");
+  assert.match(introWords("lane", { place: 1 }).body, /^One take is ahead of yours/);
+  assert.match(introWords("lane", { place: 3 }).body, /^3 takes are ahead/);
+  assert.equal(introCountdown(4.2), "Ad starts in 5");
+  assert.equal(introCountdown(-1), "Ad starts in 0");
 });

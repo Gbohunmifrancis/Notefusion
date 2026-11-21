@@ -263,6 +263,11 @@ def test_get_unknown_job_returns_404():
         assert r.status_code == 404
 
 
+def test_promoting_an_unknown_job_returns_404():
+    with TestClient(app) as client:
+        assert client.post("/v1/jobs/nosuchid/promote").status_code == 404
+
+
 def test_submit_rejects_bad_mode():
     with TestClient(app) as client:
         data = _make_wav(duration_sec=0.1)

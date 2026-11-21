@@ -14,6 +14,7 @@ import { Icon } from "../components/Icon";
 import { JobBanner } from "../components/ads/JobBanner";
 import { FAST_LANE_BUTTON, FAST_LANE_READY, bannerUnit } from "../lib/adRules";
 import { useFastLaneAd } from "../lib/useFastLaneAd";
+import { useLaneAd } from "../lib/useLaneAd";
 import { FastLanePill } from "../components/ads/FastLanePill";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -344,6 +345,16 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    */
   const fastAd = useFastLaneAd();
   const [fastLaneSend, setFastLaneSend] = useState(false);
+  // A free job waiting behind another may be moved to the fast lane by a rewarded interstitial (lib/useLaneAd).
+  const markFastLane = useCallback(() => setFastLaneSend(true), []);
+  const laneAd = useLaneAd({
+    jobId: state.jobId,
+    stage: state.stage,
+    queuePosition: state.queuePosition,
+    inFastLane: fastLaneSend,
+    guest,
+    onMoved: markFastLane,
+  });
   /** The week's free one is next (the trial and Pro come first): the take stops at its minute. */
   const freeWeekNext = known && !isPro && freeTrialRemaining <= 0 && freeRemaining > 0;
   const recordCap = freeWeekNext ? FREE_TAKE_SECONDS : MAX_RECORD_SEC;
@@ -1932,6 +1943,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
           void setKeyboardTranspose(t);
         }}
       />
+      {laneAd.intro}
     </Screen>
   );
 }

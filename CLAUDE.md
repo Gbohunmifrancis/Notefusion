@@ -676,6 +676,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Play service account), finds that build's runtime on EAS, and publishes (`publish` ticked) only when this commit's runtime matches;
   a store build made by `android-build.yml` (not an EAS cloud build) is named by its run id (`build_run_id`), its runtime
   worked out at that run's commit. Play is read with `GOOGLEPLAY__SERVICEACCOUNTJSON`, else `GOOGLE_PLAY_SUBMIT_KEY`.
+  Updates from the store (`lib/appUpdate`, `GET /api/app/version`, `AppReleaseSettings`): on start and each return to the
+  app a build under `latestBuild` is offered the update ("NoteFusion 1.x is here", Later snoozes 3 days) and one under
+  `minimumBuild` gets the undismissable "Update required" (its one button the Play listing). `latestBuild`, its version and
+  notes come from Google Play itself: `AppUpdateNoticeWorker` reads the production track hourly with the billing service
+  account (`IGooglePlayClient.GetProductionReleaseAsync`: an edit opened, read and deleted; the newest "completed" release,
+  never a staged one) into `AppReleaseSettings.FromStore`, which answers when newer than `AppRelease__LatestBuild`, and the
+  same sweep pushes older phones "NoteFusion 1.x is out" once a build. `minimumBuild` is only ever the deploy variable
+  `APP_MINIMUM_BUILD` (`AppRelease__MinimumBuild`, 0 = block nobody): raise it only once the replacement is live on Play.
   Offline, JS only (no netinfo): opened/saved sheets are kept per account in `documents/offline/` (`lib/offlineLibrary`, pure `sheetCache`; pins exempt from the 8 MB cap; wiped on sign-out) and used on NETWORK_* errors. No take is lost (board 13): every one (never a link) is written ahead into `lib/outbox` (pure `sendQueue`) before its upload — audio moved to app storage beside a synchronous `<id>.json` record, a mic take `held` from the moment it stops while it is asked what it is — sent at once under an `Idempotency-Key` (`sendKey`: the take's id, a new suffix per job it left behind) and followed on the Record screen by `lib/useTakeSend` ("Kept on this phone" card when the connection drops, "Sending it again" card when the job is lost; no dialogs), and in "On its way" (`components/library/OnItsWay`: the Library above its sheets, Home above Recent, so a Listen take sent with the app closed is in sight on the screen it opens on); the audio stays until the job is done. A job lost (`errorCode: "JOB_LOST"`; the old sentences only as a fallback) or unanswered 4.5 h after sending is re-sent at once, a 5xx (or an answer without the API's own error code) on the backoff, at most twice; the token is refreshed before an upload when it has under 2 minutes left (`refreshIfDue`), so a take sent long after the app was last open is not uploaded twice; the network is waited out however long; the recording's failures and refusals wait for Try again/Delete.
   Android pays through Google Play (board h-play; a store build, expo-iap pinned) once `sellsOnPlay`: the server can
   confirm Play purchases (`GET /api/billing/google-play/status`, its service account set) and Play sells the products;
@@ -889,7 +897,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `SubscriptionDto.fastLaneAdsLeft` beside it only; a build without AdMob, `lib/ads` `adsInstalled`, offers no rewarded ad): the account's next upload, mic take or
   linked song sent within 10 minutes goes in the fast lane once (`FastLaneAds`, read under the submit's quota-gate lease,
   `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
-  studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
+  studio never), the job card saying "Fast lane" on the phone's word. The rewarded interstitial
+  (`Ads__AndroidRewardedInterstitialUnitId` → `SubscriptionDto.adRewardedInterstitialUnitId`, beside `showAds` only; the same
+  signed callback) is only ever shown after its intro (`components/ads/AdIntro`: the prize named, "Ad starts in 5", Skip):
+  Practice's break (`lib/useBreakAd`, `adRules.breakPrize`: on Continue after a marked take, at most once in 3 marked takes,
+  a heart back while one is missing, else that take's XP doubled when marked 80+ and not doubled by its own button), and a
+  free job waiting behind another on Record (`lib/useLaneAd`, `adRules.laneOfferDue`: after 4 s in line, once a job;
+  `customData` `lane:<jobId>`, granted only for the account's own unsettled job when the worker moved it,
+  `POST /v1/jobs/{id}/promote` → `JobQueue.promote`, which puts it in the Pro lane keeping its order among the Pro jobs; a
+  job the journal hands back after a restart returns in its own lane). The two fast lanes share one cap
+  (`RewardedAds.IsFastLane`, `FastLaneAds.LeftAsync`). Caps are per kind, granted rows in a rolling 24 h:
   5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
   (`RewardedAds.FastLaneAdsPerDay`). Never ads on a person's own sheet, while the microphone records (`lib/micLive`: every
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
@@ -996,7 +1013,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   mint bar, Listen and Sing it); the season card as one compact row; "Today's quests" led by the 3D chest (`QuestsCard`);
   the Arcade as four neutral cards with their 3D objects (`GameTiles`); "More ways to sing" as one list (`ModeList`).
   One blue for actions, mint for progress and done; the colour is the 3D objects' (Icons8 Skeuomorphism PNGs,
-  `assets/practice-3d/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
+  `assets/practice-objects/*.png` via `components/practice/Object3d`, never in the tab bar or a menu). The pure words and
   shapes are `lib/practiceLook` (tested). Motion (reanimated, once the marks land, never looping, none with Reduce
   Motion): XP counts up with "+N" rising, the flame hops and the days roll, a passed drill's dot turns to a mint check,
   the next drill's lock turns to the mic, a finished unit fills the column from doh upward and raises its trophy, and the

@@ -92,6 +92,13 @@ public interface ITranscriptionApi
     /// </summary>
     Task<Result<LinkHealth>> GetLinkHealthAsync(CancellationToken cancellationToken = default)
         => Task.FromResult<Result<LinkHealth>>(LinkHealth.Unknown);
+
+    /// <summary>
+    /// POST /v1/jobs/{id}/promote — a waiting job moved into the fast lane (a rewarded interstitial's prize, <c>lane:{jobId}</c>).
+    /// True only when the worker moved it; false when it had started, ended, was in the lane already, or the worker did not answer.
+    /// </summary>
+    Task<bool> PromoteJobAsync(string jobId, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
 }
 
 /// <summary>

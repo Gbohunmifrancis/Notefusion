@@ -76,6 +76,88 @@ internal sealed class GooglePlayClient : IGooglePlayClient
         return sent.IsSuccess ? Result.Success() : sent.Error;
     }
 
+    public async Task<Result<Application.Common.Settings.AppReleaseSettings.StoreRelease>> GetProductionReleaseAsync(CancellationToken ct)
+    {
+        // Tracks are read through an edit, which is opened, read and deleted: nothing in Play Console changes.
+        var opened = await SendAsync(HttpMethod.Post, $"{App}/edits", ct, "{}");
+        if (opened.IsFailure)
+            return opened.Error;
+        string? edit;
+        try
+        {
+            using var doc = JsonDocument.Parse(opened.Value);
+            edit = Str(doc.RootElement, "id");
+        }
+        catch (JsonException)
+        {
+            return BillingErrors.PlayUnavailable;
+        }
+        if (string.IsNullOrEmpty(edit))
+            return BillingErrors.PlayUnavailable;
+        try
+        {
+            var track = await SendAsync(HttpMethod.Get, $"{App}/edits/{Uri.EscapeDataString(edit)}/tracks/production", ct);
+            return track.IsFailure ? track.Error : ParseProductionRelease(track.Value);
+        }
+        finally
+        {
+            await SendAsync(HttpMethod.Delete, $"{App}/edits/{Uri.EscapeDataString(edit)}", CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// The production track's newest release rolled out to everyone ("completed"): its highest version code, the version
+    /// in its name ("74 (1.0.1)" → "1.0.1"; else the name, else the code) and its English notes (en-US, en-GB, any en, the
+    /// first). A staged rollout ("inProgress") is not announced until it reaches everyone.
+    /// </summary>
+    internal static Result<Application.Common.Settings.AppReleaseSettings.StoreRelease> ParseProductionRelease(string raw)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            if (!doc.RootElement.TryGetProperty("releases", out var releases) || releases.ValueKind != JsonValueKind.Array)
+                return BillingErrors.PlayUnavailable;
+            (int Build, JsonElement Release)? best = null;
+            foreach (var release in releases.EnumerateArray())
+            {
+                if (Str(release, "status") != "completed" || !release.TryGetProperty("versionCodes", out var codes)
+                    || codes.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (var code in codes.EnumerateArray())
+                {
+                    var text = code.ValueKind == JsonValueKind.String ? code.GetString() : code.ToString();
+                    if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var build)
+                        && (best is null || build > best.Value.Build))
+                        best = (build, release.Clone());
+                }
+            }
+            if (best is not { } newest)
+                return BillingErrors.PlayUnavailable;
+
+            var name = Str(newest.Release, "name") ?? "";
+            var open = name.LastIndexOf('(');
+            var close = name.LastIndexOf(')');
+            var version = open >= 0 && close > open + 1 ? name[(open + 1)..close].Trim()
+                : !string.IsNullOrWhiteSpace(name) ? name.Trim() : newest.Build.ToString(CultureInfo.InvariantCulture);
+
+            var notes = "";
+            if (newest.Release.TryGetProperty("releaseNotes", out var all) && all.ValueKind == JsonValueKind.Array)
+            {
+                var list = all.EnumerateArray().Select(n => (Lang: Str(n, "language") ?? "", Text: Str(n, "text") ?? "")).ToList();
+                var pick = list.FirstOrDefault(n => n.Lang == "en-US");
+                if (string.IsNullOrWhiteSpace(pick.Text)) pick = list.FirstOrDefault(n => n.Lang == "en-GB");
+                if (string.IsNullOrWhiteSpace(pick.Text)) pick = list.FirstOrDefault(n => n.Lang.StartsWith("en", StringComparison.Ordinal));
+                if (string.IsNullOrWhiteSpace(pick.Text)) pick = list.FirstOrDefault();
+                notes = pick.Text?.Trim() ?? "";
+            }
+            return new Application.Common.Settings.AppReleaseSettings.StoreRelease(newest.Build, version, notes);
+        }
+        catch (JsonException)
+        {
+            return BillingErrors.PlayUnavailable;
+        }
+    }
+
     private async Task<Result<string>> SendAsync(HttpMethod method, string path, CancellationToken ct, string? body = null)
     {
         if (!_options.IsConfigured)

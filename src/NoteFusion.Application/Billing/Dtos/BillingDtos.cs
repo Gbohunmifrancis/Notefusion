@@ -159,7 +159,8 @@ public sealed record SubscriptionDto(
     /// <summary>The banner unit under a hymn's player (its own unit, else <see cref="AdBannerUnitId"/>), only beside <see cref="ShowAds"/>.</summary>
     string? AdHymnBannerUnitId = null,
     /// <summary>The native ad unit for the Library and Hymns lists, only beside <see cref="ShowAds"/>; null while none is set.</summary>
-    string? AdNativeUnitId = null);
+    string? AdNativeUnitId = null,
+    string? AdRewardedInterstitialUnitId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

@@ -25,6 +25,7 @@ public class FastLaneAdTests : IDisposable
     private const string UnlockUnitId = "ca-app-pub-9689970545592081/5550001111";
     private const string PracticeUnitId = "ca-app-pub-9689970545592081/5550002222";
     private const string FastLaneUnitId = "ca-app-pub-9689970545592081/5550003333";
+    private const string InterstitialUnitId = "ca-app-pub-9689970545592081/5550004444";
     private const long KeyId = 3335741209;
     private const string Link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
 
@@ -277,6 +278,83 @@ public class FastLaneAdTests : IDisposable
     // ── Helpers ─────────────────────────────────────────────────────────────
 
     /// <summary>A free account after its trial, with bought transcriptions enough for every send a test makes.</summary>
+    [Fact]
+    public void Target_reads_a_waiting_job()
+    {
+        Assert.Equal(("lane", "job-7"), RewardedAds.Target("lane:job-7"));
+        Assert.Null(RewardedAds.Target("lane:"));
+        Assert.True(RewardedAds.IsFastLane("lane:job-7"));
+        Assert.True(RewardedAds.IsFastLane("fast"));
+        Assert.False(RewardedAds.IsFastLane("job:job-7"));
+    }
+
+    [Fact]
+    public async Task A_rewarded_interstitial_moves_the_accounts_waiting_job_into_the_fast_lane()
+    {
+        var user = Free();
+        var jobId = await Sent(user);
+
+        Assert.Equal(RewardOutcome.Granted, await Grant(user.Id, $"lane:{jobId}", "5550004444"));
+        Assert.Equal([jobId], _api.Promoted);
+        Assert.Equal($"lane:{jobId}", _h.Db.RewardedAdGrants.Single(g => g.Target.StartsWith("lane:")).Target);
+    }
+
+    [Fact]
+    public async Task A_job_the_worker_had_started_is_not_granted()
+    {
+        var user = Free();
+        var jobId = await Sent(user);
+        _api.Promotes = false;
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(user.Id, $"lane:{jobId}", "5550004444"));
+        Assert.False(_h.Db.RewardedAdGrants.Single(g => g.Target.StartsWith("lane:")).Granted);
+    }
+
+    [Fact]
+    public async Task Another_accounts_job_is_never_moved()
+    {
+        var owner = Free();
+        var jobId = await Sent(owner);
+        var stranger = Free("stranger@example.com");
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(stranger.Id, $"lane:{jobId}", "5550004444"));
+        Assert.Empty(_api.Promoted);
+    }
+
+    [Fact]
+    public async Task Both_fast_lanes_share_one_cap()
+    {
+        var user = Free();
+        Seeded(user, "fast", granted: true, Now.AddHours(-2));
+        Seeded(user, "lane:old-1", granted: true, Now.AddHours(-1));
+        Seeded(user, "lane:old-2", granted: true, Now.AddMinutes(-30));
+        var jobId = await Sent(user);
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(user.Id, $"lane:{jobId}", "5550004444"));
+        Assert.Empty(_api.Promoted);
+        Assert.Equal(0, await FastLaneAds.LeftAsync(_h.Db, user.Id, Now, default));
+    }
+
+    [Fact]
+    public async Task A_Pro_accounts_job_is_in_the_fast_lane_already()
+    {
+        var user = Free();
+        var jobId = await Sent(user);
+        MakePro(user.Id);
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(user.Id, $"lane:{jobId}", "5550004444"));
+        Assert.Empty(_api.Promoted);
+    }
+
+    /// <summary>Sends a take and answers its job's id (the worker's), as the phone holds it.</summary>
+    private async Task<string> Sent(User user)
+    {
+        var sent = await Submit(user);
+        Assert.True(sent.IsSuccess);
+        var job = _h.Db.TranscriptionJobs.OrderByDescending(j => j.CreatedAtUtc).First(j => j.UserId == user.Id && j.SettledAtUtc == null);
+        return job.JobId;
+    }
+
     private User Free(string email = "free@example.com")
     {
         var user = User.Create("Free User", email, _h.Hasher.Hash("password123"), Now.AddDays(-90));
@@ -347,9 +425,9 @@ public class FastLaneAdTests : IDisposable
             new AdsSettings
             {
                 AndroidRewardedUnitId = UnlockUnitId, AndroidPracticeRewardedUnitId = PracticeUnitId,
-                AndroidFastLaneRewardedUnitId = FastLaneUnitId,
+                AndroidFastLaneRewardedUnitId = FastLaneUnitId, AndroidRewardedInterstitialUnitId = InterstitialUnitId,
             },
-            _h.Clock, NullLogger<GrantRewardedAdCommandHandler>.Instance);
+            _h.Clock, NullLogger<GrantRewardedAdCommandHandler>.Instance, _api);
 
     private string Signed(string message)
     {
@@ -369,6 +447,15 @@ public class FastLaneAdTests : IDisposable
     {
         public bool Refuse { get; set; }
         public int Calls { get; private set; }
+        /// <summary>Whether the worker says it moved a job (it had not started yet); the jobs it was asked to move.</summary>
+        public bool Promotes { get; set; } = true;
+        public List<string> Promoted { get; } = [];
+
+        public Task<bool> PromoteJobAsync(string jobId, CancellationToken ct = default)
+        {
+            Promoted.Add(jobId);
+            return Task.FromResult(Promotes);
+        }
         public TranscribeOptions? LastOptions { get; private set; }
 
         public Task<Result<string>> SubmitAsync(Stream audio, string fileName, TranscribeOptions options, CancellationToken ct = default)

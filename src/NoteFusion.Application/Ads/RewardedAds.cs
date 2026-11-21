@@ -122,7 +122,8 @@ public static class AdMobRewardCallback
 /// <c>sheet:{id}</c>), unlocked for good as a trial's or a bought one's is (playback and Learn my part; on the job, its parts
 /// and MIDI as well); a practice heart back (<c>hearts</c>, <see cref="PracticeHearts.HeartsTarget"/>); or a good take's XP
 /// doubled (<c>xp:{sessionId}</c>); or the fast lane for the next transcription sent (<c>fast</c>, <see cref="FastLaneAds"/>),
-/// never for Pro, already in it. Each kind has its own cap in any 24 hours, so one never uses up another:
+/// or for the account's own job already waiting in line (<c>lane:{jobId}</c>, the rewarded interstitial's: the worker moves it),
+/// never for Pro, already in it; the two fast lanes share one cap. Each kind has its own cap in any 24 hours, so one never uses up another:
 /// <see cref="PerDay"/> unlocks, <see cref="PracticeRules.HeartAdsPerDay"/> hearts, <see cref="PracticeRules.DoubleXpAdsPerDay"/>
 /// doubles, <see cref="FastLaneAdsPerDay"/> fast lanes.
 /// </summary>
@@ -137,6 +138,10 @@ public static class RewardedAds
     public const string HeartsKind = "hearts";
     public const string DoubleXpKind = "xp";
     public const string FastLaneKind = "fast";
+    public const string LaneKind = "lane";
+
+    /// <summary>Whether a grant row's target is a fast lane of either kind (<c>fast</c>, or <c>lane:{jobId}</c>), counted as one cap.</summary>
+    public static bool IsFastLane(string target) => target == FastLaneKind || target.StartsWith(LaneKind + ":");
 
     /// <summary>
     /// The kind and id <paramref name="customData"/> names: <c>("job", id)</c>, <c>("sheet", id)</c>, <c>("hearts", "")</c>,
@@ -158,7 +163,7 @@ public static class RewardedAds
         var id = c[(colon + 1)..];
         return kind switch
         {
-            "job" or "sheet" => (kind, id),
+            "job" or "sheet" or LaneKind => (kind, id),
             DoubleXpKind when Guid.TryParse(id, out var session) => (DoubleXpKind, session.ToString()),
             _ => null,
         };
@@ -185,7 +190,7 @@ public static class RewardedAds
     {
         HeartsKind => PracticeRules.HeartAdsPerDay,
         DoubleXpKind => PracticeRules.DoubleXpAdsPerDay,
-        FastLaneKind => FastLaneAdsPerDay,
+        FastLaneKind or LaneKind => FastLaneAdsPerDay,
         _ => PerDay,
     };
 }
@@ -215,7 +220,8 @@ public static class FastLaneAds
     /// <summary>Fast-lane ads the account may still have in the 24 hours to <paramref name="now"/>.</summary>
     public static async Task<int> LeftAsync(IApplicationDbContext db, Guid userId, DateTime now, CancellationToken ct)
     {
-        var used = await RewardedAds.GrantedSince(db, userId, now).CountAsync(g => g.Target == RewardedAds.FastLaneKind, ct);
+        var used = await RewardedAds.GrantedSince(db, userId, now)
+            .CountAsync(g => g.Target == RewardedAds.FastLaneKind || g.Target.StartsWith(RewardedAds.LaneKind + ":"), ct);
         return Math.Max(0, RewardedAds.FastLaneAdsPerDay - used);
     }
 }
@@ -239,16 +245,18 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
     private readonly IAdMobVerifierKeys _keys;
     private readonly AdsSettings _settings;
     private readonly IDateTimeProvider _clock;
+    private readonly ITranscriptionApi? _worker;
     private readonly ILogger<GrantRewardedAdCommandHandler> _logger;
 
     public GrantRewardedAdCommandHandler(
         IApplicationDbContext db, IAdMobVerifierKeys keys, AdsSettings settings, IDateTimeProvider clock,
-        ILogger<GrantRewardedAdCommandHandler> logger)
+        ILogger<GrantRewardedAdCommandHandler> logger, ITranscriptionApi? worker = null)
     {
         _db = db;
         _keys = keys;
         _settings = settings;
         _clock = clock;
+        _worker = worker;
         _logger = logger;
     }
 
@@ -284,7 +292,7 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
             _logger.LogInformation("AdMob reward callback: verified, ad unit {Unit}, no user (AdMob's own test).", reward.AdUnit);
             return Result.Success(RewardOutcome.NotGranted);
         }
-        // Only our rewarded units' rewards count: the sheet unlock's, Practice's and the fast lane's.
+        // Only our rewarded units' rewards count: the sheet unlock's, Practice's, the fast lane's and the rewarded interstitial's.
         if (!OurUnit(reward.AdUnit))
         {
             _logger.LogWarning("AdMob reward callback: refused, ad unit {Unit} is not one of ours.", reward.AdUnit);
@@ -312,6 +320,7 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
                           RewardedAds.DoubleXpKind => await DoublesAsync(userId, t.Id, ct),
                           // Pro (a choir seat too) is in the fast lane already: the ad buys nothing.
                           RewardedAds.FastLaneKind => !await ProStatus.IsProAsync(_db, _clock, userId, ct),
+                          RewardedAds.LaneKind => await PromoteAsync(userId, t.Id, ct),
                           _ => await UnlockAsync(userId, t, now, ct),
                       };
 
@@ -333,7 +342,11 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
     }
 
     private bool OurUnit(string adUnit)
-        => new[] { _settings.AndroidRewardedUnitId, _settings.AndroidPracticeRewardedUnitId, _settings.AndroidFastLaneRewardedUnitId }
+        => new[]
+            {
+                _settings.AndroidRewardedUnitId, _settings.AndroidPracticeRewardedUnitId, _settings.AndroidFastLaneRewardedUnitId,
+                _settings.AndroidRewardedInterstitialUnitId,
+            }
             .Select(AdMobRewardCallback.UnitNumber)
             .Any(n => n is not null && n == adUnit);
 
@@ -345,10 +358,24 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
         {
             RewardedAds.HeartsKind => grants.Where(g => g.Target == PracticeHearts.HeartsTarget),
             RewardedAds.DoubleXpKind => grants.Where(g => g.Target.StartsWith(PracticeHearts.DoubleXpTargetPrefix)),
-            RewardedAds.FastLaneKind => grants.Where(g => g.Target == RewardedAds.FastLaneKind),
+            RewardedAds.FastLaneKind or RewardedAds.LaneKind => grants.Where(g => g.Target == RewardedAds.FastLaneKind
+                                                                                  || g.Target.StartsWith(RewardedAds.LaneKind + ":")),
             _ => grants.Where(g => g.Target.StartsWith("job:") || g.Target.StartsWith("sheet:")),
         };
         return await grants.CountAsync(ct) < RewardedAds.CapFor(kind);
+    }
+
+    /// <summary>
+    /// Moves the account's own job, still running and not Pro's, into the fast lane on the worker; true only when the worker
+    /// moved it (a job that had started, ended or was in the lane already is not granted, so the cap is not spent on it).
+    /// </summary>
+    private async Task<bool> PromoteAsync(Guid userId, string jobId, CancellationToken ct)
+    {
+        var running = await _db.TranscriptionJobs.AsNoTracking()
+            .AnyAsync(j => j.UserId == userId && j.JobId == jobId && j.SettledAtUtc == null, ct);
+        if (!running || _worker is null || await ProStatus.IsProAsync(_db, _clock, userId, ct))
+            return false;
+        return await _worker.PromoteJobAsync(jobId, ct);
     }
 
     /// <summary>Whether a heart is missing now, so the ad gives one back (at five, or on Pro, it gives nothing).</summary>

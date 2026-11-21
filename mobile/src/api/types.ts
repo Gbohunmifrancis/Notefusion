@@ -1404,6 +1404,8 @@ export interface Subscription {
   adHymnBannerUnitId?: string | null;
   /** The native ad unit for the Library and Hymns lists, beside `showAds` only; null while none is set. */
   adNativeUnitId?: string | null;
+  /** The rewarded interstitial unit (Practice's break, a waiting job's fast lane), beside `showAds` only. */
+  adRewardedInterstitialUnitId?: string | null;
 }
 
 // --- App release --------------------------------------------------------

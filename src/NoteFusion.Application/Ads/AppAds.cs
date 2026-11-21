@@ -51,6 +51,13 @@ public sealed class AdsSettings
 
     /// <summary>The native ad unit (AdMob "Native advanced") for the Library and Hymns lists; none and no native ad shows.</summary>
     public string? AndroidNativeUnitId { get; init; }
+
+    /// <summary>
+    /// The AdMob rewarded interstitial unit: shown at a break after its intro's countdown, for Practice's prize (a heart back,
+    /// <c>hearts</c>, or a good take's XP doubled, <c>xp:{sessionId}</c>) and for moving a free job waiting in line into the
+    /// fast lane (<c>lane:{jobId}</c>). None and the phone offers neither. Its callback is the same <c>/api/ads/admob/reward</c>.
+    /// </summary>
+    public string? AndroidRewardedInterstitialUnitId { get; init; }
 }
 
 /// <summary>

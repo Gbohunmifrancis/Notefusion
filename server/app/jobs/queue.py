@@ -210,6 +210,8 @@ class JobQueue:
         self._fetches: list[tuple[int, int, object]] = []
         # Fetched songs waiting in ``_pending``, per rank (``_FETCHED_AHEAD``).
         self._fetched_waiting: dict[int, int] = {}
+        #: The fetched songs counted in ``_fetched_waiting``, so a promoted one moves its lane's count with it.
+        self._fetched_ids: set[str] = set()
         self._cv = threading.Condition()
         self._seq = itertools.count()
         # Live progress for the API (app.jobs.progress); NF_PROGRESS_PUSH=0 turns it off.
@@ -367,6 +369,7 @@ class JobQueue:
             job.stage = STAGE_QUEUED
             job.waiting_since = time.monotonic()
             self._fetched_waiting[job.rank] = self._fetched_waiting.get(job.rank, 0) + 1
+            self._fetched_ids.add(job.id)
             self._push(job.rank, fn, seq=job.seq)
         self._line_moved()
 
@@ -536,6 +539,40 @@ class JobQueue:
             fetching = sum(1 for j in list(self._jobs.values())
                            if j.stage == STAGE_FETCHING and (j.rank, j.seq) < place)
             return waiting + fetching
+
+    def promote(self, job_id: str) -> bool:
+        """Move a waiting job into the fast lane (``PRIORITY_HIGH``), as a rewarded ad buys a free job.
+
+        Only a job still waiting (in the workers' line, the links' line, or being fetched) and not already
+        in the fast lane; it keeps its submit's order among the fast lane's jobs, and runs as a Pro job does
+        from here on (the fast read in melody mode, the separation's first turn). A job the journal hands
+        back after a restart comes back in its own lane. False when there was nothing to move.
+        """
+        high = _PRIORITY_RANK[PRIORITY_HIGH]
+        with self._cv:
+            job = self._jobs.get(job_id)
+            if job is None or job.status != STATUS_PENDING or job.priority == PRIORITY_HIGH:
+                return False
+            old = (job.rank, job.seq)
+            for heap in (self._pending, self._fetches):
+                for i, (rank, seq, fn) in enumerate(heap):
+                    if (rank, seq) == old:
+                        heap[i] = (high, seq, fn)
+                        heapq.heapify(heap)
+                        if job.id in self._fetched_ids:
+                            # A fetched song waiting for a worker: its lane's count moves with it.
+                            self._fetched_waiting[rank] -= 1
+                            self._fetched_waiting[high] = self._fetched_waiting.get(high, 0) + 1
+                        break
+                else:
+                    continue
+                break
+            # Being fetched, the job is in neither line: it joins the workers' line at its new place.
+            job.priority = PRIORITY_HIGH
+            job.rank = high
+            self._cv.notify_all()
+        self._line_moved()
+        return True
 
     def _take(self, pro_lane: bool, fetch: bool = False):
         """Block until there is an entry this worker may run, and pop it.
@@ -893,6 +930,7 @@ class JobQueue:
         """A fetched song (``links.FetchedAudio``), on an inference worker: isolated and transcribed."""
         with self._cv:
             self._fetched_waiting[job.rank] -= 1
+            self._fetched_ids.discard(job.id)
             self._cv.notify_all()  # the fetch threads may take the lane's next link
         self._left_line(job)
         job.status = STATUS_PROCESSING
