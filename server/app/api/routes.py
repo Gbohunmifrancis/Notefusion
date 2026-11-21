@@ -755,6 +755,17 @@ async def get_job(request: Request, job_id: str) -> JobResponse:
                        failure_stage=job.failure_stage, failure_code=job.failure_code)
 
 
+@router.post("/jobs/{job_id}/promote", summary="Move a waiting job into the fast lane (a rewarded ad's prize)")
+async def promote_job(request: Request, job_id: str) -> dict:
+    """The API's word that a free job's owner watched an ad for the fast lane: the job, still waiting, moves to
+    the Pro lane (``JobQueue.promote``). ``promoted`` is false when it had started, ended or was in it already."""
+    queue = _get_queue(request)
+    if queue.get(job_id) is None:
+        raise HTTPException(404, "Unknown or expired job id.")
+    promoted = queue.promote(job_id)
+    return {"promoted": promoted, "queue_position": queue.queue_position(job_id)}
+
+
 # A photo or PDF of printed music is a score too: its tune is read first (pipeline/sheet_reader.py).
 ACCEPTED_SCORE_SUFFIXES = {".musicxml", ".xml", ".mxl", ".mid", ".midi", ".abc", ".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 

@@ -609,6 +609,34 @@ internal sealed partial class TranscriptionApiClient(
         }
     }
 
+    public async Task<bool> PromoteJobAsync(string jobId, CancellationToken cancellationToken = default)
+    {
+        // AdMob's callback waits on this: a worker that does not answer at once leaves the job where it was.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            using var response = await http.PostAsync($"v1/jobs/{Uri.EscapeDataString(jobId)}/promote", content: null, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+                return false;
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(timeout.Token), cancellationToken: timeout.Token);
+            return doc.RootElement.TryGetProperty("promoted", out var promoted) && promoted.ValueKind == System.Text.Json.JsonValueKind.True;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
+        catch (Exception ex) when (OutboundFailure.IsUnanswered(ex, cancellationToken))
+        {
+            return false;
+        }
+    }
+
     internal static Result<TranscriptionJobDto> MapJob(string jobId, JobResponse wire)
     {
         var status = wire.Status.ToLowerInvariant() switch

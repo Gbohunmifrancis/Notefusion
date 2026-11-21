@@ -318,3 +318,118 @@ export function collapsibleOnce(): boolean {
   collapsibleAsked = true;
   return true;
 }
+
+// ─── The rewarded interstitial ──────────────────────────────────────────────
+
+/** The account as the rewarded interstitial reads it: the server's `Subscription`, or any part of it. */
+export interface InterstitialAccount {
+  isActive?: boolean;
+  showAds?: boolean;
+  adRewardedInterstitialUnitId?: string | null;
+  fastLaneAdsLeft?: number | null;
+}
+
+/**
+ * The rewarded interstitial: shown at a break (never mid-task) after its intro's countdown, which names the prize and
+ * lets the singer skip it. For a free account the server shows ads to; never for Pro.
+ */
+export function interstitialUnit(account: InterstitialAccount | null | undefined): string | null {
+  if (!account?.showAds || account.isActive) return null;
+  const unit = account.adRewardedInterstitialUnitId?.trim();
+  return unit ? unit : null;
+}
+
+/** Seconds the intro counts down before the ad plays (AdMob's rule: a rewarded interstitial is announced, and skippable). */
+export const INTRO_SECONDS = 5;
+
+/** Practice's break offers it at most once in this many marked takes. */
+export const BREAK_EVERY_TAKES = 3;
+
+/**
+ * What Practice's break would win, after a marked take, on its way to the next drill: a heart back while one is missing
+ * (and a heart ad is left), else that take's XP doubled when it was marked 80 or more and its XP was not doubled yet;
+ * none otherwise, or within `BREAK_EVERY_TAKES` takes of the last offer.
+ */
+export function breakPrize(
+  take: {
+    score: number;
+    sessionId?: string | null;
+    doubleXp?: number | null;
+    hearts?: (PracticeAdHearts & { hearts: number; max: number }) | null;
+  } | null | undefined,
+  takesSinceOffer: number,
+  doubled: ReadonlySet<string>,
+): { target: string; kind: "hearts" | "xp" } | null {
+  if (!take || takesSinceOffer < BREAK_EVERY_TAKES) return null;
+  const h = take.hearts;
+  if (!h || h.unlimited) return null;
+  if (h.hearts < h.max && h.heartAdsLeft > 0) return { target: HEART_TARGET, kind: "hearts" };
+  if (take.score >= DOUBLE_XP_FROM && take.sessionId && !doubled.has(take.sessionId) && h.doubleXpAdsLeft > 0 && (take.doubleXp ?? 0) > 0)
+    return { target: xpTarget(take.sessionId), kind: "xp" };
+  return null;
+}
+
+/** The fast lane for a job already waiting: `lane:<jobId>` (the server's `RewardedAds.LaneKind`). */
+export function laneTarget(jobId: string): string {
+  return `lane:${jobId}`;
+}
+
+/** How long a job has waited in line before its fast lane is offered: never the moment it is sent. */
+export const LANE_OFFER_AFTER_MS = 4000;
+
+/**
+ * Whether a job waiting in line may be offered the fast lane: queued behind at least one other, not sent in the fast lane
+ * already, not a guest's preview, one of the day's fast lanes left, and not offered for this job before.
+ */
+export function laneOfferDue(job: {
+  stage?: string | null;
+  queuePosition?: number | null;
+  inFastLane: boolean;
+  guest: boolean;
+  offered: boolean;
+  adsLeft?: number | null;
+}): boolean {
+  return (
+    job.stage === "queued" &&
+    (job.queuePosition ?? 0) >= 1 &&
+    !job.inFastLane &&
+    !job.guest &&
+    !job.offered &&
+    typeof job.adsLeft === "number" &&
+    job.adsLeft > 0
+  );
+}
+
+/** The intro's words: what the ad wins, then the countdown. */
+export function introWords(prize: "hearts" | "xp" | "lane", extra?: { xp?: number | null; place?: number | null }): {
+  title: string;
+  body: string;
+} {
+  switch (prize) {
+    case "hearts":
+      return { title: "Get a heart back", body: "Watch a short ad and a heart comes back." };
+    case "xp":
+      return {
+        title: extra?.xp ? `Double your +${extra.xp} XP` : "Double this take's XP",
+        body: "Watch a short ad and this take's XP counts twice.",
+      };
+    case "lane": {
+      const ahead = extra?.place ?? 0;
+      return {
+        title: "Jump the queue",
+        body:
+          ahead > 0
+            ? `${ahead === 1 ? "One take is" : `${ahead} takes are`} ahead of yours. Watch a short ad and yours goes in the fast lane.`
+            : "Watch a short ad and your take goes in the fast lane.",
+      };
+    }
+  }
+}
+
+/** The countdown line: "Ad starts in 5". */
+export function introCountdown(seconds: number): string {
+  return `Ad starts in ${Math.max(0, Math.ceil(seconds))}`;
+}
+
+export const LANE_MOVED = "Moved to the fast lane.";
+export const LANE_NOT_YET = "We couldn't confirm the ad yet, so your take may stay in the usual lane.";

@@ -102,6 +102,7 @@ import { GameTiles } from "../components/practice/GameTiles";
 import { PracticeTopBar } from "../components/practice/PracticeTopBar";
 import { OutOfHearts } from "../components/practice/OutOfHearts";
 import { DoubleXp } from "../components/practice/DoubleXp";
+import { useBreakAd } from "../lib/useBreakAd";
 import { HeartLoss } from "../components/practice/HeartLoss";
 import { marksMayStart, recordTake, refreshHearts, setHearts, useHearts } from "../lib/practiceHearts";
 import { QuestsCard } from "../components/practice/QuestsCard";
@@ -161,6 +162,7 @@ export function PracticeScreen() {
   /** The microphone was refused for good: only the phone's settings can turn it on now. */
   const [micBlocked, setMicBlocked] = useState(false);
   const [grade, setGrade] = useState<GradeResult | null>(null);
+  const breakAd = useBreakAd(setProgress);
   /** While a take is marked (board s-practice-fun/s2): sending it, the server checking it, or a slow connection's wait. */
   const [marking, setMarking] = useState<"upload" | "check" | "slow">("upload");
 
@@ -638,8 +640,13 @@ export function PracticeScreen() {
   /** The drill card's main button, and START on the path: send the kept take again, on to the next drill, or sing. */
   function mainAction() {
     if (resendable) sendAgain();
-    else if (onward && !onward.same) void goNext();
-    else void sing();
+    else if (onward && !onward.same) {
+      // A break on the way to the next drill: a free singer may be shown the rewarded interstitial's intro first.
+      const take = grade
+        ? { score: grade.score, sessionId: grade.sessionId, doubleXp: grade.doubleXp, hearts: grade.hearts, totalXp: grade.reward?.xp ?? null }
+        : null;
+      breakAd.before(take, () => void goNext());
+    } else void sing();
   }
 
   /** START: the drill card comes into view (its notes are what is sung) and its main action starts. */
@@ -966,6 +973,7 @@ export function PracticeScreen() {
         ) : null}
       </Screen>
 
+      {breakAd.intro}
       <Confetti burst={burst} reduceMotion={reduceMotion} />
       <Moments batch={moments} reduceMotion={reduceMotion} onPlaying={setMomentPiece} />
 

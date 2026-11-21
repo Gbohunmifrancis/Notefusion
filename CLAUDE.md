@@ -889,7 +889,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `SubscriptionDto.fastLaneAdsLeft` beside it only; a build without AdMob, `lib/ads` `adsInstalled`, offers no rewarded ad): the account's next upload, mic take or
   linked song sent within 10 minutes goes in the fast lane once (`FastLaneAds`, read under the submit's quota-gate lease,
   `RewardedAdGrant.UsedAtUtc` stamped in the job's own save; a repeat by `Idempotency-Key` spends none; previews and the
-  studio never), the job card saying "Fast lane" on the phone's word. Caps are per kind, granted rows in a rolling 24 h:
+  studio never), the job card saying "Fast lane" on the phone's word. The rewarded interstitial
+  (`Ads__AndroidRewardedInterstitialUnitId` → `SubscriptionDto.adRewardedInterstitialUnitId`, beside `showAds` only; the same
+  signed callback) is only ever shown after its intro (`components/ads/AdIntro`: the prize named, "Ad starts in 5", Skip):
+  Practice's break (`lib/useBreakAd`, `adRules.breakPrize`: on Continue after a marked take, at most once in 3 marked takes,
+  a heart back while one is missing, else that take's XP doubled when marked 80+ and not doubled by its own button), and a
+  free job waiting behind another on Record (`lib/useLaneAd`, `adRules.laneOfferDue`: after 4 s in line, once a job;
+  `customData` `lane:<jobId>`, granted only for the account's own unsettled job when the worker moved it,
+  `POST /v1/jobs/{id}/promote` → `JobQueue.promote`, which puts it in the Pro lane keeping its order among the Pro jobs; a
+  job the journal hands back after a restart returns in its own lane). The two fast lanes share one cap
+  (`RewardedAds.IsFastLane`, `FastLaneAds.LeftAsync`). Caps are per kind, granted rows in a rolling 24 h:
   5 unlocks (`job:`/`sheet:`, `RewardedAds.PerDay`), 10 hearts, 5 double XP (`PracticeRules`), 3 fast lanes
   (`RewardedAds.FastLaneAdsPerDay`). Never ads on a person's own sheet, while the microphone records (`lib/micLive`: every
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before

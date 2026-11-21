@@ -74,15 +74,25 @@ const LOAD_TIMEOUT_MS = 20_000;
  * and `customData`, and the server grants what it names), `dismissed` when closed before, `failed` when none could be
  * loaded or shown, `blocked` when a microphone in the app was recording.
  */
-export async function watchRewardedAd(unitId: string, userId: string, customData: string): Promise<RewardOutcome> {
+export async function watchRewardedAd(
+  unitId: string,
+  userId: string,
+  customData: string,
+  format: "rewarded" | "rewarded_interstitial" = "rewarded",
+): Promise<RewardOutcome> {
   // Never over a take, nor into one: asked before the ad loads and again the moment it would show.
   if (micRecording()) return "blocked";
   const s = adsSdk();
   if (!s || !(await adsReady())) return "failed";
   return new Promise<RewardOutcome>((resolve) => {
-    let ad: ReturnType<Sdk["RewardedAd"]["createForAdRequest"]>;
+    // A rewarded interstitial (shown at a break after its intro, `components/ads/AdIntro`) is loaded, earned and
+    // verified as a rewarded ad is; only its format differs.
+    let ad: ReturnType<Sdk["RewardedAd"]["createForAdRequest"]> | ReturnType<Sdk["RewardedInterstitialAd"]["createForAdRequest"]>;
     try {
-      ad = s.RewardedAd.createForAdRequest(unitId, { serverSideVerificationOptions: { userId, customData } });
+      const options = { serverSideVerificationOptions: { userId, customData } };
+      ad = format === "rewarded_interstitial"
+        ? s.RewardedInterstitialAd.createForAdRequest(unitId, options)
+        : s.RewardedAd.createForAdRequest(unitId, options);
     } catch {
       resolve("failed");
       return;
@@ -110,7 +120,7 @@ export async function watchRewardedAd(unitId: string, userId: string, customData
       ad.addAdEventListener(s.RewardedAdEventType.EARNED_REWARD, () => {
         earned = true;
       }),
-      ad.addAdEventListener(s.AdEventType.OPENED, () => logAppEvent("ad_impression", { format: "rewarded" })),
+      ad.addAdEventListener(s.AdEventType.OPENED, () => logAppEvent("ad_impression", { format })),
       ad.addAdEventListener(s.AdEventType.CLOSED, () => done(earned ? "earned" : "dismissed")),
       ad.addAdEventListener(s.AdEventType.ERROR, () => done("failed")),
     );

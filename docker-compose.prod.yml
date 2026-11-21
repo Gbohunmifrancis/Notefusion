@@ -297,6 +297,7 @@ services:
       Ads__AndroidTabBannerUnitId: ${Ads__AndroidTabBannerUnitId:-}
       Ads__AndroidHymnBannerUnitId: ${Ads__AndroidHymnBannerUnitId:-}
       Ads__AndroidNativeUnitId: ${Ads__AndroidNativeUnitId:-}
+      Ads__AndroidRewardedInterstitialUnitId: ${Ads__AndroidRewardedInterstitialUnitId:-}
       # A planned move (docs/BACKUP_AND_MIGRATION.md): true answers every write with a 503. The deploy wrote it to
       # .env from MAINTENANCE_READ_ONLY all along, but nothing here passed it in, so the switch did nothing.
       Maintenance__ReadOnly: ${Maintenance__ReadOnly:-false}

@@ -177,7 +177,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 AdFastLaneUnitId: fastUnit,
                 AdTabBannerUnitId: showAds ? Unit(_ads.AndroidTabBannerUnitId, _ads.AndroidBannerUnitId) : null,
                 AdHymnBannerUnitId: showAds ? Unit(_ads.AndroidHymnBannerUnitId, _ads.AndroidBannerUnitId) : null,
-                AdNativeUnitId: showAds ? Unit(_ads.AndroidNativeUnitId) : null);
+                AdNativeUnitId: showAds ? Unit(_ads.AndroidNativeUnitId) : null,
+                AdRewardedInterstitialUnitId: showAds ? Unit(_ads.AndroidRewardedInterstitialUnitId) : null);
         }
 
         var plan = await _db.Plans.FirstOrDefaultAsync(p => p.Id == sub.PlanId, ct);
@@ -214,7 +215,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             AdFastLaneUnitId: memberFastUnit,
             AdTabBannerUnitId: memberAds ? Unit(_ads.AndroidTabBannerUnitId, _ads.AndroidBannerUnitId) : null,
             AdHymnBannerUnitId: memberAds ? Unit(_ads.AndroidHymnBannerUnitId, _ads.AndroidBannerUnitId) : null,
-            AdNativeUnitId: memberAds ? Unit(_ads.AndroidNativeUnitId) : null);
+            AdNativeUnitId: memberAds ? Unit(_ads.AndroidNativeUnitId) : null,
+            AdRewardedInterstitialUnitId: memberAds ? Unit(_ads.AndroidRewardedInterstitialUnitId) : null);
     }
 
     /// <summary>

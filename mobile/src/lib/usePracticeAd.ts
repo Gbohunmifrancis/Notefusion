@@ -15,6 +15,7 @@ import { adsInstalled, watchRewardedAd } from "./ads";
 import { useAuth } from "./auth";
 import { setHearts, setPracticeAdShowing } from "./practiceHearts";
 import { useSubscription } from "./subscription";
+import { noteDoubled } from "./useBreakAd";
 import { showToast } from "./toast";
 
 export interface PracticeAd {
@@ -137,7 +138,10 @@ export function useDoubleXpAd(take: DoublableTake | null, onProgress?: (p: Pract
     () => practiceApi.progress().then((p) => p.xp).catch(() => totalXp),
     [totalXp],
   );
-  const onEarned = useCallback(() => setUsed(sessionId), [sessionId]);
+  const onEarned = useCallback(() => {
+    setUsed(sessionId);
+    noteDoubled(sessionId);
+  }, [sessionId]);
   const ad = useRewardedPractice(
     offered ? practiceRewardUnit(subscription) : null,
     sessionId ? xpTarget(sessionId) : null,
