@@ -60,6 +60,30 @@ public class AppAdsTests
     }
 
     [Fact]
+    public async Task Each_placement_has_its_own_unit_or_the_banner_unit_and_native_only_its_own()
+    {
+        using var h = new TestHarness(Now);
+        var spent = Seed(h);
+        TrialFixtures.SpendTrial(h, spent.Id);
+
+        var shared = await Read(h, spent, On());
+        Assert.Equal((Unit, Unit), (shared.AdTabBannerUnitId, shared.AdHymnBannerUnitId));
+        Assert.Null(shared.AdNativeUnitId);
+
+        var own = await Read(h, spent, new AdsSettings
+        {
+            Enabled = true, AndroidBannerUnitId = Unit, AndroidTabBannerUnitId = " tab ", AndroidHymnBannerUnitId = "hymn",
+            AndroidNativeUnitId = "native",
+        });
+        Assert.Equal(("tab", "hymn", "native"), (own.AdTabBannerUnitId, own.AdHymnBannerUnitId, own.AdNativeUnitId));
+
+        var trial = Seed(h, "trial@example.com"); // its trial unspent: no ads, so no units
+        var none = await Read(h, trial, new AdsSettings { Enabled = true, AndroidBannerUnitId = Unit, AndroidNativeUnitId = "native" });
+        Assert.Null(none.AdTabBannerUnitId);
+        Assert.Null(none.AdNativeUnitId);
+    }
+
+    [Fact]
     public async Task The_test_half_no_longer_decides()
     {
         using var h = new TestHarness(Now);

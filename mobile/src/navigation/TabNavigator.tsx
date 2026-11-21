@@ -91,7 +91,7 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const current = state.routes[state.index]?.name;
   // The banner strip above the bar (lib/adRules): Home, Library and Hymns, for a free account shown ads.
   const bannerUnit = stripBannerUnit(
-    { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+    { showAds: subscription?.showAds, bannerUnitId: subscription?.adTabBannerUnitId ?? subscription?.adBannerUnitId },
     { tab: current, dataSaver },
   );
 

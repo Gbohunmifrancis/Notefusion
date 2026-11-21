@@ -813,7 +813,7 @@ export function ResultScreen({ route, navigation }: Props) {
    * person's own sheets. Its height lifts the dock, the Save button and the sheet's end, so it covers nothing.
    */
   const hymnAdUnit = guest || example ? null : hymnBannerUnit(
-    { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+    { showAds: subscription?.showAds, bannerUnitId: subscription?.adHymnBannerUnitId ?? subscription?.adBannerUnitId },
     { openedFrom, dataSaver },
   );
   const [hymnAdRoom, setHymnAdRoom] = useState(0);

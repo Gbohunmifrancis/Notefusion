@@ -150,7 +150,16 @@ public sealed record SubscriptionDto(
     /// The AdMob rewarded ad unit the fast lane plays (its own unit, else the practice unit), only beside
     /// <see cref="ShowAds"/>; null otherwise or while none is set.
     /// </summary>
-    string? AdFastLaneUnitId = null);
+    string? AdFastLaneUnitId = null,
+    /// <summary>
+    /// The banner unit for the strip above the tab bar (its own unit, else <see cref="AdBannerUnitId"/>), only beside
+    /// <see cref="ShowAds"/>.
+    /// </summary>
+    string? AdTabBannerUnitId = null,
+    /// <summary>The banner unit under a hymn's player (its own unit, else <see cref="AdBannerUnitId"/>), only beside <see cref="ShowAds"/>.</summary>
+    string? AdHymnBannerUnitId = null,
+    /// <summary>The native ad unit for the Library and Hymns lists, only beside <see cref="ShowAds"/>; null while none is set.</summary>
+    string? AdNativeUnitId = null);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(
