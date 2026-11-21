@@ -684,6 +684,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   never a staged one) into `AppReleaseSettings.FromStore`, which answers when newer than `AppRelease__LatestBuild`, and the
   same sweep pushes older phones "NoteFusion 1.x is out" once a build. `minimumBuild` is only ever the deploy variable
   `APP_MINIMUM_BUILD` (`AppRelease__MinimumBuild`, 0 = block nobody): raise it only once the replacement is live on Play.
+  Update now opens Google Play's own in-app update screen where Play offers one (expo-in-app-updates 0.12.0, the SDK 56
+  line, an "immediate" update: download, install, restart without leaving the app; loaded lazily, a store build from 75),
+  else the Play listing; "Update required" shows itself again after its button, so leaving the update unfinished never
+  frees the app.
   Offline, JS only (no netinfo): opened/saved sheets are kept per account in `documents/offline/` (`lib/offlineLibrary`, pure `sheetCache`; pins exempt from the 8 MB cap; wiped on sign-out) and used on NETWORK_* errors. No take is lost (board 13): every one (never a link) is written ahead into `lib/outbox` (pure `sendQueue`) before its upload — audio moved to app storage beside a synchronous `<id>.json` record, a mic take `held` from the moment it stops while it is asked what it is — sent at once under an `Idempotency-Key` (`sendKey`: the take's id, a new suffix per job it left behind) and followed on the Record screen by `lib/useTakeSend` ("Kept on this phone" card when the connection drops, "Sending it again" card when the job is lost; no dialogs), and in "On its way" (`components/library/OnItsWay`: the Library above its sheets, Home above Recent, so a Listen take sent with the app closed is in sight on the screen it opens on); the audio stays until the job is done. A job lost (`errorCode: "JOB_LOST"`; the old sentences only as a fallback) or unanswered 4.5 h after sending is re-sent at once, a 5xx (or an answer without the API's own error code) on the backoff, at most twice; the token is refreshed before an upload when it has under 2 minutes left (`refreshIfDue`), so a take sent long after the app was last open is not uploaded twice; the network is waited out however long; the recording's failures and refusals wait for Try again/Delete.
   Android pays through Google Play (board h-play; a store build, expo-iap pinned) once `sellsOnPlay`: the server can
   confirm Play purchases (`GET /api/billing/google-play/status`, its service account set) and Play sells the products;
@@ -707,7 +711,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   so raise them with it); Mintegral's SDK from its own repository and its keep rules in expo-build-properties. A network is
   called only once it is in a mediation group in the AdMob console. An OTA for a store build made before mediation (74 and
   earlier): `mobile-ota.yml` `without_mediation` runs `scripts/ota-without-mediation.mjs` (the plugin and the Mintegral
-  settings out of app.json, giving that build's runtime; `without_ads` runs it too).
+  settings out of app.json, lib/appUpdate's require of expo-in-app-updates stubbed, the package uninstalled: that build's
+  runtime; `without_ads` does it too).
   An OTA for the store build made before ads (#357): `mobile-ota.yml` `without_ads` runs `scripts/ota-without-ads.mjs` (the app.json plugin back to `./plugins/withRemoveAdId`, restored from `scripts/before-ads`, the AdMob package uninstalled, `lib/ads` without its require), which gives that build's runtime; pass it with that build's `build_run_id`.
   **Listen from anywhere** (Android, boards r-listen; `modules/notefusion-listen`, beside "Find the key"): a take recorded
   over any other app and sent as a Record-screen take. Three ways in: the floating button (`OverlayUi`, plain Android

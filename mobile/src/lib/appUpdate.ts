@@ -80,7 +80,45 @@ function storeUrl(info: AppVersionInfo): string | null {
   return url && url.length > 0 ? url : null;
 }
 
+type InAppUpdates = typeof import('expo-in-app-updates');
+let inApp: InAppUpdates | null | undefined;
+
+/**
+ * Google Play's in-app update (expo-in-app-updates, a store build from build 75): null in a build without it, on iOS, or
+ * in Expo Go. Loaded lazily, as lib/ads loads AdMob, so an update reaching an older build simply opens the listing.
+ */
+function inAppUpdates(): InAppUpdates | null {
+  if (inApp !== undefined) return inApp;
+  inApp = null;
+  if (Platform.OS !== 'android') return inApp;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    inApp = require('expo-in-app-updates') as InAppUpdates;
+  } catch {
+    inApp = null;
+  }
+  return inApp;
+}
+
+/**
+ * Google's own update screen where Play offers it: it downloads the new build, installs it and restarts the app, without
+ * the person leaving it (an "immediate" update). True when it started; false when Play has nothing to offer this install
+ * (a sideloaded build, a store that has not caught up, a build without the module), so the caller opens the listing.
+ */
+async function startInAppUpdate(): Promise<boolean> {
+  const play = inAppUpdates();
+  if (!play) return false;
+  try {
+    const offered = await play.checkForUpdate();
+    if (!offered.updateAvailable || offered.immediateAllowed === false) return false;
+    return await play.startUpdate(true);
+  } catch {
+    return false;
+  }
+}
+
 async function openStore(info: AppVersionInfo): Promise<void> {
+  if (await startInAppUpdate()) return;
   const url = storeUrl(info);
   if (!url) return;
   await Linking.openURL(url).catch(() => undefined);
@@ -128,6 +166,28 @@ async function snooze(build: number): Promise<void> {
 }
 
 /**
+ * "Update required": no cancel, no backdrop dismiss, back button dead. The only way on is the update (Google's own screen
+ * where Play offers it, else the store listing), which is the truth of the situation: this build is below what the server
+ * will serve. A tap closes the sheet, so it comes straight back once the update screen or the store has been left
+ * without updating; an update that installs restarts the app on the new build.
+ */
+function showBlocked(info: AppVersionInfo, notes: string | undefined): void {
+  showDialog({
+    title: 'Update required',
+    message: notes || 'This version of NoteFusion is no longer supported. Update to keep transcribing.',
+    icon: 'update',
+    blocking: true,
+    actions: [
+      {
+        label: 'Update now',
+        icon: 'external',
+        onPress: () => void openStore(info).finally(() => showBlocked(info, notes)),
+      },
+    ],
+  });
+}
+
+/**
  * Checks, and prompts if there is something to say. Safe to call repeatedly — the snooze and
  * the caller's own throttle keep it quiet.
  */
@@ -139,17 +199,7 @@ export async function promptForUpdateIfNeeded(): Promise<void> {
   const notes = info.releaseNotes?.trim();
 
   if (state === 'blocked') {
-    // No cancel, no backdrop dismiss, back button dead. The only way on is the store, which
-    // is the truth of the situation: this build is below what the server will serve.
-    showDialog({
-      title: 'Update required',
-      message:
-        notes ||
-        'This version of NoteFusion is no longer supported. Update to keep transcribing.',
-      icon: 'update',
-      blocking: true,
-      actions: [{ label: 'Update now', icon: 'external', onPress: () => void openStore(info) }],
-    });
+    showBlocked(info, notes);
     return;
   }
 
