@@ -36,7 +36,7 @@ on:
         type: boolean
         default: false
       without_mediation:
-        description: "For a store build made before AdMob mediation (build 74 and earlier): take the mediation adapters out first, so the update has that build's runtime"
+        description: "For a store build made before AdMob mediation and the in-app update (build 74 and earlier): take both out first, so the update has that build's runtime"
         type: boolean
         default: false
 
@@ -88,6 +88,10 @@ jobs:
           if [ "$WITHOUT_ADS" = "true" ]; then
             node scripts/ota-without-ads.mjs
             npm uninstall react-native-google-mobile-ads --no-audit --no-fund
+          fi
+          # Google's in-app update (expo-in-app-updates) came with mediation: a build before one is before the other.
+          if [ "$WITHOUT_MEDIATION" = "true" ] || [ "$WITHOUT_ADS" = "true" ]; then
+            npm uninstall expo-in-app-updates --no-audit --no-fund
           fi
           npm install --global eas-cli@25.3.0
           python -m pip install --quiet "google-auth[requests]==2.40.3"
