@@ -12,5 +12,6 @@ public interface IJwtTokenService
     /// Which client the sign-in came from (<c>ClientKinds</c>), written as the <c>nf_client</c> claim: the admin policy
     /// asks a phone's token for its unlocked Admin pass. Null writes none.
     /// </param>
-    AccessToken GenerateAccessToken(User user, string? client = null);
+    /// <param name="sessionId">The admin session the token belongs to, written as the <c>sid</c> claim; null writes none.</param>
+    AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null);
 }

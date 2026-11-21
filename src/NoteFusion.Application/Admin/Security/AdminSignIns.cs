@@ -92,14 +92,16 @@ public static class AdminSignInRules
 /// <summary>Records a sign-in to an admin account, for the security alert to look at. Nothing for anyone else.</summary>
 public static class AdminSignInRecorder
 {
-    public static void Record(IApplicationDbContext db, User user, string method, string? client, IClientApp? app, IClientIpAddress? ip, DateTime utcNow)
+    public static AdminSignIn? Record(IApplicationDbContext db, User user, string method, string? client, IClientApp? app, IClientIpAddress? ip, DateTime utcNow)
     {
         if (user.Role != UserRole.Admin)
-            return;
+            return null;
         var address = ip?.Current;
-        db.AdminSignIns.Add(AdminSignIn.Record(
+        var signIn = AdminSignIn.Record(
             user.Id, method, client, app?.Platform ?? (client == "phone" ? "Phone app" : null),
-            AdminNetworkKeys.AddressKey(address), AdminNetworkKeys.NetworkKey(address), utcNow));
+            AdminNetworkKeys.AddressKey(address), AdminNetworkKeys.NetworkKey(address), utcNow);
+        db.AdminSignIns.Add(signIn);
+        return signIn;
     }
 }
 
@@ -246,7 +248,12 @@ public sealed class AdminLockdown
     /// <summary>The passkeys this close before the sign-in still count as the intruder's (a clock's few seconds).</summary>
     private static readonly TimeSpan PasskeySlack = TimeSpan.FromMinutes(1);
 
-    public async Task SecureAsync(AdminSignIn signIn, CancellationToken ct)
+    /// <param name="byAdmin">
+    /// The admin who locked the account down from the console's Security page; null when the account's own admin said a
+    /// sign-in was not them.
+    /// </param>
+    /// <returns>The admin sessions it ended.</returns>
+    public async Task<IReadOnlyList<Guid>> SecureAsync(AdminSignIn signIn, CancellationToken ct, User? byAdmin = null)
     {
         var now = _clock.UtcNow;
         var user = await _db.Users.FirstAsync(u => u.Id == signIn.UserId, ct);
@@ -254,6 +261,7 @@ public sealed class AdminLockdown
         // Every session: the refresh tokens, and the access tokens in hand (refused from now by their issue time).
         user.EndSessions(now);
         await RefreshTokenRevocation.RevokeAllAsync(_db, user.Id, now, ct);
+        var sessions = await AdminSessionEnding.EndAllAsync(_db, null, user.Id, byAdmin?.Id, "The account was locked down", now, ct);
         await AdminCredentials.RevokeDevicesAsync(_db, user.Id, now, ct);
         var since = signIn.AtUtc - PasskeySlack;
         var passkeys = await _db.Passkeys.Where(p => p.UserId == user.Id && p.CreatedAtUtc >= since).ExecuteDeleteAsync(ct);
@@ -269,16 +277,18 @@ public sealed class AdminLockdown
             _db.BlockedAddresses.Add(BlockedAddress.Block(key, $"A sign-in to {user.FullName}'s admin account they said was not them", null, now));
             blocked = true;
         }
+        var done = $"every session ended, devices retired, {passkeys} new passkey(s) removed, the password reset{(blocked ? ", the address blocked for 30 days" : "")}.";
         _db.AdminAuditLogs.Add(AdminAuditLog.Record(
-            user.Id, user.Email, AdminAuditAction.SecureAdminAccount, user.Id, user.Email, null,
-            $"Said a sign-in ({signIn.Device}, {signIn.Method}) was not them: every session ended, devices retired, {passkeys} new passkey(s) removed, the password reset{(blocked ? ", the address blocked for 30 days" : "")}.",
+            byAdmin?.Id ?? user.Id, byAdmin?.Email ?? user.Email, AdminAuditAction.SecureAdminAccount, user.Id, user.Email, null,
+            byAdmin is null ? $"Said a sign-in ({signIn.Device}, {signIn.Method}) was not them: {done}" : $"Locked the account down from the Security page: {done}",
             null, now));
         await _db.SaveChangesAsync(ct);
         _blocked.Forget();
 
         var resetUrl = $"{_auth.ResetPasswordUrl.TrimEnd('/')}?token={Uri.EscapeDataString(resetToken)}&email={Uri.EscapeDataString(user.Email)}";
         await _email.SendPasswordResetAsync(new EmailRecipient(user.Email, user.FullName), resetUrl, ct);
-        await _notices.SecuredAsync(user, signIn, passkeys, blocked, ct);
+        await _notices.SecuredAsync(user, signIn, passkeys, blocked, ct, byAdmin);
+        return sessions;
     }
 
     /// <summary>The reset link's hash, as <c>ForgotPasswordCommand</c> keeps it.</summary>
@@ -432,7 +442,7 @@ public sealed class AdminSecurityNotices
     }
 
     /// <summary>The account was secured: everyone told, by email, on the console and on their phones.</summary>
-    public async Task SecuredAsync(User owner, AdminSignIn signIn, int passkeysRemoved, bool blocked, CancellationToken ct)
+    public async Task SecuredAsync(User owner, AdminSignIn signIn, int passkeysRemoved, bool blocked, CancellationToken ct, User? byAdmin = null)
     {
         var done = "<ul><li>Every session was signed out, on every device.</li><li>Remembered browsers and phone keys were retired.</li>"
                    + (passkeysRemoved > 0 ? $"<li>{passkeysRemoved} passkey(s) added since that sign-in were removed.</li>" : "")
@@ -446,11 +456,17 @@ public sealed class AdminSecurityNotices
                 new EmailRecipient(admin.Email, admin.FullName),
                 mine ? "Your NoteFusion admin account is secured" : $"{First(owner)}'s admin account was secured",
                 mine ? "Your account is secured" : $"{First(owner)}'s account was secured",
-                $"<p>{Enc(mine ? "You said" : First(owner) + " said")} the sign-in from <strong>{Enc(signIn.Device)}</strong> ({Enc(When(signIn.AtUtc))}) wasn't them.</p>{done}"
+                (byAdmin is null
+                    ? $"<p>{Enc(mine ? "You said" : First(owner) + " said")} the sign-in from <strong>{Enc(signIn.Device)}</strong> ({Enc(When(signIn.AtUtc))}) wasn't them.</p>{done}"
+                    : $"<p>{Enc(admin.Id == byAdmin.Id ? "You" : First(byAdmin))} locked {Enc(mine ? "your" : First(owner) + "'s")} admin account down from the console's Security page.</p>{done}")
                 + (mine ? "<p>Sign back in with your passkey, or choose a new password from the reset email.</p>" : ""),
                 null, null, ct);
         }
-        var alert = new WebPushNotification("Admin account secured", $"{First(owner)} said a sign-in wasn't them: every session ended, the password reset.", "nf-security-secured", "/settings", "security");
+        var alert = new WebPushNotification("Admin account secured",
+            byAdmin is null
+                ? $"{First(owner)} said a sign-in wasn't them: every session ended, the password reset."
+                : $"{First(byAdmin)} locked {First(owner)}'s account down: every session ended, the password reset.",
+            "nf-security-secured", "/security", "security");
         await AdminConsolePush.SendToAdminsAsync(_db, _webPush, alert, ct);
         var phones = await AdminAlertDevices.ReadAsync(AdminAlertDevices.Query(_db), _db, ct);
         if (phones.Count > 0)

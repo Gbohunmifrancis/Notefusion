@@ -6,8 +6,10 @@ namespace NoteFusion.Tests.Support;
 /// <summary>An in-test <see cref="ICurrentUser"/> whose identity the test controls directly.</summary>
 public sealed class StubCurrentUser : ICurrentUser
 {
-    public StubCurrentUser(Guid? userId = null, UserRole role = UserRole.User, string? email = null, string? fullName = null)
+    public StubCurrentUser(
+        Guid? userId = null, UserRole role = UserRole.User, string? email = null, string? fullName = null, Guid? sessionId = null)
     {
+        SessionId = sessionId;
         UserId = userId;
         Role = userId is null ? null : role;
         Email = email;
@@ -19,4 +21,5 @@ public sealed class StubCurrentUser : ICurrentUser
     public UserRole? Role { get; }
     public string? Email { get; }
     public string? FullName { get; }
+    public Guid? SessionId { get; }
 }

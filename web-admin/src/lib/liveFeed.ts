@@ -11,7 +11,8 @@
  * One stream per tab, whoever follows it: the notices and the Users page follow `changed`, the Blog section's drafting
  * cards follow `blog` (a batch of drafts moved), the Support page and its nav badge `support` (a message or a read), the
  * Mail page `inbox` (new mail came in), and the nav's unread badges `attention` (feedback that wants an answer, a video
- * ready to post) with `inbox` and `support`. A customer typing in the support chat is `support-typing`, handed with its
+ * ready to post) with `inbox` and `support`, and the Security page `security` (an admin session started, was placed or
+ * ended). A customer typing in the support chat is `support-typing`, handed with its
  * thread's id straight to `followSupportTyping`'s listeners (no fetch, so no settling).
  * `ready` and the fallback tell every follower.
  */
@@ -28,7 +29,7 @@ const SETTLE_MS = 1_000;
 const FALLBACK_MS = 60_000;
 const BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 
-export type LiveEvent = "changed" | "blog" | "support" | "inbox" | "attention";
+export type LiveEvent = "changed" | "blog" | "support" | "inbox" | "attention" | "security";
 
 type Follower = { event: LiveEvent; onChange: () => void; settle: ReturnType<typeof setTimeout> | null };
 

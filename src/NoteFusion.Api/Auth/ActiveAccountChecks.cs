@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.JsonWebTokens;
+using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Api.Auth;
@@ -39,10 +41,22 @@ public static class ActiveAccountChecks
             context.Fail("This session was ended.");
             return;
         }
+        // An admin session ended from the console's Security page: its access tokens are refused at once.
+        if (SessionIdOf(context.Principal) is { } sessionId
+            && services.GetService<EndedAdminSessions>() is { } ended
+            && await ended.IsEndedAsync(sessionId, services.GetRequiredService<IApplicationDbContext>(),
+                services.GetService<IDateTimeProvider>()?.UtcNow ?? DateTime.UtcNow, context.HttpContext.RequestAborted))
+        {
+            context.Fail("This session was ended.");
+            return;
+        }
         // An admin account is not usable from an address kept away from it, whatever token it shows.
         if (access.Role == UserRole.Admin && await AdminAddressBlock.IsBlockedAsync(context.HttpContext))
             context.Fail("This address is blocked.");
     }
+
+    internal static Guid? SessionIdOf(ClaimsPrincipal? principal)
+        => Guid.TryParse(principal?.FindFirstValue(AdminSession.Claim), out var id) ? id : null;
 
     internal static Guid? UserIdOf(ClaimsPrincipal? principal)
     {

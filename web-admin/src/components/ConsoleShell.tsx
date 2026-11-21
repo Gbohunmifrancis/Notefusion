@@ -31,6 +31,7 @@ import {
   ScrollText,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingCart,
   Sparkles,
   Sun,
@@ -138,6 +139,7 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
     label: "System",
     items: [
       { to: "/health", label: "System Health", icon: HeartPulse },
+      { to: "/security", label: "Security", icon: ShieldCheck },
       { to: "/flags", label: "Feature flags", icon: Flag },
       { to: "/audit-log", label: "Audit Log", icon: ScrollText },
       { to: "/settings", label: "Settings", icon: Settings },

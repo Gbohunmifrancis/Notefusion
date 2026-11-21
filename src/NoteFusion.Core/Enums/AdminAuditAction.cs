@@ -138,5 +138,11 @@ public enum AdminAuditAction
     PlaceLegalHold = 46,
 
     /// <summary>An admin lifted a legal hold; a closed account past its grace period is then erased on the next run.</summary>
-    LiftLegalHold = 47
+    LiftLegalHold = 47,
+
+    /// <summary>An admin ended one admin session from the Security page: its access and refresh tokens refused at once.</summary>
+    EndAdminSession = 48,
+
+    /// <summary>An admin signed an admin account out everywhere from the Security page: every session and token it holds ended.</summary>
+    SignOutAdminEverywhere = 49
 }

@@ -19,5 +19,8 @@ public static class AdminLiveFeed
     /// <summary>The event: a batch of blog drafts was queued, started, saved a draft or finished.</summary>
     public const string Blog = "blog";
 
+    /// <summary>The event: an admin session started, was placed or ended (the Security page reads its list again).</summary>
+    public const string Security = "security";
+
     public static void Tell(IJobEvents events, string name = Changed) => events.Publish(Key, new JobEvent(name));
 }

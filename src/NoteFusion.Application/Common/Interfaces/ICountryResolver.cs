@@ -26,3 +26,15 @@ public interface IGeoIpLookup
 {
     Task<string?> CountryForAsync(string ipAddress, CancellationToken ct = default);
 }
+
+/// <summary>Where an address appears to be, as far as the lookup could tell; any part may be unknown.</summary>
+public sealed record GeoPlace(string? City, string? Region, string? Country, string? Network);
+
+/// <summary>
+/// Turns an IP address into a city, region, country and network (the console's Security page, for admin sessions only),
+/// or null when the lookup failed. Never throws for the provider's sake.
+/// </summary>
+public interface IGeoPlaceLookup
+{
+    Task<GeoPlace?> PlaceForAsync(string ipAddress, CancellationToken ct = default);
+}

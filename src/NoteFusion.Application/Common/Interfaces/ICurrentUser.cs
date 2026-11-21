@@ -10,4 +10,7 @@ public interface ICurrentUser
     UserRole? Role { get; }
     string? Email { get; }
     string? FullName { get; }
+
+    /// <summary>The admin session the caller's token names (<c>AdminSession.Claim</c>); null for everyone else.</summary>
+    Guid? SessionId => null;
 }

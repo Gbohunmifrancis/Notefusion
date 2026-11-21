@@ -77,6 +77,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
             // The console follows a batch of drafts as it moves, not only when it is queued.
             if (entry.Entity is BlogGenerationRun && entry.State is EntityState.Added or EntityState.Modified)
                 staged.Blog = true;
+            // The Security page follows admin sessions as they start, are placed and end.
+            if (entry.Entity is AdminSession && entry.State is EntityState.Added or EntityState.Modified)
+                staged.Security = true;
             if (entry.State != EntityState.Added)
                 continue;
             switch (entry.Entity)
@@ -104,12 +107,15 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case AssistantTurn: // a question for Notes: the turn worker runs it at once
                     staged.Work.Add(Work.AssistantTurns);
                     break;
+                case AdminSession: // an admin signed in: where from is looked up at once
+                    staged.Work.Add(Work.AdminSessionPlaces);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;
             }
         }
-        if (staged.Work.Count > 0 || staged.Live || staged.Blog || staged.Attention)
+        if (staged.Work.Count > 0 || staged.Live || staged.Blog || staged.Attention || staged.Security)
             Pending.AddOrUpdate(context, staged);
         else
             Pending.Remove(context);
@@ -128,6 +134,8 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
             AdminLiveFeed.Tell(_events, AdminLiveFeed.Blog);
         if (staged.Attention)
             AdminLiveFeed.Tell(_events, AdminAttentionRules.FeedEvent);
+        if (staged.Security)
+            AdminLiveFeed.Tell(_events, AdminLiveFeed.Security);
     }
 
     private sealed class Staged
@@ -136,5 +144,6 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
         public bool Live { get; set; }
         public bool Blog { get; set; }
         public bool Attention { get; set; }
+        public bool Security { get; set; }
     }
 }

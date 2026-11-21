@@ -44,5 +44,14 @@ public sealed class GeoSettings
     /// </summary>
     public int TrustedProxyHops { get; set; } = 1;
 
+    /// <summary>
+    /// URL template for where an admin session's address is (<c>Geo__PlaceUrl</c>), with <c>{ip}</c> substituted: geojs.io's
+    /// JSON (<c>city</c>, <c>region</c>, <c>country</c>, <c>organization_name</c>), the same keyless provider as the country.
+    /// Asked only for admin sign-ins, by a background loop. Empty switches it off: sessions show the address alone.
+    /// </summary>
+    public string PlaceUrl { get; set; } = "https://get.geojs.io/v1/ip/geo/{ip}.json";
+
+    public bool PlaceIsConfigured => !string.IsNullOrWhiteSpace(PlaceUrl) && PlaceUrl.Contains("{ip}");
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(LookupUrl) && LookupUrl.Contains("{ip}");
 }

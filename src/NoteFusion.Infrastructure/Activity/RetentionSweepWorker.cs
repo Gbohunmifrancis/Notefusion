@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Commands;
@@ -12,7 +13,8 @@ namespace NoteFusion.Infrastructure.Activity;
 /// <summary>
 /// Every ten minutes, the two sweeps that keep people coming back: finished transcriptions nobody saved
 /// go into their owner's library (<see cref="AutoSaveFinishedTranscriptionsCommand"/>), and a Pro
-/// checkout left unfinished gets one email (<see cref="RemindAbandonedCheckoutsCommand"/>). Each runs in
+/// checkout left unfinished gets one email (<see cref="RemindAbandonedCheckoutsCommand"/>); and an admin session's address
+/// and place are forgotten after 90 days (<see cref="ForgetOldAdminSessionPlacesCommand"/>). Each runs in
 /// its own scope, so one failing does not stop the other; a failed run is logged and tried again on the
 /// next tick.
 /// </summary>
@@ -56,6 +58,8 @@ internal sealed class RetentionSweepWorker : BackgroundService
                 n => $"Kept {n} unsaved sheets", stoppingToken);
             await RunAsync("CheckoutReminders", new RemindAbandonedCheckoutsCommand(),
                 n => $"Sent {n} checkout reminders", stoppingToken);
+            await RunAsync("AdminSessionPlaces90d", new ForgetOldAdminSessionPlacesCommand(),
+                n => $"Forgot the address of {n} admin sessions", stoppingToken);
         }
     }
 

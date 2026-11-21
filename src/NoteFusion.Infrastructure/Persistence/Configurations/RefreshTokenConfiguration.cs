@@ -23,5 +23,7 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         // Index for revocation checks and the "revoke family" rotation sweep.
         builder.HasIndex(t => new { t.UserId, t.IsRevoked });
         builder.HasIndex(t => t.ReplacedByTokenId);
+        // An admin session's chain, revoked when the session is ended from the console.
+        builder.HasIndex(t => t.SessionId);
     }
 }

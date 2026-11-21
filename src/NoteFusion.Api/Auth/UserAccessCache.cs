@@ -39,7 +39,7 @@ public sealed record UserAccess(bool Exists, bool IsActive, UserRole Role, DateT
 /// demotion revoke the refresh tokens, which stops new access tokens, but without a look at the database
 /// the one in hand would keep working until it expired. This bounds that window to <see cref="Lifetime"/>.
 /// </remarks>
-public sealed class UserAccessCache
+public sealed class UserAccessCache : IUserAccessReset
 {
     /// <summary>How long an answer is reused. Also the longest a suspension or demotion takes to bite.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(30);
@@ -63,6 +63,9 @@ public sealed class UserAccessCache
         _cache.Set(key, access, Lifetime);
         return access;
     }
+
+    /// <summary>A change just saved (an admin signed out everywhere): read the account afresh on its next request.</summary>
+    public void Forget(Guid userId) => _cache.Remove(Key(userId));
 
     private static string Key(Guid userId) => $"user-access:{userId}";
 }
