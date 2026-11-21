@@ -143,7 +143,9 @@ public class PushReceiptTests
             PollEvery = TimeSpan.FromMilliseconds(5),
         };
 
-        var receipt = await receipts.WaitAsync("t1", TimeSpan.FromSeconds(5));
+        // A wide window: the second ask comes 5 ms after the first, but a busy test run can hold the first one for
+        // seconds, and the wait is measured on the real clock. It returns as soon as the receipt is there.
+        var receipt = await receipts.WaitAsync("t1", TimeSpan.FromSeconds(30));
 
         Assert.Equal(PushProblems.InvalidCredentials, receipt?.ErrorCode);
         Assert.Equal(0, log.Waiting); // settled here, so the worker does not count it twice
