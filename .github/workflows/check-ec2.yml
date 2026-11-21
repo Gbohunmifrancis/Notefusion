@@ -50,7 +50,7 @@ jobs:
             echo "== startup notes: backfills and refunds at the API's last start (last 24 h)"; docker logs -t notefusion-prod-api-1 --since 24h 2>&1 | grep -E "Handed back the charge|hand back the charges|canonical inbox" | tail -10 | cut -c1-300
             cd /opt/notefusion
             echo "== rewarded ads: AdMob's callbacks to the API and Caddy, the rows the server kept, what phones said (last 3 days)"
-            docker logs -t notefusion-prod-api-1 --since 72h 2>&1 | grep -i -E "admob|rewarded" | tail -40 | cut -c1-300
+            docker logs -t notefusion-prod-api-1 --since 72h 2>&1 | grep -i -E "admob|rewarded" | grep -v "Executed DbCommand" | tail -40 | cut -c1-300
             docker logs -t notefusion-prod-caddy-1 --since 72h 2>&1 | grep -i "admob/reward" | grep -o -E '"ts":[0-9.]+|"status":[0-9]+|"uri":"/api/ads/admob/reward[^&"]{0,0}' | paste - - - | tail -20
             docker compose -f docker-compose.prod.yml exec -T db psql -U notefusion -d notefusion -P pager=off -c "SELECT to_char(\"CreatedAtUtc\",'MM-DD HH24:MI') AS at, left(\"Target\",12) AS target, \"Granted\" AS granted, \"UsedAtUtc\" IS NOT NULL AS used FROM rewarded_ad_grants ORDER BY \"CreatedAtUtc\" DESC LIMIT 20;" || true
             docker compose -f docker-compose.prod.yml exec -T db psql -U notefusion -d notefusion -P pager=off -c "SELECT \"Name\" AS event, left(coalesce(\"Detail\",''),40) AS detail, count(*) AS n, to_char(max(\"OccurredAtUtc\"),'MM-DD HH24:MI') AS last FROM app_events WHERE (\"Name\" LIKE 'rewarded_ad%' OR \"Name\" = 'ad_impression') AND \"OccurredAtUtc\" > now() - interval '3 days' GROUP BY 1,2 ORDER BY 1,2;" || true

@@ -218,6 +218,22 @@ export async function pollUntil(
   return false;
 }
 
+/** After the quick checks, AdMob's callback can still be on its way: asked this often, this many times more. */
+export const REWARD_SLOW_EVERY_MS = 5000;
+export const REWARD_SLOW_CHECKS = 10;
+
+/**
+ * The wait for the server's word after a rewarded ad: the quick checks (8 × 1.5 s), then the slow ones (10 × 5 s), about a
+ * minute in all, as AdMob's signed callback is sometimes far behind the ad closing. True the moment `check` says yes.
+ */
+export async function rewardWait(
+  check: () => Promise<boolean>,
+  quick: { everyMs: number; times: number } = { everyMs: REWARD_CHECK_EVERY_MS, times: REWARD_CHECKS },
+  slow: { everyMs: number; times: number } = { everyMs: REWARD_SLOW_EVERY_MS, times: REWARD_SLOW_CHECKS },
+): Promise<boolean> {
+  return (await pollUntil(check, quick.everyMs, quick.times)) || pollUntil(check, slow.everyMs, slow.times);
+}
+
 /** The heart ad is counted once the hearts are more than they were just before it. */
 export function heartsRose(before: number | null | undefined, after: { hearts: number } | null | undefined): boolean {
   return typeof before === "number" && !!after && after.hearts > before;
