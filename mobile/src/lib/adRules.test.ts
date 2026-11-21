@@ -19,6 +19,8 @@ import {
   xpTarget,
   bannerUnit,
   adErrorLine,
+  hymnBannerUnit,
+  stripBannerUnit,
   canWatchForFastLane,
   fastLaneArmed,
   fastLaneConfirmed,
@@ -203,4 +205,26 @@ test("Ad check: an AdMob error code in plain words", () => {
   assert.match(adErrorLine("googleMobileAds/error-code-network-error"), /could not be reached/);
   assert.equal(adErrorLine("googleMobileAds/error-code-request-id-mismatch"), "It did not load (request-id-mismatch).");
   assert.equal(adErrorLine(undefined), "It did not load.");
+});
+
+test("the banner strip: Home, Library and Hymns only, for an account shown ads, never on Data saver", () => {
+  const on = { showAds: true, bannerUnitId: " u1 " };
+  assert.equal(stripBannerUnit(on, { tab: "Home" }), "u1");
+  assert.equal(stripBannerUnit(on, { tab: "Library" }), "u1");
+  assert.equal(stripBannerUnit(on, { tab: "Hymns" }), "u1");
+  assert.equal(stripBannerUnit(on, { tab: "Record" }), null);
+  assert.equal(stripBannerUnit(on, { tab: "Practice" }), null);
+  assert.equal(stripBannerUnit(on, { tab: "Home", dataSaver: true }), null);
+  assert.equal(stripBannerUnit({ showAds: false, bannerUnitId: "u1" }, { tab: "Home" }), null);
+  assert.equal(stripBannerUnit({ showAds: true, bannerUnitId: " " }, { tab: "Home" }), null);
+  assert.equal(stripBannerUnit(undefined, { tab: "Home" }), null);
+});
+
+test("the hymn banner: a hymn opened from the Hymns tab only, never one's own sheet", () => {
+  const on = { showAds: true, bannerUnitId: "u1" };
+  assert.equal(hymnBannerUnit(on, { openedFrom: "hymn" }), "u1");
+  assert.equal(hymnBannerUnit(on, { openedFrom: "saved" }), null);
+  assert.equal(hymnBannerUnit(on, { openedFrom: undefined }), null);
+  assert.equal(hymnBannerUnit(on, { openedFrom: "hymn", dataSaver: true }), null);
+  assert.equal(hymnBannerUnit({ showAds: false, bannerUnitId: "u1" }, { openedFrom: "hymn" }), null);
 });

@@ -24,6 +24,29 @@ export function bannerUnit(
   return unit ? unit : null;
 }
 
+/** The tabs that carry the banner strip above the tab bar: never Record (a take) or Practice (marked takes). */
+export const STRIP_BANNER_TABS: readonly string[] = ["Home", "Library", "Hymns"];
+
+/**
+ * The banner strip just above the tab bar on Home, Library and Hymns, for the free accounts the server shows ads to;
+ * never with Data saver on. It sits in its own strip, so it covers nothing (AdMob's rule as much as ours).
+ */
+export function stripBannerUnit(account: AdAccount | null | undefined, at: { tab?: string | null; dataSaver?: boolean }): string | null {
+  if (!account?.showAds || at.dataSaver || !at.tab || !STRIP_BANNER_TABS.includes(at.tab)) return null;
+  const unit = account.bannerUnitId?.trim();
+  return unit ? unit : null;
+}
+
+/**
+ * The banner under the player on a hymn opened from the Hymns tab (the published hymn, never the person's own
+ * transcription), for the free accounts the server shows ads to; never with Data saver on.
+ */
+export function hymnBannerUnit(account: AdAccount | null | undefined, at: { openedFrom?: string | null; dataSaver?: boolean }): string | null {
+  if (!account?.showAds || at.dataSaver || at.openedFrom !== "hymn") return null;
+  const unit = account.bannerUnitId?.trim();
+  return unit ? unit : null;
+}
+
 /** "Watch an ad to play it" on a locked sheet: the rewarded unit, beside banner ads only. */
 export function rewardedUnit(account: AdAccount | null | undefined, sheet: { locked: boolean }): string | null {
   if (!account?.showAds || !sheet.locked) return null;

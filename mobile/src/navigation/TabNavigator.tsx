@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Animated, Keyboard, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -27,6 +27,11 @@ import {
   tabBarLayout,
 } from "../lib/tabBarLayout";
 import type { TabParams } from "../navigation/types";
+import { StripBanner } from "../components/ads/StripBanner";
+import { stripBannerUnit } from "../lib/adRules";
+import { useSubscription } from "../lib/subscription";
+import { useDataSaver } from "../lib/dataSaver";
+import { setStripBannerHeight } from "../lib/stripBannerRoom";
 
 const Tab = createBottomTabNavigator<TabParams>();
 
@@ -67,6 +72,10 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   const docked = layout.docked;
 
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const { subscription } = useSubscription();
+  const dataSaver = useDataSaver();
+  /** The strip's height plus the gap over the bar: what Home, Library and Hymns leave under their content. */
+  const onBannerHeight = useCallback((h: number) => setStripBannerHeight(h > 0 ? h + spacing.sm : 0), []);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -80,6 +89,11 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
   if (keyboardVisible) return null;
 
   const current = state.routes[state.index]?.name;
+  // The banner strip above the bar (lib/adRules): Home, Library and Hymns, for a free account shown ads.
+  const bannerUnit = stripBannerUnit(
+    { showAds: subscription?.showAds, bannerUnitId: subscription?.adBannerUnitId },
+    { tab: current, dataSaver },
+  );
 
   return (
     <View
@@ -92,6 +106,11 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       // Floating, the gap around the pill lets touches through to the screen; docked, the glass is all bar.
       pointerEvents={docked ? "auto" : "box-none"}
     >
+      {bannerUnit ? (
+        <View style={[styles.banner, !docked && styles.bannerFloating]}>
+          <StripBanner unitId={bannerUnit} where="tab" onHeight={onBannerHeight} background={colors.bg} />
+        </View>
+      ) : null}
       {/* A tab list of tabs, so a screen reader says "tab, 2 of 5, selected" rather than five loose buttons. */}
       <View style={[styles.bar, docked && styles.barDocked]} accessibilityRole="tablist">
         {TAB_ORDER.map((name) => {
@@ -229,6 +248,9 @@ const makeStyles = (c: Palette) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
     },
+    /** The ad strip above the bar, full width, a gap under it. */
+    banner: { marginBottom: spacing.sm },
+    bannerFloating: { marginHorizontal: -spacing.lg },
     /** A floating glass pill: semi-opaque rather than blurred, so it ships over the air. */
     bar: {
       flexDirection: "row",

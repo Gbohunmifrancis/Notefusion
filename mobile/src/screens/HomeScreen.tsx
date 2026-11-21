@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useStripBannerRoom } from "../lib/stripBannerRoom";
 import {
   Animated,
   AppState,
@@ -105,6 +106,8 @@ function currentGreeting(): string {
  * (board m-ux-medium P2f, lib/homeReveal).
  */
 export function HomeScreen({ navigation }: Props) {
+  /** The ad strip above the tab bar (components/ads/StripBanner): its height comes under the list too. */
+  const bannerRoom = useStripBannerRoom();
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
   useWhatsNew();
   const { user } = useAuth();
@@ -539,7 +542,7 @@ export function HomeScreen({ navigation }: Props) {
         extraData={[sheetActions.folding, sheetActions.actionsFor, opening.opening]}
         keyExtractor={(t) => t.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, bannerRoom > 0 && { paddingBottom: 176 + bannerRoom }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
