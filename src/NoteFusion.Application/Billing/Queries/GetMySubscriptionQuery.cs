@@ -133,7 +133,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
 
         // Banner ads for a free account (Ads/AppAds): decided here, where Pro and the trial are already known.
         bool AdsFor(bool pro) => account is not null
-            && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role, account.IsInternal);
+            && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role);
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
         string? PracticeUnit() => string.IsNullOrWhiteSpace(_ads.AndroidPracticeRewardedUnitId) ? null : _ads.AndroidPracticeRewardedUnitId.Trim();

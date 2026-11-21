@@ -118,7 +118,6 @@ public sealed class GetAdsCheckQueryHandler : IRequestHandler<GetAdsCheckQuery, 
         if (!_ads.Enabled) reasons.Add("Ads are switched off on the server (ADS_ENABLED).");
         if (string.IsNullOrWhiteSpace(_ads.AndroidBannerUnitId)) reasons.Add("No banner unit is set on the server.");
         if (user.Role == UserRole.Admin) reasons.Add("It is an admin account.");
-        if (user.IsInternal) reasons.Add("It is marked as a team account.");
         if (isPro) reasons.Add("It has Pro (its own, a gift or a choir seat).");
         if (trial > 0) reasons.Add("Its free first transcription is not used yet.");
 

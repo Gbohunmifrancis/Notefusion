@@ -92,7 +92,7 @@ public class AppAdsTests
     }
 
     [Fact]
-    public async Task No_ads_for_Pro_an_admin_or_a_team_account()
+    public async Task No_ads_for_Pro_or_an_admin_but_a_team_or_test_account_sees_them()
     {
         using var h = new TestHarness(Now);
         var plan = Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly);
@@ -111,8 +111,9 @@ public class AppAdsTests
         team.SetInternal(true);
         h.Db.SaveChanges();
 
-        foreach (var user in new[] { pro, admin, team })
+        foreach (var user in new[] { pro, admin })
             Assert.False((await Read(h, user, On())).ShowAds, user.Email);
+        Assert.True((await Read(h, team, On())).ShowAds);
     }
 
     private static User Seed(TestHarness h, string email = "free@example.com")

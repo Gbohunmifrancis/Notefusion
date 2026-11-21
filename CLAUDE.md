@@ -853,7 +853,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
   true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
-  is free; Pro, a choir seat or a gift running is not), not an admin or a team account, while `Ads__Enabled` and a banner
+  is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner
   unit (`Ads__AndroidBannerUnitId`) are set; the phone shows nothing it was not told to, nor before billing answers. The
   test ended 14 Nov 2026: the half (`AppAds.InTestGroup`, `Ads__SharePercent`) no longer decides, and Growth's Ads test
   (`AdsTestReport`) reads its history (trial spent, active 7 days, paid, Pro, banners from the phone's `ad_impression`).
