@@ -280,6 +280,32 @@ export function adErrorLine(code: string | null | undefined): string {
   }
 }
 
+/**
+ * The native ad in a list (the Library's sheets, the Hymns tab's A to Z), for the free accounts the server shows ads
+ * to: the native unit only (no fallback: a banner unit cannot serve a native ad), never with Data saver on, never while
+ * the list is searched or picked from.
+ */
+export function nativeAdUnit(
+  account: { showAds?: boolean; nativeUnitId?: string | null } | null | undefined,
+  at: { dataSaver?: boolean; searching?: boolean; selecting?: boolean },
+): string | null {
+  if (!account?.showAds || at.dataSaver || at.searching || at.selecting) return null;
+  const unit = account.nativeUnitId?.trim();
+  return unit ? unit : null;
+}
+
+/** The Library's native ad sits under its third sheet. */
+export const NATIVE_AD_AFTER = 3;
+
+/**
+ * The row a list's native ad sits under: the `after`-th (the last when there are fewer), none in an empty list, so an
+ * ad is never all a new account's Library holds.
+ */
+export function nativeAdAfter(ids: readonly string[], after = NATIVE_AD_AFTER): string | null {
+  if (ids.length === 0) return null;
+  return ids[Math.min(after, ids.length) - 1] ?? null;
+}
+
 /** Whether this app session has asked for its one collapsible banner yet (`collapsibleOnce`). */
 let collapsibleAsked = false;
 

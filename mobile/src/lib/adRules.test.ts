@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  nativeAdAfter,
+  nativeAdUnit,
   collapsibleOnce,
   FAST_LANE_READY,
   FAST_LANE_WINDOW_MS,
@@ -244,4 +246,24 @@ test("collapsibleOnce: one collapsible banner a session, the first time it is as
   assert.equal(collapsibleOnce(), true);
   assert.equal(collapsibleOnce(), false);
   assert.equal(collapsibleOnce(), false);
+});
+
+test("nativeAdUnit: the native unit for an account shown ads, never searching, picking or on Data saver", () => {
+  const account = { showAds: true, nativeUnitId: " ca-app-pub-1/2 " };
+  assert.equal(nativeAdUnit(account, {}), "ca-app-pub-1/2");
+  assert.equal(nativeAdUnit({ ...account, showAds: false }, {}), null);
+  assert.equal(nativeAdUnit({ showAds: true }, {}), null);
+  assert.equal(nativeAdUnit({ showAds: true, nativeUnitId: "  " }, {}), null);
+  assert.equal(nativeAdUnit(account, { dataSaver: true }), null);
+  assert.equal(nativeAdUnit(account, { searching: true }), null);
+  assert.equal(nativeAdUnit(account, { selecting: true }), null);
+  assert.equal(nativeAdUnit(null, {}), null);
+});
+
+test("nativeAdAfter: under the third row, the last of fewer, none in an empty list", () => {
+  assert.equal(nativeAdAfter(["a", "b", "c", "d", "e"]), "c");
+  assert.equal(nativeAdAfter(["a", "b"]), "b");
+  assert.equal(nativeAdAfter(["a"]), "a");
+  assert.equal(nativeAdAfter([]), null);
+  assert.equal(nativeAdAfter(["a", "b", "c"], 1), "a");
 });

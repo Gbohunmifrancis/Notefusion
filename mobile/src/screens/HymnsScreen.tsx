@@ -51,6 +51,9 @@ import { resultFromHymn } from "../lib/openSheet";
 import { HYMN_PREVIEW, previewOpacity } from "../lib/hymnPreview";
 import { deriveSolfa } from "../lib/solfa";
 import { useDataSaver } from "../lib/dataSaver";
+import { useSubscription } from "../lib/subscription";
+import { nativeAdUnit } from "../lib/adRules";
+import { NativeAdRow } from "../components/ads/NativeAdRow";
 import { useSeason } from "../lib/seasonStore";
 import { activeSeason, seasonTint, seasonWords } from "../lib/season";
 import { showDialog } from "../lib/dialog";
@@ -87,6 +90,7 @@ export function HymnsScreen() {
   const styles = useThemedStyles(makeStyles);
   const packState = usePackState();
   const dataSaver = useDataSaver();
+  const { subscription } = useSubscription();
   const insets = useSafeAreaInsets();
 
   const [pack, setPack] = useState<HymnPack | null>(null);
@@ -219,6 +223,9 @@ export function HymnsScreen() {
   // do not shift as the first letter goes in.
   const book = !shelfOnly;
   const lettered = book && !fold(query);
+  const nativeUnit = lettered
+    ? nativeAdUnit({ showAds: subscription?.showAds, nativeUnitId: subscription?.adNativeUnitId }, { dataSaver })
+    : null;
   const sections = useMemo<HymnSection[]>(() => {
     if (results.length === 0) return [];
     if (!lettered) return [{ letter: "", data: results, key: "matches" }];
@@ -510,6 +517,14 @@ export function HymnsScreen() {
               })}
             </View>
           ) : null}
+        </View>
+      ) : null}
+
+      {/* The native ad (lib/adRules): above the A to Z, in the header the list measures, so the letter rail still
+          lands on its letter; only on the whole book, never a search or a season's shelf. */}
+      {nativeUnit ? (
+        <View style={styles.besideRail}>
+          <NativeAdRow unitId={nativeUnit} where="hymns" />
         </View>
       ) : null}
     </View>
