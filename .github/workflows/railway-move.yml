@@ -119,11 +119,13 @@ jobs:
           set -euo pipefail
           cd /opt/notefusion
           DC="docker compose -f docker-compose.prod.yml"
+          # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
+          dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
           [ ! -f MOVED_TO_RAILWAY ] || echo "NOTE: this server is already marked moved ($(cat MOVED_TO_RAILWAY))."
-          echo "database size: $($DC exec -T db psql -U notefusion -d notefusion -At -c "SELECT pg_size_pretty(pg_database_size('notefusion'))")"
+          echo "database size: $(dx db psql -U notefusion -d notefusion -At -c "SELECT pg_size_pretty(pg_database_size('notefusion'))")"
           echo "API settings: $(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)" | tr ',' '\n' | cut -d= -f1 | tr -d '["' | grep -c '__')"
           echo "the API's code: $(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$($DC ps -q api)")"
-          echo "latest dump: $($DC exec -T backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json | grep -o '"time":"[^"]*"' | head -1)"
+          echo "latest dump: $(dx backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json | grep -o '"time":"[^"]*"' | head -1)"
           EOF
 
       - name: "Rehearse: restore the latest backup into Railway and check it row for row"
@@ -189,6 +191,8 @@ jobs:
           set -euo pipefail
           cd /opt/notefusion
           DC="docker compose -f docker-compose.prod.yml"
+          # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
+          dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
           [ ! -f MOVED_TO_RAILWAY ] || { echo "::error::already moved on $(cat MOVED_TO_RAILWAY)"; exit 1; }
           if grep -q '^Maintenance__ReadOnly=' .env; then
             sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="true"/' .env
@@ -198,7 +202,7 @@ jobs:
           $DC up -d --no-deps api
           for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8080/api/app/season && break; sleep 2; done
           echo "Writes are frozen on EC2 at $(date -u +%H:%M:%S) UTC. Waiting for running transcriptions to land…"
-          q() { $DC exec -T db psql -U notefusion -d notefusion -At -c "$1"; }
+          q() { dx db psql -U notefusion -d notefusion -At -c "$1"; }
           for i in $(seq 1 90); do
             open=$(q "SELECT (SELECT count(*) FROM transcription_jobs WHERE \"SettledAtUtc\" IS NULL AND \"CreatedAtUtc\" > now() - interval '2 hours')
                           + (SELECT count(*) FROM preview_jobs WHERE \"CompletedAtUtc\" IS NULL AND \"CreatedAtUtc\" > now() - interval '1 hour')")
@@ -220,15 +224,17 @@ jobs:
           set -euo pipefail
           cd /opt/notefusion
           DC="docker compose -f docker-compose.prod.yml"
-          $DC exec -T db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+          # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
+          dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
+          dx db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
             -c "ALTER DATABASE notefusion SET default_transaction_read_only = on" \
             -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'notefusion' AND pid <> pg_backend_pid()" >/dev/null
-          $DC exec -T db psql -U notefusion -d notefusion -At -c "SELECT pg_switch_wal()" >/dev/null
+          dx db psql -U notefusion -d notefusion -At -c "SELECT pg_switch_wal()" >/dev/null
           frozen_at=$(date -u +%s)
           # Its status row cannot be written while the database is read-only (expected), so its exit code is not
           # the test: a dump newer than the freeze is.
-          $DC exec -T backup nf-backup-run dump >&2 || true
-          latest=$($DC exec -T backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json)
+          dx backup nf-backup-run dump >&2 || true
+          latest=$(dx backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json)
           id=$(echo "$latest" | grep -o '"id":"[0-9a-f]*"' | head -1 | cut -d'"' -f4)
           at=$(echo "$latest" | grep -o '"time":"[^"]*"' | head -1 | cut -d'"' -f4)
           [ -n "$id" ] && [ "$(date -u -d "$at" +%s)" -ge "$frozen_at" ] || { echo "the newest dump ($at) is not from after the freeze" >&2; exit 1; }
@@ -248,6 +254,8 @@ jobs:
           set -euo pipefail
           cd /opt/notefusion
           DC="docker compose -f docker-compose.prod.yml"
+          # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
+          dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
           echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)")"
           echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q transcriber)")"
           echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q backup)")"
@@ -330,7 +338,9 @@ jobs:
           set -euo pipefail
           cd /opt/notefusion
           DC="docker compose -f docker-compose.prod.yml"
-          $DC exec -T db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+          # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
+          dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
+          dx db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
             -c "SET default_transaction_read_only = off" -c "ALTER DATABASE notefusion RESET default_transaction_read_only" >/dev/null
           sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="false"/' .env
           rm -f MOVED_TO_RAILWAY
