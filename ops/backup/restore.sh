@@ -67,7 +67,9 @@ else
     [ -n "$snapshot" ] || die "no database dump found in $RESTIC_REPOSITORY"
   fi
   log "fetching dump ${snapshot:0:8} from $RESTIC_REPOSITORY"
-  restic -o s3.bucket-lookup=path restore "$snapshot:/work/db" --target "$work" >/dev/null
+  # No extended attributes: the dump's files carry an SELinux label some hosts (Railway's) refuse to set, and restic
+  # counts that as a failed restore. The files themselves are checked by SHA-256 below.
+  restic -o s3.bucket-lookup=path restore "$snapshot:/work/db" --target "$work" --exclude-xattr '*' >/dev/null
 fi
 [ -n "$keep" ] && { mkdir -p "$keep"; work_keep=$keep; } || work_keep=""
 
