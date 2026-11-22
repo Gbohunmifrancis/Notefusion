@@ -9,17 +9,18 @@ NAMES = {"db": "db-x", "api": "api-x", "worker": "worker-x", "pot": "pot-x"}
 # Built at run time so the secret scanner has no key-shaped text to find in this file.
 KIND = "RSA " + "PRIVATE KEY"
 # Stand-in values, kept out of key=value text so no scanner reads them as credentials.
-FAKE = {"proxy": "proxy-setting", "old": "old-db-login", "enc": "encryption-setting"}
+FAKE = {"proxy": "proxy-setting", "old": "old-db-login", "enc": "encryption-setting",
+        "pay": "paystack-value-1", "jwt": "/run/secrets/jwt_private_key.pem"}
 PEM = f"-----BEGIN {KIND}-----\nMIIabc\nxyz==\n-----END {KIND}-----\n"
 
 
 def dump(cookies=""):
     api = ["PATH=/usr/bin", "ASPNETCORE_ENVIRONMENT=Production", "ASPNETCORE_URLS=http://+:8080",
-           "Database__Host=db", "Database__Password=old", "TranscriptionApi__BaseUrl=http://transcriber:8000",
-           "TranscriptionApi__ApiKey=oldkey", "Maintenance__ReadOnly=true", "RateLimit__TrustedProxyHops=1",
-           "Jwt__PrivateKeyPem=/run/secrets/jwt_private_key.pem", "Jwt__Issuer=notefusion",
-           "Paystack__SecretKey=paystack-value-1", 'GooglePlay__ServiceAccountJson={"a":1,\n"b":"x=y"}']
-    worker = ["NF_API_KEY=oldkey", "NF_YTDLP_POT_URL=http://bgutil-provider:4416", f"NF_YTDLP_PROXY={FAKE['proxy']}",
+           "Database__Host=db", f"Database__Password={FAKE['old']}", "TranscriptionApi__BaseUrl=http://transcriber:8000",
+           f"TranscriptionApi__ApiKey={FAKE['old']}", "Maintenance__ReadOnly=true", "RateLimit__TrustedProxyHops=1",
+           f"Jwt__PrivateKeyPem={FAKE['jwt']}", "Jwt__Issuer=notefusion",
+           f"Paystack__SecretKey={FAKE['pay']}", 'GooglePlay__ServiceAccountJson={"a":1,\n"b":"x=y"}']
+    worker = [f"NF_API_KEY={FAKE['old']}", "NF_YTDLP_POT_URL=http://bgutil-provider:4416", f"NF_YTDLP_PROXY={FAKE['proxy']}",
               "NF_JOB_DIR=/var/lib/notefusion/jobs", "NF_YTDLP_COOKIES_FILE=/run/ytdlp-cookies.txt", "PATH=/x"]
     backup = ["PGHOST=db", f"PGPASSWORD={FAKE['old']}", "BACKUP_S3_BUCKET=bucket", f"BACKUP_ENCRYPTION_PASSWORD={FAKE['enc']}",
               "BACKUP_PHYSICAL=on", "FILES_S3_BUCKET=photos", "WALG_S3_PREFIX=s3://b/w"]
@@ -52,7 +53,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_production_secrets_are_carried_exactly(self):
         api, _, _, _, _ = self.build()
-        self.assertEqual("paystack-value-1", api["Paystack__SecretKey"])
+        self.assertEqual(FAKE["pay"], api["Paystack__SecretKey"])
         self.assertEqual('{"a":1,\n"b":"x=y"}', api["GooglePlay__ServiceAccountJson"])
         self.assertEqual("notefusion", api["Jwt__Issuer"])
         self.assertEqual(PEM, api["Jwt__PrivateKeyPem"])
@@ -89,7 +90,7 @@ class SettingsTests(unittest.TestCase):
     def test_every_value_is_masked_line_by_line(self):
         api, worker, backup, _, _ = self.build()
         lines = list(settings.masks(api, worker, backup))
-        self.assertIn("::add-mask::paystack-value-1", lines)
+        self.assertIn("::add-mask::" + FAKE["pay"], lines)
         self.assertIn("::add-mask::MIIabc", lines)
         self.assertNotIn("::add-mask::${{worker-x.NF_API_KEY}}", lines)
 

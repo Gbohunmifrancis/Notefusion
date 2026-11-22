@@ -32,7 +32,7 @@ env:
   RAILWAY_PROJECT_ID: 597ff8ee-2e1c-4d1f-a768-34a56d49091f
   RAILWAY_ENVIRONMENT_ID: b542f268-d1a6-42f7-bf93-c0bdc2263b2e
   RW_DB: 10b2927c-346a-411b-9f83-1181e979854b
-  RW_API: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
+  RW_APP: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
   RW_WORKER: 3b8f83b3-c2fe-4bb1-9753-7366debfee66
   RW_BACKUP: 922a32a1-8e5a-460b-8aa2-00c9c60ef502
   RW_POT: e19326fc-1898-43f7-9e68-4146051a6de6
@@ -67,7 +67,7 @@ jobs:
           q = "query($p: String!){ project(id:$p){ services { edges { node { id name } } } } }"
           edges = railway.gql(q, {"p": os.environ["RAILWAY_PROJECT_ID"]})["project"]["services"]["edges"]
           by_id = {e["node"]["id"]: e["node"]["name"] for e in edges}
-          roles = {"db": "RW_DB", "api": "RW_API", "worker": "RW_WORKER", "pot": "RW_POT", "backup": "RW_BACKUP"}
+          roles = {"db": "RW_DB", "api": "RW_APP", "worker": "RW_WORKER", "pot": "RW_POT", "backup": "RW_BACKUP"}
           print(json.dumps({role: by_id[os.environ[var]] for role, var in roles.items()}))
           PY
           )
@@ -286,13 +286,13 @@ jobs:
           $RW unset "$RW_BACKUP" NF_TASK NF_TASK_ID NF_TASK_DB NF_TASK_SNAPSHOT NF_TASK_FRESH NF_TASK_PGUSER NF_TASK_PGPASSWORD \
             NF_TASK_APP_PW NF_TASK_APP_ROLE_SQL NF_TASK_BACKUP_PW
           $RW set "$RW_WORKER" "$RUNNER_TEMP/rw/worker.json"
-          $RW set "$RW_API" "$RUNNER_TEMP/rw/api.json"
+          $RW set "$RW_APP" "$RUNNER_TEMP/rw/api.json"
           rm -rf "$RUNNER_TEMP/rw" "$RUNNER_TEMP/dbpw"
-          for s in "$RW_WORKER" "$RW_API" "$RW_BACKUP"; do
+          for s in "$RW_WORKER" "$RW_APP" "$RW_BACKUP"; do
             dep=$($RW redeploy "$s")
             $RW wait "$dep" --timeout 1500
           done
-          domain=$($RW domain "$RW_API" 8080)
+          domain=$($RW domain "$RW_APP" 8080)
           for i in $(seq 1 30); do curl -fs -o /dev/null "https://$domain/api/app/season" && break; sleep 10; done
           curl -fs "https://$domain/api/app/season" >/dev/null || { echo "::error::Railway's API does not answer at $domain"; exit 1; }
           echo "Railway's API answers at https://$domain with production's data."
@@ -324,7 +324,7 @@ jobs:
       - name: "Call off: stop Railway's API and backups, make EC2 writable"
         if: inputs.step == 'call-off'
         run: |
-          $RW stop "$RW_API"
+          $RW stop "$RW_APP"
           $RW stop "$RW_BACKUP"
           "$RUNNER_TEMP/ec2" <<'EOF'
           set -euo pipefail
