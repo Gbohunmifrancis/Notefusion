@@ -34,7 +34,7 @@ permissions:
 env:
   RAILWAY_PROJECT_ID: 597ff8ee-2e1c-4d1f-a768-34a56d49091f
   RAILWAY_ENVIRONMENT_ID: b542f268-d1a6-42f7-bf93-c0bdc2263b2e
-  RW_API: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
+  RW_APP: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
   RW_WORKER: 3b8f83b3-c2fe-4bb1-9753-7366debfee66
   RW_BACKUP: 922a32a1-8e5a-460b-8aa2-00c9c60ef502
   RAILWAY_CLI: "@railway/cli@4.68.0"
@@ -90,7 +90,7 @@ jobs:
 
       - name: Deploy the API
         if: steps.what.outputs.api == 'true'
-        run: npx -y "$RAILWAY_CLI" up . --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_API"
+        run: npx -y "$RAILWAY_CLI" up . --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_APP"
 
       - name: Deploy the backups
         if: steps.what.outputs.backup == 'true'
