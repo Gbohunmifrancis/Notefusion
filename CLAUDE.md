@@ -931,7 +931,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our two
   units only; `RewardedAdGrant` unique per transaction, a row kept granted or not): the account's own job
   (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
-  re-reads the sheet or job until `proFeatures` says so. Practice's rewarded unit (`Ads__AndroidPracticeRewardedUnitId`,
+  re-reads the sheet or job until `proFeatures` says so. A PDF download, a hymn's or a transcription's, is after the same
+  rewarded ad for an account shown ads (`adRules.pdfAdUnit`, the Result's "Download PDF · watch an ad"; `customData` `pdf`,
+  for which the server grants nothing and keeps the row, as the phone makes the PDF itself): watched to its end the PDF
+  follows, closed early it does not, and when no ad could be shown it downloads all the same (`pdfAfterAd`); the web's
+  PDF is as before (the web app shows no ads). Practice's rewarded unit (`Ads__AndroidPracticeRewardedUnitId`,
   `SubscriptionDto.adPracticeUnitId` beside `showAds` only) names its reward in `customData`: `hearts` (a heart back, only
   while one is missing; at five the row is kept ungranted) or `xp:<sessionId>` (the singer's own take of a drill-XP kind
   marked 80+, once a take: its base XP again as `PracticeFact.BonusXp`, filled by `PracticeRecorder.FactsAsync` from the

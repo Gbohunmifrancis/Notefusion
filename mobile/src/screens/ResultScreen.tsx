@@ -119,7 +119,7 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
-import { REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
+import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, pdfAdUnit, pdfAfterAd, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
 import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
@@ -379,6 +379,10 @@ export function ResultScreen({ route, navigation }: Props) {
   const adUnit = guest || example || !adsInstalled() ? null : rewardedUnit(
     { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
     { locked },
+  );
+  /** The ad before a PDF download (lib/adRules `pdfAdUnit`): a hymn's or a transcription's, for the accounts shown ads. */
+  const pdfAd = guest || !user || !adsInstalled() ? null : pdfAdUnit(
+    { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
   );
   const [watchingAd, setWatchingAd] = useState(false);
   const watchAdForPlayback = async () => {
@@ -2015,7 +2019,10 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   const [drawingForPdf, setDrawingForPdf] = useState(false);
   const pdfFromSolfa = useRef(false);
+  /** This download's ad was watched: the staff drawing first and calling back does not ask for a second. */
+  const pdfAdWatched = useRef(false);
   function backFromPdf() {
+    pdfAdWatched.current = false;
     setDrawingForPdf(false);
     if (!pdfFromSolfa.current) return;
     pdfFromSolfa.current = false;
@@ -2052,6 +2059,21 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Free accounts get the PDF with a NoteFusion mark; it was the most-tapped locked button. */
   async function handleExportPdf() {
+    // A free account shown ads watches one first (lib/adRules): to its end and the PDF follows; closed early, it does not.
+    if (pdfAd && user && !pdfAdWatched.current) {
+      setExportingType("pdf");
+      practice.pause(); // the sheet does not play under the ad
+      logAppEvent("pdf_ad_tap", { from: openedFrom ?? "sheet" });
+      const outcome = await watchRewardedAd(pdfAd, user.id, PDF_TARGET);
+      logAppEvent("pdf_ad_result", { outcome });
+      const after = pdfAfterAd(outcome);
+      if (!after.download) {
+        setExportingType(null);
+        if (after.line) showToast(after.line);
+        return;
+      }
+      pdfAdWatched.current = true;
+    }
     if (!scoreRef.current) {
       pdfAfterStaffDraws();
       return;
@@ -3227,8 +3249,9 @@ export function ResultScreen({ route, navigation }: Props) {
                   ? "Share the solfa to your choir group, or download the sheet as PDF, MusicXML or MIDI."
                   : (
                     <>
-                      The solfa as text and the PDF are free; the PDF carries a NoteFusion mark. MusicXML, MIDI and an
-                      unmarked PDF come with Pro
+                      {pdfAd
+                        ? "The solfa as text is free, and the PDF after a short ad; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF with no ad come with Pro"
+                        : "The solfa as text and the PDF are free; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF come with Pro"}
                       {/* The price said once, here; the rows keep their short PRO tag. */}
                       {proPrice ? (
                         <>
@@ -3247,7 +3270,7 @@ export function ResultScreen({ route, navigation }: Props) {
               />
               <ExportRow
                 icon="pdf"
-                label={drawingForPdf ? "Drawing the staff…" : isPro ? "Download PDF" : "Download PDF (free, marked)"}
+                label={drawingForPdf ? "Drawing the staff…" : isPro ? "Download PDF" : pdfAd ? PDF_AD_BUTTON : "Download PDF (free, marked)"}
                 onPress={() => void handleExportPdf()}
                 busy={exportingType === "pdf"}
                 disabled={!hasScore}

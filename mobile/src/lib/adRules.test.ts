@@ -38,6 +38,9 @@ import {
   fastLaneUnit,
   rewardTarget,
   rewardedUnit,
+  PDF_AD_UNFINISHED,
+  pdfAdUnit,
+  pdfAfterAd,
 } from "./adRules.ts";
 
 const on = { showAds: true, bannerUnitId: "ca-app-pub-1/2", rewardedUnitId: "ca-app-pub-1/3" };
@@ -319,4 +322,19 @@ test("introWords and introCountdown: the prize named, then the countdown", () =>
   assert.match(introWords("lane", { place: 3 }).body, /^3 takes are ahead/);
   assert.equal(introCountdown(4.2), "Ad starts in 5");
   assert.equal(introCountdown(-1), "Ad starts in 0");
+});
+
+test("a free account shown ads watches one before a PDF; Pro, a trial and a guest do not", () => {
+  assert.equal(pdfAdUnit(on), "ca-app-pub-1/3");
+  assert.equal(pdfAdUnit({ ...on, showAds: false }), null);
+  assert.equal(pdfAdUnit({ ...on, showAds: undefined }), null); // billing has not answered: nothing is shown
+  assert.equal(pdfAdUnit({ ...on, rewardedUnitId: " " }), null);
+  assert.equal(pdfAdUnit(null), null);
+});
+
+test("the PDF downloads after the ad, and when none could be shown, but not when it was closed early", () => {
+  assert.deepEqual(pdfAfterAd("earned"), { download: true, line: null });
+  assert.deepEqual(pdfAfterAd("failed"), { download: true, line: null });
+  assert.deepEqual(pdfAfterAd("blocked"), { download: true, line: null });
+  assert.deepEqual(pdfAfterAd("dismissed"), { download: false, line: PDF_AD_UNFINISHED });
 });
