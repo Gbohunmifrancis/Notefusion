@@ -870,7 +870,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
   spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`), and per
   network address (hashed, `TrialAddress`: a 4th account starting one from an address in 30 days starts on the week). Only
-  ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 60%)
+  ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 50%)
   is free (`LowAccuracyWaivedAtUtc`) 3 times per account, inbox and device, ever; failed ones and a store preview standing
   in never count. Playback and Learn my part are Pro's: a job's and a saved sheet's `proFeatures` (Pro, or `Unlocked`: a
   trial's or bought one, for good, `Transcription.Unlocked`; every sheet made before the trial began, 4 Nov 2026, was unlocked by its migration) tell the clients (web `playLocked`, phone `lib/playbackLock`) to
