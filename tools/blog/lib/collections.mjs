@@ -28,9 +28,10 @@ export const OCCASIONS = [
     title: "Christmas carols in Tonic Solfa: SATB parts & free PDF",
     heading: "Christmas carols in Tonic Solfa",
     description: "Christmas carols in Tonic Solfa: Silent Night, O Come All Ye Faithful, Hark! The Herald Angels Sing and more, with the words, SATB parts and a free PDF.",
-    intro: "Christmas carols in Tonic Solfa for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
+    intro: "Christmas carols in Tonic Solfa for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Holy Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
     first: [
       "/hymns/silent-night",
+      "/hymns/o-holy-night",
       "/hymns/o-come-all-ye-faithful",
       "/hymns/hark-the-herald-angels-sing",
       "/hymns/joy-to-the-world",

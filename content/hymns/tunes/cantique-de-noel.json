@@ -1,0 +1,24 @@
+{
+  "name": "CANTIQUE DE NOËL",
+  "music": [
+    {
+      "name": "Adolphe Charles Adam",
+      "born": 1803,
+      "died": 1856,
+      "role": "Music (1847)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "Eb major",
+  "time": "4/4",
+  "tempo": 66,
+  "pickup": 2.25,
+  "lineBars": 2,
+  "melody": "G4:.25 G4:1.75 G4:.25 | Bb4:1.75 Bb4:.25 C5:.75 C5:.25 Ab4:.75 C5:.25 | Eb5:2 Bb4:.5 r:.25 Bb4:.25 G4:.75 F4:.25 | Eb4:1 G4:.75 Ab4:.25 Bb4:1 Ab4:.75 F4:.25 | Eb4:2 r:2 | r:2 G4:1 G4:.75 G4:.25 | Bb4:1.75 Bb4:.25 C5:.75 C5:.25 Ab4:.75 C5:.25 | Eb5:2 Bb4:.5 r:.25 Bb4:.25 A4:.75 G4:.25 | D5:1 Bb4:.75 C5:.25 D5:1 Eb5:.75 D5:.25 | G4:2 r:1.75 Bb4:.25 | Bb4:1 C5:1 F4:1 Bb4:1 | C5:.75 Bb4:.25 Eb5:.75 G4:.25 C5:1 Bb4:.5 r:.25 Bb4:.25 | Bb4:1 C5:1 F4:1 Bb4:1 | C5:.75 Bb4:.25 Eb5:.75 G4:.25 Bb4:1.5 r:.5 | Eb5:3 D5:.75 C5:.25 | D5:3 r:.75 D5:.25 | F5:2.75 C5:.25 C5:.75 C5:.25 | Eb5:2 Eb5:1 r:.75 Eb5:.25 | G5:2 F5:1.75 Bb4:.25 | Eb5:3 D5:.75 C5:.25 | Bb4:2.75 Bb4:.25 C5:.75 Bb4:.25 | Bb4:3 r:.75 Eb5:.25 | F5:3.75 Bb4:.25 | G5:3 F5:1 | Eb5:2 D5:1 Eb5:.75 F5:.25 | Eb5:2 r:2",
+  "reviewed": false,
+  "confidence": "two independent editions agree on every pitch; unchecked against a printed hymn book",
+  "source": "Choral Public Domain Library (CPDL)",
+  "sourceUrl": "https://www.cpdl.org/wiki/index.php/O_Holy_Night_(Adolphe_Adam)",
+  "licence": "Public domain. Adolphe Adam died in 1856 and John Sullivan Dwight in 1893; the edition the melody is read from, by Osório Viana and Jardilino Maciel on the Choral Public Domain Library, is itself marked Public Domain.",
+  "reviewNotes": "Read from the edition by Osório Viana and Jardilino Maciel on CPDL (marked Public Domain; Dwight's words), its two grace notes left out, and checked pitch for pitch against Claude Tallet's independent edition there (Minuit, chrétiens, in C): every note agrees. Written as those editions print it, in 4/4 with dotted quavers; many books print it in 12/8. musicPublished is 1871, when it was in print with Dwight's English (G. Schirmer, Social Evenings); Adam wrote it in 1847."
+}
