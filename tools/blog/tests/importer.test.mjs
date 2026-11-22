@@ -12,7 +12,7 @@ import { convertScore, parsePeople, firstYear, creditClauses, retextUnderlay, ti
 import { runImport } from "../import/run.mjs";
 import { loadEngine } from "../lib/solfa.mjs";
 import { loadAll } from "../lib/content.mjs";
-import { prepareHymn, renderHymn, creditLine, hymnPageTitle } from "../lib/render-hymns.mjs";
+import { prepareHymn, renderHymn, creditLine, hymnPageTitle, hymnMetaDescription } from "../lib/render-hymns.mjs";
 import { everyoneNamed } from "../lib/content.mjs";
 import { LEAKED_VALUE } from "../check.mjs";
 
@@ -268,6 +268,19 @@ test("a hymn page's title fits what Google shows: the doh goes before the words 
   const longish = "Happy the Man Who Feareth God (Wo Gott Zum Haus)";
   assert.equal(hymnPageTitle(h(longish)), `${longish} in Tonic Solfa`);
   assert.equal(hymnPageTitle(h("Silent Night"), { parts: true }), "Silent Night — Tonic Solfa, SATB Parts & Sheet Music (Doh is Eb)");
+});
+
+test("a Christmas carol's title and snippet name what its searchers ask for: tonic solfa, the notes and the PDF", () => {
+  const h = (title, verses = 3) => ({ title, description: "As written.", verses: Array.from({ length: verses }, () => ({ lines: ["x"] })), view: { header: "Doh is D" } });
+  assert.equal(hymnPageTitle(h("Joy to the World"), { christmas: true }), "Joy to the World Tonic Solfa (PDF) — Notes & Sheet Music");
+  assert.equal(hymnPageTitle(h("Silent Night"), { christmas: true, parts: true }), "Silent Night Tonic Solfa (PDF) — SATB Parts & Sheet Music");
+  assert.equal(hymnPageTitle(h("Hark! The Herald Angels Sing"), { christmas: true }), "Hark! The Herald Angels Sing Tonic Solfa Notes (PDF)");
+  assert.equal(hymnPageTitle(h("Amazing Grace")), "Amazing Grace — Tonic Solfa & Sheet Music (Doh is D)");   // not a carol: as before
+  assert.equal(hymnMetaDescription(h("Joy to the World", 4), { christmas: true }),
+    "Joy to the World in tonic solfa: the solfa notes with the words, a free PDF to print, staff notation, all 4 verses and a piano. Doh is D.");
+  assert.equal(hymnMetaDescription(h("Amazing Grace")), "As written.");
+  const long = "Of the Father's Love Begotten (Divinum Mysterium, Isorythmic Version)";
+  assert.ok(hymnMetaDescription(h(long), { christmas: true, parts: true }).length <= 160);
 });
 
 test("a writer known only by when their work was in print is dated so, never \"died undefined\"", () => {

@@ -1,5 +1,5 @@
 {
-  "title": "In the Bleak MidWinter",
+  "title": "In the Bleak Midwinter",
   "tune": "cranham",
   "text": [
     {
@@ -10,7 +10,7 @@
     }
   ],
   "textPublished": 1872,
-  "description": "In the Bleak MidWinter in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "description": "In the Bleak Midwinter in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
   "about": [
     "The words are by Christina Georgina Rossetti, first published in 1872. The tune, CRANHAM, is by Gustav Theodore Holst (1906). This version of the melody and the words comes from the Open Hymnal Project."
   ],
@@ -84,9 +84,9 @@
   "sourceUrl": "http://openhymnal.org/Lyrics/In_The_Bleak_MidWinter-Cranham.html",
   "licence": "Public domain. The Open Hymnal Project marks this hymn “copyright: public domain” (words, music and setting), and places its own editing, indexes and data files in the public domain.",
   "credits": "Melody and words from the Open Hymnal Project (openhymnal.org), edited by Brian J. Dumont; public domain.",
-  "updated": "2026-10-16",
+  "updated": "2026-11-23",
   "reviewed": false,
-  "draft": true,
+  "draft": false,
   "importedFrom": "In_The_Bleak_MidWinter-Cranham",
   "reviewNotes": "Held back: the first note has no word under it; the first verse has 50 syllables (counting each “_”) for 51 notes."
 }
