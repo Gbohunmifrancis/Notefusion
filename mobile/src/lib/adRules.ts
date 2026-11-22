@@ -64,6 +64,31 @@ export function rewardTarget(ids: { savedId?: string | null; jobId?: string | nu
   return null;
 }
 
+/** What the PDF's ad is watched for (`customData`). The server grants nothing for it: the phone makes the PDF itself. */
+export const PDF_TARGET = "pdf";
+
+/**
+ * The ad before a PDF download, a hymn's or a transcription's: the rewarded unit, for the free accounts the server
+ * shows ads to (so never Pro, a trial still running, or a guest). Null downloads the PDF as before.
+ */
+export function pdfAdUnit(account: AdAccount | null | undefined): string | null {
+  if (!account?.showAds) return null;
+  const unit = account.rewardedUnitId?.trim();
+  return unit ? unit : null;
+}
+
+export const PDF_AD_BUTTON = "Download PDF · watch an ad";
+export const PDF_AD_UNFINISHED = "Watch the ad to the end to download the PDF.";
+
+/**
+ * What the PDF's ad came to. Watched to its end, the PDF downloads; closed early, it does not, and the line says why.
+ * When no ad could be shown (none ready, offline, a microphone recording) the PDF downloads all the same: that is
+ * not the person's doing, and a sheet they cannot take away is worse than an ad not shown.
+ */
+export function pdfAfterAd(outcome: "earned" | "dismissed" | "failed" | "blocked"): { download: boolean; line: string | null } {
+  return outcome === "dismissed" ? { download: false, line: PDF_AD_UNFINISHED } : { download: true, line: null };
+}
+
 /**
  * Whether a rewarded ad may show now: never while a microphone records anywhere in the app (any of the app's recorders,
  * `lib/micLive`, or Find the key listening), so its sound never goes into a take and it never covers one. A recorder
