@@ -1,0 +1,97 @@
+name: Deploy to Railway
+
+# Builds and deploys main on Railway (docs/RAILWAY.md): Railway builds each service from this repository's own
+# Dockerfiles (its Hobby plan cannot pull the private images deploy.yml pushes), so each push uploads the source
+# of the parts that changed. Until the switch (railway-move.yml) Railway's API runs on a scratch database with no
+# production settings, so these deploys reach nobody; after it, this is production's deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      services:
+        description: "Which to deploy: changed, or all"
+        type: choice
+        options: [changed, all]
+        default: changed
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "server/**"
+      - "docs/marketing/**"
+      - "ops/backup/**"
+      - "NoteFusion.slnx"
+      - "Directory.Build.props"
+      - ".dockerignore"
+      - ".github/workflows/railway-deploy.yml"
+
+concurrency:
+  group: railway-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  RAILWAY_PROJECT_ID: 597ff8ee-2e1c-4d1f-a768-34a56d49091f
+  RAILWAY_ENVIRONMENT_ID: b542f268-d1a6-42f7-bf93-c0bdc2263b2e
+  RW_API: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
+  RW_WORKER: 3b8f83b3-c2fe-4bb1-9753-7366debfee66
+  RW_BACKUP: 922a32a1-8e5a-460b-8aa2-00c9c60ef502
+  RAILWAY_CLI: "@railway/cli@4.68.0"
+
+jobs:
+  # Nothing is built or deployed while the code holds a secret (secret-scan.yml).
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+
+  deploy:
+    needs: secret-scan
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Refuse to deploy an outdated commit
+        if: github.event_name == 'push'
+        run: |
+          git fetch -q origin main
+          [ "$(git rev-parse origin/main)" = "$GITHUB_SHA" ] \
+            || { echo "::error::main has moved on since $GITHUB_SHA; its own run deploys it."; exit 1; }
+
+      - name: What changed
+        id: what
+        env:
+          BEFORE: ${{ github.event.before }}
+          ALL: ${{ github.event_name != 'push' && inputs.services == 'all' }}
+        run: |
+          [ -n "$RAILWAY_API_TOKEN" ] || { echo "::error::Add the RAILWAY_TOKEN secret (docs/RAILWAY.md)."; exit 1; }
+          if [ "$ALL" = true ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            files="src/ server/ ops/backup/"
+          else
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          fi
+          api=false; worker=false; backup=false
+          echo "$files" | grep -qE '^(src/|docs/marketing/|NoteFusion\.slnx|Directory\.Build\.props|\.dockerignore)' && api=true
+          echo "$files" | grep -qE '^server/' && worker=true
+          echo "$files" | grep -qE '^ops/backup/' && backup=true
+          echo "$files" | grep -qE '^\.github/workflows/railway-deploy\.yml' && { api=true; worker=true; backup=true; }
+          echo "api=$api worker=$worker backup=$backup"
+          { echo "api=$api"; echo "worker=$worker"; echo "backup=$backup"; } >> "$GITHUB_OUTPUT"
+
+      # The worker first: the API it serves must never be newer than the worker it talks to for long.
+      - name: Deploy the worker
+        if: steps.what.outputs.worker == 'true'
+        run: npx -y "$RAILWAY_CLI" up server --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_WORKER"
+
+      - name: Deploy the API
+        if: steps.what.outputs.api == 'true'
+        run: npx -y "$RAILWAY_CLI" up . --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_API"
+
+      - name: Deploy the backups
+        if: steps.what.outputs.backup == 'true'
+        run: npx -y "$RAILWAY_CLI" up ops/backup --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_BACKUP"

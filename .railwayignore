@@ -1,0 +1,17 @@
+# `railway up` from the repository root builds the API alone (railway-deploy.yml, docs/RAILWAY.md); its Dockerfile
+# reads src/, docs/marketing/, NoteFusion.slnx and Directory.Build.props, so the rest stays home. The worker and
+# the backups are uploaded from their own folders (server/, ops/backup/), which this file does not reach.
+.claude/
+.github/
+ads/
+content/
+design/
+mobile/
+ops/
+server/
+tests/
+tools/
+web-admin/
+web-site/
+docs/*
+!docs/marketing/

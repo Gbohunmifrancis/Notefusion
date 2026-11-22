@@ -8,6 +8,11 @@ set -uo pipefail
 . /usr/local/bin/nf-backup-lib.sh
 NF_JOB=startup
 
+# A one-off job asked for by railway-move.yml (docs/RAILWAY.md) runs instead of the schedule.
+if [ -n "${NF_TASK:-}" ]; then
+  exec /usr/local/bin/nf-backup-railway-task
+fi
+
 mkdir -p "$NF_STATE" "$NF_WORK/cache"
 
 # The spool is where the database's archive_command drops each finished WAL segment (gzipped). The

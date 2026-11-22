@@ -35,7 +35,7 @@ public sealed class MaintenanceModeMiddleware
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (IsRead(context.Request.Method))
+        if (IsRead(context.Request.Method) || IsWorkerCallback(context.Request.Path))
         {
             await _next(context);
             return;
@@ -49,6 +49,14 @@ public sealed class MaintenanceModeMiddleware
 
     internal static bool IsRead(string method)
         => HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method);
+
+    /// <summary>
+    /// The transcription worker's completion and progress callbacks (WebhookController, its own key). A move lets
+    /// them through so the jobs already running when writes stop are filed before the final dump; nothing new can
+    /// start, as submitting is refused.
+    /// </summary>
+    internal static bool IsWorkerCallback(PathString path)
+        => path.StartsWithSegments("/api/internal/webhooks/transcription", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// <c>Maintenance:ReadOnly</c>, read leniently: <c>true</c>, <c>1</c> or <c>yes</c> in any case turns it

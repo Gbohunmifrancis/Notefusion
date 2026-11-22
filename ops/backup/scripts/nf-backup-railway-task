@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# A one-off job on the backup service at Railway (docs/RAILWAY.md), started by .github/workflows/railway-move.yml
+# as the service's start command, so the database is reached over Railway's private network and never exposed.
+# It prints one line the workflow waits for, "NF_TASK <id> DONE ..." or "NF_TASK <id> FAILED ...", then idles
+# (never exits, so Railway does not restart it into running the job twice) until the workflow puts the normal
+# start command back.
+#
+#   NF_TASK=restore     restore a dump (restore.sh: row for row against its manifest), then drill-checks.sql
+#     NF_TASK_ID          the workflow run's id, so an old deployment's line is never read as this one's
+#     NF_TASK_DB          the database to restore into
+#     NF_TASK_SNAPSHOT    the restic snapshot (default latest)
+#     NF_TASK_FRESH=yes   drop and create NF_TASK_DB first (the rehearsal); otherwise it must exist and be empty
+#     NF_TASK_DROP=yes    drop it again afterwards (the rehearsal)
+#     NF_TASK_APP_PW      set up the API's login (ops/db/app-role.sql, given base64 as NF_TASK_APP_ROLE_SQL)
+#     NF_TASK_BACKUP_PW   set up this service's own login (db-role.sql)
+#   The database superuser comes as NF_TASK_PGUSER / NF_TASK_PGPASSWORD; PGHOST and PGPORT as usual.
+set -uo pipefail
+# shellcheck source=nf-backup-lib.sh
+. /usr/local/bin/nf-backup-lib.sh
+NF_JOB=railway-task
+
+id=${NF_TASK_ID:-unknown}
+idle() { while true; do sleep 3600; done; }
+done_ok() { echo "NF_TASK $id DONE $*"; idle; }
+fail() { echo "NF_TASK $id FAILED $*"; idle; }
+
+admin() { PGUSER=$NF_TASK_PGUSER PGPASSWORD=$NF_TASK_PGPASSWORD psql -X -q -v ON_ERROR_STOP=1 "$@"; }
+
+case "${NF_TASK:-}" in
+  restore)
+    db=${NF_TASK_DB:?NF_TASK_DB is required}
+    [[ $db =~ ^[a-z_][a-z0-9_]*$ ]] || fail "bad database name"
+    started=$(date +%s)
+    if [ "${NF_TASK_FRESH:-}" = yes ]; then
+      admin -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)" -c "CREATE DATABASE $db" || fail "could not create $db"
+    fi
+    url="postgres://$NF_TASK_PGUSER:$NF_TASK_PGPASSWORD@$PGHOST:${PGPORT:-5432}/$db"
+    restore.sh --target-url "$url" --snapshot "${NF_TASK_SNAPSHOT:-latest}" --jobs 4 --report /tmp/report.json \
+      || fail "restore.sh did not finish (see the lines above)"
+    admin -d "$db" -f /usr/local/share/nf-backup/drill-checks.sql || fail "drill-checks.sql found a problem"
+    if [ -n "${NF_TASK_APP_PW:-}" ]; then
+      { printf '\\set app_pw %s\n' "$NF_TASK_APP_PW"; printf '%s' "${NF_TASK_APP_ROLE_SQL:-}" | base64 -d; } \
+        | admin -d "$db" || fail "could not set up the API's login"
+    fi
+    if [ -n "${NF_TASK_BACKUP_PW:-}" ]; then
+      { printf '\\set backup_pw %s\n' "$NF_TASK_BACKUP_PW"; cat /usr/local/share/nf-backup/db-role.sql; } \
+        | admin -d "$db" || fail "could not set up the backup login"
+    fi
+    seconds=$(( $(date +%s) - started ))
+    summary=$(jq -c '{taken: .snapshot_time, tables: "\(.tables_restored)/\(.tables_expected)", rows: "\(.rows_restored)/\(.rows_expected)", migration: .migrations_restored, ok}' /tmp/report.json 2>/dev/null || echo '{}')
+    size=$(admin -d "$db" -At -c "SELECT pg_size_pretty(pg_database_size(current_database()))" 2>/dev/null || echo "?")
+    if [ "${NF_TASK_DROP:-}" = yes ]; then
+      admin -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)" || fail "restored and checked, but could not drop $db"
+    fi
+    done_ok "seconds=$seconds size=$size $summary"
+    ;;
+  *)
+    fail "unknown NF_TASK '${NF_TASK:-}'"
+    ;;
+esac

@@ -22,6 +22,18 @@ if [ -n "${NF_JOB_DIR:-}" ]; then
     chown -R "$RUN_USER:$RUN_USER" "$NF_JOB_DIR"
 fi
 
+# NF_YTDLP_COOKIES: the same cookies.txt as a variable's text, for a host with no files to mount (Railway,
+# docs/RAILWAY.md). Written root-only here, copied for nf below like a mounted one, and kept out of the
+# worker's own environment.
+if [ -n "${NF_YTDLP_COOKIES:-}" ]; then
+    umask 077
+    printf '%s\n' "$NF_YTDLP_COOKIES" > /run/ytdlp-cookies-from-env.txt
+    umask 022
+    NF_YTDLP_COOKIES_FILE=/run/ytdlp-cookies-from-env.txt
+    export NF_YTDLP_COOKIES_FILE
+fi
+unset NF_YTDLP_COOKIES
+
 if [ -n "${NF_YTDLP_COOKIES_FILE:-}" ] && [ -f "$NF_YTDLP_COOKIES_FILE" ] && [ -s "$NF_YTDLP_COOKIES_FILE" ]; then
     private_dir=/run/nf
     mkdir -p "$private_dir"
