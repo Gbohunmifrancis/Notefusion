@@ -49,6 +49,8 @@ Needs the `RAILWAY_TOKEN` secret (a Railway token for the workspace) beside the 
    - it waits for every running transcription and preview to land (up to 30 minutes; if they do not, it lifts the
      freeze and stops, so nothing is lost);
    - EC2's database goes read-only, and the final dump is taken (it must be newer than the freeze);
+   - EC2's backups and worker are stopped, so its frozen copy is never dumped into the bucket as if it were newer
+     than Railway's (call-off starts them again);
    - EC2's settings are read exactly as its containers run with them, values masked, and built into Railway's
      (`settings.py`: the API connects as `notefusion_app`, the backups as `notefusion_backup`, both passwords derived
      from Railway's database password as the deploy derives them);
