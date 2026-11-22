@@ -55,6 +55,44 @@ public class MaintenanceModeTests
     }
 
     [Theory]
+    [InlineData("/api/internal/webhooks/transcription/abc123")]
+    [InlineData("/api/internal/webhooks/transcription/abc123/progress")]
+    [InlineData("/API/Internal/Webhooks/Transcription/abc123")]
+    public async Task The_workers_own_callbacks_still_land(string path)
+    {
+        // A job still running when the API is frozen finishes during the drain before the final dump; its result
+        // has to be filed, or the take is lost with the old server.
+        var reached = false;
+        var middleware = new MaintenanceModeMiddleware(_ => { reached = true; return Task.CompletedTask; });
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = path;
+
+        await middleware.InvokeAsync(context);
+
+        Assert.True(reached);
+    }
+
+    [Theory]
+    [InlineData("/api/internal/webhooks/other")]
+    [InlineData("/api/webhooks/paystack")]
+    [InlineData("/api/transcriptions")]
+    public async Task Other_writes_are_still_refused(string path)
+    {
+        var reached = false;
+        var middleware = new MaintenanceModeMiddleware(_ => { reached = true; return Task.CompletedTask; });
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = path;
+        context.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(context);
+
+        Assert.False(reached);
+        Assert.Equal(503, context.Response.StatusCode);
+    }
+
+    [Theory]
     [InlineData("true", true)]
     [InlineData("TRUE", true)]
     [InlineData("1", true)]

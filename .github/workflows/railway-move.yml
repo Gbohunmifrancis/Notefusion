@@ -1,0 +1,344 @@
+name: Move to Railway
+
+# The move from EC2 to Railway without losing anything (docs/RAILWAY.md). Run by hand, one step at a time:
+#   rehearse  - restore the latest backup into a scratch database on Railway, check it row for row, drop it;
+#               read EC2's settings names and database size; check what Railway's edge forwards. Changes nothing.
+#   switch    - freeze EC2 (writes refused, the worker's own callbacks let through), wait for running jobs to land,
+#               make its database read-only, take the final dump, restore it on Railway and check it row for row,
+#               carry EC2's settings across, start Railway, and leave EC2 frozen for good. Then DNS moves.
+#   call-off  - undo a switch whose DNS has not moved: stop Railway's API and backups, make EC2 writable again.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "rehearse, switch or call-off"
+        type: choice
+        options: [rehearse, switch, call-off]
+        default: rehearse
+      confirm:
+        description: "For switch and call-off, type: move to railway  (or: call it off)"
+        type: string
+        default: ""
+
+concurrency:
+  group: railway-move
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # The project's ids (docs/RAILWAY.md); the services carry random names, so only ids are kept here.
+  RAILWAY_PROJECT_ID: 597ff8ee-2e1c-4d1f-a768-34a56d49091f
+  RAILWAY_ENVIRONMENT_ID: b542f268-d1a6-42f7-bf93-c0bdc2263b2e
+  RW_DB: 10b2927c-346a-411b-9f83-1181e979854b
+  RW_API: e55dbfd5-b2a7-4eb4-a536-5ad441cf9d39
+  RW_WORKER: 3b8f83b3-c2fe-4bb1-9753-7366debfee66
+  RW_BACKUP: 922a32a1-8e5a-460b-8aa2-00c9c60ef502
+  RW_POT: e19326fc-1898-43f7-9e68-4146051a6de6
+  # A throwaway echo service that shows what Railway's edge forwards; deleted once the move is done.
+  RW_ECHO_URL: https://tmp-echo-production.up.railway.app/
+  RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+  RW: python3 ops/railway/railway.py
+  DC: docker compose -f docker-compose.prod.yml
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Check the inputs and the Railway token
+        env:
+          STEP: ${{ inputs.step }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [ -n "$RAILWAY_TOKEN" ] || { echo "::error::Add the RAILWAY_TOKEN secret (docs/RAILWAY.md)."; exit 1; }
+          case "$STEP" in
+            switch) [ "$CONFIRM" = "move to railway" ] || { echo "::error::Type 'move to railway' in confirm to switch."; exit 1; } ;;
+            call-off) [ "$CONFIRM" = "call it off" ] || { echo "::error::Type 'call it off' in confirm to call off."; exit 1; } ;;
+          esac
+          names=$(python3 - <<'PY'
+          import json, os, sys
+          sys.path.insert(0, "ops/railway"); import railway
+          q = "query($p: String!){ project(id:$p){ services { edges { node { id name } } } } }"
+          edges = railway.gql(q, {"p": os.environ["RAILWAY_PROJECT_ID"]})["project"]["services"]["edges"]
+          by_id = {e["node"]["id"]: e["node"]["name"] for e in edges}
+          roles = {"db": "RW_DB", "api": "RW_API", "worker": "RW_WORKER", "pot": "RW_POT", "backup": "RW_BACKUP"}
+          print(json.dumps({role: by_id[os.environ[var]] for role, var in roles.items()}))
+          PY
+          )
+          echo "$names" > "$RUNNER_TEMP/names.json"
+          echo "Railway is reachable; the project's services are all there."
+
+      - name: Connect to EC2 (host key pinned)
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          PIN: ${{ vars.EC2_HOST_FINGERPRINT }}
+        run: |
+          [ -n "$PIN" ] || { echo "::error::Set the EC2_HOST_FINGERPRINT variable: the move does not talk to an unpinned server."; exit 1; }
+          umask 077
+          printf '%s\n' "$EC2_SSH_KEY" > "$RUNNER_TEMP/ec2.key"
+          ssh-keyscan -t ecdsa "$EC2_HOST" 2>/dev/null > "$RUNNER_TEMP/known_hosts"
+          seen=$(ssh-keygen -lf "$RUNNER_TEMP/known_hosts" | awk '{print $2}')
+          [ "$seen" = "$PIN" ] || [ "SHA256:$seen" = "$PIN" ] || [ "$seen" = "SHA256:$PIN" ] \
+            || { echo "::error::EC2's host key ($seen) is not the pinned one."; exit 1; }
+          cat > "$RUNNER_TEMP/ec2" <<EOF
+          #!/bin/bash
+          exec ssh -i "$RUNNER_TEMP/ec2.key" -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$EC2_USER@$EC2_HOST" 'bash -s'
+          EOF
+          chmod +x "$RUNNER_TEMP/ec2"
+          echo 'cd /opt/notefusion && echo "EC2 reachable: $(hostname)"' | "$RUNNER_TEMP/ec2"
+
+      # ───────────── rehearse ─────────────
+
+      - name: "Rehearse: what Railway's edge forwards"
+        if: inputs.step == 'rehearse'
+        run: |
+          mine=$(curl -s https://api.ipify.org)
+          xff=$(curl -s -H "X-Forwarded-For: 203.0.113.7" "$RW_ECHO_URL" | jq -r '.request.headers["x-forwarded-for"]')
+          echo "this runner: $mine · X-Forwarded-For with a forged first hop: $xff"
+          second=$(echo "$xff" | awk -F', *' '{print $(NF-1)}')
+          if [ "$second" = "$mine" ]; then
+            echo "Two hops from the right is the visitor, even with a forged header: TrustedProxyHops=2 is right."
+          else
+            echo "::error::Two hops from the right is '$second', not this runner ($mine): do not switch with TrustedProxyHops=2."
+            exit 1
+          fi
+
+      - name: "Rehearse: EC2's database and settings (names only)"
+        if: inputs.step == 'rehearse'
+        run: |
+          "$RUNNER_TEMP/ec2" <<'EOF'
+          set -euo pipefail
+          cd /opt/notefusion
+          DC="docker compose -f docker-compose.prod.yml"
+          [ ! -f MOVED_TO_RAILWAY ] || echo "NOTE: this server is already marked moved ($(cat MOVED_TO_RAILWAY))."
+          echo "database size: $($DC exec -T db psql -U notefusion -d notefusion -At -c "SELECT pg_size_pretty(pg_database_size('notefusion'))")"
+          echo "API settings: $(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)" | tr ',' '\n' | cut -d= -f1 | tr -d '["' | grep -c '__')"
+          echo "the API's code: $(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$($DC ps -q api)")"
+          echo "latest dump: $($DC exec -T backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json | grep -o '"time":"[^"]*"' | head -1)"
+          EOF
+
+      - name: "Rehearse: restore the latest backup into Railway and check it row for row"
+        if: inputs.step == 'rehearse'
+        env:
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT || secrets.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET || secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION || 'auto' }}
+          BACKUP_S3_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          BACKUP_S3_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          BACKUP_ENCRYPTION_PASSWORD: ${{ secrets.BACKUP_ENCRYPTION_PASSWORD }}
+        run: |
+          db=$(jq -r .db "$RUNNER_TEMP/names.json")
+          jq -n --arg db "$db" --arg id "$GITHUB_RUN_ID" '{
+              BACKUP_S3_ENDPOINT: env.BACKUP_S3_ENDPOINT, BACKUP_S3_BUCKET: env.BACKUP_S3_BUCKET, BACKUP_S3_REGION: env.BACKUP_S3_REGION,
+              BACKUP_S3_ACCESS_KEY_ID: env.BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY: env.BACKUP_S3_SECRET_ACCESS_KEY,
+              BACKUP_ENCRYPTION_PASSWORD: env.BACKUP_ENCRYPTION_PASSWORD,
+              NF_TASK: "restore", NF_TASK_ID: $id, NF_TASK_DB: "rehearsal", NF_TASK_SNAPSHOT: "latest",
+              NF_TASK_FRESH: "yes", NF_TASK_DROP: "yes",
+              NF_TASK_PGUSER: "notefusion", NF_TASK_PGPASSWORD: ("$" + "{{" + $db + ".POSTGRES_PASSWORD}}")
+            }' > "$RUNNER_TEMP/task.json"
+          $RW set "$RW_BACKUP" "$RUNNER_TEMP/task.json"
+          rm -f "$RUNNER_TEMP/task.json"
+          dep=$($RW redeploy "$RW_BACKUP")
+          $RW wait "$dep" --timeout 900
+          started=$(date +%s)
+          $RW await-log "$dep" "NF_TASK $GITHUB_RUN_ID (DONE|FAILED)" --timeout 7200
+          echo "The restore took $(( ($(date +%s) - started) / 60 )) minutes: the real switch's read-only time is about that plus the final dump."
+
+      - name: "Rehearse: put the backup service back to idle"
+        if: always() && inputs.step == 'rehearse'
+        run: |
+          $RW unset "$RW_BACKUP" NF_TASK NF_TASK_ID NF_TASK_DB NF_TASK_SNAPSHOT NF_TASK_FRESH NF_TASK_DROP NF_TASK_PGUSER NF_TASK_PGPASSWORD \
+            BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET BACKUP_S3_REGION BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY BACKUP_ENCRYPTION_PASSWORD
+          # Its own schedule again, with no backup settings: it says "Backups are OFF" and idles until the switch.
+          $RW redeploy "$RW_BACKUP"
+
+      # ───────────── switch ─────────────
+
+      - name: "Switch: EC2 runs the code that lets running jobs land during the freeze"
+        if: inputs.step == 'switch'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          # Once the address has moved, Railway is production: a switch now would replace its data with EC2's.
+          now=$(getent ahostsv4 api.notefusion.studio | awk 'NR==1{print $1}')
+          ec2=$(getent ahostsv4 "$EC2_HOST" | awk 'NR==1{print $1}')
+          [ "$now" = "$ec2" ] || { echo "::error::api.notefusion.studio ($now) no longer points at EC2 ($ec2): the move is done."; exit 1; }
+          rev=$(echo 'cd /opt/notefusion && docker inspect --format "{{ index .Config.Labels \"org.opencontainers.image.revision\" }}" "$(docker compose -f docker-compose.prod.yml ps -q api)"' | "$RUNNER_TEMP/ec2")
+          need=$(git log -1 --format=%H -S IsWorkerCallback -- src/NoteFusion.Api/Middleware/MaintenanceModeMiddleware.cs)
+          echo "EC2's API: $rev · needs: $need"
+          git merge-base --is-ancestor "$need" "$rev" \
+            || { echo "::error::EC2's API predates the freeze that lets the worker's callbacks through: deploy main to EC2 first."; exit 1; }
+          for s in "$RW_DB" "$RW_WORKER" "$RW_POT"; do
+            python3 -c "import sys;sys.path.insert(0,'ops/railway');import railway;d=railway.latest_deployment('$s');print(d['status']);sys.exit(d['status']!='SUCCESS')" \
+              || { echo "::error::A Railway service is not running ($s)."; exit 1; }
+          done
+
+      - name: "Switch: freeze EC2 and wait for running jobs to land"
+        if: inputs.step == 'switch'
+        run: |
+          "$RUNNER_TEMP/ec2" <<'EOF'
+          set -euo pipefail
+          cd /opt/notefusion
+          DC="docker compose -f docker-compose.prod.yml"
+          [ ! -f MOVED_TO_RAILWAY ] || { echo "::error::already moved on $(cat MOVED_TO_RAILWAY)"; exit 1; }
+          if grep -q '^Maintenance__ReadOnly=' .env; then
+            sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="true"/' .env
+          else
+            echo 'Maintenance__ReadOnly="true"' >> .env
+          fi
+          $DC up -d --no-deps api
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://127.0.0.1:8080/api/app/season && break; sleep 2; done
+          echo "Writes are frozen on EC2 at $(date -u +%H:%M:%S) UTC. Waiting for running transcriptions to land…"
+          q() { $DC exec -T db psql -U notefusion -d notefusion -At -c "$1"; }
+          for i in $(seq 1 90); do
+            open=$(q "SELECT (SELECT count(*) FROM transcription_jobs WHERE \"SettledAtUtc\" IS NULL AND \"CreatedAtUtc\" > now() - interval '2 hours')
+                          + (SELECT count(*) FROM preview_jobs WHERE \"CompletedAtUtc\" IS NULL AND \"CreatedAtUtc\" > now() - interval '1 hour')")
+            [ "$open" = 0 ] && { echo "All running jobs have landed."; exit 0; }
+            echo "$open still running ($((i * 20)) s)"
+            sleep 20
+          done
+          echo "Jobs still running after 30 minutes; undoing the freeze so nothing is lost."
+          sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="false"/' .env
+          $DC up -d --no-deps api
+          exit 1
+          EOF
+
+      - name: "Switch: make EC2's database read-only and take the final dump"
+        if: inputs.step == 'switch'
+        id: dump
+        run: |
+          out=$("$RUNNER_TEMP/ec2" <<'EOF'
+          set -euo pipefail
+          cd /opt/notefusion
+          DC="docker compose -f docker-compose.prod.yml"
+          $DC exec -T db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+            -c "ALTER DATABASE notefusion SET default_transaction_read_only = on" \
+            -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'notefusion' AND pid <> pg_backend_pid()" >/dev/null
+          $DC exec -T db psql -U notefusion -d notefusion -At -c "SELECT pg_switch_wal()" >/dev/null
+          frozen_at=$(date -u +%s)
+          # Its status row cannot be written while the database is read-only (expected), so its exit code is not
+          # the test: a dump newer than the freeze is.
+          $DC exec -T backup nf-backup-run dump >&2 || true
+          latest=$($DC exec -T backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json)
+          id=$(echo "$latest" | grep -o '"id":"[0-9a-f]*"' | head -1 | cut -d'"' -f4)
+          at=$(echo "$latest" | grep -o '"time":"[^"]*"' | head -1 | cut -d'"' -f4)
+          [ -n "$id" ] && [ "$(date -u -d "$at" +%s)" -ge "$frozen_at" ] || { echo "the newest dump ($at) is not from after the freeze" >&2; exit 1; }
+          echo "SNAPSHOT:$id"
+          EOF
+          )
+          snap=$(echo "$out" | sed -n 's/^SNAPSHOT://p')
+          [ -n "$snap" ] || { echo "::error::No final dump; EC2 stays frozen. Run call-off to undo, or rerun switch."; exit 1; }
+          echo "final dump: $snap"
+          echo "snapshot=$snap" >> "$GITHUB_OUTPUT"
+
+      - name: "Switch: carry EC2's settings across (values masked)"
+        if: inputs.step == 'switch'
+        run: |
+          umask 077
+          "$RUNNER_TEMP/ec2" > "$RUNNER_TEMP/server.txt" <<'EOF'
+          set -euo pipefail
+          cd /opt/notefusion
+          DC="docker compose -f docker-compose.prod.yml"
+          echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)")"
+          echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q transcriber)")"
+          echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q backup)")"
+          echo "JWT:$(base64 -w0 jwt_private_key.pem)"
+          echo "COOKIES:$( [ -s ytdlp-cookies.txt ] && base64 -w0 ytdlp-cookies.txt || true)"
+          EOF
+          $RW get "$RW_DB" POSTGRES_PASSWORD > "$RUNNER_TEMP/dbpw"
+          echo "::add-mask::$(cat "$RUNNER_TEMP/dbpw")"
+          python3 ops/railway/settings.py "$RUNNER_TEMP/server.txt" "$RUNNER_TEMP/rw" \
+            --db-password-file "$RUNNER_TEMP/dbpw" --names "$RUNNER_TEMP/names.json"
+          rm -f "$RUNNER_TEMP/server.txt"
+
+      - name: "Switch: restore the final dump on Railway and check it row for row"
+        if: inputs.step == 'switch'
+        env:
+          SNAPSHOT: ${{ steps.dump.outputs.snapshot }}
+        run: |
+          umask 077
+          app_sql=$(base64 -w0 ops/db/app-role.sql)
+          jq --arg id "$GITHUB_RUN_ID" --arg snap "$SNAPSHOT" --arg sql "$app_sql" \
+             --arg super "$(cat "$RUNNER_TEMP/dbpw")" --slurpfile roles "$RUNNER_TEMP/rw/roles.json" '. + {
+              NF_TASK: "restore", NF_TASK_ID: $id, NF_TASK_DB: "notefusion", NF_TASK_SNAPSHOT: $snap,
+              NF_TASK_FRESH: "yes",
+              NF_TASK_PGUSER: "notefusion", NF_TASK_PGPASSWORD: $super,
+              NF_TASK_APP_PW: $roles[0].app, NF_TASK_APP_ROLE_SQL: $sql, NF_TASK_BACKUP_PW: $roles[0].backup
+            }' "$RUNNER_TEMP/rw/backup.json" > "$RUNNER_TEMP/task.json"
+          $RW set "$RW_BACKUP" "$RUNNER_TEMP/task.json"
+          rm -f "$RUNNER_TEMP/task.json"
+          dep=$($RW redeploy "$RW_BACKUP")
+          $RW wait "$dep" --timeout 900
+          $RW await-log "$dep" "NF_TASK $GITHUB_RUN_ID (DONE|FAILED)" --timeout 7200
+
+      - name: "Switch: start Railway with production's settings"
+        if: inputs.step == 'switch'
+        run: |
+          $RW unset "$RW_BACKUP" NF_TASK NF_TASK_ID NF_TASK_DB NF_TASK_SNAPSHOT NF_TASK_FRESH NF_TASK_PGUSER NF_TASK_PGPASSWORD \
+            NF_TASK_APP_PW NF_TASK_APP_ROLE_SQL NF_TASK_BACKUP_PW
+          $RW set "$RW_WORKER" "$RUNNER_TEMP/rw/worker.json"
+          $RW set "$RW_API" "$RUNNER_TEMP/rw/api.json"
+          rm -rf "$RUNNER_TEMP/rw" "$RUNNER_TEMP/dbpw"
+          for s in "$RW_WORKER" "$RW_API" "$RW_BACKUP"; do
+            dep=$($RW redeploy "$s")
+            $RW wait "$dep" --timeout 1500
+          done
+          domain=$($RW domain "$RW_API" 8080)
+          for i in $(seq 1 30); do curl -fs -o /dev/null "https://$domain/api/app/season" && break; sleep 10; done
+          curl -fs "https://$domain/api/app/season" >/dev/null || { echo "::error::Railway's API does not answer at $domain"; exit 1; }
+          echo "Railway's API answers at https://$domain with production's data."
+
+      - name: "Switch: mark EC2 as moved (it stays frozen)"
+        if: inputs.step == 'switch'
+        run: |
+          echo 'cd /opt/notefusion && date -u +"%Y-%m-%d %H:%M UTC" > MOVED_TO_RAILWAY && cat MOVED_TO_RAILWAY' | "$RUNNER_TEMP/ec2"
+          {
+            echo "## Switched to Railway"
+            echo
+            echo "Now move the address: in Cloudflare DNS for notefusion.studio, replace the **api** A record with"
+            echo "a **CNAME** to \`8lfsy6uc.up.railway.app\`, DNS only (grey cloud). Railway issues the certificate"
+            echo "within minutes of seeing it. EC2 stays read-only; do not undo it."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # ───────────── call-off ─────────────
+
+      - name: "Call off: only while the address still points at EC2"
+        if: inputs.step == 'call-off'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          now=$(getent ahostsv4 api.notefusion.studio | awk 'NR==1{print $1}')
+          ec2=$(getent ahostsv4 "$EC2_HOST" | awk 'NR==1{print $1}')
+          echo "api.notefusion.studio: $now · EC2: $ec2"
+          [ "$now" = "$ec2" ] || { echo "::error::The address already points away from EC2: writes may have landed on Railway. Calling off now would lose them."; exit 1; }
+
+      - name: "Call off: stop Railway's API and backups, make EC2 writable"
+        if: inputs.step == 'call-off'
+        run: |
+          $RW stop "$RW_API"
+          $RW stop "$RW_BACKUP"
+          "$RUNNER_TEMP/ec2" <<'EOF'
+          set -euo pipefail
+          cd /opt/notefusion
+          DC="docker compose -f docker-compose.prod.yml"
+          $DC exec -T db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+            -c "SET default_transaction_read_only = off" -c "ALTER DATABASE notefusion RESET default_transaction_read_only" >/dev/null
+          sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="false"/' .env
+          rm -f MOVED_TO_RAILWAY
+          $DC up -d --no-deps api
+          $DC restart api
+          echo "EC2 is writable again."
+          EOF
+
+      - name: Forget the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ec2.key" "$RUNNER_TEMP/dbpw" "$RUNNER_TEMP/server.txt" "$RUNNER_TEMP/task.json"; rm -rf "$RUNNER_TEMP/rw"

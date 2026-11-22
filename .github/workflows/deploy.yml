@@ -402,6 +402,14 @@ jobs:
             : "${TRANSCRIPTION_API_KEY:?TRANSCRIPTION_API_KEY secret is not set}"
             cd /opt/notefusion
 
+            # Moved to Railway (docs/RAILWAY.md): this server stays frozen read-only, and a deploy here would
+            # write a fresh .env without the freeze and make it writable beside Railway. railway-move.yml's
+            # switch leaves this file; only its call-off removes it.
+            if [ -f MOVED_TO_RAILWAY ]; then
+              echo "This server was moved to Railway on $(cat MOVED_TO_RAILWAY); not deploying here."
+              exit 0
+            fi
+
             echo "─── Disk before deploy ───"
             df -h / || true
             docker system df || true

@@ -820,6 +820,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   password derived from the database's), which every deploy sets up and hands every table to; if that fails, that deploy
   keeps the superuser rather than start an API that cannot connect.
 
+- **Railway** (docs/RAILWAY.md): the backend's new home (Hobby), built beside EC2 and switched to blue-green. Services
+  carry random names, known to the workflows by id only. Railway builds each from source (Hobby cannot pull GHCR's
+  private images): `railway-deploy.yml` uploads what changed on a push to main (`.railwayignore` trims the API's).
+  `railway-move.yml` (by hand): `rehearse` restores the latest backup into a scratch database there row for row and
+  drops it; `switch` freezes EC2 (`Maintenance__ReadOnly`, which lets the worker's own callbacks through,
+  `IsWorkerCallback`, so running jobs land), waits for them, makes its database read-only, takes the final dump,
+  restores it on Railway on the backup service (`nf-backup-railway-task`, run by its entrypoint when `NF_TASK` is
+  set, so the database is never public), carries EC2's container settings across (`ops/railway/settings.py`, values
+  masked; `ops/railway/railway.py` for the API), starts Railway and marks EC2 `MOVED_TO_RAILWAY` (deploy.yml then
+  stops deploying there); `call-off` undoes a switch while DNS still points at EC2. Railway's edge adds its own
+  `X-Forwarded-For` hop, so both `TrustedProxyHops` are 2 there; the JWT key and YouTube cookies are variables'
+  text (`NF_YTDLP_COOKIES`). Backups there are logical dumps only (`BACKUP_PHYSICAL=off`: no minute-level PITR).
+
 > The old native `.NET 10 for Android` head was retired in the pivot; there is no
 > `NoteFusion.App` project. Don't reintroduce Android-native or MAUI code.
 
