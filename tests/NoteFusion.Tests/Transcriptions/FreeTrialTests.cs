@@ -126,7 +126,7 @@ public class FreeTrialTests
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
-        var api = new FakeApi { Confidence = 0.55 };
+        var api = new FakeApi { Confidence = 0.50 };
 
         var link = await SubmitLink(h, user, api);
         Assert.True(link.IsSuccess, link.IsFailure ? link.Error.Message : null);
@@ -136,12 +136,12 @@ public class FreeTrialTests
 
         var row = h.Db.TranscriptionJobs.Single();
         Assert.True(row.IsTrial);
-        Assert.Null(row.TrialConsumedAtUtc); // 55% is under the link floor: free
+        Assert.Null(row.TrialConsumedAtUtc); // 50% is at the link floor: free
         Assert.Null(row.SongCreditConsumedAtUtc); // and never the free preview
         Assert.Equal(FreeTrial.Transcriptions, (await Shown(h, user)).FreeTrialRemaining);
         Assert.Equal(SongCredits.FreePreviews, (await Shown(h, user)).SongCreditsRemaining);
 
-        api.Confidence = 0.61;
+        api.Confidence = 0.51;
         var good = await SubmitLink(h, user, api);
         await Poll(h, user, good.Value, api);
         Assert.Equal(FreeTrial.Transcriptions - 1, (await Shown(h, user)).FreeTrialRemaining);

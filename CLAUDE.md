@@ -401,6 +401,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the in-process run), then transcribed; a song's separated vocal (the queue passes the mix as `tempo_source` only
   then) also has its singer's slides folded into the notes they reach (`vocal.absorb_scoops`: a span of at most 0.35 s
   that starts a syllable and runs, unre-struck, up at most 2.5 st into a note 1.5x as long; `NF_SONG_SCOOPS=0` off),
+  and its re-struck notes cut also before a clear attack where the level only steps up and leaves no dip (`vocal._attacks`,
+  `ATTACK_RISE` 1.8: a flux peak, the level 1.8 times its low before it, the voice breaking there, which a leaking drum
+  does not do, and 0.16 s of the span left after it, `ATTACK_ROOM_SEC`; a part off the span's pitch refuses its own cut and no longer the span's others, `_split_on_valleys(song=True)`;
+  a voice alone is cut as it was; `python -m tests.accuracy.repeats` counts each repeat, two reference notes running on one
+  pitch, as kept, merged or missing and lays a merged one at the stage and the test that lost it: Afrobeats merged 199 -> 181
+  of 660, 193 of the 199 the segmenter's and 6 two notes folded onto one grid slot, notes.f1 0.755 -> 0.765, precision
+  0.848 -> 0.851, recall 0.689 -> 0.703, `afro_baseline.json` re-recorded; measured on the Afrobeats set only, the studio
+  songs not run; most of what stays merged, a "ye ye" whose dips are no deeper than the note's other dips or are none, has
+  no cue in level, flux or voicing),
   and its notes more than `GHOST_BELOW_SEMITONES` (15) under the line's median dropped before the scale fit (`vocal.drop_ghosts`:
   pyin on a sixth of the voice, or the band; no sung line in the song sets goes an octave under its median),
   and a run of at most 3 notes jumping more than `FOLD_FROM_SEMITONES` (10.5) away from the notes either side, both the
@@ -861,7 +870,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
   spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`), and per
   network address (hashed, `TrialAddress`: a 4th account starting one from an address in 30 days starts on the week). Only
-  ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 60%)
+  ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 50%)
   is free (`LowAccuracyWaivedAtUtc`) 3 times per account, inbox and device, ever; failed ones and a store preview standing
   in never count. Playback and Learn my part are Pro's: a job's and a saved sheet's `proFeatures` (Pro, or `Unlocked`: a
   trial's or bought one, for good, `Transcription.Unlocked`; every sheet made before the trial began, 4 Nov 2026, was unlocked by its migration) tell the clients (web `playLocked`, phone `lib/playbackLock`) to

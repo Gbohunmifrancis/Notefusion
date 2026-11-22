@@ -228,6 +228,65 @@ def test_clean_keeps_a_held_note_whole_under_a_leaking_drum():
     assert len(vocal.clean(_chant(attack=15.0, voicing_dip=1.0), [(0, 60)])) == 1
 
 
+def _step_up(flux: float = 6.0, voicing: float = 0.1, level: float = 0.5) -> vocal.Contour:
+    """One pitch, a quiet syllable and then a louder one from frame 20: the level only steps up
+    (from ``level`` to 1), so there is no valley; the flux peaks as it does and the voicing falls
+    to ``voicing`` of its sides just before."""
+    midi = np.full(40, 60.0)
+    rms = np.where(np.arange(40) < 20, level, 1.0)
+    onset = np.ones(40)
+    onset[20] = flux
+    vp = np.full(40, 0.9)
+    vp[19] = 0.9 * voicing
+    c = vocal.smooth(_contour_obj(midi, rms))
+    return vocal.Contour(c.times, c.midi, vp, c.rms, c.rms_fast, c.stable, onset=onset)
+
+
+def test_clean_cuts_before_an_attack_that_leaves_no_valley():
+    # "ye YE": the second syllable louder than the first, a consonant between.  No dip between
+    # two flanks, so the valley test never sees it; the attack out of a break in the voice does.
+    notes = vocal.clean(_step_up(), [(0, 40)], song=True)
+    assert [(a, b) for a, b, _ in notes] == [(0, 19), (19, 40)]
+    # A song's rule: a voice alone is cut at its valleys only, as it was.
+    assert len(vocal.clean(_step_up(), [(0, 40)])) == 1
+
+
+def test_clean_keeps_a_level_step_whole_when_the_voice_goes_on_through_it():
+    # The band's drum leaking into a separated stem lifts the level and the flux alike while the
+    # singer holds the note: pyin hears the voice straight through.
+    assert len(vocal.clean(_step_up(voicing=1.0), [(0, 40)], song=True)) == 1
+
+
+def test_clean_keeps_a_level_step_whole_without_a_strong_attack_or_a_real_rise():
+    assert len(vocal.clean(_step_up(flux=vocal.ONSET_CUE_STRONG_FLUX - 1.0), [(0, 40)], song=True)) == 1
+    assert len(vocal.clean(_step_up(level=0.7), [(0, 40)], song=True)) == 1  # up by 1.4, under ATTACK_RISE
+
+
+def test_an_attack_too_near_the_spans_end_is_the_next_notes_and_is_not_cut():
+    # The segmenter ends a note a little after the next one's attack: six frames (0.14 s) of it
+    # inside this span are the next note's head, not a re-strike of this one.
+    c = _step_up()
+    assert len(vocal.clean(c, [(0, 25)], song=True)) == 1  # the attack's low at 19, six frames left
+    assert len(vocal.clean(c, [(0, 26)], song=True)) == 2  # seven
+
+
+def test_one_part_off_the_pitch_does_not_refuse_a_songs_other_cuts():
+    # A chant whose last syllable falls off: three re-strikes, the fourth part a semitone under.
+    # Its cut is not a same-pitch re-strike and is dropped; the two before it used to go with it.
+    midi = np.full(60, 60.0)
+    midi[46:] = 59.0
+    rms = np.ones(60)
+    onset = np.ones(60)
+    vp = np.full(60, 0.9)
+    for k in (14, 29, 44):  # the level's low before each re-strike
+        rms[k:k + 3] = 0.3
+        onset[k + 3] = 3.0
+    c = vocal.smooth(_contour_obj(midi, rms))
+    c = vocal.Contour(c.times, c.midi, vp, c.rms, c.rms_fast, np.ones(60, dtype=bool), onset=onset)
+    assert [(a, b) for a, b, _ in vocal.clean(c, [(0, 60)], song=True)] == [(0, 14), (14, 29), (29, 60)]
+    assert len(vocal.clean(c, [(0, 60)])) == 1  # a voice alone: as it was
+
+
 def test_drop_ghosts_leaves_a_songs_line_and_drops_what_sits_far_under_it():
     # A line around A4 and two notes pyin heard a sixth of the voice down (31 semitones):
     # the line's own low note, an octave under its median, stays.

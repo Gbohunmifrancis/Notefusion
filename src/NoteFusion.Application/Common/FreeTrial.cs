@@ -38,7 +38,7 @@ public static class FreeTrial
     public const double MinConfidence = 0.30;
 
     /// <summary>A linked song counts only over this accuracy.</summary>
-    public const double MinLinkConfidence = 0.60;
+    public const double MinLinkConfidence = 0.50;
 
     /// <summary>How many transcriptions under the floor are handed over free, ever, per account, inbox and device.</summary>
     public const int LowAccuracyPasses = 3;

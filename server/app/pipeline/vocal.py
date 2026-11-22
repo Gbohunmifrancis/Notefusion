@@ -160,6 +160,36 @@ RESTRIKE_CLEAR_FLUX = 12.0
 # belmont's first phrase into three.  Kept 63 of the Afrobeats set's 72 right cuts and 46 of the
 # hymn songs' 51, against 9 of 13 and 17 of 43 wrong ones.
 RESTRIKE_CLEAR_VOICING = 0.6
+# A re-strike need not leave a valley at all: the syllable before it can end quieter than the new
+# one starts (a vowel's level is its formants'), and the level then only steps up, with no dip
+# between two flanks to measure.  In a song's separated vocal an attack is read by itself
+# (``_attacks``): a peak of spectral flux of ONSET_CUE_STRONG_FLUX, the level reaching this many
+# times its low just before the peak within two frames of it, and the voice breaking at that low
+# (ONSET_CUE_VOICING), which is what tells a consonant from the band's drum leaking into the stem
+# (without the voicing test, 60 of the 72 wrong cuts it added on the hymn songs' stems fell on the
+# band's beats).  With it, one part off the span's pitch (a fall-off at the phrase's end) no
+# longer refuses every cut of the span, only its own (``_split_on_valleys``): 11 of the Afrobeats
+# set's merged repeats were cuts that passed every test and went with such a part.
+# Measured on the Afrobeats set (``python -m tests.accuracy.repeats``: a repeat is two reference
+# notes running on one pitch, kept when two notes of the sheet cover them and merged when one
+# does): merged 199 -> 181 of 660, same-pitch cuts with a sung onset within 70 ms 325 -> 348 and
+# without one 111 -> 115; notes.f1 0.755 -> 0.765 (precision 0.848 -> 0.851, recall 0.689 ->
+# 0.703), 15 songs better and 2 a note worse.  Rise 1.8 or 2.0 and flux 3 or 4 measured alike.
+# Only the Afrobeats set was run on this: the studio songs were not.  A voice alone is cut as it
+# was (``song`` false): an earlier form that cut every path changed 48 of the hymn corpus's 752
+# takes, 40 for the better, and two sheets came apart on the extra note (notes.f1 0.95 -> 0.00
+# and 0.61 down).
+# What stays merged has no cue here: of the 172 repeats the segmenter still writes as one note,
+# 88 dip no deeper than the span's other dips and 55 do not dip at all, and a classifier given
+# every measure at a refused dip (depth, flux, voicing, rise, pitch) picked 59 of the Afrobeats
+# set's 138 right ones at four right to one wrong.
+ATTACK_RISE = 1.8
+# ...and the note it starts has this long to run before the span ends.  The segmenter ends a note
+# a little after the next one's attack, so an attack that close to the end is the next note's own:
+# cut there, it left a sliver at the old pitch and pushed the real note off its slot (the opening
+# of belmont, a studio hymn song, in pytest: notes.f1 0.789 -> 0.718 with 0.14 s left).  No right
+# cut of the Afrobeats set leaves less than this.
+ATTACK_ROOM_SEC = 0.16
 # A song's singer slides onto a note: a scoop or an approach from a step below, held long
 # enough on the way to be segmented as a note of its own.  In a song's separated vocal
 # (``analyse(song=True)``) a span that starts a syllable — after a breath or a re-strike — and
@@ -775,6 +805,31 @@ def _onset_cue(c: Contour, k: int, a: int, b: int) -> bool:
     return dip <= ONSET_CUE_VOICING * float(np.median(sides))
 
 
+def _attacks(c: Contour, a: int, b: int) -> list[int]:
+    """Frames, counted from ``a``, where a syllable starts inside the span ``[a, b)`` on a clear
+    attack out of a break in the voice, with room left for its note (see ``ATTACK_RISE``): the
+    level's low just before each."""
+    if c.onset is None:
+        return []
+    w = VALLEY_WIDTH_FRAMES
+    level, flux, voiced = c.rms_fast[a:b], c.onset[a:b], c.voiced_prob[a:b]
+    n = level.size
+    room = int(round(ATTACK_ROOM_SEC / _hop_sec(c)))
+    lows: list[int] = []
+    for k in range(1, n - 1):
+        if flux[k] < ONSET_CUE_STRONG_FLUX or flux[k] < flux[max(0, k - w) : k + w + 1].max():
+            continue
+        low = k - int(np.argmin(level[max(0, k - w) : k + 1][::-1]))  # the low nearest the attack
+        if n - low < room or float(np.max(level[low + 1 : k + 3], initial=0.0)) < ATTACK_RISE * float(level[low]):
+            continue
+        sides = np.concatenate((voiced[max(0, low - 4 * w) : max(0, low - w - 1)],
+                                voiced[min(n, low + w + 2) : min(n, low + 4 * w + 1)]))
+        dip = float(np.min(voiced[max(0, low - w) : min(n, low + w + 1)]))
+        if sides.size and dip <= ONSET_CUE_VOICING * float(np.median(sides)):
+            lows.append(low)
+    return lows
+
+
 def _has_rearticulation(c: Contour, a_start: int, a_end: int, b_start: int, b_end: int) -> bool:
     """Is there an amplitude dip or a voicing gap between two adjacent spans?"""
     hop = _hop_sec(c)
@@ -793,8 +848,9 @@ def _has_rearticulation(c: Contour, a_start: int, a_end: int, b_start: int, b_en
     return _is_restrike(ratio, typical, strong, clear) and _onset_cue(c, a_start + k, a_start, b_end)
 
 
-def _split_on_valleys(c: Contour, a: int, b: int) -> list[tuple[int, int]]:
-    """Cut a span at RMS valleys deep enough to be re-struck notes of the same pitch."""
+def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tuple[int, int]]:
+    """Cut a span at RMS valleys deep enough to be re-struck notes of the same pitch and, in a
+    song's separated vocal (``song``), before each clear attack inside it (``_attacks``)."""
     hop = _hop_sec(c)
     min_frames = max(int(round(MIN_NOTE_SEC / hop)), 2)
     window = c.rms_fast[a:b]
@@ -803,29 +859,45 @@ def _split_on_valleys(c: Contour, a: int, b: int) -> list[tuple[int, int]]:
     valleys = _valleys(window)
     typical = _typical_valley(valleys)
 
-    cuts: list[int] = []
-    last = 0
+    struck = set(_attacks(c, a, b)) if song else set()
     for k, ratio in valleys:
-        if k < min_frames or k > window.size - min_frames or k - last < min_frames:
-            continue
         strong = _attack_flux(c, a + k, a, b) >= ONSET_CUE_STRONG_FLUX
         if _is_restrike(ratio, typical, strong, _clear_attack(c, a + k, a, b)) and _onset_cue(c, a + k, a, b):
-            cuts.append(k)
-            last = k
+            struck.add(k)
+    cuts: list[int] = []
+    last = 0
+    for k in sorted(struck):
+        if k < min_frames or k > window.size - min_frames or k - last < min_frames:
+            continue
+        cuts.append(k)
+        last = k
     bounds = [0, *cuts, window.size]
     parts = [(a + lo, a + hi) for lo, hi in zip(bounds, bounds[1:]) if hi - lo >= min_frames]
     if len(parts) < 2:
         return [(a, b)]
     pitch, _ = _span_pitch(c, a, b)
-    # Compared as distances, never by rounding: a note sung 50 cents sharp rounds
-    # either way from one half to the next.
-    if any(abs(_span_pitch(c, lo, hi)[0] - pitch) > DELTA_SEMITONES for lo, hi in parts):
-        return [(a, b)]
-    return parts
+
+    def off_pitch(lo: int, hi: int) -> bool:
+        # Compared as distances, never by rounding: a note sung 50 cents sharp rounds
+        # either way from one half to the next.
+        return abs(_span_pitch(c, lo, hi)[0] - pitch) > DELTA_SEMITONES
+
+    if not song:
+        return [(a, b)] if any(off_pitch(lo, hi) for lo, hi in parts) else parts
+    # A song's cut stands when what is either side of it is at the span's pitch, and a part that
+    # is not goes back to the part before it (see ``ATTACK_RISE``).
+    kept = [parts[0]]
+    for lo, hi in parts[1:]:
+        if off_pitch(*kept[-1]) or off_pitch(lo, hi):
+            kept[-1] = (kept[-1][0], hi)
+        else:
+            kept.append((lo, hi))
+    return kept if len(kept) > 1 else [(a, b)]
 
 
-def clean(c: Contour, spans: list[tuple[int, int]]) -> list[tuple[int, int, float]]:
-    """Resolve transitions and fragments; returns ``(start, end, midi)`` per note."""
+def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[tuple[int, int, float]]:
+    """Resolve transitions and fragments; returns ``(start, end, midi)`` per note.  ``song``: a
+    song's separated vocal, whose re-struck notes are also cut at their attacks (``ATTACK_RISE``)."""
     hop = _hop_sec(c)
     min_frames = max(int(round(MIN_NOTE_SEC / hop)), 2)
     notes = [(a, b, *_span_pitch(c, a, b)) for a, b in spans]  # (a, b, midi, n_stable)
@@ -901,7 +973,7 @@ def clean(c: Contour, spans: list[tuple[int, int]]) -> list[tuple[int, int, floa
     # 5d. One span, one pitch, several strikes: split at the amplitude valleys.
     out: list[tuple[int, int, float]] = []
     for a, b, m, _ in joined:
-        parts = _split_on_valleys(c, a, b)
+        parts = _split_on_valleys(c, a, b, song)
         if len(parts) == 1:
             out.append((a, b, m))
         else:
@@ -1446,7 +1518,7 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     c = smooth(raw)
     # Segmentation is tuning-free — every band is relative to the note's own pitch — so
     # the offset is read off the notes it finds, which are vibrato-free medians.
-    spans = clean(c, segment(c))
+    spans = clean(c, segment(c), song)
     if contour is None:
         spans = fix_octaves(y, sr, c, spans)
     if song:
