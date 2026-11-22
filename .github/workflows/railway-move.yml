@@ -238,6 +238,10 @@ jobs:
           id=$(echo "$latest" | grep -o '"id":"[0-9a-f]*"' | head -1 | cut -d'"' -f4)
           at=$(echo "$latest" | grep -o '"time":"[^"]*"' | head -1 | cut -d'"' -f4)
           [ -n "$id" ] && [ "$(date -u -d "$at" +%s)" -ge "$frozen_at" ] || { echo "the newest dump ($at) is not from after the freeze" >&2; exit 1; }
+          # From here Railway's backups are the real ones: EC2's would keep dumping its frozen copy into the same
+          # bucket under newer dates, and a later "restore the latest" would bring that back. The worker has nothing
+          # left to do. call-off starts both again.
+          $DC stop backup transcriber </dev/null >&2
           echo "SNAPSHOT:$id"
           EOF
           )
@@ -344,8 +348,8 @@ jobs:
             -c "SET default_transaction_read_only = off" -c "ALTER DATABASE notefusion RESET default_transaction_read_only" >/dev/null
           sed -i 's/^Maintenance__ReadOnly=.*/Maintenance__ReadOnly="false"/' .env
           rm -f MOVED_TO_RAILWAY
-          $DC up -d --no-deps api
-          $DC restart api
+          $DC up -d --no-deps api transcriber backup </dev/null
+          $DC restart api </dev/null
           echo "EC2 is writable again."
           EOF
 
