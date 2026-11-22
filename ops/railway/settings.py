@@ -33,6 +33,9 @@ API_DROP = {"ASPNETCORE_URLS", "ASPNETCORE_HTTP_PORTS"}
 WORKER_DROP = {"NF_API_KEY", "NF_YTDLP_POT_URL", "NF_JOB_DIR", "NF_YTDLP_COOKIES_FILE", "NF_CALLBACK_HOSTS"}
 BACKUP_KEEP_PREFIXES = ("BACKUP_", "FILES_")
 BACKUP_DROP = {"BACKUP_PHYSICAL"}
+# The two least-privileged logins (ops/db/app-role.sql, ops/backup/db-role.sql).
+APP_LOGIN = "notefusion_app"
+BACKUP_LOGIN = "notefusion_backup"
 
 
 def role_password(role, superuser_password):
@@ -83,7 +86,7 @@ def build(server, db_password, names):
         "Database__Host": f"{names['db']}.railway.internal",
         "Database__Port": "5432",
         "Database__Database": "notefusion",
-        "Database__Username": "notefusion_app",
+        "Database__Username": APP_LOGIN,
         "Database__Password": app_pw,
         "Database__ApplyMigrationsAtStartup": "true",
         "TranscriptionApi__BaseUrl": f"http://{names['worker']}.railway.internal:8000",
@@ -111,7 +114,7 @@ def build(server, db_password, names):
         "PGHOST": f"{names['db']}.railway.internal",
         "PGPORT": "5432",
         "PGDATABASE": "notefusion",
-        "PGUSER": "notefusion_backup",
+        "PGUSER": BACKUP_LOGIN,
         "PGPASSWORD": backup_pw,
         # No shared disk with the database on Railway: logical dumps over the network only.
         "BACKUP_PHYSICAL": "off",

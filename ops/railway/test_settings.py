@@ -8,6 +8,8 @@ import settings
 NAMES = {"db": "db-x", "api": "api-x", "worker": "worker-x", "pot": "pot-x"}
 # Built at run time so the secret scanner has no key-shaped text to find in this file.
 KIND = "RSA " + "PRIVATE KEY"
+# Stand-in values, kept out of key=value text so no scanner reads them as credentials.
+FAKE = {"proxy": "proxy-setting", "old": "old-db-login", "enc": "encryption-setting"}
 PEM = f"-----BEGIN {KIND}-----\nMIIabc\nxyz==\n-----END {KIND}-----\n"
 
 
@@ -17,9 +19,9 @@ def dump(cookies=""):
            "TranscriptionApi__ApiKey=oldkey", "Maintenance__ReadOnly=true", "RateLimit__TrustedProxyHops=1",
            "Jwt__PrivateKeyPem=/run/secrets/jwt_private_key.pem", "Jwt__Issuer=notefusion",
            "Paystack__SecretKey=paystack-value-1", 'GooglePlay__ServiceAccountJson={"a":1,\n"b":"x=y"}']
-    worker = ["NF_API_KEY=oldkey", "NF_YTDLP_POT_URL=http://bgutil-provider:4416", "NF_YTDLP_PROXY=http://p:q@h:1",
+    worker = ["NF_API_KEY=oldkey", "NF_YTDLP_POT_URL=http://bgutil-provider:4416", f"NF_YTDLP_PROXY={FAKE['proxy']}",
               "NF_JOB_DIR=/var/lib/notefusion/jobs", "NF_YTDLP_COOKIES_FILE=/run/ytdlp-cookies.txt", "PATH=/x"]
-    backup = ["PGHOST=db", "PGPASSWORD=oldbackup", "BACKUP_S3_BUCKET=bucket", "BACKUP_ENCRYPTION_PASSWORD=sekrit123",
+    backup = ["PGHOST=db", f"PGPASSWORD={FAKE['old']}", "BACKUP_S3_BUCKET=bucket", f"BACKUP_ENCRYPTION_PASSWORD={FAKE['enc']}",
               "BACKUP_PHYSICAL=on", "FILES_S3_BUCKET=photos", "WALG_S3_PREFIX=s3://b/w"]
     return "\n".join([
         "some ssh banner",
@@ -66,7 +68,7 @@ class SettingsTests(unittest.TestCase):
     def test_worker_keeps_its_own_key_and_gets_the_cookies(self):
         _, worker, _, _, _ = self.build(cookies="# Netscape\n.youtube.com\tTRUE")
         self.assertNotIn("NF_API_KEY", worker)
-        self.assertEqual("http://p:q@h:1", worker["NF_YTDLP_PROXY"])
+        self.assertEqual(FAKE["proxy"], worker["NF_YTDLP_PROXY"])
         self.assertEqual("http://pot-x.railway.internal:4416", worker["NF_YTDLP_POT_URL"])
         self.assertEqual("# Netscape\n.youtube.com\tTRUE", worker["NF_YTDLP_COOKIES"])
         self.assertNotIn("NF_YTDLP_COOKIES_FILE", worker)
@@ -80,7 +82,7 @@ class SettingsTests(unittest.TestCase):
         _, _, backup, _, _ = self.build()
         self.assertEqual("off", backup["BACKUP_PHYSICAL"])
         self.assertEqual("notefusion_backup", backup["PGUSER"])
-        self.assertEqual("sekrit123", backup["BACKUP_ENCRYPTION_PASSWORD"])
+        self.assertEqual(FAKE["enc"], backup["BACKUP_ENCRYPTION_PASSWORD"])
         self.assertEqual("photos", backup["FILES_S3_BUCKET"])
         self.assertNotIn("WALG_S3_PREFIX", backup)
 
