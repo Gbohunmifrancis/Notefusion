@@ -1,0 +1,79 @@
+{
+  "title": "O Holy Night",
+  "alsoKnownAs": [
+    "Cantique de Noël",
+    "Minuit, chrétiens"
+  ],
+  "tune": "cantique-de-noel",
+  "text": [
+    {
+      "name": "Placide Cappeau",
+      "born": 1808,
+      "died": 1877,
+      "role": "French words, Minuit, chrétiens (1847)"
+    },
+    {
+      "name": "John Sullivan Dwight",
+      "born": 1813,
+      "died": 1893,
+      "role": "English words (1855)"
+    }
+  ],
+  "textPublished": 1871,
+  "textPublishedBy": true,
+  "category": "Christmas",
+  "description": "O Holy Night in Tonic Solfa, doh is Eb: the solfa with Dwight's words, staff notation, all three verses and a piano to sing along with.",
+  "about": [
+    "Adolphe Adam wrote the music in 1847 for a poem by Placide Cappeau, Minuit, chrétiens, sung at Midnight Mass in Roquemaure in the south of France. The English words almost everyone sings are not a translation: John Sullivan Dwight, an American music critic, wrote his own in 1855, and \"Fall on your knees\" and \"O night divine\" are his.",
+    "It is a soloist's song as much as a carol: the tune climbs to its highest note near the end, on \"O night divine\", so pick a key where the top note is comfortable before you start. Many choirs sing the verse with a soloist and join for the last lines."
+  ],
+  "underlay": "O ho-ly night, the stars are bright-ly shin-ing; It is the night of the dear Sav-iour's birth. Long lay the world in sin and er-ror pin-ing, Till He ap-peared and the soul felt its worth. A thrill of hope, the wea-ry world re-joic-es, For yon-der breaks a new and glo-rious morn! Fall on your knees! O hear the an-gel voi-ces! O night_ di-vine, O_ night when Christ was born! O night di-vine! O night, O night di-vine!",
+  "verses": [
+    {
+      "lines": [
+        "O holy night, the stars are brightly shining;",
+        "It is the night of the dear Saviour's birth.",
+        "Long lay the world in sin and error pining,",
+        "Till He appeared and the soul felt its worth.",
+        "A thrill of hope, the weary world rejoices,",
+        "For yonder breaks a new and glorious morn!",
+        "Fall on your knees! O hear the angel voices!",
+        "O night divine, O night when Christ was born!",
+        "O night divine! O night, O night divine!"
+      ]
+    },
+    {
+      "lines": [
+        "Led by the light of faith serenely beaming,",
+        "With glowing hearts by His cradle we stand.",
+        "So led by light of a star sweetly gleaming,",
+        "Here came the wise men from the orient land.",
+        "The King of kings lay thus in lowly manger,",
+        "In all our trials born to be our friend.",
+        "He knows our need, to our weakness no stranger.",
+        "Behold your King, before Him lowly bend!",
+        "Behold your King, your King, before Him lowly bend!"
+      ]
+    },
+    {
+      "lines": [
+        "Truly He taught us to love one another;",
+        "His law is love and His gospel is peace.",
+        "Chains shall He break, for the slave is our brother;",
+        "And in His name all oppression shall cease.",
+        "Sweet hymns of joy in grateful chorus raise we;",
+        "Let all within us praise His holy name.",
+        "Christ is the Lord! Then ever, ever praise we!",
+        "His power and glory evermore proclaim!",
+        "His power and glory evermore proclaim!"
+      ]
+    }
+  ],
+  "source": "Choral Public Domain Library (CPDL)",
+  "sourceUrl": "https://www.cpdl.org/wiki/index.php/O_Holy_Night_(Adolphe_Adam)",
+  "licence": "Public domain. Adolphe Adam died in 1856 and John Sullivan Dwight in 1893; the edition the melody is read from, by Osório Viana and Jardilino Maciel on the Choral Public Domain Library, is itself marked Public Domain.",
+  "credits": "Melody from the edition by Osório Viana and Jardilino Maciel on the Choral Public Domain Library (cpdl.org), checked against Claude Tallet's edition there; English words by John Sullivan Dwight (1855), as Wikipedia gives them; public domain.",
+  "updated": "2026-11-23",
+  "reviewed": false,
+  "draft": false
+}

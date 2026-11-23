@@ -170,10 +170,14 @@ jobs:
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
         run: |
-          # Once the address has moved, Railway is production: a switch now would replace its data with EC2's.
+          # Once Railway's API runs on the production database, Railway is production: a switch now would replace
+          # its data with EC2's. That is read off the API's own settings, not DNS: the address may move before the
+          # switch (Railway then answers on its test database, read-only), and EC2's MOVED_TO_RAILWAY guards too.
+          db=$(python3 -c "import sys;sys.path.insert(0,'ops/railway');import railway;print(railway.get_all('$RW_APP').get('Database__Database',''))")
+          [ "$db" != "notefusion" ] || { echo "::error::Railway's API already runs on the production database: the move is done."; exit 1; }
           now=$(getent ahostsv4 api.notefusion.studio | awk 'NR==1{print $1}')
           ec2=$(getent ahostsv4 "$EC2_HOST" | awk 'NR==1{print $1}')
-          [ "$now" = "$ec2" ] || { echo "::error::api.notefusion.studio ($now) no longer points at EC2 ($ec2): the move is done."; exit 1; }
+          [ "$now" = "$ec2" ] || echo "::warning::api.notefusion.studio already points away from EC2; Railway's API is on '$db', so the switch goes ahead."
           rev=$(echo 'cd /opt/notefusion && docker inspect --format "{{ index .Config.Labels \"org.opencontainers.image.revision\" }}" "$(docker compose -f docker-compose.prod.yml ps -q api)"' | "$RUNNER_TEMP/ec2")
           need=$(git log -1 --format=%H -S IsWorkerCallback -- src/NoteFusion.Api/Middleware/MaintenanceModeMiddleware.cs)
           echo "EC2's API: $rev · needs: $need"
@@ -226,13 +230,18 @@ jobs:
           DC="docker compose -f docker-compose.prod.yml"
           # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
           dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
+          # The session's own read-write first: a rerun finds the database already read-only, and ALTER DATABASE
+          # would be refused inside a read-only transaction.
           dx db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+            -c "SET default_transaction_read_only = off" \
             -c "ALTER DATABASE notefusion SET default_transaction_read_only = on" \
             -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'notefusion' AND pid <> pg_backend_pid()" >/dev/null
           dx db psql -U notefusion -d notefusion -At -c "SELECT pg_switch_wal()" >/dev/null
           frozen_at=$(date -u +%s)
           # Its status row cannot be written while the database is read-only (expected), so its exit code is not
           # the test: a dump newer than the freeze is.
+          # A rerun after a later step failed finds the backup container stopped (below): start it again.
+          $DC start backup </dev/null >&2
           dx backup nf-backup-run dump >&2 || true
           latest=$(dx backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json)
           id=$(echo "$latest" | grep -o '"id":"[0-9a-f]*"' | head -1 | cut -d'"' -f4)
@@ -260,9 +269,10 @@ jobs:
           DC="docker compose -f docker-compose.prod.yml"
           # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
           dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
-          echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)")"
-          echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q transcriber)")"
-          echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q backup)")"
+          # -a: the final dump stopped the worker and the backups, and a stopped container keeps its settings.
+          echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q api)")"
+          echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q transcriber)")"
+          echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q backup)")"
           echo "JWT:$(base64 -w0 jwt_private_key.pem)"
           echo "COOKIES:$( [ -s ytdlp-cookies.txt ] && base64 -w0 ytdlp-cookies.txt || true)"
           EOF
