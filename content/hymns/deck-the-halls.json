@@ -1,0 +1,70 @@
+{
+  "title": "Deck the Halls",
+  "alsoKnownAs": [
+    "Deck the Hall",
+    "Deck the Hall with Boughs of Holly"
+  ],
+  "tune": "nos-galan",
+  "text": [
+    {
+      "name": "Thomas Oliphant",
+      "born": 1799,
+      "died": 1873,
+      "role": "English words (1862), as sung from 1877"
+    }
+  ],
+  "textPublished": 1877,
+  "textPublishedBy": true,
+  "category": "Christmas",
+  "description": "Deck the Halls in Tonic Solfa, doh is F: the solfa with the words and every \"fa la la\", staff notation, three verses and a piano.",
+  "about": [
+    "The tune is Welsh, Nos Galan (New Year's Eve), at least as old as the 18th century. The Scottish writer Thomas Oliphant gave it English words in 1862, and the words sung today, with \"Don we now our gay apparel\" in place of his drinking verse, were in print in America by 1877.",
+    "Each line of words is answered by nine \"fa la la\" notes. The third line's answer climbs step by step to the top doh, m fe s l t d', the tune's highest moment; the fe (B natural) leans for a moment towards the key of C."
+  ],
+  "underlay": "Deck the halls with boughs of hol-ly, Fa la la la la, la la la la. 'Tis the sea-son to be jol-ly, Fa la la la la, la la la la. Don we now our gay ap-par-el, Fa la la, la la la, la la la. Troll the an-cient Christ-mas car-ol, Fa la la la la, la la la la.",
+  "verses": [
+    {
+      "lines": [
+        "Deck the halls with boughs of holly,",
+        "Fa la la la la, la la la la.",
+        "'Tis the season to be jolly,",
+        "Fa la la la la, la la la la.",
+        "Don we now our gay apparel,",
+        "Fa la la, la la la, la la la.",
+        "Troll the ancient Christmas carol,",
+        "Fa la la la la, la la la la."
+      ]
+    },
+    {
+      "lines": [
+        "See the blazing yule before us,",
+        "Fa la la la la, la la la la.",
+        "Strike the harp and join the chorus,",
+        "Fa la la la la, la la la la.",
+        "Follow me in merry measure,",
+        "Fa la la, la la la, la la la.",
+        "While I tell of Christmas treasure,",
+        "Fa la la la la, la la la la."
+      ]
+    },
+    {
+      "lines": [
+        "Fast away the old year passes,",
+        "Fa la la la la, la la la la.",
+        "Hail the new, ye lads and lasses!",
+        "Fa la la la la, la la la la.",
+        "Sing we joyous all together,",
+        "Fa la la, la la la, la la la.",
+        "Heedless of the wind and weather,",
+        "Fa la la la la, la la la la."
+      ]
+    }
+  ],
+  "source": "Choral Public Domain Library (CPDL)",
+  "sourceUrl": "https://www.cpdl.org/wiki/index.php/Deck_the_hall_(Traditional)",
+  "licence": "Public domain: a traditional Welsh melody; Thomas Oliphant died in 1873, and the words as sung were in print by 1877.",
+  "credits": "Melody from the editions on the Choral Public Domain Library (cpdl.org); words as printed in the Pennsylvania School Journal (1877), after Thomas Oliphant (1862), as Wikipedia gives them; public domain.",
+  "updated": "2026-11-23",
+  "reviewed": false,
+  "draft": false
+}

@@ -6,30 +6,28 @@
   ],
   "music": [
     {
-      "name": "John Henry Hopkins, Jr.",
-      "born": 1871,
-      "died": 1925,
-      "role": "Music (1857)"
+      "name": "John Henry Hopkins Jr.",
+      "born": 1820,
+      "died": 1891,
+      "role": "Words and music (1857)"
     }
   ],
-  "musicPublished": 1857,
+  "musicPublished": 1863,
   "metre": "8 8 8 6 + 7 7 4 4 7",
   "key": "G major",
-  "time": "6/8",
-  "tempo": 100,
+  "time": "3/8",
+  "tempo": 80,
   "pickup": 0,
   "lineBars": 4,
-  "melody": "B4:1 A4:.5 G4:1 E4:.5 | F#4:.5 G4:.5 F#4:.5 E4:1.5 | B4:1 A4:.5 G4:1 E4:.5 | F#4:.5 G4:.5 F#4:.5 E4:1.5 | G4:1 G4:.5 A4:1 A4:.5 | B4:1 B4:.5 D5:.5 C5:.5 B4:.5 | A4:.5 B4:.5 A4:.5 G4:1 F#4:.5 | E4:2 F#4:1 | A4:.5 G4:1 G4:.5 G4:1 | D4:.5 G4:1 E4:.5 G4:1~ | G4:.5 G4:1 G4:.5 G4:1 | D4:.5 G4:1 E4:.5 G4:1~ | G4:.5 G4:1 G4:.5 A4:1 | B4:.5 C5:1 B4:.5 A4:1 | B4:.5 G4:1 G4:.5 G4:1 | D4:.5 G4:1 E4:.5 G4:1~ | G4:.5 r:2.5",
+  "melody": "B4:1 A4:.5 | G4:1 E4:.5 | F#4:.5 G4:.5 F#4:.5 | E4:1 r:.5 | B4:1 A4:.5 | G4:1 E4:.5 | F#4:.5 G4:.5 F#4:.5 | E4:1 r:.5 | G4:1 G4:.5 | A4:1 A4:.5 | B4:1 B4:.5 | D5:.5 C5:.5 B4:.5 | A4:.5 B4:.5 A4:.5 | G4:1 F#4:.5 | E4:1 r:.5 | F#4:1 A4:.5 | G4:1 G4:.5 | G4:1 D4:.5 | G4:1 E4:.5 | G4:1 r:.5 | G4:1 G4:.5 | G4:1 D4:.5 | G4:1 E4:.5 | G4:1 r:.5 | G4:1 G4:.5 | A4:1 B4:.5 | C5:1 B4:.5 | A4:1 B4:.5 | G4:1 G4:.5 | G4:1 D4:.5 | G4:1 E4:.5 | G4:1 r:.5",
   "incipit": "mrdltdtl|mrdltdtl",
   "reviewed": false,
-  "confidence": "imported, unchecked",
+  "confidence": "three editions agree on every pitch; unchecked against a printed hymn book",
   "draft": true,
-  "source": "CCEH",
-  "sourceUrl": "https://www.ccel.org/cceh/0007/x000733.htm",
-  "scoreUrl": "https://www.ccel.org/cceh/0007/000733a.mid",
-  "licence": "Public domain. The Christian Classics Ethereal Hymnary (ccel.org/cceh) states “This music is in the public domain” and that all its files — sheet music, MIDIs and electronic scores — “are free to use in any manner: download, copy, modify, use, distribute, publish, and perform”.",
-  "credits": "Melody from the Christian Classics Ethereal Hymnary (CCEH), tune 000733; public domain.",
-  "reviewNotes": "Held back: the score has a bar of another length (bar 8), which the solfa grid does not draw. Imported from CCEH tune 000733 (the melody read from 000733a.mid, checked against the page's do-re-mi incipit, note for note); check the notes and the bar lines against a hymn book you trust, then set \"reviewed\": true. John Henry Hopkins, Jr.'s dates (1871–1925) are from https://en.wikipedia.org/wiki/John_Wesley_Work_Jr.; CCEH's page gives only the year 1857. The bar lines are those of CCEH's Noteworthy score (000733a.nwc).",
-  "importedFrom": "cceh:000733",
-  "updated": "2026-10-17"
+  "source": "Choral Public Domain Library (CPDL)",
+  "sourceUrl": "https://www.cpdl.org/wiki/index.php/We_three_kings_of_Orient_are_(John_Henry_Hopkins,_Jr.)",
+  "licence": "Public domain. John Henry Hopkins Jr. died in 1891 and published the carol in 1863 (Carols, Hymns, and Songs).",
+  "credits": "Melody from Francis Melville's edition on the Choral Public Domain Library (cpdl.org), checked against the score in Wikipedia's article and the Christian Classics Ethereal Hymnary's tune 000733; public domain.",
+  "reviewNotes": "Read from Francis Melville's edition on CPDL (3/8, as Hopkins wrote it) and checked pitch for pitch against the score in Wikipedia's article and CCEH's tune 000733 (6/8): all 62 notes agree, the refrain's \"O\" on fe-held then lah. The Hymnal 1982's melody holds that \"O\" a bar longer. Hopkins's dates corrected to 1820–1891 (the CCEH import had another man's); he wrote the carol in 1857 and published it in 1863.",
+  "updated": "2026-11-23"
 }
