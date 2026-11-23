@@ -517,6 +517,41 @@ def test_an_instruments_lead_line_is_read_off_the_lead_stem_with_the_band_under_
         queue.shutdown(wait=True)
 
 
+def test_a_tagged_song_upload_looks_its_published_words_up_by_its_tags(monkeypatch):
+    """A song file that says what it is (its title and artist tags): its words are looked up by them, the file's own
+    length the song's and its start the song's start; the source of the words goes on the result."""
+    from app.pipeline import lyrics
+
+    _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+    heard = [lyrics.Line(0.1, 0.5, (lyrics.Word(0.1, 0.5, "baby", 0.9),))]
+    asked = []
+    monkeypatch.setattr(lyrics, "available", lambda: True)
+    monkeypatch.setattr(lyrics, "hear", lambda path: heard)
+    monkeypatch.setattr(lyrics, "published_or_heard",
+                        lambda lines, song, clip, log=None: asked.append((lines, song, round(clip, 2))) or (lines, "lrclib"))
+    queue = JobQueue(workers=1)
+    try:
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True,
+                                                file_tags={"title": "Last Last", "artist": "Burna Boy"}), STATUS_DONE)
+        assert asked == [(heard, {"title": "Last Last", "artist": "Burna Boy", "duration": 1.0, "start": 0.0}, 1.0)]
+        assert job.result.words["source"] == "lrclib"
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_a_links_words_are_looked_up_by_its_song_and_a_previews_start_is_not_known():
+    from app.jobs.queue import Job, _song_for_words
+
+    job = Job(id="j")
+    job.source = {"title": "Lonely At The Top", "artist": "Asake", "duration_seconds": 158.0, "start_seconds": 42.0}
+    assert _song_for_words(job, 30.0) == {"title": "Lonely At The Top", "artist": "Asake", "duration": 158.0, "start": 42.0}
+    job.source = {"title": "Lonely At The Top", "artist": "Asake", "duration_seconds": 158.0, "start_seconds": None}
+    assert _song_for_words(job, 158.0)["start"] == 0.0  # the whole song
+    job.source = {**job.source, "preview": True}
+    assert _song_for_words(job, 30.0)["start"] is None  # the store's 30 seconds, from somewhere in the song
+    assert _song_for_words(Job(id="k"), 30.0) is None  # an untagged upload: nothing to look up
+
+
 def test_an_instrument_the_separation_left_in_the_band_is_read_as_the_mixes_lead_line(monkeypatch):
     """A trumpet or clarinet goes out with the band: the stem holds nothing, and the mixture is read for its strongest
     line (``lead_from_mix``), not the mixture's own melody read, which wrote nothing of it."""

@@ -693,6 +693,12 @@ class Settings:
         return os.getenv("NF_LYRICS", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def lyrics_lookup(self) -> bool:
+        """Look a song up by its title and artist on LRCLIB and take its published words where they clearly
+        belong to the recording (``app.pipeline.lyrics_lookup``).  ``NF_LYRICS_LOOKUP=0`` keeps what Whisper heard."""
+        return os.getenv("NF_LYRICS_LOOKUP", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def whisper_model(self) -> str:
         """The faster-whisper model: a directory (the image's ``/app/models/whisper-small``) or a
         name it downloads (``small``).  ``NF_WHISPER_MODEL``."""

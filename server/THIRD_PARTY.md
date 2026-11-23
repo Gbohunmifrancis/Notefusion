@@ -26,6 +26,13 @@
 - How it is used: run on our own server, in a child process, by `app/pipeline/lyrics.py` on a song's separated vocal,
   to hear its words and lay them under its notes. Nothing is sent anywhere else, and the audio is deleted with the job.
 
+## LRCLIB — a song's published lyrics
+
+- Service: https://lrclib.net (its public API, no key), asked by `app/pipeline/lyrics_lookup.py` with a song's title,
+  artist and length only. Its lyrics are contributed by its users; the song's words remain their writers' copyright.
+  The owner chose to lay them under a sheet's notes (where a song's own words, heard by Whisper, would go);
+  `NF_LYRICS_LOOKUP=0` stops every lookup.
+
 ## Pyphen — syllables
 
 - Source: https://github.com/Kozea/Pyphen (version 0.18.1 from PyPI), GPL 2.0+ / LGPL 2.1+ / MPL 1.1 (used under the

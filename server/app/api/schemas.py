@@ -175,10 +175,12 @@ class UnheardWordsDto(ApiModel):
 class LyricsDto(ApiModel):
     """A separated song's words (``app.pipeline.lyrics``): ``underlay`` one syllable a note in the
     clients' lyrics format (``a-maz-ing``, ``_`` to hold), every line heard, rapped ones too, and the
-    sung stretches where no word was caught (``unheard``)."""
+    sung stretches where no word was caught (``unheard``); ``source`` says whose words they are: "heard"
+    (Whisper's) or "lrclib" (the song's published lyrics, laid on the clip's clock)."""
     underlay: str
     lines: list[LyricLineDto]
     unheard: list[UnheardWordsDto] = []
+    source: str = "heard"
 
 
 class ResultDto(ApiModel):

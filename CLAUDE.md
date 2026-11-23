@@ -438,7 +438,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   always told English (`NF_LYRICS_LANGUAGE`; its own guess called sung Nigerian English and Pidgin Yoruba, and it writes
   no Yoruba: text in another script is dropped), its sampling seeded and a pass that hears nothing tried on two more
   seeds (`SEEDS`), so a song is heard the same way every time; segments it doubts and words over silence dropped, a
-  segment repeated 5+ times running dropped as a stuck model; about 5 s a 30 s preview on four cores, under 1 GB. The
+  segment repeated 5+ times running dropped as a stuck model; about 5 s a 30 s preview on four cores, under 1 GB.
+  A song with a title and artist (a link's, or an upload's tags) is looked up on LRCLIB (`lyrics_lookup.py`, lrclib.net,
+  free: title, artist and length only, 4 s at most, cached, `NF_LYRICS_LOOKUP=0` off) and its synced lyrics replace
+  Whisper's only when they clearly are this recording (`lyrics.from_published`: the clip's offset agreed by the heard
+  words, difflib against them, at least 6 words in runs of 3+ and 0.15 of the words heard; the rest placed between
+  the pinned ones, published spelling and tone marks kept, bracketed ad-libs only when heard); `words.source` says
+  "lrclib" or "heard". On 19 real previews: lyrics found for all, taken for 15, 0 of 342 wrong-song pairs taken. The
+  privacy policy names LRCLIB. The
   result's `words` (never `lyrics`, a saved sheet's typed text): `underlay` (the sung words in syllables, Pyphen then a
   vowel rule for Yoruba and Pidgin, laid one a note in choir.js `syllabify`'s format, `lyrics.underlay`; tested so its
   entries always equal the notes), every `lines` entry with its kind, and `unheard` (sung stretches of 4 s+ with no word

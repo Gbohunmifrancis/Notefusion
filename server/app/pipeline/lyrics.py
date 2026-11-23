@@ -15,6 +15,10 @@ dropped, and so is a word over a silent stretch of the stem.
 ``app.pipeline.singing``'s sections), and the sung words split into syllables (``syllables``)
 and laid one a note in the clients' own lyrics format (``choir.js`` ``syllabify``: ``a-maz-ing``,
 ``_`` holds a syllable over one more note), each word on the notes that start while it is sung.
+
+Where the song's own lyrics are published (``lyrics_lookup``, LRCLIB, by the song's title and artist) and plainly
+belong to what was heard, ``published_or_heard`` lays those instead, spelt as published and on the clip's clock
+(``from_published``), and the result's ``words.source`` says "lrclib"; else Whisper's words stand ("heard").
 """
 
 from __future__ import annotations
@@ -187,9 +191,45 @@ def syllables(word: str) -> list[str]:
     """``word`` split into sung syllables: English hyphenation (Pyphen, LibreOffice's patterns),
     never a piece without a vowel; a word of five letters or more it leaves whole is split by
     its vowels (``_by_vowels``: Yoruba and Pidgin words, Olorun, gbese, jaiye)."""
-    clean = re.sub(r"[^\w'’]", "", word, flags=re.UNICODE).replace("’", "'")
+    # A letter with its tone marks (Yoruba's ọ́, Igbo's ị: a published lyric's spelling) is one: the splitting is
+    # done on the plain letters and the marks go back on after.
+    letters = _letters(word)
+    clean = "".join(_plain(c) for c in letters)
     if not clean:
         return []
+    return _marked(_plain_syllables(clean), letters)
+
+
+def _letters(word: str) -> list[str]:
+    """``word``'s letters, digits and apostrophes, each with the combining marks that follow it."""
+    import unicodedata
+
+    out: list[str] = []
+    for c in unicodedata.normalize("NFC", word).replace("’", "'"):
+        if unicodedata.combining(c):
+            if out:
+                out[-1] += c
+        elif c.isalnum() or c in "_'":
+            out.append(c)
+    return out
+
+
+def _plain(letter: str) -> str:
+    import unicodedata
+
+    base = unicodedata.normalize("NFD", letter)[0]
+    return base if base.isalnum() or base in "_'" else letter[0]
+
+
+def _marked(pieces: list[str], letters: list[str]) -> list[str]:
+    out, at = [], 0
+    for p in pieces:
+        out.append("".join(letters[at:at + len(p)]))
+        at += len(p)
+    return out
+
+
+def _plain_syllables(clean: str) -> list[str]:
     pieces = _hyphenator().inserted(clean).split("-") if _hyphenator() is not None else [clean]
     merged: list[str] = []
     for p in pieces:
@@ -337,9 +377,10 @@ def underlay(note_times: list[float], words: list[Word]) -> str:
     return " ".join(["_"] * (lead // 2) + ["-".join(w) for w in laid])
 
 
-def build(lines: list[Line], result, sections: list[dict] | None) -> dict | None:
-    """The result's ``words``: ``lines`` with their kind, the sung words under the notes, and the sung
-    stretches where no word was heard (``unheard``)."""
+def build(lines: list[Line], result, sections: list[dict] | None, source: str = "heard") -> dict | None:
+    """The result's ``words``: ``lines`` with their kind, the sung words under the notes, the sung
+    stretches where no word was heard (``unheard``), and where the words came from (``source``: "heard",
+    Whisper's, or "lrclib", the song's published lyrics: ``published_or_heard``)."""
     sung = [(s["start"], s["end"]) for s in (sections or []) if s["kind"] == "sung"]
     unheard = _unheard(sung, lines)
     if not lines and not unheard:
@@ -353,7 +394,7 @@ def build(lines: list[Line], result, sections: list[dict] | None) -> dict | None
                   "text": " ".join(w.text for w in l.words).strip()} for l in lines]
     sung_words = [w for l, o in zip(lines, out_lines) if o["kind"] == "sung" for w in l.words]
     under = underlay(note_seconds(result), sung_words) if result.notes and sung_words else ""
-    return {"underlay": under, "lines": out_lines, "unheard": unheard}
+    return {"underlay": under, "lines": out_lines, "unheard": unheard, "source": source}
 
 
 def _unheard(sung: list[tuple[float, float]], lines: list[Line]) -> list[dict]:
@@ -368,6 +409,224 @@ def _unheard(sung: list[tuple[float, float]], lines: list[Line]) -> list[dict]:
                 out.append({"start": round(cursor, 2), "end": round(ws, 2)})
             cursor = max(cursor, we)
     return out
+
+
+# ── The published words, where they clearly belong to the recording ─────────────────────────────
+#
+# A song's published lyrics (``lyrics_lookup``: LRCLIB's, line-timed on the track's clock) are better text than
+# what Whisper hears: it hears sung Pidgin weakly and writes no Yoruba.  They are taken only when they and what was
+# heard plainly agree: enough of the heard words found in them, in order, at one offset into the track.  The
+# published words then take the clip's clock: one matched keeps the time it was heard at, one that was not (a
+# Yoruba line, a misheard word) is placed between its matched neighbours by where its line puts it.
+
+# Taken only with at least this many heard words found among the published ones in runs of PUBLISHED_RUN or
+# more running (a different song shares scattered words with any clip, you, like, dey, baby, seldom three in a
+# row), each where the one offset into the track puts it...
+PUBLISHED_MIN_MATCHED = 6
+PUBLISHED_RUN = 3
+# ...making at least this share of the different words heard.  On 19 store previews of Nigerian songs, each
+# against the other 18 songs' lyrics (342 pairs), a wrong song never had more than one run of 3 (at most 0.14 of
+# a clip's different words); the 15 songs whose own were taken had 6 to 69 (0.17 and up: Whisper mishears or
+# misses their Yoruba and Igbo lines, which is why they are wanted).
+PUBLISHED_MIN_SHARE = 0.15
+# A matched pair pins its published words to the times they were heard only this near where the offset puts them
+# (on those previews, words in runs of three sat within 0.7 s of it 95 times in 100, pairs within 1.6 s 90).
+PAIR_DRIFT = 1.5
+# A word counts towards the offset only at this length or longer (I, oh, na, go are in every song).
+OFFSET_WORD_MIN_LETTERS = 3
+# The offset is the one most heard words agree on, within this window (seconds).
+OFFSET_WINDOW = 2.0
+# A clip's own start (a linked section) is trusted within this, when the song's length matches the published one's.
+PRIOR_SLACK = 3.0
+# A matched word lies within this of where its line, at the offset, puts it; further is a coincidence.
+MATCH_DRIFT = 5.0
+# A published line's words are spread over at most this many seconds a syllable (a line before a long break
+# "lasts" until the next line), and at least LINE_MIN_SECONDS.
+LINE_SECONDS_PER_SYLLABLE = 0.45
+LINE_MIN_SECONDS = 1.5
+# Published words this far outside the clip are not looked at.
+CLIP_MARGIN = 4.0
+# How long a word not heard is given at most.
+UNHEARD_WORD_MAX_SECONDS = 1.0
+SONG_LENGTH_TOLERANCE = 3.0
+
+
+@dataclass(frozen=True)
+class PublishedFit:
+    lines: list[Line]
+    offset: float  # the clip's start on the track's clock
+    matched: int
+    heard: int  # the different words heard (a model stuck on "eee eee eee" heard one)
+    in_runs: int  # matched words in runs of PUBLISHED_RUN or more running
+
+
+@dataclass
+class _PubWord:
+    line: int
+    text: str
+    key: str
+    optional: bool  # in brackets: an ad-lib or a backing vocal, kept only when heard
+    est: float = 0.0  # its time on the track's clock, from its line
+
+
+def _key(word: str) -> str:
+    from app.pipeline.lyrics_lookup import fold
+
+    return fold(word).replace(" ", "")
+
+
+def _published_words(lrc_lines) -> list[_PubWord]:
+    words: list[_PubWord] = []
+    depth = 0
+    for k, line in enumerate(lrc_lines):
+        line_words = []
+        for raw in line.text.split():
+            opened = raw.count("(") + raw.count("[")
+            optional = depth > 0 or opened > 0
+            depth = max(0, depth + opened - raw.count(")") - raw.count("]"))
+            text = raw.strip("()[]")
+            if key := _key(text):
+                line_words.append(_PubWord(k, text, key, optional))
+        depth = 0  # a bracket never runs across lines
+        counts = [max(1, len(syllables(w.text))) for w in line_words]
+        total = sum(counts) or 1
+        cap = max(LINE_MIN_SECONDS, LINE_SECONDS_PER_SYLLABLE * total)
+        end = min(line.end, line.start + cap) if line.end is not None else line.start + cap
+        done = 0
+        for w, n in zip(line_words, counts):
+            w.est = line.start + (end - line.start) * done / total
+            done += n
+        words.extend(line_words)
+    return words
+
+
+def _offset(pub: list[_PubWord], heard: list[Word], prior: float | None) -> float | None:
+    """The track time of the clip's start that most heard words agree on (each counted once), or None."""
+    at: dict[str, list[float]] = {}
+    for p in pub:
+        if len(p.key) >= OFFSET_WORD_MIN_LETTERS:
+            at.setdefault(p.key, []).append(p.est)
+    pairs = sorted((est - h.start, i) for i, h in enumerate(heard) for est in at.get(_key(h.text), ())
+                   if prior is None or abs(est - h.start - prior) <= PRIOR_SLACK)
+    if not pairs:
+        return prior
+    best, best_at, lo = 0, None, 0
+    for hi in range(len(pairs)):
+        while pairs[hi][0] - pairs[lo][0] > OFFSET_WINDOW:
+            lo += 1
+        found = len({i for _c, i in pairs[lo:hi + 1]})
+        if found > best:
+            best, best_at = found, float(np.median([c for c, _i in pairs[lo:hi + 1]]))
+    return best_at
+
+
+def from_published(heard: list[Line], lrc_lines, clip_seconds: float, clip_start: float | None = None) -> PublishedFit | None:
+    """The published lines (``lyrics_lookup.LrcLine``) on the clip's clock, or None when they do not clearly belong
+    to the words heard.  ``clip_start``: where the clip starts in the track, when known (a linked section of the
+    song itself); else it is worked out from the words."""
+    import bisect
+    import difflib
+
+    heard_words = [w for l in heard for w in l.words if _key(w.text)]
+    pub = _published_words(lrc_lines)
+    if len(heard_words) < PUBLISHED_MIN_MATCHED or not pub:
+        return None
+    offset = _offset(pub, heard_words, clip_start)
+    if offset is None:
+        return None
+    near = [p for p in pub if -CLIP_MARGIN <= p.est - offset <= clip_seconds + CLIP_MARGIN]
+    blocks = difflib.SequenceMatcher(None, [p.key for p in near], [_key(w.text) for w in heard_words],
+                                     autojunk=False).get_matching_blocks()
+    # Runs of matched words, each in time with the offset.
+    runs: list[list[tuple[int, Word]]] = []
+    for a, b, n in blocks:
+        run: list[tuple[int, Word]] = []
+        for d in range(n + 1):
+            if d < n and abs(near[a + d].est - offset - heard_words[b + d].start) <= MATCH_DRIFT:
+                run.append((a + d, heard_words[b + d]))
+                continue
+            if run:
+                runs.append(run)
+            run = []
+    matched = sum(len(r) for r in runs)
+    in_runs = sum(len(r) for r in runs if len(r) >= PUBLISHED_RUN)
+    distinct = len({_key(w.text) for w in heard_words})
+    if in_runs < PUBLISHED_MIN_MATCHED or in_runs < PUBLISHED_MIN_SHARE * distinct:
+        return None
+    # The offset again, from the words matched in runs alone.
+    offset = float(np.median([near[j].est - w.start for r in runs if len(r) >= PUBLISHED_RUN for j, w in r]))
+    # The published words are pinned to the clip's clock by the heard words matched in runs of three or more, and
+    # of two that sit where the offset puts them; a word matched alone ("I", "you"), or a pair out of place (a
+    # misheard "high note" read as the next line's "I know"), is as often another line's and is placed as any
+    # unheard word is.
+    anchors: dict[int, Word] = {j: w for r in runs if len(r) >= PUBLISHED_RUN or (
+        len(r) >= 2 and all(abs(near[j].est - offset - w.start) <= PAIR_DRIFT for j, w in r)) for j, w in r}
+    order = sorted(anchors)
+    starts: list[float | None] = []
+    for j, p in enumerate(near):
+        if j in anchors:
+            starts.append(anchors[j].start)
+            continue
+        if p.optional:
+            starts.append(None)
+            continue
+        at = bisect.bisect(order, j)
+        before = order[at - 1] if at else None
+        after = order[at] if at < len(order) else None
+        if before is not None and after is not None and near[after].est > near[before].est:
+            t0, t1 = anchors[before].start, anchors[after].start
+            e0, e1 = near[before].est, near[after].est
+            starts.append(t0 + (t1 - t0) * (p.est - e0) / (e1 - e0))
+        elif before is not None:
+            starts.append(anchors[before].start + (p.est - near[before].est))
+        elif after is not None:
+            starts.append(anchors[after].start - (near[after].est - p.est))
+        else:
+            starts.append(p.est - offset)
+    # Never before the word ahead of it.
+    last = -1e9
+    for j, t in enumerate(starts):
+        if t is not None:
+            starts[j] = last = max(t, last + 0.01)
+    kept = [(j, t) for j, t in enumerate(starts) if t is not None and 0.0 <= t < clip_seconds]
+    by_line: dict[int, list[Word]] = {}
+    for n, (j, t) in enumerate(kept):
+        following = kept[n + 1][1] if n + 1 < len(kept) else clip_seconds
+        if j in anchors:
+            end = min(anchors[j].end, following) if following > t else anchors[j].end
+            word = Word(t, max(end, t + 0.05), near[j].text, anchors[j].prob)
+        else:
+            word = Word(t, max(t + 0.05, min(following, t + UNHEARD_WORD_MAX_SECONDS)), near[j].text, 0.0)
+        by_line.setdefault(near[j].line, []).append(word)
+    lines = [Line(ws[0].start, ws[-1].end, tuple(ws)) for _k, ws in sorted(by_line.items())]
+    return PublishedFit(lines, round(offset, 2), matched, distinct, in_runs) if lines else None
+
+
+def published_or_heard(heard: list[Line], song: dict | None, clip_seconds: float, log=None) -> tuple[list[Line], str]:
+    """The words to lay: the song's published lyrics where they clearly belong to this recording, else ``heard``;
+    and which they are ("lrclib" or "heard").  ``song``: ``title``, ``artist``, the whole track's ``duration`` and the
+    clip's ``start`` in it, when known (a store preview's start is not)."""
+    from app.pipeline import lyrics_lookup
+
+    if not heard or not song or not song.get("title") or not song.get("artist"):
+        return heard, "heard"
+    duration = song.get("duration") or None
+    published = lyrics_lookup.find(song["title"], song["artist"], duration)
+    if published is None:
+        return heard, "heard"
+    start = song.get("start")
+    trusted = (start is not None and duration and published.duration
+               and abs(duration - published.duration) <= SONG_LENGTH_TOLERANCE)
+    try:
+        fit = from_published(heard, published.lines, clip_seconds, float(start) if trusted else None)
+    except Exception as exc:  # noqa: BLE001 - what was heard stands
+        if log:
+            log(f"published lyrics not laid: {exc!r}")
+        return heard, "heard"
+    if log:
+        log(f"published lyrics {'taken' if fit else 'refused'}: "
+            + (f"offset={fit.offset} matched={fit.matched}/{fit.heard}" if fit else f"heard={sum(len(l.words) for l in heard)}"))
+    return (fit.lines, "lrclib") if fit else (heard, "heard")
 
 
 def _main(argv: list[str]) -> int:
