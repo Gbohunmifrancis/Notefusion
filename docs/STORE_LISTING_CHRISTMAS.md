@@ -40,8 +40,10 @@ Promo video: keep the main listing's.
 
 ## 1. Christmas NG-GH (country)
 
-- **Targeting:** Country/region: Nigeria, Ghana, Malawi, Zimbabwe, Zambia, Botswana (the next "tonic solfa" countries on
-  Google Trends). A country can be in only one custom listing at a time.
+- **Targeting:** Country/region: Nigeria, Ghana, Kenya, Cameroon, Malawi, Zimbabwe, Zambia, Botswana. Kenya and Cameroon
+  from the 90-day analytics export (23 Nov 2026: Kenya 21 accounts, Cameroon 15 with 25 transcriptions, both choir
+  countries that read tonic solfa); the last four the next "tonic solfa" countries on Google Trends. A country can be in
+  only one custom listing at a time; these stay in it as the standing listing after 6 Jan.
 - **Title (30):** NoteFusion: Tonic Solfa Carols
 - **Short description (75):** Carols in tonic solfa and staff, choir parts, and any song you hum or link.
 - **Screenshots:** xmas-01-carols, xmas-02-parts, 01-hum-it, 02-solfa-and-staff, 03-own-band, 04-learn-your-part,
