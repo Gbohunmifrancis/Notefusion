@@ -170,10 +170,14 @@ jobs:
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
         run: |
-          # Once the address has moved, Railway is production: a switch now would replace its data with EC2's.
+          # Once Railway's API runs on the production database, Railway is production: a switch now would replace
+          # its data with EC2's. That is read off the API's own settings, not DNS: the address may move before the
+          # switch (Railway then answers on its test database, read-only), and EC2's MOVED_TO_RAILWAY guards too.
+          db=$(python3 -c "import sys;sys.path.insert(0,'ops/railway');import railway;print(railway.get_all('$RW_APP').get('Database__Database',''))")
+          [ "$db" != "notefusion" ] || { echo "::error::Railway's API already runs on the production database: the move is done."; exit 1; }
           now=$(getent ahostsv4 api.notefusion.studio | awk 'NR==1{print $1}')
           ec2=$(getent ahostsv4 "$EC2_HOST" | awk 'NR==1{print $1}')
-          [ "$now" = "$ec2" ] || { echo "::error::api.notefusion.studio ($now) no longer points at EC2 ($ec2): the move is done."; exit 1; }
+          [ "$now" = "$ec2" ] || echo "::warning::api.notefusion.studio already points away from EC2; Railway's API is on '$db', so the switch goes ahead."
           rev=$(echo 'cd /opt/notefusion && docker inspect --format "{{ index .Config.Labels \"org.opencontainers.image.revision\" }}" "$(docker compose -f docker-compose.prod.yml ps -q api)"' | "$RUNNER_TEMP/ec2")
           need=$(git log -1 --format=%H -S IsWorkerCallback -- src/NoteFusion.Api/Middleware/MaintenanceModeMiddleware.cs)
           echo "EC2's API: $rev · needs: $need"
