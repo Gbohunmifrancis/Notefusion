@@ -1908,7 +1908,9 @@
         hasBacking: t.hasBacking === true, beatOriginSec: t.beatOriginSec || 0, beatTimesSec: t.beatTimesSec || null
       };
       current = { jobId: null, kind: "library", source: null, result: result, startedAt: Date.now(), savedId: t.id, title: t.title, shareToken: t.shareToken || null, lyrics: t.lyrics || "", semitones: 0,
-        transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true, proFeatures: t.proFeatures };
+        transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true, proFeatures: t.proFeatures,
+        // Who the song is by (the PDF's "By …"): kept on the sheet, or typed here this session before the PUT landed.
+        artist: t.artist || pdfArtistAsked[t.id] || null };
       resultReturnView = viewNow;
       track("Opened saved sheet");
       setView("transcribe");
@@ -1989,7 +1991,7 @@
     openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; });
   }
   $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
-  ["name-dialog", "password-dialog", "folder-dialog", "confirm-dialog"].forEach(function (id) {
+  ["name-dialog", "password-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
     var el = $(id);
     el.addEventListener("click", function (e) { if (e.target === el || e.target.closest("[data-close]")) closeDialog(); });
     el.addEventListener("keydown", function (e) {
@@ -5237,6 +5239,8 @@
       track("Saved sheet", auto ? "preview kept at sign-up" : null);
       if (auto) alertIn($("app-alert"), "success", "Your preview is saved to your library.");
       current.savedId = saved.id; current.title = saved.title; current.shareToken = saved.shareToken || null;
+      // An artist typed for the PDF goes with the copy just saved.
+      if (saved.artist) current.artist = saved.artist; else if (current.artist) putArtist(saved.id, current.artist);
       libraryCache = null;
       hide($("r-doh")); hide($("r-hymnbook")); // asked before saving; an Undo cannot reach the saved copy
       renderSave();
@@ -5800,13 +5804,66 @@
   $("dl-pdf").addEventListener("click", function () {
     if (!current || !current.result) return;
     if (guest) { openAuth("register"); return; }
+    askArtist(makePdf);
+  });
+  function makePdf() {
+    if (!current || !current.result) return;
     // The button says what it is doing (the engraver and the PDF library may load first, seconds on 3G), then reads as before.
     var btn = $("dl-pdf"), was = btn.innerHTML;
     btn.disabled = true; btn.textContent = "Making the PDF…";
     track("Downloaded PDF", isPro() ? null : "free, watermarked");
     renderPdf(current.result, !isPro()).catch(function (err) { track("PDF failed", (err && err.name) || "error"); alertIn($("app-alert"), "danger", "Could not build the PDF: " + (err.message || err)); })
       .finally(function () { btn.disabled = false; btn.innerHTML = was; });
-  });
+  }
+
+  // ── A song's PDF credit (pdf-credit.js): the title centred, "Arranged by / NoteFusion Editions" top left and
+  // "By / <artist>" top right, as a published arrangement prints them. With no artist known, a song's PDF asks once a
+  // sheet ("Who is this song by?"); a hummed or recorded tune never asks. ──
+  var pdfArtistAsked = {}; // sheet (or job) id → the name typed, or "" for Skip: not asked again this session
+  var artistThen = null;
+  /** What the PDF knows of the open sheet: the song's facts, its artist and the title to print. */
+  function pdfFacts(result) {
+    var P = window.NfPdfCredit;
+    var r = Object.assign({}, result, { source: result.source || current.source || null });
+    var sheet = { artist: current.artist || null, fromLink: current.fromLink === true, hasBacking: result.hasBacking === true };
+    var artist = P.artistFor({ result: r, sheet: sheet });
+    var savedTitle = current.title || current.filedTitle || "";
+    return { result: r, artist: artist, song: P.isSong({ result: r, sheet: sheet }), savedTitle: savedTitle,
+      title: P.titleFor({ title: savedTitle, result: r, artist: artist }) };
+  }
+  function pdfAskKey() { return resultSheetId() || current.jobId || null; }
+  /** Keeps the artist on the sheet (PUT /api/library/{id}/artist); a failure never holds the PDF up. */
+  function putArtist(id, name) {
+    request("/api/library/" + encodeURIComponent(id) + "/artist", { method: "PUT", body: { artist: name } })
+      .then(function () { libraryCache = null; }, function () { /* the PDF has it; the sheet asks again another time */ });
+  }
+  function noteArtist() {
+    var name = $("artist-input").value.trim();
+    $("artist-dialog-note").textContent = "Shown on the PDF as \u201cBy " + (name || "\u2026") + "\u201d";
+  }
+  function askArtist(then) {
+    var f = pdfFacts(current.result), key = pdfAskKey();
+    if (!f.song || f.artist || current.artistAsked || (key && pdfArtistAsked[key] !== undefined)) { then(); return; }
+    $("artist-input").value = window.NfPdfCredit.artistGuess({ title: f.savedTitle, result: f.result });
+    noteArtist();
+    artistThen = then;
+    openDialog("artist-dialog", "artist-input", function () { artistThen = null; });
+    $("artist-input").select();
+  }
+  /** Add to PDF (a name) or Skip (""): either way the PDF follows, and this sheet is not asked again this session. */
+  function answerArtist(name) {
+    var then = artistThen, key = pdfAskKey(), id = resultSheetId();
+    name = (name || "").trim();
+    current.artistAsked = true;
+    if (key) pdfArtistAsked[key] = name;
+    if (name) { current.artist = name; if (id) putArtist(id, name); }
+    track("PDF artist", name ? "added" : "skipped");
+    closeDialog();
+    if (then) then();
+  }
+  $("artist-input").addEventListener("input", noteArtist);
+  $("artist-form").addEventListener("submit", function (e) { e.preventDefault(); answerArtist($("artist-input").value); });
+  $("artist-skip").addEventListener("click", function () { answerArtist(""); });
 
   /**
    * The sheet as A4 pages. OSMD paginates onto canvases in a hidden stage; each becomes a
@@ -5831,9 +5888,11 @@
     if (!window.jspdf) return ensureJsPdf().then(function () { return renderPdf(result, watermark); });
     var stage = $("pdf-stage");
     stage.innerHTML = "";
-    var src = result.source || current.source;
-    var title = src ? (src.title || "Untitled") : "NoteFusion transcription";
-    var subtitle = (src && src.artist ? src.artist + " · " : "") + result.key + " · " + result.tempo + " BPM · " + result.timeSignature;
+    // A song's heading is a published arrangement's (pdf-credit.js): its artist is "By …", so no longer in the subtitle.
+    var f = pdfFacts(result);
+    var head = window.NfPdfCredit.header({ title: f.title, artist: f.artist, song: f.song });
+    var title = head.title;
+    var subtitle = result.key + " · " + result.tempo + " BPM · " + result.timeSignature;
     var engraver = new opensheetmusicdisplay.OpenSheetMusicDisplay(stage, {
       backend: "canvas", autoResize: false, pageFormat: "A4_P", drawTitle: false, drawSubtitle: false, drawComposer: false, drawLyricist: false, drawPartNames: false,
       drawMeasureNumbers: true, autoBeam: true, pageBackgroundColor: "#FFFFFF"
@@ -5845,29 +5904,49 @@
       if (!canvases.length) throw new Error("nothing was engraved");
       var jsPDF = window.jspdf.jsPDF;
       var doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
-      var W = 210, H = 297, margin = 12, header = 22, footer = 12;
+      var W = 210, H = 297, margin = 12, footer = 12;
+      /** A small two-line credit in a top corner: a grey label over its value (cut to one line). */
+      function credit(lines, x, align) {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(93, 109, 130);
+        doc.text(lines[0], x, margin + 3, { align: align });
+        doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+        var value = doc.splitTextToSize(lines[1], 70);
+        doc.text(value[0] + (value.length > 1 ? "\u2026" : ""), x, margin + 7.5, { align: align });
+      }
+      /** The heading on every page, `line` under the title; returns where the page's content starts. */
+      function drawHead(line) {
+        if (!head.left && !head.right) {
+          doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+          doc.text(title, margin, margin + 6);
+          doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+          doc.text(line, margin, margin + 12);
+          return margin + 22;
+        }
+        if (head.left) credit(head.left, margin, "left");
+        if (head.right) credit(head.right, W - margin, "right");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(15, 23, 42);
+        var titleLines = doc.splitTextToSize(title, W - 2 * margin).slice(0, 2), y = margin + 17;
+        doc.text(titleLines, W / 2, y, { align: "center" });
+        y += (titleLines.length - 1) * 7.3;
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+        doc.text(line, W / 2, y + 6.5, { align: "center" });
+        return y + 14.5;
+      }
       canvases.forEach(function (canvas, i) {
         if (i > 0) doc.addPage();
-        doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
-        doc.text(title, margin, margin + 6);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
-        doc.text(subtitle, margin, margin + 12);
-        var avail = H - margin - header - footer - margin;
+        var top = drawHead(subtitle);
+        var avail = H - top - footer - margin;
         var scale = Math.min((W - 2 * margin) / canvas.width, avail / canvas.height);
         var w = canvas.width * scale, h = canvas.height * scale;
-        doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", margin, margin + header, w, h);
+        doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", margin, top, w, h);
         doc.setFontSize(8); doc.setTextColor(148, 163, 184);
         doc.text($("r-credit").textContent + "  ·  notefusion.studio", margin, H - margin + 2, { maxWidth: W - 2 * margin });
         doc.text(String(i + 1) + " / " + canvases.length, W - margin, H - margin + 2, { align: "right" });
       });
       // The solfa on its own page: the hymn-book layout when there are words.
       doc.addPage();
-      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
-      doc.text(title, margin, margin + 6);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
-      doc.text("Tonic Solfa · " + subtitle, margin, margin + 12);
+      var y = drawHead("Tonic Solfa · " + subtitle) + 2;
       doc.setFont("courier", "normal"); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
-      var y = margin + 24;
       var lines = result.solfaLines && result.solfaLines.length > 1 ? result.solfaLines : C.renderLines(result.notes || [], C.keyHeader(result.key), result.timeSignature);
       var words = current.lyrics && current.lyrics.trim();
       doc.text(lines[0] || "", margin, y); y += 7;
@@ -5900,7 +5979,7 @@
         });
       }
       if (watermark) watermarkPdf(doc, W, H);
-      doc.save(baseName() + ".pdf");
+      doc.save((f.artist && title !== "Untitled" ? safeName(title + "-" + f.artist) : baseName()) + ".pdf");
       stage.innerHTML = "";
     });
   }
