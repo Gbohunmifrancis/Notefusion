@@ -71,8 +71,10 @@ Needs the `RAILWAY_TOKEN` secret (a Railway token for the workspace) beside the 
 ## Backups
 
 The backup service keeps the same bucket, encryption and schedule (the restic repository simply continues), dumping
-over the private network every 6 hours, each dump read back and checked; files daily; the weekly restore drill as
-before. What does not come along: point-in-time recovery to the minute (WAL-G), which needs the database's own disk,
+over the private network every 6 hours (and two minutes after the service starts), each dump read back and checked; files daily; the weekly restore drill as
+before. Nothing starts ahead of the scheduler there (compose has `init: true`), so supercronic is PID 1 and is
+started by its full path: by its bare name it could not re-execute itself and crash-looped, and no backup ran in the
+first hours after the move. What does not come along: point-in-time recovery to the minute (WAL-G), which needs the database's own disk,
 and Railway gives each volume to one service. Railway's own volume backups can be turned on in the database service's
 settings for a second copy.
 

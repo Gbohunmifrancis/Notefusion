@@ -74,4 +74,13 @@ done
 nf_record config true "$started" "$(nf_now)" "" false "" "Backups configured: $BACKUP_S3_BUCKET at ${BACKUP_S3_ENDPOINT#https://}"
 log "Backups are ON: $BACKUP_S3_BUCKET at ${BACKUP_S3_ENDPOINT#https://}; schedule in /etc/nf-backup/crontab (UTC)."
 
-exec supercronic -passthrough-logs /etc/nf-backup/crontab
+# A dump soon after every start: the service is down only for a deploy or a crash, and that is when one is most
+# likely overdue (the schedule's next may be hours away). It takes the jobs' shared lock like any other run.
+if [ "${BACKUP_DUMP_ON_START:-yes}" != no ]; then
+  (sleep 120; nf-backup-run dump) &
+fi
+
+# By its full path: where nothing starts ahead of it (Railway; compose has `init: true`), supercronic is PID 1,
+# re-executes itself to reap its children, and by the bare name that fails ("Failed to fork exec: no such file or
+# directory"), so the schedule never ran.
+exec /usr/local/bin/supercronic -passthrough-logs /etc/nf-backup/crontab
