@@ -1215,7 +1215,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - Saved transcriptions carry lyrics, the SATB parts (JSON column, solfa derived on read),
   the opening eight notes as `preview` on every read (list rows show them in solfa), an
   optional folder name (`PUT /api/library/{id}/folder`; a folder is just the name its sheets share) and
-  an optional public share token (`GET /api/shared/{token}`, anonymous). A `FolderShare` is one public
+  an optional public share token (`GET /api/shared/{token}`, anonymous). A song's sheet knows who it is by (`Transcription.Artist`,
+  `SavedTranscriptionDto.artist`): a link's artist or an upload's own artist tag, filled at filing (`LibraryFiling.ArtistFor`,
+  never for a hymn), else what the owner types (`PUT /api/library/{id}/artist`). Its PDF is headed as an arrangement, web and
+  phone alike (pure `web-site/assets/pdf-credit.js` ↔ mobile `lib/pdfCredit.ts`, same tests): the title centred (a trailing
+  " — Artist" dropped), "Arranged by / NoteFusion Editions" top left, "By / <artist>" top right; a song with no artist asks
+  "Who is this song by?" once before its PDF (web `#artist-dialog`, phone `components/result/ArtistSheet`; Add to PDF or
+  Skip; never a hummed tune, the hymnbook version or a visitor's preview). A `FolderShare` is one public
   link for a whole folder (`GET /api/shared/folders/{token}`), which lists every sheet filed in it,
   opened through the folder link (`GET /api/shared/folders/{token}/sheets/{id}`, only while filed in it); a
   folder share never gives a sheet a token of its own. "Transpose for my

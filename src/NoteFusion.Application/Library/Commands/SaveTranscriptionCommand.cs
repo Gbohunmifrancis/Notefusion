@@ -127,7 +127,12 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
             // The replaced copy knew the recording: its beat clock, whether it came from a link, how far it has been
             // transposed, and the backing kept with it, which moves to this one rather than going with the old row.
             if (kept.FirstOrDefault() is { } filed)
+            {
                 transcription.TakePlaybackFrom(filed);
+                // The hymnbook version credits its hymn, never the song's artist.
+                if (transcription.HymnSlug is not null)
+                    transcription.SetArtist(null);
+            }
             else
                 await KeepRecordingFactsAsync(transcription, userId, request.SourceJobId, cancellationToken);
             _db.Transcriptions.RemoveRange(kept);
@@ -161,6 +166,8 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         sheet.KeepTiming(result.BeatOriginSec, result.BeatTimesSec);
         if (LibraryFiling.IsFromLink(job, result))
             sheet.MarkFromLink();
+        if (sheet.HymnSlug is null)
+            sheet.SetArtist(LibraryFiling.ArtistFor(result));
     }
 
     /// <summary>

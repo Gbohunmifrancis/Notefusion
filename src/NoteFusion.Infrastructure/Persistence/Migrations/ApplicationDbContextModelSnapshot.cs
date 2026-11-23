@@ -2993,6 +2993,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Artist")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("artist");
+
                     b.Property<string>("BackingKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")

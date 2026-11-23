@@ -244,6 +244,18 @@ export interface PdfMeta {
   parts?: readonly { name: string; lines: readonly string[] }[];
   /** A free account's copy: a faint NoteFusion mark across every page, which Pro removes. */
   watermark?: boolean;
+  /**
+   * A song's header, as a published arrangement prints it (`lib/pdfCredit` `header`): two small lines top left
+   * ("Arranged by" / "NoteFusion Editions") and top right ("By" / the artist), the title centred under them.
+   */
+  header?: { left: readonly [string, string] | null; right: readonly [string, string] | null } | null;
+  /** Who the song is by, for the file's name ("<title>-<artist>.pdf"). */
+  artist?: string | null;
+}
+
+function cornerHtml(lines: readonly [string, string] | null | undefined, side: "left" | "right"): string {
+  if (!lines) return `<div class="corner ${side}"></div>`;
+  return `<div class="corner ${side}"><span>${escapeHtml(lines[0])}</span><b>${escapeHtml(lines[1])}</b></div>`;
 }
 
 function hymnHtml(rows: HymnCell[][][]): string {
@@ -288,6 +300,15 @@ export async function exportPdf(svg: string, meta: PdfMeta): Promise<ExportOutco
     .filter((p) => p.lines.length > 1)
     .map((p) => `<h3>${escapeHtml(p.name)}</h3>${p.lines.slice(1).map((l) => `<div>${escapeHtml(l)}</div>`).join("")}`)
     .join("");
+  const sub = `<p class="sub">${escapeHtml(meta.key)} · ${meta.tempoBpm} BPM · ${escapeHtml(meta.timeSignature)}</p>`;
+  const creditLine = credit ? `<p class="credit">${credit}</p>` : "";
+  const head =
+    meta.header && (meta.header.left || meta.header.right)
+      ? `<div class="arranged"><div class="top">${cornerHtml(meta.header.left, "left")}${cornerHtml(meta.header.right, "right")}</div>` +
+        `<h1>${escapeHtml(meta.title)}</h1>${sub}${creditLine}</div>`
+      : `<h1>${escapeHtml(meta.title)}</h1>\n${sub}\n${creditLine}`;
+  const artist = meta.artist?.trim();
+  const fileStem = artist ? `${meta.title}-${artist}` : meta.title;
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>
   @page { size: A4; margin: 14mm 12mm 16mm; }
@@ -305,14 +326,19 @@ export async function exportPdf(svg: string, meta: PdfMeta): Promise<ExportOutco
   .cell { display: inline-block; min-width: 2.6em; text-align: center; margin-right: 2px; }
   .cell b { display: block; font-weight: 700; font-size: 13px; }
   .cell i { display: block; font-style: normal; font-family: -apple-system, Roboto, sans-serif; font-size: 10px; color: #334155; min-height: 12px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 0 0 6px; }
+  .corner { flex: 1; font-size: 10px; line-height: 1.35; color: #0F172A; }
+  .corner span { display: block; color: #5D6D82; }
+  .corner b { display: block; font-weight: 600; }
+  .corner.right { text-align: right; }
+  .arranged h1 { text-align: center; font-size: 26px; font-weight: 800; margin: 0 0 4px; }
+  .arranged .sub, .arranged .credit { text-align: center; }
   .foot { position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #94A3B8; }
   .mark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 72px; font-weight: 800; color: rgba(37, 99, 235, 0.1); transform: rotate(-35deg); pointer-events: none; }
   .foot.free { color: #2563EB; }
 </style></head><body>
 ${meta.watermark ? '<div class="mark">NoteFusion</div>' : ""}
-<h1>${escapeHtml(meta.title)}</h1>
-<p class="sub">${escapeHtml(meta.key)} · ${meta.tempoBpm} BPM · ${escapeHtml(meta.timeSignature)}</p>
-${credit ? `<p class="credit">${credit}</p>` : ""}
+${head}
 <div class="sheet">${scaled}</div>
 ${solfa ? `<div class="solfa"><h2>Tonic Solfa</h2>${solfa}${parts}</div>` : ""}
 ${meta.watermark
@@ -322,7 +348,7 @@ ${meta.watermark
 
   try {
     const { uri } = await Print.printToFileAsync({ html, base64: false });
-    const file = new File(Paths.cache, `${safeFileName(meta.title)}.pdf`);
+    const file = new File(Paths.cache, `${safeFileName(fileStem)}.pdf`);
     if (file.exists) file.delete();
     new File(uri).move(file);
     await Sharing.shareAsync(file.uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf", dialogTitle: meta.title });

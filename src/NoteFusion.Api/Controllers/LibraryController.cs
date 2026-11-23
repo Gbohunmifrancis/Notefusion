@@ -47,6 +47,11 @@ public sealed class LibraryController : ApiControllerBase
     public async Task<IActionResult> Rename(Guid id, RenameTranscriptionBody body, CancellationToken ct)
         => HandleResult(await _sender.Send(new RenameTranscriptionCommand(id, body.Title), ct));
 
+    /// <summary>Sets who the sheet's song is by, as its PDF credits them; empty clears it.</summary>
+    [HttpPut("{id:guid}/artist")]
+    public async Task<IActionResult> SetArtist(Guid id, SetSheetArtistBody body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new SetSheetArtistCommand(id, body.Artist), ct));
+
     /// <summary>Overrides the key (re-label only — notes are unchanged, F-03).</summary>
     [HttpPut("{id:guid}/key")]
     public async Task<IActionResult> UpdateKey(Guid id, UpdateKeyBody body, CancellationToken ct)
@@ -153,6 +158,7 @@ public sealed class LibraryController : ApiControllerBase
 
     /// <summary>Body for a rename request (keeps the id in the route, not the payload).</summary>
     public sealed record RenameTranscriptionBody(string Title);
+    public sealed record SetSheetArtistBody(string? Artist);
 
     /// <summary>Body for a key-override request.</summary>
     public sealed record UpdateKeyBody(string Key);

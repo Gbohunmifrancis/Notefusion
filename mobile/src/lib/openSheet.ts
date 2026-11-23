@@ -42,6 +42,7 @@ export function savedSheetParams(full: SavedTranscription): {
   savedId: string;
   title: string;
   fromLink: boolean;
+  artist: string | null;
   transposedBy: number;
   proFeatures?: boolean;
 } {
@@ -50,6 +51,7 @@ export function savedSheetParams(full: SavedTranscription): {
     savedId: full.id,
     title: full.title,
     fromLink: !!full.fromLink,
+    artist: full.artist ?? null,
     transposedBy: full.transposedBy ?? 0,
     // Playback and Learn my part for a free owner (lib/playbackLock); absent from an older server.
     proFeatures: full.proFeatures,

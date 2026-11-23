@@ -1228,6 +1228,24 @@
     </div>
   </section>
 
+  <!-- A song's PDF says who it is by ("By …" top right, as a published arrangement prints it): asked once a sheet when
+       no artist is known (app.js askArtist, pdf-credit.js); a hummed tune is never asked. -->
+  <div class="modal hidden" id="artist-dialog" role="dialog" aria-modal="true" aria-labelledby="artist-dialog-title" aria-describedby="artist-dialog-note">
+    <form class="modal-card acct-dialog" id="artist-form" novalidate>
+      <button class="modal-close btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
+      <h2 id="artist-dialog-title">Who is this song by?</h2>
+      <p class="card-lead" id="artist-dialog-note">Shown on the PDF as “By …”</p>
+      <div class="field">
+        <label for="artist-input">Artist</label>
+        <input id="artist-input" type="text" autocomplete="off" autocapitalize="words" maxlength="200">
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" id="artist-skip">Skip</button>
+        <button class="btn btn-primary" type="submit">Add to PDF</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ── A yes-or-no before something that cannot be put back (app.js confirmDialog; never the browser's confirm).
        Last in <main>, so it sits over the tool or page that asked. ── -->
   <div class="modal hidden" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
@@ -1291,7 +1309,8 @@
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
-<script src="/assets/app.js?v=122" defer></script>
+<script src="/assets/pdf-credit.js?v=1" defer></script>
+<script src="/assets/app.js?v=123" defer></script>
 <script src="/assets/season.js?v=4" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=8" defer></script>

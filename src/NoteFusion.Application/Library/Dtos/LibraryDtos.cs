@@ -66,7 +66,9 @@ public sealed record SavedTranscriptionDto(
     /// Playback and Learn my part on this sheet for a free owner: it was a trial transcription or a bought one. A Pro
     /// owner has them on every sheet; the clients lock them when neither holds.
     /// </summary>
-    bool ProFeatures = false);
+    bool ProFeatures = false,
+    /// <summary>Who sang or wrote the song, as the sheet's PDF credits them; null when it names nobody.</summary>
+    string? Artist = null);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows
@@ -138,7 +140,8 @@ public static class SavedTranscriptionMapper
             t.BeatOriginSec,
             includeNotes ? t.BeatTimesSec : null,
             t.TransposedBy,
-            t.Unlocked);
+            t.Unlocked,
+            t.Artist);
 
     public static SharedSheetDto ToShared(Transcription t, string sharedBy)
         => new(
