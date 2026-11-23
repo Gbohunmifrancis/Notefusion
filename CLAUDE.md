@@ -398,7 +398,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   vocal-isolated by `app/pipeline/separate.py` (MDX-Net ONNX, model
   baked into the image at `NF_MDX_MODEL_PATH`; one pass needs ~1.6 GB and the process keeps ~320 MB of it,
   so the model runs in a child process that hands the memory back — `NF_SEPARATE_IN_PROCESS=1` restores
-  the in-process run), then transcribed; a song's separated vocal (the queue passes the mix as `tempo_source` only
+  the in-process run; its threads, Basic Pitch's and the maths libraries' are sized by the container's CPU quota, `app/cpus.py`
+  and the entrypoint, never the host's count, which on Railway's 8 of a larger machine oversubscribed and was throttled),
+  then transcribed; a song's separated vocal (the queue passes the mix as `tempo_source` only
   then) also has its singer's slides folded into the notes they reach (`vocal.absorb_scoops`: a span of at most 0.35 s
   that starts a syllable and runs, unre-struck, up at most 2.5 st into a note 1.5x as long; `NF_SONG_SCOOPS=0` off),
   and its re-struck notes cut also before a clear attack where the level only steps up and leaves no dip (`vocal._attacks`,

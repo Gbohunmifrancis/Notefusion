@@ -3819,8 +3819,25 @@ def get_basic_pitch_model():
                 from basic_pitch import ICASSP_2022_MODEL_PATH
                 from basic_pitch.inference import Model
 
-                _BASIC_PITCH_MODEL = Model(ICASSP_2022_MODEL_PATH)
+                model = Model(ICASSP_2022_MODEL_PATH)
+                _size_onnx_threads(model, ICASSP_2022_MODEL_PATH)
+                _BASIC_PITCH_MODEL = model
     return _BASIC_PITCH_MODEL
+
+
+def _size_onnx_threads(model, model_path) -> None:
+    """Basic Pitch opens its ONNX session with onnxruntime's defaults, one thread per core of the host; in a
+    container capped below that (Railway's 8 of a larger machine) the threads spin and the container is
+    throttled (app/cpus.py). The same model is opened again with the container's own count."""
+    if getattr(getattr(model, "model_type", None), "name", None) != "ONNX":
+        return
+    import onnxruntime as ort
+
+    from app import cpus
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = cpus.available()
+    model.model = ort.InferenceSession(str(model_path), sess_options=options, providers=["CPUExecutionProvider"])
 
 
 def _inject_apt_path() -> None:

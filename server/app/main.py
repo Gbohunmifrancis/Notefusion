@@ -183,6 +183,9 @@ async def lifespan(_app: FastAPI):
     logger = structlog.get_logger("app.main")
     git_sha = os.environ.get("HEROKU_SLUG_COMMIT", "unknown")
     logger.info("app_startup", git_sha=git_sha, model_version="icassp_2022", worker_pid=os.getpid(), nf_contour_gap_merge=os.environ.get("NF_CONTOUR_GAP_MERGE"))
+    from app import cpus
+    # The CPUs the models' thread pools are sized by: the container's quota, not the host it runs on.
+    logger.info("cpus", host=os.cpu_count(), scheduled=cpus.seen(), quota=cpus.quota(), used=cpus.available())
     
     _warmup_basic_pitch()
     if settings.pipeline_warmup:

@@ -54,6 +54,8 @@ from pathlib import Path
 
 import numpy as np
 
+from app import cpus
+
 SAMPLE_RATE = 44_100
 N_FFT = 7680
 HOP = 1024
@@ -161,7 +163,9 @@ def _session():
             import onnxruntime as ort
 
             options = ort.SessionOptions()
-            options.intra_op_num_threads = max(1, int(os.getenv("NF_MDX_THREADS", "0")) or (os.cpu_count() or 1))
+            # The container's CPU quota, not the host's count: threads past the quota spin, and the
+            # container is throttled for the rest of each period (app/cpus.py).
+            options.intra_op_num_threads = max(1, int(os.getenv("NF_MDX_THREADS", "0")) or cpus.available())
             options.enable_cpu_mem_arena = MEM_ARENA
             options.enable_mem_pattern = MEM_ARENA
             _SESSION = ort.InferenceSession(
