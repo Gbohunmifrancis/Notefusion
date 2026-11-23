@@ -4,7 +4,8 @@ The text the Play Console listing carries (Grow › Store presence › Main stor
 reviewed like any other. Written from what people type into Play and Google (October 2026: "tonic solfa", "tonic solfa
 notes", "convert audio/song to tonic solfa", "hum to sheet music", "sing to notes app", "choir parts", "hymn solfa") and
 from the one-star reviews of the apps beside us (a 20-second free taste, ads, trials that charge, wrong keys). Every claim
-below is checked against the code; change one only with the feature.
+below is checked against the code (last on 23 Nov 2026: the hymn count, photos and PDFs of printed music, the
+practice games, and playback and Learn my part being Pro on a free account's own sheets); change one only with the feature.
 
 Play's limits: title 30 characters, short description 80, full description 4000. No "free", "best", "#1", "new" or a
 price in the title (Play's metadata policy); no other app named anywhere.
@@ -17,13 +18,13 @@ NoteFusion: Tonic Solfa Notes
 
 Hum, sing or paste a song link and get its tonic solfa and sheet music.
 
-## Full description (2706)
+## Full description (3017)
 
 Copy everything inside the box, as it is: the line breaks are part of it, and Play shows `<b>…</b>` as bold headings.
 (Copied from a rendered view of this page, the lines outside a box run together.)
 
 ```text
-Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
+Turn a song into tonic solfa notes and sheet music. Hum a tune, sing a hymn, record your choir or paste a song link, and NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
 
 Made for choir directors, church musicians, worship teams, music teachers and every singer who reads solfa.
 
@@ -37,7 +38,7 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -45,21 +46,22 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• 250 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
@@ -82,9 +84,10 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 - **Screenshots:** the approved panorama set (board 49). Search results show only the first two or three, so those
   should carry the solfa from a tune and the three free a week.
 - **Contact email and website:** notefusion.studio, so Play links the site and the site's App structured data points back.
-- **Custom store listing for Nigeria and Ghana** (Grow › Store presence › Custom store listings, by country): the same
-  text with "church choirs, worship teams and music teachers" first, once the main listing has a few weeks of numbers to
-  compare against.
+- **Translations:** French and Portuguese (Brazil), in [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md).
+- **Custom store listings:** the Christmas set in [STORE_LISTING_CHRISTMAS.md](STORE_LISTING_CHRISTMAS.md) (its listing 1
+  becomes the standing Nigeria/Ghana listing on 6 Jan), and the year-round keyword listings and the Easter 2027 set in
+  [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md).
 
 ## Replying to reviews
 

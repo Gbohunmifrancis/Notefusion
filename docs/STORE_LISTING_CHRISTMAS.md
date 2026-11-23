@@ -46,10 +46,10 @@ Promo video: keep the main listing's.
 - **Short description (75):** Carols in tonic solfa and staff, choir parts, and any song you hum or link.
 - **Screenshots:** xmas-01-carols, xmas-02-parts, 01-hum-it, 02-solfa-and-staff, 03-own-band, 04-learn-your-part,
   05-practice-a-day, 06-hymns-offline
-- **Full description (3349):**
+- **Full description (3647):**
 
 ```text
-Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
+Turn a song into tonic solfa notes and sheet music. Hum a tune, sing a hymn, record your choir or paste a song link, and NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
 
 Made for church choirs, choir directors, worship teams and music teachers, and every singer who reads solfa.
 
@@ -70,7 +70,7 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -78,12 +78,13 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
@@ -92,7 +93,7 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
@@ -121,7 +122,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 - **Short description (73):** Hum or sing a carol and get its sheet music, tonic solfa and choir parts.
 - **Screenshots:** xmas-03-staff, xmas-01-carols, 01-hum-it, 02-solfa-and-staff, 03-own-band, 04-learn-your-part,
   05-practice-a-day, 06-hymns-offline
-- **Full description (3218):**
+- **Full description (3460):**
 
 ```text
 Hum a carol, sing a hymn, record your choir or paste a song link. NoteFusion writes it out as sheet music (staff notation) and in tonic solfa, with the words under the notes.
@@ -144,7 +145,7 @@ Made for choir directors, church musicians, music teachers and every singer lear
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -152,12 +153,13 @@ Made for choir directors, church musicians, music teachers and every singer lear
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
@@ -166,7 +168,7 @@ Made for choir directors, church musicians, music teachers and every singer lear
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
@@ -189,16 +191,16 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 - **Short description (77):** Learn your carol part: solfa, staff, and alto, tenor and bass for your choir.
 - **Screenshots:** xmas-02-parts, xmas-01-carols, 01-hum-it, 02-solfa-and-staff, 03-own-band, 04-learn-your-part,
   05-practice-a-day, 06-hymns-offline
-- **Full description (3160):**
+- **Full description (3499):**
 
 ```text
-Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
+Turn a song into tonic solfa notes and sheet music. Hum a tune, sing a hymn, record your choir or paste a song link, and NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
 
 Made for choir directors, church musicians, worship teams, music teachers and every singer who reads solfa.
 
 <b>Every part for your choir</b>
 • Alto, tenor and bass written under any tune or carol, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed down if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed down if you need it (any hymn, and your own sheets with Pro)
 • Record your choir singing in parts and get soprano, alto, tenor and bass back as separate lines
 • Carols for Christmas: Silent Night, Joy to the World and 18 more in tonic solfa and staff notation
 
@@ -212,7 +214,7 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -220,12 +222,13 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
@@ -234,7 +237,7 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
@@ -260,7 +263,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 | Date | What to do |
 |---|---|
 | Mon 23 – Tue 24 Nov | Baseline; keyword suggestions; graphics checked on a phone. |
-| Wed 25 Nov | Submit listings 1–5 (managed publishing on). |
+| Wed 25 Nov | Submit listings 1–5, the year-round keyword listings B and D, and the main listing's corrected text and French and Portuguese translations ([STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md)), with managed publishing on. |
 | Sat 28 Nov | `christmas` season flag on for everyone. |
 | Sun 29 Nov (Advent) | Publish the approved listings. A go-live by 1 Dec still clears the carol-service weeks. |
 | 6 – 20 Dec | No edits (each restarts review). Read the numbers each Monday: the Christmas countries against the rest. |
@@ -272,10 +275,10 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 ### 26 Dec edits
 
 - **Listing 1 (and 2):** title `NoteFusion: Tonic Solfa Notes`; short description (76) `Crossover and worship songs in tonic solfa: hum it, sing it or paste a link.`; screenshots the main
-  listing's 01–08 in order (no carol shots); full description (3072):
+  listing's 01–08 in order (no carol shots); full description (3370):
 
 ```text
-Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
+Turn a song into tonic solfa notes and sheet music. Hum a tune, sing a hymn, record your choir or paste a song link, and NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
 
 Made for church choirs, choir directors, worship teams and music teachers, and every singer who reads solfa.
 
@@ -294,7 +297,7 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -302,12 +305,13 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
@@ -316,7 +320,7 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
@@ -330,15 +334,17 @@ The same account works on the web at notefusion.studio/app.
 Questions or ideas? Write to us from Profile › Send feedback in the app. We read every message.
 ```
 
-- **Listing 3:** remove its countries (the US and UK see the main listing). **Listing 4:** remove its keywords.
+- **Listing 3:** remove its countries (the US and UK see the main listing). **Listing 4:** becomes the year-round
+  choir listing, keeping its keywords: listing C in [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md). Publish the
+  year-round song-to-solfa listing (A there) in the same batch.
 
 ### 6 Jan edits
 
 - **Listing 1** becomes the standing Nigeria/Ghana listing: the main listing's title, short description, icon, feature
-  graphic and screenshots, and this full description (2719), the main one with church choirs first:
+  graphic and screenshots, and this full description (3017), the main one with church choirs first:
 
 ```text
-Hum a tune, sing a hymn, record your choir or paste a song link. NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
+Turn a song into tonic solfa notes and sheet music. Hum a tune, sing a hymn, record your choir or paste a song link, and NoteFusion writes it out in tonic solfa (movable doh) and staff notation, with the words under the notes.
 
 Made for church choirs, worship teams and music teachers, choir directors and every singer who reads solfa.
 
@@ -352,7 +358,7 @@ Made for church choirs, worship teams and music teachers, choir directors and ev
 • Staff notation of the same notes, in bars, with the key and time signature
 • Not sure of the doh? NoteFusion shows the likely ones and lets you choose, instead of guessing
 • Transpose for your choir in one tap: the solfa stays the same, the staff moves to the new key
-• Play it back and correct any note
+• Correct any note, and play it back (Pro; your first transcription plays too)
 • Download a PDF to print or share
 • Every sheet is kept in your Library, and the ones you open stay on your phone for when you are offline
 
@@ -360,12 +366,13 @@ Made for church choirs, worship teams and music teachers, choir directors and ev
 • Hum, sing or play into the microphone
 • Upload a recording or a video from your phone
 • Paste a YouTube, Spotify or Apple Music link and choose the part of the song you want (Pro, or a song you buy)
+• Choose a photo of a printed page, staff or tonic solfa, or its PDF, and get it back in both
 • Import sheet music (MusicXML, MIDI or ABC) and read it in tonic solfa
 
 <b>For choirs</b>
 • Record your choir singing in parts: soprano, alto, tenor and bass come back as separate lines
 • Alto, tenor and bass written under any tune, the way a hymn book prints them (Pro; one free to try)
-• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it
+• Learn my part: your part loud and the others soft, two bars looped, slowed to half speed if you need it (any hymn, and your own sheets with Pro)
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
@@ -374,7 +381,7 @@ Made for church choirs, worship teams and music teachers, choir directors and ev
 
 <b>Practice</b>
 • An ear-training and sight-singing path in ten grades, with streaks and badges
-• Pitch matching, intervals, rhythm, harmony and runs
+• Pitch matching, intervals, scales, rhythm, harmony and runs, and quick games such as Which note? and Name that hymn
 • Sing it back: your take is marked note by note (Pro)
 
 <b>Pro</b>
