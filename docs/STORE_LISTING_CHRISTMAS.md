@@ -111,6 +111,10 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 
 - **Targeting:** Unique URL, parameter `christmas`. The link: https://play.google.com/store/apps/details?id=com.notefusion.com&listing=christmas
 - **Text and graphics:** exactly listing 1's.
+- **The website already uses it:** every Christmas carol page and the Christmas hub end their call to action with
+  "On Android? Get NoteFusion on Google Play" to this URL (`utm_medium=carol-page` / `christmas-hub`,
+  `utm_campaign=xmas26`; `PLAY_CHRISTMAS` in `tools/blog/lib/layout.mjs`). Before the listing is published Play shows
+  the main listing.
 - **Use it** wherever NoteFusion shares a Play link this season: choir WhatsApp groups, social posts and videos, Christmas
   blog posts, emails. Tag the source, e.g. `https://play.google.com/store/apps/details?id=com.notefusion.com&listing=christmas&utm_source=whatsapp&utm_campaign=xmas26`. Open one tagged link once on a
   phone and check Play still shows this listing (no source confirms Play keeps `listing=` with UTM tags).

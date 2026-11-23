@@ -3,7 +3,7 @@
 // doh, the time and a link to each hymn's printable PDF; no script.
 import { ORIGIN } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
 import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE } from "./content.mjs";
 import { firstLineSortKey, surname, personKey } from "./collections.mjs";
 import { pdfPath } from "./render-pdf.mjs";
@@ -106,7 +106,7 @@ ${items.map((x) => (x.view && x.view.url ? tuneRow(x) : hymnRow(x))).join("\n")}
 ${o.carolPack ? carolPackBox() : ""}
 ${o.faq ? occasionFaq(o) : ""}
 ${browseLinks()}
-${ctaBox("occasion")}`;
+${ctaBox("occasion", o.slug === "christmas" ? { android: { url: PLAY_CHRISTMAS("christmas-hub"), words: "with the carols in Tonic Solfa and parts for your choir" } } : {})}`;
   const list = itemList(heading, items.map((x) => [itemUrl(x), itemTitle(x)]));
   const ld = [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)];
   if (o.faq) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });

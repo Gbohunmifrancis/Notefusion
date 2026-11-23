@@ -3,7 +3,7 @@
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { FREE_CAROL, partsHtml } from "./carol-parts.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -283,7 +283,7 @@ ${sameTune.length ? `  <p>Sung to the same tune: ${sameTune.map((o) => `<a href=
 ${faq.map((f) => `  <h3>${escapeHtml(f.q)}</h3>\n  <p>${escapeHtml(f.a)}</p>`).join("\n")}
 </section>
 
-${ctaBox("hymn")}
+${ctaBox("hymn", christmas ? { android: { url: PLAY_CHRISTMAS("carol-page"), words: "with the carols in Tonic Solfa and parts for your choir" } } : {})}
 </article>
 ${more}
 ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 id="posts-title">On the blog</h2><ul>${usedIn.map((p) => `<li><a href="${p.url}">${escapeHtml(p.title)}</a></li>`).join("")}</ul></section>` : ""}
