@@ -134,6 +134,28 @@ public sealed class AnalyticsController : ApiControllerBase
     public async Task<IActionResult> Growth([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetGrowthQuery(from, to), ct));
 
+    /// <summary>
+    /// "Export for AI": every analytics page's aggregates for the last <paramref name="days"/> days (7, 28 or 90) as one
+    /// Markdown document under the preamble an LLM reads first. Aggregates only, no personal data; written to the audit log.
+    /// </summary>
+    /// <param name="days">The window: 7, 28 or 90.</param>
+    /// <param name="format">"md" for the Markdown itself as a download; otherwise the JSON with the document and its sections.</param>
+    /// <param name="ct">Cancellation token.</param>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] int days = Application.Analytics.Export.GetAnalyticsExportQuery.DefaultDays,
+        [FromQuery] string? format = null,
+        CancellationToken ct = default)
+    {
+        var result = await _sender.Send(new Application.Analytics.Export.GetAnalyticsExportQuery(days), ct);
+        if (result.IsFailure || !string.Equals(format, "md", StringComparison.OrdinalIgnoreCase))
+            return HandleResult(result);
+        return File(
+            System.Text.Encoding.UTF8.GetBytes(result.Value.Markdown),
+            "text/markdown; charset=utf-8",
+            $"notefusion-analytics-{result.Value.GeneratedAtUtc.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.md");
+    }
+
     /// <summary>Who is online now and which transcriptions just started, for the console's live notices.</summary>
     [HttpGet("live")]
     public async Task<IActionResult> Live(CancellationToken ct = default)

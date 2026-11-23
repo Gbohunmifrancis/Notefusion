@@ -1378,6 +1378,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (positions 8 to 20, 10+ impressions; `SeoMath`), the top searches, and pages losing and gaining clicks; and the visits AI
   assistants sent, read from our own `WebEvent` rows every time (`AiAssistants`: the referring site or ChatGPT's
   `utm_source`), by assistant and landing page, against the 28 days before. Not connected, it says why and how to add the account.
+  The console's Export for AI (`/export`, Analytics, beside Search & AI; `GET /api/admin/analytics/export?days=7|28|90`,
+  `&format=md` the file itself, `Analytics/Export/GetAnalyticsExportQuery.cs`): every analytics page's aggregates for the
+  window as one Markdown document (under 150 KB, its size and tokens said) for the owner to hand to ChatGPT, Claude or Gemini,
+  under the fixed preamble `Analytics/Export/export-preamble.md` (what NoteFusion is, the plans, markets and Play custom
+  listings, how to read the numbers and their blind spots, and the ask: ten blog posts, Play listings, the month's 3 to 5
+  decisions, what data is missing). Each section reads its page's own query through MediatR (Overview, Growth, Unpaid
+  checkouts as counts, Insights, Engagement, Traffic, Blog, Search & AI never fresh, Hymns recognised without the team,
+  Practice, Listen, Notes, the Advisor's drivers from `AdvisorDriversCache` (code, never Claude), Engine feedback, and the
+  activity log's "Where they stop") and runs on its own: one that fails is a "Not available" line. Aggregates only, written
+  field by field (an allowlist, never a DTO dumped): no name, email address, account or device id, address, token, payment
+  reference, typed words or per-person row; `AnalyticsExportScrub` masks anything shaped like an email address, an id or a
+  token as a safety net. Read-only, so no fresh unlock; every build is in the audit log (`ExportAnalytics`).
   Every draft gets a cover (`IBlogCoverArt` = `Infrastructure/Blog/BlogCoverArt`: 1200×630 JPEG in one of three brand looks by
   slug, the keyword, the title and the opening solfa of the hymn the post quotes, else the scale; R2 `blog/covers/`, the page's
   share image too; the deploy's build fetches each once and writes 480/800/1200 px WebP copies to `/blog/covers/`, which the

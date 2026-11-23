@@ -434,7 +434,8 @@ export type AuditAction =
   | "PlaceLegalHold"
   | "LiftLegalHold"
   | "EndAdminSession"
-  | "SignOutAdminEverywhere";
+  | "SignOutAdminEverywhere"
+  | "ExportAnalytics";
 
 /** An account its owner closed (kept 30 days, then erased) or one under a legal hold. */
 export interface ClosedAccount {
@@ -2272,6 +2273,25 @@ export interface AiVisits {
 export interface SeoInsights {
   search: SeoSearch;
   ai: AiVisits;
+}
+
+/** Analytics › Export for AI (`GET /api/admin/analytics/export`): one section of the document and whether it was read. */
+export interface AnalyticsExportSection {
+  key: string;
+  title: string;
+  ok: boolean;
+  error?: string | null;
+}
+
+/** Every analytics page's aggregates for the window as one Markdown document under the LLM preamble. No personal data. */
+export interface AnalyticsExport {
+  markdown: string;
+  generatedAtUtc: string;
+  fromUtc: string;
+  toUtc: string;
+  days: number;
+  bytes: number;
+  sections: AnalyticsExportSection[];
 }
 
 /** One admin session (`GET /api/admin/security/sessions`): a sign-in to an admin account and the tokens it was given. */

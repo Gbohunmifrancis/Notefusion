@@ -17,6 +17,7 @@
     <EmbeddedResource Include="Social\Drafting\social-writer.md" LogicalName="NoteFusion.SocialWriter.md" />
     <EmbeddedResource Include="Support\support-writer.md" LogicalName="NoteFusion.SupportWriter.md" />
     <EmbeddedResource Include="Admin\Advisor\advisor-writer.md" LogicalName="NoteFusion.AdvisorWriter.md" />
+    <EmbeddedResource Include="Analytics\Export\export-preamble.md" LogicalName="NoteFusion.AnalyticsExportPreamble.md" />
     <EmbeddedResource Include="Transcriptions\HymnFinder\hymn-finder.md" LogicalName="NoteFusion.HymnFinder.md" />
     <EmbeddedResource Include="Assistant\Catalogue\hymn-catalogue.json" LogicalName="NoteFusion.Assistant.HymnCatalogue.json" />
     <EmbeddedResource Include="Carols\carol-parts.json" LogicalName="NoteFusion.Carols.Parts.json" />
