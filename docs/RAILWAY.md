@@ -16,7 +16,7 @@ know them only by id (`railway-move.yml`, `railway-deploy.yml`).
 |---|---|---|
 | Database | `postgres:16-alpine`, the same pinned image as EC2 | volume at `/var/lib/postgresql/data` (`PGDATA` a folder inside it); private network only, never a public port |
 | API | `src/NoteFusion.Api/Dockerfile`, the repository root (`.railwayignore` keeps the upload to what it reads) | public on `api.notefusion.studio` after the switch; health check `/api/app/season` |
-| Worker | `server/Dockerfile` | volume at `/var/lib/notefusion` (the job journal); health check `/healthz`; 300 s to finish a job when replaced |
+| Worker | `server/Dockerfile` | volume at `/var/lib/notefusion` (the job journal); health check `/healthz`; 300 s to finish a job when replaced; its thread pools sized by the 8-CPU quota, not the host's count (`app/cpus.py`) |
 | YouTube token helper | `brainicism/bgutil-ytdlp-pot-provider:2.0.2-deno` | private |
 | Backups | `ops/backup/Dockerfile` | logical dumps only (`BACKUP_PHYSICAL=off`), see Backups below |
 

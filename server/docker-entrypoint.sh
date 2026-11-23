@@ -13,6 +13,18 @@ set -eu
 
 RUN_USER=nf
 
+# The maths libraries (OpenBLAS, OpenMP) size their thread pools from the host's CPU count; under a container's
+# CPU quota (Railway's 8 of a larger machine) that oversubscribes and the container is throttled. Each gets the
+# quota, rounded up, unless set already (app/cpus.py does the same for the models' onnxruntime sessions).
+if [ -z "${OMP_NUM_THREADS:-}" ] && [ -r /sys/fs/cgroup/cpu.max ]; then
+    read -r quota period < /sys/fs/cgroup/cpu.max || true
+    if [ "${quota:-max}" != "max" ] && [ "${period:-0}" -gt 0 ] 2>/dev/null; then
+        threads=$(( (quota + period - 1) / period ))
+        [ "$threads" -ge 1 ] || threads=1
+        export OMP_NUM_THREADS="$threads" OPENBLAS_NUM_THREADS="$threads" MKL_NUM_THREADS="$threads"
+    fi
+fi
+
 if [ "$(id -u)" != "0" ]; then
     exec "$@"
 fi
