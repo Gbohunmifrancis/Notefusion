@@ -6,7 +6,11 @@ Beside the main listing ([STORE_LISTING.md](STORE_LISTING.md)) and the Christmas
 image, web-only product or other app named. Playback and Learn my part are Pro on a free account's own sheets (the first
 transcription and any hymn excepted), so every mention says so; song links are Pro, the trial or a bought song.
 
-Icon, feature graphic and promo video: the main listing's in all of these. Screenshots: the main listing's `mobile/store/out/screenshots/01-hum-it.png` … `08-whole-choir.png`, in order (one panorama: keep the order).
+Icon and promo video: the main listing's in all of these. Each listing has its own feature graphic and the screenshots
+that lead its set, in its own words, in `mobile/store/custom/out/<listing>/` (built by `node mobile/store/custom/render.mjs`;
+the four parts they show are the engine's own, written by `mobile/store/custom/make_parts.py`). After them come the main
+listing's screenshots, `01` onwards, in their own order (one panorama), up to Play's eight. The app is in English, so a
+translation's screens are too; only its headlines are translated.
 
 ## Year-round keyword listings
 
@@ -24,6 +28,7 @@ a country listing too is not documented, so the two that carry the Christmas cou
 
 ### A. Song to solfa
 
+- **Graphics:** `mobile/store/custom/out/a-song-to-solfa/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, then the main set's `01` … `06`.
 - **Title (25):** NoteFusion: Song to Solfa
 - **Short description (74):** Paste a song link, upload it or hum it, and get its tonic solfa and staff.
 - **Full description (3413):**
@@ -88,6 +93,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 
 ### B. Hum to sheet music
 
+- **Graphics:** `mobile/store/custom/out/b-hum-to-sheet-music/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, then the main set's `01` … `06`.
 - **Title (30):** NoteFusion: Hum to Sheet Music
 - **Short description (74):** Hum or sing a tune and get it as sheet music, in bars, and in tonic solfa.
 - **Full description (3205):**
@@ -151,6 +157,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 
 ### C. Choir parts
 
+- **Graphics:** `mobile/store/custom/out/c-choir-parts/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, then the main set's `01` … `06`.
 - **Title (30):** NoteFusion: Choir Parts, Solfa
 - **Short description (72):** Alto, tenor and bass for your choir, Learn my part, and solfa and staff.
 - **Full description (3384):**
@@ -215,6 +222,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 
 ### D. Worship songs
 
+- **Graphics:** `mobile/store/custom/out/d-worship-songs/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, then the main set's `01` … `06`.
 - **Title (30):** NoteFusion: Worship Song Solfa
 - **Short description (74):** The tonic solfa of the worship songs you sing: hum it, sing it or link it.
 - **Full description (3304):**
@@ -284,10 +292,11 @@ shows them to phones set to those languages, wherever they are (Côte d'Ivoire, 
 Brazil, Angola and Mozambique). The app itself is in English, and both say so; the screens' names ("Learn my part",
 Profile › Send feedback) are left in English, as the app shows them. Google Trends shows no tonic solfa searching in
 these countries, so these translations lead with what they share with English searchers: a tune into a score.
-Screenshots: the English set (their captions are English; Play allows it).
+Graphics: each translation's own (Main store listing › the language › Graphics), below.
 
 ### French (fr-FR)
 
+- **Graphics:** `mobile/store/custom/out/fr-FR/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, `lead-3`, then the main set's `01` … `05`.
 - **Title (30):** NoteFusion: Sol-fa, partitions
 - **Short description (73):** Fredonnez, chantez ou collez un lien : recevez le sol-fa et la partition.
 - **Full description (3593):**
@@ -346,6 +355,7 @@ Des questions ou des idées ? Écrivez-nous depuis Profile › Send feedback dan
 
 ### Portuguese, Brazil (pt-BR)
 
+- **Graphics:** `mobile/store/custom/out/pt-BR/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, `lead-3`, then the main set's `01` … `05`.
 - **Title (29):** NoteFusion: Solfa e partitura
 - **Short description (74):** Cantarole, cante ou cole um link e receba o solfa e a partitura da música.
 - **Full description (3276):**
@@ -412,7 +422,8 @@ On Wed 6 Jan the Christmas listing 1 becomes the standing Nigeria/Ghana listing;
 Easter Day is 28 Mar 2027 (Ash Wednesday 10 Feb, Palm Sunday 21 Mar, Good Friday 26 Mar). A country can be in only one
 custom listing, so Easter is an edit of the standing Nigeria/Ghana listing, not a new one. The app has no Easter shelf
 (only Christmas and Halloween have a season), so the listing names the hymns to search for: all six are in the pack with
-their words. Screenshots: the main set; nothing in them is seasonal.
+their words. The edit swaps in its own feature graphic and lead screenshots (Thine Be the Glory), and they go back to the
+standing listing's with its text on 29 Mar.
 
 | Date | What to do |
 |---|---|
@@ -421,6 +432,7 @@ their words. Screenshots: the main set; nothing in them is seasonal.
 | Mon 29 Mar | Submit the standing listing's text again. |
 | Mon 5 Apr | Publish it (a week after Easter). |
 
+- **Graphics:** `mobile/store/custom/out/easter-2027/`: feature graphic `feature-graphic.png`; screenshots `lead-1`, `lead-2`, then the main set's `01` … `06`.
 - **Title (29):** NoteFusion: Tonic Solfa Hymns
 - **Short description (73):** Easter hymns in tonic solfa and staff, choir parts, and any song you hum.
 - **Full description (3488):**

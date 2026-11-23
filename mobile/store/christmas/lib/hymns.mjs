@@ -69,8 +69,12 @@ function row(h) {
   </div></div>`;
 }
 
-/** The Hymns tab, Christmas on. The letter rail's top is measured in the page: where the header and search end. */
-export function hymnsScreen() {
+/**
+ * The Hymns tab, Christmas on (`withSeason`, the default) or with no season on, as it is the rest of the year: no shelf,
+ * the book straight under the search (HymnsScreen `showShelf`). The letter rail's top is measured in the page: where the
+ * header and search end.
+ */
+export function hymnsScreen({ withSeason = true } = {}) {
   const words = season.seasonWords("christmas");
   const tint = season.seasonTint(C, "christmas");
   const book = hymnPack.searchHymns(PACK.hymns, "");
@@ -102,7 +106,7 @@ export function hymnsScreen() {
           ${header}
           <div class="searchPill">${icon("search", 18, C.textMuted)}<span class="searchPh">Title, words or tune</span></div>
         </div>
-        <div class="shelf besideRail">
+        ${withSeason ? `<div class="shelf besideRail">
           <div class="shelfHead">
             <div class="shelfIcon" style="background:${tint.soft}">${icon(words.icon, 18, tint.label)}</div>
             <span class="shelfTitle">${words.shelf}</span>
@@ -110,7 +114,7 @@ export function hymnsScreen() {
           </div>
           <div class="shelfScroll"><div class="shelfRow">${CAROLS.slice(0, 3).map(shelfCard).join("")}</div></div>
           <span class="allLabel">All hymns</span>
-        </div>
+        </div>` : ""}
         ${list.join("")}
       </div>
       <div class="rail" id="rail" data-letters="${letters.join("")}" style="bottom:${Math.max(INSET_BOTTOM, 8) + RAIL_BOTTOM}px"></div>
