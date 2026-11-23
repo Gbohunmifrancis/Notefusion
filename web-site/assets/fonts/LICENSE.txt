@@ -1,5 +1,6 @@
 Fonts in this folder (woff2 subsets as served by Google Fonts, self-hosted for speed):
-Geist, JetBrains Mono and Source Serif 4, each under the SIL Open Font License 1.1.
+Geist, JetBrains Mono and Source Serif 4, each under the SIL Open Font License 1.1 (Noto Sans and Noto Sans Mono,
+for the PDFs, are at the end).
 
 Geist:
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
@@ -101,3 +102,13 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+-----------------------------------------------------------
+Noto Sans and Noto Sans Mono (noto-sans-pdf-regular.ttf, noto-sans-pdf-bold.ttf, noto-sans-mono-pdf-regular.ttf):
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)
+
+Subsets (Latin, Latin Extended, combining marks, general punctuation, the naira sign) of the unhinted TTFs from
+https://github.com/notofonts/notofonts.github.io, with glyphs added for Yoruba letters that carry a dot and a tone
+mark; used by the web app's PDFs (assets/pdf-fonts.js). Licensed under the SIL Open Font License, Version 1.1, as
+copied above and available at https://openfontlicense.org
