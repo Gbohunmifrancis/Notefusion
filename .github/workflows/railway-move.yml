@@ -230,7 +230,10 @@ jobs:
           DC="docker compose -f docker-compose.prod.yml"
           # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
           dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
+          # The session's own read-write first: a rerun finds the database already read-only, and ALTER DATABASE
+          # would be refused inside a read-only transaction.
           dx db psql -U notefusion -d notefusion -v ON_ERROR_STOP=1 \
+            -c "SET default_transaction_read_only = off" \
             -c "ALTER DATABASE notefusion SET default_transaction_read_only = on" \
             -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'notefusion' AND pid <> pg_backend_pid()" >/dev/null
           dx db psql -U notefusion -d notefusion -At -c "SELECT pg_switch_wal()" >/dev/null
