@@ -139,8 +139,23 @@ public static class LibraryFiling
             sheet.SetLyrics(underlay);
         if (IsFromLink(job, result))
             sheet.MarkFromLink();
+        sheet.SetArtist(ArtistFor(result));
         sheet.MarkSavedAutomatically();
         return sheet;
+    }
+
+    /// <summary>
+    /// The artist a song names itself by: a linked song's (its store or upload), else an uploaded song's own artist tag,
+    /// tidied of what download sites add. Null for a recognised hymn (its credit names its writers) and for a recording
+    /// that names nobody.
+    /// </summary>
+    public static string? ArtistFor(TranscriptionResultDto result)
+    {
+        if (result.HymnMatch is not null)
+            return null;
+        if (!string.IsNullOrWhiteSpace(result.Source?.Artist))
+            return result.Source.Artist.Trim();
+        return SongNames.Tidy(result.FileTags?.Artist);
     }
 
     /// <summary>A job for a pasted song link (its kind, or the song it names), as opposed to the owner's own audio.</summary>

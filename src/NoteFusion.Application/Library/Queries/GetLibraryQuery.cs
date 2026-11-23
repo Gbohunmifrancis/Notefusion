@@ -57,6 +57,7 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
                 t.BeatOriginSec,
                 t.TransposedBy,
                 t.Unlocked,
+                t.Artist,
             })
             .ToListAsync(cancellationToken);
 
@@ -111,6 +112,7 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
             FromLink: r.FromLink,
             BeatOriginSec: r.BeatOriginSec,
             TransposedBy: r.TransposedBy,
-            ProFeatures: r.Unlocked)).ToList();
+            ProFeatures: r.Unlocked,
+            Artist: r.Artist)).ToList();
     }
 }

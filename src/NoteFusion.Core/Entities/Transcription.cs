@@ -92,6 +92,22 @@ public class Transcription : BaseEntity
         HymnCredit = text.Length > HymnCreditMaxLength ? text[..HymnCreditMaxLength] : text;
     }
 
+    /// <summary>
+    /// Who sang or wrote the song this sheet was transcribed from, as its PDF credits them ("By …"): a linked song's
+    /// artist, an uploaded song's own artist tag, or what its owner typed. Null for a sheet that names nobody (a hummed
+    /// tune, a hymn, whose credit is <see cref="HymnCredit"/>).
+    /// </summary>
+    public string? Artist { get; private set; }
+
+    public const int ArtistMaxLength = 120;
+
+    /// <summary>Sets or, with nothing but white space, clears <see cref="Artist"/>; a long name is cut to the column.</summary>
+    public void SetArtist(string? artist)
+    {
+        var text = artist?.Trim();
+        Artist = string.IsNullOrEmpty(text) ? null : text.Length > ArtistMaxLength ? text[..ArtistMaxLength].TrimEnd() : text;
+    }
+
     /// <summary>The public link's token; null while the sheet is private.</summary>
     public string? ShareToken { get; private set; }
     public DateTime? SharedAtUtc { get; private set; }
@@ -214,6 +230,7 @@ public class Transcription : BaseEntity
         BeatTimesSec = filed.BeatTimesSec is null ? null : [.. filed.BeatTimesSec];
         FromLink = filed.FromLink;
         TransposedBy = filed.TransposedBy;
+        Artist ??= filed.Artist;
         BackingKey = filed.BackingKey;
         filed.BackingKey = null;
     }
