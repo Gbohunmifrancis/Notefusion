@@ -161,11 +161,20 @@ export const PUBLISHER = {
  * The call to action at the end of every post and hymn page, with a way to the Tonic Solfa converter that needs no
  * account (left out where the page already has the try box: the tool pages' sources start "tool" or "compare").
  */
-export function ctaBox(source) {
+/**
+ * The Play page of the Christmas custom store listing (docs/STORE_LISTING_CHRISTMAS.md, listing 2): its own URL, so
+ * a visit from the site's carol pages lands on the carol page of the app's listing and Play Console counts the source.
+ * After the season the listing carries the main listing's content, so the link stays good.
+ */
+export const PLAY_CHRISTMAS = (medium) =>
+  `https://play.google.com/store/apps/details?id=com.notefusion.com&amp;listing=christmas&amp;utm_source=notefusion.studio&amp;utm_medium=${medium}&amp;utm_campaign=xmas26`;
+
+export function ctaBox(source, { android = null } = {}) {
   const converter = /^(tool|compare)/.test(source) ? "" : `\n  <p class="cta-alt">Or try 30 seconds in the <a href="/tools/tonic-solfa-converter" data-track="CTA: ${source} converter">free Tonic Solfa converter</a>, no account needed.</p>`;
+  const app = android ? `\n  <p class="cta-alt">On Android? <a href="${android.url}" rel="noopener" data-track="CTA: ${source} Google Play">Get NoteFusion on Google Play</a>${android.words ? `, ${android.words}` : ""}.</p>` : "";
   return `<aside class="cta-box" aria-labelledby="cta-${source}">
   <h2 id="cta-${source}">Transcribe your own song in seconds</h2>
   <p>Hum a tune, upload a recording or paste a song link, and NoteFusion writes it out in Tonic Solfa and staff notation for your choir. Free to try, no card needed.</p>
-  <a class="cta-button" href="/app?utm_source=${source}" data-track="CTA: ${source}">Transcribe a song now ${icon("arrow-right", "ic-16")}</a>${converter}
+  <a class="cta-button" href="/app?utm_source=${source}" data-track="CTA: ${source}">Transcribe a song now ${icon("arrow-right", "ic-16")}</a>${converter}${app}
 </aside>`;
 }
