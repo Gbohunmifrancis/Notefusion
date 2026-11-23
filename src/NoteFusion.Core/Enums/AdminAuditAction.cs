@@ -144,5 +144,8 @@ public enum AdminAuditAction
     EndAdminSession = 48,
 
     /// <summary>An admin signed an admin account out everywhere from the Security page: every session and token it holds ended.</summary>
-    SignOutAdminEverywhere = 49
+    SignOutAdminEverywhere = 49,
+
+    /// <summary>An admin built the "Export for AI" document: every analytics page's aggregates as one Markdown file (the window is in the summary).</summary>
+    ExportAnalytics = 50
 }
