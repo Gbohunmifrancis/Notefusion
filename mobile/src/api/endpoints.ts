@@ -734,6 +734,12 @@ export const libraryApi = {
       .put<SavedTranscription>(`/api/library/${id}/title`, { title })
       .then((r) => sheetSaved(r.data)),
 
+  /** Who the song is by, as its PDF prints it ("By …"); an empty string clears it. */
+  setArtist: (id: string, artist: string) =>
+    api
+      .put<SavedTranscription>(`/api/library/${id}/artist`, { artist })
+      .then((r) => sheetSaved(r.data)),
+
   /** The owner opened a sheet saved automatically: it stops showing as unopened. */
   markOpened: (id: string) => api.post(`/api/library/${id}/opened`).then(() => libraryChanged()),
 

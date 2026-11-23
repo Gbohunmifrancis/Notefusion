@@ -1060,6 +1060,8 @@ export interface TranscriptionJob {
 export interface SavedTranscription {
   id: string;
   title: string;
+  /** Who the song is by, printed "By …" on its PDF (`PUT /api/library/{id}/artist`); null when not known. */
+  artist?: string | null;
   key: string;
   tempoBpm: number;
   timeSignature: string;

@@ -41,6 +41,8 @@ export type ResultParams = {
    * fresh result knows it from `result.source`.
    */
   fromLink?: boolean;
+  /** Who a saved song is by, as the sheet keeps it: its PDF prints "By …" (`lib/pdfCredit`). */
+  artist?: string | null;
   /**
    * Semitones a saved sheet has been moved by "Transpose for my choir" from the key it was heard in: its song's
    * backing plays only at 0 (boards o-backing O3/3).

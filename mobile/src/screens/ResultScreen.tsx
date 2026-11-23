@@ -31,6 +31,8 @@ import { SheetGrid, barOf } from "../components/result/SheetGrid";
 import { PlayerDock, DOCK_CLEARANCE } from "../components/result/PlayerDock";
 import { RehearseView } from "../components/result/RehearseView";
 import { HymnSettingSheet } from "../components/result/HymnSettingSheet";
+import { ArtistSheet } from "../components/result/ArtistSheet";
+import { artistFor, artistGuess, header as pdfHeader, isSong, titleFor } from "../lib/pdfCredit";
 import { PracticeView } from "../components/result/PracticeView";
 import { Segmented } from "../components/result/Segmented";
 import { DohPicker } from "../components/result/DohPicker";
@@ -304,6 +306,7 @@ export function ResultScreen({ route, navigation }: Props) {
     guest,
     example,
     fromLink: savedFromLink,
+    artist: savedArtist,
     transposedBy: savedTransposedBy,
     openedFrom,
     proFeatures,
@@ -2021,6 +2024,36 @@ export function ResultScreen({ route, navigation }: Props) {
   const pdfFromSolfa = useRef(false);
   /** This download's ad was watched: the staff drawing first and calling back does not ask for a second. */
   const pdfAdWatched = useRef(false);
+  /**
+   * Who the song is by, for the PDF's "By …" (`lib/pdfCredit`): the saved sheet's, else what was typed when asked.
+   * Asked once a sheet: Add or Skip, and the question is not put again while this sheet is open.
+   */
+  const pdfArtist = useRef<string | null>(savedArtist ?? null);
+  const pdfArtistAsked = useRef(false);
+  /** The "Who is this song by?" field while it is on screen; null when it is not. */
+  const [askingArtist, setAskingArtist] = useState<string | null>(null);
+  /** Add or Skip was tapped: the PDF is made once the sheet has gone. */
+  const pdfAfterArtist = useRef(false);
+  function answerArtist(add: boolean) {
+    const name = add ? (askingArtist ?? "").trim() : "";
+    pdfArtistAsked.current = true;
+    if (name) {
+      pdfArtist.current = name;
+      logAppEvent("pdf_artist", { added: true });
+      // Kept with the sheet, so its next PDF says it too; a failure never holds the PDF up.
+      if (savedId) libraryApi.setArtist(savedId, name).catch(() => undefined);
+    } else {
+      logAppEvent("pdf_artist", { added: false });
+    }
+    pdfAfterArtist.current = true;
+    setAskingArtist(null);
+  }
+  function artistSheetClosed() {
+    // Dismissed: no PDF this time, and the question waits for the next tap (an ad watched for it is not asked again).
+    if (!pdfAfterArtist.current) return;
+    pdfAfterArtist.current = false;
+    void handleExportPdf();
+  }
   function backFromPdf() {
     pdfAdWatched.current = false;
     setDrawingForPdf(false);
@@ -2074,6 +2107,17 @@ export function ResultScreen({ route, navigation }: Props) {
       }
       pdfAdWatched.current = true;
     }
+    // A song is printed as an arrangement is: "By …" top right. Nothing says who it is by? Asked once, before the PDF.
+    const songSheet = { artist: pdfArtist.current, fromLink, hasBacking: result.hasBacking };
+    // The hymnbook version carries the hymn's own credit, never an arranger's header.
+    const song = !hymnSource && isSong({ result, sheet: songSheet });
+    const artist = artistFor({ result, sheet: songSheet });
+    // A visitor's preview has no sheet to keep the answer on, and no question sheet: its PDF goes without "By".
+    if (song && !artist && !pdfArtistAsked.current && !guest) {
+      setExportingType(null);
+      setAskingArtist(artistGuess({ title: committedTitle || title, result }));
+      return;
+    }
     if (!scoreRef.current) {
       pdfAfterStaffDraws();
       return;
@@ -2096,8 +2140,12 @@ export function ResultScreen({ route, navigation }: Props) {
         });
         return;
       }
+      const pdfTitle = song ? titleFor({ title: committedTitle || title, result, artist }) : committedTitle || title;
+      const head = song ? pdfHeader({ title: pdfTitle, artist, song }) : null;
       const outcome = await exportPdf(svg, {
-        title: committedTitle || title,
+        title: pdfTitle,
+        header: head ? { left: head.left, right: head.right } : null,
+        artist,
         credit: hymnSource
           ? hymnCreditLine(hymnSource)
           : credit ? `Lead vocal transcribed from “${credit}” with NoteFusion` : null,
@@ -3569,6 +3617,19 @@ export function ResultScreen({ route, navigation }: Props) {
           sheetId={savedId}
         />
       ) : null}
+
+      {/* ── "Who is this song by?", before a song's PDF ───────────────────── */}
+      {guest ? null : (
+        <ArtistSheet
+          visible={askingArtist !== null}
+          value={askingArtist ?? ""}
+          onChange={setAskingArtist}
+          onAdd={() => answerArtist(true)}
+          onSkip={() => answerArtist(false)}
+          onClose={() => setAskingArtist(null)}
+          onClosed={artistSheetClosed}
+        />
+      )}
 
       {/* ── Which doh? and the Layout menu (board n-ux-low Q1a–b) ──────────── */}
       {guest ? null : (
