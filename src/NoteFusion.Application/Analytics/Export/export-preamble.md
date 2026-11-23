@@ -44,7 +44,7 @@ app and site. Google Play **custom store listings** planned or live (the founder
 | Listing | Targeting | Title | Short description |
 |---|---|---|---|
 | Main | everyone else | NoteFusion: Tonic Solfa Notes | Hum, sing or paste a song link and get its tonic solfa and sheet music. |
-| Christmas NG-GH | Nigeria, Ghana, Malawi, Zimbabwe, Zambia, Botswana | NoteFusion: Tonic Solfa Carols | Carols in tonic solfa and staff, choir parts, and any song you hum or link. |
+| Christmas NG-GH | Nigeria, Ghana, Kenya, Cameroon, Malawi, Zimbabwe, Zambia, Botswana | NoteFusion: Tonic Solfa Carols | Carols in tonic solfa and staff, choir parts, and any song you hum or link. |
 | Christmas link | URL `&listing=christmas` | (as Christmas NG-GH) | (as Christmas NG-GH) |
 | Christmas US-GB | United States, United Kingdom | NoteFusion: Carol Sheet Music | Hum or sing a carol and get its sheet music, tonic solfa and choir parts. |
 | Christmas choir | keywords: choir parts, satb, carol solfa | NoteFusion: Choir Parts, Solfa | Learn your carol part: solfa, staff, and alto, tenor and bass for your choir. |
