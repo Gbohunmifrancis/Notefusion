@@ -237,6 +237,8 @@ jobs:
           frozen_at=$(date -u +%s)
           # Its status row cannot be written while the database is read-only (expected), so its exit code is not
           # the test: a dump newer than the freeze is.
+          # A rerun after a later step failed finds the backup container stopped (below): start it again.
+          $DC start backup </dev/null >&2
           dx backup nf-backup-run dump >&2 || true
           latest=$(dx backup nf-backup-env restic -o s3.bucket-lookup=path snapshots --tag db --latest 1 --json)
           id=$(echo "$latest" | grep -o '"id":"[0-9a-f]*"' | head -1 | cut -d'"' -f4)
@@ -264,9 +266,10 @@ jobs:
           DC="docker compose -f docker-compose.prod.yml"
           # exec reads stdin, which here is the rest of this script: without </dev/null it swallows it.
           dx() { docker compose -f docker-compose.prod.yml exec -T "$@" </dev/null; }
-          echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q api)")"
-          echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q transcriber)")"
-          echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -q backup)")"
+          # -a: the final dump stopped the worker and the backups, and a stopped container keeps its settings.
+          echo "API:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q api)")"
+          echo "WORKER:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q transcriber)")"
+          echo "BACKUP:$(docker inspect --format '{{json .Config.Env}}' "$($DC ps -a -q backup)")"
           echo "JWT:$(base64 -w0 jwt_private_key.pem)"
           echo "COOKIES:$( [ -s ytdlp-cookies.txt ] && base64 -w0 ytdlp-cookies.txt || true)"
           EOF
