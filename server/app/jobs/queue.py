@@ -122,6 +122,10 @@ class Job:
     #: taken out) is transcribed in the job's mode — the band's lead line in melody mode, every note in
     #: poly, its chords in chords mode.  Asked for at submit (a sax intro, a guitar solo, a live band).
     instruments: bool = False
+    #: An upload's own title and artist tags (``file_tags``) and, when the route kept only its head, the whole
+    #: file's length: what its published lyrics are looked up by (``_song_for_words``).
+    file_tags: dict | None = None
+    upload_seconds: float | None = None
     #: When the completion webhook was answered 2xx: the API has banked the result by then,
     #: so this job's audio fields are the first to go when results outgrow their budget.
     delivered_at: float | None = None
@@ -643,6 +647,7 @@ class JobQueue:
         self._journal_started(job)
         job.status = STATUS_PROCESSING
         job.stage = STAGE_TRANSCRIBING  # listening for a band is part of the work, not the wait
+        job.file_tags, job.upload_seconds = file_tags or None, song_seconds
         work_dir: Path | None = None
         try:
             try:
@@ -1202,11 +1207,36 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
         return
     with _clocked(job, "lyrics"):
         try:
-            result.words = lyrics.build(lyrics.hear(vocals), result, (result.singing or {}).get("sections"))
+            heard, clip_seconds = lyrics.hear(vocals), _seconds_of(vocals)
+            lines, source = lyrics.published_or_heard(
+                heard, _song_for_words(job, clip_seconds), clip_seconds,
+                log=lambda line: logger.info("Job %s: %s", job.id[:8], line))
+            result.words = lyrics.build(lines, result, (result.singing or {}).get("sections"), source=source)
         except Exception as exc:  # noqa: BLE001 - the sheet stands without its words
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
     if result.words:
-        logger.info("Job %s: words, %d lines", job.id[:8], len(result.words["lines"]))
+        logger.info("Job %s: words, %d lines (%s)", job.id[:8], len(result.words["lines"]), result.words["source"])
+
+
+def _song_for_words(job: Job, clip_seconds: float) -> dict | None:
+    """What a song's published lyrics are looked up by (``lyrics.published_or_heard``): a link's title and artist,
+    the whole song's length and where the clip starts in it (a store preview's start is not known), else an
+    upload's own title and artist tags, the file's length and its start."""
+    source = job.source
+    if source and source.get("title") and source.get("artist"):
+        return {"title": source["title"], "artist": source["artist"], "duration": source.get("duration_seconds"),
+                "start": None if source.get("preview") else float(source.get("start_seconds") or 0.0)}
+    tags = job.file_tags or {}
+    if tags.get("title") and tags.get("artist"):
+        return {"title": tags["title"], "artist": tags["artist"], "duration": job.upload_seconds or clip_seconds,
+                "start": 0.0}
+    return None
+
+
+def _seconds_of(path: Path) -> float:
+    import soundfile
+
+    return float(soundfile.info(str(path)).duration)
 
 
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:

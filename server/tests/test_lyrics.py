@@ -31,6 +31,12 @@ def test_syllables_english_pidgin_and_yoruba():
     assert lyrics.syllables("...") == []
 
 
+def test_syllables_keep_a_published_lyrics_tone_marks():
+    # A song's published Yoruba (lyrics_lookup) is spelt with its tones; the split is the plain letters', the marks kept.
+    cases = {"Ọlọ́run": "Ọ-lọ́-run", "kẹ́": "kẹ́", "Èèyàn": "Èè-yàn", "ṣebadi": "ṣe-ba-di", "d'áyé": "d'á-yé"}
+    assert {w: "-".join(lyrics.syllables(w)) for w in cases} == cases
+
+
 def test_each_word_lies_on_the_notes_sung_while_it_is():
     notes = [1.0, 1.4, 1.8, 2.2, 3.0, 3.5]
     words = [Word(0.95, 1.7, "Father", 0.9), Word(1.75, 2.5, "forgive", 0.9), Word(2.95, 3.9, "me", 0.9)]
@@ -107,7 +113,7 @@ def test_a_sung_stretch_with_no_word_heard_is_said_so():
     assert out["unheard"] == [{"start": 3.0, "end": 12.0}]
     # Nothing heard at all over a sung song: the whole of it is unheard, and there are still lyrics to say so.
     assert lyrics.build([], result, [{"start": 0.0, "end": 9.0, "kind": "sung"}]) == {
-        "underlay": "", "lines": [], "unheard": [{"start": 0.0, "end": 9.0}]}
+        "underlay": "", "lines": [], "unheard": [{"start": 0.0, "end": 9.0}], "source": "heard"}
 
 
 def test_text_in_another_script_is_not_latin():
