@@ -5584,18 +5584,21 @@
     return token.then(function (t) { return window.NfKitRules.choirUrl(t); });
   }
   /** The parts PDF: the four voices stacked bar by bar (kit-rules.js), under the sheet's title. */
-  function renderPartsPdf(lines, subtitle) {
-    if (!window.jspdf) return ensureJsPdf().then(function () { return renderPartsPdf(lines, subtitle); });
+  function renderPartsPdf(lines, subtitle, fonts) {
+    if (fonts === undefined || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return renderPartsPdf(lines, subtitle, a[0]); });
+    }
     var src = current.result.source || current.source;
-    var title = current.title || (src && src.title) || "Untitled";
     var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    var F = pdfType(doc, fonts);
+    var title = F.t(current.title || (src && src.title) || "Untitled");
     var W = 210, H = 297, margin = 14, y;
     function head() {
-      doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+      doc.setFont(F.sans, "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
       doc.text(title, margin, margin + 6);
-      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
-      doc.text("Soprano, alto, tenor and bass in Tonic Solfa · " + subtitle, margin, margin + 12);
-      doc.setFont("courier", "normal"); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42);
+      doc.setFont(F.sans, "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+      doc.text(F.t("Soprano, alto, tenor and bass in Tonic Solfa · " + subtitle), margin, margin + 12);
+      doc.setFont(F.mono, "normal"); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42);
       y = margin + 24;
     }
     head();
@@ -5604,15 +5607,15 @@
     function flush() {
       if (!system.length) return;
       if (y + system.length * 4.6 > H - margin - 8) { doc.addPage(); head(); }
-      system.forEach(function (line) { doc.text(line, margin, y); y += 4.6; });
+      system.forEach(function (line) { doc.text(F.t(line), margin, y); y += 4.6; });
       y += 3; system = [];
     }
     lines.forEach(function (line) { if (line) system.push(line); else flush(); });
     flush();
     var pages = doc.getNumberOfPages();
     for (var p = 1; p <= pages; p++) {
-      doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
-      doc.text("Rehearsal kit from NoteFusion · notefusion.studio", margin, H - margin + 4);
+      doc.setPage(p); doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text(F.t("Rehearsal kit from NoteFusion · notefusion.studio"), margin, H - margin + 4);
       doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
     }
     doc.save(baseName() + "-parts.pdf");
@@ -5685,6 +5688,25 @@
       document.head.appendChild(tag);
     }).catch(function (err) { jspdfLoading = null; throw err; });
     return jspdfLoading;
+  }
+
+  /** The PDFs' Noto fonts (pdf-fonts.js, loaded only when a PDF is made), so Yoruba (ẹ ọ ṣ, tone marks, ń) and ₦ print
+   *  as written: { sans, mono } once in hand, or null, and the PDF keeps jsPDF's own fonts. Never rejects. */
+  var PDF_FONTS_URL = "/assets/pdf-fonts.js?v=1";
+  function pdfFonts() {
+    return loadAsset(PDF_FONTS_URL).then(function () { return window.NfPdfFonts.ready(); }).catch(function () { return null; });
+  }
+  /** The families a document draws in and `t`, which readies a string for them (NFC, and the fonts' marked letters). */
+  function pdfType(doc, fonts) {
+    var ok = !!(fonts && window.NfPdfFonts && window.NfPdfFonts.apply(doc));
+    return {
+      sans: ok ? fonts.sans : "helvetica", mono: ok ? fonts.mono : "courier",
+      t: function (s) {
+        if (ok) return window.NfPdfFonts.prepare(s);
+        s = String(s == null ? "" : s);
+        return s.normalize ? s.normalize("NFC") : s;
+      }
+    };
   }
 
   var engraving = 0; // the latest sheet being drawn: an older one finishing late leaves the skeleton to it
@@ -5871,21 +5893,22 @@
    * how the song is acknowledged on paper.
    */
   /** A free sheet's mark: across each page, faint enough to read through, plus a line at the foot. */
-  function watermarkPdf(doc, W, H) {
+  function watermarkPdf(doc, W, H, F) {
     var pages = doc.getNumberOfPages();
     for (var p = 1; p <= pages; p++) {
       doc.setPage(p);
       if (doc.GState) doc.setGState(new doc.GState({ opacity: 0.1 }));
-      doc.setFont("helvetica", "bold"); doc.setFontSize(46); doc.setTextColor(37, 99, 235);
+      doc.setFont(F.sans, "bold"); doc.setFontSize(46); doc.setTextColor(37, 99, 235);
       doc.text("NoteFusion", W / 2, H / 2, { align: "center", angle: 35 });
       if (doc.GState) doc.setGState(new doc.GState({ opacity: 1 }));
-      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(37, 99, 235);
-      doc.text("Made with NoteFusion free · notefusion.studio · Pro removes this mark", W / 2, H - 4, { align: "center" });
+      doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(37, 99, 235);
+      doc.text(F.t("Made with NoteFusion free · notefusion.studio · Pro removes this mark"), W / 2, H - 4, { align: "center" });
     }
   }
-  function renderPdf(result, watermark) {
-    if (!window.opensheetmusicdisplay) return ensureOsmd().then(function () { return renderPdf(result, watermark); });
-    if (!window.jspdf) return ensureJsPdf().then(function () { return renderPdf(result, watermark); });
+  function renderPdf(result, watermark, fonts) {
+    if (fonts === undefined || !window.opensheetmusicdisplay || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureOsmd(), ensureJsPdf()]).then(function (a) { return renderPdf(result, watermark, a[0]); });
+    }
     var stage = $("pdf-stage");
     stage.innerHTML = "";
     // A song's heading is a published arrangement's (pdf-credit.js): its artist is "By …", so no longer in the subtitle.
@@ -5904,32 +5927,33 @@
       if (!canvases.length) throw new Error("nothing was engraved");
       var jsPDF = window.jspdf.jsPDF;
       var doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      var F = pdfType(doc, fonts), T = F.t;
       var W = 210, H = 297, margin = 12, footer = 12;
       /** A small two-line credit in a top corner: a grey label over its value (cut to one line). */
       function credit(lines, x, align) {
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(93, 109, 130);
-        doc.text(lines[0], x, margin + 3, { align: align });
+        doc.setFont(F.sans, "normal"); doc.setFontSize(9); doc.setTextColor(93, 109, 130);
+        doc.text(T(lines[0]), x, margin + 3, { align: align });
         doc.setFontSize(10); doc.setTextColor(15, 23, 42);
-        var value = doc.splitTextToSize(lines[1], 70);
+        var value = doc.splitTextToSize(T(lines[1]), 70);
         doc.text(value[0] + (value.length > 1 ? "\u2026" : ""), x, margin + 7.5, { align: align });
       }
       /** The heading on every page, `line` under the title; returns where the page's content starts. */
       function drawHead(line) {
         if (!head.left && !head.right) {
-          doc.setFont("helvetica", "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
-          doc.text(title, margin, margin + 6);
-          doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
-          doc.text(line, margin, margin + 12);
+          doc.setFont(F.sans, "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+          doc.text(T(title), margin, margin + 6);
+          doc.setFont(F.sans, "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+          doc.text(T(line), margin, margin + 12);
           return margin + 22;
         }
         if (head.left) credit(head.left, margin, "left");
         if (head.right) credit(head.right, W - margin, "right");
-        doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(15, 23, 42);
-        var titleLines = doc.splitTextToSize(title, W - 2 * margin).slice(0, 2), y = margin + 17;
+        doc.setFont(F.sans, "bold"); doc.setFontSize(18); doc.setTextColor(15, 23, 42);
+        var titleLines = doc.splitTextToSize(T(title), W - 2 * margin).slice(0, 2), y = margin + 17;
         doc.text(titleLines, W / 2, y, { align: "center" });
         y += (titleLines.length - 1) * 7.3;
-        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
-        doc.text(line, W / 2, y + 6.5, { align: "center" });
+        doc.setFont(F.sans, "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+        doc.text(T(line), W / 2, y + 6.5, { align: "center" });
         return y + 14.5;
       }
       canvases.forEach(function (canvas, i) {
@@ -5939,25 +5963,27 @@
         var scale = Math.min((W - 2 * margin) / canvas.width, avail / canvas.height);
         var w = canvas.width * scale, h = canvas.height * scale;
         doc.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", margin, top, w, h);
-        doc.setFontSize(8); doc.setTextColor(148, 163, 184);
-        doc.text($("r-credit").textContent + "  ·  notefusion.studio", margin, H - margin + 2, { maxWidth: W - 2 * margin });
+        doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+        doc.text(T($("r-credit").textContent + "  ·  notefusion.studio"), margin, H - margin + 2, { maxWidth: W - 2 * margin });
         doc.text(String(i + 1) + " / " + canvases.length, W - margin, H - margin + 2, { align: "right" });
       });
       // The solfa on its own page: the hymn-book layout when there are words.
       doc.addPage();
       var y = drawHead("Tonic Solfa · " + subtitle) + 2;
-      doc.setFont("courier", "normal"); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+      doc.setFont(F.mono, "normal"); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
       var lines = result.solfaLines && result.solfaLines.length > 1 ? result.solfaLines : C.renderLines(result.notes || [], C.keyHeader(result.key), result.timeSignature);
       var words = current.lyrics && current.lyrics.trim();
-      doc.text(lines[0] || "", margin, y); y += 7;
+      // The words readied for the font first, so a marked letter is one column wide when the rows are padded.
+      var lyrics = words ? T(current.lyrics) : current.lyrics;
+      doc.text(T(lines[0] || ""), margin, y); y += 7;
       if (N.has(result.chords)) {
         // Chords, their solfa, the tune (and the words), row by row.
-        N.textRows(N.grid(result.notes || [], current.lyrics, result.chords, result.timeSignature), !!words).forEach(function (line) {
+        N.textRows(N.grid(result.notes || [], lyrics, result.chords, result.timeSignature), !!words).forEach(function (line) {
           if (y > H - margin - 10) { doc.addPage(); y = margin + 8; }
-          doc.text(line, margin, y); y += 4.5;
+          doc.text(T(line), margin, y); y += 4.5;
         });
       } else if (words) {
-        C.hymnRows(result.notes || [], current.lyrics, result.timeSignature).forEach(function (bars) {
+        C.hymnRows(result.notes || [], lyrics, result.timeSignature).forEach(function (bars) {
           var top = "", bottom = "";
           bars.forEach(function (bar) {
             top += "| "; bottom += "  ";
@@ -5969,16 +5995,16 @@
           });
           top += "|";
           if (y > H - margin - 14) { doc.addPage(); y = margin + 8; }
-          doc.text(top, margin, y); doc.setTextColor(93, 109, 130); doc.text(bottom, margin, y + 4); doc.setTextColor(15, 23, 42);
+          doc.text(T(top), margin, y); doc.setTextColor(93, 109, 130); doc.text(T(bottom), margin, y + 4); doc.setTextColor(15, 23, 42);
           y += 11;
         });
       } else {
         lines.slice(1).forEach(function (line) {
           if (y > H - margin - 10) { doc.addPage(); y = margin + 8; }
-          doc.text(line, margin, y); y += 6;
+          doc.text(T(line), margin, y); y += 6;
         });
       }
-      if (watermark) watermarkPdf(doc, W, H);
+      if (watermark) watermarkPdf(doc, W, H, F);
       doc.save((f.artist && title !== "Untitled" ? safeName(title + "-" + f.artist) : baseName()) + ".pdf");
       stage.innerHTML = "";
     });
