@@ -160,7 +160,7 @@
   </url>
   <url>
     <loc>https://notefusion.studio/hymns/occasions/epiphany</loc>
-    <lastmod>2026-10-16</lastmod>
+    <lastmod>2026-11-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -4769,6 +4769,12 @@
   <url>
     <loc>https://notefusion.studio/hymns/deceivd-by-subtle-snares-of-hell</loc>
     <lastmod>2026-10-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/hymns/deck-the-halls</loc>
+    <lastmod>2026-11-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
@@ -16325,6 +16331,12 @@
   <url>
     <loc>https://notefusion.studio/hymns/we-sing-the-glories-of-thy-love</loc>
     <lastmod>2026-10-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://notefusion.studio/hymns/we-three-kings</loc>
+    <lastmod>2026-11-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

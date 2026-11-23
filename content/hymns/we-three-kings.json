@@ -1,0 +1,85 @@
+{
+  "title": "We Three Kings",
+  "alsoKnownAs": [
+    "We Three Kings of Orient Are",
+    "Three Kings of Orient"
+  ],
+  "tune": "kings-of-orient",
+  "text": [
+    {
+      "name": "John Henry Hopkins Jr.",
+      "born": 1820,
+      "died": 1891,
+      "role": "Words (1857)"
+    }
+  ],
+  "textPublished": 1863,
+  "category": "Christmas",
+  "occasions": [
+    "Epiphany"
+  ],
+  "description": "We Three Kings in Tonic Solfa, doh is G: the solfa with the words, staff notation, all five verses with the refrain and a piano to sing along with.",
+  "about": [
+    "John Henry Hopkins Jr., an American clergyman, wrote the words and the tune in 1857 for a Christmas pageant in New York, and published it in 1863. It tells of the wise men of Matthew's Gospel, each king singing a verse about his gift: gold for a king, frankincense for God, myrrh for a death to come.",
+    "The tune is in 3/8, one beat in a bar, and moves from the minor of its verses (lah-based, around l, and m) to the major of the refrain, \"O star of wonder\", around doh. The doh stays G throughout, as tonic solfa books print it."
+  ],
+  "underlay": "We three kings of O-ri-ent are, Bear-ing gifts we tra-verse a-far, Field and foun-tain, moor and moun_-tain, Fol-low-ing yon-der star. O_ star of won-der, star of night, Star with roy-al beau-ty bright, West-ward lead-ing, still pro-ceed-ing, Guide us to thy per-fect light.",
+  "verses": [
+    {
+      "lines": [
+        "We three kings of Orient are,",
+        "Bearing gifts we traverse afar,",
+        "Field and fountain, moor and mountain,",
+        "Following yonder star."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O star of wonder, star of night,",
+        "Star with royal beauty bright,",
+        "Westward leading, still proceeding,",
+        "Guide us to thy perfect light."
+      ]
+    },
+    {
+      "lines": [
+        "Born a King on Bethlehem plain,",
+        "Gold I bring to crown Him again,",
+        "King for ever, ceasing never",
+        "Over us all to reign."
+      ]
+    },
+    {
+      "lines": [
+        "Frankincense to offer have I,",
+        "Incense owns a Deity nigh:",
+        "Prayer and praising, all men raising,",
+        "Worship Him, God on high."
+      ]
+    },
+    {
+      "lines": [
+        "Myrrh is mine; its bitter perfume",
+        "Breathes a life of gathering gloom;",
+        "Sorrowing, sighing, bleeding, dying,",
+        "Sealed in the stone-cold tomb."
+      ]
+    },
+    {
+      "lines": [
+        "Glorious now behold Him arise,",
+        "King, and God, and Sacrifice;",
+        "Heav'n sings Hallelujah:",
+        "Hallelujah the earth replies."
+      ]
+    }
+  ],
+  "source": "Choral Public Domain Library (CPDL)",
+  "sourceUrl": "https://www.cpdl.org/wiki/index.php/We_three_kings_of_Orient_are_(John_Henry_Hopkins,_Jr.)",
+  "licence": "Public domain. John Henry Hopkins Jr. died in 1891 and published the carol in 1863.",
+  "credits": "Melody from Francis Melville's edition on the Choral Public Domain Library (cpdl.org); words by John Henry Hopkins Jr. as Wikipedia gives them; public domain.",
+  "updated": "2026-11-23",
+  "reviewed": false,
+  "draft": false
+}

@@ -38,6 +38,8 @@ export const OCCASIONS = [
       "/hymns/away-in-a-manger",
       "/hymns/o-little-town-of-bethlehem",
       "/hymns/the-first-noel",
+      "/hymns/we-three-kings",
+      "/hymns/deck-the-halls",
       "/hymns/once-in-royal-davids-city",
       "/hymns/it-came-upon-a-midnight-clear",
       "/hymns/angels-from-the-realms-of-glory",
