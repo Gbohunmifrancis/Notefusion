@@ -1198,13 +1198,20 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   ~14 flakes gone by 6 s and "Joy to the world" (d' t l s, `lib/seasonChime` on `lib/synth`, never with the app's sound
   off), after that the cap alone; pure rules (snow, cap placement, chime notes, the carols view) in `lib/season.ts`. The cap
   (`components/season/Cap`, art `season-cap`) sits on the brand mark (splash, Home's header; never a control) and on Doh
-  in Practice only. Home asks "What are we singing this Christmas?" with a pine Carols chip and one session's flakes;
+  in Practice only. Home keeps its everyday question at Christmas (`homeTitle`: the season opens weeks before it; Halloween
+  asks its own) with a pine Carols chip and one session's flakes;
   Hymns shows "Carols for Christmas" (`hymnPack.carols`, each card its opening solfa; search finds occasions, "carol"
   for Christmas); Practice's pine card opens `screens/practice/CarolsScreen` (graded like any drill, the tune under a part
   only with headphones; the Carol singer sheet with snowflake confetti and the whole line). Web: `assets/season.js` on
   every page (one fetch; on, `data-season` and `season.css`: the header's cap, the hero's pine line to
   `/hymns/occasions/christmas`, the Silent Night sample from `<template id="season-sheet">` (render-home.mjs), flakes in
-  `[data-season-snow]`; the site never chimes); /app's question and "Sing the carols · n of 6"; the Practice view's card
+  `[data-season-snow]`; the site never chimes); the home page's Christmas hero (`assets/season-hero.js` + `.css`, fetched
+  by `landing.js` only on season.js's `nf-season` for Christmas): the hero a winter night in either theme, its words
+  shorter ("Hum a carol. Get the solfa.", one line under it, larger buttons, the small print down to "Free, no account
+  needed."), Joy to the World's opening (d' t l s f m r d, D major, each at its place on the staff) as glass baubles on a
+  garland of staff lines, drawn in 3D by one WebGL2 canvas with snow in depth (no library; one still frame on reduced
+  motion; stops off screen or in a hidden tab; the SVG draws the baubles flat without WebGL2), hills and pines, and the
+  cap on the sample sheet's corner; /app's "Sing the carols · n of 6"; the Practice view's card
   and `assets/practice-carols.js` (+ .css, on first open; the line plays after the sixth take, with sounds on).
   Halloween (`halloween`, board j-halloween) is the second season on the same pieces: one season at a time (turning one on
   switches the other off, in the trail; Christmas wins an admin's double preview), its default last day 1 Nov, All Saints' Day

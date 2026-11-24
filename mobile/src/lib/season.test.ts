@@ -122,7 +122,7 @@ test("the cap: a third larger on a header-sized mark, higher on Doh when he jump
 
 test("the season's words: Home's question and the path's last day", () => {
   assert.equal(homeTitle(NO_SEASON), "What are we singing today?");
-  assert.equal(homeTitle(ON), "What are we singing this Christmas?");
+  assert.equal(homeTitle(ON), "What are we singing today?");
   assert.equal(untilLabel("2027-01-06"), "Until 6 January");
   assert.equal(untilLabel("2026-12-31"), "Until 31 December");
   assert.equal(untilLabel(null), null);
