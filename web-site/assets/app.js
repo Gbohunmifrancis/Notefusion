@@ -1355,10 +1355,10 @@
       show(link);
     }, function () { hide(link); });
   }
-  /** The home's question, in the season's words while one is on (assets/season.js says so). */
+  /** The home's question: Halloween's own while it is on (assets/season.js says so); Christmas keeps the everyday one. */
   function homeQuestion() {
     var S = window.NfSeason;
-    return S && S.christmas ? "What are we singing this Christmas?" : S && S.halloween ? "What are we singing this Halloween?" : "What are we writing out today?";
+    return S && S.halloween ? "What are we singing this Halloween?" : "What are we writing out today?";
   }
   document.addEventListener("nf-season", function () { if (me && !guest) $("home-sub").textContent = homeQuestion(); });
   $("season-carols").addEventListener("click", function () {

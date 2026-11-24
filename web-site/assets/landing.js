@@ -1,5 +1,16 @@
 /* The home page's key example (#solfa): pick a key and doh, and the notes under the solfa, move with it while
  * the solfa stays as it is. The header menu is a <details> (site-theme.js closes it after use, with the theme toggle). */
+
+/* The Christmas hero: assets/season.js says when Christmas is on (the admin console's christmas flag), and only then is
+ * assets/season-hero.js fetched, so the rest of the year the home page loads nothing more. This runs before season.js
+ * (both deferred, in page order), so the word is never missed. */
+document.addEventListener("nf-season", function (e) {
+  if (!e.detail || e.detail.season !== "christmas" || document.getElementById("season-hero-js")) return;
+  var s = document.createElement("script");
+  s.id = "season-hero-js"; s.src = "/assets/season-hero.js?v=1"; s.async = true;
+  document.head.appendChild(s);
+});
+
 (function () {
   "use strict";
   var NOTES = {

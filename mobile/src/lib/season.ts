@@ -512,10 +512,9 @@ export function seasonTint(c: Palette, season: SeasonName): { soft: string; line
     : { soft: c.pineSoft, line: c.pineLine, label: c.candle };
 }
 
-/** Home's question. */
+/** Home's question: Halloween's own while it is on; Christmas keeps the everyday one, as the season opens weeks before. */
 export function homeTitle(season: SeasonFlag): string {
-  const on = activeSeason(season);
-  return on ? `What are we singing this ${WORDS[on].name}?` : "What are we singing today?";
+  return activeSeason(season) === "halloween" ? "What are we singing this Halloween?" : "What are we singing today?";
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
