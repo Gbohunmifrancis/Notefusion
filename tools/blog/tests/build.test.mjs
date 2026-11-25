@@ -13,6 +13,7 @@ import { handWrittenEntries } from "../lib/sitemap-feed.mjs";
 import { melodyToMusicXml } from "../lib/musicxml.mjs";
 import { parseMelody } from "../lib/solfa.mjs";
 import { withInlineCta } from "../lib/render-blog.mjs";
+import { yuleStrip, YULE_CAROLS } from "../lib/layout.mjs";
 
 const API = JSON.parse(fs.readFileSync(new URL("./fixtures/published.json", import.meta.url), "utf8"));
 
@@ -154,6 +155,52 @@ test("a hymn page: the engine's solfa as text, MusicComposition JSON-LD, the sco
   const data = JSON.parse(/<script type="application\/json" id="hymn-data">([\s\S]*?)<\/script>/.exec(html)[1]);
   assert.equal(xmlError(data.musicXml), null);
   assert.equal(data.notes.length, 32);
+});
+
+test("a carol in the pack: its title and heading name the PDF and SATB parts, the Learn my part bar sits under the solfa, the FAQ answers the doh and time, the PDF and parts, and practising a part, as its FAQ markup says", () => {
+  const html = read("hymns/joy-to-the-world/index.html");
+  assert.match(html, /<title>Joy to the World Tonic Solfa, PDF &amp; SATB Parts<\/title>/);
+  assert.match(html, /<h1>Joy to the World: Tonic Solfa, PDF &amp; SATB Parts<\/h1>/);
+  // The bar comes after the solfa card, never above the solfa.
+  assert.ok(html.indexOf('id="hymn-grid"') < html.indexOf('class="parts-bar"'));
+  assert.match(html, /<a class="parts-bar-go" href="\/app\?view=carols&amp;utm_source=hymn-parts&amp;utm_medium=seasonal-cta" data-track="Learn my part bar \(carol\)">Learn My Part<\/a>/);
+  assert.match(html, /<a class="parts-bar-more" href="\/tools\/tonic-solfa-converter"/);
+  const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const faq = ld.find((d) => d["@type"] === "FAQPage").mainEntity.map((q) => q.name);
+  const shown = [...html.matchAll(/<section class="faq"[\s\S]*?<\/section>/g)][0][0].match(/<h3>(.*?)<\/h3>/g).map((h) => h.slice(4, -5).replace(/&amp;/g, "&"));
+  assert.deepEqual(shown, faq);
+  assert.ok(faq.includes("What is the doh and time signature of Joy to the World?"));
+  assert.ok(faq.includes("How do I get the Joy to the World Tonic Solfa PDF and SATB parts?"));
+  assert.ok(faq.includes("How can each singer practise their own part of Joy to the World?"));
+  assert.equal(ld.find((d) => d["@type"] === "MusicComposition").isPartOf.url, "https://notefusion.studio/hymns");
+  // The facts: the opening line of solfa is the solfa's own first line, and the season links its page.
+  const first = /<div class="solfa-line">([\s\S]*?)<\/div>/.exec(html)[1];
+  const firstText = [...first.matchAll(/<code>(.*?)<\/code>/g)].map((m) => m[1].replace(/<[^>]*>/g, "")).join("").replace(/\s+/g, " ").trim();
+  assert.ok(html.includes(`<dt>Opening line</dt><dd><code>${firstText}</code></dd>`));
+  assert.match(html, /<dt>Season<\/dt><dd><a href="\/hymns\/occasions\/christmas">Christmas<\/a><\/dd>/);
+});
+
+test("a hymn outside the pack has no Learn my part bar; a hymn's own choir note and tips are shown", () => {
+  const glory = read("hymns/to-god-be-the-glory/index.html");
+  assert.doesNotMatch(glory, /class="parts-bar"/);
+  assert.match(glory, /<aside class="card choir-note" aria-labelledby="choir-note-title">/);
+  assert.match(glory, /<a href="\/hymns\/occasions\/harvest">Harvest hymns in Tonic Solfa<\/a>/);
+  const hark = read("hymns/hark-the-herald-angels-sing/index.html");
+  assert.match(hark, /<p class="post-lede">The Hark! The Herald Angels Sing tonic solfa/);
+  assert.match(hark, /<li><strong>Balance the last verse\.<\/strong>/);
+});
+
+test("the Christmas carols link strip: hidden until the season shows it, on /hymns and two tool pages, the same on the hand-written home page", () => {
+  for (const rel of ["hymns/index.html", "tools/tonic-solfa-converter/index.html", "tools/youtube-to-sheet-music/index.html"]) {
+    const html = read(rel);
+    assert.match(html, /<nav class="yule-strip" aria-label="Christmas carols in Tonic Solfa" data-season-show="christmas" hidden>/, rel);
+    for (const [slug] of YULE_CAROLS) assert.ok(fs.existsSync(path.join(dir, "hymns", slug, "index.html")), slug);
+  }
+  assert.doesNotMatch(read("tools/hum-to-sheet-music/index.html"), /yule-strip/);
+  const home = fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8");
+  assert.ok(home.includes(yuleStrip("home")));
+  // Under the hero: the try box keeps its place.
+  assert.ok(home.indexOf('id="try"') < home.indexOf('class="yule-strip"'));
 });
 
 test("a hymn page's player has the bar for a phone's foot: Play/Pause, the name and tempo, the same speeds (board n-ux-low V3e)", () => {

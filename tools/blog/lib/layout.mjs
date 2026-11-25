@@ -152,6 +152,41 @@ export function adSlot(kind) {
   return `<div class="ad-slot ad-slot-${kind}" data-ad="${kind}" hidden></div>`;
 }
 
+/**
+ * The bar under a carol's solfa (the Christmas carol pack's carols) and near the top of the Christmas page: hear your own
+ * part, or have a carol that is not here written out. `source` tells the clicks apart.
+ */
+export function partsBar(source) {
+  return `<aside class="parts-bar" aria-label="Learn your part">
+  <p class="parts-bar-head">Singing this in choir? Hear your Soprano, Alto, Tenor, or Bass part.</p>
+  <p class="parts-bar-actions"><a class="parts-bar-go" href="/app?view=carols&amp;utm_source=hymn-parts&amp;utm_medium=seasonal-cta" data-track="Learn my part bar (${source})">Learn My Part</a><a class="parts-bar-more" href="/tools/tonic-solfa-converter" data-track="Learn my part bar (${source}): convert any song">Need a carol not listed? Convert any song →</a></p>
+</aside>`;
+}
+
+/** The carols the Christmas link strip names, the best searched first (all in content/hymns, checked by the build's tests). */
+export const YULE_CAROLS = [
+  ["joy-to-the-world", "Joy to the World"],
+  ["silent-night", "Silent Night"],
+  ["away-in-a-manger", "Away in a Manger"],
+  ["the-first-noel", "The First Noel"],
+  ["once-in-royal-davids-city", "Once in Royal David’s City"],
+  ["hark-the-herald-angels-sing", "Hark! The Herald Angels Sing"],
+];
+
+/**
+ * The Christmas carols link strip (the home page, /hymns and two tool pages): the carols' hub and six carols. It is
+ * built hidden and shown by assets/season.js only while the Christmas season is switched on ([data-season-show]), so
+ * the pages say nothing of Christmas the rest of the year; its styles live in season.css, loaded only then. web-site/
+ * index.html, written by hand, carries the same markup with source "home".
+ */
+export function yuleStrip(source) {
+  const links = YULE_CAROLS.map(([slug, name]) => `<li><a href="/hymns/${slug}" data-track="Yule strip (${source}): ${escapeHtml(name)}">${escapeHtml(name)}</a></li>`).join("");
+  return `<nav class="yule-strip" aria-label="Christmas carols in Tonic Solfa" data-season-show="christmas" hidden>
+  <p class="yule-strip-title"><a href="/hymns/occasions/christmas" data-track="Yule strip (${source}): all carols">Christmas Carols &amp; Yuletide Choir Solfa →</a></p>
+  <ul>${links}</ul>
+</nav>`;
+}
+
 export function breadcrumbs(items) {
   return `<nav class="crumbs" aria-label="Breadcrumb"><ol>${items.map(([href, text], i) =>
     i === items.length - 1 ? `<li><span aria-current="page">${escapeHtml(text)}</span></li>` : `<li><a href="${href}">${escapeHtml(text)}</a></li>`).join("")}</ol></nav>`;

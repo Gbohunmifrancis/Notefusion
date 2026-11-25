@@ -1548,6 +1548,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   FAQ answer on four parts. The Christmas occasion page is the carols' hub (its own title, the best known first, the pack's
   box, an FAQ with its markup; `OCCASIONS` `carolPack`/`faq`), linked from every page's footer. Migration
   `QueueSeasonBlogTopics` put 15 Advent, Christmas and crossover-night topics at the front of the blog writer's queue.
+  The Yuletide push (25 Nov 2026): every pack carol's title and H1 say "Tonic Solfa, PDF & SATB Parts" (`hymnPageTitle`
+  `pack`), its FAQ answers the doh and time, the PDF and parts, and practising one part, and under its solfa (never above:
+  the solfa comes first on a phone) the Learn my part bar (`layout.mjs` `partsBar`: `/app?view=carols&utm_source=hymn-parts
+  &utm_medium=seasonal-cta`, the converter beside it; no other hymn has it); the Christmas page's H1 and opening say
+  "tonic solfa for Christmas songs", with a quick-jump table of the best known (doh and time off each page, `quickJump`)
+  and the bar under it. Every hymn's facts add the opening line of solfa and its seasons, its `MusicComposition` is
+  `isPartOf` /hymns, and a hymn file may carry `choirTips` and a `choirNote` (Hark! The Herald Angels Sing's, To God Be
+  the Glory's thanksgiving and crossover note). The Christmas link strip (`yuleStrip`: the hub and six carols) sits under
+  the home hero, at the top of /hymns and under two tool pages' converters, hidden until season.js shows it
+  (`data-season-show="christmas"`, styled in season.css); web-site/index.html carries the same markup by hand (a test
+  compares them). Migration `YuletideBlogTopicsAndLinks` moved the Nine Lessons and four-part topics to the front and
+  added a descant section and closing links to seven seasonal posts rather than write competing ones.
 - The rehearsal kit (Pro, web `/app`: the sheet's "Rehearsal kit" action, `kit-section` in `TOOL_LOCKS`; `assets/rehearsal-kit.js`
   + `.css`, pure `kit-rules.js` with `tests/kit-rules.test.mjs`, loaded on first open): from any sheet, the four parts (written
   by `harmoniseCurrent`, the "Four parts" harmoniser, when it has none), a practice track per voice (that voice loud, the others

@@ -26,9 +26,9 @@ export const OCCASIONS = [
   {
     slug: "christmas", name: "Christmas", categories: ["Christmas"], noun: "carols and hymns", what: "carols",
     title: "Christmas carols in Tonic Solfa: SATB parts & free PDF",
-    heading: "Christmas carols in Tonic Solfa",
+    heading: "Christmas carols in Tonic Solfa and staff notation",
     description: "Christmas carols in Tonic Solfa: Silent Night, O Come All Ye Faithful, Hark! The Herald Angels Sing and more, with the words, SATB parts and a free PDF.",
-    intro: "Christmas carols in Tonic Solfa for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Holy Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
+    intro: "Tonic solfa for Christmas songs and carols, for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Holy Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
     first: [
       "/hymns/silent-night",
       "/hymns/o-holy-night",
@@ -48,6 +48,8 @@ export const OCCASIONS = [
     ],
     // The Christmas carol pack: every part of these carols for a choir (lib/carol-parts.mjs), said on this page.
     carolPack: true,
+    // A table of the best known (`first`) near the top: each carol's doh and time, to jump straight to it.
+    quickJump: true,
     faq: [
       { q: "Where can I find Christmas carols in Tonic Solfa?", a: "On this page: the best-known Christmas carols, each written out in Tonic Solfa under the words, with the doh, staff notation, a piano to sing along with and a free PDF to print for your choir." },
       { q: "Are there SATB parts for these carols in Tonic Solfa?", a: "Yes. Silent Night's soprano, alto, tenor and bass are free on its page. The Christmas carol pack in NoteFusion's web app has all four parts of 20 carols in Tonic Solfa, with a rehearsal track for each part in your choir's key." },

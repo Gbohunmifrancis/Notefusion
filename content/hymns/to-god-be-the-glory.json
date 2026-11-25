@@ -10,6 +10,13 @@
     }
   ],
   "textPublished": 1875,
+  "occasions": ["Thanksgiving"],
+  "choirNote": {
+    "title": "For thanksgiving, harvest and crossover services",
+    "text": ["To God Be the Glory is a favourite for the year-end thanksgiving service, harvest thanksgiving and the crossover (watchnight) service on 31 December, when a church gives thanks for the year that is ending."],
+    "links": [["/hymns/occasions/thanksgiving", "Thanksgiving hymns in Tonic Solfa"], ["/hymns/occasions/harvest", "Harvest hymns in Tonic Solfa"]],
+    "cta": ["/app?utm_source=hymn-parts&utm_medium=seasonal-cta", "Sing it into NoteFusion: with Pro it writes the soprano, alto, tenor and bass, with a practice track for each part →"]
+  },
   "description": "To God Be the Glory in Tonic Solfa: the solfa with the words, staff notation, all three verses with the refrain, and a piano.",
   "about": [
     "Fanny Crosby wrote these words and William Howard Doane the tune; the hymn was published in their collection Brightest and Best in 1875."

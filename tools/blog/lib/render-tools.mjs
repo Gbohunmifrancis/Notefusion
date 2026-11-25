@@ -13,7 +13,10 @@
 // website, as each page says; never its price, which changes, and never a rating of it.
 import { ORIGIN, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, adSlot } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, adSlot, yuleStrip } from "./layout.mjs";
+
+/** The tool pages that carry the Christmas carols link strip under their converter while the season is on. */
+const YULE_STRIP_TOOLS = ["tonic-solfa-converter", "youtube-to-sheet-music"];
 import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
@@ -573,6 +576,7 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
     <p class="post-lede">${escapeHtml(t.dek)}</p>
   </header>
 ${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
+${YULE_STRIP_TOOLS.includes(t.slug) ? yuleStrip(`tool-${t.slug}`) : ""}
 ${sample(hymnsBySlug.get(SAMPLE_HYMN))}
 ${t.pro ? "" : adSlot("native")}
   <div class="post-body">
