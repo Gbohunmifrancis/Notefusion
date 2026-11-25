@@ -1,7 +1,7 @@
 // The page shell for generated pages: the same branded header and footer as the policy pages
 // (assets/site-pages.css), the blog's own styles, SEO head tags, the colour theme (theme-boot.js before
 // the first paint, the header toggle in site-theme.js) and the first-party tracker.
-import { ORIGIN, SITE_NAME, DEFAULT_OG, ADSENSE_CLIENT, ASSET_VERSION } from "./site.mjs";
+import { ORIGIN, SITE_NAME, DEFAULT_OG, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
 
 // Three links (board n-ux-low V3a); How it works, Tonic Solfa and FAQ are sections of the home page and in its footer.
@@ -101,10 +101,10 @@ export function page({ path, title, description, ogType = "website", image = DEF
     `<link rel="stylesheet" href="/assets/blog.css?v=${ASSET_VERSION.blogCss}">`,
     head,
     ...jsonLd.map((d) => `<script type="application/ld+json">\n${jsonForScript(d)}\n</script>`),
-    // Cookie consent first: it holds Google's ad requests until the visitor chooses, and our own analytics waits on it.
+    // Cookie consent first: the ads (assets/site-ads.js) and our own analytics wait on it.
     `<script src="/assets/consent.js?v=${ASSET_VERSION.consentJs}"></script>`,
-    ADSENSE_CLIENT && ads ? `<!-- Google AdSense (blog and hymn pages; never the home page, the free tools or the signed-in /app). -->\n<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}" crossorigin="anonymous"></script>` : "",
   ].filter(Boolean).join("\n");
+  const adMode = adsFor(path, ads);
 
   return `<!DOCTYPE html>
 <html lang="en-GB">
@@ -112,7 +112,7 @@ export function page({ path, title, description, ogType = "website", image = DEF
 ${GENERATED_NOTE}
 ${meta}
 </head>
-<body class="site-document blog-page${bodyClass ? " " + bodyClass : ""}">
+<body class="site-document blog-page${bodyClass ? " " + bodyClass : ""}"${adMode ? ` data-ads="${adMode}"` : ""}>
 <a class="skip-link" href="#main">Skip to content</a>
 ${siteHeader(active)}
 
@@ -130,9 +130,26 @@ ${scripts}
 <script src="/assets/track.js?v=${ASSET_VERSION.track}" defer></script>
 <script src="/assets/blog-track.js?v=${ASSET_VERSION.blogTrack}" defer></script>
 <script src="/assets/support.js?v=${ASSET_VERSION.supportJs}" defer></script>
+${adMode ? `<script src="/assets/site-ads.js?v=${ASSET_VERSION.siteAds}" defer></script>` : ""}
 </body>
 </html>
 `;
+}
+
+/**
+ * Which ads a page carries (assets/site-ads.js reads it from <body data-ads>): "full" on the hymn and blog pages (their
+ * banner and native slots and the Social Bar), "native" where a page asks for its native slot alone (the free tools),
+ * none anywhere else (the policies, the tool index, guides, comparisons).
+ */
+export function adsFor(path, ads) {
+  if (ads === "native") return "native";
+  if (ads === true && /^\/(hymns|blog)(\/|$)/.test(path)) return "full";
+  return null;
+}
+
+/** Where a page holds an ad (assets/site-ads.js fills it once the visitor has accepted cookies): hidden until then. */
+export function adSlot(kind) {
+  return `<div class="ad-slot ad-slot-${kind}" data-ad="${kind}" hidden></div>`;
 }
 
 export function breadcrumbs(items) {

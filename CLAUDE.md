@@ -1354,8 +1354,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   sheet. A page for what is Pro's (`pro: true`: `/tools/backing-track-maker`, a song's band without the singer) has
   no try box, one button into the app and "With Pro" for its kicker, and is listed apart from the free ones. A comparison
   says of the other app only what its own listing or website says, names that source and date, never
-  its price or ratings. No AdSense on the home page or these pages (`page({ ads: false })`); the blog and hymn pages keep
-  it. Every post's and hymn's CTA box points to the converter. The Play listing's words live in `docs/STORE_LISTING.md`.
+  its price or ratings. Ads on the website are Adsterra's, never Google AdSense's (removed 25 Nov 2026; `ads.txt` kept):
+  `layout.mjs` `adsFor` marks a page `<body data-ads>`, "full" on every /hymns and /blog page (a banner slot under the
+  solfa card or a post's body, a native slot under the words or the post, and the Social Bar on the page itself 15 to
+  20 s after load) and "native" on a free tool page (one native slot under its sample), none on the home page, /app, the
+  Pro tools, comparisons, guides or policies; `assets/site-ads.js` fills the slots (`adSlot(kind)`) only after Accept in
+  the cookie notice and never for a Pro member signed in on that browser (`nf.web.account`), each slot labelled with
+  "Remove ads with Pro". Banners (320 × 50 under 768 px, else 728 × 90) and the native ad run in frames from
+  ads.notefusion.studio (`web-ads/`, static pages one per unit, `deploy-ads.yml`; the native frame posts its height; the
+  banner keys are written in at deploy from the repository variables `ADSTERRA_BANNER_320_KEY`/`_728_KEY`, which the
+  secret scan would read as keys); the Social Bar's script runs on notefusion.studio (the owner's choice, knowing the
+  web app's tokens share that origin). The privacy policy and terms §16 name Adsterra. Every post's and hymn's CTA box points to the converter. The Play listing's words live in `docs/STORE_LISTING.md`.
   The guides (`tools/blog/lib/guides.mjs`, `/guides`, `/guides/<slug>`): answer-first pages on what people ask a search
   engine or an assistant about Tonic Solfa (what it is, against staff notation, converting a song, which apps write it),
   each opening with a short answer of 40 to 90 words, then a table, steps (HowTo) and questions (FAQPage), on the tool
@@ -1657,8 +1666,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `<head>`: `tools/blog/lib/layout.mjs` and each hand-written page): a bottom banner on the first visit, Reject and Accept
   side by side and equal, the choice in `nf.consent` and `window.NfConsent` (`state`, `analytics`, `onChange`, `open`);
   every footer's "Cookie settings" (`[data-consent-open]`, `/privacy#cookies` without script) opens it again. Until a
-  choice Google's Auto ads on the blog and hymn pages are paused (`adsbygoogle.pauseAdRequests`), then resumed
-  personalised (Accept) or non-personalised (Reject, `requestNonPersonalizedAds`). `track.js` stores and sends nothing
+  choice no ad loads; Accept lets the Adsterra ads on the hymn, blog and tool pages load (`assets/site-ads.js`), and
+  Reject keeps them off. `track.js` stores and sends nothing
   until Accept (the page's `nfTrack` calls wait in memory and go once accepted), nothing at all after a Reject or without
   the consent script, and a later Reject forgets `nf.web.visitor`/`nf.web.events` (tests in `track-beacon.test.mjs`).
   What the site needs to work is kept whatever the choice: the tokens, `nf.web.device` (the free preview's and free

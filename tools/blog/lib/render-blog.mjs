@@ -5,7 +5,7 @@
 // committed pages stale.
 import { ORIGIN, PAGE_SIZE, DEFAULT_OG, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml, humanDate, countWords } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, PUBLISHER, ctaBox, icon } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, PUBLISHER, ctaBox, icon, adSlot } from "./layout.mjs";
 import { renderMarkdown, renderInline } from "./markdown.mjs";
 import { coverImg } from "./cover-images.mjs";
 
@@ -186,11 +186,13 @@ export function renderPost(post, { posts, authors, hymnsBySlug }) {
   <div class="post-body">
 ${withInlineCta(post.html)}
   </div>
+  ${adSlot("banner")}
   ${faqHtml}
   ${shareLinks(post)}
   ${authorCard(author)}
   ${ctaBox("blog")}
 </article>
+${adSlot("native")}
 ${hymnsHtml}
 ${relHtml}`;
 

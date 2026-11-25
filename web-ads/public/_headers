@@ -1,0 +1,5 @@
+# Only the web app may frame these pages; nothing here is for search engines or a visitor's own tab.
+/*
+  Content-Security-Policy: frame-ancestors https://notefusion.studio https://www.notefusion.studio
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: public, max-age=300

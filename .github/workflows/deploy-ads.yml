@@ -1,0 +1,79 @@
+# Deploys the ad frames (web-ads/: static pages, one per Adsterra unit) to ads.notefusion.studio as Workers static assets,
+# as deploy-admin.yml does the console. The website shows them only in frames (web-site/assets/site-ads.js). The two
+# banner units' keys are written in here from repository variables, ADSTERRA_BANNER_320_KEY and ADSTERRA_BANNER_728_KEY
+# (Settings › Secrets and variables › Actions › Variables): they are public, but the secret scan reads a key-shaped value
+# beside the word "key" as a secret, so they stay out of the code.
+name: Deploy ad frames to Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web-ads/**"
+      - ".github/workflows/deploy-ads.yml"
+
+concurrency:
+  group: deploy-ads
+  cancel-in-progress: false
+
+jobs:
+  secret-scan:
+    uses: ./.github/workflows/secret-scan.yml
+
+  cloudflare:
+    name: Cloudflare production deploy
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web-ads
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check secrets and variables
+        env:
+          BANNER_320: ${{ vars.ADSTERRA_BANNER_320_KEY }}
+          BANNER_728: ${{ vars.ADSTERRA_BANNER_728_KEY }}
+        run: |
+          if [ -z "${{ secrets.CLOUDFLARE_API_TOKEN }}" ] || [ -z "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" ]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the repository secrets (see .github/workflows/deploy-web.yml)."
+            exit 1
+          fi
+          for v in BANNER_320 BANNER_728; do
+            val="${!v}"
+            if ! printf '%s' "$val" | grep -Eq '^[0-9a-f]{32}$'; then
+              echo "::error::Set the repository variable ADSTERRA_${v}_KEY to the Adsterra unit's 32-character key."
+              exit 1
+            fi
+          done
+
+      - name: Write the banner keys in
+        env:
+          BANNER_320: ${{ vars.ADSTERRA_BANNER_320_KEY }}
+          BANNER_728: ${{ vars.ADSTERRA_BANNER_728_KEY }}
+        run: |
+          sed -i "s/__ADSTERRA_BANNER_320_KEY__/${BANNER_320}/g" public/b.html
+          sed -i "s/__ADSTERRA_BANNER_728_KEY__/${BANNER_728}/g" public/w.html
+          if grep -q "__ADSTERRA_" public/*.html; then echo "::error::A banner key was left unwritten."; exit 1; fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: npx --yes wrangler@4.151.3 deploy
+
+      - name: Smoke-check the frames
+        run: |
+          sleep 10
+          for path in /b.html /w.html /n.html /s.html; do
+            code=$(curl -sS -o /dev/null -w "%{http_code}" "https://ads.notefusion.studio${path}")
+            echo "${code}  ${path}"
+            [ "$code" = "200" ] || { echo "::error::${path} returned ${code}"; exit 1; }
+          done
