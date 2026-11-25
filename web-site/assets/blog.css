@@ -488,3 +488,15 @@
 .parts-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .parts-row table.hymn { margin: 0; }
 .parts-voice { flex: none; width: 1.5em; font-weight: 700; font-size: 0.8125rem; color: var(--muted, #64748b); text-align: center; }
+
+/* ── Adsterra (assets/site-ads.js): a quiet labelled slot, the ad centred in its own frame ── */
+.ad-slot { margin: 24px auto; text-align: center; max-width: 100%; }
+.ad-slot[hidden] { display: none; }
+.ad-slot iframe { display: block; margin: 0 auto; max-width: 100%; border: 0; background: transparent; }
+.ad-slot-native iframe { width: 100%; }
+.ad-slot-label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; max-width: 728px; margin: 0 auto 4px;
+  font-size: 12px; line-height: 1.4; color: var(--page-muted); }
+.ad-slot-banner .ad-slot-label { max-width: 320px; }
+@media (min-width: 768px) { .ad-slot-banner .ad-slot-label { max-width: 728px; } }
+.site-document .ad-slot-label a { color: var(--page-blue-dark); font-weight: 600; text-decoration: none; }
+.site-document .ad-slot-label a:hover { text-decoration: underline; }

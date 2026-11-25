@@ -7,12 +7,13 @@
 // cannot show it: one button into the app instead, the kicker says "With Pro", and the index lists it apart.
 //
 // The searches they answer were read off Google's suggestions and Play's results in October 2026 (docs/STORE_LISTING.md
-// keeps the store side). No ads on these pages (`page({ ads: false })`): they are the site's front doors, and the
+// keeps the store side). A free tool page carries one native ad under its sample, below the fold, and nothing else
+// (`page({ ads: "native" })`, assets/site-ads.js); the Pro tools, comparisons and index none: they are the site's front doors, and the
 // apps beside us are rated down for ads. What /compare says of another app comes from its own store listing and
 // website, as each page says; never its price, which changes, and never a rating of it.
 import { ORIGIN, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, icon } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, adSlot } from "./layout.mjs";
 import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
@@ -573,6 +574,7 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
   </header>
 ${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
 ${sample(hymnsBySlug.get(SAMPLE_HYMN))}
+${t.pro ? "" : adSlot("native")}
   <div class="post-body">
 ${t.body({ hymnsBySlug })}
   </div>
@@ -584,7 +586,7 @@ ${guideLinks(t.guides, postsBySlug)}
 ${ctaBox("tool-" + t.slug)}
 </article>`;
   return page({
-    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: false, head: STYLES, scripts: t.pro ? "" : TRY_SCRIPTS,
+    path, title: t.title, description: t.description, body, bodyClass: "tool-page", ads: t.pro ? false : "native", head: STYLES, scripts: t.pro ? "" : TRY_SCRIPTS,
     // A Pro page is not marked up as a free web application.
     jsonLd: [...(t.pro ? [] : [appLd(t.name, path, t.description)]), breadcrumbLd(crumbs), faqLd(t.faq)],
   });

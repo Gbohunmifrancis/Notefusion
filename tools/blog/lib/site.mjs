@@ -24,8 +24,8 @@ export const DEFAULT_OG = { src: "/assets/og-card.jpg", width: 1200, height: 630
 export const INDEXNOW_KEY = "5a9e36b09808e88154439d37c4b945f1";
 
 /**
- * Google AdSense auto ads, on the blog and hymn pages (and the policies); never the home page, the free tool pages
- * (`page({ ads: false })`) or the signed-in /app. Set to null to keep ads off the blog and hymn pages too.
+ * Google AdSense is no longer on the site (Adsterra took its place on the hymn and blog pages: assets/site-ads.js,
+ * layout.mjs `page({ ads })`). Kept for web-site/ads.txt's account line; nothing loads AdSense's script.
  */
 export const ADSENSE_CLIENT = "ca-pub-7991425843545167";
 
@@ -36,7 +36,7 @@ export const OSMD = {
 };
 
 /** Cache-busting versions for the hand-written assets the generated pages load (/assets is cached a week). */
-export const ASSET_VERSION = { blogCss: 14, sitePagesCss: 7, hymnJs: 3, hymnsIndexJs: 6, choirJs: 8, track: 10, consentJs: 1, supportJs: 8, themeBoot: 2, siteTheme: 2, blogJs: 1, blogTrack: 2, recorderJs: 9, backJs: 1, recorderCss: 5, hymnIdentifyJs: 6, hymnIdentifyCss: 4, seasonJs: 4,
+export const ASSET_VERSION = { siteAds: 1, blogCss: 15, sitePagesCss: 7, hymnJs: 3, hymnsIndexJs: 6, choirJs: 8, track: 10, consentJs: 1, supportJs: 8, themeBoot: 2, siteTheme: 2, blogJs: 1, blogTrack: 2, recorderJs: 9, backJs: 1, recorderCss: 5, hymnIdentifyJs: 6, hymnIdentifyCss: 4, seasonJs: 4,
   // The home page's try box on the tool pages (lib/render-tools.mjs): the same files at the same versions as web-site/index.html loads.
   homeCss: 7, previewJs: 20, songlinkJs: 10, rangepickerJs: 1, rangepickerCss: 4, meterJs: 1, toolsCss: 2 };
 

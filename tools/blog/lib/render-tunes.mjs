@@ -4,7 +4,7 @@
 // fit it, and the credits. A tune page is a tune file with "draft": false (lib/content.mjs loadTunes).
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, adSlot, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -145,6 +145,7 @@ ${gridHtml(v.lines, { beats: true, words: false })}
   </div>
 ${playerHtml({ name: v.title, tempo: v.tempo, track: "Tune" })}
 </section>
+${adSlot("banner")}
 
 <section aria-labelledby="lines-title">
   <h2 id="lines-title">The solfa line by line</h2>

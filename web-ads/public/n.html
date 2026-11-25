@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Advertisement</title>
+<!-- Adsterra native banner (a row in the Library). Shown only in an iframe by web-site/assets/ads.js. -->
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}body{min-height:100vh}</style>
+</head><body>
+<script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/bc904f1c4012ee94194c7a241f487275"></script>
+<div id="container-bc904f1c4012ee94194c7a241f487275"></div>
+<script>
+  // Tells the page framing this (web-site/assets/site-ads.js) how tall the ad came out, so its frame fits it.
+  (function () {
+    var last = -1;
+    function tell() {
+      var h = Math.ceil(document.documentElement.scrollHeight);
+      if (h !== last) { last = h; try { parent.postMessage({ nfAdHeight: h }, "https://notefusion.studio"); } catch (e) {} }
+    }
+    if (window.ResizeObserver) new ResizeObserver(tell).observe(document.body);
+    window.addEventListener("load", tell);
+    setTimeout(tell, 1500); setTimeout(tell, 4000);
+  })();
+</script>
+</body></html>

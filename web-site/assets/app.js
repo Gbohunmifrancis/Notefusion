@@ -2592,6 +2592,7 @@
     isPro() ? show($("greeting-pro")) : hide($("greeting-pro"));
     $("menu-plans-label").textContent = isPro() ? "My membership" : "Plans & billing";
     renderOfferBanner(); // free accounts only: it goes the moment the account is Pro
+    renderProNudges();
     // Until a kind is picked, the picker shows what the tab showing would send (defaultKind).
     if (!guest && !chosenKind()) selectKind(defaultKind(sourceShowing()));
     renderStudioCredits();
@@ -6090,6 +6091,7 @@
     // Gone: the strip fades in the template's colours first, so the dress comes off after it.
     else if (window.NfOffer) setTimeout(function () { if (!offerLive()) window.NfOffer.dress(null); }, 220);
     renderOfferBanner();
+    renderProNudges(); // the Pro card steps aside while an offer's strip shows
     if (offerSig() !== before) redrawPlans(); else syncOfferLine();
     if (window.NfOffer) window.NfOffer.tick();
   }
@@ -6147,6 +6149,45 @@
     view.insertBefore(bar, view.firstChild);
     window.NfOffer.tick();
   }
+  // ── Pro, in sight for a free account (board t-pro-nudge; mobile lib/proNudge, components/GoProPill and ProCard) ─────
+  // Go Pro in the header and the sidebar, and one slim card above the studio that × puts away for three days in this
+  // browser. Nothing blocks or covers anything; Pro members, guests and an account not yet read see none of it.
+  var PRO_CARD_KEY = "nf.web.proCard.hiddenUntil", PRO_CARD_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
+  var proPrice = null, proPriceAsked = false, proMonthly = null;
+  function proFree() { return !guest && !!tokens() && !!sub && !isPro(); }
+  function proCardHiddenUntil() { try { return Number(localStorage.getItem(PRO_CARD_KEY)) || 0; } catch (e) { return 0; } }
+  function renderProNudges() {
+    var free = proFree();
+    ["topbar-go-pro", "head-go-pro", "side-go-pro"].forEach(function (id) { free ? show($(id)) : hide($(id)); });
+    // One offer on Home at a time: a seasonal offer's strip, while it shows, has the card's place.
+    free && !$("offer-bar") && proCardHiddenUntil() <= Date.now() ? show($("pro-card")) : hide($("pro-card"));
+    if (free && !proPriceAsked) loadProPrice();
+  }
+  /** The region's monthly Pro plan, read once: the card and the sidebar say "₦7,500 a month". */
+  function loadProPrice() {
+    proPriceAsked = true;
+    request("/api/billing/plans").then(function (list) {
+      plansCache = plansCache || list;
+      var m = (list || []).filter(function (p) { return p.interval === "monthly" || p.interval === 0; })[0];
+      if (!m) return;
+      proMonthly = m; proPrice = money(m) + " a month";
+      $("pro-card-price").textContent = proPrice;
+      $("side-go-pro-text").textContent = "Go Pro · " + proPrice;
+    }, function () { proPriceAsked = false; });
+  }
+  function goPro(where) { track("Go Pro", where); openUpgrade("nudge", null, proMonthly ? proMonthly.id : undefined); }
+  $("topbar-go-pro").addEventListener("click", function () { goPro("header"); });
+  $("head-go-pro").addEventListener("click", function () { goPro("header"); });
+  $("side-go-pro").addEventListener("click", function () { goPro("sidebar"); });
+  $("pro-card-go").addEventListener("click", function () { goPro("home card"); });
+  $("pro-card-x").addEventListener("click", function () {
+    try { localStorage.setItem(PRO_CARD_KEY, String(Date.now() + PRO_CARD_SNOOZE_MS)); } catch (e) { /* private mode: hidden for this page */ }
+    track("Pro card: hid");
+    var hadFocus = $("pro-card").contains(document.activeElement);
+    hide($("pro-card"));
+    if (hadFocus) { $("greeting").setAttribute("tabindex", "-1"); $("greeting").focus({ preventScroll: true }); }
+  });
+
   function dropOfferBanner(bar) {
     if (bar.classList.contains("is-leaving")) return;
     if (glide() === "auto") { bar.remove(); return; }

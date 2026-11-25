@@ -3,7 +3,7 @@
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { FREE_CAROL, partsHtml } from "./carol-parts.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, adSlot, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -227,6 +227,7 @@ ${gridHtml(v.lines, { beats: true })}
   </div>
 ${playerHtml({ name: n, tempo: v.tempo, track: "Hymn" })}
 </section>
+${adSlot("banner")}
 <!-- The solfa first, then the way into the app beside it, then the PDF and the facts (board l-ux-high/06b): on a phone
      the solfa used to start some 1,100px down, and the only way into the app was at the very end. -->
 <p class="inline-cta"><a href="/app?utm_source=hymn-inline" data-track="Hymn: inline cta">Got your choir's recording? Get it in solfa →</a></p>
@@ -259,6 +260,7 @@ ${textLinesHtml(v.lines)}
 ${verses.join("\n")}
   </div>
 </section>
+${adSlot("native")}
 
 <section aria-labelledby="sing-title">
   <h2 id="sing-title">How to sing it from the solfa</h2>

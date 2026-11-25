@@ -1,0 +1,15 @@
+// The web app's ad frames on Cloudflare: plain static pages served as Workers static assets at ads.notefusion.studio,
+// one per Adsterra unit (public/*.html). The web app shows them only in iframes (web-site/assets/ads.js), so no ad
+// network's script ever runs on notefusion.studio, where the account's tokens are kept. No Worker code runs. Deployed by
+// .github/workflows/deploy-ads.yml (`wrangler deploy`); the zone notefusion.studio must be on this Cloudflare account.
+{
+  "name": "notefusion-ads",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  "routes": [{ "pattern": "ads.notefusion.studio", "custom_domain": true }],
+  "workers_dev": false
+}
