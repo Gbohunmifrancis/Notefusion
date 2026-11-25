@@ -112,7 +112,10 @@ test("a post's header: kicker, title, dek, then the byline with the read-count s
   assert.deepEqual([...share.matchAll(/data-track="Share: ([^"]+)"/g)].map((m) => m[1]), ["WhatsApp", "X", "Facebook", "copy link"]);
   assert.match(share, /href="https:\/\/wa\.me\/\?text=How%20to%20Read%20Tonic%20Solfa/);
   const external = [...html.matchAll(/<script[^>]+src="(https?:[^"]+)"/g)].map((m) => new URL(m[1]).hostname);
-  assert.deepEqual(external, ["pagead2.googlesyndication.com"]);
+  assert.deepEqual(external, []);
+  // Adsterra, not AdSense: the page says it carries the full set, and site-ads.js fills it after the cookie Accept.
+  assert.match(html, /<body [^>]*data-ads="full"/);
+  assert.match(html, /<script src="\/assets\/site-ads\.js\?v=\d+" defer><\/script>/);
   // Theme before paint, read counts and the tracker after; no inline script that runs.
   assert.match(html, /<meta name="viewport"[^>]*>\n<script src="\/assets\/theme-boot\.js\?v=\d+" data-default="system"><\/script>/);
   assert.match(html, /<script src="\/assets\/blog\.js\?v=\d+" defer><\/script>/);
@@ -235,7 +238,10 @@ test("the free tools: the home page's try box at its versions, a WebApplication 
   // The page about links opens its link field; no ads on any tool page or on the home page; the blog keeps them.
   assert.match(read("tools/youtube-to-sheet-music/index.html"), /<details class="try-link" id="try-link" open>/);
   for (const rel of ["index.html", "tools/index.html", "tools/tonic-solfa-converter/index.html", "compare/scorecloud-alternative/index.html"]) assert.doesNotMatch(read(rel), /googlesyndication/, rel);
-  assert.match(read("blog/how-to-read-tonic-solfa/index.html"), /googlesyndication/);
+  // Adsterra (assets/site-ads.js): the full set on the blog, one native ad on a free tool page, none on the others.
+  assert.match(read("blog/how-to-read-tonic-solfa/index.html"), /data-ads="full"/);
+  assert.match(read("tools/tonic-solfa-converter/index.html"), /data-ads="native"/);
+  for (const rel of ["index.html", "tools/index.html", "compare/scorecloud-alternative/index.html"]) assert.doesNotMatch(read(rel), /data-ads=/, rel);
   // A guide is linked once the build has the post: the deploy's build, not the committed one.
   assert.match(html, /<a href="\/blog\/how-to-find-the-doh-of-a-song">/);
   assert.doesNotMatch(fs.readFileSync(path.join(offline, "tools/tonic-solfa-converter/index.html"), "utf8"), /\/blog\/how-to-find-the-doh-of-a-song/);

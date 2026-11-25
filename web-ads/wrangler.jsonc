@@ -7,7 +7,7 @@
   "compatibility_date": "2026-10-01",
   "assets": {
     "directory": "./public",
-    "html_handling": "auto-trailing-slash",
+    "html_handling": "none",
     "not_found_handling": "none"
   },
   "routes": [{ "pattern": "ads.notefusion.studio", "custom_domain": true }],
