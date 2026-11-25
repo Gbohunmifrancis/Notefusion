@@ -500,3 +500,32 @@
 @media (min-width: 768px) { .ad-slot-banner .ad-slot-label { max-width: 728px; } }
 .site-document .ad-slot-label a { color: var(--page-blue-dark); font-weight: 600; text-decoration: none; }
 .site-document .ad-slot-label a:hover { text-decoration: underline; }
+
+/* The facts' opening line of solfa runs the full width (render-hymns.mjs "Opening line"). */
+.blog-page .facts div:has(> dd > code) { grid-column: 1 / -1; }
+.blog-page .facts dd code { font-size: 15px; font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+
+/* "Singing this in choir?": under a pack carol's solfa and on the Christmas page (layout.mjs partsBar). One blue button,
+   the way to convert another song beside it; on a phone they stack, each a full tap target. */
+.blog-page .parts-bar { margin: 0 0 24px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--page-blue-dark); background: rgba(37, 99, 235, 0.07); font-family: var(--sans); }
+.blog-page .parts-bar-head { margin: 0 0 10px; color: var(--ink); font-family: var(--sans); font-size: 16px; font-weight: 650; line-height: 1.4; }
+.blog-page .parts-bar-actions { font-family: var(--sans); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+.blog-page .parts-bar-go { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 22px; border-radius: 10px; background: var(--page-blue-dark); color: #fff !important; font-weight: 650; text-decoration: none; }
+.blog-page .parts-bar-go:hover { background: var(--page-blue-hover); }
+.blog-page .parts-bar-more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+@media (max-width: 480px) { .blog-page .parts-bar-go { flex: 1 1 100%; } }
+
+/* A hymn's choir note beside its solfa (render-hymns.mjs choirNote). */
+.blog-page .choir-note h2 { margin-top: 0; }
+.blog-page .choir-note p:last-child { margin-bottom: 0; }
+
+/* The quick-jump table near the top of the Christmas page (render-collections.mjs quickJump): scrolls sideways in its
+   own frame on a narrow phone rather than the page. */
+.blog-page .quick-jump { margin: 0 0 24px; }
+.blog-page .quick-jump-scroll { overflow-x: auto; }
+.blog-page .quick-jump table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 15px; }
+.blog-page .quick-jump th, .blog-page .quick-jump td { padding: 10px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: middle; }
+.blog-page .quick-jump thead th { color: var(--muted); font-size: 13px; font-weight: 600; }
+.blog-page .quick-jump tbody th { font-weight: 600; }
+.blog-page .quick-jump td:last-child { white-space: nowrap; }
+.blog-page .quick-jump td a, .blog-page .quick-jump th a { display: inline-flex; align-items: center; min-height: 44px; }

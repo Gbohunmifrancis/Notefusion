@@ -3,7 +3,7 @@
 import { ORIGIN, OSMD, ASSET_VERSION } from "./site.mjs";
 import { FREE_CAROL, partsHtml } from "./carol-parts.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, adSlot, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, adSlot, yuleStrip, partsBar, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
 import { engineGrid, toLines, pitchLabel } from "./solfa.mjs";
 import { gridHtml, textLinesHtml } from "./grid-html.mjs";
 import { melodyToMusicXml } from "./musicxml.mjs";
@@ -101,12 +101,14 @@ const SPAN_WORDS = { 12: "an octave", 11: "a seventh", 10: "a seventh", 9: "a si
 
 export function hymnName(h) { return h.shortTitle || h.title; }
 
-export function hymnPageTitle(h, { parts = false, christmas = false } = {}) {
+export function hymnPageTitle(h, { parts = false, christmas = false, pack = false } = {}) {
   const n = hymnName(h), doh = h.view.header;
   // A Christmas carol is searched for as "<carol> tonic solfa", often with "pdf" or "notes" and never with its doh
-  // (Search Console, Nov 2026), so its title names the free PDF in the doh's place.
+  // (Search Console, Nov 2026), so its title names the free PDF in the doh's place. One in the carol pack, whose parts
+  // its page offers, names them too ("joy to the world tonic solfa pdf", Nov 2026).
   const carol = christmas ? [
     ...(parts ? [`${n} Tonic Solfa (PDF) — SATB Parts & Sheet Music`] : []),
+    ...(pack && !parts ? [`${n} Tonic Solfa, PDF & SATB Parts`] : []),
     `${n} Tonic Solfa (PDF) — Notes & Sheet Music`,
     `${n} Tonic Solfa Notes (PDF)`,
   ] : [];
@@ -143,19 +145,47 @@ function partsFaq(h, carol) {
   const n = hymnName(h);
   if (!carol) return [];
   return carol.slug === FREE_CAROL
-    ? [{ q: `Is there an SATB version of ${n} in Tonic Solfa?`, a: `Yes. The soprano, alto, tenor and bass parts of ${n} are on this page in Tonic Solfa, every part marked from the same doh, and NoteFusion's web app plays each part as a rehearsal track in your choir's key, free.` }]
-    : [{ q: `Is there an SATB version of ${n} in Tonic Solfa?`, a: `Yes. ${n} is in NoteFusion's Christmas carol pack: soprano, alto, tenor and bass in Tonic Solfa, with a rehearsal track for each part in your choir's key to send to your singers. Silent Night's four parts are free to try.` }];
+    ? [
+      { q: `How do I get the ${n} Tonic Solfa PDF and SATB parts?`, a: `Both are free. Download PDF on this page gives the solfa with the words, ready to print. The soprano, alto, tenor and bass parts of ${n} are on this page in Tonic Solfa, every part marked from the same doh.` },
+      { q: `How can each singer practise their own part of ${n}?`, a: `Open the carol in NoteFusion's web app: it plays each part as a rehearsal track with that part loud and the others soft, after a bar of count-in, in your choir's key and at a slower speed if you want, free.` },
+    ]
+    : [
+      { q: `How do I get the ${n} Tonic Solfa PDF and SATB parts?`, a: `The PDF is free: Download PDF on this page gives the solfa with the words, ready to print. The soprano, alto, tenor and bass parts in Tonic Solfa are in NoteFusion's Christmas carol pack, with the other carols' parts. Silent Night's four parts are free to try.` },
+      { q: `How can each singer practise their own part of ${n}?`, a: `The Christmas carol pack has a rehearsal track for each part of ${n}: that part loud and the others soft, after a bar of count-in, in your choir's key and at a slower speed if you want, ready to send to your singers on WhatsApp.` },
+    ];
 }
 
 function faqFor(h, carol = null) {
   const v = h.view, n = hymnName(h);
   const pdPeople = [...h.text, ...h.tuneData.music].filter((p) => !p.traditional);
   return [
-    { q: `What is the doh of ${n}?`, a: `In this version, in ${v.key}, doh is ${v.doh}. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.` },
+    { q: `What is the doh and time signature of ${n}?`, a: `In this version, in ${v.key}, doh is ${v.doh} and the time is ${v.time}: ${TIME_WORDS[v.time] || `${v.time} time`} in each bar. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.` },
     { q: `What note does ${n} start on?`, a: `It starts on ${v.first.solfa} (${v.first.letter} in ${v.key})${v.pickupWord ? `, a pickup on ${v.pickupWord} before the first full bar` : ""}. Find doh first, then sing up or down to ${v.first.solfa}.` },
     ...partsFaq(h, carol),
     { q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. ${everyoneNamed([...h.text, ...h.tuneData.music])} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` },
   ];
+}
+
+/**
+ * A choir note a hymn's file carries (`choirNote`: {title, text, links: [[path, words]], cta: [path, words]}): what it is
+ * sung for, or how to rehearse it, beside its solfa. Text only; every link is a page of the site.
+ */
+function choirNote(h) {
+  const c = h.choirNote;
+  if (!c) return "";
+  const links = (c.links || []).map(([href, words]) => `<a href="${escapeHtml(href)}">${escapeHtml(words)}</a>`);
+  return `
+<aside class="card choir-note" aria-labelledby="choir-note-title">
+  <h2 id="choir-note-title">${escapeHtml(c.title)}</h2>
+${c.text.map((p) => `  <p>${escapeHtml(p)}</p>`).join("\n")}
+${links.length ? `  <p>${links.join(" · ")}</p>` : ""}
+${c.cta ? `  <p class="inline-cta"><a href="${escapeHtml(c.cta[0])}" data-track="Hymn: choir note">${escapeHtml(c.cta[1])}</a></p>` : ""}
+</aside>`;
+}
+
+/** The opening line of the solfa as plain text (already escaped), for the facts. */
+function openingLine(v) {
+  return textLinesHtml(v.lines.slice(0, 1), { words: false }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -201,12 +231,15 @@ export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new 
   const facts = [
     ["Key", v.key], ["Doh", v.doh], ["Time", v.time], ["Starts on", `${v.first.solfa} (${v.first.letter})`],
     ["Range", `${v.low.solfa} to ${v.high.solfa} (${v.low.letter} to ${v.high.letter}${SPAN_WORDS[v.span] ? `, ${SPAN_WORDS[v.span]}` : ""})`],
+    ["Opening line", `<code>${openingLine(v)}</code>`, true],
     ["Tune", t.name], ["Words", h.text.map(link).join(", "), true], ["Music", t.music.map(link).join(", "), true],
+    ...(occasions.some((o) => o.hymns.includes(h)) ? [["Season", occasions.filter((o) => o.hymns.includes(h)).map((o) => `<a href="${o.url}">${escapeHtml(o.name)}</a>`).join(", "), true]] : []),
   ];
   const tips = [
     `<li><strong>Find doh first.</strong> Play or hum ${escapeHtml(v.doh)} and sing <em>d r m f s</em> up from it, so the whole choir has the key in their ears before you start.</li>`,
     `<li><strong>Pitch the first note.</strong> The tune starts on <strong>${escapeHtml(v.first.solfa)}</strong> (${escapeHtml(v.first.letter)})${v.pickupWord ? `, on ${escapeHtml(v.pickupWord)}, as a pickup before the first full bar` : ""}.</li>`,
     `<li><strong>Count the time.</strong> ${escapeHtml(v.time)} means ${TIME_WORDS[v.time] || `${escapeHtml(v.time)} time`} in each bar. In the grid every cell is half a crotchet: a dash (–) holds the note before it, and _ is a rest.${v.quarters ? " A cell split by a comma holds two quarter beats: <em>d -,r</em> is a dotted quaver and a semiquaver, <em>d,r</em> two semiquavers. That comma sits between two syllables; an octave mark sits small and low against its own letter (s,)." : ""}</li>`,
+    ...(h.choirTips || []).map((tip) => `<li><strong>${escapeHtml(tip.title)}</strong> ${escapeHtml(tip.text)}</li>`),
     `<li><strong>Know the notes.</strong> The tune uses ${v.usedOrdered.map((s) => `<em>${s}</em>`).join(" ")}${v.chromatic.length ? ` and the chromatic ${v.chromatic.map((s) => `<em>${s}</em>`).join(" ")}` : ""}${v.usedOrdered.length <= 5 && !v.chromatic.length ? ` — only ${v.usedOrdered.length} different notes, so it is a good one for a choir new to solfa` : ""}. A comma after a note (s,) is the octave below; an apostrophe (d') is the octave above.</li>`,
   ];
   const verses = h.verses.map((vv, i) => `<div class="verse">${vv.label ? `<p class="verse-label">${escapeHtml(vv.label)}</p>` : ""}<p>${vv.lines.map(escapeHtml).join("<br>")}</p>${vv.note ? `<p class="verse-note">${escapeHtml(vv.note)}</p>` : ""}</div>`);
@@ -215,7 +248,7 @@ export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new 
   const body = `${breadcrumbs(crumbs)}
 <article class="hymn-page">
 <header class="post-header">
-  <h1>${escapeHtml(h.title)} in Tonic Solfa</h1>
+  <h1>${escapeHtml(h.title)}${carol ? ": Tonic Solfa, PDF &amp; SATB Parts" : " in Tonic Solfa"}</h1>
   <p class="post-lede">${escapeHtml(h.description)}</p>
 </header>
 
@@ -227,6 +260,7 @@ ${gridHtml(v.lines, { beats: true })}
   </div>
 ${playerHtml({ name: n, tempo: v.tempo, track: "Hymn" })}
 </section>
+${carol ? partsBar("carol") : ""}${choirNote(h)}
 ${adSlot("banner")}
 <!-- The solfa first, then the way into the app beside it, then the PDF and the facts (board l-ux-high/06b): on a phone
      the solfa used to start some 1,100px down, and the only way into the app was at the very end. -->
@@ -306,6 +340,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
       description: h.description,
       inLanguage: "en",
       musicalKey: v.key,
+      isPartOf: { "@type": "CollectionPage", name: "NoteFusion hymn library: hymns in Tonic Solfa", url: ORIGIN + "/hymns" },
       ...(composers.length ? { composer: composers } : {}),
       lyricist: h.text.filter((p) => !p.traditional).map(personLd),
       lyrics: { "@type": "CreativeWork", text: verse1 },
@@ -321,7 +356,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
   ];
   const scripts = `<script src="/assets/choir.js?v=${ASSET_VERSION.choirJs}" defer></script>
 <script src="/assets/hymn.js?v=${ASSET_VERSION.hymnJs}" defer></script>`;
-  return page({ path, title: hymnPageTitle(h, { parts: withParts, christmas }), description: hymnMetaDescription(h, { parts: withParts, christmas }), jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
+  return page({ path, title: hymnPageTitle(h, { parts: withParts, christmas, pack: !!carol }), description: hymnMetaDescription(h, { parts: withParts, christmas }), jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
 }
 
 /** The letter a title is filed under: its first letter, past quotation marks ("'Tis" under T). */
@@ -379,6 +414,7 @@ ${groups.get(L).map((e) => e.html()).join("\n")}
   <p class="masthead-dek">${hymns.length} public-domain hymns with the solfa written out under the words${tunes.length ? `, and ${tunes.length} more hymn tunes on their own,` : ""} with the staff notation, a piano to sing along with and a free PDF of each to print. The solfa is written by the same engine NoteFusion uses for your own songs.</p>
   ${identifyCallout()}
 </header>
+${yuleStrip("hymns")}
 ${browseLinks("/hymns")}
 ${occasions.length ? `<h2 class="hymn-seasons-title">Hymns for the season</h2>\n${occasionLinks(occasions)}` : ""}
 <nav class="az" aria-label="Hymns by first letter">${letters.map((L) => `<a href="#letter-${L}">${L}</a>`).join("")}</nav>

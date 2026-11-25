@@ -3,7 +3,7 @@
 // doh, the time and a link to each hymn's printable PDF; no script.
 import { ORIGIN } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
-import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
+import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, partsBar, PLAY_CHRISTMAS, TITLE_MAX } from "./layout.mjs";
 import { PD_DIED_BEFORE, PD_PUBLISHED_BEFORE } from "./content.mjs";
 import { firstLineSortKey, surname, personKey } from "./collections.mjs";
 import { pdfPath } from "./render-pdf.mjs";
@@ -99,6 +99,7 @@ export function renderOccasion(o, { occasions }) {
   <p class="masthead-dek">${escapeHtml(o.intro)} Here ${n === 1 ? "is" : "are"} the ${plural(n, o.noun.replace(/s$/, ""), o.noun)} on NoteFusion, each with ${withWords}, staff notation, a piano to sing along with and a free PDF to print.</p>
 </header>
 ${occasionLinks(occasions, o.slug)}
+${o.quickJump ? quickJump(o, items) : ""}
 <ul class="hymn-list">
 ${items.map((x) => (x.view && x.view.url ? tuneRow(x) : hymnRow(x))).join("\n")}
 </ul>
@@ -111,6 +112,26 @@ ${ctaBox("occasion", o.slug === "christmas" ? { android: { url: PLAY_CHRISTMAS("
   const ld = [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)];
   if (o.faq) ld.push({ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: o.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) });
   return page({ path, title: occasionTitle(o), description, body, active: "/hymns", jsonLd: ld });
+}
+
+/**
+ * The quick-jump table near the top of an occasion page: its best-known pieces (`first`), each with its doh and time
+ * read off its own data, and the Learn my part bar under it on a page with the carol pack.
+ */
+function quickJump(o, items) {
+  const first = items.filter((x) => (o.first || []).includes(itemUrl(x)) && x.view && x.view.doh);
+  if (!first.length) return "";
+  const rows = first.map((x) => `    <tr><th scope="row"><a href="${itemUrl(x)}">${escapeHtml(itemTitle(x))}</a></th><td>${escapeHtml(x.view.doh)}</td><td>${escapeHtml(x.view.time)}</td><td><a href="${itemUrl(x)}" data-track="Quick jump: ${escapeHtml(o.name)}">Solfa${o.carolPack ? " &amp; parts" : ""} →</a></td></tr>`);
+  return `<section class="quick-jump" aria-labelledby="quick-jump-title">
+  <h2 id="quick-jump-title">Quick-jump ${escapeHtml(o.what || "hymn")} index</h2>
+  <div class="quick-jump-scroll"><table>
+    <thead><tr><th scope="col">${o.what === "carols" ? "Carol" : "Hymn"}</th><th scope="col">Doh</th><th scope="col">Time</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead>
+    <tbody>
+${rows.join("\n")}
+    </tbody>
+  </table></div>
+</section>
+${o.carolPack ? partsBar("christmas-hub") : ""}`;
 }
 
 /** The Christmas carol pack for a choir: Silent Night's parts free on its page, every part of 20 carols in the app. */

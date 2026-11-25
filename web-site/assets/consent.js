@@ -3,8 +3,8 @@
  * What it governs:
  *  - our own analytics (assets/track.js): its visitor id, its event queue and anything it sends wait for Accept, and
  *    Reject stops them (track.js reads window.NfConsent);
- *  - Google's ads on the blog and hymn pages (Auto ads): their requests are paused until a choice is made, then resumed
- *    as personalised (Accept) or non-personalised (Reject). This script runs in the page's <head>, before Google's.
+ *  - Adsterra's ads on the hymn, blog and free tool pages (assets/site-ads.js): none loads until the visitor answers;
+ *    then they show whichever the answer.
  * What it does not: the storage the site needs to work (signing in, the device id the free preview is counted by,
  * preferences such as sound or theme), which needs no consent.
  *
@@ -25,20 +25,9 @@
   var current = read();
   function state() { return current ? current.choice : "unset"; }
 
-  // ── Google's ads: held until the visitor chooses (they run only on the blog and hymn pages) ──
-  var ads = window.adsbygoogle = window.adsbygoogle || [];
-  if (!current) ads.pauseAdRequests = 1;
-  else if (current.choice === "rejected") ads.requestNonPersonalizedAds = 1;
-
   function choose(choice) {
-    var first = !current;
     current = { v: VERSION, choice: choice, at: new Date().toISOString() };
     try { localStorage.setItem(KEY, JSON.stringify(current)); } catch (e) { /* kept for this page only */ }
-    // Ads already on the page stay as they were; the next page asks Google afresh.
-    if (first) {
-      if (choice === "rejected") ads.requestNonPersonalizedAds = 1;
-      ads.pauseAdRequests = 0;
-    }
     close();
     listeners.slice().forEach(function (fn) { try { fn(choice); } catch (e) { /* one listener never stops another */ } });
   }
@@ -76,9 +65,9 @@
     box.setAttribute("aria-describedby", "nf-consent-text");
     box.innerHTML =
       '<h2 id="nf-consent-title">Cookies and your privacy</h2>' +
-      '<p id="nf-consent-text">We would like to measure visits with our own analytics and, on blog and hymn pages, let Google ' +
-      'personalise its ads. Accept, or reject and use NoteFusion just the same. Signing in and the site’s own settings ' +
-      'are always kept. <a href="/privacy#cookies">Privacy policy</a></p>' +
+      '<p id="nf-consent-text">We would like to measure visits with our own analytics. Hymn, blog and free tool pages ' +
+      'show ads from our ad partner, Adsterra, whichever you choose. Accept, or reject and use NoteFusion just the same. ' +
+      'Signing in and the site’s own settings are always kept. <a href="/privacy#cookies">Privacy policy</a></p>' +
       '<div class="nf-consent-actions">' +
       '<button type="button" data-consent="rejected">Reject</button>' +
       '<button type="button" data-consent="accepted">Accept</button>' +

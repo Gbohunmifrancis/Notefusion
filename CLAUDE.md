@@ -1358,7 +1358,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `layout.mjs` `adsFor` marks a page `<body data-ads>`, "full" on every /hymns and /blog page (a banner slot under the
   solfa card or a post's body, a native slot under the words or the post, and the Social Bar on the page itself 15 to
   20 s after load) and "native" on a free tool page (one native slot under its sample), none on the home page, /app, the
-  Pro tools, comparisons, guides or policies; `assets/site-ads.js` fills the slots (`adSlot(kind)`) only after Accept in
+  Pro tools, comparisons, guides or policies; `assets/site-ads.js` fills the slots (`adSlot(kind)`) only after an answer (Accept or Reject) to
   the cookie notice and never for a Pro member signed in on that browser (`nf.web.account`), each slot labelled with
   "Remove ads with Pro". Banners (320 × 50 under 768 px, else 728 × 90) and the native ad run in frames from
   ads.notefusion.studio (`web-ads/`, static pages one per unit, `deploy-ads.yml`; the native frame posts its height; the
@@ -1548,6 +1548,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   FAQ answer on four parts. The Christmas occasion page is the carols' hub (its own title, the best known first, the pack's
   box, an FAQ with its markup; `OCCASIONS` `carolPack`/`faq`), linked from every page's footer. Migration
   `QueueSeasonBlogTopics` put 15 Advent, Christmas and crossover-night topics at the front of the blog writer's queue.
+  The Yuletide push (25 Nov 2026): every pack carol's title and H1 say "Tonic Solfa, PDF & SATB Parts" (`hymnPageTitle`
+  `pack`), its FAQ answers the doh and time, the PDF and parts, and practising one part, and under its solfa (never above:
+  the solfa comes first on a phone) the Learn my part bar (`layout.mjs` `partsBar`: `/app?view=carols&utm_source=hymn-parts
+  &utm_medium=seasonal-cta`, the converter beside it; no other hymn has it); the Christmas page's H1 and opening say
+  "tonic solfa for Christmas songs", with a quick-jump table of the best known (doh and time off each page, `quickJump`)
+  and the bar under it. Every hymn's facts add the opening line of solfa and its seasons, its `MusicComposition` is
+  `isPartOf` /hymns, and a hymn file may carry `choirTips` and a `choirNote` (Hark! The Herald Angels Sing's, To God Be
+  the Glory's thanksgiving and crossover note). The Christmas link strip (`yuleStrip`: the hub and six carols) sits under
+  the home hero, at the top of /hymns and under two tool pages' converters, hidden until season.js shows it
+  (`data-season-show="christmas"`, styled in season.css); web-site/index.html carries the same markup by hand (a test
+  compares them). Migration `YuletideBlogTopicsAndLinks` moved the Nine Lessons and four-part topics to the front and
+  added a descant section and closing links to seven seasonal posts rather than write competing ones.
 - The rehearsal kit (Pro, web `/app`: the sheet's "Rehearsal kit" action, `kit-section` in `TOOL_LOCKS`; `assets/rehearsal-kit.js`
   + `.css`, pure `kit-rules.js` with `tests/kit-rules.test.mjs`, loaded on first open): from any sheet, the four parts (written
   by `harmoniseCurrent`, the "Four parts" harmoniser, when it has none), a practice track per voice (that voice loud, the others
@@ -1666,8 +1678,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `<head>`: `tools/blog/lib/layout.mjs` and each hand-written page): a bottom banner on the first visit, Reject and Accept
   side by side and equal, the choice in `nf.consent` and `window.NfConsent` (`state`, `analytics`, `onChange`, `open`);
   every footer's "Cookie settings" (`[data-consent-open]`, `/privacy#cookies` without script) opens it again. Until a
-  choice no ad loads; Accept lets the Adsterra ads on the hymn, blog and tool pages load (`assets/site-ads.js`), and
-  Reject keeps them off. `track.js` stores and sends nothing
+  choice no ad loads; then the Adsterra ads on the hymn, blog and tool pages load whichever the answer
+  (`assets/site-ads.js`, the owner's choice, 25 Nov 2026), and Reject turns off only our own analytics. `track.js` stores and sends nothing
   until Accept (the page's `nfTrack` calls wait in memory and go once accepted), nothing at all after a Reject or without
   the consent script, and a later Reject forgets `nf.web.visitor`/`nf.web.events` (tests in `track-beacon.test.mjs`).
   What the site needs to work is kept whatever the choice: the tokens, `nf.web.device` (the free preview's and free

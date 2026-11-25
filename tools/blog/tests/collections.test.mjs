@@ -58,7 +58,14 @@ test("an occasions list in a hymn file must name occasions the site knows", () =
 test("an occasion page: its hymns with their PDFs, the other occasions, CollectionPage + ItemList + BreadcrumbList", () => {
   const o = occasions.find((x) => x.slug === "christmas");
   const html = renderOccasion(o, { occasions });
-  assert.match(html, /<h1>Christmas carols in Tonic Solfa<\/h1>/);
+  assert.match(html, /<h1>Christmas carols in Tonic Solfa and staff notation<\/h1>/);
+  assert.match(html, /<p class="masthead-dek">Tonic solfa for Christmas songs and carols,/);
+  // The quick-jump table: the best known, each with its doh and time off its own page, then the Learn my part bar.
+  const jump = html.slice(html.indexOf('<section class="quick-jump"'), html.indexOf("</section>", html.indexOf('<section class="quick-jump"')));
+  assert.equal((jump.match(/<tr><th scope="row">/g) || []).length, o.first.filter((u) => o.hymns.some((h) => `/hymns/${h.slug}` === u)).length);
+  const sn = o.hymns.find((h) => h.slug === "silent-night");
+  assert.ok(jump.includes(`<a href="/hymns/silent-night">Silent Night</a></th><td>${sn.view.doh}</td><td>${sn.view.time}</td>`));
+  assert.match(html, /class="parts-bar-go" href="\/app\?view=carols&amp;utm_source=hymn-parts&amp;utm_medium=seasonal-cta" data-track="Learn my part bar \(christmas-hub\)"/);
   assert.match(html, /<title>Christmas carols in Tonic Solfa: SATB parts &amp; free PDF \| NoteFusion<\/title>/);
   assert.ok(occasionTitle(o).length <= 70);
   assert.match(html, /<link rel="canonical" href="https:\/\/notefusion\.studio\/hymns\/occasions\/christmas">/);

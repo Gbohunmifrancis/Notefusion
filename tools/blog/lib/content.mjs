@@ -220,6 +220,14 @@ export function loadHymns({ tunes, dir = path.join(CONTENT_DIR, "hymns"), includ
     // The seasons and occasions a hymn without a category is sung at (lib/collections.mjs OCCASIONS).
     if (h.occasions != null && (!Array.isArray(h.occasions) || h.occasions.some((x) => !OCCASION_NAMES.includes(x)))) fail(file, `"occasions" must be a list of: ${OCCASION_NAMES.join(", ")}`);
     if (!Array.isArray(h.verses) || !h.verses.length || h.verses.some((v) => !Array.isArray(v.lines) || !v.lines.length)) fail(file, `"verses" must be a list of {lines: [...]}`);
+    // A choir's own tips for this hymn, added to "How to sing it" (render-hymns.mjs), and a note beside its solfa.
+    if (h.choirTips != null && (!Array.isArray(h.choirTips) || h.choirTips.some((t) => !t || typeof t.title !== "string" || typeof t.text !== "string" || !t.title.trim() || !t.text.trim()))) fail(file, `"choirTips" must be a list of {title, text}`);
+    if (h.choirNote != null) {
+      const c = h.choirNote, sitePath = (x) => typeof x === "string" && /^\/[^\s/]/.test(x);
+      if (typeof c.title !== "string" || !c.title.trim() || !Array.isArray(c.text) || !c.text.length || c.text.some((p) => typeof p !== "string" || !p.trim())) fail(file, `"choirNote" needs a "title" and "text" (a list of paragraphs)`);
+      if (c.links != null && (!Array.isArray(c.links) || c.links.some((l) => !Array.isArray(l) || !sitePath(l[0]) || typeof l[1] !== "string"))) fail(file, `"choirNote.links" must be a list of [path on this site, words]`);
+      if (c.cta != null && (!Array.isArray(c.cta) || !sitePath(c.cta[0]) || typeof c.cta[1] !== "string")) fail(file, `"choirNote.cta" must be [path on this site, words]`);
+    }
     if (!h.draft) {
       // Public domain, strictly, for everything published; a draft may still be waiting for its facts.
       const pd = publicDomainProblems({ text: h.text, music: tune.music, textPublished: h.textPublished, musicPublished: tune.musicPublished });

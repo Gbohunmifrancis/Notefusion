@@ -29,7 +29,7 @@
 <link rel="alternate" type="application/rss+xml" title="NoteFusion blog" href="/blog/feed.xml">
 <link rel="preload" href="/assets/fonts/source-serif-4-v15-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site-pages.css?v=7">
-<link rel="stylesheet" href="/assets/blog.css?v=15">
+<link rel="stylesheet" href="/assets/blog.css?v=16">
 <link rel="alternate" type="application/pdf" href="/hymns/silent-night/silent-night-tonic-solfa.pdf" title="Silent Night in Tonic Solfa (PDF)">
 <script type="application/ld+json">
 {
@@ -40,6 +40,11 @@
   "description": "Silent Night in Tonic Solfa (doh is Bb): the solfa with the words, SATB parts for soprano, alto, tenor and bass, staff notation and all three verses.",
   "inLanguage": "en",
   "musicalKey": "Bb major",
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "name": "NoteFusion hymn library: hymns in Tonic Solfa",
+    "url": "https://notefusion.studio/hymns"
+  },
   "composer": [
     {
       "@type": "Person",
@@ -109,10 +114,10 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "What is the doh of Silent Night?",
+      "name": "What is the doh and time signature of Silent Night?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "In this version, in Bb major, doh is Bb. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means."
+        "text": "In this version, in Bb major, doh is Bb and the time is 6/8: two dotted-crotchet beats (six quavers) in each bar. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means."
       }
     },
     {
@@ -125,10 +130,18 @@
     },
     {
       "@type": "Question",
-      "name": "Is there an SATB version of Silent Night in Tonic Solfa?",
+      "name": "How do I get the Silent Night Tonic Solfa PDF and SATB parts?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The soprano, alto, tenor and bass parts of Silent Night are on this page in Tonic Solfa, every part marked from the same doh, and NoteFusion's web app plays each part as a rehearsal track in your choir's key, free."
+        "text": "Both are free. Download PDF on this page gives the solfa with the words, ready to print. The soprano, alto, tenor and bass parts of Silent Night are on this page in Tonic Solfa, every part marked from the same doh."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can each singer practise their own part of Silent Night?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Open the carol in NoteFusion's web app: it plays each part as a rehearsal track with that part loud and the others soft, after a bar of count-in, in your choir's key and at a slower speed if you want, free."
       }
     },
     {
@@ -142,7 +155,7 @@
   ]
 }
 </script>
-<script src="/assets/consent.js?v=1"></script>
+<script src="/assets/consent.js?v=2"></script>
 </head>
 <body class="site-document blog-page" data-ads="full">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -172,7 +185,7 @@
 <nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/hymns">Hymns</a></li><li><span aria-current="page">Silent Night</span></li></ol></nav>
 <article class="hymn-page">
 <header class="post-header">
-  <h1>Silent Night in Tonic Solfa</h1>
+  <h1>Silent Night: Tonic Solfa, PDF &amp; SATB Parts</h1>
   <p class="post-lede">Silent Night in Tonic Solfa (doh is Bb): the solfa with the words, SATB parts for soprano, alto, tenor and bass, staff notation and all three verses.</p>
 </header>
 
@@ -198,6 +211,10 @@
     <label class="mini-speed"><span class="sr-only">Speed</span><select id="mini-rate"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option></select></label>
   </div>
 </section>
+<aside class="parts-bar" aria-label="Learn your part">
+  <p class="parts-bar-head">Singing this in choir? Hear your Soprano, Alto, Tenor, or Bass part.</p>
+  <p class="parts-bar-actions"><a class="parts-bar-go" href="/app?view=carols&amp;utm_source=hymn-parts&amp;utm_medium=seasonal-cta" data-track="Learn my part bar (carol)">Learn My Part</a><a class="parts-bar-more" href="/tools/tonic-solfa-converter" data-track="Learn my part bar (carol): convert any song">Need a carol not listed? Convert any song →</a></p>
+</aside>
 <div class="ad-slot ad-slot-banner" data-ad="banner" hidden></div>
 <!-- The solfa first, then the way into the app beside it, then the PDF and the facts (board l-ux-high/06b): on a phone
      the solfa used to start some 1,100px down, and the only way into the app was at the very end. -->
@@ -210,9 +227,11 @@
   <div><dt>Time</dt><dd>6/8</dd></div>
   <div><dt>Starts on</dt><dd>s (F)</dd></div>
   <div><dt>Range</dt><dd>d to f' (B♭ to E♭)</dd></div>
+  <div><dt>Opening line</dt><dd><code>| s - - l s - | m - - - - - | s - - l s - | m - - - - - |</code></dd></div>
   <div><dt>Tune</dt><dd>STILLE NACHT</dd></div>
   <div><dt>Words</dt><dd>Joseph Mohr, John Freeman Young</dd></div>
   <div><dt>Music</dt><dd>Franz Xaver Gruber</dd></div>
+  <div><dt>Season</dt><dd><a href="/hymns/occasions/christmas">Christmas</a></dd></div>
 </dl>
 <p class="credit-line">Tune STILLE NACHT by Franz Xaver Gruber (1787–1863); words by Joseph Mohr (1792–1848) and John Freeman Young (1820–1885). <a href="/hymns/credits">Sources and licences</a>.</p>
 
@@ -317,12 +336,14 @@
 
 <section class="faq" aria-labelledby="faq-title">
   <h2 id="faq-title">Questions about Silent Night</h2>
-  <h3>What is the doh of Silent Night?</h3>
-  <p>In this version, in Bb major, doh is Bb. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.</p>
+  <h3>What is the doh and time signature of Silent Night?</h3>
+  <p>In this version, in Bb major, doh is Bb and the time is 6/8: two dotted-crotchet beats (six quavers) in each bar. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.</p>
   <h3>What note does Silent Night start on?</h3>
   <p>It starts on s (F in Bb major). Find doh first, then sing up or down to s.</p>
-  <h3>Is there an SATB version of Silent Night in Tonic Solfa?</h3>
-  <p>Yes. The soprano, alto, tenor and bass parts of Silent Night are on this page in Tonic Solfa, every part marked from the same doh, and NoteFusion's web app plays each part as a rehearsal track in your choir's key, free.</p>
+  <h3>How do I get the Silent Night Tonic Solfa PDF and SATB parts?</h3>
+  <p>Both are free. Download PDF on this page gives the solfa with the words, ready to print. The soprano, alto, tenor and bass parts of Silent Night are on this page in Tonic Solfa, every part marked from the same doh.</p>
+  <h3>How can each singer practise their own part of Silent Night?</h3>
+  <p>Open the carol in NoteFusion's web app: it plays each part as a rehearsal track with that part loud and the others soft, after a bar of count-in, in your choir's key and at a slower speed if you want, free.</p>
   <h3>Is Silent Night in the public domain?</h3>
   <p>Yes. Joseph Mohr died in 1848, John Freeman Young died in 1885, Franz Xaver Gruber died in 1863; the words were first published in 1859 and the music in 1818. Everyone named died before 1955 and both were published before 1929, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.</p>
 </section>
@@ -589,10 +610,10 @@
 <script src="/assets/site-theme.js?v=2" defer></script>
 <script src="/assets/choir.js?v=8" defer></script>
 <script src="/assets/hymn.js?v=3" defer></script>
-<script src="/assets/season.js?v=4" defer></script>
+<script src="/assets/season.js?v=5" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
 <script src="/assets/blog-track.js?v=2" defer></script>
 <script src="/assets/support.js?v=8" defer></script>
-<script src="/assets/site-ads.js?v=1" defer></script>
+<script src="/assets/site-ads.js?v=2" defer></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
  *   native  the free tool pages: their native slot (under the converter) and nothing else.
  *
  * Never on the home page, the comparisons, the guides or the web app (/app), which carry no data-ads. Nothing loads until
- * the visitor accepts cookies (assets/consent.js), and none of it for a Pro member signed in on this browser (their
+ * the visitor has answered the cookie notice (assets/consent.js), Accept or Reject alike, and none of it for a Pro member signed in on this browser (their
  * plan as the web app last kept it, nf.web.account). The banners and the native ad run inside frames from
  * ads.notefusion.studio (web-ads/), so their code never runs on this site; the Social Bar runs on the page itself, as
  * Adsterra's Social Bar must, 15 to 20 seconds after the page has loaded.
@@ -93,6 +93,8 @@
 
   var consent = window.NfConsent;
   if (!consent) return; // no consent script, no ads
-  if (consent.analytics()) start();
-  consent.onChange(function () { if (consent.analytics()) start(); });
+  // Either answer shows the ads (the owner's choice, 25 Nov 2026); Reject turns off only our own analytics.
+  function answered() { return consent.state() !== "unset"; }
+  if (answered()) start();
+  consent.onChange(function () { if (answered()) start(); });
 })();

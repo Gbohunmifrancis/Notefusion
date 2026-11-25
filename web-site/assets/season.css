@@ -102,3 +102,16 @@ body.is-recording .season-capped > .brand-mark, body.is-recording .season-capped
 .season-carols .ic { width: 16px; height: 16px; }
 .season-carols:hover { border-color: var(--season-tint); }
 .season-carols:focus-visible { outline: 2px solid var(--season-tint); outline-offset: 2px; }
+
+/* ── The Christmas carols link strip (tools/blog/lib/layout.mjs yuleStrip; the home page, /hymns, two tool pages):
+   the carols' hub and six carols as chips that wrap, under the try box, never above it. ── */
+.yule-strip { max-width: 1120px; margin: 16px auto; padding: 12px 16px; border-radius: 16px; background: var(--season-soft); border: 1px solid var(--season-line); }
+.yule-strip[hidden] { display: none; }
+.yule-strip-title { margin: 0 0 8px; font-size: 15px; font-weight: 650; line-height: 1.35; }
+.site-document .yule-strip a, .yule-strip a { color: var(--page-text-2, var(--ink)); text-decoration: none; }
+.yule-strip-title a { color: var(--season-label); }
+.yule-strip ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.yule-strip li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--season-line); background: var(--bg, transparent); font-size: 15px; }
+.yule-strip a:hover { border-color: var(--season-tint); }
+.yule-strip a:focus-visible { outline: 2px solid var(--season-tint); outline-offset: 2px; }
+@media (min-width: 768px) { .yule-strip { margin: 20px auto; padding: 14px 20px; } }
