@@ -1,13 +1,15 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { HeaderAvatar } from "./HeaderAvatar";
+import { GoProPill } from "./GoProPill";
 import { fonts, spacing, typography, type Palette } from "../design/theme";
 import { useThemedStyles } from "../lib/theme";
 
 /**
  * A tab's header (board a-core/04): the tab's name on the left, under a small line when it has one ("628 hymns
  * and tunes · offline"), and the account's avatar on the right, which opens Profile. No back button: a tab is
- * a place, not a step. `children` sit just before the avatar (Practice's style pill).
+ * a place, not a step. `children` sit just before the avatar (Practice's style pill), and for a free account the Go Pro
+ * pill before them (components/GoProPill, lib/proNudge).
  */
 export function TabHeader({
   title,
@@ -42,6 +44,7 @@ export function TabHeader({
         </Text>
       </View>
       <View style={styles.actions}>
+        <GoProPill where={title} />
         {children}
         <HeaderAvatar />
       </View>

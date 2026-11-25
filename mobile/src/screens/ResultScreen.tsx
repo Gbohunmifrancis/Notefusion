@@ -121,6 +121,7 @@ import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidenc
 import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
+import { PRO_LINE } from "../lib/proNudge";
 import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, pdfAdUnit, pdfAfterAd, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
 import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
@@ -3116,6 +3117,14 @@ export function ResultScreen({ route, navigation }: Props) {
             </View>
           )}
 
+          {/* ── A locked sheet: what Pro adds to it, one line under the actions (lib/proNudge) ── */}
+          {locked && !guest && !example ? (
+            <View style={styles.proLine}>
+              <Text style={styles.proLineText}>{PRO_LINE}</Text>
+              <Button label="See Pro" size="sm" onPress={() => { void logAnalyticsEvent("pro_line_tap"); unlockPlayback(); }} accessibilityLabel="See Pro plans" />
+            </View>
+          ) : null}
+
           {panel === "transpose" ? transposeControls : null}
 
           {/* ── Lyrics: the words under the solfa ──────────────────────────── */}
@@ -4360,6 +4369,20 @@ const makeStyles = (c: Palette) =>
 
     // ── Actions ───────────────────────────────────────────────────────────────
     actions: { flexDirection: "row", justifyContent: "space-between", marginTop: spacing.lg },
+    proLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      marginTop: spacing.lg,
+      paddingVertical: 10,
+      paddingLeft: 14,
+      paddingRight: 10,
+      borderRadius: 14,
+      backgroundColor: c.accentSoft,
+      borderWidth: 1,
+      borderColor: c.accent + "52",
+    },
+    proLineText: { flex: 1, minWidth: 0, fontFamily: fonts.medium, fontSize: 14, lineHeight: 19, color: c.text },
     action: { alignItems: "center", gap: 6, flex: 1 },
     actionCircle: {
       width: 48,

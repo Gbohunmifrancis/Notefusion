@@ -922,6 +922,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `freeTranscriptionsPerWeek`/`freeResetsAtUtc` (clients show it in local time: `web-site/assets/freeweek.js`,
   mobile `lib/freeWeek.ts`) beside `boughtTranscriptionsRemaining`/`boughtTranscriptionsTotal`, and keeps
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
+- Pro in sight for a free account (board t-pro-nudge), never blocking or covering anything: a Go Pro pill (blue, Pro's gold
+  crown) in the web app's header and in every phone tab header but Home's (`components/GoProPill` in `TabHeader`), Go Pro
+  with the month's price under the web sidebar's allowance, one slim Pro card above the web studio and under the phone
+  Home's ways in ("Hear every sheet played", the region's monthly price, See Pro; × away for three days per browser or
+  phone, `nf.web.proCard.hiddenUntil` / `nf.proCard.hiddenUntil`; a seasonal offer's strip has its place on the web), and
+  on a locked sheet one line under the actions ("Hear this sheet played and learn your part with Pro"). Pure rules and
+  words in mobile `lib/proNudge.ts` (tested), the price from `lib/useProOffer` (plans read once a session); web
+  `app.js` `renderProNudges`. Pro members, guests and an account not yet read see none of it. Counted: web "Go Pro"
+  (header, sidebar, home card) and "Pro card: hid"; phone `go_pro_tap`, `pro_card_tap`, `pro_card_hide`, `pro_line_tap`.
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
   true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
   is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner

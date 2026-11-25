@@ -27,6 +27,7 @@ import { ProblemNote } from '../components/ProblemNote';
 import { Mark, Wordmark } from '../components/night/NightUI';
 import { DohCard } from '../components/doh/DohCard';
 import { TipCard } from '../components/TipCard';
+import { ProCard } from '../components/ProCard';
 import { FoldAway } from '../components/FoldAway';
 import { useSheetActions } from '../components/library/useSheetActions';
 import { LibraryRow, LibraryRowSkeleton } from '../components/library/LibraryRow';
@@ -733,6 +734,9 @@ export function HomeScreen({ navigation }: Props) {
                   <Text style={styles.chipLabel}>Find key</Text>
                 </Touchable>
               </View>
+
+              {/* ── Pro, for a free account: one slim row under the ways in, × hides it for three days ── */}
+              <ProCard />
 
               {/* ── Doh's one suggestion, under the ways in: the record button stays the hero ── */}
               {dohOn && card ? (
