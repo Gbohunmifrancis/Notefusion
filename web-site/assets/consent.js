@@ -3,8 +3,8 @@
  * What it governs:
  *  - our own analytics (assets/track.js): its visitor id, its event queue and anything it sends wait for Accept, and
  *    Reject stops them (track.js reads window.NfConsent);
- *  - Adsterra's ads on the hymn, blog and free tool pages (assets/site-ads.js): none loads until Accept, and Reject
- *    keeps them off.
+ *  - Adsterra's ads on the hymn, blog and free tool pages (assets/site-ads.js): none loads until the visitor answers;
+ *    then they show whichever the answer.
  * What it does not: the storage the site needs to work (signing in, the device id the free preview is counted by,
  * preferences such as sound or theme), which needs no consent.
  *
@@ -65,8 +65,8 @@
     box.setAttribute("aria-describedby", "nf-consent-text");
     box.innerHTML =
       '<h2 id="nf-consent-title">Cookies and your privacy</h2>' +
-      '<p id="nf-consent-text">We would like to measure visits with our own analytics and show ads from our ad partner, ' +
-      'Adsterra, on hymn, blog and free tool pages. Accept, or reject and use NoteFusion just the same, without ads. ' +
+      '<p id="nf-consent-text">We would like to measure visits with our own analytics. Hymn, blog and free tool pages ' +
+      'show ads from our ad partner, Adsterra, whichever you choose. Accept, or reject and use NoteFusion just the same. ' +
       'Signing in and the site’s own settings are always kept. <a href="/privacy#cookies">Privacy policy</a></p>' +
       '<div class="nf-consent-actions">' +
       '<button type="button" data-consent="rejected">Reject</button>' +
