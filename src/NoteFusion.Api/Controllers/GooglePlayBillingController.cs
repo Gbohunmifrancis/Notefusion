@@ -23,20 +23,24 @@ public sealed class GooglePlayBillingController : ApiControllerBase
     private readonly ISender _sender;
     private readonly IGooglePlayPushVerifier _pushes;
     private readonly IGooglePlayClient _play;
+    private readonly bool _sellInApp;
 
-    public GooglePlayBillingController(ISender sender, IGooglePlayPushVerifier pushes, IGooglePlayClient play)
+    public GooglePlayBillingController(ISender sender, IGooglePlayPushVerifier pushes, IGooglePlayClient play, IConfiguration config)
     {
         _sender = sender;
         _pushes = pushes;
         _play = play;
+        _sellInApp = config.GetValue("GooglePlay:SellInApp", false);
     }
 
     /// <summary>
-    /// Whether the server can take Google Play purchases (its service account is set). Until it can, the Android app
-    /// keeps the website's checkout (Paystack, Bachs), so a phone never sells what the server cannot confirm.
+    /// Whether the Android app sells through Google Play: the owner's switch (<c>GooglePlay__SellInApp</c>, off: the
+    /// owner sells through Bachs and Paystack, Nov 2026) and the server able to confirm Play purchases (its service
+    /// account set). Off, every installed app keeps the website's checkout (Paystack, Bachs), as before Play billing;
+    /// Play purchases already made are still confirmed (the purchase route and Google's notifications stay open).
     /// </summary>
     [HttpGet("status")]
-    public IActionResult Status() => Ok(new GooglePlayStatus(_play.IsConfigured));
+    public IActionResult Status() => Ok(new GooglePlayStatus(_sellInApp && _play.IsConfigured));
 
     /// <summary>
     /// A purchase the app just made or found on restore. Returns the membership afterwards; a purchase made on another
