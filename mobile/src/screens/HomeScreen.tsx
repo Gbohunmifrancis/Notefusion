@@ -19,6 +19,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SupportBubble } from '../components/SupportBubble';
 import { useWhatsNew } from '../components/WhatsNew';
+import { useWelcomePaywall } from '../lib/useWelcomePaywall';
 import { Screen } from '../components/Screen';
 import { HeaderAvatar } from '../components/HeaderAvatar';
 import { Touchable } from '../components/Touchable';
@@ -110,6 +111,8 @@ export function HomeScreen({ navigation }: Props) {
   /** The ad strip above the tab bar (components/ads/StripBanner): its height comes under the list too. */
   const bannerRoom = useStripBannerRoom();
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParams>>();
+  // Pro offered once to a new account, before Home's own sheets (which wait for it: lib/welcomePaywallHold).
+  useWelcomePaywall();
   useWhatsNew();
   const { user } = useAuth();
   const { isPro, known, freeRemaining, boughtRemaining, freeTrialRemaining, refresh: refreshSubscription } = useSubscription();

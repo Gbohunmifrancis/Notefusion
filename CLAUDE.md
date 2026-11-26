@@ -677,7 +677,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   client. Night (dark) default with a runtime Day/Night switch (`src/lib/theme.tsx`; every
   stylesheet is a `makeStyles(palette)` factory), JWT refresh interceptor,
   the night redesign (`night`/`nightFonts` in `src/design/theme.ts`, primitives in
-  `src/components/night/`; splash, onboarding and sign-in use it in either mode), one popup: every dialog is the
+  `src/components/night/`; splash, onboarding and sign-in use it in either mode, and since 26 Nov 2026 draw it in Day too:
+  `nightLight` beside `night`, picked by `lib/useNight` from the app's mode; onboarding's header has a Light/Dark pill,
+  and a fresh install with nothing stored follows the phone and writes "system"; `NightButton` is 3D (a lip it sinks onto,
+  a gloss, the blue one's glow and slow sheen, none with Reduce Motion), the first-run screens' own button rather than
+  `components/Button`; the splash opens on the canvas, never blue, its bars becoming the mark, two ripples, the
+  wordmark letter by letter and the tagline in three phrases, `lib/splashTimeline`), one popup: every dialog is the
   bottom sheet (`showDialog` → `components/AppDialog` on `components/Sheet`; `lib/sheetKind` reads confirm,
   destructive, info, options, offer or celebrate off the options) and good news is a toast (`lib/toast` `showToast`); a tap that waits says so: its button's `loading` spinner, or the
   "Sharing…" card over a veil that takes taps (`lib/busy` `withBusy`, shown after 250 ms; `now` paints it before work that holds
@@ -724,6 +729,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   else the Play listing; "Update required" shows itself again after its button, so leaving the update unfinished never
   frees the app.
   Offline, JS only (no netinfo): opened/saved sheets are kept per account in `documents/offline/` (`lib/offlineLibrary`, pure `sheetCache`; pins exempt from the 8 MB cap; wiped on sign-out) and used on NETWORK_* errors. No take is lost (board 13): every one (never a link) is written ahead into `lib/outbox` (pure `sendQueue`) before its upload — audio moved to app storage beside a synchronous `<id>.json` record, a mic take `held` from the moment it stops while it is asked what it is — sent at once under an `Idempotency-Key` (`sendKey`: the take's id, a new suffix per job it left behind) and followed on the Record screen by `lib/useTakeSend` ("Kept on this phone" card when the connection drops, "Sending it again" card when the job is lost; no dialogs), and in "On its way" (`components/library/OnItsWay`: the Library above its sheets, Home above Recent, so a Listen take sent with the app closed is in sight on the screen it opens on); the audio stays until the job is done. A job lost (`errorCode: "JOB_LOST"`; the old sentences only as a fallback) or unanswered 4.5 h after sending is re-sent at once, a 5xx (or an answer without the API's own error code) on the backoff, at most twice; the token is refreshed before an upload when it has under 2 minutes left (`refreshIfDue`), so a take sent long after the app was last open is not uploaded twice; the network is waited out however long; the recording's failures and refusals wait for Try again/Delete.
+  The welcome paywall (`screens/WelcomePaywallScreen`, `lib/welcomePaywall` tested, `lib/useWelcomePaywall`): once, over Home,
+  for a signed-in free account made in the last 24 h (`nf.proWelcome.<userId>`), the region's Pro Monthly and Yearly with
+  Save n%, Get Pro = `Upgrade { planId, buy: true }` (UpgradeScreen's own checkout once its fresh read of the plans has
+  answered), Not now / Start free to Home, no word of a payment provider; WhatsNew and "How did you hear about us?" wait
+  for it (`lib/welcomePaywallHold`, 8 s at most); events `pro_welcome_shown|buy|skip`. Its buttons are drawn in the
+  screen, 3D like `NightButton`.
   Android pays through Google Play (board h-play; a store build, expo-iap pinned) once `sellsOnPlay`: the server can
   confirm Play purchases (`GET /api/billing/google-play/status`, its service account set) and Play sells the products;
   until then it keeps the website's checkout (Paystack, Bachs) exactly as before. `lib/playStore` (connect, Play

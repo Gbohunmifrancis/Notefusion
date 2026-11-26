@@ -7,7 +7,17 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { GoogleG } from "../components/night/GoogleG";
 import { Icon } from "../components/Icon";
 import { NightButton } from "../components/night/NightButton";
-import { ErrorNote, Glow, Mark, NightLink, Wordmark, nightText } from "../components/night/NightUI";
+import {
+  ErrorNote,
+  Glow,
+  Mark,
+  NightLink,
+  Wordmark,
+  canvasMarkColor,
+  useNightStyles,
+  useNightText,
+} from "../components/night/NightUI";
+import { useNight } from "../lib/useNight";
 import { useAuth } from "../lib/auth";
 import { toApiError } from "../api/client";
 import { contactUsUrl, googleFailure } from "../lib/authErrors";
@@ -16,7 +26,7 @@ import { guestPreviewStore } from "../lib/guestPreviewStore";
 import { GUEST_PREVIEW_TITLE } from "../lib/guestPreview";
 import { welcomeChoices } from "../lib/welcomeChoices";
 import { googleAuthConfigured, siteUrls } from "../lib/env";
-import { night, nightFonts } from "../design/theme";
+import { nightFonts, type NightPalette } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParams, "Welcome">;
@@ -37,6 +47,9 @@ type Props = NativeStackScreenProps<AuthStackParams, "Welcome">;
  */
 export function WelcomeScreen({ navigation }: Props) {
   const { signInWithGoogle } = useAuth();
+  const { c, dark } = useNight();
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** A refusal only we can lift (a deactivated account): the note carries a mail to us. */
@@ -79,13 +92,13 @@ export function WelcomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
-      <Glow y={0.3} radius={320} opacity={0.38} />
+      <StatusBar style={dark ? "light" : "dark"} />
+      <Glow y={0.3} radius={320} opacity={dark ? 0.38 : 0.19} />
       <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
         <View style={styles.brand}>
-          <Mark height={110} />
+          <Mark height={110} color={canvasMarkColor(c, dark)} />
           <Wordmark size={34} style={styles.wordmark} />
-          <Text style={[nightText.lead, styles.tagline]}>Hear it. See it. Notate it.</Text>
+          <Text style={[text.lead, styles.tagline]}>Hear it. See it. Notate it.</Text>
         </View>
 
         <View style={[styles.actions, !methodKnown && styles.waiting]} pointerEvents={methodKnown ? "auto" : "none"}>
@@ -113,7 +126,7 @@ export function WelcomeScreen({ navigation }: Props) {
                 key={block}
                 label="Sign in with email"
                 // The envelope on the quiet button only: the blue one keeps its disc for Google's G.
-                icon={i > 0 ? <Icon name="mail" size={18} color={night.text} /> : undefined}
+                icon={i > 0 ? <Icon name="mail" size={18} color={c.text} /> : undefined}
                 badge="Last used"
                 variant={i > 0 ? "ghost" : "white"}
                 onPress={() => navigation.navigate("Login")}
@@ -133,7 +146,7 @@ export function WelcomeScreen({ navigation }: Props) {
               <NightButton
                 key={block}
                 label="Try it first — hum a tune"
-                icon={<Icon name="mic" size={18} color={night.text} />}
+                icon={<Icon name="mic" size={18} color={c.text} />}
                 variant="ghost"
                 onPress={() => void tryFirst()}
                 disabled={googleBusy}
@@ -143,7 +156,7 @@ export function WelcomeScreen({ navigation }: Props) {
           )}
           {/* Each link its own 44 px text button (board m-ux-medium P5d); the lead-in stays plain text. */}
           <View style={styles.linkRow}>
-            <Text style={nightText.muted}>{choices.lead}</Text>
+            <Text style={text.muted}>{choices.lead}</Text>
             {choices.links.map((link, i) => (
               <React.Fragment key={link}>
                 {i > 0 ? <Text style={styles.dot}>·</Text> : null}
@@ -173,26 +186,27 @@ export function WelcomeScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: night.bgDeep },
-  flex: { flex: 1 },
-  brand: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 40 },
-  wordmark: { marginTop: 24 },
-  tagline: { marginTop: 6 },
-  // 6 apart, so the 44 px link rows sit close; the buttons keep their 10 (`next`).
-  actions: { paddingHorizontal: 22, paddingBottom: 20, gap: 6 },
-  /** Laid out but unseen while the last way in is read. */
-  waiting: { opacity: 0 },
-  next: { marginTop: 4 },
-  linkRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center" },
-  dot: { fontSize: 14, fontFamily: nightFonts.regular, color: night.dim },
-  legal: {
-    textAlign: "center",
-    fontSize: 13,
-    lineHeight: 19,
-    fontFamily: nightFonts.regular,
-    color: night.faint,
-  },
-  /** The legal links' row, straight under the sentence they finish. */
-  legalRow: { marginTop: -6 },
-});
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: c.bgDeep },
+    flex: { flex: 1 },
+    brand: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: 40 },
+    wordmark: { marginTop: 24, color: c.text },
+    tagline: { marginTop: 6 },
+    // 6 apart, so the 44 px link rows sit close; the buttons keep their 10 (`next`).
+    actions: { paddingHorizontal: 22, paddingBottom: 20, gap: 6 },
+    /** Laid out but unseen while the last way in is read. */
+    waiting: { opacity: 0 },
+    next: { marginTop: 4 },
+    linkRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center" },
+    dot: { fontSize: 14, fontFamily: nightFonts.regular, color: c.dim },
+    legal: {
+      textAlign: "center",
+      fontSize: 13,
+      lineHeight: 19,
+      fontFamily: nightFonts.regular,
+      color: c.faint,
+    },
+    /** The legal links' row, straight under the sentence they finish. */
+    legalRow: { marginTop: -6 },
+  });

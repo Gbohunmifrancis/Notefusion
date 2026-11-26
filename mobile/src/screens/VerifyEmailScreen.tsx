@@ -3,14 +3,15 @@ import { BackHandler, Clipboard, Linking, Pressable, StyleSheet, Text, TextInput
 import { Icon } from "../components/Icon";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
-import { BackButton, ErrorNote, Glow, NightLink, NightScreen, StepBar, nightText, pressedLink } from "../components/night/NightUI";
+import { BackButton, ErrorNote, Glow, NightLink, NightScreen, StepBar, useNightStyles, useNightText, pressedLink } from "../components/night/NightUI";
+import { useNight } from "../lib/useNight";
 import { useAuth } from "../lib/auth";
 import { authApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { codeFailure } from "../lib/authErrors";
 import { pendingVerifyStore } from "../lib/pendingVerifyStore";
 import { showToast } from "../lib/toast";
-import { night, nightFonts } from "../design/theme";
+import { nightFonts, type NightPalette } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParams, "VerifyEmail">;
@@ -36,6 +37,9 @@ const HELP_EMAIL = "hello@notefusion.studio";
 export function VerifyEmailScreen({ navigation, route }: Props) {
   const { email, fromSignUp } = route.params;
   const { verifyEmail } = useAuth();
+  const { c, dark } = useNight();
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   const inputRef = useRef<TextInput>(null);
 
   // Kept while this screen is open, so a phone that closes the app while the code is fetched from the mail reopens
@@ -154,17 +158,17 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
 
   return (
     <NightScreen
-      glow={<Glow y={0.18} radius={260} opacity={0.2} />}
+      glow={<Glow y={0.18} radius={260} opacity={dark ? 0.2 : 0.1} />}
       // Only the back button: sign-up's step is said by the button it leads to (StepBar, board n-ux-low Q3d).
       header={<BackButton onPress={changeEmail} />}
     >
       <View style={styles.icon}>
-        <Icon name="mail" size={28} color={night.ice} />
+        <Icon name="mail" size={28} color={c.ice} />
       </View>
-      <Text style={[nightText.h1, styles.title]} accessibilityRole="header">
+      <Text style={[text.h1, styles.title]} accessibilityRole="header">
         Check your email
       </Text>
-      <Text style={[nightText.lead, styles.lead]}>
+      <Text style={[text.lead, styles.lead]}>
         We sent a {CODE_LENGTH}-digit code to{"\n"}
         {/* Shown exactly as the server stored it, so a typo in the address is visible
             here instead of looking like a mail that never arrived. */}
@@ -172,7 +176,7 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
       </Text>
       {/* Beside the address it changes, not at the foot of the screen: a typo is seen here first. */}
       <View style={styles.changeRow}>
-        <Text style={nightText.muted}>Not you?</Text>
+        <Text style={text.muted}>Not you?</Text>
         <NightLink label="Change email" onPress={changeEmail} />
       </View>
 
@@ -246,7 +250,7 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
       </View>
 
       <View style={styles.resendRow}>
-        <Text style={nightText.muted}>Didn&apos;t get it?</Text>
+        <Text style={text.muted}>Didn&apos;t get it?</Text>
         {counting ? (
           <Text style={styles.countdown}>Resend in {clock}</Text>
         ) : (
@@ -257,7 +261,7 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
             accessibilityRole="button"
             style={({ pressed }) => pressed && pressedLink}
           >
-            <Text style={nightText.link}>{resending ? "Sending…" : "Resend code"}</Text>
+            <Text style={text.link}>{resending ? "Sending…" : "Resend code"}</Text>
           </Pressable>
         )}
       </View>
@@ -279,77 +283,78 @@ export function VerifyEmailScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  icon: {
-    marginTop: 26,
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: "rgba(47, 123, 255, 0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(47, 123, 255, 0.4)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { marginTop: 22 },
-  lead: { marginTop: 8 },
-  email: { color: night.text, fontFamily: nightFonts.medium },
-  changeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    icon: {
+      marginTop: 26,
+      width: 64,
+      height: 64,
+      borderRadius: 20,
+      backgroundColor: dark ? "rgba(47, 123, 255, 0.16)" : c.blueSoft,
+      borderWidth: 1,
+      borderColor: dark ? "rgba(47, 123, 255, 0.4)" : "rgba(29, 78, 216, 0.30)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: { marginTop: 22 },
+    lead: { marginTop: 8 },
+    email: { color: c.text, fontFamily: nightFonts.medium },
+    changeRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
 
-  cells: { flexDirection: "row", gap: 8, marginTop: 30 },
-  cell: {
-    flex: 1,
-    height: 62,
-    borderRadius: 16,
-    backgroundColor: night.surface2,
-    borderWidth: 1,
-    // A box you can see before it is filled: 3.35:1 on the canvas, as NightField's edge (board n-ux-low Q3f).
-    borderColor: night.dim,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  /** Three and three, with a wider gap between: six digits are read and checked as two halves. */
-  cellHalf: { marginRight: 10 },
-  cellActive: { borderColor: night.blueRing },
-  cellRing: {
-    position: "absolute",
-    top: -5,
-    left: -5,
-    right: -5,
-    bottom: -5,
-    borderRadius: 20,
-    borderWidth: 4,
-    borderColor: night.blueSoft,
-  },
-  cellText: { fontSize: 26, fontFamily: nightFonts.monoBold, color: night.text },
-  caret: { position: "absolute", width: 2, height: 26, backgroundColor: night.ice },
-  /**
-   * Covers the whole row so a tap anywhere on it opens the keypad, and so a long-press
-   * offers Paste. Invisible rather than absent: the cells above are the visible field.
-   * Not quite 0: a view at opacity 0 is skipped by touches and VoiceOver on iOS; its text is transparent anyway.
-   */
-  hiddenInput: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    opacity: 0.011,
-    color: "transparent",
-    fontSize: 24,
-    textAlign: "center",
-  },
-  paste: { marginTop: 16, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.muted },
-  pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
-  pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
-  resent: { color: night.mint },
-  note: { marginTop: 16 },
-  submit: { marginTop: 28 },
-  /** A little closer with the step bar on top, so the button stays near where it was. */
-  submitStepped: { marginTop: 22 },
-  resendRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 },
-  countdown: { fontSize: 14, fontFamily: nightFonts.mono, color: night.faint },
-  hint: { marginTop: 24, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: night.faint },
-  /** The link's words line up with the sentence above: NightLink pads 10 either side. */
-  helpRow: { alignSelf: "flex-start", marginLeft: -10 },
-});
+    cells: { flexDirection: "row", gap: 8, marginTop: 30 },
+    cell: {
+      flex: 1,
+      height: 62,
+      borderRadius: 16,
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      // A box you can see before it is filled: 3.35:1 on the canvas, as NightField's edge (board n-ux-low Q3f).
+      borderColor: c.dim,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    /** Three and three, with a wider gap between: six digits are read and checked as two halves. */
+    cellHalf: { marginRight: 10 },
+    cellActive: { borderColor: c.blueRing },
+    cellRing: {
+      position: "absolute",
+      top: -5,
+      left: -5,
+      right: -5,
+      bottom: -5,
+      borderRadius: 20,
+      borderWidth: 4,
+      borderColor: c.blueSoft,
+    },
+    cellText: { fontSize: 26, fontFamily: nightFonts.monoBold, color: c.text },
+    caret: { position: "absolute", width: 2, height: 26, backgroundColor: c.ice },
+    /**
+     * Covers the whole row so a tap anywhere on it opens the keypad, and so a long-press
+     * offers Paste. Invisible rather than absent: the cells above are the visible field.
+     * Not quite 0: a view at opacity 0 is skipped by touches and VoiceOver on iOS; its text is transparent anyway.
+     */
+    hiddenInput: {
+      position: "absolute",
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      opacity: 0.011,
+      color: "transparent",
+      fontSize: 24,
+      textAlign: "center",
+    },
+    paste: { marginTop: 16, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: c.muted },
+    pasteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8 },
+    pasteLead: { fontSize: 14, fontFamily: nightFonts.regular, color: c.muted },
+    resent: { color: c.mint },
+    note: { marginTop: 16 },
+    submit: { marginTop: 28 },
+    /** A little closer with the step bar on top, so the button stays near where it was. */
+    submitStepped: { marginTop: 22 },
+    resendRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 20 },
+    countdown: { fontSize: 14, fontFamily: nightFonts.mono, color: c.faint },
+    hint: { marginTop: 24, fontSize: 14, lineHeight: 20, fontFamily: nightFonts.regular, color: c.faint },
+    /** The link's words line up with the sentence above: NightLink pads 10 either side. */
+    helpRow: { alignSelf: "flex-start", marginLeft: -10 },
+  });

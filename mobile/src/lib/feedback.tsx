@@ -10,6 +10,7 @@ import { fonts, radii, spacing, typography, type Palette } from "../design/theme
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { logAnalyticsEvent as logEvent } from "./analytics";
 import { isDialogShowing } from "./dialog";
+import { welcomePaywallHolds } from "./welcomePaywallHold";
 import * as haptics from "./haptics";
 import { HEARD_ASK_DELAY_MS, HEARD_SKIPPED_KEY, mayAskHeardAbout, resultClosed } from "./heardAbout";
 import { navigationRef } from "./notificationLink";
@@ -94,7 +95,7 @@ export function FeedbackProvider({ enabled, children }: { enabled: boolean; chil
         }
         // The screen under the result arrives first; then only on a clear screen (else after the next result).
         await new Promise((r) => setTimeout(r, HEARD_ASK_DELAY_MS));
-        if (!live || !mayAskHeardAbout({ asked: heardAsked.current, skipped, due, sheetShowing: isDialogShowing() })) return;
+        if (!live || !mayAskHeardAbout({ asked: heardAsked.current, skipped, due, sheetShowing: isDialogShowing() || welcomePaywallHolds() })) return;
         heardAsked.current = true;
         setSheet((current) => current ?? "heard");
       } catch {

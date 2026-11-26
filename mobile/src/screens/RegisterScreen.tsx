@@ -3,12 +3,13 @@ import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from "react-nati
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
 import { NightField } from "../components/night/NightField";
-import { BackButton, ErrorNote, NightLink, NightScreen, StepBar, nightText } from "../components/night/NightUI";
+import { BackButton, ErrorNote, NightLink, NightScreen, StepBar, useNightStyles, useNightText } from "../components/night/NightUI";
+import { useNight } from "../lib/useNight";
 import { useAuth } from "../lib/auth";
 import { toApiError } from "../api/client";
 import { NOT_AN_EMAIL, emailFieldError, looksLikeEmail } from "../lib/authErrors";
 import { MIN_PASSWORD, passwordStrength } from "../lib/passwordStrength";
-import { night, nightFonts } from "../design/theme";
+import { nightFonts, type NightPalette } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParams, "Register">;
@@ -20,6 +21,9 @@ type Props = NativeStackScreenProps<AuthStackParams, "Register">;
  */
 export function RegisterScreen({ navigation, route }: Props) {
   const { signUp } = useAuth();
+  const { c, dark } = useNight();
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   const nameRef = useRef<TextInput>(null);
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -86,11 +90,11 @@ export function RegisterScreen({ navigation, route }: Props) {
       // Only the back button: the step is said by the button it leads to (StepBar, board n-ux-low Q3d).
       header={navigation.canGoBack() ? <BackButton onPress={() => navigation.goBack()} /> : <View style={styles.side} />}
     >
-      <Text style={[nightText.h1, styles.title]} accessibilityRole="header">
+      <Text style={[text.h1, styles.title]} accessibilityRole="header">
         Create your{"\n"}account
       </Text>
       {/* What a free account is (FreeTrial, then FreeTier): a trial with everything Pro has, then one hummed or recorded tune a week, the sheet alone. */}
-      <Text style={[nightText.lead, styles.lead]}>
+      <Text style={[text.lead, styles.lead]}>
         Your first transcription has everything Pro has. After that, one hummed or recorded tune free every week.
       </Text>
 
@@ -161,7 +165,7 @@ export function RegisterScreen({ navigation, route }: Props) {
       <View style={styles.meter} accessible accessibilityLabel={strength.hint}>
         <View style={styles.bars}>
           {[0, 1, 2, 3].map((i) => (
-            <View key={i} style={[styles.bar, i < strength.score && { backgroundColor: night[strength.tone] }]} />
+            <View key={i} style={[styles.bar, i < strength.score && { backgroundColor: c[strength.tone] }]} />
           ))}
         </View>
         <Text style={styles.hint}>{strength.hint}</Text>
@@ -181,23 +185,24 @@ export function RegisterScreen({ navigation, route }: Props) {
 
       {/* The link its own 44 px text button (board m-ux-medium P5d); "Already have one?" stays plain text. */}
       <View style={styles.footer}>
-        <Text style={nightText.muted}>Already have one?</Text>
+        <Text style={text.muted}>Already have one?</Text>
         <NightLink label="Sign in" onPress={() => navigation.navigate("Login", { email: email.trim() })} />
       </View>
     </NightScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  side: { width: 40 },
-  title: { marginTop: 26 },
-  lead: { marginTop: 8 },
-  form: { marginTop: 28, gap: 12 },
-  meter: { marginTop: 12 },
-  bars: { flexDirection: "row", gap: 5 },
-  bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "rgba(255, 255, 255, 0.12)" },
-  hint: { marginTop: 8, fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
-  error: { marginTop: 18 },
-  submit: { marginTop: 24 },
-  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },
-});
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    side: { width: 40 },
+    title: { marginTop: 26 },
+    lead: { marginTop: 8 },
+    form: { marginTop: 28, gap: 12 },
+    meter: { marginTop: 12 },
+    bars: { flexDirection: "row", gap: 5 },
+    bar: { flex: 1, height: 4, borderRadius: 2, backgroundColor: dark ? "rgba(255, 255, 255, 0.12)" : "rgba(15, 23, 42, 0.10)" },
+    hint: { marginTop: 8, fontSize: 14, fontFamily: nightFonts.regular, color: c.muted },
+    error: { marginTop: 18 },
+    submit: { marginTop: 24 },
+    footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },
+  });

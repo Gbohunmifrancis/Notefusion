@@ -16,6 +16,7 @@ import { logAnalyticsEvent } from "../lib/analytics";
 import { isFirstSession } from "../lib/appReady";
 import { isDialogShowing, showDialog } from "../lib/dialog";
 import { WHATS_NEW_KEY, shouldShowWhatsNew } from "../lib/whatsNew";
+import { welcomePaywallHolds } from "../lib/welcomePaywallHold";
 import type { RootStackParams } from "../navigation/types";
 
 async function whatsNewSeen(): Promise<boolean> {
@@ -45,6 +46,8 @@ export function useWhatsNew(): void {
       let live = true;
       const timer = setTimeout(() => {
         void (async () => {
+          // The welcome paywall comes first, and nothing rises over it; Home's next visit asks again.
+          if (welcomePaywallHolds()) return;
           const seen = await whatsNewSeen();
           if (!live || !shouldShowWhatsNew({ platform: Platform.OS, seen, firstLaunch: isFirstSession(), dialogOpen: isDialogShowing(), anywhere: Listen.getAnywhere() !== null }))
             return;

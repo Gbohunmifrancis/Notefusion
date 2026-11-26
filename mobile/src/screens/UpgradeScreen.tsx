@@ -192,6 +192,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
   const forLimit = route?.params?.reason === "limit";
   // A plan already chosen, by a row of the limit sheet that showed its price.
   const askedPlanId = route?.params?.planId;
+  // That plan's checkout started as soon as the plans have loaded (the welcome paywall's "Get Pro").
+  const buyAsked = route?.params?.buy === true && askedPlanId ? (askedPlanId as string) : null;
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -235,6 +237,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
   };
   const [restoring, setRestoring] = useState(false);
   const [refreshing, setRefreshing] = useState(false); // pull-to-refresh
+  // This opening's own read of the plans has answered (a cached list shows at once but is not what a purchase uses).
+  const [loadedOnce, setLoadedOnce] = useState(false);
 
   // Guards against setState after the screen unmounts mid-poll.
   const mounted = useRef(true);
@@ -274,6 +278,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
       setSelectedId((cur) =>
         cur && (planList.some((p) => p.id === cur) || choirSold.some((p) => p.id === cur)) ? cur : preferred?.id ?? null,
       );
+      // Only a read that answered: a failed one leaves any cached list on screen but never starts a purchase from it.
+      setLoadedOnce(true);
     } catch {
       // A failed load leaves the empty state; the retry button re-runs this.
     } finally {
@@ -659,6 +665,17 @@ export function UpgradeScreen({ navigation, route }: Props) {
       }),
     [navigation],
   );
+  // Opened to buy a plan at once (`buy`): its checkout starts once, after this opening's read of what is on sale and
+  // of the membership, exactly as Pay would start it. A member, or a plan no longer on sale, is left on the screen.
+  const buyStarted = useRef(false);
+  useEffect(() => {
+    if (!buyAsked || buyStarted.current || !loadedOnce) return;
+    buyStarted.current = true;
+    if (isActive || !plans.some((p) => p.id === buyAsked)) return;
+    void handleUpgrade(buyAsked);
+    // handleUpgrade reads this render's plans, membership and seller.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buyAsked, loadedOnce, isActive, plans]);
   // The one-song purchase, for a free account only (the server hides it from members too); listed
   // first, beside Pro, as the smallest thing to buy.
   const singlePlan =

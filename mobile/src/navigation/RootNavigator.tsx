@@ -20,6 +20,7 @@ import { HelpScreen } from '../screens/HelpScreen';
 import { SupportChatScreen } from '../screens/SupportChatScreen';
 import { AssistantScreen } from '../screens/AssistantScreen';
 import { UpgradeScreen } from '../screens/UpgradeScreen';
+import { WelcomePaywallScreen } from '../screens/WelcomePaywallScreen';
 import { LinkScreen } from '../screens/LinkScreen';
 import { ListenScreen } from '../screens/ListenScreen';
 import { ChoirScreen } from '../screens/ChoirScreen';
@@ -228,6 +229,13 @@ export function RootNavigator() {
               name="Upgrade"
               component={UpgradeScreen}
               options={{ presentation: 'card', animation: 'slide_from_bottom' }}
+            />
+            {/* Pro offered once to a new account, over Home (lib/useWelcomePaywall): the whole screen, no gesture
+                away but its own buttons and Back. */}
+            <Stack.Screen
+              name="WelcomePaywall"
+              component={WelcomePaywallScreen}
+              options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
             <Stack.Screen
               name="Choir"

@@ -14,7 +14,8 @@
  *
  * The preference is Night, Day or "system" (the phone's own light/dark setting, read live
  * with `useColorScheme`); `mode` is always the one it resolves to, so every screen that
- * reads it is unchanged. Night stays the default: nothing stored means Night, as before.
+ * reads it is unchanged. Nothing stored means Night, as before, except on a fresh install (onboarding not yet
+ * seen), which follows the phone ("system"), so the first run matches its light/dark setting.
  */
 
 import React, {
@@ -27,6 +28,7 @@ import React, {
 } from "react";
 import { StyleSheet, useColorScheme } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onboarding } from "./onboarding";
 import {
   adminPaletteFor,
   paletteFor,
@@ -70,9 +72,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     AsyncStorage.getItem(STORAGE_KEY)
-      .then((stored) => {
-        if (!cancelled && (stored === "light" || stored === "dark" || stored === "system")) {
+      .then(async (stored) => {
+        if (cancelled) return;
+        if (stored === "light" || stored === "dark" || stored === "system") {
           setPreferenceState(stored);
+          return;
+        }
+        // Nothing chosen: a fresh install (onboarding not yet seen) follows the phone, and that is written, so the
+        // look the person met on their first run is the one they keep after onboarding (and the splash reads it);
+        // anyone who has been through onboarding with nothing stored keeps Night, the default.
+        if (!(await onboarding.seen()) && !cancelled) {
+          setPreferenceState("system");
+          AsyncStorage.setItem(STORAGE_KEY, "system").catch(() => undefined);
         }
       })
       .catch(() => undefined) // an unreadable preference just means the default

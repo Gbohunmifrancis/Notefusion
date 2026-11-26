@@ -4,13 +4,15 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { GoogleG } from "../components/night/GoogleG";
 import { NightButton } from "../components/night/NightButton";
 import { NightField } from "../components/night/NightField";
-import { BackButton, ErrorNote, Mark, NightLink, NightScreen, OrRule, nightText, pressedLink } from "../components/night/NightUI";
+import { BackButton, ErrorNote, Mark, NightLink, NightScreen, OrRule, useNightStyles, useNightText, pressedLink, canvasMarkColor } from "../components/night/NightUI";
+import { useNight } from "../lib/useNight";
 import { useAuth } from "../lib/auth";
 import { toApiError } from "../api/client";
 import { NOT_AN_EMAIL, contactUsUrl, googleFailure, looksLikeEmail, missesAfter, offersReset } from "../lib/authErrors";
 import { tokenStore } from "../lib/tokenStore";
 import { googleAuthConfigured } from "../lib/env";
 import { loginGoogleFirst } from "../lib/welcomeChoices";
+import type { NightPalette } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParams, "Login">;
@@ -18,6 +20,9 @@ type Props = NativeStackScreenProps<AuthStackParams, "Login">;
 /** Sign in with email and password, or Google; whichever this phone signed in with last comes first. */
 export function LoginScreen({ navigation, route }: Props) {
   const { signIn, signInWithGoogle } = useAuth();
+  const { c, dark } = useNight();
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   const passwordRef = useRef<TextInput>(null);
 
   const [email, setEmail] = useState(route.params?.email ?? "");
@@ -109,15 +114,15 @@ export function LoginScreen({ navigation, route }: Props) {
       header={
         <>
           {navigation.canGoBack() ? <BackButton onPress={() => navigation.goBack()} /> : <View style={styles.side} />}
-          <Mark height={26} />
+          <Mark height={26} color={canvasMarkColor(c, dark)} />
           <View style={styles.side} />
         </>
       }
     >
-      <Text style={[nightText.h1, styles.title]} accessibilityRole="header">
+      <Text style={[text.h1, styles.title]} accessibilityRole="header">
         Welcome back
       </Text>
-      <Text style={[nightText.lead, styles.lead]}>Sign in to your sheets and folders.</Text>
+      <Text style={[text.lead, styles.lead]}>Sign in to your sheets and folders.</Text>
 
       {/* The ways in wait, unseen, for how this phone last signed in (a moment): their order hangs on it. */}
       <View style={[styles.ways, !methodKnown && styles.waiting]} pointerEvents={methodKnown ? "auto" : "none"}>
@@ -173,7 +178,7 @@ export function LoginScreen({ navigation, route }: Props) {
           hitSlop={{ top: 12, bottom: 14, left: 12, right: 12 }}
           accessibilityRole="button"
         >
-          <Text style={nightText.link}>Forgot password?</Text>
+          <Text style={text.link}>Forgot password?</Text>
         </Pressable>
 
         {error && (
@@ -211,7 +216,7 @@ export function LoginScreen({ navigation, route }: Props) {
 
       {/* The link its own 44 px text button (board m-ux-medium P5d); "New here?" stays plain text. */}
       <View style={styles.footer}>
-        <Text style={nightText.muted}>New here?</Text>
+        <Text style={text.muted}>New here?</Text>
         <NightLink
           label="Create an account"
           onPress={() => navigation.navigate("Register", { email: email.trim() })}
@@ -222,18 +227,19 @@ export function LoginScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  side: { width: 40 },
-  title: { marginTop: 26 },
-  lead: { marginTop: 8 },
-  ways: { marginTop: 30 },
-  form: { gap: 12 },
-  forgot: { alignSelf: "flex-end", marginTop: 12 },
-  /** Button's own disabled dim, for the bare link while another way in is under way. */
-  held: { opacity: 0.4 },
-  error: { marginTop: 18 },
-  submit: { marginTop: 22 },
-  /** Laid out but unseen while the last way in is read. */
-  waiting: { opacity: 0 },
-  footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },
-});
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    side: { width: 40 },
+    title: { marginTop: 26 },
+    lead: { marginTop: 8 },
+    ways: { marginTop: 30 },
+    form: { gap: 12 },
+    forgot: { alignSelf: "flex-end", marginTop: 12 },
+    /** Button's own disabled dim, for the bare link while another way in is under way. */
+    held: { opacity: 0.4 },
+    error: { marginTop: 18 },
+    submit: { marginTop: 22 },
+    /** Laid out but unseen while the last way in is read. */
+    waiting: { opacity: 0 },
+    footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginTop: 12 },
+  });
