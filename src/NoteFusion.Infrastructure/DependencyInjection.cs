@@ -51,6 +51,7 @@ public static class DependencyInjection
         Assistant.AssistantDependencyInjection.AddAssistant(services, configuration);
         Ads.MetaConversionsDependencyInjection.AddMetaConversions(services, configuration);
         services.AddOffers(configuration);
+        Email.Broadcasts.BroadcastsDependencyInjection.AddEmailBroadcasts(services, configuration);
         services.AddPracticeReminders(configuration);
         Push.TipPushDependencyInjection.AddTipPushes(services, configuration);
         // Closed accounts: erased 30 days after their owners close them, unless a legal hold keeps them.

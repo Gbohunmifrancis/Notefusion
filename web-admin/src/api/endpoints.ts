@@ -473,13 +473,25 @@ export interface ComposeEmailResult {
   from: string;
   sent: number;
   failed: string[];
+  /** A template only: accounts that turned email from us off, not written to. */
+  skipped?: string[] | null;
 }
 
 export const getComposeEmailInfo = (signal?: AbortSignal) =>
   request<ComposeEmailInfo>("/api/admin/inbox/compose", signal ? { signal } : {});
 
 /** A plain letter to anyone from a name at the sending domain (asks for a fresh unlock). */
-export const composeEmail = (letter: { fromLocal: string; fromName: string; to: string[]; subject: string; body: string }) =>
+export const composeEmail = (letter: {
+  fromLocal: string;
+  fromName: string;
+  to: string[];
+  subject: string;
+  body: string;
+  /** With a template from the email library: its key, the picture chosen (null for none) and the heading. */
+  templateKey?: string;
+  imageKey?: string | null;
+  heading?: string;
+}) =>
   request<ComposeEmailResult>("/api/admin/inbox/compose", { method: "POST", body: letter });
 
 export const replyToEmail = (id: string, subject: string, bodyHtml: string) =>

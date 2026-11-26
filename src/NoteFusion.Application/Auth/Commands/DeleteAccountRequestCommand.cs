@@ -180,9 +180,9 @@ public sealed class DeleteAccountRequestCommandHandler
             await _email.SendAccountDeletionAsync(
                 new EmailRecipient(user.Email, user.FullName),
                 subject: SentMailPrivacy.DeletionConfirmSubject,
-                heading: "Account Deletion Request",
-                bodyHtml: "Hello,\n\nWe received a request from the web deletion portal to delete your NoteFusion account and all its musical transcriptions and recordings.\n\nTo confirm, tap the button below. Your account closes at once; it is kept for 30 days, then it and all its data are deleted. Within those 30 days you can write to hello@notefusion.studio to ask for it back.\n\nIf you did not request account deletion, you can ignore this email — your account and data remain safe.",
-                ctaText: "Confirm Deletion",
+                heading: "Confirm your account deletion",
+                bodyHtml: "We received a request to delete your NoteFusion account and all its transcriptions and recordings.\n\nTo confirm, use the button below. Your account closes at once and is kept for 30 days, then it and all its data are deleted. Within those 30 days you can write to hello@notefusion.studio to ask for it back.\n\nDidn't ask for this? Ignore this email. Your account and data stay safe.",
+                ctaText: "Confirm deletion",
                 ctaUrl: confirmationUrl,
                 ct: cancellationToken);
         }
@@ -208,8 +208,8 @@ public sealed class DeleteAccountRequestCommandHandler
             await _email.SendAccountDeletionAsync(
                 new EmailRecipient(user.Email, user.FullName),
                 subject: "Your NoteFusion account is closed",
-                heading: "Account Deletion Confirmation",
-                bodyHtml: "Your NoteFusion account is closed, as you asked, and you have been signed out everywhere. It is kept for 30 days; after that your account, profile and all saved musical transcriptions and recordings are deleted from our servers.\n\nChanged your mind, or did not make this request? Write to hello@notefusion.studio within 30 days and we can restore it.",
+                heading: "Your account is closed",
+                bodyHtml: "Your NoteFusion account is closed, as you asked, and you have been signed out everywhere. It is kept for 30 days. After that your account, profile and all saved transcriptions and recordings are deleted from our servers.\n\nChanged your mind, or didn't make this request? Write to hello@notefusion.studio within 30 days and we can restore it.",
                 ctaText: "Visit NoteFusion",
                 ctaUrl: "https://notefusion.studio",
                 ct: ct);

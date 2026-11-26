@@ -73,7 +73,8 @@ public static class EmailBudget
         or EmailKind.Outreach
         or EmailKind.Offer
         or EmailKind.SupportFollowUp
-        or EmailKind.AdvisorFollowUp;
+        or EmailKind.AdvisorFollowUp
+        or EmailKind.Announcement;
 
     /// <summary>The windows that have a limit, shortest first.</summary>
     /// <summary>Anyone can have one sent to any address: the sign-up form's code and its "already registered" notice.</summary>

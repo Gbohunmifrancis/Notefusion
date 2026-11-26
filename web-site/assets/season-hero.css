@@ -30,7 +30,8 @@
 :root[data-season="christmas"] .hero h1 .season-hero-l2 { color: #f3dfb4; }
 :root[data-season="christmas"] .hero .lead { font-size: clamp(20px, 5vw, 26px); line-height: 1.35; max-width: 26ch; margin: 0 0 28px; color: #dbe3f2; }
 :root[data-season="christmas"] .hero .try-main .btn { min-height: 60px; font-size: 18px; padding: 0 26px; border-radius: 14px; }
-:root[data-season="christmas"] .hero .try-main .btn-primary { box-shadow: 0 10px 30px rgba(37, 99, 235, .45); }
+/* The key's glow, a little stronger on the winter night (keys.css reads it). */
+:root[data-season="christmas"] .hero .try-main .btn-primary { --key-glow-here: rgba(47, 123, 255, .6); }
 :root[data-season="christmas"] .hero .try-link summary { font-size: 16px; }
 :root[data-season="christmas"] .hero .try-note { font-size: 15px; color: #aeb8cb; margin-top: 10px; }
 :root[data-season="christmas"] .hero .try-section:empty, :root[data-season="christmas"] .hero .try-status:empty { display: none; }

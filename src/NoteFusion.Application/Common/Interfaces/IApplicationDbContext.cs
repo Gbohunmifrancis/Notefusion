@@ -142,6 +142,8 @@ public interface IApplicationDbContext
 
     /// <summary>Each person's queued, sent or skipped copy of an offer's email, and whether its button was clicked.</summary>
     DbSet<OfferEmail> OfferEmails { get; }
+    DbSet<EmailBroadcast> EmailBroadcasts { get; }
+    DbSet<EmailBroadcastRecipient> EmailBroadcastRecipients { get; }
 
     /// <summary>NoteFusion's own Instagram and TikTok accounts, connected from the console's Social page.</summary>
     DbSet<SocialConnection> SocialConnections { get; }

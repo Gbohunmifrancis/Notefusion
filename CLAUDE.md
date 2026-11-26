@@ -1079,9 +1079,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   in the browser (`assets/practice-arcade.js`, `nf.arcade.<game>`). The phone plays the same arcade (`lib/practiceArcade.ts`,
   a port with the same tests; `lib/arcadeStore` keeps `nf.arcade.<game>` in AsyncStorage; `PracticeGameScreen` takes
   `nextLevel` stage after stage, a level-up screen when it rises) and falls back to one-off deals against a server that sends no level.
-  The hub is game-coloured (Duolingo-like, web): a top bar of level, streak, XP and quests; the unit's banner and its drills as
-  a winding path of stops (done, START, locked, the unit's chest; Playful's Doh beside START); chunky fills on a darker lip in
-  green, blue, orange, cyan and pink (`--gg-*` in practice-view.css, never Pro gold, the choir's violet or red).
+  The game colours (`--gg-*` in practice-view.css: chunky fills on a darker lip in green, blue, orange, cyan and pink, never
+  Pro gold, the choir's violet or red) are the web's game and mode screens' (a mode's path of stops, the arcade's levels);
+  the web hub itself wears the phone's quiet look (below).
   Daily quests (`DailyQuests`, read off the day's session rows like XP, the same three for everyone that day: a warm-up, an
   effort, a quality one; progress `quests`): all three done opens the day's chest, `PracticeRules.QuestChestXp` (20) on top of
   the daily cap in `PracticeMath.XpByDay`, so the take that finishes them earns it (the web says "Chest opened!").
@@ -1090,7 +1090,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `TempoStep` quicker up to `MaxTempo` and never a note under `ShortestNoteSeconds`, every key, and lines of two joined and
   labelled afresh by the solfa engine (`DrillCatalogue.EngineLabels`; one it would label differently in any key is left out);
   Playful's own three units of its gentle tunes, plain beats and held notes only. Codes `mf3u5-a+b`/`mp2u1-a+b`.
-  The tab is quiet on the phone (the unslopped redesign; the web's hub stays game-coloured): "Practice" in Geist medium
+  The tab is quiet on the phone (the unslopped redesign) and the web's hub mirrors it (`assets/practice-view.js`/`.css`, the
+  pure `assets/practice-look.js` ↔ `lib/practiceLook.ts`, same tests; the objects as small WebP in
+  `assets/practice-objects/`; Your progress a page of its own in the view's place): "Practice" in Geist medium
   with the track as a raised "Playful ▾" button; one stats line (`PracticeTopBar`: 3D flame + days, heart, jewel + XP,
   ribbon + grade, numbers in JetBrains Mono; opens `PracticeProgress`: `components/practice/ProgressCards`, stat cards,
   week, badges); the unit as a modulator (`UnitCard`: "Grade 1 · Unit 1 of 3", a column of the scale's rungs a semitone
@@ -1654,6 +1656,29 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   or not, from any name at the sending domain (`OutgoingLetter`, `BrandedEmailTemplate.Letter`: no logo, the admin's words, links
   made clickable; `EmailMessage.FromAddress`, replies to that From; the From remembered per browser, `nf.console.composeFrom`), up to
   20 addresses each its own copy, refused whole (`EMAIL_LIMIT_REACHED`) when it would pass any window's limit, in the audit log.
+  Every branded email is one standard shell (`BrandedEmailTemplate.Layout`, restyled 26 Nov 2026): the blue mark
+  (`web-site/email/logo-blue.png`) and live wordmark over a white 600 px card, an optional picture across its top
+  (`EmailHero`), one short heading, a few short paragraphs, one bulletproof button, a quiet footer (`MarketingFooter` on
+  offers, founder notes and templates: why it came, the one-click unsubscribe, the postal address); dark-mode classes; never a
+  dash as punctuation in a subject, body or plain-text part (`EmailTemplateLibraryTests` renders every email and fails on
+  one; `NF_EMAIL_DUMP_DIR` writes them all as HTML). The email library (`Application/Inbox/Templates/EmailTemplates`, the
+  one list): templates ("1,000 users"; Christmas: "the carols are ready", "learn your part", "Merry Christmas") with their
+  words (subject, heading and body editable, the button fixed) and the pictures each allows, files in `web-site/email/`
+  (`1k-*.jpg` the five 1,000 flyers, `xmas-*.jpg`, each under 200 KB, alt text kept), or none; a picture key is checked
+  against its template (`EMAIL_IMAGE_NOT_ALLOWED`) so no outside address is ever embedded. `GET /api/admin/mail/templates`,
+  `POST …/templates/preview` (the sender's own renderer, `IAnnouncementEmailRenderer`); Write takes `templateKey`/`imageKey`/
+  `heading` too (`BrandedEmailTemplate.Announcement`, from the admin's From, an account's copy with the founder-notes
+  unsubscribe, an account that turned email off skipped). Mail's Everyone tab (`?box=everyone`, `BroadcastPanel`): "Send
+  to everyone" (`POST /api/admin/mail/broadcasts`, fresh unlock, audit `SendBroadcast`; `…/{id}/stop`, `StopBroadcast`)
+  queues one `EmailBroadcastRecipient` per account (`EmailBroadcast`; unique broadcast+account; `BroadcastAudience`: active,
+  verified, not closed, not opted out, admins and `IsInternal` only when ticked; the count shown first,
+  `GET …/broadcasts/audience`), refused without `Email__PostalAddress` (`BROADCAST_POSTAL_ADDRESS_MISSING`) or with the same
+  template's unstopped send under 180 days old (`BROADCAST_ALREADY_SENT`). `EmailBroadcastWorker` (`BroadcastService`,
+  `Broadcasts__Enabled`/`__BatchSize` 100/`__IntervalMinutes` 5) sends them as `EmailKind.Announcement`, optional mail the
+  quota holds (the run stops at the first "no", no try spent), 09:00 to 19:00 in each person's own zone, each checked again
+  at their turn (opted out, closed: skipped), a refused one tried twice; `GET …/broadcasts` shows queued/sent/skipped/failed
+  and the days left at the quota's optional room a day (`BroadcastRules.PerDay`). The console's CSP lets images come from
+  `https://notefusion.studio` itself (the library's thumbnails).
 - Closing an account is not erasing it (`Application/Me/AccountClosure`): the owner's Delete (app `DELETE /api/me`, the web
   app's link and `/delete-account`, `DeleteMyAccountCommand`/`DeleteAccountRequestCommand`) closes it (`User.ClosedAtUtc`:
   inactive, every token issued before refused, refresh tokens revoked, phones and browsers dropped, its share and folder
@@ -1830,6 +1855,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   signed-in person's access token that has run out is renewed before the chat speaks, by asking app.js (`window.NfSession.renew`,
   the one place the single-use refresh token is spent), so a quiet spell does not turn them into a visitor; a stream
   that ends as it opens is retried after 2 s and 4 s, then left to the poll (`reopenAfter`).
+  Every call to action on the site and in /app is the phone's NightButton in CSS (`web-site/assets/keys.css`, loaded last on
+  every page, `--key-*` tokens): the blue primary on a lip it sinks onto, a top gloss and its glow (a sheen on the few that
+  lead a screen), Pro's gold and the solid key alike, quiet buttons the lip and press only; `#view-practice` keeps its own.
+  /app feels native through night.css "Native feel" (no overscroll, unselectable chrome, a safe-area top bar, rows that
+  press, every dialog a bottom sheet on a phone) and app.js `glideTo` (View Transitions between views, else `.view-in`)
+  with an 8 ms `navigator.vibrate` tick on a primary tap where there is one.
 
 ## Commands
 

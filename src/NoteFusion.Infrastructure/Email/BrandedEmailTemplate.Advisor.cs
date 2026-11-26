@@ -38,7 +38,7 @@ public sealed partial class BrandedEmailTemplate
             to.Email,
             to.Name,
             email.Subject,
-            Layout(email.Subject, preheader, email.Subject, html, cta, email.UnsubscribeUrl),
+            Layout(email.Subject, preheader, email.Subject, html, cta, new MarketingFooter(email.UnsubscribeUrl, null, NoteReason)),
             Footer(text),
             ReplyTo: email.ReplyTo,
             FromName: $"{email.FromName} from NoteFusion",

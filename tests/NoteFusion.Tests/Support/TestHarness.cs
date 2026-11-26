@@ -491,6 +491,22 @@ public sealed class RecordingEmailSender : IEmailSender
             ? NoteFusion.Shared.Results.Result.Failure(refused)
             : NoteFusion.Shared.Results.Result.Success());
     }
+
+    /// <summary>The email library templates sent, with what each said and its kind; <see cref="AnnouncementError"/> makes delivery fail.</summary>
+    public List<(EmailRecipient To, NoteFusion.Application.Inbox.Templates.AnnouncementEmail Email, NoteFusion.Core.Enums.EmailKind Kind)> Announcements { get; } = [];
+
+    /// <summary>When set, template sends report exactly this error (and are still recorded).</summary>
+    public NoteFusion.Shared.Results.Error? AnnouncementError { get; set; }
+
+    public Task<NoteFusion.Shared.Results.Result> SendAnnouncementAsync(
+        EmailRecipient to, NoteFusion.Application.Inbox.Templates.AnnouncementEmail email, NoteFusion.Core.Enums.EmailKind kind, CancellationToken ct = default)
+    {
+        Sent.Add(("announcement", to));
+        Announcements.Add((to, email, kind));
+        return Task.FromResult(AnnouncementError is { } refused
+            ? NoteFusion.Shared.Results.Result.Failure(refused)
+            : NoteFusion.Shared.Results.Result.Success());
+    }
 }
 
 /// <summary>

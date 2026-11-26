@@ -6,10 +6,6 @@
 /* Play: Practice's warm accent for the Playful track. Never the Pro amber (--premium), which is Pro's alone. */
 :root { --play: #C2410C; --play-soft: rgba(249, 115, 22, 0.08); --play-line: rgba(249, 115, 22, 0.35); }
 :root[data-theme="dark"] { --play: #FB923C; --play-soft: rgba(251, 146, 60, 0.12); --play-line: rgba(251, 146, 60, 0.40); }
-/* Playful's warmth sits in one place, its drill card: a warm fill top to bottom (no orange border, eyebrow or chips
-   round it), its eyebrow in deep warm ink (6.5:1 on the fill's end), the notes white bubbles. The phone's tokens. */
-:root { --play-hero-from: #FFF7F0; --play-hero-to: #FFE8D6; --play-ink: #8A3B12; --play-chip: #FFFFFF; }
-:root[data-theme="dark"] { --play-hero-from: #241A15; --play-hero-to: #3A2417; --play-ink: #FDBA74; --play-chip: rgba(255, 255, 255, 0.08); }
 /* The Christmas season (drawn only while it is on): pine as a tint, candle ivory for small labels on Night (pine on
    Day). Never the Pro amber, and never a second accent. The same values as season.css and the phone's theme. */
 :root { --pine: #1F6B50; --pine-soft: rgba(31, 107, 80, 0.09); --pine-line: rgba(31, 107, 80, 0.22); --candle: #1F6B50; }
@@ -58,26 +54,16 @@
 .dl-shut { visibility: hidden; }
 .dl-fx { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .dl-piece { position: absolute; left: 0; top: 0; height: auto; visibility: hidden; will-change: transform, opacity; }
-.pv-eyebrow { margin: 0; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--blue-dark); }
 .pv-title { font-size: 1.1rem; font-weight: 700; }
 .pv-meta { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
 /* Where the drill sits on the practice path: "Grade 2 · Unit 3 · 4 of 6" and a thin bar through the unit. */
-.pv-path { margin: 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
-.pv-drill .pv-unit-bar { height: 3px; margin-top: -4px; }
 /* A unit or grade finished: a short card above the marks (the toast or burst plays too). */
 .pv-tip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--blue-soft); }
 .pv-tip p { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--ink); }
 .pv-tip .pv-tip-doh { flex: none; }
-.pv-milestone { padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--blue); background: var(--blue-soft); }
+.pv-milestone { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--wash); }
 .pv-milestone strong { display: block; color: var(--ink); }
 .pv-milestone p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
-.pv-tiles { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; padding: 0; list-style: none; }
-.pv-tiles li {
-  min-width: 46px; min-height: 46px; padding: 8px 10px; display: flex; align-items: center; justify-content: center;
-  border-radius: 8px; border: 1.5px solid var(--line-strong); background: var(--wash);
-  font-family: var(--font-mono, ui-monospace, monospace); font-size: 1.2rem; font-weight: 600; color: var(--ink);
-}
-.pv-tiles li.on { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); }
 .pv-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
 .pv-actions .btn { width: 100%; min-height: 48px; justify-content: center; }
 .pv-actions .btn.pv-wide { grid-column: 1 / -1; }
@@ -123,7 +109,8 @@
 .pv-days .none .dot { opacity: 0.4; }
 
 /* ── Badges: two columns on a phone, more as the screen widens ───────────── */
-.pv-section { font-size: 1.05rem; margin: 6px 0 -2px; }
+/* A section's heading on the page: medium weight, sentence case (the phone's). */
+.pv-section { font-size: 1.0625rem; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; margin: 6px 0 -2px; color: var(--ink); }
 .pv-badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .pv-badge { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
 /* Not earned yet: the picture fades (it is drawn grey already); the words stay readable, as the list's do. */
@@ -137,15 +124,7 @@
 .pv-note { margin: 4px 0 0; font-size: 0.8125rem; color: var(--muted); line-height: 1.5; }
 
 /* ── Tracks: the pill, the picker (Playful / Focused, a style never an age) ── */
-.pv-top { display: flex; justify-content: flex-end; margin-bottom: -4px; }
-.pv-track-pill {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: 999px;
-  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
-}
-.pv-track-pill .ic { width: 16px; height: 16px; color: var(--blue-dark); }
-.pv-track-pill .pv-swap { width: 14px; height: 14px; color: var(--muted); }
-.pv-track-pill { padding-left: 8px; }
-.pv-track-pill:focus-visible, .pv-option:focus-visible, .pv-keep:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pv-option:focus-visible, .pv-keep:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .pv-picker { display: flex; flex-direction: column; gap: 12px; }
 .pv-picker-head { display: flex; align-items: center; gap: 12px; }
 .pv-picker-head .pv-meta { margin-top: 4px; }
@@ -212,18 +191,6 @@
 /* The carols' path screen (practice-carols.js) speaks through Doh in a bubble. */
 .pv-buddy { display: flex; align-items: center; gap: 6px; }
 .pv-buddy-bubble { flex: 1; margin: 0; padding: 10px 14px; border-radius: 14px 14px 14px 4px; background: var(--surface); border: 1px solid var(--line); font-weight: 600; font-size: 0.9rem; line-height: 1.45; color: var(--ink); }
-.is-playful .pv-drill { border: 0; background: linear-gradient(165deg, var(--play-hero-from), var(--play-hero-to)); }
-.is-playful .pv-drill .pv-eyebrow { color: var(--play-ink); }
-.is-playful .pv-drill .pv-title { font-size: 1.4rem; letter-spacing: -0.015em; }
-.is-playful .pv-drill .pv-unit-bar { height: 6px; margin-top: 0; background: var(--play-line); }
-.is-playful .pv-drill .pv-unit-bar i { background: var(--play); }
-.is-playful .pv-tiles { gap: 10px; }
-.is-playful .pv-tiles li {
-  min-width: 58px; min-height: 58px; border-radius: 29px; font-size: 1.5rem; border: 2.5px solid transparent; background: var(--play-chip);
-  box-shadow: 0 3px 8px rgba(138, 59, 18, 0.12);
-}
-.is-playful .pv-tiles li.on { border-color: var(--blue); background: var(--play-chip); color: var(--blue-dark); }
-.is-playful .pv-drill .btn-ghost { background: var(--play-chip); border-color: transparent; }
 .pv-stars-result { margin-top: 4px; padding: 16px 14px; border-radius: 14px; background: var(--play-soft); border: 1.5px solid var(--play-line); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
 .pv-stars { display: flex; justify-content: center; }
 .pv-star-word { margin: 0; font-size: 1.4rem; font-weight: 700; color: var(--ink); }
@@ -296,70 +263,21 @@
 /* Doh cheering in a reward moment (assets/moments.js): the drill card's own Doh steps aside, one Doh on screen. */
 body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 
-/* ── The two small cards at the top: streak and level, each led by its 3D art ── */
-.pv-progline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: 10px; }
-.pv-progcard { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 64px; padding: 10px 12px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
-.pv-progcard-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 0.75rem; color: var(--muted); }
-.pv-progcard-text strong { font-size: 0.95rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-progcard-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pv-minibar { display: block; width: 100%; height: 5px; border-radius: 3px; background: var(--wash); overflow: hidden; }
-.pv-minibar i { display: block; height: 100%; border-radius: inherit; background: var(--blue); }
-.pv-pill-ic { display: inline-flex; width: 20px; height: 20px; color: var(--play); }
 .pv-mic-ic svg { display: block; width: 100%; height: 100%; }
 
-/* ── More ways to practise: one quiet list (board 6a) ────────────────────── */
 /* A mode's screen has its own top bar: the view's heading steps aside while one is open. */
 .pv-in-mode > .page-head { display: none; }
-.pv-modes { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.pv-modes-head { display: flex; align-items: center; gap: 10px; }
-.pv-modes-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pv-modes-head .pv-section { margin: 0; }
-.pv-modes-doh { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
-/* Two columns of tiles, each the mode's icon, its name and one line; ink icons on neutral tiles on both tracks, so
-   the blue stays on the one thing to press and Playful's warmth in its drill card. */
-.pv-mode-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.pv-mode-list li { display: flex; min-width: 0; }
-.pv-mode-row {
-  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; min-height: 118px; padding: 12px;
-  border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer;
-}
-.pv-mode-row:hover { background: var(--wash); }
-.pv-mode-row:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.pv-mode-tile { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 10px; flex: none; border-radius: 12px; background: var(--wash); color: var(--ink); }
-.pv-mode-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.pv-mode-text strong { font-size: 0.95rem; font-weight: 600; }
-.pv-mode-text span { font-size: 0.8rem; color: var(--muted); line-height: 1.35; }
-.pv-mode-value { position: absolute; top: 14px; right: 12px; font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
-.pv-mode-chev { display: none; }
 
 /* ── Wider screens ───────────────────────────────────────────────────────── */
 @media (min-width: 641px) {
   .pv { gap: 18px; }
   .pv .pv-stat { padding: 20px; }
-  .pv-actions { display: flex; flex-wrap: wrap; }
-  .pv-actions .btn { width: auto; min-width: 160px; }
   .pv-badges { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pv-stickers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pv-toast { left: auto; right: 24px; bottom: 24px; width: min(380px, calc(100vw - 48px)); }
 }
 @media (min-width: 1100px) { .pv-badges { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
-/* The arcade: the quick games as three coloured tiles, each with its level; a game's screen is practice-games.css. */
-.pv-games { margin: 8px 0 20px; }
-.pv-games-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.pv-games-note { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.pv-game-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.pv-game {
-  display: flex; flex-direction: column; gap: 4px; min-height: 112px; padding: 12px 10px 14px; border-radius: 18px; border: 0;
-  background: var(--g-fill); color: var(--g-ink); box-shadow: 0 5px 0 var(--g-lip); font: inherit; text-align: left; cursor: pointer;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
-}
-.pv-game:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--g-lip); }
-.pv-game:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.pv-game strong { font-size: 0.98rem; font-weight: 800; line-height: 1.2; }
-.pv-game span:last-child { font-size: 0.8rem; font-weight: 700; line-height: 1.3; opacity: 0.85; }
-.pv-game .pv-game-ic { width: 28px; height: 28px; margin-bottom: 4px; color: currentColor; }
-.pv-game .pv-game-ic .ic { width: 28px; height: 28px; }
 
 
 
@@ -390,25 +308,10 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .gg-cyan { --g-fill: var(--gg-cyan); --g-lip: var(--gg-cyan-lip); --g-ink: var(--gg-cyan-ink); }
 .gg-pink { --g-fill: var(--gg-pink); --g-lip: var(--gg-pink-lip); --g-ink: var(--gg-pink-ink); }
 
-/* The top bar: level, streak, XP and quests in one row of chunky counters, the style pill under it. */
-.pv-gtop { display: flex; flex-direction: column; gap: 8px; }
-.pv-gtop .pv-track-pill { align-self: flex-end; min-height: 36px; padding: 4px 12px 4px 8px; font-size: 0.8rem; }
-.pv-gbar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px 12px; border-bottom: 2px solid var(--line); }
-.pv-gbar-item { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 0; font-weight: 800; font-size: 1rem; color: var(--ink); }
-.pv-gbar-item b { font-weight: 800; white-space: nowrap; }
-.pv-gbar-item.is-level b { overflow: hidden; text-overflow: ellipsis; max-width: 6.5em; color: var(--blue-dark); }
-.pv-gbar-item.is-streak.is-on b { color: var(--gg-orange-lip); }
-:root[data-theme="dark"] .pv-gbar-item.is-streak.is-on b { color: var(--gg-orange); }
-.pv-gbar-item.is-xp b { color: var(--gg-cyan-lip); }
-:root[data-theme="dark"] .pv-gbar-item.is-xp b { color: var(--gg-cyan); }
-.pv-gem { display: inline-grid; color: var(--gg-gem); }
-.pv-gbar-item.is-quests { padding: 0 10px; border: 2px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-weight: 800; cursor: pointer; color: var(--ink); }
-.pv-gbar-item.is-quests:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .pv-chest { display: inline-grid; color: var(--gg-orange); }
 .pv-chest.is-open { color: var(--gg-green); }
 
 /* The unit as a winding path: its banner, then stops snaking down, the one to sing pulsing with START. */
-.pv-path-map { display: flex; flex-direction: column; gap: 6px; }
 .pv-unit-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 18px;
   background: var(--g-fill); color: var(--g-ink); box-shadow: 0 5px 0 var(--g-lip);
@@ -416,7 +319,6 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 .pv-unit-banner-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pv-unit-eyebrow { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; opacity: 0.85; }
 .pv-unit-banner strong { font-size: 1.2rem; font-weight: 800; line-height: 1.2; }
-.pv-unit-badge { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 1.6rem; font-weight: 900; background: rgba(255, 255, 255, 0.28); }
 .pv-road { list-style: none; margin: 8px 0 4px; padding: 6px 0 4px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .pv-stop { position: relative; transform: translateX(var(--x, 0)); display: grid; place-items: center; }
 .pv-stop-btn {
@@ -442,40 +344,13 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
   letter-spacing: 0.06em; white-space: nowrap; animation: pv-start-bob 1.6s ease-in-out infinite;
 }
 .pv-stop.is-current { margin-top: 34px; }
-.pv-stop-doh { position: absolute; right: calc(100% + 14px); top: 50%; width: 92px; transform: translateY(-50%); }
-.pv-stop-doh .pv-drill-doh { margin: 0; }
-.pv-stop-doh .pv-art { max-width: none; }
 .pv-stop.is-chest .pv-chest { color: var(--gg-locked-ink); }
 .pv-stop.is-chest .pv-chest svg { width: 52px; height: 44px; }
 @keyframes pv-stop-pulse { 0% { box-shadow: 0 6px 0 var(--g-lip, var(--gg-blue-lip)), 0 0 0 0 var(--g-fill, var(--gg-blue)); } 100% { box-shadow: 0 6px 0 var(--g-lip, var(--gg-blue-lip)), 0 0 0 16px transparent; } }
 @keyframes pv-start-bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, -5px); } }
 @media (prefers-reduced-motion: reduce) { .pv-stop.is-current .pv-stop-btn, .pv-start { animation: none; } }
 
-/* Daily quests: three bars and the chest they open. */
-.pv-quests { display: flex; flex-direction: column; gap: 10px; }
-.pv-quests:focus { outline: none; }
-.pv-quests:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.pv-quests-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.pv-quests-chest { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 800; color: var(--gg-orange-lip); }
-:root[data-theme="dark"] .pv-quests-chest { color: var(--gg-orange); }
-.pv-quests-chest.is-open { color: var(--success-text, var(--success)); }
-.pv-quest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.pv-quest { display: flex; flex-direction: column; gap: 6px; }
-.pv-quest-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.pv-quest-title { font-weight: 700; font-size: 0.95rem; color: var(--ink); }
-.pv-quest-count { font-weight: 800; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.pv-quest.is-done .pv-quest-count { color: var(--success-text, var(--success)); }
-.pv-quest-bar { height: 14px; border-radius: 999px; background: var(--wash); overflow: hidden; }
-.pv-quest-bar i { display: block; height: 100%; border-radius: inherit; background: var(--gg-orange); box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35); }
-.pv-quest.is-done .pv-quest-bar i { background: var(--gg-green); }
 
-/* The drill card's buttons: chunky, pressed down when tapped. */
-.pv-drill .btn-primary, .pv-drill .btn-ghost { border-radius: 16px; min-height: 52px; font-weight: 800; transition: transform 0.08s ease, box-shadow 0.08s ease; }
-.pv-drill .btn-primary { background: var(--gg-blue); color: var(--gg-blue-ink); box-shadow: 0 5px 0 var(--gg-blue-lip); border-color: transparent; }
-.pv-drill .btn-primary:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 1px 0 var(--gg-blue-lip); }
-.pv-drill .btn-ghost { box-shadow: 0 4px 0 var(--line); border-width: 2px; }
-.pv-drill .btn-ghost:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
-.pv-drill .pv-tiles li { border-radius: 12px; font-weight: 700; }
 
 /* The choir's league: the top five and the singer's own place (GET /api/choirs/mine/league). */
 .pv-league { display: flex; flex-direction: column; gap: 10px; }
@@ -493,19 +368,13 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 /* The hearts (the game's pink, never red or Pro's gold): beside the streak, the out-of-hearts card in the drill card's
    place (and a mode's start), the quiet beat with a take's marks, and the first week's line over Your progress. */
 .pv-heart { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant-emoji: text; line-height: 1; color: var(--gg-pink); }
-.pv-gbar-item.is-hearts b { color: var(--gg-pink-lip); }
-:root[data-theme="dark"] .pv-gbar-item.is-hearts b { color: var(--gg-pink); }
-.pv-gbar-item.is-hearts { gap: 3px; }
-.pv-gbar-item.is-hearts .pv-heart { font-size: 1.2rem; }
 .pv-hearts-out { display: flex; flex-direction: column; gap: 12px; }
 .pv-hearts-out:focus { outline: none; }
 .pv-hearts-out:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .pv-hearts-out-head { display: flex; align-items: center; gap: 10px; }
 .pv-hearts-out-head .pv-title { margin: 0; font-size: 1.25rem; }
 .pv-hearts-out-ic { font-size: 1.9rem; }
-.pv-hearts-out .btn { width: 100%; justify-content: center; border-radius: 16px; min-height: 52px; font-weight: 800; transition: transform 0.08s ease, box-shadow 0.08s ease; }
-.pv-hearts-out .btn-primary { background: var(--gg-blue); color: var(--gg-blue-ink); box-shadow: 0 5px 0 var(--gg-blue-lip); border-color: transparent; }
-.pv-hearts-out .btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--gg-blue-lip); }
+.pv-hearts-out .btn { width: 100%; justify-content: center; min-height: 48px; }
 .pv-hearts-clock { margin: 0; text-align: center; font-weight: 600; color: var(--muted); }
 .pv-hearts-clock b { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--gg-pink-lip); }
 :root[data-theme="dark"] .pv-hearts-clock b { color: var(--gg-pink); }
@@ -517,3 +386,212 @@ body.nf-moment-doh .pv-drill-doh { visibility: hidden; }
 }
 @keyframes pv-heart-in { from { opacity: 0; } to { opacity: 1; } }
 .pv-hearts-start { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 0.9rem; font-weight: 600; color: var(--muted); }
+
+/* ── The quiet hub (the phone's unslopped Practice tab) ───────────────────────────────────────────────────────────
+   Neutral cards with a hairline and no shadow; one blue for actions (the app's own buttons), mint for progress and
+   done; the colour comes from the 3D objects (/assets/practice-objects, never in the nav). Numbers and solfa in
+   JetBrains Mono. Phone first: these are the 360–414 px styles. */
+.pv-own-head > .page-head { display: none; }
+.pv .card { box-shadow: none; border: 1px solid var(--line); border-radius: 16px; }
+.pv-obj { display: block; flex: none; user-select: none; -webkit-user-drag: none; }
+.pv-num { font-family: var(--font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+
+/* The heading: "Practice" and the track as a raised button. On a phone the top bar names the section, so the h1 steps
+   aside there as every page's does, and the button keeps the row. */
+.pv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.pv .pv-h1 { margin: 0; font-size: 1.75rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.03em; color: var(--ink); }
+.pv-track-btn {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; margin-left: auto;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--wash); color: var(--muted);
+  font: inherit; font-size: 0.875rem; font-weight: 500; cursor: pointer; box-shadow: 0 1px 0 var(--line);
+  -webkit-tap-highlight-color: transparent;
+}
+.pv-track-btn::before { content: ""; position: absolute; inset: -4px; } /* a 44 px target round the 36 px button */
+.pv-track-btn .ic { width: 16px; height: 16px; }
+.pv-track-btn:hover { color: var(--ink); }
+.pv-track-btn:focus-visible, .pv-statline:focus-visible, .pv-step.is-now:focus-visible, .pv-game-card:focus-visible,
+.pv-list-row:focus-visible, .pv-back:focus-visible, .pv-way-on:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (max-width: 640px) {
+  body.has-tabbar .pv-head .pv-h1 { display: none; }
+  body.has-tabbar .pv > .pv-head { margin-bottom: -10px; }
+}
+
+/* One quiet stats line: flame and days, heart, jewel and XP, ribbon and grade. A tap opens Your progress. */
+.pv-statline {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 44px; padding: 0; border: 0; border-radius: 12px;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.pv-stat-item { position: relative; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.pv-stat-item .pv-num { font-size: 0.875rem; font-weight: 500; color: var(--ink); }
+.pv-unit-word { font-size: 0.8125rem; color: var(--muted); }
+.pv-stat-grade { flex: 1 1 auto; min-width: 0; }
+.pv-stat-word { font-size: 0.875rem; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-gain { position: absolute; right: 0; top: -14px; font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--success-text); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-gain { animation: pv-gain 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .pv-obj.is-hop { animation: pv-hop 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; transform-origin: 50% 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .pv-gain { display: none; } }
+@keyframes pv-gain { 0% { opacity: 0; transform: translateY(14px); } 25% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+@keyframes pv-hop {
+  0% { transform: none; } 20% { transform: scale(1.18, 0.8); } 50% { transform: translateY(-10px) scale(0.92, 1.12); }
+  80% { transform: translateY(0) scale(1.06, 0.94); } 100% { transform: none; }
+}
+
+/* The unit as a modulator: the scale's rungs a semitone apart in height, the drill's own lit in soft blue, beside the
+   unit's drills as rows; the chest (or, finished, the trophy) at the end. */
+.pv .pv-unit { padding: 20px 20px 16px; }
+.pv-unit-head { display: flex; align-items: flex-start; gap: 12px; }
+.pv-unit-text { flex: 1; min-width: 0; }
+.pv-unit-meta { margin: 0; font-size: 0.8125rem; line-height: 1.25; color: var(--muted); }
+.pv .pv-unit-title { margin: 4px 0 0; font-size: 1.375rem; font-weight: 500; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
+.pv-unit-head .pv-drill-doh.pv-unit-doh { margin: -8px -8px -12px 0; }
+.pv-unit-body { display: flex; gap: 16px; margin-top: 16px; }
+.pv-modulator { position: relative; flex: none; width: 40px; }
+.pv-rail { position: absolute; left: 19.5px; top: 6px; bottom: 6px; width: 1px; background: var(--line-strong); }
+.pv-rung {
+  position: absolute; left: 50%; transform: translateX(-50%); min-width: 28px; height: 20px; padding: 0 4px; border-radius: 6px;
+  display: grid; place-items: center; background: var(--surface); color: var(--muted);
+  font-family: var(--font-mono, monospace); font-size: 0.875rem; line-height: 1;
+}
+.pv-rung.is-lit { background: var(--blue-soft); color: var(--blue-dark); }
+.pv-modulator.is-filled .pv-rung { background: var(--success-soft); color: var(--success-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-modulator.is-filling .pv-rung { animation: pv-rung-fill 0.2s ease-out both; animation-delay: calc(0.3s + var(--i, 0) * 90ms); }
+}
+@media (prefers-reduced-motion: reduce) { .pv-modulator.is-filling .pv-rung { background: var(--success-soft); color: var(--success-text); } }
+@keyframes pv-rung-fill { to { background: var(--success-soft); color: var(--success-text); } }
+.pv-steps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.pv-step {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 12px;
+  border: 1px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left;
+}
+.pv-step.is-now { background: var(--wash); border-color: var(--line); box-shadow: 0 1px 0 var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (prefers-reduced-motion: no-preference) { .pv-step.is-now:active { transform: scale(0.98); transition: transform 150ms ease-out; } }
+.pv-step-dot {
+  flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line-strong);
+  display: grid; place-items: center; color: var(--muted);
+}
+.pv-step-dot .ic { width: 14px; height: 14px; }
+.pv-step-dot.is-mic { background: var(--blue-fill, var(--blue)); border-color: var(--blue-fill, var(--blue)); color: #fff; }
+.pv-step-dot.is-mic .ic { width: 15px; height: 15px; }
+.pv-step.is-done .pv-step-dot, .pv-step-dot.is-check { border-color: var(--success); background: var(--success-soft); color: var(--success-text); }
+@media (prefers-reduced-motion: no-preference) { .pv-step-dot.is-pop { animation: pv-pop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.25s both; } }
+@keyframes pv-pop { 0% { transform: scale(1); } 30% { transform: scale(0.75); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
+.pv-step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pv-step-text strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.33; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-step-text span { margin-top: 2px; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-step-text .pv-step-notes { font-family: var(--font-mono, monospace); }
+.pv-step.is-locked strong { color: var(--muted); }
+.pv-chest-line { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 4px 12px; font-size: 0.8125rem; line-height: 1.25; color: var(--muted); }
+.pv-chest-line.is-done { color: var(--success-text); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) { .pv-chest-line.is-rising { animation: pv-rise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.9s both; } }
+@keyframes pv-rise { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
+
+/* Today's drill: the notes as a hymn-book line on a raised plate, a thin mint bar, Listen and the one blue action. */
+.pv .pv-drill { padding: 20px; gap: 16px; }
+.pv-drill-head-text { gap: 4px; }
+.pv-drill-head-text .pv-meta { font-size: 0.8125rem; }
+.pv .pv-drill-title { margin: 0; font-size: 1.375rem; font-weight: 500; line-height: 1.27; letter-spacing: -0.02em; color: var(--ink); }
+.pv-score { padding: 16px 12px; border-radius: 12px; background: var(--wash); border: 1px solid var(--line); text-align: center; container-type: inline-size; }
+/* The line keeps to one row while it can: its size follows its length (--len, its characters) down to 15 px, and only
+   then wraps (a mono character is about 0.6 of its size wide). */
+.pv-score-line {
+  margin: 0; font-family: var(--font-mono, monospace); font-size: 1.5rem; line-height: 1.33; color: var(--ink); white-space: pre-wrap;
+  font-size: clamp(0.9375rem, calc(100cqi / (var(--len, 16) * 0.61)), 1.5rem);
+}
+.pv-score-mark { color: var(--muted); }
+.pv-score-spaced { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-family: var(--font-mono, monospace); font-size: 1.375rem; line-height: 1.36; color: var(--ink); }
+/* The note sounding or due: more than a colour, blue and underlined, so it reads to a colour-blind singer. */
+.pv-score [data-note].on { color: var(--blue-dark); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.pv-thin { display: block; height: 4px; border-radius: 2px; background: var(--wash); overflow: hidden; }
+.pv-thin i { display: block; height: 100%; border-radius: inherit; background: var(--success); }
+@media (prefers-reduced-motion: no-preference) { .pv-thin i { transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1); } }
+.pv-keyline { display: flex; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 0.8125rem; line-height: 1.38; color: var(--muted); }
+.pv-drill .pv-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 8px; margin-top: 0; }
+.pv-listen .pv-btn-ic { display: inline-flex; flex: none; width: 18px; height: 18px; }
+.pv-drill .pv-listen .pv-btn-ic svg { width: 18px; height: 18px; }
+.pv-way-on {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; padding: 0;
+  border: 0; background: none; color: var(--blue-dark); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.pv-way-on .ic { width: 16px; height: 16px; }
+
+/* A block on the page: its heading and a quiet note beside it, then its card. */
+.pv-block { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.pv-block:focus { outline: none; }
+.pv-block-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pv-block-head .pv-section, .pv-block > .pv-section { margin: 0; }
+.pv-block-note { font-size: 0.8125rem; color: var(--muted); }
+
+/* Today's quests, led by the 3D chest; each quest a line with a thin mint bar and its count in mono. */
+.pv .pv-quests-card { padding: 16px 20px; }
+.pv-chest-lead { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pv-chest-obj { position: relative; flex: none; width: 40px; height: 40px; }
+.pv-chest-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pv-chest-text strong { font-size: 0.9375rem; font-weight: 500; line-height: 1.33; color: var(--ink); }
+.pv-chest-text span { font-size: 0.8125rem; line-height: 1.38; color: var(--muted); }
+.pv-chest-text span.is-open { color: var(--success-text); }
+@media (prefers-reduced-motion: no-preference) {
+  .pv-chest-obj.is-jump .pv-obj { animation: pv-chest-jump 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both; transform-origin: 50% 100%; }
+}
+@keyframes pv-chest-jump {
+  0% { transform: none; } 18% { transform: scale(1.16, 0.82); } 42% { transform: translateY(-16px) scale(0.9, 1.14); }
+  62% { transform: translateY(0) scale(1.08, 0.92); } 100% { transform: none; }
+}
+.pv-quest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pv-quest { padding-top: 12px; }
+.pv-quest-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pv-quest-title { min-width: 0; font-size: 0.875rem; line-height: 1.43; color: var(--ink); }
+.pv-quest-count { font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pv-quest .pv-thin { margin-top: 8px; }
+
+/* The arcade: neutral cards two by two, each with its 3D object top right; the objects carry the colour. */
+.pv-game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pv-game-card {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; height: 128px; padding: 16px;
+  border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.pv-game-card:hover { background: var(--wash); }
+@media (prefers-reduced-motion: no-preference) { .pv-game-card:active { transform: scale(0.97); transition: transform 150ms ease-out; } }
+.pv-game-obj { position: absolute; top: 12px; right: 12px; }
+.pv-game-card strong { position: relative; font-size: 0.9375rem; font-weight: 500; line-height: 1.33; }
+.pv-game-card span { position: relative; margin-top: 4px; font-size: 0.8125rem; line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* More ways to sing: one list card, each a 52 px row of a muted line icon, the name and a chevron. */
+.pv-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.pv-list li + li { border-top: 1px solid var(--line); }
+.pv-list-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 16px; border: 0; background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.pv-list-row:hover { background: var(--wash); }
+.pv-list-row:focus-visible { outline-offset: -2px; }
+.pv-list-ic { display: inline-flex; flex: none; width: 18px; height: 18px; color: var(--muted); }
+.pv-list-title { flex: 1; min-width: 0; font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-list-value { font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--muted); }
+.pv-list-chev { flex: none; width: 16px; height: 16px; color: var(--muted); }
+
+/* Your progress: a page of its own in the view's place, its own back and heading. */
+.pv-sub-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pv-back {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -10px; border: 0; border-radius: 50%;
+  background: none; color: var(--ink); cursor: pointer;
+}
+.pv-back .ic { width: 22px; height: 22px; }
+.pv-back:hover { background: var(--wash); }
+.pv-sub-head .pv-h1 { font-size: 1.5rem; }
+.pv-sub-head .pv-h1:focus { outline: none; }
+
+/* The first read's stand-in, drawn where the stats line, the unit card and the drill card will sit. */
+.pv-skel .pv-skel-line { height: 28px; width: 70%; border-radius: 8px; }
+.pv-skel .pv-skel-unit { height: 232px; border-radius: 16px; }
+.pv-skel .pv-skel-drill { height: 240px; border-radius: 16px; }
+
+@media (min-width: 641px) {
+  .pv-game-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Wide screens: the hub keeps a reading width rather than stretching its bars across the page. */
+@media (min-width: 961px) { .pv { max-width: 760px; } }

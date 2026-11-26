@@ -147,5 +147,11 @@ public enum AdminAuditAction
     SignOutAdminEverywhere = 49,
 
     /// <summary>An admin built the "Export for AI" document: every analytics page's aggregates as one Markdown file (the window is in the summary).</summary>
-    ExportAnalytics = 50
+    ExportAnalytics = 50,
+
+    /// <summary>An admin sent a template from the email library to everyone (the template and the count are in the summary).</summary>
+    SendBroadcast = 51,
+
+    /// <summary>An admin stopped a "Send to everyone" email: what was still queued was skipped.</summary>
+    StopBroadcast = 52
 }

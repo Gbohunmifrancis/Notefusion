@@ -135,7 +135,7 @@ public sealed class AdminController : ApiControllerBase
     [HttpPost("inbox/compose")]
     [FreshPhoneUnlock]
     public async Task<IActionResult> Compose(ComposeEmailBody body, CancellationToken ct)
-        => HandleResult(await _sender.Send(new ComposeEmailCommand(body.FromLocal, body.FromName, body.To, body.Subject, body.Body), ct));
+        => HandleResult(await _sender.Send(new ComposeEmailCommand(body.FromLocal, body.FromName, body.To, body.Subject, body.Body, body.TemplateKey, body.ImageKey, body.Heading), ct));
 
     /// <summary>Sends a branded reply to the original sender of the specified received email.</summary>
     [HttpPost("inbox/{id:guid}/reply")]
@@ -489,8 +489,13 @@ public sealed class AdminController : ApiControllerBase
     /// <summary>The reply to send back to the original sender of a received email.</summary>
     public sealed record InboxReplyBody(string Subject, string BodyHtml);
 
-    /// <summary>A letter from the console's Mail: From is <c>FromLocal</c> at the sending domain.</summary>
-    public sealed record ComposeEmailBody(string FromLocal, string FromName, IReadOnlyList<string> To, string Subject, string Body);
+    /// <summary>
+    /// A letter from the console's Mail: From is <c>FromLocal</c> at the sending domain. With <c>TemplateKey</c> it goes as that
+    /// email library template, with its picture <c>ImageKey</c> (checked against the library) and <c>Heading</c>.
+    /// </summary>
+    public sealed record ComposeEmailBody(
+        string FromLocal, string FromName, IReadOnlyList<string> To, string Subject, string Body,
+        string? TemplateKey = null, string? ImageKey = null, string? Heading = null);
 
     /// <summary>Body for broadcasting a system announcement.</summary>
     public sealed record SetAnnouncementBody(string Message, string? Severity, DateTime? ExpiresAtUtc, string? Note);

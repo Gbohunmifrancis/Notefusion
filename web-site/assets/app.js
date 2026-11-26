@@ -993,18 +993,56 @@
     name === "carols" ? openCarolsView() : leaveCarolsView();
     name === "live" ? openLiveView() : leaveLiveView();
     closeDrawer(); closeUserMenu();
-    window.scrollTo({ top: 0, behavior: glide() });
+    window.scrollTo({ top: 0, behavior: viewGliding ? "auto" : glide() }); // under a view transition the new page is simply at its top
   }
   /** A view chosen in the nav or the menu is a step the browser's Back undoes (assets/back.js). */
   function goView(name) {
     var from = viewNow;
     if (window.NfBack && (name === "search" ? "library" : name) !== from) NfBack.push(function () { setView(from); });
-    setView(name);
-    // A screen reader hears the new view's heading (Search goes to its field instead): on a phone, the top bar's.
-    var h = name !== "search" && document.querySelector("#view-" + viewNow + " h1");
-    if (h && h.offsetParent === null) h = $("topbar-title");
-    if (h && h.offsetParent !== null) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
+    glideTo((name === "search" ? "library" : name) !== from, function () {
+      setView(name);
+      // A screen reader hears the new view's heading (Search goes to its field instead): on a phone, the top bar's.
+      var h = name !== "search" && document.querySelector("#view-" + viewNow + " h1");
+      if (h && h.offsetParent === null) h = $("topbar-title");
+      if (h && h.offsetParent !== null) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
+    });
   }
+  /** A change of view as a phone app makes it (night.css "Native feel"): the page under the bars fades out and the
+   *  new one rises in, by the View Transitions API where the browser has it, else the shown view's .view-in. None
+   *  with reduced motion, in a hidden tab, or when the view stays the same. */
+  var viewGliding = false;
+  function glideTo(moving, update) {
+    if (!moving || glide() !== "smooth" || document.hidden) { update(); return; }
+    if (document.startViewTransition) {
+      try {
+        viewGliding = true;
+        var t = document.startViewTransition(function () { try { update(); } finally { viewGliding = false; } });
+        t.ready.catch(function () { /* skipped: the view has changed all the same */ });
+        t.finished.catch(function () { /* likewise */ });
+        return;
+      } catch (e) { viewGliding = false; }
+    }
+    update();
+    var v = $("view-" + viewNow);
+    if (!v) return;
+    v.classList.remove("view-in"); void v.offsetWidth; v.classList.add("view-in");
+    v.addEventListener("animationend", function done(e) { if (e.target === v) { v.classList.remove("view-in"); v.removeEventListener("animationend", done); } });
+  }
+
+  // A light tick under the finger on a primary key (Android Chrome; nothing where navigator.vibrate is missing, as on
+  // an iPhone), once a press and never more than one in 120 ms, and only once the page has been tapped (the browser's
+  // own rule for vibrate).
+  var lastTick = 0;
+  document.addEventListener("pointerdown", function (e) {
+    if (e.pointerType !== "touch" || typeof navigator.vibrate !== "function") return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    var key = e.target.closest && e.target.closest(".btn-primary, .btn-pro, .nav-new, .go-pro, .studio-rec, .tab-rec");
+    if (!key || key.disabled || key.getAttribute("aria-disabled") === "true") return;
+    var now = Date.now();
+    if (now - lastTick < 120) return;
+    lastTick = now;
+    try { navigator.vibrate(8); } catch (err) { /* not allowed here: no tick */ }
+  }, { passive: true });
   document.querySelectorAll("#top-nav .top-link, .user-menu-item[data-view], #tabbar [data-view]").forEach(function (b) { b.addEventListener("click", function () { goView(b.dataset.view); }); });
   /** The phone's tab bar (app.css shows it under 641 px): a signed-in account's, never a guest's or the sign-in screen's. */
   function showTabbar(on) { document.body.classList.toggle("has-tabbar", on); }
@@ -1066,8 +1104,8 @@
   var MOMENT_ASSETS = ["/assets/moments.js?v=1", "/assets/moment-art.js?v=1", "/assets/practice-moments.js?v=1"];
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
-  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=22", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=29"]);
+  var PRACTICE_ASSETS = ["/assets/practice-view.css?v=23", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1"]
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=30"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {

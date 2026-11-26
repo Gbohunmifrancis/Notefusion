@@ -38,7 +38,9 @@ public sealed class ComposeEmailTests
     private static Task<NoteFusion.Shared.Results.Result<ComposeEmailResultDto>> Send(
         TestHarness h, User admin, ComposeEmailCommand command, IEmailQuota? quota = null)
         => new ComposeEmailCommandHandler(h.Db, new StubCurrentUser(admin.Id, UserRole.Admin), h.Email,
-                quota ?? new Quota(new EmailWindowUsage("the last 24 hours", 10, 100, 60)), h.AuditAs(admin))
+                quota ?? new Quota(new EmailWindowUsage("the last 24 hours", 10, 100, 60)), h.AuditAs(admin),
+                new NoteFusion.Application.Inbox.Broadcasts.BroadcastSettings { PostalAddress = "NoteFusion Ltd, 1 Example Street, London N1 1AA" },
+                new NoteFusion.Infrastructure.Outreach.HmacEmailUnsubscribeTokens(h.Keys))
             .Handle(command, default);
 
     private static ComposeEmailCommand Letter(params string[] to) => new(
