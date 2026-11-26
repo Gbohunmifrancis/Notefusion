@@ -135,8 +135,12 @@ export function useWelcomePaywall(): void {
           welcomePaywallDecided(userId);
           return;
         }
-        // Home was left, or something is over it, while the plans were read: asked again on Home's next visit.
-        if (!navigation.isFocused() || isDialogShowing()) return;
+        // Home was left, or something is over it, while the plans were read: not this session (the key is unwritten,
+        // so the next launch within the day asks again), and Home's other sheets are let go.
+        if (!navigation.isFocused() || isDialogShowing()) {
+          welcomePaywallDecided(userId);
+          return;
+        }
         current = offer;
         await AsyncStorage.setItem(welcomePaywallKey(userId), "1").catch(() => undefined);
         welcomePaywallDecided(userId);

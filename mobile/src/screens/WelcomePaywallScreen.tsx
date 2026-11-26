@@ -100,7 +100,8 @@ export function WelcomePaywallScreen({ navigation }: Props) {
 
   useEffect(() => {
     if (!offer) {
-      // Nothing to sell (opened without its plans): straight on, as if it had never risen.
+      // Nothing to sell (opened without its plans): straight on, as if it had never risen, and Home's sheets let go.
+      setWelcomePaywallShowing(false);
       navigation.goBack();
       return;
     }

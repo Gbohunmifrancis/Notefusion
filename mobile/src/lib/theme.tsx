@@ -78,9 +78,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
           setPreferenceState(stored);
           return;
         }
-        // Nothing chosen: a fresh install (onboarding not yet seen) follows the phone; anyone who has been through
-        // onboarding keeps Night, the default. Not written, so it stays a default until a choice is made.
-        if (!(await onboarding.seen()) && !cancelled) setPreferenceState("system");
+        // Nothing chosen: a fresh install (onboarding not yet seen) follows the phone, and that is written, so the
+        // look the person met on their first run is the one they keep after onboarding (and the splash reads it);
+        // anyone who has been through onboarding with nothing stored keeps Night, the default.
+        if (!(await onboarding.seen()) && !cancelled) {
+          setPreferenceState("system");
+          AsyncStorage.setItem(STORAGE_KEY, "system").catch(() => undefined);
+        }
       })
       .catch(() => undefined) // an unreadable preference just means the default
       .finally(() => {

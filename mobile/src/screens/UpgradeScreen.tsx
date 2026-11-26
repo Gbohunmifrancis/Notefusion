@@ -278,13 +278,12 @@ export function UpgradeScreen({ navigation, route }: Props) {
       setSelectedId((cur) =>
         cur && (planList.some((p) => p.id === cur) || choirSold.some((p) => p.id === cur)) ? cur : preferred?.id ?? null,
       );
+      // Only a read that answered: a failed one leaves any cached list on screen but never starts a purchase from it.
+      setLoadedOnce(true);
     } catch {
       // A failed load leaves the empty state; the retry button re-runs this.
     } finally {
-      if (mounted.current) {
-        setLoading(false);
-        setLoadedOnce(true);
-      }
+      if (mounted.current) setLoading(false);
     }
   }, [forLimit, askedPlanId, userId]);
 
