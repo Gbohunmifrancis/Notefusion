@@ -812,6 +812,45 @@ export const night = {
   nativeSplash: "#1D6FF2",
 } as const;
 
+/** The night canvas's colours, by name: `night` itself, or its Day counterpart `nightLight`. */
+export type NightPalette = { readonly [K in keyof typeof night]: string };
+
+/**
+ * The night design in Day (the first-run screens' light look, Nov 2026): the same names as `night`, so a screen that
+ * reads its colours from `useNight()` is drawn in either. Pale canvas, navy words, the deep blue for fills and links;
+ * every pair meets the same contrast as its Night twin (words ≥ 4.5:1 on `bg`, `faint` ≥ 4.5:1, strokes ≥ 3:1).
+ */
+export const nightLight: NightPalette = {
+  bg: "#F4F7FC",
+  bgDeep: "#EEF2F8",
+  line: "#E2E8F0",
+  line2: "#CBD5E1",
+  glass: "rgba(255, 255, 255, 0.86)",
+  surface: "#FFFFFF",
+  surface2: "#FFFFFF",
+
+  text: "#0F172A",
+  muted: "#475569",
+  dim: "#94A3B8",
+  faint: "#556274",
+
+  blue: "#2F7BFF",
+  blueDeep: "#1D4ED8",
+  blueGlow: "rgba(47, 123, 255, 0.28)",
+  blueRing: "rgba(29, 78, 216, 0.60)",
+  blueSoft: "rgba(29, 78, 216, 0.10)",
+  ice: "#1D4ED8",
+  mint: "#047857",
+  mintSoft: "rgba(4, 120, 87, 0.07)",
+  mintBorder: "rgba(4, 120, 87, 0.28)",
+  amber: "#B45309",
+  red: "#DC2626",
+  redSoft: "rgba(220, 38, 38, 0.08)",
+
+  onWhite: "#0A0D14",
+  nativeSplash: "#1D6FF2",
+};
+
 /**
  * Night type. Geist carries the interface, JetBrains Mono the solfa (its "r"
  * and "l" stay unmistakable at small sizes, which Geist Mono's do not), and
