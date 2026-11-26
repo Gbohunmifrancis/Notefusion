@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace NoteFusion.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261126130229_AddEmailBroadcasts")]
+    [Migration("20261126150000_AddEmailBroadcasts")]
     partial class AddEmailBroadcasts
     {
         /// <inheritdoc />
