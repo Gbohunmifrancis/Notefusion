@@ -9,6 +9,9 @@
 #     Caddyfile           the proxy configuration, which lives only on the server.
 #     env-names.txt       the names of every setting in the server's .env and whether each is set —
 #                         never a value (written by the deploy).
+# On Railway (docs/RAILWAY.md) there is no server to mount: the JWT key is a setting's text, so the backup service is
+# given it as JWT_PRIVATE_KEY_PEM (a reference to the API's Jwt__PrivateKeyPem) and backs it up from a 0600 file of
+# its own; there is no Caddyfile or .env there, so neither is expected.
 # The worker's job journal is deliberately not backed up: it holds users' uploaded audio for minutes,
 # and the product promises that audio is deleted after each job. Nor are the song backings kept with
 # sheets (backing/ in the same bucket): the privacy policy promises they are not backed up, so deleting a
@@ -50,7 +53,16 @@ else
   notes+=("no photo bucket configured")
 fi
 
-for f in jwt_private_key.pem Caddyfile env-names.txt; do
+if [ -d "$host_dir" ]; then
+  wanted=(jwt_private_key.pem Caddyfile env-names.txt)
+else
+  # Railway: the key from the setting, and nothing else to want.
+  host_dir=$NF_WORK/host
+  mkdir -p "$host_dir"
+  ( umask 077; printf '%s\n' "${JWT_PRIVATE_KEY_PEM:-}" >"$host_dir/jwt_private_key.pem" )
+  wanted=(jwt_private_key.pem)
+fi
+for f in "${wanted[@]}"; do
   if [ -f "$host_dir/$f" ] && [ -s "$host_dir/$f" ]; then
     paths+=("$host_dir/$f")
     notes+=("$f")
