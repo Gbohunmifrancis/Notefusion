@@ -1079,9 +1079,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   in the browser (`assets/practice-arcade.js`, `nf.arcade.<game>`). The phone plays the same arcade (`lib/practiceArcade.ts`,
   a port with the same tests; `lib/arcadeStore` keeps `nf.arcade.<game>` in AsyncStorage; `PracticeGameScreen` takes
   `nextLevel` stage after stage, a level-up screen when it rises) and falls back to one-off deals against a server that sends no level.
-  The hub is game-coloured (Duolingo-like, web): a top bar of level, streak, XP and quests; the unit's banner and its drills as
-  a winding path of stops (done, START, locked, the unit's chest; Playful's Doh beside START); chunky fills on a darker lip in
-  green, blue, orange, cyan and pink (`--gg-*` in practice-view.css, never Pro gold, the choir's violet or red).
+  The game colours (`--gg-*` in practice-view.css: chunky fills on a darker lip in green, blue, orange, cyan and pink, never
+  Pro gold, the choir's violet or red) are the web's game and mode screens' (a mode's path of stops, the arcade's levels);
+  the web hub itself wears the phone's quiet look (below).
   Daily quests (`DailyQuests`, read off the day's session rows like XP, the same three for everyone that day: a warm-up, an
   effort, a quality one; progress `quests`): all three done opens the day's chest, `PracticeRules.QuestChestXp` (20) on top of
   the daily cap in `PracticeMath.XpByDay`, so the take that finishes them earns it (the web says "Chest opened!").
@@ -1090,7 +1090,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `TempoStep` quicker up to `MaxTempo` and never a note under `ShortestNoteSeconds`, every key, and lines of two joined and
   labelled afresh by the solfa engine (`DrillCatalogue.EngineLabels`; one it would label differently in any key is left out);
   Playful's own three units of its gentle tunes, plain beats and held notes only. Codes `mf3u5-a+b`/`mp2u1-a+b`.
-  The tab is quiet on the phone (the unslopped redesign; the web's hub stays game-coloured): "Practice" in Geist medium
+  The tab is quiet on the phone (the unslopped redesign) and the web's hub mirrors it (`assets/practice-view.js`/`.css`, the
+  pure `assets/practice-look.js` ↔ `lib/practiceLook.ts`, same tests; the objects as small WebP in
+  `assets/practice-objects/`; Your progress a page of its own in the view's place): "Practice" in Geist medium
   with the track as a raised "Playful ▾" button; one stats line (`PracticeTopBar`: 3D flame + days, heart, jewel + XP,
   ribbon + grade, numbers in JetBrains Mono; opens `PracticeProgress`: `components/practice/ProgressCards`, stat cards,
   week, badges); the unit as a modulator (`UnitCard`: "Grade 1 · Unit 1 of 3", a column of the scale's rungs a semitone
