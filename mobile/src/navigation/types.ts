@@ -168,9 +168,15 @@ export type RootStackParams = {
   /**
    * `reason: "limit"` when a free account has just been refused for having nothing left:
    * the one-song purchase is then the option already chosen. `planId` chooses a plan outright:
-   * the limit sheet's rows each open the screen on the plan they priced.
+   * the limit sheet's rows each open the screen on the plan they priced. `buy` with `planId` starts that plan's
+   * checkout the moment the plans have loaded (the welcome paywall's "Get Pro"), as Pay would.
    */
-  Upgrade: { reason?: 'limit'; planId?: string } | undefined;
+  Upgrade: { reason?: 'limit'; planId?: string; buy?: boolean } | undefined;
+  /**
+   * The welcome paywall (lib/useWelcomePaywall): Pro offered once to a new account, right after sign-up, over Home.
+   * "Not now" and "Start free" close it; "Get Pro" opens Upgrade on the chosen plan with its checkout started.
+   */
+  WelcomePaywall: undefined;
   /**
    * My choir: the choir plan's home — the director's invite link and singers, a singer's
    * choir, the shared library, and "Enter choir code" for someone in none. `code` fills the
