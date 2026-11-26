@@ -101,7 +101,7 @@ const SPAN_WORDS = { 12: "an octave", 11: "a seventh", 10: "a seventh", 9: "a si
 
 export function hymnName(h) { return h.shortTitle || h.title; }
 
-export function hymnPageTitle(h, { parts = false, christmas = false, pack = false } = {}) {
+export function hymnPageTitle(h, { parts = false, christmas = false, pack = false, thanksgiving = false } = {}) {
   const n = hymnName(h), doh = h.view.header;
   // A Christmas carol is searched for as "<carol> tonic solfa", often with "pdf" or "notes" and never with its doh
   // (Search Console, Nov 2026), so its title names the free PDF in the doh's place. One in the carol pack, whose parts
@@ -112,10 +112,14 @@ export function hymnPageTitle(h, { parts = false, christmas = false, pack = fals
     `${n} Tonic Solfa (PDF) — Notes & Sheet Music`,
     `${n} Tonic Solfa Notes (PDF)`,
   ] : [];
+  // A thanksgiving or harvest hymn names its free PDF too: year-end thanksgiving and crossover services print them
+  // (the Yuletide push, Nov 2026), and the PDF is on every hymn page.
+  const thanks = thanksgiving ? [`${n} — Tonic Solfa, PDF & Sheet Music (${doh})`, `${n} — Tonic Solfa & PDF (${doh})`, `${n} Tonic Solfa (PDF)`] : [];
   // A carol whose four parts are on its page says so: choirs search for the SATB parts.
   const tries = [
     ...carol,
     ...(parts ? [`${n} — Tonic Solfa, SATB Parts & Sheet Music (${doh})`] : []),
+    ...thanks,
     `${n} — Tonic Solfa & Sheet Music (${doh})`,
     `${n} in Tonic Solfa (${doh})`,
   ];
@@ -224,6 +228,7 @@ export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new 
   const usedIn = posts.filter((p) => p.hymnsUsed.includes(h.slug));
   const carol = carols.get(h.slug) || null;
   const christmas = occasions.some((o) => o.slug === "christmas" && o.hymns.includes(h));
+  const thanksgiving = occasions.some((o) => (o.slug === "thanksgiving" || o.slug === "harvest") && o.hymns.includes(h));
   const withParts = carol?.slug === FREE_CAROL;
   const faq = faqFor(h, carol);
   const verse1 = h.verses[0].lines.join("\n");
@@ -356,7 +361,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
   ];
   const scripts = `<script src="/assets/choir.js?v=${ASSET_VERSION.choirJs}" defer></script>
 <script src="/assets/hymn.js?v=${ASSET_VERSION.hymnJs}" defer></script>`;
-  return page({ path, title: hymnPageTitle(h, { parts: withParts, christmas, pack: !!carol }), description: hymnMetaDescription(h, { parts: withParts, christmas }), jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
+  return page({ path, title: hymnPageTitle(h, { parts: withParts, christmas, pack: !!carol, thanksgiving }), description: hymnMetaDescription(h, { parts: withParts, christmas }), jsonLd: ld, body, active: "/hymns", scripts, head: pdfAlternate(path, n) });
 }
 
 /** The letter a title is filed under: its first letter, past quotation marks ("'Tis" under T). */
