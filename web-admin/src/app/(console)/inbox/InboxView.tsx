@@ -11,6 +11,7 @@ import {
   Mail,
   Paperclip,
   PenLine,
+  Megaphone,
   Reply,
   Send,
   X,
@@ -19,6 +20,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { followLiveFeed, type LiveEvent } from "@/lib/liveFeed";
 
+import { BroadcastPanel } from "./BroadcastPanel";
 import { ComposePanel } from "./ComposePanel";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
@@ -694,17 +696,19 @@ function Mailbox<T extends { id: string }>({
 
 // ── Main view ─────────────────────────────────────────────────────────────────
 
-type Box = "inbox" | "sent";
+type Box = "inbox" | "sent" | "everyone";
 
 const BOXES: { key: Box; label: string; icon: typeof Mail; note: string }[] = [
   { key: "inbox", label: "Inbox", icon: Mail, note: "Received through the Resend inbound route" },
   { key: "sent", label: "Sent", icon: Send, note: "Everything sent from the domain: codes, receipts, replies, letters, notes and offers" },
+  { key: "everyone", label: "Everyone", icon: Megaphone, note: "A template from the email library to every account, sent over the following days" },
 ];
 
 export function InboxView() {
   const params = useSearchParams();
   const router = useRouter();
-  const box: Box = params.get("box") === "sent" ? "sent" : "inbox";
+  const asked = params.get("box");
+  const box: Box = asked === "sent" || asked === "everyone" ? asked : "inbox";
   const current = BOXES.find((b) => b.key === box) ?? BOXES[0]!;
 
   const [writing, setWriting] = useState(false);
@@ -733,7 +737,7 @@ export function InboxView() {
               key={key}
               role="tab"
               aria-selected={box === key}
-              onClick={() => router.replace(key === "inbox" ? "/inbox" : "/inbox?box=sent", { scroll: false })}
+              onClick={() => router.replace(key === "inbox" ? "/inbox" : `/inbox?box=${key}`, { scroll: false })}
               className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] px-3 text-sm font-medium transition ${
                 box === key
                   ? "bg-blue-600 text-white shadow-sm"
@@ -750,7 +754,9 @@ export function InboxView() {
 
       {writing && <ComposePanel onClose={() => setWriting(false)} onSent={() => undefined} />}
 
-      {box === "inbox" ? (
+      {box === "everyone" ? (
+        <BroadcastPanel />
+      ) : box === "inbox" ? (
         <Mailbox<InboxEmailSummary>
           key="inbox"
           follow="inbox"

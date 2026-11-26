@@ -17,15 +17,27 @@ namespace NoteFusion.Application.Inbox.Commands;
 /// would take any of the email plan's windows past its limit (<see cref="IEmailQuota.ReadUsageAsync"/>), so the codes and
 /// receipts accounts need are never the email that finds the plan used up. In the audit log; the Sent box lists it.
 /// </summary>
+/// <remarks>
+/// With <paramref name="TemplateKey"/> it goes as that email library template instead of a plain letter
+/// (<see cref="Templates.EmailTemplates"/>: the picture <paramref name="ImageKey"/>, which must be one the template allows,
+/// and <paramref name="Heading"/>, the subject and the body as the admin left them), still from their From. An address
+/// that is an account carries the founder-notes unsubscribe; one whose owner turned email from us off is skipped.
+/// </remarks>
 public sealed record ComposeEmailCommand(
     string FromLocal,
     string FromName,
     IReadOnlyList<string> To,
     string Subject,
-    string Body) : IRequest<Result<ComposeEmailResultDto>>;
+    string Body,
+    string? TemplateKey = null,
+    string? ImageKey = null,
+    string? Heading = null) : IRequest<Result<ComposeEmailResultDto>>;
 
-/// <summary>What went: the From it went from, how many copies, and any address the email service refused.</summary>
-public sealed record ComposeEmailResultDto(string From, int Sent, IReadOnlyList<string> Failed);
+/// <summary>
+/// What went: the From it went from, how many copies, any address the email service refused, and (a template only) any
+/// account that turned email from us off and was skipped.
+/// </summary>
+public sealed record ComposeEmailResultDto(string From, int Sent, IReadOnlyList<string> Failed, IReadOnlyList<string>? Skipped = null);
 
 /// <summary><c>GET /api/admin/inbox/compose</c>: the form's sending domain and a suggested From.</summary>
 public sealed record ComposeEmailInfoDto(string Domain, string FromLocal, string FromName);
@@ -75,6 +87,7 @@ public sealed class ComposeEmailCommandValidator : AbstractValidator<ComposeEmai
         RuleForEach(x => x.To).Must(ComposeEmailRules.IsAddress).WithMessage("\"{PropertyValue}\" isn't an email address.");
         RuleFor(x => x.Subject).NotEmpty().MaximumLength(200).Must(ComposeEmailRules.IsOneLine).WithMessage("The subject is one line.");
         RuleFor(x => x.Body).NotEmpty().MaximumLength(ComposeEmailRules.MaxBody);
+        RuleFor(x => x.Heading).MaximumLength(200).Must(h => h is null || ComposeEmailRules.IsOneLine(h)).WithMessage("The heading is one line.");
     }
 }
 
@@ -88,6 +101,9 @@ public static class ComposeEmailErrors
         "EMAIL_LIMIT_UNKNOWN", "Couldn't check the email plan's limits just now, so nothing was sent. Try again in a minute.");
 
     public static Error Failed(string reason) => Error.Failure("EMAIL_SEND_FAILED", $"It didn't send: {reason}");
+
+    public static readonly Error AllUnsubscribed = Error.Validation(
+        "EMAIL_ALL_UNSUBSCRIBED", "Nothing was sent: everyone you chose has turned email from us off.");
 }
 
 public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCommand, Result<ComposeEmailResultDto>>
@@ -97,15 +113,20 @@ public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCom
     private readonly IEmailSender _email;
     private readonly IEmailQuota _quota;
     private readonly IAuditLogger _audit;
+    private readonly Broadcasts.BroadcastSettings _settings;
+    private readonly Outreach.IEmailUnsubscribeTokens _tokens;
 
     public ComposeEmailCommandHandler(
-        IApplicationDbContext db, ICurrentUser currentUser, IEmailSender email, IEmailQuota quota, IAuditLogger audit)
+        IApplicationDbContext db, ICurrentUser currentUser, IEmailSender email, IEmailQuota quota, IAuditLogger audit,
+        Broadcasts.BroadcastSettings settings, Outreach.IEmailUnsubscribeTokens tokens)
     {
         _db = db;
         _currentUser = currentUser;
         _email = email;
         _quota = quota;
         _audit = audit;
+        _settings = settings;
+        _tokens = tokens;
     }
 
     public async Task<Result<ComposeEmailResultDto>> Handle(ComposeEmailCommand request, CancellationToken ct)
@@ -114,6 +135,14 @@ public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCom
             return AdminErrors.NotAuthenticated;
 
         var to = request.To.Select(a => a.Trim().ToLowerInvariant()).Distinct().ToList();
+        Templates.EmailTemplate? template = null;
+        if (!string.IsNullOrWhiteSpace(request.TemplateKey))
+        {
+            var checkedTemplate = Templates.EmailTemplateErrors.Check(request.TemplateKey, request.ImageKey);
+            if (checkedTemplate.IsFailure)
+                return checkedTemplate.Error;
+            template = checkedTemplate.Value;
+        }
 
         // Never past the plan's limit: the essential mail accounts need must still find room.
         IReadOnlyList<Common.EmailWindowUsage> usage;
@@ -130,12 +159,31 @@ public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCom
 
         var from = $"{request.FromLocal}@{_email.SendingDomain}";
         var failed = new List<string>();
+        var skipped = new List<string>();
         string? reason = null;
         foreach (var address in to)
         {
-            var name = await _db.Users.AsNoTracking().Where(u => u.Email.ToLower() == address).Select(u => u.FullName).FirstOrDefaultAsync(ct);
-            var sent = await _email.SendLetterAsync(
-                new OutgoingLetter(new EmailRecipient(address, name), request.FromLocal, request.FromName.Trim(), request.Subject.Trim(), request.Body), ct);
+            var account = await _db.Users.AsNoTracking().Where(u => u.Email.ToLower() == address).Select(u => new { u.Id, u.FullName }).FirstOrDefaultAsync(ct);
+            Result sent;
+            if (template is null)
+            {
+                sent = await _email.SendLetterAsync(
+                    new OutgoingLetter(new EmailRecipient(address, account?.FullName), request.FromLocal, request.FromName.Trim(), request.Subject.Trim(), request.Body), ct);
+            }
+            else
+            {
+                // A template is the kind of email an account can switch off: one that did is not written to.
+                if (account is not null && await _db.EmailOptOuts.AnyAsync(o => o.UserId == account.Id, ct))
+                {
+                    skipped.Add(address);
+                    continue;
+                }
+                var email = Templates.AnnouncementComposer.Build(
+                    template, request.ImageKey, request.Subject, request.Heading, request.Body, _settings,
+                    account is null ? null : Templates.AnnouncementComposer.UnsubscribeUrl(_settings, _tokens, account.Id),
+                    request.FromLocal, request.FromName.Trim());
+                sent = await _email.SendAnnouncementAsync(new EmailRecipient(address, account?.FullName), email, EmailKind.Custom, ct);
+            }
             if (sent.IsFailure)
             {
                 failed.Add(address);
@@ -143,15 +191,18 @@ public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCom
             }
         }
 
-        var went = to.Count - failed.Count;
+        var went = to.Count - failed.Count - skipped.Count;
+        if (went == 0 && failed.Count == 0)
+            return ComposeEmailErrors.AllUnsubscribed;
         if (went == 0)
             return ComposeEmailErrors.Failed(reason ?? "the email service refused it.");
 
         var target = to.Count == 1 ? await _db.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == to[0], ct) : null;
         var list = to.Count <= 3 ? string.Join(", ", to) : $"{to[0]} and {to.Count - 1} others";
-        _audit.Record(AdminAuditAction.SendEmail, target, $"Wrote \"{request.Subject.Trim()}\" from {from} to {list}.");
+        var what = template is null ? $"Wrote \"{request.Subject.Trim()}\"" : $"Sent the \"{template.Name}\" template (\"{request.Subject.Trim()}\")";
+        _audit.Record(AdminAuditAction.SendEmail, target, $"{what} from {from} to {list}.");
         await _db.SaveChangesAsync(ct);
-        return new ComposeEmailResultDto(from, went, failed);
+        return new ComposeEmailResultDto(from, went, failed, skipped);
     }
 }
 

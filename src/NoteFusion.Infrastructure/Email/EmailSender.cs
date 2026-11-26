@@ -70,6 +70,35 @@ public sealed class EmailSender : IEmailSender
         return Result.Success();
     }
 
+    public async Task<Result> SendAnnouncementAsync(
+        EmailRecipient to, NoteFusion.Application.Inbox.Templates.AnnouncementEmail email, EmailKind kind, CancellationToken ct = default)
+    {
+        // Held by the quota: nothing went, and the queue keeps it for a run with room.
+        if (EmailBudget.IsOptional(kind) && !await _quota.AllowsOptionalAsync(kind, ct))
+            return Result.Failure(EmailBudget.Held);
+
+        var message = _template.Announcement(to, email);
+        try
+        {
+            await _transport.SendAsync(message, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not send the template email \"{Subject}\" to {Recipient}.", message.Subject, message.ToEmail);
+            // Not sent at all: the queue keeps it for a later run instead of spending a try.
+            if (ex is EmailDeliveryException { ProviderUnavailable: true })
+                return Result.Failure(ProviderErrors.Unavailable);
+            return Result.Failure(Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
+        }
+
+        await _quota.RecordSentAsync(kind);
+        return Result.Success();
+    }
+
     public Task SendWaitlistConfirmationAsync(EmailRecipient to, CancellationToken ct = default)
         => TrySendAsync(EmailKind.WaitlistConfirmation, _template.WaitlistConfirmation(to), ct);
 

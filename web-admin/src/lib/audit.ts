@@ -59,6 +59,9 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   { value: "LiftLegalHold", label: "Lift legal hold", tone: "blue" },
   // Analytics › Export for AI: the aggregates went out of the console as one document.
   { value: "ExportAnalytics", label: "Export analytics for AI", tone: "neutral" },
+  // Mail › Send to everyone: a template from the email library queued for every account, or stopped.
+  { value: "SendBroadcast", label: "Send an email to everyone", tone: "warning" },
+  { value: "StopBroadcast", label: "Stop an email to everyone", tone: "neutral" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));

@@ -40,7 +40,7 @@ public class OfferEmailTemplateTests
         Assert.Contains("The offer ends at midnight on Saturday 31 October, your time. Each payment buys one month or one year of Pro; nothing renews by itself.", html);
         Assert.Contains("email from us is switched on", html);
         Assert.Contains($"href=\"{Unsubscribe}\"", html);
-        Assert.Contains("NoteFusion &nbsp;·&nbsp; NoteFusion Ltd, 1 Example Street, London N1 1AA", html);
+        Assert.Contains("NoteFusion &middot; NoteFusion Ltd, 1 Example Street, London N1 1AA", html);
         Assert.Contains("prefers-color-scheme: dark", html);
         Assert.Contains("#EDE6CF", html);
 
