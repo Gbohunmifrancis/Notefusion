@@ -16,10 +16,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
     /// </summary>
     public partial class PublishChristmasServicePosts : Migration
     {
-        private sealed record Post(string Id, string Slug, string Title, string SeoTitle, string Description, string Keyword,
+        internal sealed record Post(string Id, string Slug, string Title, string SeoTitle, string Description, string Keyword,
             string Tags, string Faq, string Body);
 
-        private static readonly Post[] Posts =
+        internal static readonly Post[] Posts =
         [
             new(
                 Id: "6c1f4d9e-2b7a-4e35-9a51-0d3c8e7b9a01",
@@ -234,6 +234,6 @@ Every carol is in [Christmas carols in Tonic Solfa](/hymns/occasions/christmas),
         }
 
         /// <summary>Text as a SQL string literal's contents.</summary>
-        private static string Quote(string text) => text.Replace("'", "''");
+        internal static string Quote(string text) => text.Replace("'", "''");
     }
 }
