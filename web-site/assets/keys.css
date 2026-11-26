@@ -8,8 +8,7 @@
  * Loaded LAST on every page with buttons (tools/blog/lib/layout.mjs, the hand-written pages, /app and /app/sheet).
  * Each list is one :is(), whose specificity is its strongest member's, so a page's own :hover or :active rule never
  * wipes the gloss or the lip. A new button is a key by carrying a listed class (.btn-primary, .btn-ghost in /app;
- * .home .btn-primary, .btn-secondary on the site) or by joining a list here. The Practice view keeps its own
- * game-coloured keys (practice-view.css), so /app's lists leave #view-practice alone (:where, no specificity).
+ * .home .btn-primary, .btn-secondary on the site) or by joining a list here. The Practice view's buttons are keys too.
  * Reduced motion: no sheen and no spring; the press is a step. Also here: one tap feel for the whole site. */
 
 /* ── Tokens: the phone's NightButton colours (Day = nightLight, Night = night) ── */
@@ -52,8 +51,8 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec
@@ -76,13 +75,13 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec,
-  .btn.btn-pro:not(:where(#view-practice *)),
-  .btn.btn-white:not(:where(#view-practice *))
+  .btn.btn-pro,
+  .btn.btn-white
 ) {
   border-color: transparent;
   background-color: var(--key-face);
@@ -98,8 +97,8 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .site-page-main button.btn-danger,
   .site-shell-panel .site-shell-signin,
   .blog-page .pdf-button,
-  .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-  .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+  .btn-ghost:not(.btn-icon):not(.on),
+  .btn-secondary:not(.btn-icon):not(.on)
 ) {
   --key-edge: var(--page-line-strong, var(--color-border-strong, #cbd5e1));
   --key-lip: #b8c0cc;
@@ -118,20 +117,20 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec,
-  .btn.btn-pro:not(:where(#view-practice *)),
-  .btn.btn-white:not(:where(#view-practice *)),
+  .btn.btn-pro,
+  .btn.btn-white,
   .home .btn-secondary,
   .home .btn-ghost,
   .site-page-main button.btn-danger,
   .site-shell-panel .site-shell-signin,
   .blog-page .pdf-button,
-  .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-  .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+  .btn-ghost:not(.btn-icon):not(.on),
+  .btn-secondary:not(.btn-icon):not(.on)
 ) {
   transform: translateY(0);
   transition: transform 260ms cubic-bezier(.3, 1.7, .5, 1), box-shadow 260ms cubic-bezier(.3, 1.7, .5, 1),
@@ -146,20 +145,20 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec,
-  .btn.btn-pro:not(:where(#view-practice *)),
-  .btn.btn-white:not(:where(#view-practice *)),
+  .btn.btn-pro,
+  .btn.btn-white,
   .home .btn-secondary,
   .home .btn-ghost,
   .site-page-main button.btn-danger,
   .site-shell-panel .site-shell-signin,
   .blog-page .pdf-button,
-  .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-  .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+  .btn-ghost:not(.btn-icon):not(.on),
+  .btn-secondary:not(.btn-icon):not(.on)
 ):active:not(:disabled):not([aria-disabled="true"]) {
   transform: translateY(calc(var(--key-lip-h) - 1px));
   box-shadow: 0 1px 0 var(--key-lip), 0 2px 10px -6px var(--key-glow);
@@ -174,20 +173,20 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec,
-  .btn.btn-pro:not(:where(#view-practice *)),
-  .btn.btn-white:not(:where(#view-practice *)),
+  .btn.btn-pro,
+  .btn.btn-white,
   .home .btn-secondary,
   .home .btn-ghost,
   .site-page-main button.btn-danger,
   .site-shell-panel .site-shell-signin,
   .blog-page .pdf-button,
-  .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-  .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+  .btn-ghost:not(.btn-icon):not(.on),
+  .btn-secondary:not(.btn-icon):not(.on)
 ):focus-visible { outline: 2px solid var(--page-blue, var(--blue, #2563eb)); outline-offset: 3px; }
 /* A mouse finds a faced key by a lift of light, never by a hop. */
 @media (hover: hover) {
@@ -199,13 +198,13 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
     .blog-page .play-btn,
     .identify-page .identify-record,
     .site-page-main .card button[type="submit"]:not(.btn-danger),
-    .btn-primary:not(:where(#view-practice *)),
-    .btn.btn-light:not(:where(#view-practice *)),
+    .btn-primary,
+    .btn.btn-light,
     .nav-new,
     .go-pro,
     .studio-rec,
-    .btn.btn-pro:not(:where(#view-practice *)),
-    .btn.btn-white:not(:where(#view-practice *))
+    .btn.btn-pro,
+    .btn.btn-white
   ):hover:not(:disabled) { filter: brightness(1.07); }
 }
 /* Disabled: flat and sunk, no gloss and no glow (the page's own rule fades it). */
@@ -217,20 +216,20 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
   .blog-page .play-btn,
   .identify-page .identify-record,
   .site-page-main .card button[type="submit"]:not(.btn-danger),
-  .btn-primary:not(:where(#view-practice *)),
-  .btn.btn-light:not(:where(#view-practice *)),
+  .btn-primary,
+  .btn.btn-light,
   .nav-new,
   .go-pro,
   .studio-rec,
-  .btn.btn-pro:not(:where(#view-practice *)),
-  .btn.btn-white:not(:where(#view-practice *)),
+  .btn.btn-pro,
+  .btn.btn-white,
   .home .btn-secondary,
   .home .btn-ghost,
   .site-page-main button.btn-danger,
   .site-shell-panel .site-shell-signin,
   .blog-page .pdf-button,
-  .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-  .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+  .btn-ghost:not(.btn-icon):not(.on),
+  .btn-secondary:not(.btn-icon):not(.on)
 ):is(:disabled, [aria-disabled="true"]) {
   transform: translateY(calc(var(--key-lip-h) - 1px));
   background-image: none;
@@ -282,19 +281,19 @@ a, button, summary, label, select, [role="button"], input[type="checkbox"], inpu
     .blog-page .play-btn,
     .identify-page .identify-record,
     .site-page-main .card button[type="submit"]:not(.btn-danger),
-    .btn-primary:not(:where(#view-practice *)),
-    .btn.btn-light:not(:where(#view-practice *)),
+    .btn-primary,
+    .btn.btn-light,
     .nav-new,
     .go-pro,
     .studio-rec,
-    .btn.btn-pro:not(:where(#view-practice *)),
-    .btn.btn-white:not(:where(#view-practice *)),
+    .btn.btn-pro,
+    .btn.btn-white,
     .home .btn-secondary,
     .home .btn-ghost,
     .site-page-main button.btn-danger,
     .site-shell-panel .site-shell-signin,
     .blog-page .pdf-button,
-    .btn-ghost:not(.btn-icon):not(.on):not(:where(#view-practice *)),
-    .btn-secondary:not(.btn-icon):not(.on):not(:where(#view-practice *))
+    .btn-ghost:not(.btn-icon):not(.on),
+    .btn-secondary:not(.btn-icon):not(.on)
   ) { transition: none; }
 }
