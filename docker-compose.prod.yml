@@ -230,6 +230,7 @@ services:
       # Google Play Billing: the Android app's purchases, read from Google with this service account (base64 JSON
       # key). Notifications are believed only from the Pub/Sub push account, signed for the audience URL.
       GooglePlay__PackageName: ${GooglePlay__PackageName:-com.notefusion.com}
+      GooglePlay__SellInApp: ${GooglePlay__SellInApp:-false}
       GooglePlay__ServiceAccountJson: ${GooglePlay__ServiceAccountJson:-}
       GooglePlay__PushServiceAccount: ${GooglePlay__PushServiceAccount:-}
       GooglePlay__PushAudience: ${GooglePlay__PushAudience:-https://api.notefusion.studio/api/billing/google-play/notifications}

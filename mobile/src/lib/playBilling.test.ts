@@ -102,11 +102,28 @@ test("Manage opens Google's page for this app's subscription", () => {
   assert.equal(manageUrl(null), "https://play.google.com/store/account/subscriptions?package=com.notefusion.com");
 });
 
-test("the website's checkout stays until the server and Google Play are both ready", () => {
-  assert.equal(sellsOnPlay(true, true, 3), true);
-  assert.equal(sellsOnPlay(true, false, 3), false, "the server cannot confirm a Play purchase yet");
-  assert.equal(sellsOnPlay(true, true, 0), false, "no products in the Play Console yet");
-  assert.equal(sellsOnPlay(false, true, 3), false, "not Android");
+test("the website's checkout stays until the server and Google Play are both ready, with Pro on sale", () => {
+  const offers = offersFrom(products);
+  assert.equal(sellsOnPlay(true, true, offers), true);
+  assert.equal(sellsOnPlay(true, false, offers), false, "the server cannot confirm a Play purchase yet");
+  assert.equal(sellsOnPlay(true, true, new Map()), false, "no products in the Play Console yet");
+  assert.equal(sellsOnPlay(false, true, offers), false, "not Android");
+  // Nov 2026: Play answered with the one-song purchase alone and no Pro; the paywall kept only that and Google refused it.
+  const songOnly = offersFrom([{ id: "one_song", type: "in-app", displayPrice: "₦3,000.00" }]);
+  assert.equal(sellsOnPlay(true, true, songOnly), false, "Play sells no Pro: the website's checkout, every plan");
+});
+
+test("a product Google Play gives no price for is not on sale", () => {
+  const offers = offersFrom([
+    { id: "one_song", type: "in-app", displayPrice: "" },
+    {
+      id: "pro",
+      type: "subs",
+      displayPrice: "",
+      subscriptionOffers: [{ id: "", basePlanIdAndroid: "monthly", offerTokenAndroid: "tok", displayPrice: "", pricingPhasesAndroid: null }],
+    },
+  ]);
+  assert.equal(offers.size, 0);
 });
 
 test("the member hub says a Google Play membership's state and date in one line", () => {
