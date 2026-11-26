@@ -12,6 +12,7 @@ import { Crescent } from "../components/season/Crescent";
 import { brimOnMark, costumeOf, seasonChime, type SeasonName, type SplashSeason } from "../lib/season";
 import { prepareTune } from "../lib/seasonChime";
 import { useNight } from "../lib/useNight";
+import { onboarding } from "../lib/onboarding";
 import {
   BRIEF,
   INTRO,
@@ -97,14 +98,15 @@ const MARK_H = 132;
  * by the time the fonts are in and it starts playing, the read has long answered. `undefined` while it is out.
  */
 let storedLook: string | null | undefined;
-const lookRead: Promise<void> = AsyncStorage.getItem("nf.themeMode").then(
-  (value) => {
-    storedLook = value;
-  },
-  () => {
-    storedLook = null;
-  },
-);
+/** A fresh install (onboarding not yet seen): with nothing stored it follows the phone, as lib/theme does. */
+let freshInstall = false;
+const lookRead: Promise<void> = Promise.all([
+  AsyncStorage.getItem("nf.themeMode").catch(() => null),
+  onboarding.seen(),
+]).then(([value, seen]) => {
+  storedLook = value;
+  freshInstall = !seen;
+});
 
 /** `useNight()` where a ThemeProvider is above (RootNavigator's still frame), else null. */
 function useProvidedLook(): { c: NightPalette; dark: boolean } | null {
@@ -132,7 +134,8 @@ function useSplashLook(): { c: NightPalette; dark: boolean } {
     };
   }, [stored]);
   if (provided) return provided;
-  const dark = stored === "light" ? false : stored === "system" ? system !== "light" : true;
+  const followPhone = stored === "system" || (stored == null && freshInstall);
+  const dark = stored === "light" ? false : followPhone ? system !== "light" : true;
   return { c: dark ? night : nightLight, dark };
 }
 
