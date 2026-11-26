@@ -31,9 +31,9 @@ public sealed partial class BrandedEmailTemplate
                 "Was it the price, the payment method, or something else?",
                 new[]
                 {
-                    $"This is {founder}, I built NoteFusion. I saw you were about to get Pro the other day but didn't finish — completely fine.",
+                    $"This is {founder}, I built NoteFusion. I saw you were about to get Pro the other day but didn't finish, and that's completely fine.",
                     "Could you tell me what stopped you? Was it the price, the payment method, or something else?",
-                    "Just reply to this email — your answer will directly change what I fix next, and I'll give you a month of Pro free as thanks.",
+                    "Just reply to this email. Your answer will directly change what I fix next, and I'll give you a month of Pro free as thanks.",
                 },
                 (CallToAction?)null),
             OutreachSegment.ActiveUser => (
@@ -42,7 +42,7 @@ public sealed partial class BrandedEmailTemplate
                 "I'd love to hear what you use it for.",
                 new[]
                 {
-                    $"{founder} here from NoteFusion. You're one of our most active users — thank you!",
+                    $"{founder} here from NoteFusion. You're one of our most active users. Thank you!",
                     "I'd love a 10-minute call (phone, video or WhatsApp, whichever suits you) to hear what you use it for and what would make it better. As a thank-you I'll give you a free month of Pro.",
                     "Just reply with a time that suits you this week.",
                 },
@@ -76,7 +76,7 @@ public sealed partial class BrandedEmailTemplate
                 "Tell me the song you were hoping to write out.",
                 new[]
                 {
-                    $"{founder} from NoteFusion. You signed up but haven't transcribed anything yet — was something in the way?",
+                    $"{founder} from NoteFusion. You signed up but haven't transcribed anything yet. Was something in the way?",
                     "Reply and tell me what song you were hoping to write out, and I'll help you get it done.",
                 },
                 new CallToAction("Open NoteFusion", appUrl)),
@@ -97,7 +97,7 @@ public sealed partial class BrandedEmailTemplate
             to.Email,
             to.Name,
             subject,
-            Layout(subject, preheader, heading, html, cta, email.UnsubscribeUrl),
+            Layout(subject, preheader, heading, html, cta, new MarketingFooter(email.UnsubscribeUrl, null, NoteReason)),
             Footer(text),
             ReplyTo: email.ReplyTo,
             FromName: $"{founder} from NoteFusion",
@@ -121,13 +121,6 @@ public sealed partial class BrandedEmailTemplate
             ? "on " + (at + OutreachOffset).ToString("d MMMM", CultureInfo.InvariantCulture)
             : "a little while ago";
 
-    /// <summary>The footer's unsubscribe line, for the emails that carry one; empty otherwise.</summary>
-    private static string UnsubscribeLine(string? url) => url is null
-        ? string.Empty
-        : $"""
-
-                          <p style="margin:8px 0 0;font-family:{FontStack};font-size:12px;line-height:1.6;color:{Faint}">
-                            Don't want emails like this? <a href="{Encode(url)}" style="color:{Faint};text-decoration:underline">Unsubscribe</a>.
-                          </p>
-          """;
+    /// <summary>Why a founder's note or an Advisor follow-up came, said in its footer.</summary>
+    private const string NoteReason = "You're getting this note because you have a NoteFusion account.";
 }

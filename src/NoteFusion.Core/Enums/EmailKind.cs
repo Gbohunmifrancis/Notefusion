@@ -93,4 +93,12 @@ public enum EmailKind
     /// wrong passwords, an account secured. A stranger can cause some, so at most <c>EmailBudget.AdminSecurityPerDay</c> a day.
     /// </summary>
     AdminSecurity = 21,
+
+    // Optional again.
+
+    /// <summary>
+    /// A template from the console's email library sent to everyone ("Send to everyone": the 1,000 users note, the
+    /// Christmas emails): marketing mail, held by the quota like offers.
+    /// </summary>
+    Announcement = 22,
 }

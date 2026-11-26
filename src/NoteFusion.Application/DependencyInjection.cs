@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<Activity.ActivityRecorder>();
         services.AddScoped<Outreach.OutreachService>();
         services.AddScoped<Offers.OfferEmailService>();
+        services.AddScoped<Inbox.Broadcasts.BroadcastService>();
         services.AddScoped<Practice.PracticeRecorder>();
         services.AddScoped<Practice.Coach.PracticeCoaching>();
         services.AddScoped<Practice.Reminders.PracticeReminderService>();

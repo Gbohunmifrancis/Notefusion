@@ -1,3 +1,4 @@
+using NoteFusion.Core.Enums;
 using NoteFusion.Application.Offers;
 using NoteFusion.Application.Outreach;
 using NoteFusion.Application.Support;
@@ -191,6 +192,15 @@ public interface IEmailSender
     /// the quota as an admin's message; the caller checks the plan's limits first. A refusal comes back as a failure.
     /// </summary>
     Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sends a template from the email library (<see cref="Inbox.Templates.AnnouncementEmail"/>). As
+    /// <see cref="EmailKind.Announcement"/> ("Send to everyone") it is optional mail: held by the quota
+    /// (<c>EMAIL_QUOTA_HELD</c>, nothing sent) once optional mail has used its share. As <see cref="EmailKind.Custom"/> (a
+    /// Write to chosen addresses, whose limits the caller checks first) it always goes. A refusal comes back as a failure.
+    /// </summary>
+    Task<Result> SendAnnouncementAsync(
+        EmailRecipient to, Inbox.Templates.AnnouncementEmail email, EmailKind kind, CancellationToken ct = default);
 
     /// <summary>
     /// Sends a branded confirmation email to a newly registered waitlist subscriber.

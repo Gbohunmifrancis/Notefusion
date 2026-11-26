@@ -9,7 +9,7 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.notefusion.studio https://*.googleusercontent.com; media-src 'self' blob: https://*.notefusion.studio; font-src 'self' data:; connect-src 'self' https://api.notefusion.studio; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://notefusion.studio https://*.notefusion.studio https://*.googleusercontent.com; media-src 'self' blob: https://*.notefusion.studio; font-src 'self' data:; connect-src 'self' https://api.notefusion.studio; worker-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /sw.js
   Cache-Control: no-cache

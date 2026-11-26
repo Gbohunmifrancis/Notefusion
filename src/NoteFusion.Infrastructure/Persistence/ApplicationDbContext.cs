@@ -74,6 +74,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<RewardedAdGrant> RewardedAdGrants => Set<RewardedAdGrant>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<OfferEmail> OfferEmails => Set<OfferEmail>();
+    public DbSet<EmailBroadcast> EmailBroadcasts => Set<EmailBroadcast>();
+    public DbSet<EmailBroadcastRecipient> EmailBroadcastRecipients => Set<EmailBroadcastRecipient>();
     public DbSet<SocialConnection> SocialConnections => Set<SocialConnection>();
     public DbSet<SocialPost> SocialPosts => Set<SocialPost>();
     public DbSet<EngineTuning> EngineTunings => Set<EngineTuning>();

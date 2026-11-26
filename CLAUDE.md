@@ -1654,6 +1654,29 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   or not, from any name at the sending domain (`OutgoingLetter`, `BrandedEmailTemplate.Letter`: no logo, the admin's words, links
   made clickable; `EmailMessage.FromAddress`, replies to that From; the From remembered per browser, `nf.console.composeFrom`), up to
   20 addresses each its own copy, refused whole (`EMAIL_LIMIT_REACHED`) when it would pass any window's limit, in the audit log.
+  Every branded email is one standard shell (`BrandedEmailTemplate.Layout`, restyled 26 Nov 2026): the blue mark
+  (`web-site/email/logo-blue.png`) and live wordmark over a white 600 px card, an optional picture across its top
+  (`EmailHero`), one short heading, a few short paragraphs, one bulletproof button, a quiet footer (`MarketingFooter` on
+  offers, founder notes and templates: why it came, the one-click unsubscribe, the postal address); dark-mode classes; never a
+  dash as punctuation in a subject, body or plain-text part (`EmailTemplateLibraryTests` renders every email and fails on
+  one; `NF_EMAIL_DUMP_DIR` writes them all as HTML). The email library (`Application/Inbox/Templates/EmailTemplates`, the
+  one list): templates ("1,000 users"; Christmas: "the carols are ready", "learn your part", "Merry Christmas") with their
+  words (subject, heading and body editable, the button fixed) and the pictures each allows, files in `web-site/email/`
+  (`1k-*.jpg` the five 1,000 flyers, `xmas-*.jpg`, each under 200 KB, alt text kept), or none; a picture key is checked
+  against its template (`EMAIL_IMAGE_NOT_ALLOWED`) so no outside address is ever embedded. `GET /api/admin/mail/templates`,
+  `POST …/templates/preview` (the sender's own renderer, `IAnnouncementEmailRenderer`); Write takes `templateKey`/`imageKey`/
+  `heading` too (`BrandedEmailTemplate.Announcement`, from the admin's From, an account's copy with the founder-notes
+  unsubscribe, an account that turned email off skipped). Mail's Everyone tab (`?box=everyone`, `BroadcastPanel`): "Send
+  to everyone" (`POST /api/admin/mail/broadcasts`, fresh unlock, audit `SendBroadcast`; `…/{id}/stop`, `StopBroadcast`)
+  queues one `EmailBroadcastRecipient` per account (`EmailBroadcast`; unique broadcast+account; `BroadcastAudience`: active,
+  verified, not closed, not opted out, admins and `IsInternal` only when ticked; the count shown first,
+  `GET …/broadcasts/audience`), refused without `Email__PostalAddress` (`BROADCAST_POSTAL_ADDRESS_MISSING`) or with the same
+  template's unstopped send under 180 days old (`BROADCAST_ALREADY_SENT`). `EmailBroadcastWorker` (`BroadcastService`,
+  `Broadcasts__Enabled`/`__BatchSize` 100/`__IntervalMinutes` 5) sends them as `EmailKind.Announcement`, optional mail the
+  quota holds (the run stops at the first "no", no try spent), 09:00 to 19:00 in each person's own zone, each checked again
+  at their turn (opted out, closed: skipped), a refused one tried twice; `GET …/broadcasts` shows queued/sent/skipped/failed
+  and the days left at the quota's optional room a day (`BroadcastRules.PerDay`). The console's CSP lets images come from
+  `https://notefusion.studio` itself (the library's thumbnails).
 - Closing an account is not erasing it (`Application/Me/AccountClosure`): the owner's Delete (app `DELETE /api/me`, the web
   app's link and `/delete-account`, `DeleteMyAccountCommand`/`DeleteAccountRequestCommand`) closes it (`User.ClosedAtUtc`:
   inactive, every token issued before refused, refresh tokens revoked, phones and browsers dropped, its share and folder
