@@ -56,9 +56,12 @@ if [ -d "$tmp/work/files/avatars" ]; then
   rm -rf "$out/avatars"
   mv "$tmp/work/files/avatars" "$out/avatars"
 fi
+# EC2 kept these under /run/host; on Railway the JWT key is backed up from /work/host (nf-backup-files).
 for f in jwt_private_key.pem Caddyfile env-names.txt; do
   if [ -f "$tmp/run/host/$f" ]; then
     mv "$tmp/run/host/$f" "$out/$f"
+  elif [ -f "$tmp/work/host/$f" ]; then
+    mv "$tmp/work/host/$f" "$out/$f"
   else
     log "warning: $f is not in this snapshot"
   fi

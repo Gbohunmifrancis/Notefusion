@@ -78,6 +78,12 @@ first hours after the move. What does not come along: point-in-time recovery to 
 and Railway gives each volume to one service. Railway's own volume backups can be turned on in the database service's
 settings for a second copy.
 
+The daily files backup has no server to read the JWT key, Caddyfile and setting names from: the backup service gets
+the key as `JWT_PRIVATE_KEY_PEM`, a reference to the API's own (`${{ember-otter-4b40.Jwt__PrivateKeyPem}}` on the
+backup service, `onyx-quill-5481`), writes it to a 0600 file of its own and backs that up (`nf-backup-files`;
+`restore-files.sh` finds it under `work/host/`). There is no Caddyfile or `.env` on Railway, so neither is expected;
+without the reference the run reports "JWT key not readable" and the daily "Backups need attention" email says so.
+
 ## After the move
 
 - Delete the `tmp-echo` service (it only shows what the edge forwards) and the `scratch` database on Railway's
