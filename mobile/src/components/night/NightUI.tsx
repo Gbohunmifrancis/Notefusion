@@ -1,4 +1,4 @@
-import React, { useId } from "react";
+import React, { useId, useMemo } from "react";
 import {
   Image,
   Pressable,
@@ -19,7 +19,22 @@ import { KeyboardAvoider } from "../KeyboardAvoider";
 import { MarkCostume } from "../season/Costume";
 import type { Costume } from "../../lib/season";
 import { Touchable } from "../Touchable";
-import { night, nightFonts } from "../../design/theme";
+import { night, nightFonts, type NightPalette } from "../../design/theme";
+import { useNight } from "../../lib/useNight";
+
+/**
+ * Builds a first-run stylesheet from the night palette in use (`night` or `nightLight`), rebuilding only when the
+ * look flips. Call with a module-scope factory so the reference is stable, as `useThemedStyles` is called.
+ */
+export function useNightStyles<T>(factory: (c: NightPalette, dark: boolean) => T): T {
+  const { c, dark } = useNight();
+  return useMemo(() => factory(c, dark), [factory, c, dark]);
+}
+
+/** The brand mark's colour where it sits on the canvas: white on the dark one, the deep blue on the light one. */
+export function canvasMarkColor(c: NightPalette, dark: boolean): string {
+  return dark ? "#FFFFFF" : c.blueDeep;
+}
 
 const MARK = require("../../../assets/brand/mark.png");
 /** The shipped mark is 331 × 438; see BrandMark for why it is a tinted image. */
@@ -53,7 +68,8 @@ export function Mark({ height, color = "#FFFFFF", costume = null }: { height: nu
  * reader is given the name as everything else writes it, NoteFusion.
  *
  * One line always (a logo does not wrap), grown at most 1.2x with large system text, and 2 px clear either side
- * so Android's negative letter spacing cannot shave the last glyph.
+ * so Android's negative letter spacing cannot shave the last glyph. Night's ink unless `style` says otherwise: the
+ * splash draws it before the theme exists, so it reads no theme itself (Welcome and `Lockup` pass the ink of the look on screen).
  */
 export function Wordmark({ size, style }: { size: number; style?: StyleProp<TextStyle> }) {
   return (
@@ -74,10 +90,11 @@ export function Wordmark({ size, style }: { size: number; style?: StyleProp<Text
 
 /** Mark and wordmark side by side, the small lock-up in screen headers; `costume` while a season is on. */
 export function Lockup({ size = 16, costume = null }: { size?: number; costume?: Costume | null }) {
+  const { c, dark } = useNight();
   return (
-    <View style={styles.lockup} accessible accessibilityLabel="NoteFusion">
-      <Mark height={size * 1.25} costume={costume} />
-      <Wordmark size={size} />
+    <View style={lockupStyle} accessible accessibilityLabel="NoteFusion">
+      <Mark height={size * 1.25} color={canvasMarkColor(c, dark)} costume={costume} />
+      <Wordmark size={size} style={{ color: c.text }} />
     </View>
   );
 }
@@ -118,9 +135,11 @@ export function Glow({
 
 /** The round 40px back button. */
 export function BackButton({ onPress }: { onPress: () => void }) {
+  const { c } = useNight();
+  const styles = useNightStyles(makeStyles);
   return (
     <Touchable onPress={onPress} hitSlop={8} radius={20} accessibilityLabel="Go back" style={styles.iconBtn}>
-      <Icon name="back" size={20} color={night.text} />
+      <Icon name="back" size={20} color={c.text} />
     </Touchable>
   );
 }
@@ -134,9 +153,11 @@ export function ErrorNote({
   /** A way on, after the words ("Forgot password?"): a text link with a 44 px hit area. */
   action?: { label: string; onPress: () => void };
 }) {
+  const { c } = useNight();
+  const styles = useNightStyles(makeStyles);
   return (
     <View style={styles.error} accessibilityLiveRegion="polite">
-      <Icon name="problem" size={17} color={night.amber} />
+      <Icon name="problem" size={17} color={c.amber} />
       {action ? (
         <View style={styles.errorBody}>
           <Text style={styles.errorWords}>{message}</Text>
@@ -158,6 +179,7 @@ export function ErrorNote({
 
 /** The rule between two ways in: "or", or what the way under it is ("or use your email", board n-ux-low Q3e). */
 export function OrRule({ label = "or" }: { label?: string }) {
+  const styles = useNightStyles(makeStyles);
   return (
     <View style={styles.or}>
       <View style={styles.orLine} />
@@ -172,6 +194,7 @@ export function OrRule({ label = "or" }: { label?: string }) {
  * segment per step, the ones reached in ink, then "Step 1 of 2 · a code by email next" with the step in ink.
  */
 export function StepBar({ step, of, next }: { step: number; of: number; next: string }) {
+  const styles = useNightStyles(makeStyles);
   return (
     <View style={styles.stepBar} accessible accessibilityLabel={`Step ${step} of ${of}: ${next}`}>
       <View style={styles.stepSegments}>
@@ -188,7 +211,7 @@ export function StepBar({ step, of, next }: { step: number; of: number; next: st
 }
 
 /**
- * The frame every night auth screen shares: the dark canvas, light status bar,
+ * The frame every night auth screen shares: the canvas (dark or light) and its status bar,
  * an optional bloom, keyboard avoidance and a scroll body with the 22px gutter.
  */
 export function NightScreen({
@@ -203,9 +226,11 @@ export function NightScreen({
   header?: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }) {
+  const { dark } = useNight();
+  const styles = useNightStyles(makeStyles);
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style={dark ? "light" : "dark"} />
       {glow}
       <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
         {header ? <View style={styles.header}>{header}</View> : null}
@@ -223,32 +248,42 @@ export function NightScreen({
   );
 }
 
-export const nightText = StyleSheet.create({
-  h1: {
-    fontSize: 34,
-    lineHeight: 37,
-    fontFamily: nightFonts.semibold,
-    letterSpacing: -1.3,
-    color: night.text,
-  },
-  /** The screen's sentence: 16 px, as every sentence in the app (board m-ux-medium P3f). */
-  lead: {
-    fontSize: 16,
-    lineHeight: 23,
-    fontFamily: nightFonts.regular,
-    color: night.muted,
-  },
-  eyebrow: {
-    fontSize: 12,
-    letterSpacing: 1.7,
-    textTransform: "uppercase",
-    fontFamily: nightFonts.medium,
-    color: night.muted,
-  },
-  /** The one link look on these screens (board n-ux-low Q3a): ice, semibold, 14 (10.98:1 on the canvas). */
-  link: { fontSize: 14, fontFamily: nightFonts.semibold, color: night.ice },
-  muted: { fontSize: 14, fontFamily: nightFonts.regular, color: night.muted },
-});
+/** The first-run screens' words in a night palette; `useNightText()` gives them in the look on screen. */
+export const makeNightText = (c: NightPalette) =>
+  StyleSheet.create({
+    h1: {
+      fontSize: 34,
+      lineHeight: 37,
+      fontFamily: nightFonts.semibold,
+      letterSpacing: -1.3,
+      color: c.text,
+    },
+    /** The screen's sentence: 16 px, as every sentence in the app (board m-ux-medium P3f). */
+    lead: {
+      fontSize: 16,
+      lineHeight: 23,
+      fontFamily: nightFonts.regular,
+      color: c.muted,
+    },
+    eyebrow: {
+      fontSize: 12,
+      letterSpacing: 1.7,
+      textTransform: "uppercase",
+      fontFamily: nightFonts.medium,
+      color: c.muted,
+    },
+    /** The one link look on these screens (board n-ux-low Q3a): ice, semibold, 14 (10.98:1 on the dark canvas). */
+    link: { fontSize: 14, fontFamily: nightFonts.semibold, color: c.ice },
+    muted: { fontSize: 14, fontFamily: nightFonts.regular, color: c.muted },
+  });
+
+/** The words' styles in the look on screen (Night or Day). */
+export function useNightText() {
+  return useNightStyles(makeNightText);
+}
+
+/** The words' styles in Night alone, as they were before Day, for anything that still reads them. */
+export const nightText = makeNightText(night);
 
 /**
  * The pressed look for a bare text link: an instant dim, no motion. Use as
@@ -273,6 +308,8 @@ export function NightLink({
   legal?: boolean;
   disabled?: boolean;
 }) {
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   return (
     <Pressable
       onPress={onPress}
@@ -286,62 +323,64 @@ export function NightLink({
         disabled && styles.textButtonHeld,
       ]}
     >
-      <Text style={legal ? styles.legalLink : nightText.link}>{label}</Text>
+      <Text style={legal ? styles.legalLink : text.link}>{label}</Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: night.bg },
-  flex: { flex: 1 },
-  header: {
-    height: 52,
-    paddingHorizontal: 22,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  body: { flexGrow: 1, paddingHorizontal: 22, paddingBottom: 32 },
-  lockup: { flexDirection: "row", alignItems: "center", gap: 7 },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: night.surface2,
-    borderWidth: 1,
-    borderColor: night.line,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  error: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 16,
-    // A neutral card: the amber icon and the words say it is a problem, never a red wash.
-    backgroundColor: night.surface2,
-    borderWidth: 1,
-    borderColor: night.line,
-  },
-  errorText: { flex: 1, fontSize: 13.5, lineHeight: 19, fontFamily: nightFonts.medium, color: night.text },
-  /** The words and the link on one line while they fit, the link wrapping under them when not. */
-  errorBody: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4 },
-  errorWords: { fontSize: 13.5, lineHeight: 19, fontFamily: nightFonts.medium, color: night.text },
-  errorLink: { fontSize: 14, lineHeight: 19, fontFamily: nightFonts.semibold, color: night.ice },
-  or: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 20 },
-  orLine: { flex: 1, height: 1, backgroundColor: night.line },
-  orText: { fontSize: 13, fontFamily: nightFonts.regular, color: night.faint },
-  textButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: "center" },
-  textButtonLegal: { paddingHorizontal: 8 },
-  /** Button's own disabled dim. */
-  textButtonHeld: { opacity: 0.4 },
-  legalLink: { fontSize: 13, fontFamily: nightFonts.semibold, color: night.ice },
-  stepBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 2, marginBottom: 10 },
-  stepSegments: { flexDirection: "row", gap: 4, width: 52 },
-  stepSegment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: "rgba(255, 255, 255, 0.14)" },
-  stepSegmentOn: { backgroundColor: night.text },
-  stepText: { flexShrink: 1, fontSize: 13, fontFamily: nightFonts.medium, color: night.muted },
-  stepNow: { fontFamily: nightFonts.semibold, color: night.text },
-});
+const lockupStyle = { flexDirection: "row", alignItems: "center", gap: 7 } as const;
+
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    root: { flex: 1, backgroundColor: c.bg },
+    flex: { flex: 1 },
+    header: {
+      height: 52,
+      paddingHorizontal: 22,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    body: { flexGrow: 1, paddingHorizontal: 22, paddingBottom: 32 },
+    iconBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.line,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    error: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      borderRadius: 16,
+      // A neutral card: the amber icon and the words say it is a problem, never a red wash.
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    errorText: { flex: 1, fontSize: 13.5, lineHeight: 19, fontFamily: nightFonts.medium, color: c.text },
+    /** The words and the link on one line while they fit, the link wrapping under them when not. */
+    errorBody: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 4 },
+    errorWords: { fontSize: 13.5, lineHeight: 19, fontFamily: nightFonts.medium, color: c.text },
+    errorLink: { fontSize: 14, lineHeight: 19, fontFamily: nightFonts.semibold, color: c.ice },
+    or: { flexDirection: "row", alignItems: "center", gap: 12, marginVertical: 20 },
+    orLine: { flex: 1, height: 1, backgroundColor: c.line },
+    orText: { fontSize: 13, fontFamily: nightFonts.regular, color: c.faint },
+    textButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: "center" },
+    textButtonLegal: { paddingHorizontal: 8 },
+    /** Button's own disabled dim. */
+    textButtonHeld: { opacity: 0.4 },
+    legalLink: { fontSize: 13, fontFamily: nightFonts.semibold, color: c.ice },
+    stepBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 2, marginBottom: 10 },
+    stepSegments: { flexDirection: "row", gap: 4, width: 52 },
+    stepSegment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: dark ? "rgba(255, 255, 255, 0.14)" : "rgba(15, 23, 42, 0.12)" },
+    stepSegmentOn: { backgroundColor: c.text },
+    stepText: { flexShrink: 1, fontSize: 13, fontFamily: nightFonts.medium, color: c.muted },
+    stepNow: { fontFamily: nightFonts.semibold, color: c.text },
+  });

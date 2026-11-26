@@ -5,9 +5,10 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { NightButton } from "../components/night/NightButton";
 import { Touchable } from "../components/Touchable";
 import { NightField } from "../components/night/NightField";
-import { BackButton, Mark, NightScreen, nightText } from "../components/night/NightUI";
+import { BackButton, Mark, NightScreen, useNightStyles, useNightText, canvasMarkColor } from "../components/night/NightUI";
+import { useNight } from "../lib/useNight";
 import { authApi } from "../api/endpoints";
-import { night, nightFonts } from "../design/theme";
+import { nightFonts, type NightPalette } from "../design/theme";
 import type { AuthStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<AuthStackParams, "ForgotPassword">;
@@ -19,6 +20,9 @@ type Props = NativeStackScreenProps<AuthStackParams, "ForgotPassword">;
  */
 export function ForgotPasswordScreen({ navigation, route }: Props) {
   const [email, setEmail] = useState(route.params?.email ?? "");
+  const { c, dark } = useNight();
+  const styles = useNightStyles(makeStyles);
+  const text = useNightText();
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -42,13 +46,13 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
       header={
         <>
           <BackButton onPress={() => navigation.goBack()} />
-          <Mark height={26} />
+          <Mark height={26} color={canvasMarkColor(c, dark)} />
           <View style={styles.side} />
         </>
       }
     >
-      <Text style={[nightText.h1, styles.title]}>Reset your{"\n"}password</Text>
-      <Text style={[nightText.lead, styles.lead]}>
+      <Text style={[text.h1, styles.title]}>Reset your{"\n"}password</Text>
+      <Text style={[text.lead, styles.lead]}>
         Enter the email you signed up with and we&apos;ll send a reset link.
       </Text>
 
@@ -82,7 +86,7 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
         <View style={styles.sent} accessibilityLiveRegion="polite">
           <View style={styles.sentHead}>
             <View style={styles.tick}>
-              <Icon name="check" size={15} strokeWidth={2.25} color={night.bgDeep} />
+              <Icon name="check" size={15} strokeWidth={2.25} color={c.bgDeep} />
             </View>
             <Text style={styles.sentTitle}>Check your inbox</Text>
           </View>
@@ -103,6 +107,7 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
 }
 
 function Pill({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useNightStyles(makeStyles);
   return (
     <Touchable onPress={onPress} style={styles.pill} radius={999}>
       <Text style={styles.pillText}>{label}</Text>
@@ -110,40 +115,41 @@ function Pill({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  side: { width: 40 },
-  title: { marginTop: 26 },
-  lead: { marginTop: 8 },
-  form: { marginTop: 28 },
-  submit: { marginTop: 22 },
-  sent: {
-    marginTop: 30,
-    padding: 18,
-    borderRadius: 22,
-    backgroundColor: night.mintSoft,
-    borderWidth: 1,
-    borderColor: night.mintBorder,
-  },
-  sentHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  tick: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: night.mint,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sentTitle: { fontSize: 15, fontFamily: nightFonts.semibold, color: night.text },
-  sentBody: { marginTop: 8, fontSize: 13.5, lineHeight: 20, fontFamily: nightFonts.regular, color: night.muted },
-  pills: { flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" },
-  pill: {
-    height: 38,
-    paddingHorizontal: 15,
-    borderRadius: 999,
-    justifyContent: "center",
-    backgroundColor: night.surface2,
-    borderWidth: 1,
-    borderColor: night.line,
-  },
-  pillText: { fontSize: 13.5, fontFamily: nightFonts.medium, color: night.text },
-});
+const makeStyles = (c: NightPalette, dark: boolean) =>
+  StyleSheet.create({
+    side: { width: 40 },
+    title: { marginTop: 26 },
+    lead: { marginTop: 8 },
+    form: { marginTop: 28 },
+    submit: { marginTop: 22 },
+    sent: {
+      marginTop: 30,
+      padding: 18,
+      borderRadius: 22,
+      backgroundColor: c.mintSoft,
+      borderWidth: 1,
+      borderColor: c.mintBorder,
+    },
+    sentHead: { flexDirection: "row", alignItems: "center", gap: 10 },
+    tick: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: c.mint,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sentTitle: { fontSize: 15, fontFamily: nightFonts.semibold, color: c.text },
+    sentBody: { marginTop: 8, fontSize: 13.5, lineHeight: 20, fontFamily: nightFonts.regular, color: c.muted },
+    pills: { flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" },
+    pill: {
+      height: 38,
+      paddingHorizontal: 15,
+      borderRadius: 999,
+      justifyContent: "center",
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.line,
+    },
+    pillText: { fontSize: 13.5, fontFamily: nightFonts.medium, color: c.text },
+  });
