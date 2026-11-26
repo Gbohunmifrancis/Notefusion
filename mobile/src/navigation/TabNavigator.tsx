@@ -117,7 +117,6 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
             onHeight={onBannerHeight}
             background={colors.bg}
             onRemove={() => rootNav.navigate("Upgrade")}
-            collapsible
           />
         </View>
       ) : null}

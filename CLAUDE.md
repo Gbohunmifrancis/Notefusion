@@ -945,8 +945,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `adRules.stripBannerUnit`; its height in `lib/stripBannerRoom`, which those lists, the Library's selection bar and Home's
   support bubble add, so it covers nothing) and under the player on a hymn opened from the Hymns tab, never a person's own
   sheet (`hymnBannerUnit`, the dock, Save and the sheet's end lifted by it); both strips carry a quiet "Remove ads with Pro"
-  line over the ad that opens Upgrade (`remove_ads_tap`), and the tab strip's first banner of a session is a collapsible one
-  (`networkExtras.collapsible: "bottom"`, `adRules.collapsibleOnce`; impressions say `collapsible`). A native ad is one of a
+  line over the ad that opens Upgrade (`remove_ads_tap`); the tab strip is a plain banner, never the collapsible one
+  (`StripBanner`'s `collapsible`, unused since 26 Nov 2026: it opened over most of Home's screen). A native ad is one of a
   list's rows (`components/ads/NativeAdRow`, `Ads__AndroidNativeUnitId` → `SubscriptionDto.adNativeUnitId`, no fallback;
   `adRules.nativeAdUnit`/`nativeAdAfter`): under the Library's third sheet and above the Hymns tab's A to Z (in the header
   the list measures, so the letter rail holds), never while searching, picking or on Data saver, marked "Ad" with its
