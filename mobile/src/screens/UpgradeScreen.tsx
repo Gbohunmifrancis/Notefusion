@@ -257,7 +257,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
       // Google Play is asked only once the server can confirm what it sells.
       const offers = ready ? await loadPlayOffers().catch(() => new Map<string, PlayOffer>()) : new Map<string, PlayOffer>();
       if (!mounted.current) return;
-      const viaPlay = sellsOnPlay(usesPlayBilling, ready, offers.size);
+      const viaPlay = sellsOnPlay(usesPlayBilling, ready, offers);
       setPlay(viaPlay);
       setPlayOffers(offers);
       // Through Google Play only what it sells is shown, at its price.
@@ -393,7 +393,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
     beginCheckout(plan.id, subscription, plan.interval === "single", Boolean(plan.choirSeats));
     logAppEvent("play_purchase_started", { plan: plan.code });
     const outcome = await buyOnPlay(offer, user.id);
-    logAppEvent("play_purchase_result", { plan: plan.code, result: outcome.kind });
+    logAppEvent("play_purchase_result", { plan: plan.code, result: outcome.kind, ...("code" in outcome && outcome.code ? { code: outcome.code } : {}) });
     if (outcome.kind !== "purchased") {
       abandonCheckout();
       if (mounted.current) setBusy(false);

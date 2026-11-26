@@ -74,9 +74,9 @@ export type PlayOutcome =
   | { kind: "pending" }
   | { kind: "cancelled" }
   /** Google Play could not be reached or its sheet could not open: nothing was asked of the buyer. */
-  | { kind: "unavailable" }
+  | { kind: "unavailable"; code?: string }
   /** The sheet opened and the purchase did not go through (a declined card, say); nothing was charged. */
-  | { kind: "failed" };
+  | { kind: "failed"; code?: string };
 
 /** The errors that mean Google Play itself could not be reached or opened, not that a purchase was refused. */
 const UNREACHABLE: ReadonlySet<string> = new Set([
@@ -96,8 +96,10 @@ const UNREACHABLE: ReadonlySet<string> = new Set([
 /** A purchase error as the outcome the paywall words: the buyer's cancel, Play out of reach, or a refusal. */
 function outcomeOf(error: unknown): PlayOutcome {
   if (isUserCancelledError(error)) return { kind: "cancelled" };
-  const code = (error as { code?: unknown } | null)?.code;
-  return typeof code === "string" && UNREACHABLE.has(code) ? { kind: "unavailable" } : { kind: "failed" };
+  // Google's own code rides along to the app's events (play_purchase_result), so a refusal can be told apart later.
+  const raw = (error as { code?: unknown } | null)?.code;
+  const code = typeof raw === "string" ? raw : raw != null ? String(raw) : undefined;
+  return code && UNREACHABLE.has(code) ? { kind: "unavailable", code } : { kind: "failed", code };
 }
 
 /**

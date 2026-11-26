@@ -18,11 +18,12 @@ export const PLAY_PRODUCTS = [PLAY_SONG];
 
 /**
  * Whether this phone sells through Google Play: Android, the server able to confirm Play purchases (its service
- * account set), and Google Play selling the products. Until then the app keeps the website's checkout (Paystack,
- * Bachs), as the builds before Play billing did.
+ * account set), and Google Play selling Pro at a price (a monthly or yearly base plan). Until then the app keeps the
+ * website's checkout (Paystack, Bachs), as the builds before Play billing did: a Play that sells only the one-song
+ * purchase, or nothing at a price, would leave the paywall with no Pro and a purchase Google refuses (Nov 2026).
  */
-export function sellsOnPlay(android: boolean, serverReady: boolean, playOffers: number): boolean {
-  return android && serverReady && playOffers > 0;
+export function sellsOnPlay(android: boolean, serverReady: boolean, playOffers: ReadonlyMap<string, PlayOffer>): boolean {
+  return android && serverReady && (playOffers.has(`${PLAY_PRO}:monthly`) || playOffers.has(`${PLAY_PRO}:yearly`));
 }
 
 /** What a server plan is sold as on Google Play. */
@@ -82,13 +83,14 @@ export interface PlayProductLike {
 
 /**
  * Google Play's products as offers, keyed like `playKey`. A subscription's base plan is bought with the base plan's
- * own offer (no offer id: it carries no trial or discount), priced at its recurring phase.
+ * own offer (no offer id: it carries no trial or discount), priced at its recurring phase. One Play gives no price for
+ * is left out: Play has nothing on sale for it in this buyer's country, and its sheet refuses it.
  */
 export function offersFrom(products: PlayProductLike[]): Map<string, PlayOffer> {
   const offers = new Map<string, PlayOffer>();
   for (const p of products) {
     if (p.type === "in-app") {
-      offers.set(p.id, { key: p.id, productId: p.id, basePlanId: null, offerToken: null, price: p.displayPrice });
+      if (p.displayPrice?.trim()) offers.set(p.id, { key: p.id, productId: p.id, basePlanId: null, offerToken: null, price: p.displayPrice });
       continue;
     }
     for (const o of p.subscriptionOffers ?? []) {
@@ -100,12 +102,14 @@ export function offersFrom(products: PlayProductLike[]): Map<string, PlayOffer> 
       const phases = o.pricingPhasesAndroid?.pricingPhaseList ?? [];
       const recurring = phases.length > 0 ? phases[phases.length - 1] : undefined;
       const micros = Number(recurring?.priceAmountMicros);
+      const price = recurring ? recurring.formattedPrice : o.displayPrice;
+      if (!price?.trim()) continue;
       offers.set(key, {
         key,
         productId: p.id,
         basePlanId: basePlan,
         offerToken: o.offerTokenAndroid,
-        price: recurring ? recurring.formattedPrice : o.displayPrice,
+        price,
         ...(Number.isFinite(micros) && micros > 0 && recurring?.priceCurrencyCode
           ? { amountMinor: Math.round(micros / 10_000), currency: recurring.priceCurrencyCode }
           : {}),
