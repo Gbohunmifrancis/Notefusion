@@ -276,6 +276,8 @@ test("a Christmas carol's title and snippet name what its searchers ask for: ton
   assert.equal(hymnPageTitle(h("Silent Night"), { christmas: true, parts: true }), "Silent Night Tonic Solfa (PDF) — SATB Parts & Sheet Music");
   assert.equal(hymnPageTitle(h("Hark! The Herald Angels Sing"), { christmas: true }), "Hark! The Herald Angels Sing Tonic Solfa Notes (PDF)");
   assert.equal(hymnPageTitle(h("Amazing Grace")), "Amazing Grace — Tonic Solfa & Sheet Music (Doh is D)");   // not a carol: as before
+  assert.equal(hymnPageTitle(h("To God Be the Glory"), { thanksgiving: true }), "To God Be the Glory — Tonic Solfa, PDF & Sheet Music (Doh is D)");
+  assert.equal(hymnPageTitle(h("We Plough the Fields, and Scatter"), { thanksgiving: true }), "We Plough the Fields, and Scatter — Tonic Solfa & PDF (Doh is D)");
   assert.equal(hymnMetaDescription(h("Joy to the World", 4), { christmas: true }),
     "Joy to the World in tonic solfa: the solfa notes with the words, a free PDF to print, staff notation, all 4 verses and a piano. Doh is D.");
   assert.equal(hymnMetaDescription(h("Amazing Grace")), "As written.");
