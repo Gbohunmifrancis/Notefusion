@@ -7,7 +7,7 @@
 document.addEventListener("nf-season", function (e) {
   if (!e.detail || e.detail.season !== "christmas" || document.getElementById("season-hero-js")) return;
   var s = document.createElement("script");
-  s.id = "season-hero-js"; s.src = "/assets/season-hero.js?v=1"; s.async = true;
+  s.id = "season-hero-js"; s.src = "/assets/season-hero.js?v=2"; s.async = true;
   document.head.appendChild(s);
 });
 

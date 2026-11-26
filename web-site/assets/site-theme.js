@@ -29,7 +29,7 @@
     }
     root.setAttribute("data-theme-choice", pref);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", dark ? "#0f1218" : "#ffffff");
+    if (meta) meta.setAttribute("content", dark ? "#0b0d12" : "#ffffff");
     var after = ORDER[(ORDER.indexOf(pref) + 1) % ORDER.length];
     var label = "Colour theme: " + NAMES[pref] + (pref === "system" ? " (" + next + " now)" : "") + ". Switch to " + NAMES[after] + ".";
     document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
