@@ -15,7 +15,7 @@
   window.NfSeasonHero = true;
   var hero = document.querySelector(".hero");
   if (!hero) return;
-  var CSS = "/assets/season-hero.css?v=1";
+  var CSS = "/assets/season-hero.css?v=2";
   var CAP = "/assets/practice-art/season-cap.svg?v=1";
 
   var NOTES = [["d'", 7], ["t", 6], ["l", 5], ["s", 4], ["f", 3], ["m", 2], ["r", 1], ["d", 0]];

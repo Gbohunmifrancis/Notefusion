@@ -100,6 +100,8 @@ export function page({ path, title, description, ogType = "website", image = DEF
     `<link rel="stylesheet" href="/assets/site-pages.css?v=${ASSET_VERSION.sitePagesCss}">`,
     `<link rel="stylesheet" href="/assets/blog.css?v=${ASSET_VERSION.blogCss}">`,
     head,
+    // The keys (the phone's 3D buttons) last, so they are every button's last word.
+    `<link rel="stylesheet" href="/assets/keys.css?v=${ASSET_VERSION.keysCss}">`,
     ...jsonLd.map((d) => `<script type="application/ld+json">\n${jsonForScript(d)}\n</script>`),
     // Cookie consent first: the ads (assets/site-ads.js) and our own analytics wait on it.
     `<script src="/assets/consent.js?v=${ASSET_VERSION.consentJs}"></script>`,

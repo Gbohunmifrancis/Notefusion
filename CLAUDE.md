@@ -1830,6 +1830,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   signed-in person's access token that has run out is renewed before the chat speaks, by asking app.js (`window.NfSession.renew`,
   the one place the single-use refresh token is spent), so a quiet spell does not turn them into a visitor; a stream
   that ends as it opens is retried after 2 s and 4 s, then left to the poll (`reopenAfter`).
+  Every call to action on the site and in /app is the phone's NightButton in CSS (`web-site/assets/keys.css`, loaded last on
+  every page, `--key-*` tokens): the blue primary on a lip it sinks onto, a top gloss and its glow (a sheen on the few that
+  lead a screen), Pro's gold and the solid key alike, quiet buttons the lip and press only; `#view-practice` keeps its own.
+  /app feels native through night.css "Native feel" (no overscroll, unselectable chrome, a safe-area top bar, rows that
+  press, every dialog a bottom sheet on a phone) and app.js `glideTo` (View Transitions between views, else `.view-in`)
+  with an 8 ms `navigator.vibrate` tick on a primary tap where there is one.
 
 ## Commands
 

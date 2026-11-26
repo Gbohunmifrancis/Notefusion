@@ -4,8 +4,9 @@
  * look). It carries the mobile app's palette (mobile/src/design/theme.ts: `darkColors` / `night` for
  * Night, `colors` for Day), its type (Geist for the interface, JetBrains Mono for solfa) and its
  * shapes (12px buttons and fields, 20px cards), and the house press: a control under the finger
- * scales to 0.97 in 150ms and never bounces. Day is the default; Night is one switch away. Blue is
- * flat — no gradients, no glows — so the music, not the chrome, is what catches the eye. */
+ * scales to 0.97 in 150ms and never bounces. Day is the default; Night is one switch away. Surfaces are
+ * flat so the music, not the chrome, is what catches the eye; the buttons alone are the phone's 3D keys
+ * (keys.css: a lip, a gloss, the primary's glow), and the "Native feel" section at the end makes it a phone app. */
 
 /* ── Tokens ──────────────────────────────────────────────────────────────── */
 :root {
@@ -719,5 +720,64 @@ body.has-free-harmony .act[data-tool="harmony"] .act-lock { display: none; }
   .player .group label:has(> input[type=checkbox]) { min-height: 0; }
   #backing-group { min-height: 36px; }
   .player input[type=checkbox] { width: 15px; height: 15px; }
+}
+
+/* ── Native feel: on a phone the app should not feel like a web page (keys.css draws the buttons) ──────────
+ * The shell never rubber-bands or pulls to refresh (a scroller inside keeps its own); the chrome (bars, nav, tabs)
+ * is not text to select or long-press; the top bar clears a status bar when the app is installed (viewport-fit=cover);
+ * rows and cards answer a finger; a view changes with a short fade and rise (app.js glideTo: the View Transitions API
+ * where there is one, else .view-in), and every dialog is the phone's bottom sheet on a phone, sliding up over a
+ * fading backdrop. Reduced motion: none of the movement. */
+html, body { overscroll-behavior-y: none; }
+.topbar, .tabbar, .side-nav, .side-head, .tabs, .result-views, .user-menu, .recents-title {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.topbar { height: calc(var(--topbar-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.lib-list .lib-item, .recent-item, .user-menu-item, .choir-row {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lib-list .lib-item:active:not(:has(button:active, a:active)) { transform: scale(0.985); }
+  .recent-item:active, .user-menu-item:active, .choir-row:active { transform: scale(0.98); }
+}
+.recent-item:active, .user-menu-item:active { background: var(--wash); }
+@media (prefers-reduced-motion: reduce) { .lib-list .lib-item:active:not(:has(button:active, a:active)), .choir-row:active { opacity: 0.8; } }
+
+/* Views: the bars stay put while the page under them changes. */
+.topbar { view-transition-name: nf-topbar; }
+body.has-tabbar .tabbar { view-transition-name: nf-tabbar; }
+@keyframes nf-view-out { to { opacity: 0; } }
+@keyframes nf-view-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* The bars change at once, as a phone's do (the title, the lit tab): no cross-fade of two titles over each other. */
+::view-transition-old(nf-topbar), ::view-transition-old(nf-tabbar) { display: none; }
+::view-transition-new(nf-topbar), ::view-transition-new(nf-tabbar) { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: 120ms ease-out both nf-view-out; }
+  ::view-transition-new(root) { animation: 240ms cubic-bezier(0.2, 0, 0, 1) 40ms both nf-view-in; }
+  .view-in { animation: nf-view-in 240ms cubic-bezier(0.2, 0, 0, 1) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Dialogs: the bottom sheet on a phone (the tool pop-up's shape above, for every one), a card on a desk. */
+@media (max-width: 640px) {
+  .modal, .onb { align-items: flex-end; padding: 0; }
+  .modal-card, .onb-card {
+    width: 100%; max-height: 92vh; max-height: 92dvh; border-radius: 16px 16px 0 0; border-bottom: 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  .modal-card::before, .onb-card::before {
+    content: ""; display: block; width: 40px; height: 4px; border-radius: 999px; background: var(--line-strong); margin: -10px auto 16px;
+  }
+  /* The chat button steps aside while a sheet is up: it would sit over the sheet's last action. */
+  body:has(.modal:not(.hidden), .onb:not(.hidden)) .nf-support-btn { display: none !important; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .modal:not(.hidden), .onb:not(.hidden) { animation: nf-fade 200ms ease-out both; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 640px) {
+  .modal:not(.hidden) > .modal-card, .onb:not(.hidden) > .onb-card { animation: nf-sheet-up 320ms cubic-bezier(0.2, 0, 0, 1) both; }
 }
 

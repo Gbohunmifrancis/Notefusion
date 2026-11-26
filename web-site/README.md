@@ -73,7 +73,9 @@ One set of rules for the public site, the generated blog and hymn pages and the 
 - **Type**: Geist for the interface and reading text, Source Serif 4 for headlines, JetBrains Mono for
   solfa; one scale (48 / 36 / 28 / 20 / 16 / 14); tabular numerals for prices and figures.
 - **Shape and space**: 8px controls, 12px panels, 1px hairlines, multiples of 8 for spacing; one quiet
-  shadow for things that float. No gradients, glows, frosted glass or hover-lift.
+  shadow for things that float. No gradients, glows, frosted glass or hover-lift, except the buttons: every call to
+  action is the phone app's 3D key (`assets/keys.css`, loaded last on every page: a lip it sinks onto, a top gloss,
+  the blue primary's glow and, on the few that lead a screen, a slow sheen; quiet buttons get the lip and press only).
 - **Colour**: neutrals carry the page; brand blue (#2563EB day, #2F7BFF night, with #1B5FE0 under white
   text) for primary actions, links and focus; amber only for Pro. Text is 4.5:1 or better in both themes.
 - **Layout**: sections are left-aligned under a plain heading and divided by hairlines; no eyebrow labels
