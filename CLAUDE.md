@@ -999,6 +999,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
   showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
   shows), or as an interstitial or app-open ad.
+- Trim is Pro's (`Transcriptions/TrimWindow`): an upload's or a mic take's clean part transcribed again as a new job
+  (its own `Idempotency-Key`, charged as its kind is): `POST /api/transcriptions` takes `startSeconds`/`endSeconds` (more
+  than 2 s apart, at most 6:00; a free account `PRO_REQUIRED_TRIM` 403, a page or score `TRANS_INVALID_TRIM`), passed on
+  as the worker's `start_seconds`/`end_seconds` (`routes._trim_window`, ffmpeg `-ss` before the input under
+  `INPUT_GUARD`, never `truncated`). The server keeps no audio, so the device sends its own copy: web keeps the newest 4
+  uploads/takes of the tab in memory (app.js `keepForTrim`; `assets/trim.js` draws the waveform by `decodeAudioData`),
+  the phone keeps a done take's audio 24 h by job id (`lib/trimStore`, fed by `lib/outbox`, swept on bind, gone at
+  sign-out) for `components/result/TrimSheet` (`RangePicker`, `useJobPolling`); gone, it says so and offers record or
+  upload. Pure rules `assets/trim-window.js` ↔ `lib/trimWindow.ts` (same tests). Ways in: web Trim recording tile
+  (`TOOL_LOCKS`, `window.NfTrim.open()`), phone Result › More (`openTrim({ jobId })`); a link has its section picker.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song

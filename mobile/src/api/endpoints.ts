@@ -364,6 +364,13 @@ export interface SubmitOptions {
    * notation. Mirrors `SubmitTranscriptionRequest.Notation`.
    */
   notation?: "solfa";
+  /**
+   * Pro's Trim (`components/result/TrimSheet`): only this part of the recording is read, from `startSeconds` to
+   * `endSeconds` (more than two seconds, at most six minutes). A free account is refused `PRO_REQUIRED_TRIM`.
+   * Mirrors `SubmitTranscriptionRequest.StartSeconds`/`EndSeconds`.
+   */
+  startSeconds?: number;
+  endSeconds?: number;
 }
 
 /** For `.then((r) => marked(r.data))`: a marked take earns XP and moves the streak, so Home reads the progress again. */
@@ -420,6 +427,10 @@ export const transcriptionsApi = {
     if (opts.keyboardTranspose) form.append("keyboardTranspose", String(opts.keyboardTranspose));
     if (opts.noVoiceAsChords && opts.mode === "melody") form.append("noVoiceAsChords", "true");
     if (opts.notation === "solfa") form.append("notation", "solfa");
+    if (opts.startSeconds != null && opts.endSeconds != null) {
+      form.append("startSeconds", String(opts.startSeconds));
+      form.append("endSeconds", String(opts.endSeconds));
+    }
     // The app plays results with its own sampled piano, so the worker's rendered preview is never used.
     form.append("audioPreview", "false");
 

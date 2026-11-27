@@ -30,6 +30,7 @@ import {
   type SendEvent,
 } from "./sendQueue";
 import { logAnalyticsEvent } from "./analytics";
+import { bindTrimTakes, clearTrimTakes, keepForTrim } from "./trimStore";
 
 /**
  * Every take, on its way to the server. The moment a take is to be sent — a mic take as it stops, a file
@@ -108,10 +109,12 @@ function update(id: string, ev: SendEvent): QueuedSend | null {
   items = items.map((i) => (i.id === id ? after : i));
   if (before.status === "sending" && after.status !== "sending") progress.delete(id);
   if (after.status === "done") {
-    // The transcription is in: the audio has no further use. The record goes first, so a kill in between
-    // leaves a sent take that is followed again on the next launch, never one sent twice.
+    // The transcription is in: the take is done with. The record goes first, so a kill in between leaves a sent take
+    // that is followed again on the next launch, never one sent twice; the audio is kept 24 hours more for Pro's Trim
+    // (lib/trimStore), else deleted.
     removeFile(audioDir(after.userId), recordName(after.id));
     save();
+    keepForTrim(after);
     removeUri(after.fileUri);
   } else {
     writeRecord(after);
@@ -142,6 +145,7 @@ export async function bindOutbox(id: string | null): Promise<void> {
   if (id && id === userId && loaded) return;
   userId = id;
   loaded = false;
+  void bindTrimTakes(id);
   if (!id) {
     items = [];
     for (const fn of listeners) fn(items);
@@ -173,6 +177,7 @@ export async function bindOutbox(id: string | null): Promise<void> {
 /** Sign-out: the queued recordings are deleted with the account's other local data. */
 export async function clearOutbox(): Promise<void> {
   removeDir(dirAt("outbox"));
+  clearTrimTakes();
   items = [];
   userId = null;
   loaded = false;
@@ -259,6 +264,8 @@ export function resendTake(id: string): boolean {
 /** Deletes a take and its audio (cancel, or after a finished one was opened). */
 export function removeTake(id: string): void {
   const item = items.find((i) => i.id === id);
+  // A take whose job ran (opened, or filed): its audio is kept 24 hours for Trim rather than deleted.
+  if (item && (item.status === "sent" || item.status === "done")) keepForTrim(item);
   if (item) removeTakeFiles(item);
   items = items.filter((i) => i.id !== id);
   save();

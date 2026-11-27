@@ -1,0 +1,35 @@
+/* Trim (assets/trim.js), in the result's tool pop-up. Phone first; the app's own tokens. Handles are 44 px wide. */
+.trim-lead { margin: 0 0 12px; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.trim-frame {
+  --trim-on: var(--blue);
+  --trim-off: var(--text-faint);
+  position: relative; height: 96px; margin: 8px 22px 6px; border-radius: var(--r-md);
+  background: var(--color-surface-subtle); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.trim-wave { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.trim-shade { position: absolute; top: 0; bottom: 0; background: var(--bg); opacity: 0.55; pointer-events: none; }
+.trim-shade-l { left: 0; border-radius: var(--r-md) 0 0 var(--r-md); }
+.trim-shade-r { right: 0; border-radius: 0 var(--r-md) var(--r-md) 0; }
+.trim-head { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; }
+.trim-handle {
+  position: absolute; top: -6px; bottom: -6px; width: 44px; margin-left: -22px; padding: 0; border: 0;
+  background: transparent; cursor: ew-resize; touch-action: none; display: flex; justify-content: center;
+}
+.trim-handle::before { content: ""; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--blue); }
+.trim-grip {
+  position: relative; align-self: center; width: 20px; height: 36px; border-radius: 8px; background: var(--blue);
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.25);
+}
+.trim-grip::before, .trim-grip::after { content: ""; position: absolute; top: 11px; bottom: 11px; width: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.85); }
+.trim-grip::before { left: 6px; }
+.trim-grip::after { right: 6px; }
+.trim-handle:focus-visible { outline: none; }
+.trim-handle:focus-visible .trim-grip { box-shadow: 0 0 0 3px var(--ring, rgba(37, 99, 235, 0.35)); }
+.trim-label { margin: 10px 0 12px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 16px; }
+.trim-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.trim-row .btn { flex: 1 1 140px; min-height: 48px; }
+.trim-note { margin: 12px 0 0; }
+.trim-problem { margin: 10px 0 0; color: var(--danger-text, #b42318); font-size: 14px; }
+.trim-loading { text-align: center; margin: 6px 0 0; }
+.trim-gone .trim-row { margin-top: 4px; }
+.hidden.trim-head, .trim-problem.hidden, .trim-loading.hidden { display: none; }
