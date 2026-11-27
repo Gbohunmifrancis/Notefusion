@@ -64,6 +64,7 @@ export const ICONS = {
   "print": "printer",
   "restart": "rotate-ccw",
   "save": "save",
+  "scissors": "scissors",
   "search": "search",
   "share": "share",
   "shift": "chevrons-up-down",
