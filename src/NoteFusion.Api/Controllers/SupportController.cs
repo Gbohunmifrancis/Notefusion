@@ -45,6 +45,12 @@ public sealed class SupportController : ApiControllerBase
 
     private string? Key => Request.Headers.TryGetValue(KeyHeader, out var v) ? v.ToString() : null;
 
+    /// <summary>The signed-in caller's identity for the website's Intercom Messenger (null while its secret is not set).</summary>
+    [Authorize]
+    [HttpGet("intercom")]
+    public async Task<IActionResult> Intercom(CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetIntercomIdentityQuery(), ct));
+
     /// <summary>How quickly customers are answered (the median wait in minutes, null until five answers), for the chat's home.</summary>
     [HttpGet("info")]
     public async Task<IActionResult> Info(CancellationToken ct)

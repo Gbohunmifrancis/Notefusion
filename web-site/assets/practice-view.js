@@ -619,7 +619,7 @@
 
   // ── Quick games (board s-practice-fun/s3), tapped not sung ──────────────
   /** A game's screen and styles: loaded the first time a game is opened, never with the view. */
-  var GAME_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-games.css?v=2", "/assets/practice-game-view.js?v=3"];
+  var GAME_ASSETS = ["/assets/practice-modes.css?v=4", "/assets/practice-games.css?v=3", "/assets/practice-game-view.js?v=3"];
   /** Each game's 3D object (the phone's GameTiles): the piano, the clef, the hymn book, the note. */
   var GAME_OBJECT = { "which-note": "piano", staff: "clef", hymn: "book", "which-scale": "note" };
 

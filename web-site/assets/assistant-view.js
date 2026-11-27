@@ -579,16 +579,10 @@
     }
   }
 
-  /**
-   * The support chat (support.js), on its messages. Its button steps aside while Notes is open, but is still the way in:
-   * pressed for the panel, then the panel's "Send us a message". Without it (support.js not loaded), /app opens the chat.
-   */
+  /** The support chat (support.js, Intercom's Messenger), on a new message; without it, /app opens the chat. */
   function openSupport() {
-    var b = document.querySelector(".nf-support-btn");
-    if (!b) { location.href = "/app?support=1"; return; }
-    if (b.getAttribute("aria-expanded") !== "true") b.click();
-    var messages = document.querySelector('.nf-support [data-go="messages"]');
-    if (messages) messages.click();
+    if (window.NfIntercom && window.NfIntercom.open) { window.NfIntercom.open(); return; }
+    location.href = "/app?support=1";
   }
 
   /** What Notes does, before the first message. */
