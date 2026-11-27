@@ -62,7 +62,8 @@ public static class FreeTrial
     /// <summary>
     /// Trial transcriptions <paramref name="userId"/> (or any account on its inbox, or <paramref name="deviceFingerprint"/>
     /// under any account) has spent, ever, plus those still running within <see cref="TrialUsage.HeldFor"/>: a running
-    /// one holds its place until it settles, so several started at once cannot all be trials.
+    /// one holds its place until it settles, so several started at once cannot all be trials. A website preview that
+    /// came out, claimed by one of the accounts or made on the device, is one of them.
     /// </summary>
     public static async Task<int> CountUsedAsync(
         IApplicationDbContext db, IReadOnlyCollection<Guid> accounts, string? deviceFingerprint, DateTime utcNow,
@@ -73,9 +74,18 @@ public static class FreeTrial
             j => j.IsTrial
                  && (j.TrialConsumedAtUtc != null
                      || (j.SettledAtUtc == null && j.LowAccuracyWaivedAtUtc == null && j.CreatedAtUtc >= since)));
-        return deviceFingerprint is null
+        var jobs = deviceFingerprint is null
             ? await held.CountAsync(j => accounts.Contains(j.UserId), ct)
             : await held.CountAsync(j => accounts.Contains(j.UserId) || j.DeviceFingerprint == deviceFingerprint, ct);
+
+        // The website's free preview is the trial too: one that came out, claimed by one of these accounts at sign-up
+        // or made on this device, leaves none.
+        var previews = db.PreviewJobs.Where(p => p.Succeeded);
+        var preview = deviceFingerprint is null
+            ? await previews.AnyAsync(p => p.ClaimedByUserId != null && accounts.Contains(p.ClaimedByUserId.Value), ct)
+            : await previews.AnyAsync(
+                p => (p.ClaimedByUserId != null && accounts.Contains(p.ClaimedByUserId.Value)) || p.DeviceFingerprint == deviceFingerprint, ct);
+        return jobs + (preview ? 1 : 0);
     }
 
     /// <summary>

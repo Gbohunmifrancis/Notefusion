@@ -537,7 +537,7 @@
   }
   var AUTH_COPY = {
     login: ["Welcome back", "Sign in to open your sheets on any device."],
-    register: ["Create your account", "Free to start: your first transcription has everything Pro has, then 1 a week. We'll email you a code to confirm your address."],
+    register: ["Create your account", "Free to start: your first transcription has everything Pro has (the website preview counts as it), then 1 a week. We'll email you a code to confirm your address."],
     verify: ["Check your email", "One code and you're in."]
   };
   function showAuthForm(name) {
