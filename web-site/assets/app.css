@@ -938,6 +938,14 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .plan-opt-price { grid-area: price; justify-self: end; white-space: nowrap; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .plan-opt-price small { font-size: 0.78rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .plan-opt-note { grid-area: note; font-size: 0.8125rem; color: var(--muted); }
+/* Pro first (assets/pro-first.js): Pro Monthly leads with its value line; the one song, once asked for, sits under it quietly. */
+.plan-opt--lead { padding-top: 14px; padding-bottom: 14px; }
+.plan-opt--lead .plan-opt-note { color: var(--ink); font-weight: 600; }
+.plan-opt.plan-opt--quiet { padding-top: 9px; padding-bottom: 9px; background: transparent; border-style: dashed; }
+.plan-opt.plan-opt--quiet.on { background: var(--blue-tint); }
+.plan-opt--quiet .plan-opt-price { font-size: 0.95rem; font-weight: 600; }
+.plan-opt--quiet .plan-opt-name { font-weight: 500; }
+.btn-link.plan-single-reveal { display: block; min-height: 44px; margin: 2px auto 0; padding: 0 12px; font-size: 0.875rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 420px) {
   .plan-opt { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "price" "note"; }
   .plan-opt-price { justify-self: start; }

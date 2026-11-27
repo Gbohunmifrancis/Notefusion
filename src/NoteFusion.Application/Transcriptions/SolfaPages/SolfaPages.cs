@@ -29,6 +29,14 @@ public sealed record SolfaPageRead(
 
     public bool IsStaff => Notation == "staff";
 
+    /// <summary>
+    /// How sure the reader was of this reading (0 to 1): our own reader's confidence when its reading was taken, null for
+    /// Claude's (which gives none). Sent to the worker, whose sheet then says it rather than a flat figure. Never read
+    /// from an answer's JSON.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double? ReaderConfidence { get; init; }
+
     /// <summary>Claude's answer read as a page; null when it is not one.</summary>
     public static SolfaPageRead? Parse(string json)
     {

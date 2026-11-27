@@ -550,8 +550,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   homr losing a songbook system's tune and reporting its piano bass — is left out), reads a page again with its lighting
   evened out (`_even_light`) when it yields under `FEW_NOTES` (16), and a photo under `ENLARGE_BELOW` (2400 px) once more
   enlarged twice, looking until `SMALL_PAGE_NOTES` (32); a look replaces the reading only with `CLEARLY_MORE` (1.25x) its
-  notes (a few more off a copy are as often worse ones), and hands that to the score path; the sheet says `READ_CONFIDENCE` (0.7), so the
-  clients ask for a check. Measured: engraved hymn pages photographed 99% of syllables; real 1870 scans 89% (71% lengths).
+  notes (a few more off a copy are as often worse ones), and hands that to the score path with how it read (`PageRead`,
+  `page-read.json`). The sheet's confidence, every note's too, is measured per page (`sheet_reader.page_confidence`, never
+  a flat 0.7): the notes against the page's `enough`, the share of inner bars adding up to the meter (the strongest
+  sign), the notes in the key signature's scale, an evened or enlarged look needed, systems whose key homr dropped, a lost
+  tune staff, no time signature, and a recognised hymn lifting it a little (a page read with half its lengths wrong is
+  recognised all the same); at most `READ_MOST` 0.98. Bench `python -m tests.accuracy.sheet_pages` (tunes, pieces and
+  made-up tunes engraved by Verovio as a tune, a hymn book's SATB or a songbook, photographed from clean to `worn`;
+  `--rescore` re-weighs a run): on 84 pages, 0.9+ 55 pages 99.2% of notes right with their lengths, 0.75–0.9 4 at
+  91.5%, 0.5–0.75 14 at 60%, under 0.5 11 at 20%; every page under 75% right under 0.75, so the clients' check stays for
+  it; the sheet check's page 0.98. Measured: engraved hymn pages photographed 99% of syllables; real 1870 scans 89% (71% lengths).
   Measured on catalogue pieces (`content/pieces`) engraved and photographed: plain pages 39/40 named, 99.6% of pitches;
   songbook pages (tune with a harmony note, piano bass, words) photographed small, blurred and half in shadow 34/40
   (32 before the enlarged look and the title), none misnamed; two read no notes at all. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
@@ -579,7 +587,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   rests before the first note into it and drops those after the last; the bench scores the tidied reading and keeps
   what was written). `SolfaScore.Write` places each
   syllable on the doh and writes an ABC score (every note its own accidental, a pickup as a rest before it), sent to the
-  worker's score path with the doh as the key and `from_page`/`page_words`, so the job is checked (`READ_CONFIDENCE`) and
+  worker's score path with the doh as the key and `from_page`/`page_words` and our reader's own confidence as
+  `page_confidence` (`SolfaPageRead.ReaderConfidence`; none for Claude's, which keeps `READ_CONFIDENCE` 0.7), the sheet's
+  confidence (bench: ours at 0.9+ 99.9% of syllables, 0.5–0.8 88–93%), and
   offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before, with the
   title and verse Claude read sent as `page_words` (the worker joins them to Tesseract's reading for the hymn pick);
   either way the job keeps the printed title, else the verse's opening, as `TranscriptionJob.TitleHint`
@@ -942,6 +952,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   words in mobile `lib/proNudge.ts` (tested), the price from `lib/useProOffer` (plans read once a session); web
   `app.js` `renderProNudges`. Pro members, guests and an account not yet read see none of it. Counted: web "Go Pro"
   (header, sidebar, home card) and "Pro card: hid"; phone `go_pro_tap`, `pro_card_tap`, `pro_card_hide`, `pro_line_tap`.
+- Fixing notes by hand is Pro's (`ProStatus`, a membership; a trial's or bought sheet is not enough): a tapped note, Edit notes,
+  Fix a note in words and its Undo, and applying a change Notes offered, web and phone. The server refuses a free account
+  403 `PRO_REQUIRED_FIX_NOTES` ("Fixing notes is part of Pro…") on `PUT /api/library/{id}/notes` and on a Save carrying a fix
+  (`Library/NoteFixing.MayWriteAsync`), unless the notes are a version the job's banked result offered (as heard, a
+  `keyAlternatives` doh, the `hymnMatch` score) or the sheet's own, each up to a whole-semitone shift (a transposition): so
+  the doh question (the phone saves it through the notes route), the hymnbook version, Transpose, key, tempo, meter, lyrics,
+  folder and share stay free; a sheet with no banked result is not refused. Clients: web `TOOL_LOCKS["fix-section"]` (a
+  visitor's preview too) and the lock on its tile; phone `requireFixPro` in ResultScreen; Notes' card says "Applying a change
+  to the notes is part of Pro" with See Pro in Apply's place (web `assistant-view.js`, phone `AssistantScreen`).
+  The weak-result card (pure web `assets/weak-result.js` ↔ mobile `lib/weakResult.ts`, same tests; web `#r-weak`, phone
+  `components/result/WeakResultCard`): a signed-in account's sheet under the clear line (0.75, `confidence.js`/`CONFIDENCE`),
+  never a guest's preview, the example, a hymn or a choir's sheet, in the plain note's place: what in the recording held it
+  back, named for the input (mic take, upload, a song's mix, a link, the store's preview, an instrument over a band, a choir,
+  chords, a photo or PDF, else "the recording"; the client passes what it sent: web `current.input/mode`, phone Result params
+  `input`/`mode`), then "Fix it with Pro" (free) or Fix a note (Pro), a Trim slot (web `#weak-trim`, phone `onTrim`; never for
+  a page) and three tips. Counted web "Weak result: shown|Pro tapped|tips|Fix a note", phone `weak_result_shown|pro_tap|
+  tips_tap|fix_tap`, `fix_note_pro_lock|pro_tap`.
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
   true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
   is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner
@@ -999,6 +1026,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
   showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
   shows), or as an interstitial or app-open ad.
+- Trim is Pro's (`Transcriptions/TrimWindow`): an upload's or a mic take's clean part transcribed again as a new job
+  (its own `Idempotency-Key`, charged as its kind is): `POST /api/transcriptions` takes `startSeconds`/`endSeconds` (more
+  than 2 s apart, at most 6:00; a free account `PRO_REQUIRED_TRIM` 403, a page or score `TRANS_INVALID_TRIM`), passed on
+  as the worker's `start_seconds`/`end_seconds` (`routes._trim_window`, ffmpeg `-ss` before the input under
+  `INPUT_GUARD`, never `truncated`). The server keeps no audio, so the device sends its own copy: web keeps the newest 4
+  uploads/takes of the tab in memory (app.js `keepForTrim`; `assets/trim.js` draws the waveform by `decodeAudioData`),
+  the phone keeps a done take's audio 24 h by job id (`lib/trimStore`, fed by `lib/outbox`, swept on bind, gone at
+  sign-out) for `components/result/TrimSheet` (`RangePicker`, `useJobPolling`); gone, it says so and offers record or
+  upload. Pure rules `assets/trim-window.js` ↔ `lib/trimWindow.ts` (same tests). Ways in: web Trim recording tile
+  (`TOOL_LOCKS`, `window.NfTrim.open()`), phone Result › More (`openTrim({ jobId })`); a link has its section picker.
 - Song credits (20 a month on Pro) are spent on completion by linked songs and by uploads with
   vocal isolation (`TranscriptionJobKind.Song`); hummed tunes cost nothing. A failed job costs nothing, and neither
   does a link whose song YouTube refused, where the store's 30-second preview stood in (`source.preview`): no song
@@ -1510,7 +1547,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99 / $1.99) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
   `public-plans`, which older clients label as Pro; hidden for Pro, refused at checkout with `BILLING_SINGLE_NOT_NEEDED`); the
-  clients offer it first wherever the free limit is hit. It is revenue collected on the dashboard, never
+  clients lead with Pro wherever it is offered (Pro first, 26 Nov 2026: Pro Monthly chosen, its value set against the song's price,
+  "20 songs a month for the price of 2½ single songs" from `PlanDto.songsPerMonth`; web `assets/pro-first.js` ↔ phone `lib/proFirst.ts`, same
+  tests) and show the song only after "Just this one song?" or a limit sheet's "Not now" (counted: web "Pro first: …", phone
+  `pro_first_*`). It is revenue collected on the dashboard, never
   run-rate/MRR (those read memberships, and a single purchase starts none).
   `BillingReadiness` logs at startup if a plan on sale has no live provider. Provider and server
   error text never reaches a screen: the API returns plain sentences for checkout failures, and the

@@ -137,12 +137,16 @@ async def submit_transcription(
     no_voice_as_chords: bool = Form(False, description="A melody take that turns out to hold no voice is read as chords (Listen from anywhere: music caught with no idea what it is)"),
     tuning: str | None = Form(None, description="The API's tuned settings as JSON (app.pipeline.tuning.LIMITS); unknown names dropped, values clamped"),
     instruments: bool = Form(False, description="Read the instruments, not the singer: the voice is taken out and the instrumental transcribed in the mode asked (melody: the band's lead line)"),
+    start_seconds: float | None = Form(None, description="Pro's Trim: transcribe the recording from this point (seconds)"),
+    end_seconds: float | None = Form(None, description="...up to this point (seconds); more than 2 s after the start, within the cap"),
 ) -> SubmitResponse:
     mode = _mode(mode)
     keyboard_transpose = _keyboard_transpose(keyboard_transpose)
     priority = _priority(priority)
     if max_seconds is not None and not 1.0 <= max_seconds <= settings.max_clip_seconds:
         raise HTTPException(422, f"max_seconds must be between 1 and {settings.max_clip_seconds:.0f}.")
+    cap = settings.max_clip_seconds if max_seconds is None else max_seconds
+    start, cap = _trim_window(start_seconds, end_seconds, cap)
 
     if tempo is not None and not (20 <= tempo <= 400):
         raise HTTPException(422, "tempo must be between 20 and 400 BPM.")
@@ -185,11 +189,10 @@ async def submit_transcription(
 
     # Decoding is CPU and a subprocess: off the event loop, so other requests (the API's
     # polls, the health check) are answered meanwhile.
-    cap = settings.max_clip_seconds if max_seconds is None else max_seconds
     # The file's own name for itself (its title and artist tags), read before the upload becomes the job's WAV.
     from app.pipeline import file_tags as file_tag_reader
     tags = await run_in_threadpool(file_tag_reader.read, tmp_path)
-    tmp_path, song_seconds = await run_in_threadpool(_working_audio, tmp_path, cap)
+    tmp_path, song_seconds = await run_in_threadpool(_working_audio, tmp_path, cap, start)
 
     try:
         job_id = queue.submit(tmp_path, mode=mode, key=key, tempo=tempo,
@@ -209,9 +212,33 @@ async def submit_transcription(
     return SubmitResponse(job_id=job_id)
 
 
-def _working_audio(path: Path, cap: float) -> tuple[Path, float | None]:
-    """The upload as the WAV the job reads — never more than ``cap`` seconds of it — and the
-    whole clip's length when it was cut (None when it was not); the upload is deleted.
+#: Pro's Trim: the shortest part of a recording that may be chosen is more than this (seconds).
+MIN_TRIM_SECONDS = 2.0
+
+
+def _trim_window(start: float | None, end: float | None, cap: float) -> tuple[float | None, float]:
+    """Where the job's audio starts in the upload and how much of it is read (Pro's Trim: the clean part of a
+    recording, transcribed again). No window is the start and the cap. A window starts at 0 or later, ends more than
+    ``MIN_TRIM_SECONDS`` after it starts, and is no longer than the cap; anything else is a client input error.
+    The start is None when no part was chosen."""
+    if start is None and end is None:
+        return None, cap
+    start = 0.0 if start is None else start
+    if not math.isfinite(start) or start < 0:
+        raise HTTPException(422, "start_seconds must be 0 or more.")
+    if end is None:
+        return start, cap
+    if not math.isfinite(end) or end - start <= MIN_TRIM_SECONDS:
+        raise HTTPException(422, f"end_seconds must be more than {MIN_TRIM_SECONDS:.0f} seconds after start_seconds.")
+    if end - start > cap + 0.01:
+        raise HTTPException(422, f"The part chosen may be at most {cap:.0f} seconds long.")
+    return start, min(end - start, cap)
+
+
+def _working_audio(path: Path, cap: float, start: float | None = None) -> tuple[Path, float | None]:
+    """The upload as the WAV the job reads — never more than ``cap`` seconds of it, from ``start`` (Pro's Trim) —
+    and the whole clip's length when it was cut (None when it was not, or when a part was chosen); the upload is
+    deleted.
 
     A capped submission (the website's try-it-free preview) keeps only the head of the
     clip, and so does a clip longer than the worker transcribes — a whole song uploaded as a
@@ -227,7 +254,7 @@ def _working_audio(path: Path, cap: float) -> tuple[Path, float | None]:
     except Exception:  # noqa: BLE001 - the length is only for the report; the cut below is what counts
         pass
     try:
-        out = _trim_head(path, cap)
+        out = _trim_head(path, cap, start=start) if start else _trim_head(path, cap)
     except Exception as ex:  # noqa: BLE001 - a clip we cannot decode is a client input error
         path.unlink(missing_ok=True)
         logger.warning("Decoding a %.0fs upload failed: %s", duration, ex)
@@ -237,6 +264,13 @@ def _working_audio(path: Path, cap: float) -> tuple[Path, float | None]:
         kept = float(sf.info(str(out)).duration)
     except Exception:  # noqa: BLE001 - our own WAV; unreadable only if the disk failed
         kept = None
+    if start is not None:
+        # A part the person chose: what they asked for is what is read, never "truncated". One that starts past the
+        # recording's end leaves (next to) nothing.
+        if kept is not None and kept < 0.5:
+            out.unlink(missing_ok=True)
+            raise HTTPException(422, "The part chosen starts after the recording ends.")
+        return out, None
     # Only a cut that actually came out at the cap proves the clip was longer (the size estimate can overshoot).
     if duration > cap + 0.5 and (kept is None or kept >= cap - 0.05):
         return out, duration
@@ -255,8 +289,8 @@ _TRIM_FORMAT = ("aformat=sample_rates=8000|11025|12000|16000|22050|24000|32000|4
                 ":channel_layouts=mono|stereo")
 
 
-def _trim_head(path: Path, seconds: float) -> Path:
-    """The first ``seconds`` of ``path`` as a new WAV; the original is deleted.
+def _trim_head(path: Path, seconds: float, start: float = 0.0) -> Path:
+    """The first ``seconds`` of ``path`` (from ``start``, Pro's Trim) as a new WAV; the original is deleted.
 
     At the source's own sample rate and channels: a song is trimmed before its vocal is
     isolated, and the isolation model reads 44.1 kHz stereo.  This used to write 22.05 kHz
@@ -278,11 +312,12 @@ def _trim_head(path: Path, seconds: float) -> Path:
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg:
             subprocess.run(
-                [ffmpeg, "-v", "error", "-nostdin", "-y", *INPUT_GUARD, "-i", str(path),
+                [ffmpeg, "-v", "error", "-nostdin", "-y", *INPUT_GUARD,
+                 *(["-ss", f"{start:.3f}"] if start > 0 else []), "-i", str(path),
                  "-t", f"{seconds:.3f}", "-vn", "-af", _TRIM_FORMAT, "-c:a", "pcm_s16le", str(out_path)],
                 capture_output=True, timeout=120, check=True)
         else:
-            y, sr = librosa.load(str(path), sr=None, mono=False, duration=seconds)
+            y, sr = librosa.load(str(path), sr=None, mono=False, offset=start, duration=seconds)
             if y.ndim > 1 and y.shape[0] > 2:
                 y = y.mean(axis=0)
             if sr > MAX_TRIM_RATE:
@@ -786,6 +821,7 @@ async def submit_score_transcription(
     priority: str = Form("normal"),
     from_page: bool = Form(False),
     page_words: str | None = Form(None),
+    page_confidence: float | None = Form(None),
 ) -> SubmitResponse:
     # Checked before the upload is written, so a bad value cannot leave a temp file behind.
     priority = _priority(priority)
@@ -794,6 +830,9 @@ async def submit_score_transcription(
     # A score the API read off a page (a photo of tonic solfa): its printed words name which hymn it is.
     if page_words is not None and len(page_words) > PAGE_WORDS_MAX:
         raise HTTPException(422, f"page_words is longer than {PAGE_WORDS_MAX} characters.")
+    # How sure the page's reader was (the API's solfa page reader), from 0 to 1.
+    if page_confidence is not None and not (0.0 <= page_confidence <= 1.0):
+        raise HTTPException(422, "page_confidence must be between 0 and 1.")
 
     if time_signature is not None:
         time_signature = time_signature.strip()
@@ -842,7 +881,8 @@ async def submit_score_transcription(
                                     time_signature=time_signature,
                                     correlation_id=_correlation_id(request),
                                     callback_url=callback_url, priority=priority,
-                                    from_page=from_page, page_words=page_words or "")
+                                    from_page=from_page, page_words=page_words or "",
+                                    page_confidence=page_confidence if from_page else None)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()

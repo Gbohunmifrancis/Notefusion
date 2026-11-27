@@ -225,6 +225,7 @@
           var t = tokens();
           if (t && t.accessToken) xhr.setRequestHeader("Authorization", "Bearer " + t.accessToken);
         }
+        if (opts.headers) Object.keys(opts.headers).forEach(function (k) { xhr.setRequestHeader(k, opts.headers[k]); });
         if (opts.onProgress && xhr.upload) {
           xhr.upload.addEventListener("progress", function (e) { if (e.lengthComputable && e.total > 0) opts.onProgress(Math.min(1, e.loaded / e.total)); });
           xhr.upload.addEventListener("load", function () { opts.onProgress(1); });
@@ -1229,7 +1230,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=8"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=9"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -2408,8 +2409,8 @@
 
   // ── Upgrade dialog ──────────────────────────────────────────────────────
   /**
-   * The plans dialog. reason "limit" is the free allowance running out (the refusal after the last one):
-   * the one-song purchase is then the option already chosen, since one more song is what was just asked for. Reason
+   * The plans dialog. reason "limit" is the free allowance running out (the refusal after the last one): Pro Monthly
+   * leads there as everywhere the one-song purchase is on sale, the song under "Just this one song?" (pro-first.js). Reason
    * "choir" (My choir's links) opens on the choir plans rather than on their folded row. `want` is a plan's id or code
    * picked on the pricing page: that plan is the one chosen here.
    */
@@ -2430,9 +2431,9 @@
     }
     $("upgrade-title-text").textContent = "Do more with NoteFusion";
     show($("upgrade-free")); hide($("upgrade-pro"));
-    // At the free limit one more song is what was asked for: the choir plans stay out of it, unless this is a director.
+    // At the free limit the choir plans stay out of it, unless this is a director.
     // From the offer (reason "offer": its email's button, Home's strip) Pro leads with Monthly chosen.
-    loadPlans($("upgrade-panel"), $("plans-standalone"), { single: true, singleFirst: reason === "limit", choir: reason !== "limit" || leadsChoir(), choirFirst: reason === "choir", want: want, fromOffer: reason === "offer" });
+    loadPlans($("upgrade-panel"), $("plans-standalone"), { single: true, choir: reason !== "limit" || leadsChoir(), choirFirst: reason === "choir", want: want, fromOffer: reason === "offer" });
   }
   /** Pro through a choir alone: the plan shown is the choir's, renewed by its director. */
   function proViaChoir() { return !!(sub && sub.choirRole && String(sub.planCode || "").indexOf("choir_") === 0); }
@@ -2631,6 +2632,7 @@
     $("menu-plans-label").textContent = isPro() ? "My membership" : "Plans & billing";
     renderOfferBanner(); // free accounts only: it goes the moment the account is Pro
     renderProNudges();
+    if (current && current.result && !$("result").classList.contains("hidden")) renderWeak(current.result);
     // Until a kind is picked, the picker shows what the tab showing would send (defaultKind).
     if (!guest && !chosenKind()) selectKind(defaultKind(sourceShowing()));
     renderStudioCredits();
@@ -3052,7 +3054,7 @@
     }
     if (u.left > 0) return { text: "Uses 1 free \u00b7 " + u.left + " of " + u.total + " left this week", why: weekly + " One is used only when a transcription finishes: one that fails costs nothing" + kept };
     if (bought > 0) return { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "This week's free transcriptions are used, so this one uses a song you bought, which never expires. " + weekly };
-    return { text: "No free ones left until " + u.back, out: true, why: "You've used this week's " + u.total + " free transcriptions. " + weekly + " Buy just this song, or go Pro for unlimited." };
+    return { text: "No free ones left until " + u.back, out: true, why: "You've used this week's " + u.total + " free transcriptions. " + weekly + " Go Pro for unlimited, or buy just this one." };
   }
   function renderStudioCredits() {
     var row = $("studio-cost");
@@ -3141,7 +3143,10 @@
         forgetTake();
         if (again && doneMeanwhile(before)) return;
         if (!again) resetMeter();
-        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song }), guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
+        if (!guest && !sheet) keepForTrim(job.jobId, { blob: file, name: name, fromMic: !!fromMic, song: song, form: form });
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet,
+          input: sheet ? "page" : fromMic ? "mic" : "upload", mode: kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody" }),
+          guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
       })
       .catch(function (err) {
         if (at !== epoch) return;
@@ -3564,7 +3569,9 @@
   function startJob(job, kind, from, retry) {
     stopFollowing();
     current = { jobId: job.jobId, kind: kind, from: from || null, retry: retry || null, source: job.source || null, fileName: job.fileName || null, result: null, startedAt: Date.now(), savedId: null, shareToken: null, lyrics: "", semitones: 0, failures: 0, seen: "", seenAt: Date.now(),
-      separates: job.separates == null ? null : !!job.separates };
+      separates: job.separates == null ? null : !!job.separates, page: !!job.page,
+      // What was sent, for the weak-result card's cause (assets/weak-result.js): a take, a file, a page, a link; its mode.
+      input: job.input || (from === "link" ? "link" : null), mode: job.mode || null };
     openProgress(kind === "link" ? "Reading the link…" : kind === "preview" ? "Making your free preview…" : "Transcribing your recording…");
     current.preview = kind === "preview";
     if (current.preview) previewId = job.jobId; else rememberJob(job.jobId);
@@ -3899,6 +3906,7 @@
     // This page does not mark individual notes, so the note never points at highlights.
     var confNote = window.NfConfidence ? window.NfConfidence.note(result.overallConfidence, false) : null;
     if (confNote) alertIn($("r-confidence"), "info", confNote); else hide($("r-confidence"));
+    renderWeak(result);
     var trunc = $("r-truncated");
     if (result.source && result.source.preview && result.source.notice) {
       alertIn(trunc, "info", result.source.notice);
@@ -3948,6 +3956,7 @@
       var span = document.createElement("span"); span.className = w[1]; span.textContent = w[0]; span.setAttribute("aria-hidden", "true"); partsTab.appendChild(span);
     });
     hasParts ? hide($("harmony")) : show($("harmony"));
+    trimmable() ? show($("trim-section")) : hide($("trim-section"));
     hide($("harmony-alert"));
     renderHarmonyOffer();
     if ($("r-staff").classList.contains("hidden") && $("r-solfa").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
@@ -4941,6 +4950,58 @@
     });
   }
 
+  // ── The weak-result card (assets/weak-result.js): a sheet that did not come out clearly says what in the recording held
+  // it back and how to fix it: Pro's Fix a note and Trim for a free account, a member's own tools, tips for a cleaner one.
+  // Signed-in accounts only (never a visitor's preview, a choir's shared sheet or a hymnbook version), once the plan is known.
+  var weakNow = null;
+  function weakInput() {
+    if (!current) return null;
+    if (current.input) return current.input;
+    return current.from === "link" ? "link" : null;
+  }
+  function renderWeak(result) {
+    var W = window.NfWeakResult, box = $("r-weak");
+    var c = W && !guest && sub && current && current.kind !== "choir" && !result.hymn
+      ? W.card({
+          confidence: result.overallConfidence, pro: isPro(), input: weakInput(), mode: current.mode,
+          linked: !!(result.source || current.source), preview: !!(result.source && result.source.preview),
+          separated: !!result.separated, instruments: !!result.instruments
+        })
+      : null;
+    weakNow = c;
+    if (!c) { hide(box); return; }
+    hide($("r-confidence")); // the card says it, and what to do
+    $("weak-title").textContent = c.title;
+    $("weak-why").textContent = c.why;
+    $("weak-offer").textContent = c.offer;
+    c.proButton ? ($("weak-pro-label").textContent = c.proButton, show($("weak-pro"))) : hide($("weak-pro"));
+    c.fixButton ? ($("weak-fix-label").textContent = c.fixButton, show($("weak-fix"))) : hide($("weak-fix"));
+    $("weak-trim").hidden = !c.trim || !(window.NfTrim && window.NfTrim.available());
+    $("weak-tips-label").textContent = c.tipsButton;
+    var list = $("weak-tips");
+    list.innerHTML = "";
+    c.tips.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; list.appendChild(li); });
+    hide(list); $("weak-tips-btn").setAttribute("aria-expanded", "false");
+    show(box);
+    var sig = (current.jobId || current.savedId || "") + "|" + c.cause + "|" + (c.proButton ? "free" : "pro");
+    if (current.weakSeen !== sig) { current.weakSeen = sig; track("Weak result: shown", c.cause + (c.proButton ? "" : " · pro")); }
+  }
+  $("weak-pro").addEventListener("click", function () {
+    track("Weak result: Pro tapped", weakNow ? weakNow.cause : null);
+    openUpgrade("locked", "Fix every wrong note and trim the recording to the clean part with Pro.");
+  });
+  $("weak-trim-btn").addEventListener("click", function () {
+    track("Weak result: Trim", weakNow ? weakNow.cause : null);
+    if (window.NfTrim) window.NfTrim.open(current);
+  });
+  $("weak-fix").addEventListener("click", function () { track("Weak result: Fix a note", weakNow ? weakNow.cause : null); openTool("fix-section", $("weak-fix")); });
+  $("weak-tips-btn").addEventListener("click", function () {
+    var list = $("weak-tips"), open = list.classList.contains("hidden");
+    open ? show(list) : hide(list);
+    $("weak-tips-btn").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) track("Weak result: tips", weakNow ? weakNow.cause : null);
+  });
+
   // ── Fix a note, said in words (assets/sheet-edit.js; the staff written again by assets/musicxml.js) ──
   var fixing = false;
   /**
@@ -4950,6 +5011,7 @@
    */
   function fixNote(text) {
     if (!current || !current.result || fixing) return;
+    if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
     var r = current.result, out = window.NfSheetEdit.edit(r.notes || [], r.key, r.timeSignature, text);
     if (out.error) { $("fix-said").textContent = out.error; track("Fix a note: not followed"); return; }
     // The words printed under the staff stay with their notes.
@@ -4993,6 +5055,7 @@
   $("fix-form").addEventListener("submit", function (e) { e.preventDefault(); fixNote($("fix-text").value); });
   $("fix-undo").addEventListener("click", function () {
     if (!current || !current.fixUndo || !current.fixUndo.length || fixing) return;
+    if (!isPro()) { openTool("fix-section"); return; }
     var last = current.fixUndo[current.fixUndo.length - 1];
     keepFix(last.result, "Undone: " + last.said.charAt(0).toLowerCase() + last.said.slice(1), function () { current.fixUndo.pop(); });
     track("Undid a note fix");
@@ -5041,7 +5104,10 @@
   var TOOL_LOCKS = {
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
     sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
-    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."]
+    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."],
+    "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."],
+    // Every way of fixing notes by hand is Pro's, a visitor's preview included (the API refuses PRO_REQUIRED_FIX_NOTES).
+    "fix-section": ["Fixing notes is Pro", "Correct any wrong note, by tapping it or in words, and trim the recording to its clean part with Pro."]
   };
   var openToolId = null, toolReturn = null;
   function openTool(id, opener) {
@@ -5050,7 +5116,7 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && !guest && !isPro() && !(id === "harmony" && freeHarmonyLeft());
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -5059,6 +5125,7 @@
     show($("tool-modal"));
     if (id === "practice") enterPractice();
     if (id === "kit-section" && !locked) openKit();
+    if (id === "trim-section" && !locked) openTrim();
     var first = locked ? $("tool-unlock") : panel.querySelector("button:not([disabled]), input, select, textarea");
     (first || $("tool-close")).focus();
     track("Tool: " + id + (locked ? " (locked)" : ""));
@@ -5067,6 +5134,7 @@
     if (!openToolId) return;
     if (openToolId === "practice") leavePractice();
     if (openToolId === "kit-section" && window.NfRehearsalKit) window.NfRehearsalKit.leave();
+    if (openToolId === "trim-section" && window.NfTrimView) window.NfTrimView.leave();
     var panel = $(openToolId);
     if (panel) $("tool-dock").appendChild(panel);
     openToolId = null;
@@ -5085,7 +5153,12 @@
   });
   $("tool-close").addEventListener("click", closeTool);
   $("tool-modal").addEventListener("click", function (e) { if (e.target === $("tool-modal")) closeTool(); });
-  $("tool-unlock").addEventListener("click", function () { closeTool(); openUpgrade(); });
+  $("tool-unlock").addEventListener("click", function () {
+    var fixing = openToolId === "fix-section";
+    closeTool();
+    if (fixing) { track("Fix a note: Pro tapped"); pitchPro(); return; } // a visitor is asked to sign up first
+    openUpgrade();
+  });
   $("r-play-locked-go").addEventListener("click", pitchLocked);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
@@ -5610,6 +5683,86 @@
       wait.textContent = "The kit didn't load. Check your connection and try again.";
     });
   }
+  // ── Trim (Pro): the clean part of a recording, transcribed again (assets/trim.js, trim-window.js) ──
+  // The server keeps no audio once a job is done, so the part is cut from the copy this tab sent: each upload's and
+  // take's file, in memory, by its job id (the newest few, gone with the tab). "Transcribe this part" sends it again
+  // with startSeconds/endSeconds under its own Idempotency-Key, and the new job is followed as any job is. A link has
+  // its section picker instead, and a page nothing to trim. window.NfTrim.open() is the way in for any card that offers it.
+  var TRIM_ASSETS = ["/assets/trim.css?v=1", "/assets/trim-window.js?v=1", "/assets/trim.js?v=1"];
+  var TRIM_KEPT = 4, trimTakes = {}, trimOrder = [];
+  function keepForTrim(jobId, take) {
+    if (!jobId || !take || !take.blob) return;
+    // What it was sent as (mode, separate, meter…), all but the audio, so the part goes the same way.
+    var fields = take.fields || [];
+    if (take.form && take.form.forEach) take.form.forEach(function (v, k) { if (k !== "audio") fields.push([k, v]); });
+    trimTakes[jobId] = { blob: take.blob, name: take.name, fromMic: !!take.fromMic, song: !!take.song, fields: fields, at: Date.now() };
+    trimOrder = trimOrder.filter(function (id) { return id !== jobId; }).concat([jobId]);
+    while (trimOrder.length > TRIM_KEPT) delete trimTakes[trimOrder.shift()];
+  }
+  function trimTakeFor(job) {
+    var id = job && job.jobId, take = id ? trimTakes[id] : null;
+    return take && Date.now() - take.at < 24 * 60 * 60 * 1000 ? take : null;
+  }
+  /** Trim is offered on an upload's or a mic take's sheet: never a guest's preview, a link's, a page's or a choir's. */
+  function trimmable() {
+    if (guest || !current || current.preview || current.kind === "choir") return false;
+    var from = current.kind === "library" ? "upload" : current.from;
+    return !!window.NfTrimWindow
+      ? window.NfTrimWindow.availability({ from: from, fromLink: current.fromLink, source: current.source || (current.result && current.result.source), page: current.page }) === "ok"
+      : from === "upload" && !current.fromLink && !current.source && !current.page;
+  }
+  function openTrim() {
+    if (guest) { closeTool(); openAuth("register"); return; }
+    if (!current || !current.result) return;
+    var root = $("trim-root"), owner = current;
+    var go = function () {
+      if (current !== owner || openToolId !== "trim-section") return;
+      var take = trimTakeFor(current), jobId = current.jobId;
+      window.NfTrimView.mount(root, {
+        take: take,
+        track: track,
+        send: function (win) { return submitTrim(jobId, take, win); },
+        again: function (which) {
+          closeTool(); newTranscription();
+          setView("transcribe"); selectSource(which === "upload" ? "upload" : "record", true);
+          track("Trim: again (" + which + ")");
+        }
+      });
+    };
+    if (window.NfTrimView && window.NfTrimWindow) { go(); return; }
+    root.innerHTML = "";
+    var wait = document.createElement("p"); wait.className = "small muted"; wait.textContent = "Opening Trim…"; root.appendChild(wait);
+    Promise.all(TRIM_ASSETS.map(loadAsset)).then(go, function () {
+      wait.textContent = "Trim didn't load. Check your connection and try again.";
+    });
+  }
+  /** The part, sent again as a new job (charged as its kind is); rejects with a sentence for the view to show. */
+  function submitTrim(jobId, take, win) {
+    var form = new FormData();
+    form.append("audio", take.blob, take.name);
+    take.fields.forEach(function (f) { form.append(f[0], f[1]); });
+    form.append("startSeconds", String(win.start));
+    form.append("endSeconds", String(win.end));
+    var at = epoch;
+    track("Trim: sent");
+    return upload("/api/transcriptions", form, { headers: { "Idempotency-Key": window.NfTrimWindow.sendKey(jobId, win) } })
+      .then(function (job) {
+        if (at !== epoch) return;
+        keepForTrim(job.jobId, take); // the whole recording again, so the new sheet can be trimmed too
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: take.fromMic ? null : take.name, separates: take.song }), "upload", "upload", null);
+      }, function (err) {
+        track("Trim failed", failCode(err));
+        if (err.code === "PRO_REQUIRED_TRIM") { pitchPro(); return Promise.reject(""); }
+        return Promise.reject(err.status ? err.message : "Couldn't send it. Check your connection and try again.");
+      });
+  }
+  window.NfTrim = {
+    /** Opens Trim on the sheet showing (the weak-result card's way in); the Pro lock for a free account. */
+    open: function (job) { if (!job || !current || job === current || job.jobId === current.jobId) openTool("trim-section"); },
+    /** Whether the sheet showing can be trimmed at all (an upload or a take, not a link, page or preview). */
+    available: function () { return trimmable(); }
+  };
+
   /** The open sheet's share link, made now if it has none: the choir opens it on "Learn your part". */
   function choirLink() {
     if (!current || !current.savedId) return Promise.reject(new Error("save the sheet first"));
@@ -6289,8 +6442,8 @@
   /**
    * The plan picker: one tile per plan, the yearly one chosen to start with, and a single button that
    * says what will be charged. One payment covers one period, so the copy never promises a renewal.
-   * opts.single lists the one-song purchase first, beside Pro (the plans dialog for a free account; never
-   * the result page, whose offer is what Pro unlocks on that sheet); opts.singleFirst chooses it to start with.
+   * opts.single offers the one-song purchase too (the plans dialog for a free account; never the result page, whose
+   * offer is what Pro unlocks on that sheet): Pro Monthly leads and the song is listed once asked for (pro-first.js).
    */
   function loadPlans(panel, grid, opts) {
     opts = opts || {};
@@ -6322,19 +6475,27 @@
         return;
       }
       var monthly = plans.find(function (x) { return !isYearly(x) && !isLifetimePlan(x); });
-      // Naira opens on the monthly plan: ₦60,000 as the first price anyone sees reads as a wall, while
-      // ₦7,500 a month is a decision. Elsewhere the yearly saving leads, as before.
-      var monthlyFirst = !!monthly && String(monthly.currency).toUpperCase() === "NGN";
+      // Pro first (assets/pro-first.js): where the one-song purchase is on sale, Pro Monthly leads, its value set against
+      // the song's own price, and the song waits under "Just this one song?" until asked for. Naira opens on the monthly
+      // plan too: ₦60,000 as the first price anyone sees reads as a wall, while ₦7,500 a month is a decision. Elsewhere,
+      // with no song on sale, the yearly saving leads, as before.
+      var pf = single && window.NfProFirst
+        ? window.NfProFirst.proFirst(plans.concat([single]), { monthlyAmountMinor: monthly ? offerFor(monthly) || 0 : 0 })
+        : null;
+      if (pf && !pf.applies) pf = null;
+      if (pf) monthly = pf.monthly;
+      var monthlyFirst = !!monthly && (!!pf || String(monthly.currency).toUpperCase() === "NGN");
       var ordered = plans.slice().sort(function (a, b) {
         var ya = isYearly(a) ? 1 : 0, yb = isYearly(b) ? 1 : 0;
         return monthlyFirst ? ya - yb : yb - ya;
       });
-      // Just this song goes first: the smallest, simplest thing to buy, next to Pro. While an offer prices Pro, Pro leads
-      // and the song follows it (P3), unless the free limit opened the plans: one more song is what was asked for then.
-      var proFirst = !opts.singleFirst && plans.some(function (x) { return offerFor(x); });
-      if (single) { if (proFirst) ordered.push(single); else ordered.unshift(single); }
+      // The song is listed only once asked for ("Just this one song?"), quietly, under Pro; or alone when Pro is not on
+      // sale (or this page could not load pro-first.js).
+      var singleShown = !!single && (!pf || String(opts.want || "") === String(single.id) || opts.want === single.code);
+      if (single && singleShown) ordered.push(single);
       var firstOwn = ordered.filter(function (x) { return x !== single; })[0];
-      var chosen = single && (opts.singleFirst || !plans.length) ? single : (firstOwn || ordered[0]);
+      var chosen = pf ? pf.monthly : single && !plans.length ? single : (firstOwn || ordered[0]);
+      if (pf) track("Pro first: shown");
       // From the offer (its email's button, Home's strip) Pro Monthly is the one chosen, at its offer price.
       if (opts.fromOffer && monthly && offerFor(monthly)) chosen = monthly;
       // The choir plans fold into one row under the rest, "For choir directors ›", which swaps the list to them with a
@@ -6400,6 +6561,18 @@
           return;
         }
         ordered.forEach(addOption);
+        // "Just this one song?": the song, asked for, joins the list under Pro (and is chosen), in a quieter style.
+        if (pf && !singleShown) {
+          var reveal = document.createElement("button"); reveal.type = "button"; reveal.className = "btn-link plan-single-reveal";
+          reveal.textContent = pf.revealLabel;
+          reveal.addEventListener("click", function () {
+            track("Pro first: single revealed");
+            singleShown = true; ordered.push(single); chosen = ownChoice = single;
+            renderOptions(); renderCta();
+            var on = options.querySelector(".plan-opt.on"); if (on) on.focus();
+          });
+          options.appendChild(reveal);
+        }
         if (!choirPlans.length) return;
         var row = document.createElement("button"); row.type = "button"; row.className = "choir-row";
         var from = choirMonthly || choirPlans[0];
@@ -6414,7 +6587,8 @@
         options.appendChild(row);
       }
       function addOption(plan) {
-        var opt = document.createElement("button"); opt.type = "button"; opt.className = "plan-opt"; opt.setAttribute("role", "radio");
+        var opt = document.createElement("button"); opt.type = "button"; opt.setAttribute("role", "radio");
+        opt.className = "plan-opt" + (pf && plan === pf.monthly ? " plan-opt--lead" : pf && isSinglePlan(plan) ? " plan-opt--quiet" : "");
         var top = document.createElement("span"); top.className = "plan-opt-top";
         var name = document.createElement("span"); name.className = "plan-opt-name"; name.textContent = label(plan);
         top.appendChild(name);
@@ -6434,6 +6608,7 @@
         } else price.textContent = money(plan);
         var small = document.createElement("small"); small.textContent = isSinglePlan(plan) ? " once" : " / " + (isLifetimePlan(plan) ? "once" : isYearly(plan) ? "year" : "month"); price.appendChild(small);
         if (isSinglePlan(plan)) { var noSub = document.createElement("span"); noSub.className = "plan-opt-tag"; noSub.textContent = "No subscription"; top.appendChild(noSub); }
+        else if (pf && plan === pf.monthly && !offered) { var rec = document.createElement("span"); rec.className = "plan-opt-tag"; rec.textContent = "Recommended"; top.appendChild(rec); }
         var note = document.createElement("span"); note.className = "plan-opt-note";
         note.textContent = isSinglePlan(plan)
           ? "One more transcription, any recording or song link."
@@ -6441,7 +6616,8 @@
             ? "Pro for you and up to " + (plan.choirSeats || 25) + " singers, 60 songs a month shared, one library" + (isYearly(plan) ? ", paid once a year" : "")
           : isYearly(plan)
             ? money({ amountMinor: Math.round((offered || plan.amountMinor) / 12), currency: plan.currency }) + " a month, paid once a year"
-            : isLifetimePlan(plan) ? "Pay once, Pro for good" : "Pay month by month";
+            : isLifetimePlan(plan) ? "Pay once, Pro for good"
+            : pf && plan === pf.monthly ? pf.valueLine : "Pay month by month";
         var dot = document.createElement("span"); dot.className = "plan-opt-dot"; dot.setAttribute("aria-hidden", "true");
         opt.appendChild(dot); opt.appendChild(top); opt.appendChild(price); opt.appendChild(note);
         function select() {
@@ -6467,7 +6643,10 @@
       });
       renderOptions();
       renderCta();
-      cta.addEventListener("click", function () { checkout(chosen, cta); });
+      cta.addEventListener("click", function () {
+        if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
+        checkout(chosen, cta);
+      });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
       var foot = document.createElement("div"); foot.className = "pay-foot";

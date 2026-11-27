@@ -310,18 +310,21 @@ class JobQueue:
                      callback_url: str | None = None,
                      priority: str = PRIORITY_NORMAL,
                      from_page: bool = False,
-                     page_words: str = "") -> str:
+                     page_words: str = "",
+                     page_confidence: float | None = None) -> str:
         """``from_page``: the score was read off a page by the API (a photo of tonic solfa), so it is checked and
-        offered as a page this worker read is, ``page_words`` (the page's title and verse) naming its hymn."""
+        offered as a page this worker read is, ``page_words`` (the page's title and verse) naming its hymn and
+        ``page_confidence`` how sure the page's reader was of it (0 to 1; None when it did not say)."""
         job = self._new_job(correlation_id, callback_url, priority)
         if self._journal is not None:
             score_path = self._journal.keep(job.id, score_path)
         self._journal_write(job, kind="score", score=str(score_path), key=key, tempo=tempo, time_signature=time_signature,
-                            from_page=from_page, page_words=page_words)
+                            from_page=from_page, page_words=page_words, page_confidence=page_confidence)
         logger.info("Score job %s queued: key=%s tempo=%s meter=%s%s%s",
                     job.id[:8], key or "auto", tempo or "auto", time_signature or "auto",
                     " from a page" if from_page else "", self._trail(job))
-        self._enqueue(job, lambda: self._run_score(job, score_path, key, tempo, time_signature, from_page, page_words))
+        self._enqueue(job, lambda: self._run_score(job, score_path, key, tempo, time_signature, from_page, page_words,
+                                                   page_confidence))
         return job.id
 
     def get(self, job_id: str) -> Job | None:
@@ -517,7 +520,8 @@ class JobQueue:
             if not score.is_file():
                 return None
             return lambda: self._run_score(job, score, record.get("key"), record.get("tempo"), record.get("time_signature"),
-                                           bool(record.get("from_page", False)), str(record.get("page_words") or ""))
+                                           bool(record.get("from_page", False)), str(record.get("page_words") or ""),
+                                           record.get("page_confidence"))
         return None
 
     def _push(self, rank: int, fn, fetch: bool = False, seq: int | None = None) -> tuple[int, int]:
@@ -971,7 +975,7 @@ class JobQueue:
     def _run_score(self, job: Job, score_path: Path,
                    key: str | None, tempo: int | None,
                    time_signature: str | None,
-                   from_page: bool = False, page_words: str = "") -> None:
+                   from_page: bool = False, page_words: str = "", page_confidence: float | None = None) -> None:
         self._left_line(job)
         self._journal_started(job)
         job.status = STATUS_PROCESSING
@@ -980,7 +984,8 @@ class JobQueue:
         try:
             try:
                 from app.pipeline.score_transcriber import transcribe_score
-                from app.pipeline.sheet_reader import PAGE_WORDS, READ_CONFIDENCE, SHEET_SUFFIXES, read_sheet
+                from app.pipeline.sheet_reader import (PAGE_WORDS, SHEET_SUFFIXES, page_read, read_sheet,
+                                                       page_confidence as measured)
                 score = score_path
                 if score_path.suffix.lower() in SHEET_SUFFIXES:
                     # A photo or PDF of printed music: its tune is read into a score first.
@@ -991,7 +996,6 @@ class JobQueue:
                     time_signature_override=time_signature,
                 )
                 if work is not None:
-                    job.result.overall_confidence = READ_CONFIDENCE
                     # A photographed hymn page is offered its hymnbook version, as a sung one is: homr writes no
                     # ties and misreads lengths on old scans, which the published score has right. The words
                     # printed on it name which hymn sung to that tune it is: the title and verse the API read off it
@@ -1000,10 +1004,14 @@ class JobQueue:
                     words = work / PAGE_WORDS
                     own = words.read_text(encoding="utf-8") if words.exists() else ""
                     _offer_hymn(job, "melody", "\n".join(w for w in (page_words.strip(), own.strip()) if w))
+                    # Not the exact score a notation file is: how well this page was read, so a good one is not
+                    # undersold and a poor one still asks for a check (sheet_reader.page_confidence).
+                    _page_confidence(job, measured(page_read(work), job.result.hymn_match))
                 elif from_page:
-                    # A page of tonic solfa the API read (with Claude) and sent as a score: a page reading all the same.
-                    job.result.overall_confidence = READ_CONFIDENCE
+                    # A page of tonic solfa the API read and sent as a score: a page reading all the same, as sure as
+                    # its reader was.
                     _offer_hymn(job, "melody", page_words)
+                    _page_confidence(job, measured(None, job.result.hymn_match, reader=page_confidence))
             finally:
                 score_path.unlink(missing_ok=True)
                 if work is not None:
@@ -1266,6 +1274,13 @@ def _link_words(source: dict | None) -> str:
     if not source or source.get("preview"):
         return ""
     return "\n".join(str(source.get(k) or "").strip() for k in ("title", "artist") if source.get(k))
+
+
+def _page_confidence(job: Job, confidence: float) -> None:
+    """A page reading's confidence on the sheet and on each note (read off a page, every note is as sure as the page)."""
+    job.result.overall_confidence = confidence
+    for n in job.result.notes:
+        n.conf = confidence
 
 
 def _offer_hymn(job: Job, mode: str, page_words: str = "") -> None:

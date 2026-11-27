@@ -53,7 +53,7 @@ test("prices are grouped, naira without kobo, dollars with cents", () => {
   assert.equal(formatPrice(4950, "SEK"), "SEK 49.50");
 });
 
-test("the limit offers the song first and Pro by the month in the same currency", () => {
+test("the limit offers Pro by the month and year and the song, Pro in the song's currency", () => {
   const pro = [
     plan("pro_ngn_m", 750000, "NGN", "monthly"),
     plan("pro_ngn_y", 7500000, "NGN", "yearly"),
@@ -62,6 +62,8 @@ test("the limit offers the song first and Pro by the month in the same currency"
   const offer = limitOffer(pro, [plan("song_usd", 199, "USD", "single")]);
   assert.equal(offer.single?.code, "song_usd");
   assert.equal(offer.monthly?.code, "pro_usd_m");
+  assert.equal(offer.yearly, undefined); // no dollar year in this list
+  assert.equal(limitOffer(pro, [plan("song_ngn", 300000, "NGN", "single")]).yearly?.code, "pro_ngn_y");
 });
 
 test("an older API that lists the song in the main list still offers it", () => {
@@ -100,7 +102,7 @@ test("the website's Pay button says what one payment buys, one pattern for every
 
 
 test("no plans loaded: no prices, the rows go without them", () => {
-  assert.deepEqual(limitOffer([], []), { single: undefined, monthly: undefined });
+  assert.deepEqual(limitOffer([], []), { single: undefined, monthly: undefined, yearly: undefined });
 });
 
 test("the limit says when the free ones come back, and mentions bought ones when they are spent too", () => {

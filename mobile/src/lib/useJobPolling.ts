@@ -388,6 +388,8 @@ export function useJobPolling() {
       fileUri: string,
       fileName: string,
       opts: SubmitOptions,
+      /** Its own Idempotency-Key (Trim's): a repeat is handed the same job. "Try again" sends without it, for a fresh job. */
+      idempotencyKey?: string,
     ) => {
       lastSubmit.current = { kind: "upload", fileUri, fileName, opts };
       begin("uploading");
@@ -395,6 +397,7 @@ export function useJobPolling() {
       try {
         const res = await transcriptionsApi.submit(fileUri, fileName, opts, {
           onUploadProgress: uploadProgress(token),
+          idempotencyKey,
         });
         if (startedAt.current !== token) return null;
         return track(res);

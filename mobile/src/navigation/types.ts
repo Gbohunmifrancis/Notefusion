@@ -69,6 +69,12 @@ export type ResultParams = {
    * push): only for the `result_opened` event in the console's activity feed.
    */
   openedFrom?: "hymn" | "choir" | "notification";
+  /**
+   * What a fresh result was made from, as the Record screen sent it ("mic", "upload", "page"; a link's is "link"), and
+   * its mode: the weak-result card names its cause from them (lib/weakResult). Absent on a reopen, which reads the result.
+   */
+  input?: "mic" | "upload" | "link" | "page";
+  mode?: "melody" | "poly" | "choir" | "chords";
   /** Open on Learn my part (or, with no parts, Rehearse's loop): Home's "Practise this tune". */
   practise?: boolean;
   /**
@@ -166,8 +172,9 @@ export type RootStackParams = {
       }
     | undefined;
   /**
-   * `reason: "limit"` when a free account has just been refused for having nothing left:
-   * the one-song purchase is then the option already chosen. `planId` chooses a plan outright:
+   * `reason: "limit"` when the one-song purchase itself was asked for (a limit sheet's "Just this song" after its
+   * "Not now", the floating button's "Buy one song"): it is then shown and already chosen; every other way in leads with
+   * Pro Monthly and keeps the song under "Just this one song?" (lib/proFirst). `planId` chooses a plan outright:
    * the limit sheet's rows each open the screen on the plan they priced. `buy` with `planId` starts that plan's
    * checkout the moment the plans have loaded (the welcome paywall's "Get Pro"), as Pay would.
    */

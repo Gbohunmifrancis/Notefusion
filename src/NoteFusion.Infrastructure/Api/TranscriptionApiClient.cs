@@ -49,6 +49,7 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(audioContent, "audio", safeName);
 
             AddOptions(form, options, withMode: true);
+            AddWindow(form, options);
 
             using var response = await http.PostAsync("v1/transcribe", form, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -279,10 +280,7 @@ internal sealed partial class TranscriptionApiClient(
             using var form = new MultipartFormDataContent();
             form.Add(new StringContent(url), "url");
             AddOptions(form, options, withMode: true);
-            if (options.StartSeconds is { } start)
-                form.Add(new StringContent(start.ToString(System.Globalization.CultureInfo.InvariantCulture)), "start_seconds");
-            if (options.EndSeconds is { } end)
-                form.Add(new StringContent(end.ToString(System.Globalization.CultureInfo.InvariantCulture)), "end_seconds");
+            AddWindow(form, options);
 
             using var response = await http.PostAsync("v1/transcribe/link", form, cancellationToken);
             // The worker is the authority on which links it can fetch, and it answers 422 for one it cannot.
@@ -404,6 +402,15 @@ internal sealed partial class TranscriptionApiClient(
     }
 
     /// <summary>The form fields every submit shares: options, lane, and the completion callback.</summary>
+    /// <summary>The part of the song (a link) or the recording (Pro's Trim) to read, when one was chosen.</summary>
+    private static void AddWindow(MultipartFormDataContent form, TranscribeOptions options)
+    {
+        if (options.StartSeconds is { } start)
+            form.Add(new StringContent(start.ToString(System.Globalization.CultureInfo.InvariantCulture)), "start_seconds");
+        if (options.EndSeconds is { } end)
+            form.Add(new StringContent(end.ToString(System.Globalization.CultureInfo.InvariantCulture)), "end_seconds");
+    }
+
     private void AddOptions(MultipartFormDataContent form, TranscribeOptions options, bool withMode)
     {
         if (withMode)
@@ -450,6 +457,8 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent("true"), "from_page");
             if (!string.IsNullOrWhiteSpace(options.PageWords))
                 form.Add(new StringContent(options.PageWords), "page_words");
+            if (options.PageConfidence is { } sure)
+                form.Add(new StringContent(Math.Clamp(sure, 0, 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)), "page_confidence");
         }
 
         var baseUrl = config["TranscriptionApi:WebhookBaseUrl"] ?? "http://api:8080";

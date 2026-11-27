@@ -172,11 +172,11 @@ public class UpdateNotesTests
     }
 
     private static UpdateTranscriptionNotesCommandHandler Handler(TestHarness h, Guid userId)
-        => new(h.Db, new StubCurrentUser(userId));
+        => new(h.Db, new StubCurrentUser(userId), h.Clock);
 
     private static async Task<Application.Library.Dtos.SavedTranscriptionDto> Save(TestHarness h, Guid userId)
     {
-        var result = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate)
+        var result = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate, h.Clock)
             .Handle(new SaveTranscriptionCommand(
                 "My Song", "C", 120, "4/4", "<score/>", SampleNotes, 0.95, SourceJobId: "job-1"), default);
         return result.Value;
@@ -187,6 +187,8 @@ public class UpdateNotesTests
         var user = User.Create("Test User", email, h.Hasher.Hash("password123"), h.Clock.UtcNow);
         h.Db.Users.Add(user);
         await h.Db.SaveChangesAsync();
+        // Fixing notes by hand is Pro's (NoteFixingTests has the free account's side).
+        NoteFixingTests.MakePro(h, user.Id);
         return user.Id;
     }
 }

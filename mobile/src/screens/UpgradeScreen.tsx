@@ -26,7 +26,8 @@ import { BrandMark } from "../components/BrandMark";
 import { billingApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { showDialog } from "../lib/dialog";
-import { logPaywallViewed } from "../lib/analytics";
+import { logAnalyticsEvent, logPaywallViewed } from "../lib/analytics";
+import { proFirst } from "../lib/proFirst";
 import { logAppEvent } from "../lib/appEvents";
 import { showToast } from "../lib/toast";
 import {
@@ -152,13 +153,17 @@ function withSingle(pro: Plan[], single: Plan[]): Plan[] {
 }
 
 /**
- * The plan the paywall opens on: one a limit sheet's row already chose, the one-song purchase when the free ones have
- * just run out, else the best value (the year).
+ * The plan the paywall opens on: one a limit sheet's row already chose; the one-song purchase when the song was asked
+ * for (`songAsked`: "Just this song" on a limit sheet, the floating button's "Buy one song"); else, while the song is on
+ * sale, Pro Monthly (Pro first, lib/proFirst: the song waits under "Just this one song?"); else the best value (the year).
  */
-function preferredPlan(planList: Plan[], sub: Subscription | null, forLimit: boolean, askedPlanId?: string): Plan | undefined {
+function preferredPlan(planList: Plan[], sub: Subscription | null, songAsked: boolean, askedPlanId?: string): Plan | undefined {
   const single = sub?.isActive ? undefined : planList.find((p) => p.interval === "single");
   const asked = askedPlanId ? planList.find((p) => p.id === askedPlanId) : undefined;
-  return asked ?? (forLimit && single ? single : bestValuePlan(planList) ?? single);
+  if (asked) return asked;
+  if (songAsked && single) return single;
+  const lead = single ? proFirst(planList) : null;
+  return lead?.applies && lead.monthly ? lead.monthly : bestValuePlan(planList) ?? single;
 }
 
 /**
@@ -188,7 +193,8 @@ let lastOnSale: {
  * If the caller is already Pro, the paywall is replaced by a status card.
  */
 export function UpgradeScreen({ navigation, route }: Props) {
-  // Opened from a refusal for having nothing left: one more song is what was just asked for.
+  // Opened for the one-song purchase itself ("Just this song" after a limit sheet's "Not now", the floating button's
+  // "Buy one song"): the song is shown and chosen. Every other way in leads with Pro (lib/proFirst).
   const forLimit = route?.params?.reason === "limit";
   // A plan already chosen, by a row of the limit sheet that showed its price.
   const askedPlanId = route?.params?.planId;
@@ -272,8 +278,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
       setChoirPlans(choirSold);
       setSubscription(sub);
       if (userId) lastOnSale = { userId, plans: planList, choirPlans: choirSold, play: viaPlay, offers };
-      // Default to the best-value (highest) plan so the recommended choice is preselected — or, when
-      // the free allowance has just run out, to the one-song purchase. A choice no longer on sale is let go.
+      // Default to Pro Monthly while the one-song purchase is on sale (Pro first), else the best-value (highest) plan,
+      // so the recommended choice is preselected. A choice no longer on sale is let go.
       const preferred = preferredPlan(planList, sub, forLimit, askedPlanId);
       setSelectedId((cur) =>
         cur && (planList.some((p) => p.id === cur) || choirSold.some((p) => p.id === cur)) ? cur : preferred?.id ?? null,
@@ -621,8 +627,8 @@ export function UpgradeScreen({ navigation, route }: Props) {
     }
   }
 
-  // One badge on the paywall (board m-ux-medium P4a): "Best value" on the plan it opens on, Pro's year, when the year
-  // does save on paying by the month.
+  // One badge on the paywall (board m-ux-medium P4a): "Best value" on Pro's year, when the year does save on paying by
+  // the month (the plan it opens on, unless the one-song purchase is on sale and Pro Monthly leads).
   const bestValue = bestValuePlan(plans);
   /**
    * The year's "₦5,000 a month · save ₦30,000": from the server's prices on the website's checkout, from Google
@@ -676,11 +682,27 @@ export function UpgradeScreen({ navigation, route }: Props) {
     // handleUpgrade reads this render's plans, membership and seller.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buyAsked, loadedOnce, isActive, plans]);
-  // The one-song purchase, for a free account only (the server hides it from members too); listed
-  // first, beside Pro, as the smallest thing to buy.
+  // The one-song purchase, for a free account only (the server hides it from members too). Pro first (lib/proFirst):
+  // Pro Monthly leads with its value set against the song, and the song is listed, quietly under Pro, only once asked
+  // for ("Just this one song?"), or when a limit sheet already chose it.
   const singlePlan =
     subscription?.isActive || extending ? undefined : plans.find((p) => p.interval === "single");
   songPlanRef.current = singlePlan;
+  // Compared at the prices this screen charges: Google Play's own on Android.
+  const asCharged = (p: Plan): Plan => {
+    const o = play ? offerFor(p, playOffers) : undefined;
+    return o?.amountMinor && o.currency ? { ...p, amountMinor: o.amountMinor, currency: o.currency } : p;
+  };
+  const pf = singlePlan ? proFirst(plans.filter((p) => !p.choirSeats).map(asCharged)) : null;
+  const leadsPro = Boolean(pf?.applies);
+  const [singleAsked, setSingleAsked] = useState(false);
+  const singleShown = Boolean(singlePlan) && (!leadsPro || singleAsked || forLimit || singlePlan?.id === askedPlanId);
+  const proFirstSeen = useRef(false);
+  useEffect(() => {
+    if (!leadsPro || proFirstSeen.current) return;
+    proFirstSeen.current = true;
+    void logAnalyticsEvent("pro_first_shown", { via: "upgrade" });
+  }, [leadsPro]);
   // On Android a member opens the plans only to start a choir: Google Play renews their own Pro.
   const proPlans = play && extending ? [] : plans.filter((p) => p.interval !== "single");
   const buyingSong = selected?.interval === "single";
@@ -881,7 +903,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
 
             {/* One radio group: a screen reader hears the plans as one choice, not loose radios. */}
             <View accessibilityRole="radiogroup" accessibilityLabel="Choose a plan">
-              {singlePlan ? (
+              {singlePlan && singleShown && !leadsPro ? (
                 <PlanOption
                   plan={singlePlan}
                   priceLabel={offerFor(singlePlan, playOffers)?.price}
@@ -901,11 +923,43 @@ export function UpgradeScreen({ navigation, route }: Props) {
                   viaPlay={play}
                   selected={plan.id === selectedId}
                   bestValue={plan.id === bestValueId}
-                  // The year in money (board m-ux-medium P4b); Google Play's own prices say their own.
-                  note={noteForYear(plan) ?? undefined}
+                  // The year in money (board m-ux-medium P4b); Google Play's own prices say their own. Pro Monthly,
+                  // leading, says what it is worth against the single song.
+                  note={(leadsPro && plan.id === pf?.monthly?.id ? pf?.valueLine : null) ?? noteForYear(plan) ?? undefined}
                   onSelect={() => choosePlan(plan)}
                 />
               ))}
+
+              {/* The song, asked for: under Pro, quieter (lib/proFirst). */}
+              {singlePlan && leadsPro ? (
+                singleShown ? (
+                  <PlanOption
+                    plan={singlePlan}
+                    priceLabel={offerFor(singlePlan, playOffers)?.price}
+                    viaPlay={play}
+                    title={planTitle(singlePlan)}
+                    note="One more transcription. No subscription."
+                    selected={singlePlan.id === selectedId}
+                    quiet
+                    onSelect={() => {
+                      void logAnalyticsEvent("pro_first_single_tap", { via: "upgrade" });
+                      choosePlan(singlePlan);
+                    }}
+                  />
+                ) : (
+                  <View style={styles.revealRow}>
+                    <Button
+                      label={pf?.revealLabel ?? "Just this one song?"}
+                      variant="text"
+                      size="sm"
+                      onPress={() => {
+                        void logAnalyticsEvent("pro_first_single_reveal", { via: "upgrade" });
+                        setSingleAsked(true);
+                      }}
+                    />
+                  </View>
+                )
+              ) : null}
             </View>
 
             {/* ── The choir plan: one director pays, the whole choir is Pro ───── */}
@@ -1397,6 +1451,7 @@ function PlanOption({
   note,
   priceLabel,
   viaPlay,
+  quiet = false,
   onSelect,
 }: {
   plan: Plan;
@@ -1411,6 +1466,8 @@ function PlanOption({
   title?: string;
   /** A plain line under the price. */
   note?: string;
+  /** The one-song purchase under Pro (Pro first): a smaller, quieter card. */
+  quiet?: boolean;
   onSelect: () => void;
 }) {
   const colors = useColors();
@@ -1421,7 +1478,7 @@ function PlanOption({
     <View>
       <Touchable
         onPress={onSelect}
-        style={[styles.planOption, selected && styles.planOptionSelected]}
+        style={[styles.planOption, quiet && styles.planOptionQuiet, selected && styles.planOptionSelected]}
         // Flat surface fill and no shadow, so the ripple can be clipped to the card's
         // own corner radius rather than painting a square over it.
         radius={radii.lg}
@@ -1440,7 +1497,7 @@ function PlanOption({
           <View style={styles.planTitleRow}>
             <Text style={styles.planName}>{title ?? plan.name}</Text>
           </View>
-          <Text style={styles.planPrice}>
+          <Text style={[styles.planPrice, quiet && styles.planPriceQuiet]}>
             {priceLabel ?? formatPrice(plan.amountMinor, plan.currency)}
             <Text style={styles.planPeriod}> {period}</Text>
           </Text>
@@ -1719,6 +1776,18 @@ const makeStyles = (c: Palette, s: Shadows) =>
       color: c.textMuted,
       marginTop: spacing.md,
       paddingHorizontal: spacing.xs,
+    },
+    planOptionQuiet: {
+      paddingVertical: spacing.sm,
+      backgroundColor: "transparent",
+      borderStyle: "dashed",
+    },
+    planPriceQuiet: {
+      fontSize: 16,
+    },
+    revealRow: {
+      alignItems: "center",
+      marginTop: spacing.xs,
     },
     restoreRow: {
       alignItems: "center",

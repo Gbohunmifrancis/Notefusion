@@ -229,7 +229,7 @@ public class ChoirSheetTests
         TestHarness h, Guid userId, string lyrics = "", IReadOnlyDictionary<string, PartDto>? parts = null, string? partsXml = null,
         IReadOnlyList<NoteEventDto>? tune = null)
     {
-        var result = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate)
+        var result = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate, h.Clock)
             .Handle(new SaveTranscriptionCommand("My Song", "C", 120, "4/4", Score, tune ?? Tune, 0.95, SourceJobId: null, lyrics, parts, partsXml), default);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : "");
         return result.Value;

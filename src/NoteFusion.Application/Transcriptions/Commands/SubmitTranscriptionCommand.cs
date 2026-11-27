@@ -52,7 +52,13 @@ public sealed record SubmitTranscriptionCommand(
     /// (<see cref="ISolfaPageReader"/>) and the worker is sent that as a score; a page that turns out to be staff
     /// notation goes to the worker's own page reader as any photo does.
     /// </summary>
-    bool SolfaPage = false) : IRequest<Result<string>>;
+    bool SolfaPage = false,
+    /// <summary>
+    /// Pro's Trim (<see cref="TrimWindow"/>): the recording sent again with only its clean part read, from here (seconds)...
+    /// </summary>
+    double? StartSeconds = null,
+    /// <summary>...to here. Both null reads the recording from its start, as always.</summary>
+    double? EndSeconds = null) : IRequest<Result<string>>;
 
 public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTranscriptionCommand, Result<string>>
 {
@@ -159,6 +165,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             TimeSignature = options.TimeSignature ?? file.Value.TimeSignature,
             FromPage = true,
             PageWords = words.Length > PageWordsMax ? words[..PageWordsMax] : words,
+            PageConfidence = read.Value.ReaderConfidence,
         }, title);
     }
 
@@ -183,6 +190,12 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         var idempotencyKey = string.IsNullOrWhiteSpace(request.IdempotencyKey) ? null : request.IdempotencyKey.Trim();
         if (idempotencyKey is { Length: > TranscriptionJob.IdempotencyKeyMaxLength })
             return (TranscriptionErrors.InvalidIdempotencyKey, false);
+        // Trim: only the clean part of a recording, read again. Checked before anything is counted.
+        var trimmed = TrimWindow.Asked(request.StartSeconds, request.EndSeconds);
+        if (trimmed && IsScoreFile(Path.GetExtension(request.FileName).ToLowerInvariant()))
+            return (TranscriptionErrors.TrimNotARecording, false);
+        if (TrimWindow.Problem(request.StartSeconds, request.EndSeconds) is { } badTrim)
+            return (badTrim, false);
 
         // Read once: the header cannot change mid-request, and the gate below and the stamp further down
         // must agree about which handset this is or the two would count different things.
@@ -231,6 +244,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             if (started is not null)
                 return (started, true);
         }
+
+        // Trim is Pro's (a choir seat included, as ProStatus reads it); a free account is shown the lock before it gets here.
+        if (trimmed && access is not { IsPro: true })
+            return (TranscriptionErrors.TrimProRequired, false);
 
         if (_currentUser.UserId is { } userId)
         {
@@ -343,7 +360,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             MaxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
             // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's, and a free
             // one a fast-lane ad was watched for.
-            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal
+            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal,
+            StartSeconds = trimmed ? request.StartSeconds ?? 0 : null,
+            EndSeconds = trimmed ? request.EndSeconds : null,
         };
 
         // A page of tonic solfa: read by Claude now, past every check, so only a submit that may go costs a reading.

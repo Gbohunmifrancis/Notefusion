@@ -27,8 +27,8 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=51">
-<link rel="stylesheet" href="/assets/night.css?v=18">
+<link rel="stylesheet" href="/assets/app.css?v=52">
+<link rel="stylesheet" href="/assets/night.css?v=19">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 </head>
 <body class="guest">
@@ -636,6 +636,21 @@
       </div>
       <div id="r-truncated" class="alert alert-info hidden"></div>
       <div id="r-confidence" class="alert alert-info hidden"></div>
+      <!-- A sheet that did not come out clearly (assets/weak-result.js): what in the recording held it back, the way to fix
+           it (Pro's Fix a note and Trim; a member's own tools) and tips for a cleaner one. In r-confidence's place. -->
+      <div id="r-weak" class="weak-card hidden" role="group" aria-labelledby="weak-title">
+        <p class="weak-title" id="weak-title"></p>
+        <p class="weak-why" id="weak-why"></p>
+        <p class="weak-offer" id="weak-offer"></p>
+        <div class="weak-acts">
+          <button class="btn btn-pro btn-sm hidden" id="weak-pro" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-crown"/></svg><span id="weak-pro-label">Fix it with Pro</span></button>
+          <button class="btn btn-primary btn-sm hidden" id="weak-fix" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg><span id="weak-fix-label">Fix a note</span></button>
+          <!-- The Trim tool's way in (window.NfTrim; the Pro lock for a free account; hidden for a photo or a PDF). -->
+          <div class="weak-trim" id="weak-trim"><button class="btn btn-secondary btn-sm" id="weak-trim-btn" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg><span>Trim the recording</span></button></div>
+          <button class="btn btn-ghost btn-sm" id="weak-tips-btn" type="button" aria-expanded="false" aria-controls="weak-tips"><span id="weak-tips-label">Tips for a cleaner recording</span></button>
+        </div>
+        <ul class="weak-tips hidden" id="weak-tips"></ul>
+      </div>
       <div id="r-singing" class="alert alert-info hidden"></div>
       <div id="r-hymnbook" class="alert alert-info doh-ask hidden" role="group" aria-label="Is this a hymn?"></div>
       <div id="r-doh" class="alert alert-info doh-ask hidden" role="group" aria-label="Which doh is it?"></div>
@@ -711,7 +726,8 @@
         <button class="act" type="button" data-tool="save-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-save"/></svg><span>Save &amp; share</span></button>
         <button class="act" type="button" data-tool="downloads-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg><span>Download</span></button>
         <button class="act" type="button" data-tool="transpose-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span>Transpose</span></button>
-        <button class="act" type="button" data-tool="fix-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg><span>Fix a note</span></button>
+        <button class="act act-pro act-fix" type="button" data-tool="fix-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg><span>Fix a note</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
+        <button class="act act-pro" type="button" data-tool="trim-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg><span>Trim recording</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="lyrics-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg><span>Add lyrics</span></button>
         <button class="act" type="button" data-tool="chords-card"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg><span>See chords</span></button>
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
@@ -817,6 +833,12 @@
         <button class="btn btn-primary" id="harmony-add" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>Write the four parts</button>
         <p class="small muted hidden" id="harmony-free-note">Free accounts can try this once. Pro writes parts for every sheet.</p>
         <div id="harmony-alert" class="alert hidden" role="status"></div>
+      </div>
+
+      <!-- Trim (assets/trim.js, loaded on first open; app.js openTrim): the recording's clean part, transcribed again. Pro. -->
+      <div class="section hidden" id="trim-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg>Trim the recording <span class="pill pill-pro gate">Pro</span></h2>
+        <div id="trim-root"></div>
       </div>
 
       <!-- The rehearsal kit (assets/rehearsal-kit.js, loaded on first open): parts, a track for every voice, the parts PDF and one choir link. -->
@@ -1311,6 +1333,7 @@
 <script src="/assets/meter.js?v=1" defer></script>
 <script src="/assets/preview.js?v=20" defer></script>
 <script src="/assets/confidence.js?v=1" defer></script>
+<script src="/assets/weak-result.js?v=1" defer></script>
 <script src="/assets/song-words.js?v=3" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
@@ -1323,7 +1346,8 @@
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
 <script src="/assets/pdf-credit.js?v=1" defer></script>
-<script src="/assets/app.js?v=127" defer></script>
+<script src="/assets/pro-first.js?v=1" defer></script>
+<script src="/assets/app.js?v=128" defer></script>
 <script src="/assets/season.js?v=5" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=8" defer></script>

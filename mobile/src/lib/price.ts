@@ -191,15 +191,17 @@ export function paidUntilLine(
 }
 
 export interface LimitOffer {
-  /** The one-song purchase, offered first (as the Upgrade screen preselects it at the limit). */
+  /** The one-song purchase, offered only once asked for, under Pro (lib/proFirst). */
   single?: Plan;
-  /** Pro by the month, in the same currency as the song. */
+  /** Pro by the month, in the same currency as the song: the offer that leads. */
   monthly?: Plan;
+  /** Pro by the year, in the same currency. */
+  yearly?: Plan;
 }
 
 /**
- * The two ways on when the week's free ones are used: the region's one-song purchase and Pro by
- * the month. The song comes from the separate single list (an older API listed it in the main one);
+ * The ways on when the week's free ones are used: Pro by the month (and year), and the region's one-song purchase
+ * once asked for. The song comes from the separate single list (an older API listed it in the main one);
  * Pro is the monthly plan in the song's own currency, since an account whose country is unknown is
  * offered naira and dollars side by side and the two rows must not mix them.
  */
@@ -208,7 +210,8 @@ export function limitOffer(proPlans: readonly Plan[], singlePlans: readonly Plan
   const single = songs.find((p) => p.interval === "single");
   const monthlies = proPlans.filter((p) => p.interval === "monthly");
   const monthly = single ? monthlies.find((p) => p.currency === single.currency) : monthlies[0];
-  return { single, monthly };
+  const yearly = monthly ? proPlans.find((p) => p.interval === "yearly" && p.currency === monthly.currency && !p.choirSeats) : undefined;
+  return { single, monthly, yearly };
 }
 
 /**

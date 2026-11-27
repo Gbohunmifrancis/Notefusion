@@ -405,6 +405,28 @@ public class OneSongPurchaseTests
     }
 
     [Fact]
+    public async Task Pro_plans_say_how_many_songs_a_month_they_give_so_the_single_can_be_set_against_them()
+    {
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        h.Country.Country = "NG";
+        h.Db.Plans.AddRange(
+            Plan.Create(Guid.NewGuid(), "one_song_ngn", "One song", 300_000, "NGN", BillingInterval.Single),
+            Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly),
+            Plan.Create(Guid.NewGuid(), "pro_yearly_ngn", "NoteFusion Pro (Yearly)", 6_000_000, "NGN", BillingInterval.Yearly));
+        h.Db.SaveChanges();
+
+        var main = await Plans(h, user);
+        var single = await Plans(h, user, single: true);
+        var pub = (await new GetPublicPricingQueryHandler(h.Db, h.Country).Handle(new GetPublicPricingQuery(), default)).Value;
+
+        Assert.All(main, p => Assert.Equal(SongCredits.ProMonthlyAllowance, p.SongsPerMonth));
+        Assert.All(pub.Plans, p => Assert.Equal(SongCredits.ProMonthlyAllowance, p.SongsPerMonth));
+        Assert.Null(Assert.Single(single).SongsPerMonth);
+        Assert.Null(pub.Single?.SongsPerMonth);
+    }
+
+    [Fact]
     public async Task A_free_account_can_open_a_one_song_checkout()
     {
         using var h = new TestHarness(Now);

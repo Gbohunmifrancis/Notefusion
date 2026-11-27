@@ -118,6 +118,21 @@ public static class TranscriptionErrors
     public static readonly Error HarmonyProRequired =
         Error.Forbidden("BILLING_PRO_REQUIRED", "Four-part harmony is a Pro feature. Upgrade to have alto, tenor and bass written under your tune.");
 
+    /// <summary>Trim (transcribing just the clean part of a recording again) is Pro's.</summary>
+    public static readonly Error TrimProRequired =
+        Error.Forbidden("PRO_REQUIRED_TRIM", "Trimming a recording is a Pro feature. Upgrade to transcribe just the clean part of it.");
+
+    /// <summary>A part of a recording to transcribe (<see cref="TrimWindow"/>) that cannot be read: it must start at 0:00 or later and end more than two seconds after.</summary>
+    public static readonly Error InvalidTrim =
+        Error.Validation("TRANS_INVALID_TRIM", "Pick a part of the recording longer than two seconds.");
+
+    public static readonly Error TrimTooLong =
+        Error.Validation("TRANS_INVALID_TRIM", $"Pick up to {SongSections.Clock(TrimWindow.MaxSeconds)} of the recording.");
+
+    /// <summary>Only a recording can be trimmed; a photo, a PDF or a score file is read whole.</summary>
+    public static readonly Error TrimNotARecording =
+        Error.Validation("TRANS_INVALID_TRIM", "Only a recording can be trimmed.");
+
     public static readonly Error InvalidAudio =
         Error.Validation("TRANS_INVALID_AUDIO", "The uploaded audio could not be read. Use a WAV, MP3, or M4A file.");
 }

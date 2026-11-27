@@ -56,6 +56,7 @@ import { Screen } from "../components/Screen";
 import { Touchable } from "../components/Touchable";
 import { fonts, radii, spacing, typography, type Palette } from "../design/theme";
 import * as answers from "../lib/assistantAnswer";
+import { logAppEvent } from "../lib/appEvents";
 import {
   creditsLine,
   asChange,
@@ -803,6 +804,7 @@ export function AssistantScreen({ navigation, route }: Props) {
     const entry = sheets[p.sheetId];
     let content: React.ReactNode;
     let applicable = false;
+    let needsPro = false;
     if (!entry || entry.state === "loading") {
       content = (
         <>
@@ -832,11 +834,17 @@ export function AssistantScreen({ navigation, route }: Props) {
           </>
         );
       } else {
-        applicable = true;
+        // Fixing notes is Pro's (the API refuses a free account's change, PRO_REQUIRED_FIX_NOTES): the card says so
+        // and offers Upgrade in Apply's place, rather than an Apply that fails.
+        needsPro = home?.credits?.pro === false;
+        applicable = !needsPro;
         content = (
-          <View style={styles.fixList}>
-            {preview.said.map((line, i) => <Text key={i} style={styles.fixChange}>{asChange(line)}</Text>)}
-          </View>
+          <>
+            <View style={styles.fixList}>
+              {preview.said.map((line, i) => <Text key={i} style={styles.fixChange}>{asChange(line)}</Text>)}
+            </View>
+            {applicable ? null : <Text style={styles.fixNote}>Applying a change to the notes is part of Pro.</Text>}
+          </>
         );
       }
     }
@@ -848,6 +856,17 @@ export function AssistantScreen({ navigation, route }: Props) {
         {cardError[p.id] ? <Text style={styles.fixError}>{cardError[p.id]}</Text> : null}
         <View style={styles.fixActs}>
           {applicable ? <Button label="Apply" size="sm" onPress={() => void apply(p)} loading={busy} disabled={busy} /> : null}
+          {needsPro ? (
+            <Button
+              label="See Pro"
+              icon="pro"
+              size="sm"
+              onPress={() => {
+                logAppEvent("notes_fix_pro_tap");
+                navigation.navigate("Upgrade");
+              }}
+            />
+          ) : null}
           <Button label="Not now" variant="text" size="sm" onPress={() => void notNow(p)} disabled={busy} />
         </View>
       </View>

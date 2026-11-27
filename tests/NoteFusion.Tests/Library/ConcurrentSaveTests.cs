@@ -40,7 +40,7 @@ public sealed class ConcurrentSaveTests : IDisposable
             {
                 start.Wait();
                 await using var db = Open();
-                return await new SaveTranscriptionCommandHandler(db, new StubCurrentUser(userId), _gate)
+                return await new SaveTranscriptionCommandHandler(db, new StubCurrentUser(userId), _gate, _clock)
                     .Handle(Command($"Take {i}"), default);
             }))
             .ToArray();
@@ -70,7 +70,7 @@ public sealed class ConcurrentSaveTests : IDisposable
         {
             start.Wait();
             await using var db = Open();
-            return (await new SaveTranscriptionCommandHandler(db, new StubCurrentUser(userId), _gate)
+            return (await new SaveTranscriptionCommandHandler(db, new StubCurrentUser(userId), _gate, _clock)
                 .Handle(Command("Mine"), default)).IsSuccess;
         });
         var sweep = Task.Run(async () =>

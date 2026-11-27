@@ -48,7 +48,8 @@ import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { useAuth } from "../lib/auth";
 import { recordKindChoices } from "../lib/recordKind";
 import { onlySettingsCanGrant } from "../lib/micPermission";
-import { formatPrice, limitCopy, limitOffer, type LimitOffer } from "../lib/price";
+import { limitCopy, limitOffer, type LimitOffer } from "../lib/price";
+import { showProFirstSheet } from "../components/proFirstSheet";
 import { trialLine } from "../lib/freeWeek";
 import { billingApi, previewApi } from "../api/endpoints";
 import type { Plan } from "../api/types";
@@ -364,8 +365,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const insets = useSafeAreaInsets();
 
   /**
-   * The region's own prices for the limit sheet's two rows (the one-song purchase and Pro by the
-   * month). Read once for a free account; until they arrive, or if they fail, the rows go without.
+   * The region's own prices for the limit sheet (Pro by the month first, the one-song purchase after
+   * "Not now": components/proFirstSheet). Read once for a free account; until they arrive, or if they fail, the rows go without.
    */
   const [offer, setOffer] = useState<LimitOffer>({});
   useEffect(() => {
@@ -459,6 +460,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   /** The same, drawn: the button's spinner and "Getting the mic ready…" while the recorder gets ready. */
   const [starting, setStarting] = useState(false);
   const lastSubmitArgs = useRef<{uri: string, name: string, opts: any} | null>(null);
+  /** What the last take sent was (a mic take, a file, a page) and its mode: handed to the Result. */
+  const sentInput = useRef<{ input: "mic" | "upload" | "page"; mode: SubmitOptions["mode"] } | null>(null);
   /** Replaces the remembered submit, deleting the file it pointed at unless it is the same one. */
   const rememberSubmit = useCallback((next: {uri: string, name: string, opts: any} | null) => {
     const prev = lastSubmitArgs.current;
@@ -495,6 +498,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const startDirect = direct.start;
   const submitOrQueue = useCallback(
     async (uri: string, name: string, opts: SubmitOptions, heldId: string | null = null): Promise<string | null> => {
+      // What this take is, for the weak-result card's cause on the Result (lib/weakResult).
+      sentInput.current = { input: name.startsWith("clip-") ? "mic" : isPageFile(name) ? "page" : "upload", mode: opts.mode };
       void logAnalyticsEvent("recording_upload", {
         data_saver: dataSaver,
         mode: opts.mode,
@@ -580,9 +585,17 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // Practised today, so today's reminder has nothing to nag about. Fire-and-forget.
       void markPractisedToday();
       const proFeatures = state.proFeatures ?? undefined;
-      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures });
+      const sent = sentInput.current ?? undefined;
+      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures, input: sent?.input, mode: sent?.mode });
     }
   }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh, rememberSubmit, guest, guestNav]);
+
+  /** The Upgrade screen on a plan the limit sheet offered: the one-song purchase with `reason: "limit"`. */
+  const openPlan = useCallback(
+    (planId: string | undefined, single: boolean) =>
+      nav.navigate("Upgrade", single ? { reason: "limit", planId } : planId ? { planId } : undefined),
+    [nav],
+  );
 
   /**
    * Explains an exhausted trial and offers the way out.
@@ -590,53 +603,21 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * Shown instead of dropping the user on the paywall unannounced, which was the whole
    * of the old behaviour and read as the app refusing to record for no stated reason.
    */
-  /** The one-song purchase as a row you tap once, with this region's price when it is known. */
-  const songChoice = useCallback(
-    () => ({
-      label: "Just this song",
-      detail: "One more transcription. No subscription.",
-      price: offer.single ? formatPrice(offer.single.amountMinor, offer.single.currency) : undefined,
-      icon: "song" as const,
-      onPress: () => nav.navigate("Upgrade", { reason: "limit", planId: offer.single?.id }),
-    }),
-    [offer, nav],
-  );
-
   const showTrialExhausted = useCallback((kept = false) => {
-    // Board 7b: when they come back, then two ways on, the song first (as Upgrade preselects it). Board n-ux-low Q5a:
-    // one of them is marked, and it is the song, offered first wherever the free limit is hit, with why in its line.
+    // Board 7b: when they come back, then the way on. Pro first (lib/proFirst, the owner's call of 26 Nov 2026): Pro
+    // Monthly leads, its value set against the single song, and the song is offered only after "Not now".
     const copy = limitCopy(freePerWeek, boughtTotal, freeBack);
-    showDialog({
-      title: copy.title,
-      message: copy.message + (kept ? KEPT_LINE : ""),
-      choices: [
-        {
-          ...songChoice(),
-          detail: "Pay once for the one you need now. No subscription.",
-          chips: [{ label: "Recommended", tone: "accent" as const }],
-        },
-        {
-          label: "NoteFusion Pro",
-          detail: "Unlimited hums · 20 songs a month",
-          price: offer.monthly ? formatPrice(offer.monthly.amountMinor, offer.monthly.currency) : undefined,
-          priceUnit: offer.monthly ? "/ month" : undefined,
-          icon: "pro",
-          tone: "premium",
-          onPress: () => nav.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined),
-        },
-      ],
-      actions: [{ label: "Not now", style: "cancel" }],
-    });
-  }, [freePerWeek, freeBack, boughtTotal, nav, offer, songChoice]);
+    showProFirstSheet({ title: copy.title, message: copy.message + (kept ? KEPT_LINE : ""), offer, open: openPlan });
+  }, [freePerWeek, freeBack, boughtTotal, offer, openPlan]);
 
   /**
    * A song with instruments on a free account with no bought song left. The take (or file) is
    * already in hand, so the first way out sends it as a tune that was sung, which one of the
-   * week's free ones covers; `sendAsTune` does that.
+   * week's free ones covers; `sendAsTune` does that. Then Pro, the song after "Not now".
    */
   const showSongNotFree = useCallback(
     (sendAsTune?: () => void, kept = false) => {
-      showDialog({
+      showProFirstSheet({
         title: "Songs need Pro or a bought song",
         message:
           `A song's voice is lifted out of the band first, which takes Pro or a bought song. ` +
@@ -644,16 +625,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
             ? "Your free one a week is for hums and a voice on its own."
             : `Your ${freePerWeek} free ones a week are for hums and a voice on its own.`) +
           (kept ? KEPT_LINE : ""),
-        choices: [
-          ...(sendAsTune
-            ? [{ label: "Send as a tune I sang", icon: "sing" as const, chips: [{ label: "Free" }], onPress: sendAsTune }]
-            : []),
-          songChoice(),
-        ],
-        actions: [{ label: "Not now", style: "cancel" }],
+        offer,
+        open: openPlan,
+        lead: sendAsTune
+          ? [{ label: "Send as a tune I sang", icon: "sing" as const, chips: [{ label: "Free" }], onPress: sendAsTune }]
+          : [],
       });
     },
-    [freePerWeek, songChoice],
+    [freePerWeek, offer, openPlan],
   );
 
   /**

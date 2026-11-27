@@ -24,6 +24,13 @@ public static class LibraryErrors
     public static readonly Error InvalidTransposition =
         Error.Validation("LIBRARY_INVALID_TRANSPOSITION", "Transpose by between -12 and 12 semitones.");
 
+    /// <summary>
+    /// Fixing notes by hand is Pro's (<see cref="Library.NoteFixing"/>): a free account's correction of a sheet's notes.
+    /// The doh it chose, the hymnbook version and a transposition are versions, not corrections, and stay free.
+    /// </summary>
+    public static readonly Error FixNotesProRequired =
+        Error.Forbidden("PRO_REQUIRED_FIX_NOTES", "Fixing notes is part of Pro. Upgrade to correct any note and keep your changes.");
+
     public static readonly Error ShareNotFound =
         Error.NotFound("SHARE_NOT_FOUND", "This sheet is no longer shared.");
 

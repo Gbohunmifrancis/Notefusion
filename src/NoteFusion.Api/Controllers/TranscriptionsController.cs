@@ -75,6 +75,12 @@ public sealed class SubmitTranscriptionRequest
     /// else (or nothing) reads a page as staff notation, as before.
     /// </summary>
     public string? Notation { get; init; }
+
+    /// <summary>Pro's Trim: read the recording from here (seconds), the clean part of a take sent again. Refused <c>PRO_REQUIRED_TRIM</c> (403) for a free account.</summary>
+    public double? StartSeconds { get; init; }
+
+    /// <summary>...to here (seconds): more than two seconds after <see cref="StartSeconds"/>, at most six minutes later.</summary>
+    public double? EndSeconds { get; init; }
 }
 
 /// <summary>JSON body for transcribing a song behind a streaming link.</summary>
@@ -145,7 +151,9 @@ public sealed class TranscriptionsController : ApiControllerBase
         var command = new SubmitTranscriptionCommand(stream, request.Audio.FileName, request.Mode, request.Key, request.Tempo, request.TimeSignature, request.Separate || request.Instruments, request.AudioPreview, request.KeyboardTranspose, request.Audio.ContentType, request.Audio.Length, idempotencyKey,
             NoVoiceAsChords: request.NoVoiceAsChords,
             Instruments: request.Instruments,
-            SolfaPage: string.Equals(request.Notation, "solfa", StringComparison.OrdinalIgnoreCase));
+            SolfaPage: string.Equals(request.Notation, "solfa", StringComparison.OrdinalIgnoreCase),
+            StartSeconds: request.StartSeconds,
+            EndSeconds: request.EndSeconds);
         var result = await _sender.Send(command, ct);
 
         if (result.IsFailure)

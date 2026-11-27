@@ -1,0 +1,76 @@
+// Pro's Trim: the part chosen and its words (lib/trimWindow.ts). The same cases as web-site/tests/trim-window.test.mjs.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as T from "./trimWindow.ts";
+
+test("clock and lengths read as a player's do", () => {
+  assert.equal(T.clock(0), "0:00");
+  assert.equal(T.clock(65.9), "1:05");
+  assert.equal(T.clock(-3), "0:00");
+  assert.equal(T.clock(Number.NaN), "0:00");
+  assert.equal(T.lengthLabel(36.4), "36 s");
+  assert.equal(T.lengthLabel(65), "1:05");
+  assert.equal(T.label({ start: 12, end: 48 }), "0:12 – 0:48 · 36 s");
+});
+
+test("the whole recording, up to six minutes, is where the handles start", () => {
+  assert.deepEqual(T.wholeWindow(42.34), { start: 0, end: 42.3 });
+  assert.deepEqual(T.wholeWindow(500), { start: 0, end: 360 });
+  assert.deepEqual(T.wholeWindow(Number.NaN), { start: 0, end: 0 });
+  assert.equal(T.isWhole({ start: 0, end: 42.3 }, 42.34), true);
+  assert.equal(T.isWhole({ start: 1, end: 42.3 }, 42.34), false);
+  assert.equal(T.isWhole({ start: 0, end: 360 }, 500), true);
+});
+
+test("the handles stay on the recording, three seconds apart, at most six minutes apart", () => {
+  const win = { start: 0, end: 40 };
+  assert.deepEqual(T.moveStart(win, 12.34, 40), { start: 12.3, end: 40 });
+  assert.deepEqual(T.moveStart(win, 39, 40), { start: 37, end: 40 });
+  assert.deepEqual(T.moveStart(win, -5, 40), { start: 0, end: 40 });
+  assert.deepEqual(T.moveEnd({ start: 10, end: 40 }, 11, 40), { start: 10, end: 13 });
+  assert.deepEqual(T.moveEnd({ start: 10, end: 30 }, 99, 40), { start: 10, end: 40 });
+  // A recording longer than six minutes: the other handle follows.
+  assert.deepEqual(T.moveEnd({ start: 0, end: 360 }, 400, 500), { start: 40, end: 400 });
+  assert.deepEqual(T.moveStart({ start: 100, end: 460 }, 50, 500), { start: 50, end: 410 });
+  // A take shorter than the gap keeps all of it.
+  assert.deepEqual(T.moveEnd({ start: 0, end: 2 }, 0.5, 2), { start: 0, end: 2 });
+});
+
+test("a part the server would refuse is said in words first", () => {
+  assert.equal(T.problem({ start: 2, end: 9 }, 40), null);
+  assert.equal(T.problem({ start: 5, end: 7 }, 40), "Pick a part longer than two seconds.");
+  assert.equal(T.problem({ start: 0, end: 400 }, 500), "Pick up to 6:00 of the recording.");
+  assert.equal(T.problem({ start: 30, end: 45 }, 40), "The part runs past the end of the recording.");
+  assert.equal(T.problem({ start: -1, end: 9 }, 40), "Pick a part of the recording.");
+  assert.equal(T.problem(null, 40), "Pick a part of the recording.");
+});
+
+test("a trim is sent under its take's key and its part, so a second tap is the same job", () => {
+  assert.equal(T.sendKey("job-7", { start: 2.5, end: 9 }), "job-7.trim-25-90");
+  assert.equal(T.sendKey(null, { start: 0, end: 30 }), "take.trim-0-300");
+  assert.ok(T.sendKey("x".repeat(300), { start: 0, end: 30 }).length <= 200);
+});
+
+test("a finished take is kept for 24 hours", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(T.expired(now - 23 * 3600e3, now), false);
+  assert.equal(T.expired(now - 25 * 3600e3, now), true);
+  assert.equal(T.expired(0, now), true);
+});
+
+test("a link has its section picker and a page has nothing to trim", () => {
+  assert.equal(T.availability({ from: "upload" }), "ok");
+  assert.equal(T.availability({ from: "mic" }), "ok");
+  assert.equal(T.availability({ from: "link" }), "link");
+  assert.equal(T.availability({ fromLink: true }), "link");
+  assert.equal(T.availability({ source: { provider: "youtube" } }), "link");
+  assert.equal(T.availability({ from: "upload", page: true }), "page");
+  assert.equal(T.availability(null), "page");
+});
+
+test("the phone sweeps takes past their 24 hours (phone only)", () => {
+  const now = 1_800_000_000_000;
+  const fresh = { id: "a", keptAt: now - 3600e3 };
+  const old = { id: "b", keptAt: now - 30 * 3600e3 };
+  assert.deepEqual(T.stillKept([fresh, old], now), { keep: [fresh], drop: [old] });
+});
