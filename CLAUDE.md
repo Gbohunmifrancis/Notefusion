@@ -1784,10 +1784,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `IJobEvents` key `support:{id}` (the customer's `GET /api/support/events`) and to the console (`AdminLiveFeed` "support": the
   Support page and its nav badge); a customer's run of messages pushes the admins' consoles and phones once (again after 2 minutes
   or once read), an answer pushes the customer's phone (`data.screen` "SupportChat") and web app (`/app?support=1`) only when their
-  chat is not open. The website and /app carry `assets/support.js` (the button inline, the panel and `support.css` on the first tap;
-  above the tab bar and the mini player): Home (Send us a message with the typical reply time, `GET /api/support/info`
-  `GetSupportInfoQuery`: the median wait over 60 days once 5 were answered, else "within a few hours"; the `HELP` questions,
-  searchable; Follow us on X, x.com/NoteFusion), Messages (the chat) and Help, on a tab bar; web-admin `/support`. Threads go with their account.
+  chat is not open. The website and /app no longer use this chat: their `assets/support.js` is Intercom's Messenger (app
+  `fvbeyeg4`, US region; the script fetched after the page loads, above the tab bar and the mini player, out of the way of the
+  keys and a game on a phone; `/app?support=1` opens it, as does Notes' Chat with us): a visitor chats anonymously, a signed-in
+  person (nf.web.tokens' `sub` matching nf.web.account) is booted with user_id, name, email and created_at (seconds), and with
+  `intercom_user_jwt` from `GET /api/support/intercom` (`IntercomIdentity`: HS256, `user_id`, `email`, an hour, signed with
+  `Intercom__MessengerSecret`; none while it is unset); app.js tells it of a sign-in and a sign-out (`NfIntercom`). `_headers`
+  allows Intercom's US hosts; the privacy policy names Intercom and its cookies. The phone keeps this chat; web-admin
+  `/support`. Threads go with their account.
   The console's Draft button (`POST /api/admin/support/conversations/{id}/draft`, `DraftSupportReplyCommand`) has Claude draft
   the next reply from the newest 30 messages and the account's facts (plan, free ones left, latest 5 jobs and checkouts; never
   an address, token or payment detail), its rules and the product's facts in `Support/support-writer.md`: the draft fills the

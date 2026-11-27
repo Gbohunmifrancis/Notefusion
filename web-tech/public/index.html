@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#1546C8">
 <meta property="og:title" content="NoteFusion: any tune, written out in Tonic Solfa">
 <meta property="og:description" content="Turn a hum, a choir recording, a song link or a photo of sheet music into Tonic Solfa and staff notation.">
-<meta property="og:image" content="https://notefusion.tech/assets/flyer-1k.webp">
+<meta property="og:image" content="https://notefusion.tech/assets/shot-practice.webp">
 <meta property="og:url" content="https://notefusion.tech/">
 <link rel="icon" href="/assets/mark.png">
 <link rel="preload" href="/assets/nunito-black.ttf" as="font" type="font/ttf" crossorigin>
@@ -68,8 +68,9 @@ a{color:inherit}
 .hero h1{font-size:clamp(44px,11vw,84px);line-height:1.02;margin:22px 0 18px}
 .hero p.lead{font-size:clamp(18px,4.4vw,22px);color:var(--ice);max-width:560px;font-weight:500}
 .ctas{display:flex;flex-wrap:wrap;gap:14px;margin-top:28px}
-.flyer{justify-self:center;width:min(380px,84vw);transform:rotate(3deg);border-radius:28px;overflow:hidden;box-shadow:0 0 0 4px #fff,0 12px 0 var(--extrude),0 34px 60px rgba(3,15,60,.5)}
-.wide{margin:28px auto 0;max-width:720px;border-radius:24px;overflow:hidden;box-shadow:inset 0 3px 0 #fff,0 7px 0 var(--line),0 18px 30px rgba(11,30,92,.12);background:#fff}
+.hero-phone{position:relative;justify-self:center;width:min(270px,68vw);border-radius:40px;background:#0B1226;padding:10px;transform:rotate(-3deg);box-shadow:0 0 0 3px #fff,0 12px 0 var(--extrude),0 34px 60px rgba(3,15,60,.5)}
+.hero-phone img{border-radius:31px;width:100%;height:auto}
+.hero-phone .sticker{position:absolute;right:-14px;top:22px;font-size:18px;transform:rotate(6deg)}
 @media (min-width:900px){.hero .wrap{grid-template-columns:1.2fr .8fr}.hero{padding:120px 0 80px}}
 
 /* Stats */
@@ -105,7 +106,17 @@ h2{font-family:NB,sans-serif;font-size:clamp(32px,8vw,52px);line-height:1.08;let
 .feature li{padding-left:30px;position:relative;font-weight:600}
 .feature li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:var(--mint);box-shadow:0 3px 0 var(--mint-deep)}
 .solfa{font-family:JBM,monospace;font-weight:700;background:var(--page);border-radius:12px;padding:10px 14px;display:inline-block;margin-top:14px;font-size:18px;color:var(--blue-deep);box-shadow:inset 0 2px 0 #fff,0 4px 0 var(--line)}
-@media (min-width:860px){.feature{grid-template-columns:.8fr 1.2fr}.feature.flip{grid-template-columns:1.2fr .8fr}.feature.flip .shot{order:2}}
+.parts{justify-self:center;width:min(340px,88vw);padding:22px 18px;border-radius:30px;background:#0B1E5C;color:#fff;box-shadow:0 0 0 3px #fff,0 10px 0 var(--extrude),0 26px 50px rgba(11,30,92,.3)}
+.feature .parts-head{font-weight:700;color:var(--ice);font-size:15px;margin-bottom:12px}
+.part{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;margin-bottom:6px;background:rgba(255,255,255,.06)}
+.part:nth-child(3){background:rgba(61,220,151,.18);box-shadow:inset 0 0 0 2px var(--mint)}
+.part b{font-family:NB,sans-serif;width:22px;text-align:center;color:var(--mint)}
+.part code{font-family:JBM,monospace;font-weight:700;font-size:clamp(13px,3.6vw,16px);white-space:pre;color:#fff}
+.parts-play{display:inline-block;margin-top:10px;padding:9px 16px;border-radius:999px;font-weight:800;font-size:15px;color:var(--navy);background:linear-gradient(180deg,#FFE48A,#F5C451 60%,#E9AE2C);box-shadow:0 5px 0 var(--gold-deep)}
+.objs{justify-self:center;display:grid;grid-template-columns:1fr 1fr;gap:18px;width:min(300px,72vw);padding:26px;border-radius:34px;background:linear-gradient(180deg,#fff,#EEF3FF);box-shadow:inset 0 3px 0 #fff,0 7px 0 var(--line),0 26px 50px rgba(11,30,92,.18)}
+.objs img{width:100%;filter:drop-shadow(0 12px 10px rgba(3,15,60,.3));animation:bob 5s ease-in-out infinite}
+.objs img:nth-child(2){animation-delay:-1.2s}.objs img:nth-child(3){animation-delay:-2.4s}.objs img:nth-child(4){animation-delay:-3.6s}
+@media (min-width:860px){.feature{grid-template-columns:.8fr 1.2fr}.feature.flip{grid-template-columns:1.2fr .8fr}.feature.flip .shot,.feature.flip .objs,.feature.flip .parts{order:2}}
 
 /* Who it's for */
 .who{display:grid;gap:14px;margin-top:28px}
@@ -156,7 +167,7 @@ footer a{color:#fff}
         <a class="key key-white" href="https://play.google.com/store/apps/details?id=com.notefusion.com">Get the Android app</a>
       </div>
     </div>
-    <div class="flyer"><img src="/assets/flyer-1k.webp" alt="NoteFusion celebrates its first 1,000 users" width="900" height="1125" fetchpriority="high"></div>
+    <div class="hero-phone"><img src="/assets/shot-practice.webp" alt="NoteFusion's Practice tab with today's drill in Tonic Solfa" width="780" height="1688" fetchpriority="high"><span class="sticker">d r m</span></div>
   </div>
 </section>
 
@@ -173,14 +184,13 @@ footer a{color:#fff}
   <div class="wrap">
     <p class="kick">How it works</p>
     <h2>Bring the music any way you have it.</h2>
-    <p class="sub">Most choirs in West and Southern Africa read Tonic Solfa, not staff. Turning a song into solfa used to take a trained ear and an evening. NoteFusion does it in about a minute.</p>
+    <p class="sub">Most church and school choirs across Africa read Tonic Solfa, not staff. Turning a song into solfa used to take a trained ear and an evening. NoteFusion does it in about a minute.</p>
     <div class="steps">
       <div class="step"><img src="/assets/obj-mic.webp" alt=""><h3>Hum or sing it</h3><p>Record the tune on your phone or in the browser.</p></div>
       <div class="step"><img src="/assets/obj-headphones.webp" alt=""><h3>Paste a song link</h3><p>YouTube, Spotify or Apple Music. The singer is lifted out of the band first.</p></div>
       <div class="step"><img src="/assets/obj-note.webp" alt=""><h3>Record your choir</h3><p>All four voices, heard and written as soprano, alto, tenor and bass.</p></div>
       <div class="step"><img src="/assets/obj-book.webp" alt=""><h3>Photograph the sheet music</h3><p>A photo or PDF of staff or printed solfa, read and checked.</p></div>
     </div>
-    <div class="wide"><img src="/assets/shot-sheet.webp" alt="A tune written out in Tonic Solfa and staff notation" loading="lazy" width="960" height="640"></div>
     <p class="arrow">Out comes <span class="gold">Tonic Solfa + staff</span>, with the doh, the bars and the words.</p>
   </div>
 </section>
@@ -188,17 +198,23 @@ footer a{color:#fff}
 <section class="band" style="padding-top:0">
   <div class="wrap">
     <div class="feature">
-      <div class="shot"><img src="/assets/shot-hymn.webp" alt="A carol's solfa with the Learn My Part button" loading="lazy" width="780" height="1080"></div>
+      <div class="parts" role="img" aria-label="Silent Night's opening in four parts, in Tonic Solfa">
+        <p class="parts-head">Silent Night · Doh is B♭</p>
+        <div class="part"><b>S</b><code>| s :- .l :s | m :- :- |</code></div>
+        <div class="part"><b>A</b><code>| d :- .m :r | d :- :- |</code></div>
+        <div class="part"><b>T</b><code>| m,:- .s,:m,| s,:- :- |</code></div>
+        <div class="part"><b>B</b><code>| d,:- .d,:d,| d,:- :- |</code></div>
+        <span class="parts-play">▶ Learn my part · Alto</span>
+      </div>
       <div>
         <p class="kick">For choirs</p>
         <h3>Four parts, and every singer learns theirs.</h3>
         <p>NoteFusion writes alto, tenor and bass under any tune the way a hymn book prints them. Each singer hears their own part loud with the others soft, slows it down and loops the hard bars.</p>
         <ul><li>Practice tracks to send on WhatsApp</li><li>A parts PDF for the choir</li><li>One link where each singer learns their part</li></ul>
-        <span class="solfa">| s :l :s | m :– :– |</span>
       </div>
     </div>
     <div class="feature flip">
-      <div class="shot"><img src="/assets/shot-practice.webp" alt="NoteFusion's Practice tab with today's drill" loading="lazy" width="780" height="1688"></div>
+      <div class="objs" aria-hidden="true"><img src="/assets/obj-trophy.webp" alt=""><img src="/assets/obj-chest.webp" alt=""><img src="/assets/obj-jewel.webp" alt=""><img src="/assets/obj-heart.webp" alt=""></div>
       <div>
         <p class="kick">For learners</p>
         <h3>Sight-singing practice that feels like a game.</h3>
@@ -220,7 +236,7 @@ footer a{color:#fff}
 
 <section class="blue band">
   <img class="obj" src="/assets/obj-trophy.webp" alt="" style="right:5%;top:40px;width:80px">
-  <img class="obj" src="/assets/obj-jewel.webp" alt="" style="left:5%;bottom:60px;width:58px;animation-delay:-1.5s">
+  <img class="obj" src="/assets/obj-jewel.webp" alt="" style="left:4%;top:28px;width:50px;animation-delay:-1.5s">
   <div class="wrap">
     <p class="kick">Who it's for</p>
     <h2 class="t3d">Built for the people who keep the music going.</h2>
@@ -241,13 +257,13 @@ footer a{color:#fff}
     <div class="plans">
       <div class="plan">
         <h3>Free</h3>
-        <p class="price">₦0 / $0</p>
+        <p class="price">$0</p>
         <p>Your first transcription with everything Pro has, then one hummed or recorded tune every week. The whole hymn library and the practice path included.</p>
       </div>
       <div class="plan pro">
         <h3>Pro</h3>
-        <p class="price">from $4.99 a month</p>
-        <p>Whole songs from links, 20 a month. Four parts, Learn my part, Sing it back, fixing and trimming, PDF and MIDI. ₦7,500 in Nigeria, $4.99 across Africa and South Asia, $9.99 elsewhere. A choir plan covers 25 singers.</p>
+        <p class="price">$9.99 a month</p>
+        <p>Whole songs from links, 20 a month. Four parts, Learn my part, Sing it back, fixing and trimming, PDF and MIDI. Or $79 a year. A choir plan covers 25 singers.</p>
       </div>
     </div>
   </div>

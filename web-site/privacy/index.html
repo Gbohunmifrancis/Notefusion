@@ -67,7 +67,7 @@
 </header>
 
 <main class="site-page-main">
-  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 25 November 2026</p></section>
+  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 27 November 2026</p></section>
 
   <div class="card">
     <h2>The short version</h2>
@@ -245,7 +245,13 @@
     to send its report. Sentry keeps reports for at most 90 days.</p>
 
     <h3>Support chat, feedback and our assistant</h3>
-    <p>When you write to us in the support chat or send feedback, our assistant, built on Anthropic&rsquo;s Claude, reads
+    <p>The chat button on our website and in the web app is <a href="https://www.intercom.com/legal/privacy">Intercom</a>&rsquo;s
+    Messenger. What you write there, and anything you attach, is kept by Intercom and read by our team, who answer you
+    there. When you are signed in, the Messenger is told your account&rsquo;s id, name, email address and the date you
+    joined, so we know who we are talking to; otherwise you chat as a visitor. Intercom also keeps the pages of our site
+    you open while the Messenger is loaded and sets its own cookies so the conversation stays with you (see Cookies and
+    browser storage).</p>
+    <p>The paragraphs below are about the chat in our phone app and the feedback you send. When you write to us there, our assistant, built on Anthropic&rsquo;s Claude, reads
     your message, the conversation so far and a short summary of your account (your first name, when you joined, your
     country and time zone, your plan, the free transcriptions you have left, and the dates and outcomes of your latest
     transcriptions and checkouts), and usually answers within a minute in the same chat. Its answers are always shown as
@@ -328,10 +334,10 @@
     measurement we keep the name of your browser and operating system (such as
     &ldquo;Chrome&rdquo; and &ldquo;Android&rdquo;, without versions) and your approximate country, worked out from
     your IP address when the measurement arrives. We do not keep your IP address, your full browser
-    details or your screen size, and no third-party analytics scripts run on the site. If you use the chat button to
-    write to us, we keep what you write and our answers, with your account when you are signed in, or otherwise with a
-    random key your browser keeps and the name and email you chose to leave, so we can answer you; it is deleted with
-    your account. When you are signed in to the web app,
+    details or your screen size, and no third-party analytics scripts run on the site. The chat button loads Intercom&rsquo;s
+    Messenger, which sets its own cookies (named <code>intercom-id</code>, <code>intercom-session</code> and
+    <code>intercom-device-id</code>) so that your conversation is still there when you come back; they are needed for the
+    chat to work and are set whichever choice you make in the banner. When you are signed in to the web app,
     the things you do there (a tune recorded, a sheet saved or shared, a checkout started)
     are recorded against your account so that we can see how the product is used and
     support you. The same goes for the phone app: what you do in it (the screens you open, a
@@ -413,7 +419,10 @@
       <li><strong>GeoJS</strong>: IP-to-country resolution for regional pricing.</li>
       <li><strong>Sentry</strong>: error reports from the app, the web app and our servers
       (see Error reports).</li>
-      <li><strong>Anthropic</strong>: its Claude model reads what you write in the support chat and in feedback, with
+      <li><strong>Intercom</strong>: the support chat on our website and web app, what you write in it and, when you are
+      signed in, your account&rsquo;s id, name, email address and the date you joined (see Support chat, feedback and
+      our assistant).</li>
+      <li><strong>Anthropic</strong>: its Claude model reads what you write in the phone app&rsquo;s support chat and in feedback, with
       the account summary described above, to answer you (see Support chat, feedback and our assistant). It also reads
       a photo or PDF of a tonic solfa page you send to be transcribed when our own reader is unsure of it, the words you type to find a hymn on a result,
       the marks of a practice take (never its audio) to write Doh&rsquo;s tip, what you write and add in Notes with
@@ -562,7 +571,7 @@
 <script src="/assets/site-theme.js?v=3" defer></script>
 <script src="/assets/season.js?v=5" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
-  <script src="/assets/support.js?v=8" defer></script>
+  <script src="/assets/support.js?v=9" defer></script>
 </body>
 
 </html>

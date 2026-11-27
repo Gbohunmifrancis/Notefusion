@@ -139,4 +139,3 @@
 @media (prefers-reduced-motion: reduce) { .pg-levelup-title, .pg-stagebar i { animation: none; transition: none; } .pg-chunky, .pg-tile, .pg-play-big { transition: none; } }
 @media (min-width: 641px) { .pg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* The chat button steps aside on a phone while a game is on screen (practice-game-view.js): it sat over CONTINUE. */
-@media (max-width: 640px) { body.nf-in-game .nf-support-btn { display: none !important; } }

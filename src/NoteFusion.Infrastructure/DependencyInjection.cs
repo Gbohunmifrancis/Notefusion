@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddSingleton<IQuotaGate, NoteFusion.Infrastructure.Common.InProcessQuotaGate>();
         // Every outside HTTP client gets OutboundResilience; this is the breaker state the batches read.
         services.AddProviderHealth();
+        services.Configure<Application.Support.IntercomOptions>(configuration.GetSection(Application.Support.IntercomOptions.Section));
         services.AddPersistence(configuration);
         services.AddSecurity(configuration);
         services.AddPush(configuration);

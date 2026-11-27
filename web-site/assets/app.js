@@ -61,8 +61,15 @@
       return k && k.me && k.sub && id && String(k.me.id || "").toLowerCase() === id ? k : null;
     } catch (e) { return null; }
   }
-  function keepAccount(me, sub) { try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ me: me, sub: sub })); } catch (e) { /* private mode */ } }
-  function dropAccount() { try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) { /* ignore */ } }
+  // The support chat (support.js, Intercom's Messenger) is told who is signed in, and when they sign out.
+  function keepAccount(me, sub) {
+    try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ me: me, sub: sub })); } catch (e) { /* private mode */ }
+    if (window.NfIntercom && window.NfIntercom.identify) window.NfIntercom.identify();
+  }
+  function dropAccount() {
+    try { localStorage.removeItem(ACCOUNT_KEY); } catch (e) { /* ignore */ }
+    if (window.NfIntercom && window.NfIntercom.signedOut) window.NfIntercom.signedOut();
+  }
 
   function ApiError(status, body) {
     this.status = status;
@@ -130,8 +137,8 @@
     }).finally(function () { refreshing = null; });
     return refreshing;
   }
-  // The support chat (support.js) speaks as the account only with a token that is still good, and an access token
-  // lasts minutes: it asks here for a new one rather than refresh by itself, so the single-use refresh token is
+  // The support chat (support.js) asks for its signed identity only with a token that is still good, and an access
+  // token lasts minutes: it asks here for a new one rather than refresh by itself, so the single-use refresh token is
   // never spent twice at once. It never ends the session: that is this file's call, on its own next request.
   window.NfSession = { renew: function () { return refresh(); } };
 
@@ -1106,7 +1113,7 @@
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
   var PRACTICE_ASSETS = ["/assets/practice-view.css?v=23", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=30"]);
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=31"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -1230,7 +1237,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=9"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=10"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;

@@ -3,7 +3,6 @@ import index from "../public/index.html";
 
 import a0 from "../public/assets/celebration-poster.jpg";
 import a1 from "../public/assets/celebration.mp4";
-import a2 from "../public/assets/flyer-1k.webp";
 import a3 from "../public/assets/geist-v5-latin.woff2";
 import a4 from "../public/assets/jetbrains-mono-v24-latin.woff2";
 import a5 from "../public/assets/mark.png";
@@ -17,14 +16,11 @@ import a12 from "../public/assets/obj-mic.webp";
 import a13 from "../public/assets/obj-note.webp";
 import a14 from "../public/assets/obj-piano.webp";
 import a15 from "../public/assets/obj-trophy.webp";
-import a16 from "../public/assets/shot-hymn.webp";
 import a17 from "../public/assets/shot-practice.webp";
-import a18 from "../public/assets/shot-sheet.webp";
 import a19 from "../public/assets/shot-trim.webp";
 const FILES = {
   "/assets/celebration-poster.jpg": [a0, "image/jpeg"],
   "/assets/celebration.mp4": [a1, "video/mp4"],
-  "/assets/flyer-1k.webp": [a2, "image/webp"],
   "/assets/geist-v5-latin.woff2": [a3, "font/woff2"],
   "/assets/jetbrains-mono-v24-latin.woff2": [a4, "font/woff2"],
   "/assets/mark.png": [a5, "image/png"],
@@ -38,9 +34,7 @@ const FILES = {
   "/assets/obj-note.webp": [a13, "image/webp"],
   "/assets/obj-piano.webp": [a14, "image/webp"],
   "/assets/obj-trophy.webp": [a15, "image/webp"],
-  "/assets/shot-hymn.webp": [a16, "image/webp"],
   "/assets/shot-practice.webp": [a17, "image/webp"],
-  "/assets/shot-sheet.webp": [a18, "image/webp"],
   "/assets/shot-trim.webp": [a19, "image/webp"],
 };
 export { index, FILES };
