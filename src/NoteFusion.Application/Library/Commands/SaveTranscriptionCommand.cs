@@ -70,12 +70,14 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IQuotaGate _gate;
+    private readonly IDateTimeProvider _clock;
 
-    public SaveTranscriptionCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IQuotaGate gate)
+    public SaveTranscriptionCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IQuotaGate gate, IDateTimeProvider clock)
     {
         _db = db;
         _currentUser = currentUser;
         _gate = gate;
+        _clock = clock;
     }
 
     public async Task<Result<SavedTranscriptionDto>> Handle(SaveTranscriptionCommand request, CancellationToken cancellationToken)
@@ -86,6 +88,9 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         var keyResult = KeyParser.Parse(request.Key);
         if (keyResult.IsFailure)
             return LibraryErrors.InvalidKey;
+        // A fresh result's own fixes travel with its Save: fixing notes by hand is Pro's, the job's own versions free.
+        if (!await NoteFixing.MayWriteAsync(_db, _clock, userId, request.SourceJobId, request.Notes, null, cancellationToken))
+            return LibraryErrors.FixNotesProRequired;
 
         var notes = request.Notes.Select(n => new NoteEvent
         {

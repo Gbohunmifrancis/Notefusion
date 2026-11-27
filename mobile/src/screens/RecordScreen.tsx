@@ -460,6 +460,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   /** The same, drawn: the button's spinner and "Getting the mic ready…" while the recorder gets ready. */
   const [starting, setStarting] = useState(false);
   const lastSubmitArgs = useRef<{uri: string, name: string, opts: any} | null>(null);
+  /** What the last take sent was (a mic take, a file, a page) and its mode: handed to the Result. */
+  const sentInput = useRef<{ input: "mic" | "upload" | "page"; mode: SubmitOptions["mode"] } | null>(null);
   /** Replaces the remembered submit, deleting the file it pointed at unless it is the same one. */
   const rememberSubmit = useCallback((next: {uri: string, name: string, opts: any} | null) => {
     const prev = lastSubmitArgs.current;
@@ -496,6 +498,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
   const startDirect = direct.start;
   const submitOrQueue = useCallback(
     async (uri: string, name: string, opts: SubmitOptions, heldId: string | null = null): Promise<string | null> => {
+      // What this take is, for the weak-result card's cause on the Result (lib/weakResult).
+      sentInput.current = { input: name.startsWith("clip-") ? "mic" : isPageFile(name) ? "page" : "upload", mode: opts.mode };
       void logAnalyticsEvent("recording_upload", {
         data_saver: dataSaver,
         mode: opts.mode,
@@ -581,7 +585,8 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       // Practised today, so today's reminder has nothing to nag about. Fire-and-forget.
       void markPractisedToday();
       const proFeatures = state.proFeatures ?? undefined;
-      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures });
+      const sent = sentInput.current ?? undefined;
+      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures, input: sent?.input, mode: sent?.mode });
     }
   }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh, rememberSubmit, guest, guestNav]);
 

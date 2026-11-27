@@ -1230,7 +1230,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=8"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=9"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -2632,6 +2632,7 @@
     $("menu-plans-label").textContent = isPro() ? "My membership" : "Plans & billing";
     renderOfferBanner(); // free accounts only: it goes the moment the account is Pro
     renderProNudges();
+    if (current && current.result && !$("result").classList.contains("hidden")) renderWeak(current.result);
     // Until a kind is picked, the picker shows what the tab showing would send (defaultKind).
     if (!guest && !chosenKind()) selectKind(defaultKind(sourceShowing()));
     renderStudioCredits();
@@ -3142,8 +3143,14 @@
         forgetTake();
         if (again && doneMeanwhile(before)) return;
         if (!again) resetMeter();
+<<<<<<< HEAD
         if (!guest && !sheet) keepForTrim(job.jobId, { blob: file, name: name, fromMic: !!fromMic, song: song, form: form });
         startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet }), guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
+=======
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song,
+          input: sheet ? "page" : fromMic ? "mic" : "upload", mode: kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody" }),
+          guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
+>>>>>>> wt-weak-result
       })
       .catch(function (err) {
         if (at !== epoch) return;
@@ -3566,7 +3573,13 @@
   function startJob(job, kind, from, retry) {
     stopFollowing();
     current = { jobId: job.jobId, kind: kind, from: from || null, retry: retry || null, source: job.source || null, fileName: job.fileName || null, result: null, startedAt: Date.now(), savedId: null, shareToken: null, lyrics: "", semitones: 0, failures: 0, seen: "", seenAt: Date.now(),
+<<<<<<< HEAD
       separates: job.separates == null ? null : !!job.separates, page: !!job.page };
+=======
+      separates: job.separates == null ? null : !!job.separates,
+      // What was sent, for the weak-result card's cause (assets/weak-result.js): a take, a file, a page, a link; its mode.
+      input: job.input || (from === "link" ? "link" : null), mode: job.mode || null };
+>>>>>>> wt-weak-result
     openProgress(kind === "link" ? "Reading the link…" : kind === "preview" ? "Making your free preview…" : "Transcribing your recording…");
     current.preview = kind === "preview";
     if (current.preview) previewId = job.jobId; else rememberJob(job.jobId);
@@ -3901,6 +3914,7 @@
     // This page does not mark individual notes, so the note never points at highlights.
     var confNote = window.NfConfidence ? window.NfConfidence.note(result.overallConfidence, false) : null;
     if (confNote) alertIn($("r-confidence"), "info", confNote); else hide($("r-confidence"));
+    renderWeak(result);
     var trunc = $("r-truncated");
     if (result.source && result.source.preview && result.source.notice) {
       alertIn(trunc, "info", result.source.notice);
@@ -4944,6 +4958,54 @@
     });
   }
 
+  // ── The weak-result card (assets/weak-result.js): a sheet that did not come out clearly says what in the recording held
+  // it back and how to fix it: Pro's Fix a note and Trim for a free account, a member's own tools, tips for a cleaner one.
+  // Signed-in accounts only (never a visitor's preview, a choir's shared sheet or a hymnbook version), once the plan is known.
+  var weakNow = null;
+  function weakInput() {
+    if (!current) return null;
+    if (current.input) return current.input;
+    return current.from === "link" ? "link" : null;
+  }
+  function renderWeak(result) {
+    var W = window.NfWeakResult, box = $("r-weak");
+    var c = W && !guest && sub && current && current.kind !== "choir" && !result.hymn
+      ? W.card({
+          confidence: result.overallConfidence, pro: isPro(), input: weakInput(), mode: current.mode,
+          linked: !!(result.source || current.source), preview: !!(result.source && result.source.preview),
+          separated: !!result.separated, instruments: !!result.instruments
+        })
+      : null;
+    weakNow = c;
+    if (!c) { hide(box); return; }
+    hide($("r-confidence")); // the card says it, and what to do
+    $("weak-title").textContent = c.title;
+    $("weak-why").textContent = c.why;
+    $("weak-offer").textContent = c.offer;
+    c.proButton ? ($("weak-pro-label").textContent = c.proButton, show($("weak-pro"))) : hide($("weak-pro"));
+    c.fixButton ? ($("weak-fix-label").textContent = c.fixButton, show($("weak-fix"))) : hide($("weak-fix"));
+    $("weak-trim").hidden = !c.trim;
+    $("weak-tips-label").textContent = c.tipsButton;
+    var list = $("weak-tips");
+    list.innerHTML = "";
+    c.tips.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; list.appendChild(li); });
+    hide(list); $("weak-tips-btn").setAttribute("aria-expanded", "false");
+    show(box);
+    var sig = (current.jobId || current.savedId || "") + "|" + c.cause + "|" + (c.proButton ? "free" : "pro");
+    if (current.weakSeen !== sig) { current.weakSeen = sig; track("Weak result: shown", c.cause + (c.proButton ? "" : " · pro")); }
+  }
+  $("weak-pro").addEventListener("click", function () {
+    track("Weak result: Pro tapped", weakNow ? weakNow.cause : null);
+    openUpgrade("locked", "Fix every wrong note and trim the recording to the clean part with Pro.");
+  });
+  $("weak-fix").addEventListener("click", function () { track("Weak result: Fix a note", weakNow ? weakNow.cause : null); openTool("fix-section", $("weak-fix")); });
+  $("weak-tips-btn").addEventListener("click", function () {
+    var list = $("weak-tips"), open = list.classList.contains("hidden");
+    open ? show(list) : hide(list);
+    $("weak-tips-btn").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) track("Weak result: tips", weakNow ? weakNow.cause : null);
+  });
+
   // ── Fix a note, said in words (assets/sheet-edit.js; the staff written again by assets/musicxml.js) ──
   var fixing = false;
   /**
@@ -4953,6 +5015,7 @@
    */
   function fixNote(text) {
     if (!current || !current.result || fixing) return;
+    if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
     var r = current.result, out = window.NfSheetEdit.edit(r.notes || [], r.key, r.timeSignature, text);
     if (out.error) { $("fix-said").textContent = out.error; track("Fix a note: not followed"); return; }
     // The words printed under the staff stay with their notes.
@@ -4996,6 +5059,7 @@
   $("fix-form").addEventListener("submit", function (e) { e.preventDefault(); fixNote($("fix-text").value); });
   $("fix-undo").addEventListener("click", function () {
     if (!current || !current.fixUndo || !current.fixUndo.length || fixing) return;
+    if (!isPro()) { openTool("fix-section"); return; }
     var last = current.fixUndo[current.fixUndo.length - 1];
     keepFix(last.result, "Undone: " + last.said.charAt(0).toLowerCase() + last.said.slice(1), function () { current.fixUndo.pop(); });
     track("Undid a note fix");
@@ -5045,7 +5109,12 @@
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
     sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
     "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."],
+<<<<<<< HEAD
     "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."]
+=======
+    // Every way of fixing notes by hand is Pro's, a visitor's preview included (the API refuses PRO_REQUIRED_FIX_NOTES).
+    "fix-section": ["Fixing notes is Pro", "Correct any wrong note, by tapping it or in words, and trim the recording to its clean part with Pro."]
+>>>>>>> wt-weak-result
   };
   var openToolId = null, toolReturn = null;
   function openTool(id, opener) {
@@ -5054,7 +5123,7 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && !guest && !isPro() && !(id === "harmony" && freeHarmonyLeft());
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -5091,7 +5160,12 @@
   });
   $("tool-close").addEventListener("click", closeTool);
   $("tool-modal").addEventListener("click", function (e) { if (e.target === $("tool-modal")) closeTool(); });
-  $("tool-unlock").addEventListener("click", function () { closeTool(); openUpgrade(); });
+  $("tool-unlock").addEventListener("click", function () {
+    var fixing = openToolId === "fix-section";
+    closeTool();
+    if (fixing) { track("Fix a note: Pro tapped"); pitchPro(); return; } // a visitor is asked to sign up first
+    openUpgrade();
+  });
   $("r-play-locked-go").addEventListener("click", pitchLocked);
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;

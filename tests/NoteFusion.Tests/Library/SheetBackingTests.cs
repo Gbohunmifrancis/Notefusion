@@ -344,9 +344,9 @@ public class SheetBackingTests
         await new TransposeTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id))
             .Handle(new TransposeTranscriptionCommand(filed.Id, 2), default);
 
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate).Handle(
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("Our song", "A major", 96, "4/4", "<score-partwise version=\"4.0\" />",
-                [new NoteEventDto(69, 0, 1, 1, "d", "", 0.95)], 0.9, job.JobId), default);
+                [new NoteEventDto(69, 0, 1, 1, "d", "", 0.95), new NoteEventDto(71, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
 
         Assert.True(saved.IsSuccess);
         var sheet = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
@@ -366,9 +366,9 @@ public class SheetBackingTests
         var (user, job) = await SeedAsync(h, TranscriptionJobKind.Song);
         await Poll(h, user, Worker(job, Result()), job);
 
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate).Handle(
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("Our song", "C major", 96, "4/4", "<score-partwise version=\"4.0\" />",
-                [new NoteEventDto(72, 0, 1, 1, "d", "", 0.95)], 0.9, job.JobId, TransposedBy: 3), default);
+                [new NoteEventDto(70, 0, 1, 1, "d", "", 0.95), new NoteEventDto(72, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId, TransposedBy: 3), default);
 
         Assert.True(saved.IsSuccess);
         Assert.Equal(3, saved.Value.TransposedBy);
@@ -387,9 +387,9 @@ public class SheetBackingTests
         var filed = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
         await new DeleteTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id)).Handle(new DeleteTranscriptionCommand(filed.Id), default);
 
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate).Handle(
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("Abide with me", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
-                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95)], 0.9, job.JobId), default);
+                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95), new NoteEventDto(69, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
 
         Assert.True(saved.Value.FromLink);
         Assert.False(saved.Value.HasBacking);

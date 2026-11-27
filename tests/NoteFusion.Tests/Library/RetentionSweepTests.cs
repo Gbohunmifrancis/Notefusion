@@ -195,7 +195,7 @@ public class RetentionSweepTests
     private static async Task Save(TestHarness h, Guid userId, string jobId, string title)
     {
         var r = Result();
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate)
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate, h.Clock)
             .Handle(new SaveTranscriptionCommand(title, r.Key, r.Tempo, r.TimeSignature, r.MusicXml, r.Notes, r.OverallConfidence, jobId), default);
         Assert.True(saved.IsSuccess);
     }
