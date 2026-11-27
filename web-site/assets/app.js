@@ -225,6 +225,7 @@
           var t = tokens();
           if (t && t.accessToken) xhr.setRequestHeader("Authorization", "Bearer " + t.accessToken);
         }
+        if (opts.headers) Object.keys(opts.headers).forEach(function (k) { xhr.setRequestHeader(k, opts.headers[k]); });
         if (opts.onProgress && xhr.upload) {
           xhr.upload.addEventListener("progress", function (e) { if (e.lengthComputable && e.total > 0) opts.onProgress(Math.min(1, e.loaded / e.total)); });
           xhr.upload.addEventListener("load", function () { opts.onProgress(1); });
@@ -3141,7 +3142,8 @@
         forgetTake();
         if (again && doneMeanwhile(before)) return;
         if (!again) resetMeter();
-        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song }), guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
+        if (!guest && !sheet) keepForTrim(job.jobId, { blob: file, name: name, fromMic: !!fromMic, song: song, form: form });
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet }), guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
       })
       .catch(function (err) {
         if (at !== epoch) return;
@@ -3564,7 +3566,7 @@
   function startJob(job, kind, from, retry) {
     stopFollowing();
     current = { jobId: job.jobId, kind: kind, from: from || null, retry: retry || null, source: job.source || null, fileName: job.fileName || null, result: null, startedAt: Date.now(), savedId: null, shareToken: null, lyrics: "", semitones: 0, failures: 0, seen: "", seenAt: Date.now(),
-      separates: job.separates == null ? null : !!job.separates };
+      separates: job.separates == null ? null : !!job.separates, page: !!job.page };
     openProgress(kind === "link" ? "Reading the link…" : kind === "preview" ? "Making your free preview…" : "Transcribing your recording…");
     current.preview = kind === "preview";
     if (current.preview) previewId = job.jobId; else rememberJob(job.jobId);
@@ -3948,6 +3950,7 @@
       var span = document.createElement("span"); span.className = w[1]; span.textContent = w[0]; span.setAttribute("aria-hidden", "true"); partsTab.appendChild(span);
     });
     hasParts ? hide($("harmony")) : show($("harmony"));
+    trimmable() ? show($("trim-section")) : hide($("trim-section"));
     hide($("harmony-alert"));
     renderHarmonyOffer();
     if ($("r-staff").classList.contains("hidden") && $("r-solfa").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
@@ -5041,7 +5044,8 @@
   var TOOL_LOCKS = {
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
     sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
-    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."]
+    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."],
+    "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."]
   };
   var openToolId = null, toolReturn = null;
   function openTool(id, opener) {
@@ -5059,6 +5063,7 @@
     show($("tool-modal"));
     if (id === "practice") enterPractice();
     if (id === "kit-section" && !locked) openKit();
+    if (id === "trim-section" && !locked) openTrim();
     var first = locked ? $("tool-unlock") : panel.querySelector("button:not([disabled]), input, select, textarea");
     (first || $("tool-close")).focus();
     track("Tool: " + id + (locked ? " (locked)" : ""));
@@ -5067,6 +5072,7 @@
     if (!openToolId) return;
     if (openToolId === "practice") leavePractice();
     if (openToolId === "kit-section" && window.NfRehearsalKit) window.NfRehearsalKit.leave();
+    if (openToolId === "trim-section" && window.NfTrimView) window.NfTrimView.leave();
     var panel = $(openToolId);
     if (panel) $("tool-dock").appendChild(panel);
     openToolId = null;
@@ -5610,6 +5616,86 @@
       wait.textContent = "The kit didn't load. Check your connection and try again.";
     });
   }
+  // ── Trim (Pro): the clean part of a recording, transcribed again (assets/trim.js, trim-window.js) ──
+  // The server keeps no audio once a job is done, so the part is cut from the copy this tab sent: each upload's and
+  // take's file, in memory, by its job id (the newest few, gone with the tab). "Transcribe this part" sends it again
+  // with startSeconds/endSeconds under its own Idempotency-Key, and the new job is followed as any job is. A link has
+  // its section picker instead, and a page nothing to trim. window.NfTrim.open() is the way in for any card that offers it.
+  var TRIM_ASSETS = ["/assets/trim.css?v=1", "/assets/trim-window.js?v=1", "/assets/trim.js?v=1"];
+  var TRIM_KEPT = 4, trimTakes = {}, trimOrder = [];
+  function keepForTrim(jobId, take) {
+    if (!jobId || !take || !take.blob) return;
+    // What it was sent as (mode, separate, meter…), all but the audio, so the part goes the same way.
+    var fields = take.fields || [];
+    if (take.form && take.form.forEach) take.form.forEach(function (v, k) { if (k !== "audio") fields.push([k, v]); });
+    trimTakes[jobId] = { blob: take.blob, name: take.name, fromMic: !!take.fromMic, song: !!take.song, fields: fields, at: Date.now() };
+    trimOrder = trimOrder.filter(function (id) { return id !== jobId; }).concat([jobId]);
+    while (trimOrder.length > TRIM_KEPT) delete trimTakes[trimOrder.shift()];
+  }
+  function trimTakeFor(job) {
+    var id = job && job.jobId, take = id ? trimTakes[id] : null;
+    return take && Date.now() - take.at < 24 * 60 * 60 * 1000 ? take : null;
+  }
+  /** Trim is offered on an upload's or a mic take's sheet: never a guest's preview, a link's, a page's or a choir's. */
+  function trimmable() {
+    if (guest || !current || current.preview || current.kind === "choir") return false;
+    var from = current.kind === "library" ? "upload" : current.from;
+    return !!window.NfTrimWindow
+      ? window.NfTrimWindow.availability({ from: from, fromLink: current.fromLink, source: current.source || (current.result && current.result.source), page: current.page }) === "ok"
+      : from === "upload" && !current.fromLink && !current.source && !current.page;
+  }
+  function openTrim() {
+    if (guest) { closeTool(); openAuth("register"); return; }
+    if (!current || !current.result) return;
+    var root = $("trim-root"), owner = current;
+    var go = function () {
+      if (current !== owner || openToolId !== "trim-section") return;
+      var take = trimTakeFor(current), jobId = current.jobId;
+      window.NfTrimView.mount(root, {
+        take: take,
+        track: track,
+        send: function (win) { return submitTrim(jobId, take, win); },
+        again: function (which) {
+          closeTool(); newTranscription();
+          setView("transcribe"); selectSource(which === "upload" ? "upload" : "record", true);
+          track("Trim: again (" + which + ")");
+        }
+      });
+    };
+    if (window.NfTrimView && window.NfTrimWindow) { go(); return; }
+    root.innerHTML = "";
+    var wait = document.createElement("p"); wait.className = "small muted"; wait.textContent = "Opening Trim…"; root.appendChild(wait);
+    Promise.all(TRIM_ASSETS.map(loadAsset)).then(go, function () {
+      wait.textContent = "Trim didn't load. Check your connection and try again.";
+    });
+  }
+  /** The part, sent again as a new job (charged as its kind is); rejects with a sentence for the view to show. */
+  function submitTrim(jobId, take, win) {
+    var form = new FormData();
+    form.append("audio", take.blob, take.name);
+    take.fields.forEach(function (f) { form.append(f[0], f[1]); });
+    form.append("startSeconds", String(win.start));
+    form.append("endSeconds", String(win.end));
+    var at = epoch;
+    track("Trim: sent");
+    return upload("/api/transcriptions", form, { headers: { "Idempotency-Key": window.NfTrimWindow.sendKey(jobId, win) } })
+      .then(function (job) {
+        if (at !== epoch) return;
+        keepForTrim(job.jobId, take); // the whole recording again, so the new sheet can be trimmed too
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: take.fromMic ? null : take.name, separates: take.song }), "upload", "upload", null);
+      }, function (err) {
+        track("Trim failed", failCode(err));
+        if (err.code === "PRO_REQUIRED_TRIM") { pitchPro(); return Promise.reject(""); }
+        return Promise.reject(err.status ? err.message : "Couldn't send it. Check your connection and try again.");
+      });
+  }
+  window.NfTrim = {
+    /** Opens Trim on the sheet showing (the weak-result card's way in); the Pro lock for a free account. */
+    open: function (job) { if (!job || !current || job === current || job.jobId === current.jobId) openTool("trim-section"); },
+    /** Whether the sheet showing can be trimmed at all (an upload or a take, not a link, page or preview). */
+    available: function () { return trimmable(); }
+  };
+
   /** The open sheet's share link, made now if it has none: the choir opens it on "Learn your part". */
   function choirLink() {
     if (!current || !current.savedId) return Promise.reject(new Error("save the sheet first"));

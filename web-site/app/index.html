@@ -712,6 +712,7 @@
         <button class="act" type="button" data-tool="downloads-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg><span>Download</span></button>
         <button class="act" type="button" data-tool="transpose-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span>Transpose</span></button>
         <button class="act" type="button" data-tool="fix-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg><span>Fix a note</span></button>
+        <button class="act act-pro" type="button" data-tool="trim-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg><span>Trim recording</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="lyrics-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg><span>Add lyrics</span></button>
         <button class="act" type="button" data-tool="chords-card"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg><span>See chords</span></button>
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
@@ -817,6 +818,12 @@
         <button class="btn btn-primary" id="harmony-add" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>Write the four parts</button>
         <p class="small muted hidden" id="harmony-free-note">Free accounts can try this once. Pro writes parts for every sheet.</p>
         <div id="harmony-alert" class="alert hidden" role="status"></div>
+      </div>
+
+      <!-- Trim (assets/trim.js, loaded on first open; app.js openTrim): the recording's clean part, transcribed again. Pro. -->
+      <div class="section hidden" id="trim-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg>Trim the recording <span class="pill pill-pro gate">Pro</span></h2>
+        <div id="trim-root"></div>
       </div>
 
       <!-- The rehearsal kit (assets/rehearsal-kit.js, loaded on first open): parts, a track for every voice, the parts PDF and one choir link. -->

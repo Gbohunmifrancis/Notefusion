@@ -41,12 +41,13 @@ public sealed record TranscribeOptions
     public double? MaxSeconds { get; init; }
 
     /// <summary>
-    /// Linked songs only: where in the song to start, in seconds. Null (or 0) is the start. The part
-    /// transcribed runs from here for <see cref="EndSeconds"/> or <see cref="MaxSeconds"/>, whichever is less.
+    /// Where in the song (a link) or the recording (an upload sent again by Pro's Trim) to start, in seconds. Null (or 0)
+    /// is the start. The part transcribed runs from here for <see cref="EndSeconds"/> or <see cref="MaxSeconds"/>,
+    /// whichever is less.
     /// </summary>
     public double? StartSeconds { get; init; }
 
-    /// <summary>Linked songs only: where in the song to stop, in seconds; null runs to the cap.</summary>
+    /// <summary>Where in the song or recording to stop, in seconds; null runs to the cap.</summary>
     public double? EndSeconds { get; init; }
 
     /// <summary>

@@ -31,6 +31,8 @@ import { SheetGrid, barOf } from "../components/result/SheetGrid";
 import { PlayerDock, DOCK_CLEARANCE } from "../components/result/PlayerDock";
 import { RehearseView } from "../components/result/RehearseView";
 import { HymnSettingSheet } from "../components/result/HymnSettingSheet";
+import { TrimSheet, openTrim } from "../components/result/TrimSheet";
+import { availability as trimAvailability } from "../lib/trimWindow";
 import { ArtistSheet } from "../components/result/ArtistSheet";
 import { artistFor, artistGuess, header as pdfHeader, isSong, titleFor } from "../lib/pdfCredit";
 import { PracticeView } from "../components/result/PracticeView";
@@ -2459,6 +2461,11 @@ export function ResultScreen({ route, navigation }: Props) {
       },
       { label: "Fix a note in words", icon: "chat", onPress: () => setPanel("fix") },
     ];
+    // Trim (Pro; the sheet shows the lock to a free account): an upload's or a take's clean part, transcribed again from the
+    // recording the phone kept (lib/trimStore). A link has its own section picker.
+    if (!guest && trimAvailability({ fromLink: savedFromLink, source: result.source }) === "ok") {
+      actions.push({ label: "Trim the recording", icon: "trim", onPress: () => openTrim({ jobId: sourceJobId, fromLink: savedFromLink, source: result.source }) });
+    }
     // Notes: a new conversation about this sheet as the Library has it (a fresh result's filed copy too), a change
     // still held behind its Undo sent first.
     if (notesOn && savedId) {
@@ -3626,6 +3633,9 @@ export function ResultScreen({ route, navigation }: Props) {
           sheetId={savedId}
         />
       ) : null}
+
+      {/* ── Trim (Pro): the recording's clean part, transcribed again ──────── */}
+      {guest || example ? null : <TrimSheet />}
 
       {/* ── "Who is this song by?", before a song's PDF ───────────────────── */}
       {guest ? null : (
