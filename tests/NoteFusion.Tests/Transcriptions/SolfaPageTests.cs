@@ -160,13 +160,14 @@ public sealed class SolfaPageTests
         h.Db.SaveChanges();
         var api = new RecordingApi();
 
-        var sent = await Submit(h, user, api, new FakeReader(Grace()));
+        var sent = await Submit(h, user, api, new FakeReader(Grace() with { ReaderConfidence = 0.91 }));
 
         Assert.True(sent.IsSuccess, sent.IsFailure ? sent.Error.Message : null);
         Assert.Equal("page.abc", api.FileName);
         Assert.StartsWith("X:1\nT:Amazing Grace", api.Score);
         Assert.Equal(("G", "3/4", true), (api.Options!.Key, api.Options.TimeSignature, api.Options.FromPage));
         Assert.Equal("Amazing Grace\nAmazing grace, how sweet the sound", api.Options.PageWords);
+        Assert.Equal(0.91, api.Options.PageConfidence);   // how sure the reader was: the sheet's confidence
         var job = Assert.Single(h.Db.TranscriptionJobs);   // a job like any other, counted and charged as one
         Assert.Equal("Amazing Grace", job.TitleHint);       // the sheet is named after the printed title
 
@@ -177,6 +178,7 @@ public sealed class SolfaPageTests
         Assert.Equal(("hymn.jpg", true), (staff.FileName, staff.Options!.FromPage));
         Assert.Equal("Amazing Grace\nAmazing grace, how sweet the sound", staff.Options.PageWords);
         Assert.Equal([1, 2, 3], staff.Bytes);
+        Assert.Null(staff.Options.PageConfidence);   // homr reads it, and the worker measures its own reading
 
         // Without the reader set up, or for a page that is no solfa, nothing is sent.
         var none = new RecordingApi();

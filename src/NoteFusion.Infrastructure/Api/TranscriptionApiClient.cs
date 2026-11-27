@@ -457,6 +457,8 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent("true"), "from_page");
             if (!string.IsNullOrWhiteSpace(options.PageWords))
                 form.Add(new StringContent(options.PageWords), "page_words");
+            if (options.PageConfidence is { } sure)
+                form.Add(new StringContent(Math.Clamp(sure, 0, 1).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)), "page_confidence");
         }
 
         var baseUrl = config["TranscriptionApi:WebhookBaseUrl"] ?? "http://api:8080";

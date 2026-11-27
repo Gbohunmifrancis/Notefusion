@@ -165,6 +165,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             TimeSignature = options.TimeSignature ?? file.Value.TimeSignature,
             FromPage = true,
             PageWords = words.Length > PageWordsMax ? words[..PageWordsMax] : words,
+            PageConfidence = read.Value.ReaderConfidence,
         }, title);
     }
 

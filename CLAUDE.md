@@ -550,8 +550,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   homr losing a songbook system's tune and reporting its piano bass — is left out), reads a page again with its lighting
   evened out (`_even_light`) when it yields under `FEW_NOTES` (16), and a photo under `ENLARGE_BELOW` (2400 px) once more
   enlarged twice, looking until `SMALL_PAGE_NOTES` (32); a look replaces the reading only with `CLEARLY_MORE` (1.25x) its
-  notes (a few more off a copy are as often worse ones), and hands that to the score path; the sheet says `READ_CONFIDENCE` (0.7), so the
-  clients ask for a check. Measured: engraved hymn pages photographed 99% of syllables; real 1870 scans 89% (71% lengths).
+  notes (a few more off a copy are as often worse ones), and hands that to the score path with how it read (`PageRead`,
+  `page-read.json`). The sheet's confidence, every note's too, is measured per page (`sheet_reader.page_confidence`, never
+  a flat 0.7): the notes against the page's `enough`, the share of inner bars adding up to the meter (the strongest
+  sign), the notes in the key signature's scale, an evened or enlarged look needed, systems whose key homr dropped, a lost
+  tune staff, no time signature, and a recognised hymn lifting it a little (a page read with half its lengths wrong is
+  recognised all the same); at most `READ_MOST` 0.98. Bench `python -m tests.accuracy.sheet_pages` (tunes, pieces and
+  made-up tunes engraved by Verovio as a tune, a hymn book's SATB or a songbook, photographed from clean to `worn`;
+  `--rescore` re-weighs a run): on 84 pages, 0.9+ 55 pages 99.2% of notes right with their lengths, 0.75–0.9 4 at
+  91.5%, 0.5–0.75 14 at 60%, under 0.5 11 at 20%; every page under 75% right under 0.75, so the clients' check stays for
+  it; the sheet check's page 0.98. Measured: engraved hymn pages photographed 99% of syllables; real 1870 scans 89% (71% lengths).
   Measured on catalogue pieces (`content/pieces`) engraved and photographed: plain pages 39/40 named, 99.6% of pitches;
   songbook pages (tune with a harmony note, piano bass, words) photographed small, blurred and half in shadow 34/40
   (32 before the enlarged look and the title), none misnamed; two read no notes at all. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
@@ -579,7 +587,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   rests before the first note into it and drops those after the last; the bench scores the tidied reading and keeps
   what was written). `SolfaScore.Write` places each
   syllable on the doh and writes an ABC score (every note its own accidental, a pickup as a rest before it), sent to the
-  worker's score path with the doh as the key and `from_page`/`page_words`, so the job is checked (`READ_CONFIDENCE`) and
+  worker's score path with the doh as the key and `from_page`/`page_words` and our reader's own confidence as
+  `page_confidence` (`SolfaPageRead.ReaderConfidence`; none for Claude's, which keeps `READ_CONFIDENCE` 0.7), the sheet's
+  confidence (bench: ours at 0.9+ 99.9% of syllables, 0.5–0.8 88–93%), and
   offered its hymnbook version as a photographed page is; a page Claude sees as staff goes to homr as before, with the
   title and verse Claude read sent as `page_words` (the worker joins them to Tesseract's reading for the hymn pick);
   either way the job keeps the printed title, else the verse's opening, as `TranscriptionJob.TitleHint`

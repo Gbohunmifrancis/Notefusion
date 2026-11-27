@@ -821,6 +821,7 @@ async def submit_score_transcription(
     priority: str = Form("normal"),
     from_page: bool = Form(False),
     page_words: str | None = Form(None),
+    page_confidence: float | None = Form(None),
 ) -> SubmitResponse:
     # Checked before the upload is written, so a bad value cannot leave a temp file behind.
     priority = _priority(priority)
@@ -829,6 +830,9 @@ async def submit_score_transcription(
     # A score the API read off a page (a photo of tonic solfa): its printed words name which hymn it is.
     if page_words is not None and len(page_words) > PAGE_WORDS_MAX:
         raise HTTPException(422, f"page_words is longer than {PAGE_WORDS_MAX} characters.")
+    # How sure the page's reader was (the API's solfa page reader), from 0 to 1.
+    if page_confidence is not None and not (0.0 <= page_confidence <= 1.0):
+        raise HTTPException(422, "page_confidence must be between 0 and 1.")
 
     if time_signature is not None:
         time_signature = time_signature.strip()
@@ -877,7 +881,8 @@ async def submit_score_transcription(
                                     time_signature=time_signature,
                                     correlation_id=_correlation_id(request),
                                     callback_url=callback_url, priority=priority,
-                                    from_page=from_page, page_words=page_words or "")
+                                    from_page=from_page, page_words=page_words or "",
+                                    page_confidence=page_confidence if from_page else None)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
