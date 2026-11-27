@@ -99,7 +99,8 @@ import { EXAMPLE_HYMN } from "../lib/exampleSheet";
 import { hymnSheet, openingLine } from "../lib/hymnPack";
 import { exampleResult } from "../lib/openSheet";
 import { deriveSolfa } from "../lib/solfa";
-import { formatPrice, limitOffer, type LimitOffer } from "../lib/price";
+import { limitOffer, type LimitOffer } from "../lib/price";
+import { proFirst } from "../lib/proFirst";
 import { fonts, motion, nightFonts, radii, spacing, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
 import type { LinkInfo, Plan, TranscriptionStage } from "../api/types";
@@ -116,6 +117,9 @@ const STAGES: { key: TranscriptionStage; label: string }[] = [
 
 /** How long to wait after the last keystroke before looking the link up. */
 const INFO_DEBOUNCE_MS = 500;
+
+/** The refusals answered with the ways to pay (Pro first, the song after "Just this one song?"). */
+const UPGRADE_CODES = new Set(["BILLING_SONG_PREVIEW_USED", "BILLING_FREE_TIER_LIMIT"]);
 
 /** The song's length when the service knew it; null (so no picker) for a missing, zero or broken figure. */
 function knownLength(seconds: number | null | undefined): number | null {
@@ -251,8 +255,8 @@ export function LinkScreen() {
     : null;
 
   /**
-   * The region's one-song purchase and Pro by the month, as Record's limit sheet reads them, for the bar's
-   * "Buy this song · ₦3,000". Read once for a free account; until they arrive, or if they fail, it goes without the price.
+   * The region's Pro by the month and one-song purchase, as Record's limit sheet reads them, for the bar's
+   * "Go Pro · ₦7,500 a month" and, once asked for, "Just this song · ₦3,000". Read once for a free account; until they arrive, or if they fail, it goes without the price.
    */
   const [offer, setOffer] = useState<LimitOffer>({});
   useEffect(() => {
@@ -268,6 +272,59 @@ export function LinkScreen() {
       live = false;
     };
   }, [known, isPro]);
+
+  /**
+   * Pro first (lib/proFirst, the owner's call of 26 Nov 2026): where the song could be bought, Pro Monthly leads with its
+   * value set against the single song, and "Just this one song?" shows the song as a quiet button under it.
+   */
+  const pf = proFirst([offer.monthly, offer.yearly, offer.single]);
+  const [singleShown, setSingleShown] = useState(false);
+  const offeringSong = (state.status === "failed" && state.errorCode !== null && UPGRADE_CODES.has(state.errorCode)) || entitlement?.kind === "buy";
+  const proFirstSeen = useRef(false);
+  useEffect(() => {
+    if (!offeringSong || !pf.applies || proFirstSeen.current) return;
+    proFirstSeen.current = true;
+    void logAnalyticsEvent("pro_first_shown", { via: "link" });
+  }, [offeringSong, pf.applies]);
+  const goPro = () => {
+    void logAnalyticsEvent("pro_first_pro_tap", { via: "link" });
+    nav.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined);
+  };
+  const buySong = () => {
+    void logAnalyticsEvent("pro_first_single_tap", { via: "link" });
+    nav.navigate("Upgrade", { reason: "limit", planId: offer.single?.id });
+  };
+  const revealSong = () => {
+    void logAnalyticsEvent("pro_first_single_reveal", { via: "link" });
+    setSingleShown(true);
+  };
+  /** Pro's button, its value line, and the song once asked for: the failed card's and the dock's. */
+  const proFirstActions = (inDock: boolean) => (
+    <>
+      <Button
+        label={pf.priceLine ? `Go Pro · ${pf.priceLine}` : "Go Pro"}
+        icon="pro"
+        variant="primary"
+        size={inDock ? "md" : "sm"}
+        onPress={goPro}
+        block={inDock}
+      />
+      {pf.valueLine ? <Text style={styles.proValue}>{pf.valueLine}</Text> : null}
+      {offer.single ? (
+        singleShown || !pf.applies ? (
+          <Button
+            label={pf.singleLine ?? "Just this song"}
+            icon="song"
+            variant="text"
+            size="sm"
+            onPress={buySong}
+          />
+        ) : (
+          <Button label={pf.revealLabel} variant="text" size="sm" onPress={revealSong} />
+        )
+      ) : null}
+    </>
+  );
 
   // ── Finish ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -449,8 +506,7 @@ export function LinkScreen() {
     if (!fastAd.isShowing()) nav.navigate("Tabs", { screen: "Record" });
   };
 
-  const upgradeCodes = new Set(["BILLING_SONG_PREVIEW_USED", "BILLING_FREE_TIER_LIMIT"]);
-  const wantsUpgrade = state.status === "failed" && state.errorCode !== null && upgradeCodes.has(state.errorCode);
+  const wantsUpgrade = state.status === "failed" && state.errorCode !== null && UPGRADE_CODES.has(state.errorCode);
   const linkOffline = state.status === "failed" && isNetworkCode(state.errorCode);
   // YouTube refused the download: the card leads with recording the song as it plays, then the file itself.
   const youTubeRefused = state.status === "failed" && isYouTubeRefusal(state.errorCode);
@@ -857,22 +913,9 @@ export function LinkScreen() {
             }
             message={linkOffline ? LINK_OFFLINE : state.error}
           >
-            {/* The same ways on as the pinned bar, priced and with their verbs (lib/price `limitOffer`). */}
+            {/* The same ways on as the pinned bar, Pro first and priced (lib/proFirst). */}
             {wantsUpgrade ? (
-              <>
-                <Button
-                  label={offer.single ? `Buy this song · ${formatPrice(offer.single.amountMinor, offer.single.currency)}` : "Buy this song"}
-                  variant="secondary"
-                  size="sm"
-                  onPress={() => nav.navigate("Upgrade", { reason: "limit", planId: offer.single?.id })}
-                />
-                <Button
-                  label="See Pro"
-                  variant="text"
-                  size="sm"
-                  onPress={() => nav.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined)}
-                />
-              </>
+              proFirstActions(false)
             ) : youTubeRefused ? (
               <>
                 <Button label="Record it instead" icon="mic" variant="primary" size="sm" onPress={recordInstead} />
@@ -923,19 +966,7 @@ export function LinkScreen() {
             </View>
           ) : null}
           {entitlement?.kind === "buy" ? (
-            <View style={styles.dockActions}>
-              <Button
-                label={offer.single ? `Buy this song · ${formatPrice(offer.single.amountMinor, offer.single.currency)}` : "Buy this song"}
-                icon="song"
-                onPress={() => nav.navigate("Upgrade", { reason: "limit", planId: offer.single?.id })}
-                style={styles.dockMain}
-              />
-              <Button
-                label="See Pro"
-                variant="text"
-                onPress={() => nav.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined)}
-              />
-            </View>
+            <View style={styles.dockProFirst}>{proFirstActions(true)}</View>
           ) : entitlement?.kind === "full" ? (
             <Button label="See your membership" variant="secondary" onPress={() => nav.navigate("Upgrade")} block />
           ) : (
@@ -1058,8 +1089,8 @@ const makeStyles = (c: Palette) =>
       gap: spacing.md, paddingTop: spacing.md, paddingHorizontal: spacing.lg, backgroundColor: c.bg,
       borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border,
     },
-    dockActions: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-    dockMain: { flex: 1 },
+    dockProFirst: { alignItems: "center", gap: spacing.xs },
+    proValue: { width: "100%", textAlign: "center", fontFamily: fonts.medium, fontSize: 13, lineHeight: 19, color: c.textMuted },
     /** Set left on the bar's 16 px gutter, the mark beside the first line (board n-ux-low Q5f). */
     entitlement: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
     /** One line of the sentence tall, so the mark sits on the first line however many follow. */

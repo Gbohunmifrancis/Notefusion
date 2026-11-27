@@ -2408,8 +2408,8 @@
 
   // ── Upgrade dialog ──────────────────────────────────────────────────────
   /**
-   * The plans dialog. reason "limit" is the free allowance running out (the refusal after the last one):
-   * the one-song purchase is then the option already chosen, since one more song is what was just asked for. Reason
+   * The plans dialog. reason "limit" is the free allowance running out (the refusal after the last one): Pro Monthly
+   * leads there as everywhere the one-song purchase is on sale, the song under "Just this one song?" (pro-first.js). Reason
    * "choir" (My choir's links) opens on the choir plans rather than on their folded row. `want` is a plan's id or code
    * picked on the pricing page: that plan is the one chosen here.
    */
@@ -2430,9 +2430,9 @@
     }
     $("upgrade-title-text").textContent = "Do more with NoteFusion";
     show($("upgrade-free")); hide($("upgrade-pro"));
-    // At the free limit one more song is what was asked for: the choir plans stay out of it, unless this is a director.
+    // At the free limit the choir plans stay out of it, unless this is a director.
     // From the offer (reason "offer": its email's button, Home's strip) Pro leads with Monthly chosen.
-    loadPlans($("upgrade-panel"), $("plans-standalone"), { single: true, singleFirst: reason === "limit", choir: reason !== "limit" || leadsChoir(), choirFirst: reason === "choir", want: want, fromOffer: reason === "offer" });
+    loadPlans($("upgrade-panel"), $("plans-standalone"), { single: true, choir: reason !== "limit" || leadsChoir(), choirFirst: reason === "choir", want: want, fromOffer: reason === "offer" });
   }
   /** Pro through a choir alone: the plan shown is the choir's, renewed by its director. */
   function proViaChoir() { return !!(sub && sub.choirRole && String(sub.planCode || "").indexOf("choir_") === 0); }
@@ -3052,7 +3052,7 @@
     }
     if (u.left > 0) return { text: "Uses 1 free \u00b7 " + u.left + " of " + u.total + " left this week", why: weekly + " One is used only when a transcription finishes: one that fails costs nothing" + kept };
     if (bought > 0) return { text: "Uses 1 bought song \u00b7 " + bought + " left", why: "This week's free transcriptions are used, so this one uses a song you bought, which never expires. " + weekly };
-    return { text: "No free ones left until " + u.back, out: true, why: "You've used this week's " + u.total + " free transcriptions. " + weekly + " Buy just this song, or go Pro for unlimited." };
+    return { text: "No free ones left until " + u.back, out: true, why: "You've used this week's " + u.total + " free transcriptions. " + weekly + " Go Pro for unlimited, or buy just this one." };
   }
   function renderStudioCredits() {
     var row = $("studio-cost");
@@ -6289,8 +6289,8 @@
   /**
    * The plan picker: one tile per plan, the yearly one chosen to start with, and a single button that
    * says what will be charged. One payment covers one period, so the copy never promises a renewal.
-   * opts.single lists the one-song purchase first, beside Pro (the plans dialog for a free account; never
-   * the result page, whose offer is what Pro unlocks on that sheet); opts.singleFirst chooses it to start with.
+   * opts.single offers the one-song purchase too (the plans dialog for a free account; never the result page, whose
+   * offer is what Pro unlocks on that sheet): Pro Monthly leads and the song is listed once asked for (pro-first.js).
    */
   function loadPlans(panel, grid, opts) {
     opts = opts || {};
@@ -6322,19 +6322,27 @@
         return;
       }
       var monthly = plans.find(function (x) { return !isYearly(x) && !isLifetimePlan(x); });
-      // Naira opens on the monthly plan: ₦60,000 as the first price anyone sees reads as a wall, while
-      // ₦7,500 a month is a decision. Elsewhere the yearly saving leads, as before.
-      var monthlyFirst = !!monthly && String(monthly.currency).toUpperCase() === "NGN";
+      // Pro first (assets/pro-first.js): where the one-song purchase is on sale, Pro Monthly leads, its value set against
+      // the song's own price, and the song waits under "Just this one song?" until asked for. Naira opens on the monthly
+      // plan too: ₦60,000 as the first price anyone sees reads as a wall, while ₦7,500 a month is a decision. Elsewhere,
+      // with no song on sale, the yearly saving leads, as before.
+      var pf = single && window.NfProFirst
+        ? window.NfProFirst.proFirst(plans.concat([single]), { monthlyAmountMinor: monthly ? offerFor(monthly) || 0 : 0 })
+        : null;
+      if (pf && !pf.applies) pf = null;
+      if (pf) monthly = pf.monthly;
+      var monthlyFirst = !!monthly && (!!pf || String(monthly.currency).toUpperCase() === "NGN");
       var ordered = plans.slice().sort(function (a, b) {
         var ya = isYearly(a) ? 1 : 0, yb = isYearly(b) ? 1 : 0;
         return monthlyFirst ? ya - yb : yb - ya;
       });
-      // Just this song goes first: the smallest, simplest thing to buy, next to Pro. While an offer prices Pro, Pro leads
-      // and the song follows it (P3), unless the free limit opened the plans: one more song is what was asked for then.
-      var proFirst = !opts.singleFirst && plans.some(function (x) { return offerFor(x); });
-      if (single) { if (proFirst) ordered.push(single); else ordered.unshift(single); }
+      // The song is listed only once asked for ("Just this one song?"), quietly, under Pro; or alone when Pro is not on
+      // sale (or this page could not load pro-first.js).
+      var singleShown = !!single && (!pf || String(opts.want || "") === String(single.id) || opts.want === single.code);
+      if (single && singleShown) ordered.push(single);
       var firstOwn = ordered.filter(function (x) { return x !== single; })[0];
-      var chosen = single && (opts.singleFirst || !plans.length) ? single : (firstOwn || ordered[0]);
+      var chosen = pf ? pf.monthly : single && !plans.length ? single : (firstOwn || ordered[0]);
+      if (pf) track("Pro first: shown");
       // From the offer (its email's button, Home's strip) Pro Monthly is the one chosen, at its offer price.
       if (opts.fromOffer && monthly && offerFor(monthly)) chosen = monthly;
       // The choir plans fold into one row under the rest, "For choir directors ›", which swaps the list to them with a
@@ -6400,6 +6408,18 @@
           return;
         }
         ordered.forEach(addOption);
+        // "Just this one song?": the song, asked for, joins the list under Pro (and is chosen), in a quieter style.
+        if (pf && !singleShown) {
+          var reveal = document.createElement("button"); reveal.type = "button"; reveal.className = "btn-link plan-single-reveal";
+          reveal.textContent = pf.revealLabel;
+          reveal.addEventListener("click", function () {
+            track("Pro first: single revealed");
+            singleShown = true; ordered.push(single); chosen = ownChoice = single;
+            renderOptions(); renderCta();
+            var on = options.querySelector(".plan-opt.on"); if (on) on.focus();
+          });
+          options.appendChild(reveal);
+        }
         if (!choirPlans.length) return;
         var row = document.createElement("button"); row.type = "button"; row.className = "choir-row";
         var from = choirMonthly || choirPlans[0];
@@ -6414,7 +6434,8 @@
         options.appendChild(row);
       }
       function addOption(plan) {
-        var opt = document.createElement("button"); opt.type = "button"; opt.className = "plan-opt"; opt.setAttribute("role", "radio");
+        var opt = document.createElement("button"); opt.type = "button"; opt.setAttribute("role", "radio");
+        opt.className = "plan-opt" + (pf && plan === pf.monthly ? " plan-opt--lead" : pf && isSinglePlan(plan) ? " plan-opt--quiet" : "");
         var top = document.createElement("span"); top.className = "plan-opt-top";
         var name = document.createElement("span"); name.className = "plan-opt-name"; name.textContent = label(plan);
         top.appendChild(name);
@@ -6434,6 +6455,7 @@
         } else price.textContent = money(plan);
         var small = document.createElement("small"); small.textContent = isSinglePlan(plan) ? " once" : " / " + (isLifetimePlan(plan) ? "once" : isYearly(plan) ? "year" : "month"); price.appendChild(small);
         if (isSinglePlan(plan)) { var noSub = document.createElement("span"); noSub.className = "plan-opt-tag"; noSub.textContent = "No subscription"; top.appendChild(noSub); }
+        else if (pf && plan === pf.monthly && !offered) { var rec = document.createElement("span"); rec.className = "plan-opt-tag"; rec.textContent = "Recommended"; top.appendChild(rec); }
         var note = document.createElement("span"); note.className = "plan-opt-note";
         note.textContent = isSinglePlan(plan)
           ? "One more transcription, any recording or song link."
@@ -6441,7 +6463,8 @@
             ? "Pro for you and up to " + (plan.choirSeats || 25) + " singers, 60 songs a month shared, one library" + (isYearly(plan) ? ", paid once a year" : "")
           : isYearly(plan)
             ? money({ amountMinor: Math.round((offered || plan.amountMinor) / 12), currency: plan.currency }) + " a month, paid once a year"
-            : isLifetimePlan(plan) ? "Pay once, Pro for good" : "Pay month by month";
+            : isLifetimePlan(plan) ? "Pay once, Pro for good"
+            : pf && plan === pf.monthly ? pf.valueLine : "Pay month by month";
         var dot = document.createElement("span"); dot.className = "plan-opt-dot"; dot.setAttribute("aria-hidden", "true");
         opt.appendChild(dot); opt.appendChild(top); opt.appendChild(price); opt.appendChild(note);
         function select() {
@@ -6467,7 +6490,10 @@
       });
       renderOptions();
       renderCta();
-      cta.addEventListener("click", function () { checkout(chosen, cta); });
+      cta.addEventListener("click", function () {
+        if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
+        checkout(chosen, cta);
+      });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
       var foot = document.createElement("div"); foot.className = "pay-foot";

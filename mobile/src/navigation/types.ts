@@ -166,8 +166,9 @@ export type RootStackParams = {
       }
     | undefined;
   /**
-   * `reason: "limit"` when a free account has just been refused for having nothing left:
-   * the one-song purchase is then the option already chosen. `planId` chooses a plan outright:
+   * `reason: "limit"` when the one-song purchase itself was asked for (a limit sheet's "Just this song" after its
+   * "Not now", the floating button's "Buy one song"): it is then shown and already chosen; every other way in leads with
+   * Pro Monthly and keeps the song under "Just this one song?" (lib/proFirst). `planId` chooses a plan outright:
    * the limit sheet's rows each open the screen on the plan they priced. `buy` with `planId` starts that plan's
    * checkout the moment the plans have loaded (the welcome paywall's "Get Pro"), as Pay would.
    */

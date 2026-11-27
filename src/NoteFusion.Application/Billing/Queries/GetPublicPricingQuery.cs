@@ -43,7 +43,7 @@ public sealed class GetPublicPricingQueryHandler : IRequestHandler<GetPublicPric
             .OrderBy(p => p.AmountMinor)
             .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
             .ToListAsync(ct);
-        var offered = all.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, priceAs)).ToList();
+        var offered = all.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, priceAs)).Select(p => p.WithSongs()).ToList();
 
         // The choir plans and the one-song purchase are not in Plans: the public page renders each plan there
         // as Pro Monthly or Pro Yearly. The one-song price rides apart, for the free card's wording, and the

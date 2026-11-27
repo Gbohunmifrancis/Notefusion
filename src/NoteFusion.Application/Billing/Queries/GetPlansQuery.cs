@@ -90,6 +90,7 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
         // holds a handful of rows.
         return plans
             .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
+            .Select(p => p.WithSongs())
             .ToList();
     }
 }

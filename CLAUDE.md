@@ -1510,7 +1510,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99 / $1.99) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
   `public-plans`, which older clients label as Pro; hidden for Pro, refused at checkout with `BILLING_SINGLE_NOT_NEEDED`); the
-  clients offer it first wherever the free limit is hit. It is revenue collected on the dashboard, never
+  clients lead with Pro wherever it is offered (Pro first, 26 Nov 2026: Pro Monthly chosen, its value set against the song's price,
+  "20 songs a month for the price of 2½ single songs" from `PlanDto.songsPerMonth`; web `assets/pro-first.js` ↔ phone `lib/proFirst.ts`, same
+  tests) and show the song only after "Just this one song?" or a limit sheet's "Not now" (counted: web "Pro first: …", phone
+  `pro_first_*`). It is revenue collected on the dashboard, never
   run-rate/MRR (those read memberships, and a single purchase starts none).
   `BillingReadiness` logs at startup if a plan on sale has no live provider. Provider and server
   error text never reaches a screen: the API returns plain sentences for checkout failures, and the

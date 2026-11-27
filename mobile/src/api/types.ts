@@ -1239,6 +1239,8 @@ export interface Plan {
   interval: BillingInterval;
   /** Singers a choir plan seats besides the director; null for every other plan. */
   choirSeats?: number | null;
+  /** Whole songs a month Pro gives (`SongCredits.ProMonthlyAllowance`); null for every other plan, absent from an older API. */
+  songsPerMonth?: number | null;
 }
 
 /** Anonymous, location-resolved pricing used by the public website. */

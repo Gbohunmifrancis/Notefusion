@@ -1,11 +1,25 @@
+using NoteFusion.Application.Common;
 using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Billing.Dtos;
 
 /// <summary>A plan as shown on the mobile paywall. Amount is in the currency's minor units.</summary>
 /// <param name="ChoirSeats">Singers a choir plan seats besides the director; null for every other plan.</param>
+/// <param name="SongsPerMonth">
+/// Whole songs a month a Pro plan gives (<see cref="SongCredits.ProMonthlyAllowance"/>), so the clients can set Pro
+/// against the one-song purchase in real numbers ("20 songs a month for the price of 2½ single songs"); null for every
+/// other plan.
+/// </param>
 public sealed record PlanDto(
-    Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null);
+    Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null,
+    int? SongsPerMonth = null)
+{
+    /// <summary>The plan with <see cref="SongsPerMonth"/> filled in for Pro's monthly and yearly plans.</summary>
+    public PlanDto WithSongs() =>
+        ChoirSeats is null && Interval is BillingInterval.Monthly or BillingInterval.Yearly
+            ? this with { SongsPerMonth = SongCredits.ProMonthlyAllowance }
+            : this;
+}
 
 /// <summary>
 /// The region-aware offer for an anonymous marketing-site visitor. A null country means the geo lookup did
