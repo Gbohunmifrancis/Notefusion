@@ -2953,6 +2953,10 @@ export function ResultScreen({ route, navigation }: Props) {
                 else openNote(0);
               }}
               onTips={() => void logAnalyticsEvent("weak_result_tips_tap", { cause: weak.cause })}
+              onTrim={guest || example ? undefined : () => {
+                void logAnalyticsEvent("weak_result_trim_tap", { cause: weak.cause });
+                openTrim({ jobId: sourceJobId, fromLink: savedFromLink, source: result.source });
+              }}
             />
           ) : null}
           {/* A sheet too unsure to cost anything says so (audit M36): the free one, or a bought one, was handed back. */}

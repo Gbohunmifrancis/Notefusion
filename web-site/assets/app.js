@@ -3143,14 +3143,10 @@
         forgetTake();
         if (again && doneMeanwhile(before)) return;
         if (!again) resetMeter();
-<<<<<<< HEAD
         if (!guest && !sheet) keepForTrim(job.jobId, { blob: file, name: name, fromMic: !!fromMic, song: song, form: form });
-        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet }), guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
-=======
-        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song,
+        startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet,
           input: sheet ? "page" : fromMic ? "mic" : "upload", mode: kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody" }),
           guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
->>>>>>> wt-weak-result
       })
       .catch(function (err) {
         if (at !== epoch) return;
@@ -3573,13 +3569,9 @@
   function startJob(job, kind, from, retry) {
     stopFollowing();
     current = { jobId: job.jobId, kind: kind, from: from || null, retry: retry || null, source: job.source || null, fileName: job.fileName || null, result: null, startedAt: Date.now(), savedId: null, shareToken: null, lyrics: "", semitones: 0, failures: 0, seen: "", seenAt: Date.now(),
-<<<<<<< HEAD
-      separates: job.separates == null ? null : !!job.separates, page: !!job.page };
-=======
-      separates: job.separates == null ? null : !!job.separates,
+      separates: job.separates == null ? null : !!job.separates, page: !!job.page,
       // What was sent, for the weak-result card's cause (assets/weak-result.js): a take, a file, a page, a link; its mode.
       input: job.input || (from === "link" ? "link" : null), mode: job.mode || null };
->>>>>>> wt-weak-result
     openProgress(kind === "link" ? "Reading the link…" : kind === "preview" ? "Making your free preview…" : "Transcribing your recording…");
     current.preview = kind === "preview";
     if (current.preview) previewId = job.jobId; else rememberJob(job.jobId);
@@ -4984,7 +4976,7 @@
     $("weak-offer").textContent = c.offer;
     c.proButton ? ($("weak-pro-label").textContent = c.proButton, show($("weak-pro"))) : hide($("weak-pro"));
     c.fixButton ? ($("weak-fix-label").textContent = c.fixButton, show($("weak-fix"))) : hide($("weak-fix"));
-    $("weak-trim").hidden = !c.trim;
+    $("weak-trim").hidden = !c.trim || !(window.NfTrim && window.NfTrim.available());
     $("weak-tips-label").textContent = c.tipsButton;
     var list = $("weak-tips");
     list.innerHTML = "";
@@ -4997,6 +4989,10 @@
   $("weak-pro").addEventListener("click", function () {
     track("Weak result: Pro tapped", weakNow ? weakNow.cause : null);
     openUpgrade("locked", "Fix every wrong note and trim the recording to the clean part with Pro.");
+  });
+  $("weak-trim-btn").addEventListener("click", function () {
+    track("Weak result: Trim", weakNow ? weakNow.cause : null);
+    if (window.NfTrim) window.NfTrim.open(current);
   });
   $("weak-fix").addEventListener("click", function () { track("Weak result: Fix a note", weakNow ? weakNow.cause : null); openTool("fix-section", $("weak-fix")); });
   $("weak-tips-btn").addEventListener("click", function () {
@@ -5109,12 +5105,9 @@
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
     sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
     "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."],
-<<<<<<< HEAD
-    "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."]
-=======
+    "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."],
     // Every way of fixing notes by hand is Pro's, a visitor's preview included (the API refuses PRO_REQUIRED_FIX_NOTES).
     "fix-section": ["Fixing notes is Pro", "Correct any wrong note, by tapping it or in words, and trim the recording to its clean part with Pro."]
->>>>>>> wt-weak-result
   };
   var openToolId = null, toolReturn = null;
   function openTool(id, opener) {
