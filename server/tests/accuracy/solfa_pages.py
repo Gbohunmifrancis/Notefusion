@@ -354,6 +354,7 @@ def score(page: Page, read: dict) -> dict:
         "lengths": lengths / total,
         "exact": float(full_dist == 0 and lengths == len(page.notes)),
         "unclear": read.get("unclear") or "",
+        "confidence": read.get("confidence"),  # our own reader's (sheet_reader.page_confidence takes it); Claude gives none
         "pickup_expected": page.pickup,
         "pickup_written": raw_pickup,
         "rests_before_first_note": lead_rests,

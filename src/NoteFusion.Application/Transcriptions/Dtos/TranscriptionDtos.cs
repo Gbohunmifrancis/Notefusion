@@ -88,6 +88,12 @@ public sealed record TranscribeOptions
     /// <summary>The words printed on the page (its title and first verse), with <see cref="FromPage"/>.</summary>
     public string? PageWords { get; init; }
 
+    /// <summary>
+    /// With <see cref="FromPage"/>: how sure the page's reader was of its reading (0 to 1; <see cref="SolfaPages.SolfaPageRead.ReaderConfidence"/>),
+    /// which the worker reports as the sheet's confidence; null when the reader gave none.
+    /// </summary>
+    public double? PageConfidence { get; init; }
+
     /// <summary>The furthest a keyboard's transpose setting goes either way, in semitones.</summary>
     public const int MaxKeyboardTranspose = 11;
 

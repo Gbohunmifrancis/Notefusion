@@ -41,6 +41,7 @@ public sealed class SolfaPageReaderTests
         var read = await Reader(new FakeWorker(Ours(), 0.93), claude).ReadAsync(Png, "page.png", default);
 
         Assert.Equal("Ours", read.Value.Title);
+        Assert.Equal(0.93, read.Value.ReaderConfidence);   // the sheet says how sure our reader was
         Assert.Empty(claude.Asks);
     }
 
@@ -51,6 +52,7 @@ public sealed class SolfaPageReaderTests
         var read = await Reader(new FakeWorker(Ours(), 0.5), claude).ReadAsync(Png, "page.png", default);
 
         Assert.Equal("From Claude", read.Value.Title);
+        Assert.Null(read.Value.ReaderConfidence);   // Claude gives none
         Assert.Single(claude.Asks);
     }
 
@@ -60,8 +62,8 @@ public sealed class SolfaPageReaderTests
         var off = await Reader(new FakeWorker(Ours(), 0.5), new FakeClaude(ClaudeJson, ready: false)).ReadAsync(Png, "page.png", default);
         var failing = await Reader(new FakeWorker(Ours(), 0.5), new FakeClaude(_ => AiErrors.Failed("no"))).ReadAsync(Png, "page.png", default);
 
-        Assert.Equal("Ours", off.Value.Title);
-        Assert.Equal("Ours", failing.Value.Title);
+        Assert.Equal(("Ours", 0.5), (off.Value.Title, off.Value.ReaderConfidence));
+        Assert.Equal(("Ours", 0.5), (failing.Value.Title, failing.Value.ReaderConfidence));
     }
 
     [Fact]

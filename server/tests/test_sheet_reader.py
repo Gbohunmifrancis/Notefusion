@@ -335,12 +335,35 @@ def test_a_score_read_off_a_page_of_solfa_is_checked_and_offered_as_a_page_is():
         page = _run_score(client, _abc(hymn), key="G", from_page="true", page_words="Amazing Grace\nAmazing grace how sweet the sound")
         plain = _run_score(client, _abc(hymn), key="G")
     assert page["status"] == "done", page
-    assert 0.5 <= page["result"]["overallConfidence"] < 0.75   # read off a page: the clients ask for a check
+    # Read off a page by a reader that gave no confidence (Claude's): about the old flat figure, lifted a little by the
+    # hymn recognised in it, and the clients ask for a check.
+    assert sheet_reader.READ_CONFIDENCE <= page["result"]["overallConfidence"] < 0.75
     assert page["result"]["hymnMatch"]["slug"] == "amazing-grace"
     assert page["result"]["key"] == "G major"
     # A score file sent as itself is exact and offered nothing, as before.
     assert plain["result"]["overallConfidence"] == 1.0
     assert not plain["result"].get("hymnMatch")
+
+
+def test_a_solfa_page_s_sheet_is_as_sure_as_its_reader_was():
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.pipeline import sheet_check
+
+    hymn = json.loads(sheet_check.PAGE.with_suffix(".json").read_text(encoding="utf-8"))["pitchMidi"]
+    with TestClient(app) as client:
+        sure = _run_score(client, _abc(hymn), key="G", from_page="true", page_confidence="0.95")
+        unsure = _run_score(client, _abc(hymn[:12]), key="G", from_page="true", page_confidence="0.45")
+        refused = client.post("/v1/transcribe/score", data={"from_page": "true", "page_confidence": "1.5"},
+                              files={"score": ("page.abc", _abc(hymn).encode(), "text/plain")})
+    assert sure["result"]["overallConfidence"] >= 0.95 and sure["result"]["hymnMatch"]["slug"] == "amazing-grace"
+    assert unsure["result"]["overallConfidence"] < 0.75   # the clients keep asking for a check
+    # Every note of a page read is as sure as the page.
+    assert {n["conf"] for n in unsure["result"]["notes"]} == {unsure["result"]["overallConfidence"]}
+    assert refused.status_code == 422
 
 
 def test_a_page_s_words_are_bounded():
@@ -355,3 +378,72 @@ def test_a_page_s_words_are_bounded():
         r = client.post("/v1/transcribe/score", files={"score": ("page.abc", io.BytesIO(b"X:1\nK:C\nC D E F|]\n"), "text/plain")},
                         data={"from_page": "true", "page_words": "x" * (PAGE_WORDS_MAX + 1)})
     assert r.status_code == 422
+
+
+# ── How sure a page's reading is (sheet_reader.page_confidence) ───────────────
+
+
+def _clean(**changes):
+    """A page read well: plenty of notes, every bar adding up, the tune in its key, a time signature."""
+    read = sheet_reader.PageRead(notes=48, enough=16, time_found=True, bars=14, bars_full=14, in_key=1.0)
+    for name, value in changes.items():
+        setattr(read, name, value)
+    return read
+
+
+def test_a_page_read_cleanly_is_clear_and_not_a_flat_figure():
+    assert 0.9 <= sheet_reader.page_confidence(_clean()) < 1.0   # a page read is never the exact score a file is
+
+
+@pytest.mark.parametrize("change", [
+    {"notes": 6},                      # far fewer notes than a page of its size holds
+    {"bars_full": 7},                  # half the bars do not add up
+    {"in_key": 0.7},                   # notes outside the key signature's scale
+    {"relooked": True},                # read only once its lighting was evened or it was enlarged
+    {"keys_dropped": 2},               # systems read without their key signature
+    {"clef_lost": 5},                  # the tune's staff lost to the bass on a system
+    {"time_found": False},             # no time signature read
+])
+def test_every_sign_of_a_poor_reading_lowers_the_confidence(change):
+    assert sheet_reader.page_confidence(_clean(**change)) < sheet_reader.page_confidence(_clean())
+
+
+def test_a_poor_reading_keeps_the_check_and_a_bad_one_is_low():
+    poor = _clean(notes=10, bars_full=8, in_key=0.85, relooked=True)
+    assert sheet_reader.page_confidence(poor) < 0.75   # the clients' "clear": under it they ask for a check
+    awful = _clean(notes=4, bars=3, bars_full=0, in_key=0.5, relooked=True, keys_dropped=9, clef_lost=3,
+                   time_found=False)
+    assert 0.0 <= sheet_reader.page_confidence(awful) < 0.5
+
+
+def test_a_recognised_tune_vouches_for_the_notes_read():
+    poor = _clean(notes=10, bars_full=8, relooked=True)
+    hymn = {"slug": "amazing-grace", "kind": "score", "confidence": 0.8}
+    assert sheet_reader.page_confidence(poor, hymn) > sheet_reader.page_confidence(poor)
+    assert sheet_reader.page_confidence(poor, {**hymn, "confidence": 0.95}) > sheet_reader.page_confidence(poor, hymn)
+    # An incipit only names the tune: it vouches for nothing.
+    assert sheet_reader.page_confidence(poor, {**hymn, "kind": "incipit"}) == sheet_reader.page_confidence(poor)
+
+
+def test_a_solfa_page_is_as_sure_as_its_reader_and_a_page_with_no_signs_falls_back():
+    assert sheet_reader.page_confidence(None, reader=0.96) == 0.96
+    assert sheet_reader.page_confidence(None, {"kind": "score", "confidence": 0.6}, reader=0.6) > 0.6
+    assert sheet_reader.page_confidence(None, reader=0.4) == 0.4
+    assert sheet_reader.page_confidence(None) == sheet_reader.READ_CONFIDENCE
+    assert sheet_reader.page_confidence(None, reader=7) == sheet_reader.READ_MOST   # never the exact 1.0 of a file
+    assert sheet_reader.page_confidence(None, reader=-1) == 0.0
+
+
+def test_reading_a_page_leaves_how_it_was_read_beside_the_score(tmp_path, monkeypatch):
+    _fake_homr(tmp_path, monkeypatch, EVENTIDE)
+    photo = tmp_path / "hymn.jpg"
+    photo.write_bytes(b"\xff\xd8 not really a jpeg")
+    work = tmp_path / "work"
+    work.mkdir()
+    sheet_reader.read_sheet(photo, work)
+    read = sheet_reader.page_read(work)
+    # Eventide's 11 notes: its second system read without the key (put back), its 2 inner bars both full, the B
+    # natural the one note out of E flat's scale, a page too few notes for its size.
+    assert (read.notes, read.keys_dropped, read.bars, read.bars_full, read.time_found) == (11, 1, 2, 2, True)
+    assert read.in_key == round(10 / 11, 3) and read.enough == sheet_reader.FEW_NOTES and not read.relooked
+    assert sheet_reader.page_read(tmp_path / "nowhere") is None

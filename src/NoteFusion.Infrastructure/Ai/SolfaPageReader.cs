@@ -30,7 +30,7 @@ internal sealed class SolfaPageReader(
         {
             logger.LogInformation("Solfa page read by our own reader ({Notation}, {Notes} notes, confidence {Confidence:0.00}).",
                 own.Value.Read.Notation, own.Value.Read.Notes.Count, own.Value.Confidence);
-            return own.Value.Read;
+            return Sure(own.Value);
         }
         if (!claudeClient.Ready)
             return own.Error;
@@ -42,6 +42,9 @@ internal sealed class SolfaPageReader(
             return asked;
         }
         logger.LogInformation("Claude could not read the page ({Code}); our own reading is kept.", asked.Error.Code);
-        return own.Value.Read;
+        return Sure(own.Value);
     }
+
+    /// <summary>Our reading, carrying how sure our reader was of it for the sheet's confidence.</summary>
+    private static SolfaPageRead Sure(WorkerSolfaPageRead own) => own.Read with { ReaderConfidence = own.Confidence };
 }
