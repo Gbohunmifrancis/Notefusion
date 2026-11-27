@@ -1,0 +1,14 @@
+{
+  // notefusion.tech: the product page. A Worker with its files bundled in (src/files.js).
+  "name": "notefusion-tech",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "rules": [
+    { "type": "Text", "globs": ["**/*.html", "**/_headers"], "fallthrough": true },
+    { "type": "Data", "globs": ["**/*.webp", "**/*.png", "**/*.jpg", "**/*.mp4", "**/*.woff2", "**/*.ttf"], "fallthrough": true }
+  ],
+  "routes": [
+    { "pattern": "notefusion.tech", "custom_domain": true },
+    { "pattern": "www.notefusion.tech", "custom_domain": true }
+  ]
+}
