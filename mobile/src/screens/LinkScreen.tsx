@@ -288,6 +288,7 @@ export function LinkScreen() {
         fresh: true,
         savedId,
         proFeatures: state.proFeatures ?? undefined,
+        input: "link",
       });
     }
   }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh]);

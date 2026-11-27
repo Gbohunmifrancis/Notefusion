@@ -942,6 +942,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   words in mobile `lib/proNudge.ts` (tested), the price from `lib/useProOffer` (plans read once a session); web
   `app.js` `renderProNudges`. Pro members, guests and an account not yet read see none of it. Counted: web "Go Pro"
   (header, sidebar, home card) and "Pro card: hid"; phone `go_pro_tap`, `pro_card_tap`, `pro_card_hide`, `pro_line_tap`.
+- Fixing notes by hand is Pro's (`ProStatus`, a membership; a trial's or bought sheet is not enough): a tapped note, Edit notes,
+  Fix a note in words and its Undo, and applying a change Notes offered, web and phone. The server refuses a free account
+  403 `PRO_REQUIRED_FIX_NOTES` ("Fixing notes is part of Pro…") on `PUT /api/library/{id}/notes` and on a Save carrying a fix
+  (`Library/NoteFixing.MayWriteAsync`), unless the notes are a version the job's banked result offered (as heard, a
+  `keyAlternatives` doh, the `hymnMatch` score) or the sheet's own, each up to a whole-semitone shift (a transposition): so
+  the doh question (the phone saves it through the notes route), the hymnbook version, Transpose, key, tempo, meter, lyrics,
+  folder and share stay free; a sheet with no banked result is not refused. Clients: web `TOOL_LOCKS["fix-section"]` (a
+  visitor's preview too) and the lock on its tile; phone `requireFixPro` in ResultScreen; Notes' card says "Applying a change
+  to the notes is part of Pro" with See Pro in Apply's place (web `assistant-view.js`, phone `AssistantScreen`).
+  The weak-result card (pure web `assets/weak-result.js` ↔ mobile `lib/weakResult.ts`, same tests; web `#r-weak`, phone
+  `components/result/WeakResultCard`): a signed-in account's sheet under the clear line (0.75, `confidence.js`/`CONFIDENCE`),
+  never a guest's preview, the example, a hymn or a choir's sheet, in the plain note's place: what in the recording held it
+  back, named for the input (mic take, upload, a song's mix, a link, the store's preview, an instrument over a band, a choir,
+  chords, a photo or PDF, else "the recording"; the client passes what it sent: web `current.input/mode`, phone Result params
+  `input`/`mode`), then "Fix it with Pro" (free) or Fix a note (Pro), a Trim slot (web `#weak-trim`, phone `onTrim`; never for
+  a page) and three tips. Counted web "Weak result: shown|Pro tapped|tips|Fix a note", phone `weak_result_shown|pro_tap|
+  tips_tap|fix_tap`, `fix_note_pro_lock|pro_tap`.
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
   true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
   is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner

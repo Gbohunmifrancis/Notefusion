@@ -118,6 +118,8 @@ import {
 } from "../design/theme";
 import { ThemeOverride, useColors, useThemedStyles } from "../lib/theme";
 import { accuracyLabel, confidenceLevel, confidenceNote } from "../lib/confidence";
+import { FIX_LOCK, weakResultCard } from "../lib/weakResult";
+import { WeakResultCard } from "../components/result/WeakResultCard";
 import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } from "../lib/songWords";
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
@@ -311,6 +313,8 @@ export function ResultScreen({ route, navigation }: Props) {
     transposedBy: savedTransposedBy,
     openedFrom,
     proFeatures,
+    input: sentInput,
+    mode: sentMode,
   } = route.params;
 
   // Once per screen, for the console's activity feed: how this sheet was reached, by its ids and counts only.
@@ -1402,6 +1406,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** A free tap on any chip. Prev/Next then walk the whole list. */
   function openNote(index: number) {
+    if (!requireFixPro("note")) return;
     settleHeld();
     setReviewQueue(null);
     setEditing(index);
@@ -1413,6 +1418,7 @@ export function ResultScreen({ route, navigation }: Props) {
       .map((n, i) => (n.conf < 0.5 ? i : -1))
       .filter((i) => i >= 0);
     if (flagged.length === 0) return;
+    if (!requireFixPro("review")) return;
     settleHeld();
     setReviewQueue(flagged);
     setEditing(flagged[0]);
@@ -1535,6 +1541,7 @@ export function ResultScreen({ route, navigation }: Props) {
    * sheet corrected by hand is not asked which doh or which hymn it is: either answer would undo the correction.
    */
   function fixNote() {
+    if (!requireFixPro("words")) return;
     if (blockedByLocalTranspose()) return;
     const parsed = parseKey(key);
     const out = editSheet(view.notes, {
@@ -1565,6 +1572,7 @@ export function ResultScreen({ route, navigation }: Props) {
   function undoFix() {
     const last = fixUndo[fixUndo.length - 1];
     if (!last || blockedByLocalTranspose()) return;
+    if (!requireFixPro("undo")) return;
     setFixUndo((u) => u.slice(0, -1));
     setDraft(last.draft);
     setPreview(renderMelody(last.draft.notes, tempo));
@@ -2010,6 +2018,33 @@ export function ResultScreen({ route, navigation }: Props) {
     return false;
   }
 
+  /**
+   * Fixing notes by hand (a tapped note, Edit notes, Fix a note in words and its Undo) is Pro's: a free account sees the
+   * Pro lock and the way to Upgrade, and the server refuses its change (PRO_REQUIRED_FIX_NOTES) anyway. The doh question,
+   * the hymnbook version, Transpose, the key, lyrics and the rest stay free.
+   */
+  function requireFixPro(via: string): boolean {
+    if (isPro) return true;
+    logAppEvent("fix_note_pro_lock", { via });
+    showDialog({
+      title: FIX_LOCK.title,
+      message: FIX_LOCK.text,
+      icon: "pro",
+      tone: "premium",
+      actions: [
+        { label: "Not now", style: "cancel" },
+        {
+          label: "See Pro plans",
+          onPress: () => {
+            logAppEvent("fix_note_pro_tap", { via });
+            openPlans();
+          },
+        },
+      ],
+    });
+    return false;
+  }
+
   // ── PDF from the solfa view ───────────────────────────────────────────────
   // The PDF is made from the engraved stave. With Staff not open, Download PDF used to stop at "Open the Staff view
   // first"; now it opens Staff and makes the PDF as soon as the stave has drawn.
@@ -2294,8 +2329,33 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   const asking = askingHymnbook || askingDoh;
   const showCheck = lowCount > 0 && !!firstLow && !guest && !asking;
-  /** The plain note under the figures, unless a question comes first or the amber row already says "check them". */
-  const shownConfNote = asking || (showCheck && confidenceLevel(overallConfidence) === "check") ? null : confNote;
+  /**
+   * The weak-result card (lib/weakResult): a sheet under the clear line, the account's own (never a guest's preview, the
+   * example, a hymn from the book or a choir's sheet), once the plan is known and no question is open. It takes the
+   * plain note's place: it says what in the recording held the sheet back and the way to fix it.
+   */
+  const weak =
+    !guest && !example && !openedFrom && known && !asking
+      ? weakResultCard({
+          confidence: overallConfidence,
+          pro: isPro,
+          input: sentInput ?? (result.source || savedFromLink ? "link" : null),
+          mode: sentMode ?? null,
+          linked: !!result.source || !!savedFromLink,
+          preview: !!result.source?.preview,
+          separated: !!result.separated,
+          instruments: !!result.instruments,
+        })
+      : null;
+  const weakKey = weak ? `${sourceJobId ?? initialSavedId ?? ""}|${weak.cause}|${weak.proButton ? "free" : "pro"}` : null;
+  useEffect(() => {
+    if (!weak || !weakKey) return;
+    void logAnalyticsEvent("weak_result_shown", { cause: weak.cause, pro: !weak.proButton });
+    // Once a sheet, cause and plan: the key says all three.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weakKey]);
+  /** The plain note under the figures, unless a question comes first, the amber row already says "check them" or the card says more. */
+  const shownConfNote = weak || asking || (showCheck && confidenceLevel(overallConfidence) === "check") ? null : confNote;
 
   /** Practise this tune: Learn my part when the sheet has parts, else Rehearse's loop for the tune alone. */
   function practiseNow() {
@@ -2457,7 +2517,7 @@ export function ResultScreen({ route, navigation }: Props) {
         icon: "music",
         onPress: () => (lowCount > 0 ? startReview() : openNote(0)),
       },
-      { label: "Fix a note in words", icon: "chat", onPress: () => setPanel("fix") },
+      { label: "Fix a note in words", icon: "chat", onPress: () => requireFixPro("words") && setPanel("fix") },
     ];
     // Notes: a new conversation about this sheet as the Library has it (a fresh result's filed copy too), a change
     // still held behind its Undo sent first.
@@ -2873,6 +2933,21 @@ export function ResultScreen({ route, navigation }: Props) {
           {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
               a middling one points at them. */}
           {shownConfNote ? <ProblemNote sentence={15} style={styles.problem}>{shownConfNote}</ProblemNote> : null}
+          {weak ? (
+            <WeakResultCard
+              card={weak}
+              onPro={() => {
+                void logAnalyticsEvent("weak_result_pro_tap", { cause: weak.cause });
+                openPlans();
+              }}
+              onFix={() => {
+                void logAnalyticsEvent("weak_result_fix_tap", { cause: weak.cause });
+                if (lowCount > 0) startReview();
+                else openNote(0);
+              }}
+              onTips={() => void logAnalyticsEvent("weak_result_tips_tap", { cause: weak.cause })}
+            />
+          ) : null}
           {/* A sheet too unsure to cost anything says so (audit M36): the free one, or a bought one, was handed back. */}
           {result.notCounted && !guest ? (
             <Text style={styles.notice}>This one didn't count: it was too hard to hear, so your transcription was handed back.</Text>

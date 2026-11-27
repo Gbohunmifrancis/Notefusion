@@ -98,7 +98,7 @@ public class RecognisedHymnsTests
     }
 
     private static Task Keep(TestHarness h, Guid userId, string jobId, string slug)
-        => new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate).Handle(
+        => new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("Amazing Grace", "A major", 72, "3/4", "<hymn/>", Notes, 1.0, jobId,
                 Lyrics: "A-maz-ing", HymnSlug: slug),
             default);

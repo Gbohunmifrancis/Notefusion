@@ -137,7 +137,7 @@ public class AccountClosureTests
 
     private static async Task<Guid> SaveSheet(TestHarness h, User user)
     {
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate).Handle(
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("My Song", "C", 120, "4/4", "<score/>",
                 [new NoteEventDto(60, 0.0, 1.0, 0, "", "", 0.99)], 0.95, SourceJobId: null), default);
         return saved.Value.Id;

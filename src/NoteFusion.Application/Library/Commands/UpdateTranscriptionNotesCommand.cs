@@ -53,11 +53,13 @@ public sealed class UpdateTranscriptionNotesCommandHandler
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    private readonly IDateTimeProvider _clock;
 
-    public UpdateTranscriptionNotesCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public UpdateTranscriptionNotesCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
     {
         _db = db;
         _currentUser = currentUser;
+        _clock = clock;
     }
 
     public async Task<Result<SavedTranscriptionDto>> Handle(
@@ -71,6 +73,9 @@ public sealed class UpdateTranscriptionNotesCommandHandler
             return LibraryErrors.NotFound;
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
+        // Fixing notes by hand is Pro's; another doh, the hymnbook version or a transposition is not a fix (NoteFixing).
+        if (!await NoteFixing.MayWriteAsync(_db, _clock, userId, item.SourceJobId, request.Notes, item.Notes, cancellationToken))
+            return LibraryErrors.FixNotesProRequired;
 
         item.ReplaceNotes(request.Notes.Select(n => new NoteEvent
         {

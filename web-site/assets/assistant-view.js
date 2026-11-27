@@ -832,6 +832,17 @@
       }
     }
 
+    // Fixing notes is Pro's (the API refuses a free account's change, PRO_REQUIRED_FIX_NOTES): the card says so and
+    // offers Pro in Apply's place, rather than an Apply that fails.
+    if (preview && home && home.credits && home.credits.pro === false) {
+      card.appendChild(el("p", "nt-fix-note", "Applying a change to the notes is part of Pro."));
+      if (ctx.openUpgrade) {
+        var pro = button("btn btn-primary nt-apply", "See Pro");
+        pro.addEventListener("click", function () { track("Notes: fix needs Pro"); ctx.openUpgrade(); });
+        acts.appendChild(pro);
+      }
+      preview = null;
+    }
     if (preview) {
       var apply = button("btn btn-primary nt-apply", applying[p.id] ? "Applying…" : "Apply to the sheet");
       apply.disabled = !!applying[p.id];

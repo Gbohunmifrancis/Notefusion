@@ -69,6 +69,12 @@ export type ResultParams = {
    * push): only for the `result_opened` event in the console's activity feed.
    */
   openedFrom?: "hymn" | "choir" | "notification";
+  /**
+   * What a fresh result was made from, as the Record screen sent it ("mic", "upload", "page"; a link's is "link"), and
+   * its mode: the weak-result card names its cause from them (lib/weakResult). Absent on a reopen, which reads the result.
+   */
+  input?: "mic" | "upload" | "link" | "page";
+  mode?: "melody" | "poly" | "choir" | "chords";
   /** Open on Learn my part (or, with no parts, Rehearse's loop): Home's "Practise this tune". */
   practise?: boolean;
   /**

@@ -306,7 +306,7 @@ public class NeverLoseATakeTests
         await Poll(h, ada, api);
 
         // The web app's Save of the same job: one sheet, the person's own version.
-        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(ada.Id), h.QuotaGate).Handle(
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(ada.Id), h.QuotaGate, h.Clock).Handle(
             new SaveTranscriptionCommand("Sunday anthem", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
                 Finished(null).Notes, 0.9, "job-1"), CancellationToken.None);
         var sheet = Assert.Single(h.Db.Transcriptions);
