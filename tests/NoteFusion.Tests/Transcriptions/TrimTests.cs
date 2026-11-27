@@ -65,8 +65,8 @@ public class TrimTests
         GoPro(h, ada);
         var api = new Worker();
 
-        var first = await Submit(h, ada, api, null, null, key: "take-1");
-        var trimmed = await Submit(h, ada, api, 2.5, 9, key: "take-1.trim-2.5-9");
+        var first = await Submit(h, ada, api, null, null, sendAs: "take-1");
+        var trimmed = await Submit(h, ada, api, 2.5, 9, sendAs: "take-1.trim-2.5-9");
 
         Assert.True(trimmed.IsSuccess);
         Assert.NotEqual(first.Value, trimmed.Value);
@@ -81,7 +81,7 @@ public class TrimTests
         Assert.Equal(TranscriptionJobKind.Upload, row.Kind);
 
         // Sent again under the same key (the answer was lost): the same job, never a second.
-        var repeat = await Submit(h, ada, api, 2.5, 9, key: "take-1.trim-2.5-9");
+        var repeat = await Submit(h, ada, api, 2.5, 9, sendAs: "take-1.trim-2.5-9");
         Assert.Equal(trimmed.Value, repeat.Value);
         Assert.Equal(2, api.Submits);
     }
@@ -153,12 +153,12 @@ public class TrimTests
     }
 
     private static Task<Result<string>> Submit(TestHarness h, User user, Worker api, double? start, double? end,
-        string? key = null, bool separate = false, string file = "take.m4a")
+        string? sendAs = null, bool separate = false, string file = "take.m4a")
         => new SubmitTranscriptionCommandHandler(
                 api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
                 h.DeviceRegister, h.Activity(user.Id), h.QuotaGate)
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), file, TranscriptionMode.Melody, null, null,
-                Separate: separate, IdempotencyKey: key, StartSeconds: start, EndSeconds: end), CancellationToken.None);
+                Separate: separate, IdempotencyKey: sendAs, StartSeconds: start, EndSeconds: end), CancellationToken.None);
 
     private sealed class Worker : ITranscriptionApi
     {
