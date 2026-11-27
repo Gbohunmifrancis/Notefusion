@@ -60,6 +60,52 @@ public class FreeTrialTests
     }
 
     [Fact]
+    public async Task A_website_preview_claimed_at_sign_up_is_the_trial()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var preview = PreviewJob.Record("preview-1", "upload", "some-other-browser", null, Now.AddMinutes(-20));
+        preview.Complete(true, null, Now.AddMinutes(-19));
+        preview.Claim(user.Id, Now.AddMinutes(-10));
+        h.Db.PreviewJobs.Add(preview);
+        h.Db.SaveChanges();
+        var api = new FakeApi();
+
+        Assert.Equal(0, (await Shown(h, user)).FreeTrialRemaining);
+        var week = await Submit(h, user, api);
+        Assert.True(week.IsSuccess);
+        Assert.False(h.Db.TranscriptionJobs.Single(j => j.JobId == week.Value).IsTrial);
+        Assert.Equal(FreeTier.UploadSeconds, api.LastOptions!.MaxSeconds);
+    }
+
+    [Fact]
+    public async Task A_website_preview_made_on_the_same_device_is_the_trial_even_unclaimed()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var preview = PreviewJob.Record("preview-1", "link", StubDeviceFingerprint.OwnPhone(user.Id), null, Now.AddMinutes(-20));
+        preview.Complete(true, null, Now.AddMinutes(-19));
+        h.Db.PreviewJobs.Add(preview);
+        h.Db.SaveChanges();
+
+        Assert.Equal(0, (await Shown(h, user)).FreeTrialRemaining);
+    }
+
+    [Fact]
+    public async Task A_preview_that_failed_leaves_the_trial()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var preview = PreviewJob.Record("preview-1", "link", StubDeviceFingerprint.OwnPhone(user.Id), null, Now.AddMinutes(-20));
+        preview.Complete(false, null, Now.AddMinutes(-19));
+        preview.Claim(user.Id, Now.AddMinutes(-10));
+        h.Db.PreviewJobs.Add(preview);
+        h.Db.SaveChanges();
+
+        Assert.Equal(FreeTrial.Transcriptions, (await Shown(h, user)).FreeTrialRemaining);
+    }
+
+    [Fact]
     public async Task A_new_account_is_shown_its_trial_and_the_week_after_it()
     {
         using var h = new TestHarness(Now);
