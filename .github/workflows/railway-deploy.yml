@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: "Which to deploy: changed, or all"
+        description: "Which to deploy: changed, all, or settings (copy GitHub's secrets and variables, restart what changed)"
         type: choice
-        options: [changed, all]
+        options: [changed, all, settings]
         default: changed
   push:
     branches: [main]
@@ -19,6 +19,7 @@ on:
       - "server/**"
       - "docs/marketing/**"
       - "ops/backup/**"
+      - "ops/env/**"
       - "NoteFusion.slnx"
       - "Directory.Build.props"
       - ".dockerignore"
@@ -68,9 +69,12 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           ALL: ${{ github.event_name != 'push' && inputs.services == 'all' }}
+          SETTINGS_ONLY: ${{ github.event_name != 'push' && inputs.services == 'settings' }}
         run: |
           [ -n "$RAILWAY_API_TOKEN" ] || { echo "::error::Add the RAILWAY_TOKEN secret (docs/RAILWAY.md)."; exit 1; }
-          if [ "$ALL" = true ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+          if [ "$SETTINGS_ONLY" = true ]; then
+            files=""
+          elif [ "$ALL" = true ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
             files="src/ server/ ops/backup/"
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
@@ -82,6 +86,27 @@ jobs:
           echo "$files" | grep -qE '^\.github/workflows/railway-deploy\.yml' && { api=true; worker=true; backup=true; }
           echo "api=$api worker=$worker backup=$backup"
           { echo "api=$api"; echo "worker=$worker"; echo "backup=$backup"; } >> "$GITHUB_OUTPUT"
+
+      # GitHub's secrets and variables are where settings are kept (docs/RAILWAY.md "Settings"): each one ops/env's maps
+      # name is copied onto its service when GitHub holds a value and Railway's differs. Nothing is deleted, an empty
+      # GitHub value leaves Railway's alone, and only names reach the log. Written without a deploy: the deploys below
+      # pick them up, and a service whose code did not change is restarted after them. Until the repository variable
+      # SETTINGS_FROM_GITHUB is "true" a run only lists the settings that differ, by name, and writes nothing.
+      - name: Copy settings from GitHub (worker)
+        id: worker_settings
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: python3 ops/env/sync.py ops/env/worker.map "$RW_WORKER" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
+
+      - name: Copy settings from GitHub (API)
+        id: api_settings
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VARS_JSON: ${{ toJSON(vars) }}
+        run: python3 ops/env/sync.py ops/env/api.map "$RW_APP" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       # The worker first: the API it serves must never be newer than the worker it talks to for long.
       - name: Deploy the worker
@@ -95,3 +120,16 @@ jobs:
       - name: Deploy the backups
         if: steps.what.outputs.backup == 'true'
         run: npx -y "$RAILWAY_CLI" up ops/backup --path-as-root --ci --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RW_BACKUP"
+
+      # New settings and no new code: the running build restarted with them.
+      - name: Restart the worker for its new settings
+        if: steps.worker_settings.outputs.changed == 'true' && steps.what.outputs.worker != 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: python3 ops/railway/railway.py redeploy "$RW_WORKER"
+
+      - name: Restart the API for its new settings
+        if: steps.api_settings.outputs.changed == 'true' && steps.what.outputs.api != 'true'
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: python3 ops/railway/railway.py redeploy "$RW_APP"

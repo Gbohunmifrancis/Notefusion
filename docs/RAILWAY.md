@@ -84,6 +84,28 @@ backup service, `onyx-quill-5481`), writes it to a 0600 file of its own and back
 `restore-files.sh` finds it under `work/host/`). There is no Caddyfile or `.env` on Railway, so neither is expected;
 without the reference the run reports "JWT key not readable" and the daily "Backups need attention" email says so.
 
+## Settings
+
+GitHub's secrets and variables (repository › Settings › Secrets and variables › Actions) are where the services'
+settings are kept, whatever host runs them. `ops/env/api.map` and `ops/env/worker.map` name, for each setting a service
+reads, the GitHub secret or variable it comes from (`MetaConversions__AccessToken ← META_CAPI_TOKEN`); every run of
+`railway-deploy.yml` copies those onto Railway's variables with `ops/env/sync.py` before it deploys:
+
+- a setting is written only when GitHub holds a value for it and Railway's differs; an empty or missing GitHub value
+  leaves Railway's alone, and nothing is ever deleted;
+- only names reach the run's log, never a value;
+- a service whose settings changed and whose code did not is restarted after the deploys;
+- what the server owns is never in a map: the database and the worker's address, the JWT key, `Maintenance__ReadOnly`,
+  the release tag, the Google Play key and the YouTube cookies (`ops/env/test_sync.py` fails if one is added).
+
+It writes only while the repository variable `SETTINGS_FROM_GITHUB` is `true`; until then a run lists, by name, the
+settings that differ and changes nothing, so the first time you can read that list (in the run's "Copy settings from
+GitHub" steps) and make sure GitHub holds the value you want for each before switching it on.
+
+After changing a secret or variable in GitHub: Actions › Deploy to Railway › Run workflow › services `settings`. It
+copies the settings and restarts what changed, with no new build. A new setting the code reads is a new line in the map
+(and its secret or variable in GitHub). Another host later needs only its own writer for `sync.plan`'s result.
+
 ## After the move
 
 - Delete the `tmp-echo` service (it only shows what the edge forwards) and the `scratch` database on Railway's
