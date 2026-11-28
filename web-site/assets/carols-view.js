@@ -172,6 +172,7 @@
 
     var tracks = el("section", "cv-tracks"); tracks.setAttribute("aria-label", "Rehearsal tracks"); tracks.id = "cv-tracks";
     root.appendChild(tracks);
+    root.appendChild(renderSheet());
     var solfa = el("details", "cv-solfa"); solfa.id = "cv-solfa";
     root.appendChild(solfa);
     renderTracks(); renderSolfa();
@@ -218,6 +219,40 @@
       box.appendChild(row);
     });
     box.appendChild(el("p", "cv-fine", "Each part is loud with the others soft beside it, after a bar of clicks. Send puts the file straight into WhatsApp or anywhere your phone shares to."));
+  }
+
+  /** The carol as the PDF prints it: the chosen voices in the chosen key, the soprano the tune. */
+  function sheetResult() {
+    var parts = {};
+    T.voicesOf(choice.set).forEach(function (v) { parts[v] = { notes: T.notesOf(carol.parts[v], choice.shift) }; });
+    return { key: key(), timeSignature: carol.time, notes: parts.soprano.notes, parts: parts };
+  }
+
+  /** The printed sheet: every part in Tonic Solfa with the words, headed "Arranged by NoteFusion Editions". */
+  function renderSheet() {
+    var box = el("section", "cv-sheet"); box.setAttribute("aria-label", "Sheet music");
+    box.appendChild(el("h3", null, "Sheet music"));
+    box.appendChild(el("p", "cv-fine", "Every part in Tonic Solfa with the words, in your choir's key, to print or send. Arranged by NoteFusion Editions."));
+    var say = el("p", "cv-fine cv-sheet-say");
+    var b = button("btn btn-ghost", "download", "Download the sheet (PDF)", function () {
+      if (!ctx.sheetPdf || !window.NfKitRules) return;
+      var was = b.innerHTML, k = key(), four = choice.set === "satb";
+      b.disabled = true; b.textContent = "Making the PDF…"; say.textContent = "";
+      ctx.track("Carols: sheet PDF", carol.slug);
+      Promise.resolve().then(function () {
+        var systems = window.NfKitRules.sheetSystems(sheetResult(), ctx.choir, { voices: T.voicesOf(choice.set), words: carol.words || "", maxChars: 104 });
+        return ctx.sheetPdf({
+          title: carol.title, credit: carol.credit,
+          subtitle: T.dohOf(k) + " · " + k + " · " + carol.time + " · " + (four ? "Soprano, alto, tenor and bass" : "Soprano, alto and tenor") + " in Tonic Solfa",
+          systems: systems, verses: carol.verses || [],
+          file: carol.slug + "-" + (four ? "satb" : "sat") + ".pdf"
+        });
+      }).catch(function () { say.textContent = "The PDF couldn't be made. Check your connection and try again."; })
+        .then(function () { b.disabled = false; b.innerHTML = was; });
+    });
+    box.appendChild(b);
+    box.appendChild(say);
+    return box;
   }
 
   function renderSolfa() {

@@ -46,7 +46,13 @@ public class CarolPackTests
                 Assert.All(notes, n => Assert.Equal(3, n.Length));
             });
             Assert.Matches(@"^[A-G][b#]? (major|minor)$", carol.Key);
+            // The printed sheet's words: the tune's underlay and every verse.
+            Assert.False(string.IsNullOrWhiteSpace(carol.Words), carol.Slug);
+            Assert.NotEmpty(carol.Verses!);
         }
+        // O Holy Night and the other carols filed under Christmas are in the pack.
+        foreach (var slug in new[] { "o-holy-night", "god-rest-ye-merry-gentlemen", "what-child-is-this", "in-the-bleak-midwinter", "deck-the-halls", "we-three-kings" })
+            Assert.NotNull(catalogue.Find(slug));
     }
 
     // ---------------------------------------------------------------- access and the parts
@@ -76,6 +82,8 @@ public class CarolPackTests
             var parts = (await Parts(h, who, other)).Value;
             Assert.Equal(4, parts.Parts.Count);
             Assert.All(parts.Parts.Values, v => Assert.NotEmpty(v));
+            Assert.NotEmpty(parts.Words);
+            Assert.NotEmpty(parts.Verses);
         }
         Assert.Equal("CAROL_NOT_FOUND", (await Parts(h, member.Id, "no-such-carol")).Error.Code);
 

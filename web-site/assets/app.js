@@ -1158,7 +1158,7 @@
   // ── The Christmas carol pack (assets/carols-view.js): every carol's parts as rehearsal tracks ──
   // Open to anyone (a visitor rehearses the free carol); the way in shows while the Christmas season is on
   // (assets/season.js), and /app?view=carols (the pack's receipt) opens it whenever. Its files load on first open.
-  var CAROLS_ASSETS = ["/assets/carols-view.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/carols-view.js?v=2"];
+  var CAROLS_ASSETS = ["/assets/carols-view.css?v=2", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/carols-view.js?v=3"];
   var carolsViewOpen = false;
   function openCarolsView() {
     carolsViewOpen = true;
@@ -1170,8 +1170,10 @@
         guest: function () { return guest || !tokens(); },
         signUp: function () { openAuth("register"); },
         upgrade: function () { openUpgrade(); },
-        // "Get all 20 carols": the pack, through the one song's checkout, return and watch (paymentLanded's `carols`).
-        buyPack: function (plan, btn, say) { checkout(plan, btn, { carols: true, say: say }); }
+        // "Get every carol": the pack, through the one song's checkout, return and watch (paymentLanded's `carols`).
+        buyPack: function (plan, btn, say) { checkout(plan, btn, { carols: true, say: say }); },
+        // The carol's printed sheet, headed "Arranged by NoteFusion Editions".
+        sheetPdf: carolSheetPdf
       });
     };
     if (window.NfCarolsView) { go(); return; }
@@ -5664,7 +5666,7 @@
   }
 
   // ── The rehearsal kit (assets/rehearsal-kit.js): parts, a track for every voice, the parts PDF, one choir link ──
-  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=1", "/assets/rehearsal-kit.js?v=1"];
+  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/rehearsal-kit.js?v=1"];
   function openKit() {
     if (guest) { closeTool(); openAuth("register"); return; }
     if (!current || !current.result) return;
@@ -5818,6 +5820,81 @@
       doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
     }
     doc.save(baseName() + "-parts.pdf");
+  }
+
+  /**
+   * A carol's printed sheet (the carol pack, assets/carols-view.js): headed as a published arrangement (pdf-credit.js:
+   * the title centred, "Arranged by / NoteFusion Editions" top left), the carol's credit under it, then the voices in
+   * Tonic Solfa a system at a time with the words under the soprano (kit-rules.js sheetSystems), then every verse.
+   * o: { title, credit, subtitle, systems, verses, file }.
+   */
+  function carolSheetPdf(o, fonts) {
+    if (fonts === undefined || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return carolSheetPdf(o, a[0]); });
+    }
+    var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    var F = pdfType(doc, fonts), T = F.t;
+    var W = 210, H = 297, margin = 14, bottom = H - margin - 8, y;
+    var arranger = (window.NfPdfCredit && window.NfPdfCredit.ARRANGER) || ["Arranged by", "NoteFusion Editions"];
+    function head(first) {
+      doc.setFont(F.sans, "normal"); doc.setFontSize(9); doc.setTextColor(93, 109, 130);
+      doc.text(T(arranger[0]), margin, margin + 3);
+      doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+      doc.text(T(arranger[1]), margin, margin + 7.5);
+      doc.setFont(F.sans, "bold"); doc.setFontSize(first ? 20 : 14); doc.setTextColor(15, 23, 42);
+      var lines = doc.splitTextToSize(T(o.title), W - 2 * margin - 60).slice(0, 2);
+      y = margin + (first ? 18 : 14);
+      doc.text(lines, W / 2, y, { align: "center" });
+      y += (lines.length - 1) * (first ? 8 : 6);
+      doc.setFont(F.sans, "normal"); doc.setFontSize(9.5); doc.setTextColor(93, 109, 130);
+      if (first && o.credit) {
+        doc.splitTextToSize(T(o.credit), W - 2 * margin).slice(0, 2).forEach(function (l) { y += 5; doc.text(l, W / 2, y, { align: "center" }); });
+      }
+      y += 5.5; doc.text(T(o.subtitle), W / 2, y, { align: "center" });
+      y += first ? 10 : 8;
+    }
+    head(true);
+    // A system (its rows and the gap after) is never split across pages.
+    var ROW = 4;
+    o.systems.forEach(function (system) {
+      var need = system.rows.length * ROW + 4;
+      if (y + need > bottom) { doc.addPage(); head(false); }
+      system.rows.forEach(function (row) {
+        if (row.label) {
+          doc.setFont(F.sans, "bold"); doc.setFontSize(8.5); doc.setTextColor(93, 109, 130);
+          doc.text(row.label, margin, y);
+          doc.setFont(F.mono, "normal"); doc.setFontSize(8); doc.setTextColor(15, 23, 42);
+        } else {
+          // The words row: the same mono face, so each word stays under its note; set apart in blue.
+          doc.setFont(F.mono, "normal"); doc.setFontSize(8); doc.setTextColor(37, 99, 235);
+        }
+        doc.text(T(row.text), margin + 6, y);
+        y += ROW;
+      });
+      y += 4;
+    });
+    // Every verse, numbered, after the music.
+    if (o.verses && o.verses.length) {
+      var verseHeight = function (v) { return v.length * 4.6 + 4; };
+      if (y + 10 + verseHeight(o.verses[0]) > bottom) { doc.addPage(); head(false); }
+      doc.setFont(F.sans, "bold"); doc.setFontSize(11); doc.setTextColor(15, 23, 42);
+      y += 2; doc.text(T("Words"), margin, y); y += 6;
+      o.verses.forEach(function (lines, i) {
+        if (y + verseHeight(lines) > bottom) { doc.addPage(); head(false); }
+        doc.setFont(F.sans, "bold"); doc.setFontSize(9.5); doc.setTextColor(93, 109, 130);
+        doc.text(String(i + 1), margin, y);
+        doc.setFont(F.sans, "normal"); doc.setFontSize(10); doc.setTextColor(15, 23, 42);
+        lines.forEach(function (line) { doc.text(T(line), margin + 6, y); y += 4.6; });
+        y += 4;
+      });
+    }
+    var pages = doc.getNumberOfPages();
+    for (var p = 1; p <= pages; p++) {
+      doc.setPage(p); doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text(T("Arranged by NoteFusion Editions · notefusion.studio"), margin, H - margin + 4);
+      doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
+    }
+    doc.save(o.file || "carol.pdf");
   }
 
   /** Four-part harmony: the four solfa blocks and the SATB score, Pro only. */

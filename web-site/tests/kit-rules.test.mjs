@@ -49,6 +49,24 @@ test("the parts PDF stacks the four voices a system at a time, every bar lined u
   assert.match(lines[3], /^B {2}\| d, /);
 });
 
+test("a carol sheet lines every note and word up down the page, and keeps to the page's width", () => {
+  const systems = K.sheetSystems(sheet, choir, { words: "Bless-ed be the name" });
+  assert.ok(systems.length >= 1);
+  const rows = systems[0].rows;
+  assert.deepEqual(rows.map((r) => r.label), ["S", "", "A", "T", "B"]);
+  assert.match(rows[1].text, /Bless/);
+  // Every cell starts in the same column in every row: the bar lines line up, and each word under its note.
+  const bars = (l) => [...l].map((ch, i) => (ch === "|" ? i : -1)).filter((i) => i >= 0);
+  for (const r of rows.filter((r) => r.label)) assert.deepEqual(bars(r.text), bars(rows[0].text));
+  const sop = rows[0].text, said = rows[1].text;
+  assert.equal(said.indexOf("Bless"), sop.indexOf("m"));
+  // Three voices: no bass row; and a narrow page takes fewer bars a line.
+  assert.deepEqual(K.sheetSystems(sheet, choir, { voices: ["soprano", "alto", "tenor"] })[0].rows.map((r) => r.label), ["S", "A", "T"]);
+  const narrow = K.sheetSystems(sheet, choir, { words: "Bless-ed be the name", maxChars: 30 });
+  assert.ok(narrow.length > systems.length);
+  for (const s of narrow) for (const r of s.rows) assert.ok(r.text.length + 3 <= 30 || s.rows[0].text.split("|").length <= 3);
+});
+
 test("the choir link opens the shared sheet on Learn your part, and the message says what to do", () => {
   const url = K.choirUrl("t0k/en");
   assert.equal(url, "https://notefusion.studio/app/sheet/?s=t0k%2Fen&learn=1");

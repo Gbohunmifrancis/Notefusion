@@ -1582,7 +1582,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   push respects the app's switch (it unregisters the device). Off unless `Outreach__Enabled` + `FounderName` +
   `ReplyTo` are set (prod defaults them on; the code default is off).
 - The Christmas carol pack (`Application/Carols`, `CarolsController`, web `/app?view=carols`): every carol in the hymn pack
-  (`occasions` Christmas, 20) with soprano, alto, tenor and bass from the engine's own harmoniser (`server/tools/carol_parts.py`
+  (`occasions` Christmas, 33: a carol filed under the Christmas category is tagged so too, or the pack misses it) with soprano, alto, tenor and bass from the engine's own harmoniser (`server/tools/carol_parts.py`
   → `Carols/carol-parts.json`, embedded, never a public file; `server/tests/test_carol_parts.py` fails while it is stale: rerun
   after the pack or harmony.py changes). `GET /api/carols` (anonymous: the list and the caller's access, guest/free/owned/pro)
   and `GET /api/carols/{slug}` (the parts: Silent Night, `CarolCatalogue.FreeSlug`, to anyone; the rest to Pro, a choir seat
@@ -1595,7 +1595,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   out too. The web view (`assets/carols-view.js` + `.css`, pure `carol-tracks.js` with `tests/carol-tracks.test.mjs`, loaded
   on first open): Yuletide in NoteFusion's colours (pine banner and slow snow, candle labels on Night, blue for every action,
   never Pro gold), the choir's key (−5…+6), four voices or three (SAT), speed, each part loud with the others at 0.3 after a
-  bar of count-in clicks, every part even, and the solfa of each part; a track is rendered on the device (the rehearsal piano
+  bar of count-in clicks, every part even, the solfa of each part, and the printed sheet ("Download the sheet (PDF)", app.js `carolSheetPdf`: headed
+  "Arranged by / NoteFusion Editions" as pdf-credit.js heads a song, the voices in the choir's key a system at a time with the
+  words under the soprano, `kit-rules.js` `sheetSystems`, four, two or one bars a line, then every verse; the carol's `words`
+  and `verses` come with its parts); a track is rendered on the device (the rehearsal piano
   on an `OfflineAudioContext`, 24 kHz) and saved as Ogg Opus through the browser's WebCodecs encoder (32 kbps, about
   230 kB a minute; WAV where there is none), shared straight to WhatsApp where the browser shares files. The way in is the
   sidebar's Carols and Home's pine line while the Christmas season is on (`showCarolsWay`); the return from its checkout is
