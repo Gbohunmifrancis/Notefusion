@@ -146,3 +146,9 @@
   .cv-track-actions { flex: none; }
   .cv-track-actions .btn { flex: none; }
 }
+
+/* The printed sheet: one quiet card under the tracks. */
+.cv-sheet { margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--line, rgba(127, 127, 127, .25)); border-radius: 14px; }
+.cv-sheet h3 { margin: 0 0 4px; font-size: 18px; }
+.cv-sheet .btn { margin-top: 10px; min-height: 44px; }
+.cv-sheet-say:empty { display: none; }

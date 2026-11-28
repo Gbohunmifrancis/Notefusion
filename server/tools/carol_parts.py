@@ -56,6 +56,9 @@ def build(pack: dict) -> dict:
             "pickup": hymn.get("pickup") or 0,
             "credit": hymn.get("credit", ""),
             "url": hymn.get("url", ""),
+            # The tune's words, one syllable a note ("Si-lent night,_ …"), and every verse: the pack's printed sheet.
+            "words": hymn.get("words", ""),
+            "verses": [v.get("lines", []) for v in (hymn.get("verses") or [])],
             "parts": {
                 v: [[n["pitch_midi"], _beat(n["start_beat"]), _beat(n["dur_beats"])] for n in parts[v]["notes"]]
                 for v in VOICES

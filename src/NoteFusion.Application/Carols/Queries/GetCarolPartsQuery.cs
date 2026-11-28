@@ -13,9 +13,11 @@ namespace NoteFusion.Application.Carols.Queries;
 public sealed record GetCarolPartsQuery(string Slug) : IRequest<Result<CarolPartsDto>>;
 
 /// <param name="Parts">Each voice's notes as <c>[pitchMidi, startBeat, durBeats]</c> rows, in <paramref name="Key"/>.</param>
+/// <param name="Words">The tune's words, one syllable a note ("Si-lent night,_ …"), for the printed sheet.</param>
+/// <param name="Verses">Every verse's lines.</param>
 public sealed record CarolPartsDto(
     string Slug, string Title, string Key, string Time, int Tempo, double Pickup, string Credit, string Url,
-    IReadOnlyDictionary<string, double[][]> Parts);
+    IReadOnlyDictionary<string, double[][]> Parts, string Words, IReadOnlyList<string[]> Verses);
 
 public sealed class GetCarolPartsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
     : IRequestHandler<GetCarolPartsQuery, Result<CarolPartsDto>>
@@ -30,6 +32,6 @@ public sealed class GetCarolPartsQueryHandler(IApplicationDbContext db, ICurrent
             return CarolErrors.PackRequired;
 
         return new CarolPartsDto(carol.Slug, carol.Title, carol.Key, carol.Time, carol.Tempo, carol.Pickup, carol.Credit, carol.Url,
-            carol.Parts);
+            carol.Parts, carol.Words ?? "", carol.Verses ?? []);
     }
 }

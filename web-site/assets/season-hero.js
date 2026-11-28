@@ -236,7 +236,7 @@
     if (lead) lead.textContent = "Any tune you sing, written out in Tonic Solfa and staff.";
     if (note) note.textContent = "Free, no account needed.";
     var carols = hero.querySelector('.season-line[data-season-show="christmas"] > span');
-    if (carols) carols.innerHTML = "<strong>18 carols</strong> ready to sing";
+    if (carols) carols.innerHTML = "<strong>35 carols</strong> ready to sing";
   }
 
   /** The app's Christmas cap on the sample sheet's corner (the sheet season.js swaps in, whenever it lands). */

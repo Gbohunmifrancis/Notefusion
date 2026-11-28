@@ -56,8 +56,9 @@ public sealed class CarolCatalogue
 }
 
 /// <summary>
-/// One carol of the pack: its book key, meter, tempo and pickup, the credit, and each part as
-/// <c>[pitchMidi, startBeat, durBeats]</c> rows in that key.
+/// One carol of the pack: its book key, meter, tempo and pickup, the credit, each part as
+/// <c>[pitchMidi, startBeat, durBeats]</c> rows in that key, and the words for its printed sheet: the tune's underlay
+/// (one syllable a note) and every verse's lines.
 /// </summary>
 public sealed record Carol(
     string Slug,
@@ -69,4 +70,6 @@ public sealed record Carol(
     double Pickup,
     string Credit,
     string Url,
-    [property: JsonPropertyName("parts")] Dictionary<string, double[][]> Parts);
+    [property: JsonPropertyName("parts")] Dictionary<string, double[][]> Parts,
+    string? Words = null,
+    List<string[]>? Verses = null);

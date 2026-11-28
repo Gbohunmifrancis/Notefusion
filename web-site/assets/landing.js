@@ -7,7 +7,7 @@
 function loadSeasonHero() {
   if (document.getElementById("season-hero-js")) return;
   var s = document.createElement("script");
-  s.id = "season-hero-js"; s.src = "/assets/season-hero.js?v=3"; s.async = true;
+  s.id = "season-hero-js"; s.src = "/assets/season-hero.js?v=4"; s.async = true;
   document.head.appendChild(s);
 }
 document.addEventListener("nf-season", function (e) {
