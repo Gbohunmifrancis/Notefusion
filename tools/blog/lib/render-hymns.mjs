@@ -49,9 +49,10 @@ export function creditLine(h) {
   let lead = "", leadHtml = "";
   const what = h.source === OHP.name ? "Melody and words" : t.source === OHP.name ? "Melody" : null;
   if (what) {
-    lead = `${what} from the ${OHP.name} (public domain), edited by ${OHP.editor}; `;
+    const pd = h.rights ? "" : " (public domain)";
+    lead = `${what} from the ${OHP.name}${pd}, edited by ${OHP.editor}; `;
     const url = (h.source === OHP.name ? h.sourceUrl : t.sourceUrl) || OHP.url;
-    leadHtml = `${what} from the <a href="${escapeHtml(url)}" rel="noopener">${OHP.name}</a> (public domain), edited by ${OHP.editor}; `;
+    leadHtml = `${what} from the <a href="${escapeHtml(url)}" rel="noopener">${OHP.name}</a>${pd}, edited by ${OHP.editor}; `;
   }
   const rest = parts.join("; ") + ".";
   const text = (lead + rest).replace(/^./, (c) => c.toUpperCase());
@@ -166,7 +167,7 @@ function faqFor(h, carol = null) {
     { q: `What is the doh and time signature of ${n}?`, a: `In this version, in ${v.key}, doh is ${v.doh} and the time is ${v.time}: ${TIME_WORDS[v.time] || `${v.time} time`} in each bar. If your choir sings it in another key, doh moves to the new key note and every solfa syllable stays the same — that is what movable doh means.` },
     { q: `What note does ${n} start on?`, a: `It starts on ${v.first.solfa} (${v.first.letter} in ${v.key})${v.pickupWord ? `, a pickup on ${v.pickupWord} before the first full bar` : ""}. Find doh first, then sing up or down to ${v.first.solfa}.` },
     ...partsFaq(h, carol),
-    { q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. ${everyoneNamed([...h.text, ...h.tuneData.music])} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` },
+    ...(h.rights ? [] : [{ q: `Is ${n} in the public domain?`, a: `Yes. ${pdPeople.length ? `${pdPeople.map(diedPhrase).join(", ")}; ` : ""}the words were ${h.textPublishedBy ? "in print by" : "first published in"} ${h.textPublished} and the music in ${h.tuneData.musicPublished}. ${everyoneNamed([...h.text, ...h.tuneData.music])} and both were published before ${PD_PUBLISHED_BEFORE}, so the hymn is out of copyright in the UK, the EU, the United States and Nigeria. Modern arrangements and translations can still be under copyright.` }]),
   ];
 }
 
@@ -315,7 +316,7 @@ ${(h.about || []).map((p) => `  <p>${escapeHtml(p)}</p>`).join("\n")}
   <ul class="credits">
 ${credits.join("\n")}
   </ul>
-${h.source || t.source ? `  <p class="source-note">${v.credit.html} ${h.source === OHP.name || t.source === OHP.name ? `The Open Hymnal Project publishes ${h.source === OHP.name ? "this hymn" : "this tune"} as public domain; NoteFusion's engine wrote the solfa from its notes. The melody has not yet been checked against a printed hymn book.` : ""}</p>` : ""}
+${h.source || t.source ? `  <p class="source-note">${v.credit.html} ${h.rights ? `${escapeHtml(h.rights.note)} ` : ""}${h.source === OHP.name || t.source === OHP.name ? `The Open Hymnal Project publishes ${h.source === OHP.name ? "this hymn" : "this tune"} as public domain; NoteFusion's engine wrote the solfa from its notes. The melody has not yet been checked against a printed hymn book.` : ""}</p>` : ""}
 ${sameTune.length ? `  <p>Sung to the same tune: ${sameTune.map((o) => `<a href="/hymns/${o.slug}">${escapeHtml(o.title)}</a>`).join(", ")}.</p>` : ""}
 </section>
 
@@ -349,10 +350,10 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
       ...(composers.length ? { composer: composers } : {}),
       lyricist: h.text.filter((p) => !p.traditional).map(personLd),
       lyrics: { "@type": "CreativeWork", text: verse1 },
-      license: "https://creativecommons.org/publicdomain/mark/1.0/",
-      associatedMedia: { "@type": "MediaObject", name: `${n} in Tonic Solfa (PDF)`, encodingFormat: "application/pdf", contentUrl: ORIGIN + pdf, license: "https://creativecommons.org/publicdomain/mark/1.0/" },
+      ...(h.rights ? {} : { license: "https://creativecommons.org/publicdomain/mark/1.0/" }),
+      associatedMedia: { "@type": "MediaObject", name: `${n} in Tonic Solfa (PDF)`, encodingFormat: "application/pdf", contentUrl: ORIGIN + pdf, ...(h.rights ? {} : { license: "https://creativecommons.org/publicdomain/mark/1.0/" }) },
       ...(h.source === OHP.name || t.source === OHP.name ? {
-        isBasedOn: { "@type": "CreativeWork", name: `${h.title} (${OHP.name})`, url: (h.source === OHP.name ? h.sourceUrl : t.sourceUrl) || OHP.url, publisher: { "@type": "Organization", name: OHP.name, url: OHP.url }, license: "https://creativecommons.org/publicdomain/mark/1.0/" },
+        isBasedOn: { "@type": "CreativeWork", name: `${h.title} (${OHP.name})`, url: (h.source === OHP.name ? h.sourceUrl : t.sourceUrl) || OHP.url, publisher: { "@type": "Organization", name: OHP.name, url: OHP.url }, ...(h.rights ? {} : { license: "https://creativecommons.org/publicdomain/mark/1.0/" }) },
         creditText: v.credit.text,
       } : {}),
     },
@@ -416,7 +417,7 @@ ${groups.get(L).map((e) => e.html()).join("\n")}
     <div class="hymn-kinds" role="group" aria-label="Hymns or tunes"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="hymn" aria-pressed="false">Hymns</button><button type="button" data-kind="tune" aria-pressed="false">Tunes</button></div>` : ""}
     <p class="hymn-count" id="hymn-count" aria-live="polite"></p>
   </div>
-  <p class="masthead-dek">${hymns.length} public-domain hymns with the solfa written out under the words${tunes.length ? `, and ${tunes.length} more hymn tunes on their own,` : ""} with the staff notation, a piano to sing along with and a free PDF of each to print. The solfa is written by the same engine NoteFusion uses for your own songs.</p>
+  <p class="masthead-dek">${hymns.length} ${hymns.some((h) => h.rights) ? `hymns (all but ${hymns.filter((h) => h.rights).length} public domain)` : "public-domain hymns"} with the solfa written out under the words${tunes.length ? `, and ${tunes.length} more hymn tunes on their own,` : ""} with the staff notation, a piano to sing along with and a free PDF of each to print. The solfa is written by the same engine NoteFusion uses for your own songs.</p>
   ${identifyCallout()}
 </header>
 ${yuleStrip("hymns")}
@@ -427,7 +428,7 @@ ${occasions.length ? `<h2 class="hymn-seasons-title">Hymns for the season</h2>\n
 ${sections}
 </div>
 <p class="hymn-none" id="hymn-none" hidden>No hymn matches that. Try fewer words or <a href="/hymns" id="hymn-clear" data-track="Hymns: clear search">clear the search</a>, <a href="${IDENTIFY_PATH}" data-track="Hymns: hum to find (no match)">hum the tune and we'll find it</a>, or <a href="/app">transcribe the song with NoteFusion</a>.</p>
-<p class="note">Every hymn here is out of copyright: everyone who wrote it died before ${PD_DIED_BEFORE}, and it was first published before ${PD_PUBLISHED_BEFORE}. Most come from the ${OHP.name}${tunes.length ? ` and the ${CCEH.name}` : ""}; see <a href="/hymns/credits">sources and licences</a>. Want a song that is not here? <a href="/app">Transcribe it with NoteFusion</a>.</p>
+<p class="note">Every hymn here${hymns.some((h) => h.rights) ? " but the few whose own page says otherwise" : ""} is out of copyright: everyone who wrote it died before ${PD_DIED_BEFORE}, and it was first published before ${PD_PUBLISHED_BEFORE}. Most come from the ${OHP.name}${tunes.length ? ` and the ${CCEH.name}` : ""}; see <a href="/hymns/credits">sources and licences</a>. Want a song that is not here? <a href="/app">Transcribe it with NoteFusion</a>.</p>
 ${ctaBox("hymns")}`;
   return page({
     path: "/hymns", title: "Hymns in Tonic Solfa: solfa, words and staff | NoteFusion",
@@ -444,6 +445,7 @@ export function renderHymnCredits(hymns, tunes = []) {
   const path = "/hymns/credits";
   const crumbs = [["/", "Home"], ["/hymns", "Hymns"], [path, "Sources and licences"]];
   const fromOhp = hymns.filter((h) => h.source === OHP.name);
+  const allRights = hymns.filter((h) => h.rights);
   // The tune pages from the CCEH, and those encoded by hand from other public-domain scores.
   const fromCceh = tunes.filter((t) => t.source === CCEH.short), tunesByHand = tunes.filter((t) => t.source !== CCEH.short);
   const melodyOnly = hymns.filter((h) => h.source !== OHP.name && h.tuneData.source === OHP.name);
@@ -482,6 +484,7 @@ ${tunes.length ? `<section aria-labelledby="cceh-title">
 ` : ""}<section aria-labelledby="rule-title">
   <h2 id="rule-title">Our public-domain rule</h2>
   <p>A hymn is published here only if everyone named — composer, arranger, author and translator — died before ${PD_DIED_BEFORE} (or the source is anonymous or traditional), and both the words and the music were first published before ${PD_PUBLISHED_BEFORE}. That keeps every page out of copyright in the UK, the EU and Nigeria (the writer's life plus 70 years) and in the United States (published before ${PD_PUBLISHED_BEFORE}). Hymns whose dates the source does not give are held back until they are checked, and hymns still in copyright anywhere are not copied at all.</p>
+${allRights.length ? `  <p>The exceptions: ${allRights.map((h) => `<a href="/hymns/${h.slug}">${escapeHtml(h.title)}</a>`).join(", ")} ${allRights.length === 1 ? "is" : "are"} published by NoteFusion's own decision although ${allRights.length === 1 ? "its dates do" : "their dates do"} not show ${allRights.length === 1 ? "it" : "them"} to be public domain; each page says what is known of its copyright.</p>` : ""}
   <p>Modern arrangements and translations of old hymns can still be under copyright, so a hymn book's version may differ from the one here.</p>
 </section>
 

@@ -92,9 +92,14 @@
   "sourceUrl": "http://openhymnal.org/Lyrics/O_Chief_Of_Cities_Bethlehem-Puer_Nobis_Nascitur.html",
   "licence": "Public domain. The Open Hymnal Project marks this hymn “copyright: public domain” (words, music and setting), and places its own editing, indexes and data files in the public domain.",
   "credits": "Melody and words from the Open Hymnal Project (openhymnal.org), edited by Brian J. Dumont; public domain.",
-  "updated": "2026-10-16",
+  "updated": "2026-11-28",
   "reviewed": false,
-  "draft": true,
+  "draft": false,
   "importedFrom": "O_Chief_Of_Cities_Bethlehem-Puer_Nobis_Nascitur",
-  "reviewNotes": "Held back: the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929."
+  "reviewNotes": "Held back: the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929. Published by the owner's decision on 2026-11-28 (\"rights\"), who takes on its rights.",
+  "rights": {
+    "note": "The English words are a composite translation of Prudentius's Latin, printed in the Hymnal 1982; we have found no printing of them before 1929, so they may still be under copyright.",
+    "decidedBy": "owner",
+    "decided": "2026-11-28"
+  }
 }

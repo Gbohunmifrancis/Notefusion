@@ -17,7 +17,7 @@
       "role": "Translated"
     }
   ],
-  "textPublished": null,
+  "textPublished": 1923,
   "description": "Gabriel's Message in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
   "about": [
     "The words are anonymous. The English translation is by Sabine Baring Gould. The tune, GABRIEL, is Traditional Basque. This version of the melody and the words comes from the Open Hymnal Project."
@@ -71,9 +71,10 @@
   "sourceUrl": "http://openhymnal.org/Lyrics/Gabriels_Message-Gabriel.html",
   "licence": "Public domain. The Open Hymnal Project marks this hymn “copyright: public domain” (words, music and setting), and places its own editing, indexes and data files in the public domain.",
   "credits": "Melody and words from the Open Hymnal Project (openhymnal.org), edited by Brian J. Dumont; public domain.",
-  "updated": "2026-10-16",
+  "updated": "2026-11-28",
   "reviewed": false,
-  "draft": true,
+  "draft": false,
   "importedFrom": "Gabriels_Message-Gabriel",
-  "reviewNotes": "Held back: the score gives no year for the translation; not provably public domain: \"textPublished\" must be a year before 1929."
+  "reviewNotes": "The words were in print by 1923: the University Carol Book (1923), as hymnary.org lists it (hymnary.org/text/the_angel_gabriel_from_heaven_came, which marks the translation public domain); Sabine Baring-Gould died in 1924. Held back: the score gives no year for the translation; not provably public domain: \"textPublished\" must be a year before 1929.",
+  "textPublishedBy": true
 }
