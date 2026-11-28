@@ -1,0 +1,6 @@
+# The transcription worker's settings and the GitHub secret or variable each comes from (see api.map).
+# Never listed: NF_API_KEY and the callback hosts (the server's own wiring), and the YouTube cookies, which are
+# renewed on the server more often than in GitHub.
+
+NF_YTDLP_PROXY                         YTDLP_PROXY
+NF_SENTRY_DSN                          SENTRY_DSN_WORKER

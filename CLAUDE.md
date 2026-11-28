@@ -871,6 +871,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   stops deploying there); `call-off` undoes a switch while DNS still points at EC2. Railway's edge adds its own
   `X-Forwarded-For` hop, so both `TrustedProxyHops` are 2 there; the JWT key and YouTube cookies are variables'
   text (`NF_YTDLP_COOKIES`). Backups there are logical dumps only (`BACKUP_PHYSICAL=off`: no minute-level PITR).
+  Settings live in GitHub's secrets and variables: `ops/env/api.map`/`worker.map` name the GitHub source of each, and
+  `ops/env/sync.py` copies a set one that differs onto Railway on every `railway-deploy.yml` run (never a blank one, never
+  a delete, names only in the log; the server's own wiring is never in a map), writing only while the variable
+  `SETTINGS_FROM_GITHUB` is `true`; services `settings` copies and restarts without a build (docs/RAILWAY.md "Settings").
 
 > The old native `.NET 10 for Android` head was retired in the pivot; there is no
 > `NoteFusion.App` project. Don't reintroduce Android-native or MAUI code.
