@@ -6,8 +6,8 @@ setting the service reads, the GitHub secret or variable it comes from. A settin
 value for it and the server's differs: an empty or missing one leaves the server's own alone, and nothing is ever
 deleted. Values are never printed: each is masked in the run's log, and only names are listed.
 
-Reads the GitHub values from SECRETS_JSON and VARS_JSON (the workflow's `toJSON(secrets)` and `toJSON(vars)`; a
-variable wins over a secret of the same name, as deploy.yml's `vars.X || secrets.X` did). Today's host is Railway
+Reads each GitHub value from its own environment variable, which the workflow sets by name for exactly the names the
+map lists (`NAME: ${{ vars.NAME || secrets.NAME }}`; never every secret at once). Today's host is Railway
 (ops/railway/railway.py, RAILWAY_TOKEN and the project's ids); another host needs only its own writer for `plan`'s
 result.
 
@@ -15,7 +15,6 @@ result.
     sync.py MAP SERVICE_ID --apply     write them (no deploy); prints changed=true|false for GITHUB_OUTPUT
 """
 import argparse
-import json
 import os
 import sys
 
@@ -39,14 +38,12 @@ def read_map(path):
     return rows
 
 
-def github_values(secrets_json, vars_json):
-    """Secrets and variables as one dict, a variable winning over a secret of the same name."""
-    values = {}
-    for blob in (secrets_json, vars_json):
-        for name, value in json.loads(blob or "{}").items():
-            if isinstance(value, str):
-                values[name] = value
-    return values
+def source_names(rows):
+    """Every GitHub name a map reads, once, in order: what the workflow must pass."""
+    out = []
+    for _, sources in rows:
+        out.extend(s for s in sources if s not in out)
+    return out
 
 
 def plan(rows, values):
@@ -73,8 +70,9 @@ def main(argv=None):
     parser.add_argument("--apply", action="store_true")
     a = parser.parse_args(argv)
 
-    values = github_values(os.environ.get("SECRETS_JSON", "{}"), os.environ.get("VARS_JSON", "{}"))
-    wanted = plan(read_map(a.map), values)
+    rows = read_map(a.map)
+    values = {name: os.environ[name] for name in source_names(rows) if name in os.environ}
+    wanted = plan(rows, values)
     for setting, value in wanted.items():
         # GitHub masks its own secrets already; this covers values a variable carried, and multi-line ones per line.
         for line in value.splitlines() or [value]:

@@ -1,6 +1,6 @@
 """python -m unittest discover -s ops/env"""
-import json
 import os
+import re
 import unittest
 
 import sync
@@ -21,10 +21,10 @@ class Plan(unittest.TestCase):
         values = {"RESEND_API_KEY": "", "RESEND__APIKEY": "from-the-second", "ADS_ENABLED": "  "}
         self.assertEqual(sync.plan(self.rows, values), {"Email__ApiKey": "from-the-second"})
 
-    def test_a_variable_wins_over_a_secret_of_the_same_name(self):
-        values = sync.github_values(json.dumps({"ADS_ENABLED": "false", "github_token": "x"}),
-                                    json.dumps({"ADS_ENABLED": "true"}))
-        self.assertEqual(sync.plan(self.rows, values)["Ads__Enabled"], "true")
+    def test_each_github_name_is_listed_once(self):
+        rows = self.rows + [("Other__Key", ["ADS_ENABLED"])]
+        self.assertEqual(sync.source_names(rows),
+                         ["RESEND_API_KEY", "RESEND__APIKEY", "ADS_ENABLED", "SOCIAL_AUTOMATION_KEY"])
 
     def test_only_what_differs_is_written_and_nothing_is_deleted(self):
         wanted = {"A": "1", "B": "2"}
@@ -47,6 +47,20 @@ class Maps(unittest.TestCase):
         self.assertEqual(rows["MetaConversions__DatasetId"], ["META_DATASET_ID"])
         self.assertEqual(rows["MetaConversions__AccessToken"], ["META_CAPI_TOKEN"])
         self.assertEqual(rows["Intercom__MessengerSecret"], ["INTERCOM_MESSENGER_SECRET"])
+
+
+class Workflow(unittest.TestCase):
+    def test_the_deploy_passes_exactly_the_mapped_names_and_never_every_secret(self):
+        path = os.path.join(HERE, "..", "..", ".github", "workflows", "railway-deploy.yml")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertNotIn("toJSON(secrets)", text)
+        for label, name in (("worker", "worker.map"), ("API", "api.map")):
+            step = text.split(f"name: Copy settings from GitHub ({label})", 1)[1].split("run:", 1)[0]
+            passed = re.findall(r"^\s+([A-Z0-9_]+): \$\{\{ vars\.([A-Z0-9_]+) \|\| secrets\.([A-Z0-9_]+) \}\}", step, re.M)
+            self.assertTrue(all(a == b == c for a, b, c in passed), label)
+            expected = sync.source_names(sync.read_map(os.path.join(HERE, name)))
+            self.assertEqual([a for a, _, _ in passed], expected, label)
 
 
 if __name__ == "__main__":
