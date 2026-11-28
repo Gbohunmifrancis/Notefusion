@@ -13,4 +13,15 @@
   var dark = p === "dark" || (p === "system" && !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
   root.setAttribute("data-theme", dark ? "dark" : "light");
   root.setAttribute("data-theme-choice", p);
+  // The season the site said last time (assets/season.js keeps it as "nf.web.season", a week at most): on the home
+  // page the hero waits, hidden, for this visit's word (home.css), so the year-round hero never shows and then turns
+  // into the season's. season.js or season-hero.js lets it go; whatever happens, it goes after 2.5 s.
+  if (location.pathname === "/") {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem("nf.web.season") || "null"); } catch (e) { s = null; }
+    if (s && (s.season === "christmas" || s.season === "halloween") && Date.now() - s.at < 7 * 864e5) {
+      root.setAttribute("data-season-wait", s.season);
+      setTimeout(function () { root.removeAttribute("data-season-wait"); }, 2500);
+    }
+  }
 })();

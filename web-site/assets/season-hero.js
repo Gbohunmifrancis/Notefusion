@@ -252,6 +252,7 @@
     document.documentElement.classList.add("season-hero");
     words();
     cap();
+    document.documentElement.removeAttribute("data-season-wait");
     var col = hero.querySelector(".hero-sheet");
     if (col && "MutationObserver" in window) new MutationObserver(cap).observe(col, { childList: true });
     var scene = document.createElement("div");
@@ -272,8 +273,12 @@
     Promise.race([font, new Promise(function (r) { setTimeout(r, 1500); })]).then(draw, draw);
   }
 
+  // Loaded early on a remembered Christmas (landing.js), so it waits for both its stylesheet and season.js's word.
+  var styled = false, confirmed = !!(window.NfSeason && window.NfSeason.christmas), done = false;
+  function both() { if (styled && confirmed && !done) { done = true; dress(); } }
+  if (!confirmed) document.addEventListener("nf-season", function (e) { if (e.detail && e.detail.season === "christmas") { confirmed = true; both(); } });
   var link = document.createElement("link");
   link.rel = "stylesheet"; link.href = CSS;
-  link.addEventListener("load", dress);
+  link.addEventListener("load", function () { styled = true; both(); });
   document.head.appendChild(link);
 })();
