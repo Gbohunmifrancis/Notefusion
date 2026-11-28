@@ -228,10 +228,16 @@ export function loadHymns({ tunes, dir = path.join(CONTENT_DIR, "hymns"), includ
       if (c.links != null && (!Array.isArray(c.links) || c.links.some((l) => !Array.isArray(l) || !sitePath(l[0]) || typeof l[1] !== "string"))) fail(file, `"choirNote.links" must be a list of [path on this site, words]`);
       if (c.cta != null && (!Array.isArray(c.cta) || !sitePath(c.cta[0]) || typeof c.cta[1] !== "string")) fail(file, `"choirNote.cta" must be [path on this site, words]`);
     }
+    // "rights": a hymn the site's owner publishes though it is not shown to be public domain, the owner having taken
+    // on its rights; "note" is printed on its page (what is known of its copyright), "decided" the day they chose to.
+    if (h.rights != null) {
+      const r = h.rights;
+      if (typeof r !== "object" || typeof r.note !== "string" || !r.note.trim() || r.decidedBy !== "owner" || !isIsoDate(r.decided)) fail(file, `"rights" must be {note, decidedBy: "owner", decided: YYYY-MM-DD}`);
+    }
     if (!h.draft) {
-      // Public domain, strictly, for everything published; a draft may still be waiting for its facts.
+      // Public domain, strictly, for everything published (unless the owner took on its rights); a draft may still be waiting for its facts.
       const pd = publicDomainProblems({ text: h.text, music: tune.music, textPublished: h.textPublished, musicPublished: tune.musicPublished });
-      if (pd.length) fail(file, pd[0]);
+      if (pd.length && !h.rights) fail(file, pd[0]);
       if (!tune.parsed) fail(file, `the tune ${tune.name} has no melody yet; keep the hymn a draft until it has one`);
       const syllables = N.syllabify(h.underlay || "").length;
       if (syllables !== tune.parsed.notes.length) fail(file, `"underlay" has ${syllables} syllables (counting each "_") but ${tune.name} has ${tune.parsed.notes.length} notes`);

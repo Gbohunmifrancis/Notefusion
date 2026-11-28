@@ -48,7 +48,8 @@ export function occasionLinks(occasions, current = null) {
   return `<nav class="hymn-seasons" aria-label="Seasons and occasions">${occasions.map((o) => `<a href="${o.url}"${o.slug === current ? ' aria-current="page"' : ""} data-track="Occasion: ${escapeHtml(o.name)}">${escapeHtml(o.name)}</a>`).join("")}</nav>`;
 }
 
-const PD_NOTE = `Every hymn here is out of copyright: everyone who wrote it died before ${PD_DIED_BEFORE}, and it was first published before ${PD_PUBLISHED_BEFORE}. See <a href="/hymns/credits">sources and licences</a>.`;
+/** The copyright note under a list; a hymn the owner published on their own say-so ("rights") is not out of copyright as far as we know. */
+const pdNote = (items) => `Every hymn here${items.some((x) => x && x.rights) ? " but the few whose own page says otherwise" : ""} is out of copyright: everyone who wrote it died before ${PD_DIED_BEFORE}, and it was first published before ${PD_PUBLISHED_BEFORE}. See <a href="/hymns/credits">sources and licences</a>.`;
 
 function itemList(name, items) {
   return { "@type": "ItemList", name, numberOfItems: items.length, itemListElement: items.map(([url, n], i) => ({ "@type": "ListItem", position: i + 1, url: ORIGIN + url, name: n })) };
@@ -103,7 +104,7 @@ ${o.quickJump ? quickJump(o, items) : ""}
 <ul class="hymn-list">
 ${items.map((x) => (x.view && x.view.url ? tuneRow(x) : hymnRow(x))).join("\n")}
 </ul>
-<p class="note">${PD_NOTE} Want a song that is not here? <a href="/app">Transcribe it with NoteFusion</a>.</p>
+<p class="note">${pdNote(items)} Want a song that is not here? <a href="/app">Transcribe it with NoteFusion</a>.</p>
 ${o.carolPack ? carolPackBox() : ""}
 ${o.faq ? occasionFaq(o) : ""}
 ${browseLinks()}
@@ -177,7 +178,7 @@ ${occasions.map((o) => `    <li class="hymn-item">
       <p class="story-meta">${escapeHtml(sample(o))}</p>
     </li>`).join("\n")}
 </ul>
-<p class="note">${PD_NOTE}</p>
+<p class="note">${pdNote(occasions.flatMap((o) => o.hymns))}</p>
 ${browseLinks(path)}
 ${ctaBox("occasions")}`;
   const list = itemList(heading, occasions.map((o) => [o.url, `${o.name} hymns`]));
@@ -233,7 +234,7 @@ ${groups.map((g) => `<section class="person-works" aria-labelledby="works-${g.id
 ${g.works.map((w) => (w.kind === "hymn" ? hymnRow(w.item, { note: asNote(w) }) : tuneRow(w.item, { note: asNote(w) }))).join("\n")}
   </ul>
 </section>`).join("\n")}
-<p class="note">${PD_NOTE}</p>
+<p class="note">${pdNote(groups.flatMap((g) => g.works.map((w) => w.item)))}</p>
 ${browseLinks()}
 ${ctaBox("person")}`;
   const person = { "@context": "https://schema.org", "@type": "Person", name: p.name, url: ORIGIN + path, description: p.role, ...(p.born ? { birthDate: String(p.born) } : {}), ...(p.died ? { deathDate: String(p.died) } : {}) };

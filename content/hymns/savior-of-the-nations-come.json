@@ -21,7 +21,7 @@
       "role": "Translated (1524)"
     }
   ],
-  "textPublished": null,
+  "textPublished": 1860,
   "description": "Savior of the Nations Come in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
   "about": [
     "The words are by Ambrose of Milan. The English translation is by Martin Luther and William Morton Reynolds (1524). The tune, NUN KOMM, DER HEIDEN HEILAND, is from Walter's Geistliche Gesangbüchlein, 1524. This version of the melody and the words comes from the Open Hymnal Project."
@@ -109,9 +109,10 @@
   "sourceUrl": "http://openhymnal.org/Lyrics/Savior_Of_The_Nations_Come-Nun_Komm_Der_Heiden_Heiland.html",
   "licence": "Public domain. The Open Hymnal Project marks this hymn “copyright: public domain” (words, music and setting), and places its own editing, indexes and data files in the public domain.",
   "credits": "Melody and words from the Open Hymnal Project (openhymnal.org), edited by Brian J. Dumont; public domain.",
-  "updated": "2026-10-16",
+  "updated": "2026-11-28",
   "reviewed": false,
-  "draft": true,
+  "draft": false,
   "importedFrom": "Savior_Of_The_Nations_Come-Nun_Komm_Der_Heiden_Heiland",
-  "reviewNotes": "Held back: the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929."
+  "reviewNotes": "William M. Reynolds's translation dates from 1860, as hymnary.org gives it (hymnary.org/text/savior_of_the_nations_come_virgins_son, which marks it public domain); Reynolds died in 1876. Held back: the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929.",
+  "textPublishedBy": true
 }

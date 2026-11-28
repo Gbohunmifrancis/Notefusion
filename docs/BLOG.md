@@ -356,6 +356,12 @@ score:
   rule above from the score's own dates. Otherwise it is a draft whose `reviewNotes` say why
   (`"Held back: …"`); nothing is guessed or looked up elsewhere.
 
+A hymn the owner chooses to publish though it is not shown to be public domain carries `"rights": {"note", "decidedBy":
+"owner", "decided": "YYYY-MM-DD"}` (lib/content.mjs): the build lets it through the public-domain rule, its page prints the
+note (what is known of its copyright) and never calls it public domain (no such FAQ answer, credit line or licence in its
+structured data), and the hymnal, season, writer and credits pages say a few hymns are exceptions. The owner takes on its
+rights; the first were three held-back Christmas and Epiphany carols (28 Nov 2026).
+
 Every imported hymn is `"reviewed": false` with `"confidence": "imported, unchecked: …"`, carries
 `source`, `sourceUrl`, `licence`, `credits` and `importedFrom`, and its tune's `reviewNotes` say what
 to check. Running the importer again rewrites only the files it wrote (and removes those it no longer
