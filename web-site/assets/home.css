@@ -40,6 +40,9 @@ html { scroll-padding-top: 80px; }
 
 /* ── Hero ─────────────────────────────────────────────────────────────── */
 .hero { padding: 32px 0 64px; }
+/* While a remembered season is confirmed (assets/theme-boot.js, season.js): the words wait unseen, the box keeps its place. */
+:root[data-season-wait] .hero > * { visibility: hidden; }
+:root[data-season-wait="christmas"] .hero { background: #060a18; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: center; }
 
 .try-box { margin-top: 32px; max-width: 520px; }

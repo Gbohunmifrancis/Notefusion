@@ -242,12 +242,23 @@
         if (!only || only === season) el.hidden = false;
       });
       if (swap) swap.parentNode.replaceChild(sheet.content.cloneNode(true), swap);
+      release(season);
       if (reducedMotion()) return;
       document.querySelectorAll("[data-season-sky]").forEach(function (box, i) {
         if (season === "halloween") bats(box, 5 + i * 13); else snow(box, 7 + i * 13);
       });
     });
     document.head.appendChild(link);
+  }
+
+  /** The answer, kept for the next visit's first paint (assets/theme-boot.js); none when no season is on. */
+  function remember(season) {
+    try { if (season) localStorage.setItem("nf.web.season", JSON.stringify({ season: season, at: Date.now() })); else localStorage.removeItem("nf.web.season"); } catch (e) { /* private mode */ }
+  }
+  /** The home hero shown again (theme-boot.js held it), unless the Christmas hero is coming and lets it go itself. */
+  function release(season) {
+    if (season === "christmas" && document.getElementById("season-hero-js")) return;
+    root.removeAttribute("data-season-wait");
   }
 
   function token() {
@@ -259,8 +270,9 @@
     headers: token() ? { Authorization: "Bearer " + token() } : {}
   }).then(function (r) { return r.ok ? r.json() : null; }) : Promise.resolve(null)).then(function (answer) {
     var season = seasonOf(answer);
-    if (!season) return false;
+    remember(season);
+    if (!season) { release(null); return false; }
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { dress(season); }); else dress(season);
     return true;
-  }, function () { return false; });
+  }, function () { release(null); return false; });
 })();
