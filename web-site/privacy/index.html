@@ -303,7 +303,11 @@
     Meta has approved; we use one to tell you a sheet you sent is ready, and one for those reminders. If you turn on
     &ldquo;Security codes on WhatsApp too&rdquo; in your account settings, the one-time codes we email you, such as a
     password reset code, are also sent to your linked WhatsApp number through Meta; we keep only a note that a code was
-    sent, never the code, and you can turn it off at any time (unlinking WhatsApp turns it off too).</p>
+    sent, never the code, and you can turn it off at any time (unlinking WhatsApp turns it off too). When you write
+    something that is not a recording, a link or a hymn&rsquo;s name, our assistant answers in the chat: to write the
+    answer, your recent messages in the chat (up to ten from the last day) and, if WhatsApp is linked, your first name
+    and whether you have Pro are sent to Anthropic&rsquo;s Claude or, when it is not available, Google&rsquo;s Gemini;
+    never your email address or phone number. Each processes them on our behalf under its commercial terms.</p>
 
     <h3>Payments</h3>
     <p>On the website, Pro, the choir plan and single songs are paid for on a checkout page
@@ -443,9 +447,13 @@
       the account summary described above, to answer you (see Support chat, feedback and our assistant). It also reads
       a photo or PDF of a tonic solfa page you send to be transcribed when our own reader is unsure of it, the words you type to find a hymn on a result,
       the marks of a practice take (never its audio) to write Doh&rsquo;s tip, what you write and add in Notes with
-      the sheets it looks up for you (see Notes, our music assistant), and, when our team asks, the account
+      the sheets it looks up for you (see Notes, our music assistant), your recent WhatsApp messages to write a chat reply
+      (see WhatsApp), and, when our team asks, the account
       summary described in How we decide whom to write to. Anthropic processes it on our
       behalf under its commercial terms, which do not let it train its models on it.</li>
+      <li><strong>Google</strong> (Gemini): when Claude is not available, Google&rsquo;s Gemini model writes the WhatsApp
+      chat replies described in WhatsApp from your recent messages there and, if linked, your first name and plan;
+      never your email address or phone number. Google processes them under its paid API terms.</li>
       <li><strong>Wikimedia Foundation</strong>: Wikipedia and Wikimedia Commons receive the search words of a
       history question asked in Notes, from our server, never who asked.</li>
       <li><strong>LRCLIB</strong> (lrclib.net, a free public lyrics library): when a song you transcribe has a title and
