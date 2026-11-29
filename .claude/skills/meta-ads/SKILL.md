@@ -28,6 +28,11 @@ with the GitHub tools (`actions_run_trigger`, workflow `meta-ads.yml`, ref `main
   `/tools/tonic-solfa-converter`, `/tools/youtube-to-sheet-music`, `/tools/sheet-music-to-tonic-solfa`,
   `/tools/tonic-solfa-of-worship-songs`) or `/app`. The tool adds `utm_source=facebook&utm_medium=paid_social` and the
   campaign and ad names, so the console's Traffic page shows the visits too.
+- The one exception is click-to-WhatsApp (`ads/whatsapp-01.toml`: `destination = "whatsapp"` and a `[whatsapp]` table
+  with the number, the message typed in and the greeting): the button opens a chat with the WhatsApp bot, the ad sets
+  optimise for conversations started (`OUTCOME_ENGAGEMENT`, no dataset, no link), and `numbers` shows "WhatsApp chats"
+  and their cost. Meta refuses it until the Facebook Page is linked to that WhatsApp number. Its words say only what the
+  bot does (`WhatsAppReplies.cs`): a photo of sheet music needs an account and every carol but Silent Night is Pro's.
 - Prices differ by region (naira in Nigeria, the regional dollar set across Africa and South Asia, the standard set
   elsewhere): read `CLAUDE.md` "Billing" before writing an ad that names a price, and never promise one an ad set's
   countries won't see.

@@ -1,0 +1,56 @@
+# WhatsApp 01: click-to-WhatsApp in Nigeria. Each ad's button opens a chat with NoteFusion's WhatsApp bot, with "hi" typed
+# in, and the bot answers with what it does. Meta optimises for conversations started; `numbers` shows them as
+# "WhatsApp chats" and their cost. A small 7-day test of three pictures against each other.
+#
+# Before it can run (Meta's own rule): the Facebook Page in META_PAGE_ID must be linked to the WhatsApp number below
+# (Page settings › Linked accounts › WhatsApp, on the business portfolio that holds the WhatsApp account).
+# Check it (creates nothing):      Actions › Meta ads › check-plan, target ads/whatsapp-01.toml
+# Create it, everything PAUSED:     … launch-paused, with the owner's words in "approved"
+# Switch on:                        … activate <campaign, ad set and ad ids>, again with the owner's words
+#
+# The words only say what the bot does today (src/NoteFusion.Application/WhatsApp/WhatsAppReplies.cs): a voice note of a
+# tune comes back as tonic solfa with a PDF; a hymn's name brings its page; "alto silent night" a practice track of the
+# part (Silent Night is anyone's; every other carol is Pro's, so the ad names Silent Night only). A contact with no account
+# gets one free try; a photo of sheet music needs a free account, so no ad leads with it. No price is named anywhere.
+
+[campaign]
+name = "NoteFusion | WhatsApp chats | NG | 2026-11"   # don't rename after launch: it is how the tool finds it again
+objective = "OUTCOME_ENGAGEMENT"                       # Meta's objective for chats; ad sets optimise for CONVERSATIONS
+destination = "whatsapp"                               # the ads open a WhatsApp chat, not a page on the site
+special_category = []
+
+[whatsapp]
+number = "+2349157581398"                              # NoteFusion's WhatsApp Business number (the bot)
+message = "hi"                                         # typed in for them when the chat opens: the bot's help comes back
+greeting = "Welcome to NoteFusion. Tap send and I'll show you how to get any tune in tonic solfa."
+
+[[adset]]
+name = "Chats · NG"
+daily_budget_usd = 5                                   # with launch-01's $5 the account stays well under META_ADS_MAX_DAILY_USD
+countries = ["NG"]                                     # Nigeria first; Ghana and the rest once the cost of a chat is known
+age_min = 18
+
+[[ad]]
+name = "W1 · hum it on WhatsApp"
+adset = "Chats · NG"
+type = "image"
+image_url = "https://notefusion.studio/assets/og-card.jpg"          # the site's share card: "Hear it. See it. Notate it."
+title = "Hum a tune. Get the solfa on WhatsApp."
+text = """Send NoteFusion a voice note on WhatsApp. Hum it, sing it or play it, and the tonic solfa comes back in the chat, with a PDF to print for your choir. Your first one needs no account."""
+
+[[ad]]
+name = "W2 · a hymn's name or a song link"
+adset = "Chats · NG"
+type = "image"
+image_url = "https://notefusion.studio/assets/shot-sheet-light-960.jpg"   # a sheet open in the app (Amazing Grace)
+title = "Type a hymn. Get its solfa."
+text = """Type a hymn's name on WhatsApp, like Amazing Grace, and NoteFusion sends you its page: the solfa, the words and a piano to sing along with. Got a song on YouTube or Spotify? Paste the link and get its tune in tonic solfa."""
+
+# Seasonal: pause it after Christmas.
+[[ad]]
+name = "W3 · alto silent night"
+adset = "Chats · NG"
+type = "image"
+image_url = "https://notefusion.studio/email/xmas-carols.jpg"       # "Carols in Tonic Solfa": the carol pages the hymn reply links
+title = "Your carol part, on WhatsApp."
+text = """Learning your part for the carol service? Send "alto silent night" to NoteFusion on WhatsApp and get the alto as a practice track to sing along with. Soprano, tenor and bass work the same way."""
