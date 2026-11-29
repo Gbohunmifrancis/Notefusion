@@ -19,7 +19,7 @@ public interface ITokenIssuer
     /// The admin session the tokens belong to (<see cref="AdminSession"/>): written as the access token's <c>sid</c> and
     /// kept on the refresh token, so ending the session refuses both. A refresh passes the spent token's own.
     /// </param>
-    TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null);
+    TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null, DateTime? signedInAtUtc = null);
 
     /// <summary>
     /// <see cref="Issue"/> for a fresh sign-in, recorded in the account's activity (<see cref="UserActivity.SignIn"/>,

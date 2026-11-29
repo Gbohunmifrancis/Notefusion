@@ -2579,6 +2579,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("SessionId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("SignedInAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -3631,6 +3634,16 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("PasswordResetCodeAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PasswordResetCodeExpiry")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime?>("PasswordResetTokenExpiry")
                         .HasColumnType("timestamp with time zone");
 
@@ -4052,6 +4065,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RemindersFromUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SecurityCodesFromUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("UserId")

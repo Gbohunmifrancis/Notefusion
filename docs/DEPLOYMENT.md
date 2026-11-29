@@ -605,11 +605,25 @@ Pro) then apply. Code: `Application/WhatsApp`, `Infrastructure/WhatsApp` (`Graph
 | `WHATSAPP_VERIFY_TOKEN` (secret) | `WhatsApp__VerifyToken` | — | Echoed to Meta when it checks the webhook address. |
 | `WHATSAPP_READY_TEMPLATE` (var) | `WhatsApp__ReadyTemplate` | — (off) | The approved "sheet ready" template's name, below. |
 | `WHATSAPP_REMINDER_TEMPLATE` (var) | `WhatsApp__ReminderTemplate` | — (off) | The approved practice reminder template's name, below. |
+| `WHATSAPP_CODE_TEMPLATE` (var) | `WhatsApp__CodeTemplate` | — (off) | The approved security code template's name (category Authentication), below. |
 
-All seven are read as a repository variable or a secret (either works); EC2's deploy (`deploy.yml`) and Railway's
+All eight are read as a repository variable or a secret (either works); EC2's deploy (`deploy.yml`) and Railway's
 (`ops/env/api.map`) pass them on. Also read, with defaults: `WhatsApp__ApiVersion` (`v27.0`), `WhatsApp__SiteUrl`
 (`https://notefusion.studio`), `WhatsApp__MessagesPerContactPerHour` (20), `WhatsApp__TemplateLanguage` (`en`). The
 worker's line on System Health is `WhatsApp`; a failed delivery Meta reports is logged with Meta's error code.
+
+**The chat.** A text that is no command, link, carol part track or hymn's name gets a short conversational reply
+(`WhatsAppChatWriter`, rules in `Application/WhatsApp/whatsapp-writer.md`). Who writes it, in order: Claude while
+`Anthropic__ApiKey` is set (the key the Social page and Notes use; `Anthropic__Model`); else, or when Claude fails,
+Gemini while `Gemini__ApiKey` is set (the blog's key: `Gemini__Model`, then `Gemini__FallbackModels`, one try each, on a
+client of its own, `OutboundResilience.WhatsAppChat`, 30 s); else fixed replies in code (`WhatsAppChatRules`), so the bot
+always answers and never with an error. A contact gets at most `WhatsApp__ChatRepliesPerDay` (30) replies a UTC day when
+linked to an account and `WhatsApp__ChatRepliesPerDayUnlinked` (10) when not (counted from the outgoing rows
+`chat_claude|chat_gemini|chat_rules`; 0 turns the chat off), then one line that day saying voice notes and hymns by name
+still work (`chat_limit`); the hourly cap above still applies. The model is given the message, the person's own words
+of the past day (our replies only by kind; their words are never kept) and, when linked, the account's first name and
+plan, never an email address or a number; whatever it writes has addresses and numbers taken out. The console's
+WhatsApp page counts the replies by who wrote them, never their words.
 
 **The 24-hour window and templates.** Replies are free-form only within 24 hours of the person's last message (Meta's
 rule). Past it only an approved template may go, and Meta charges for each one delivered; nothing is sent past the
@@ -625,6 +639,18 @@ templates › Create template, language English, then put each name in its varia
   `practice_reminder`. Body, e.g.: `Hi {{1}}, Doh here! Your practice streak is {{2}} days. Two minutes of singing
   today keeps it going.` (samples `Ada`, `3`). No button needed. Sent only to a linked number that sent `remind me`,
   outside the window; inside it the reminder is a plain message in Doh's words.
+- **Security code** — category **Authentication** (Meta requires it for one-time codes, inside the window too), name
+  `security_code`, language English (the same code as `WhatsApp__TemplateLanguage`). Its body is Meta's own and cannot be
+  edited: `*{{1}}* is your verification code.` Tick **Add security recommendation** ("For your security, do not share this
+  code.") and **Add expiry time for the code**, 15 minutes (a reset code lives 15 minutes). Code delivery setup: **Copy
+  code**, button text `Copy code`. Optionally set the message validity period to 10 minutes, so a code Meta could not
+  deliver in time is dropped. The sample code: `123456`. Sent only to an account that linked its number and turned on
+  "Security codes on WhatsApp too" (web Account settings, `GET|PUT /api/me/security-codes`; turning it on wants the
+  password, or for a Google account a sign-in in the last 10 minutes, the token's `auth_time`, and a number linked a day
+  or more), never to a number that sent
+  STOP, at most 8 a day an account: the password reset's six-digit code (typed on `/reset-password`, beside the emailed
+  link, which still goes) and an admin's phone code (the email still goes; never for an admin with a passkey, whose code
+  stays in the console). Unset, the switch is not offered and nothing is sent.
 
 **Practice reminders.** `remind me` (a linked number only; others are sent the link first) turns them on and `reminders
 off` turns them off (`WhatsAppContact.RemindersFromUtc`; unlinking turns them off too). Every 10 minutes the worker

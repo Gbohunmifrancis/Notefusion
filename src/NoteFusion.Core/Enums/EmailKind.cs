@@ -101,4 +101,9 @@ public enum EmailKind
     /// Christmas emails): marketing mail, held by the quota like offers.
     /// </summary>
     Announcement = 22,
+
+    // Essential account mail again (an account's own security notice, as a reset link is).
+
+    /// <summary>A notice to the account's own inbox that its security settings changed (security codes now also go to WhatsApp).</summary>
+    SecurityNotice = 23,
 }

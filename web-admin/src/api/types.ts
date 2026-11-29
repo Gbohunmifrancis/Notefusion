@@ -2360,6 +2360,8 @@ export interface WhatsAppAnalytics {
   remindersSent: number;
   topFailures: { code: string; count: number }[];
   recent: WhatsAppConversation[];
+  /** The chat's replies of the 14 days by who wrote them; capsReached = "that's all for today" lines sent. Never their words. */
+  chat: { replies: number; byClaude: number; byGemini: number; byRules: number; capsReached: number };
 }
 
 export interface WhatsAppConversation {

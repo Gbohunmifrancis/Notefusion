@@ -178,14 +178,15 @@ public class WhatsAppConversationTests
     }
 
     [Fact]
-    public async Task Words_that_name_no_hymn_are_told_so()
+    public async Task Words_that_name_no_hymn_are_the_chat_not_a_hymn_search()
     {
         using var w = new WhatsAppWorld();
         await w.IngestAsync(Payloads.Text("wamid.H2", "zzqx flurb wobble"));
 
         await w.ProcessAsync();
 
-        Assert.Equal(WhatsAppReplies.HymnNotFound("zzqx flurb wobble"), w.Client.Texts.Single().Body);
+        Assert.Equal(WhatsAppChatRules.Fallback, w.Client.Texts.Single().Body);
+        Assert.Empty(w.Client.Documents);
     }
 
     [Fact]

@@ -55,11 +55,14 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
     private readonly IDateTimeProvider _clock;
     private readonly IQuotaGate? _gate;
     private readonly ConsolePasskeyRule _passkeys;
+    private readonly Auth.Services.WhatsAppSecurityCodes? _whatsApp;
 
     public RequestAdminCodeCommandHandler(
         IApplicationDbContext db, ICurrentUser caller, IPasswordHasher hasher, IAdminPhoneLock phoneLock,
-        IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null)
+        IEmailSender email, IDateTimeProvider clock, IQuotaGate? gate = null, ConsolePasskeyRule? passkeys = null,
+        Auth.Services.WhatsAppSecurityCodes? whatsApp = null)
     {
+        _whatsApp = whatsApp;
         _passkeys = passkeys ?? new ConsolePasskeyRule(db);
         _db = db;
         _caller = caller;
@@ -97,6 +100,9 @@ public sealed class RequestAdminCodeCommandHandler : IRequestHandler<RequestAdmi
         await _email.SendAdminCodeAsync(
             new EmailRecipient(user.Value.Email, user.Value.FullName), code.Code,
             setup: request.Purpose == AdminPhoneLockRules.PurposeSetup, ct);
+        // The same code to the admin's WhatsApp too, when they turned that on; after the email, which it never holds up.
+        if (_whatsApp is not null && await _whatsApp.TargetAsync(userId, ct) is { } contact)
+            await _whatsApp.SendAsync(contact, code.Code, ct);
         return new AdminCodeSentDto(code.CodeId, AdminPhoneLockRules.MaskEmail(user.Value.Email), code.ExpiresAtUtc);
     }
 }

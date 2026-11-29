@@ -51,6 +51,15 @@ public interface IWhatsAppClient
         WhatsAppRecipient to, string name, string language, IReadOnlyList<string> bodyParams, string? urlButtonSuffix,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// A one-time code in an approved Authentication template (a Copy code button): Meta wants the code twice, as the
+    /// body's <c>{{1}}</c> and as the button's value (the button is sent as <c>sub_type</c> "url", index 0, as Meta turns
+    /// a copy-code button into one). Never logged.
+    /// </summary>
+    Task<Result<string>> SendAuthCodeAsync(
+        WhatsAppRecipient to, string templateName, string language, string code, CancellationToken ct = default)
+        => SendTemplateAsync(to, templateName, language, [code], code, ct);
+
     /// <summary>Marks a message read (the blue ticks) and, with <paramref name="typing"/>, shows "typing…" for up to 25 s.</summary>
     Task<Result> MarkReadAsync(string waMessageId, bool typing, CancellationToken ct = default);
 

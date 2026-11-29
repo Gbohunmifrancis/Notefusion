@@ -18,6 +18,10 @@
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/site-pages.css?v=7">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
+<style>
+  /* The code from WhatsApp: a text field shaped as the page's email and password fields are. */
+  .site-page-main #code { display: block; width: 100%; min-height: 44px; margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--page-input-line); border-radius: var(--r-sm); background: var(--page-input-bg); color: var(--page-navy); font: inherit; font-size: 20px; letter-spacing: .25em; }
+</style>
 </head>
 <body class="site-document site-document--reset">
 
@@ -51,9 +55,18 @@
     <div id="done" class="notice good" role="alert" hidden></div>
 
     <form id="form" novalidate hidden>
-      <p>Setting a new password for <strong id="who"></strong>.</p>
+      <p id="for-who">Setting a new password for <strong id="who"></strong>.</p>
       <!-- The account's address for password managers, so the new password is saved under it (shown above). -->
       <input id="username" type="email" autocomplete="username" hidden>
+
+      <!-- With no link: the six-digit code sent to WhatsApp (an account that turned "Security codes on WhatsApp too" on). -->
+      <div id="code-fields" hidden>
+        <label for="email-in">Your email</label>
+        <input id="email-in" type="email" autocomplete="username" inputmode="email" maxlength="254">
+        <label for="code">Code from WhatsApp</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" aria-describedby="code-hint">
+        <p class="hint" id="code-hint">The six digits we sent to your WhatsApp. They work for 15 minutes.</p>
+      </div>
 
       <label for="pw">New password</label>
       <span class="pw-wrap"><input id="pw" type="password" autocomplete="new-password" minlength="8" required aria-describedby="pw-hint"><button class="pw-eye" type="button" data-eye="pw" aria-label="Show password" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-eye"/></svg></button></span>
@@ -133,6 +146,10 @@
   var params = new URLSearchParams(window.location.search);
   var token = params.get("token") || "";
   var email = params.get("email") || "";
+  // No token: the code sent to WhatsApp is typed here instead (the address may come along from the sign-in screen).
+  var byCode = !token;
+  var emailIn = document.getElementById("email-in");
+  var codeIn = document.getElementById("code");
 
   // Strip the token from the address bar. It is a single-use credential and the URL
   // is the one part of this page that leaks: into history, into a shared screenshot,
@@ -141,7 +158,17 @@
     window.history.replaceState(null, "", window.location.pathname);
   }
 
-  if (!token || !email) {
+  if (byCode) {
+    document.getElementById("lede").textContent =
+      "Enter the code we sent to your WhatsApp, then choose a new password. No code? Open the link in the email instead.";
+    document.getElementById("for-who").hidden = true;
+    var hiddenUser = document.getElementById("username");
+    hiddenUser.parentNode.removeChild(hiddenUser); // the email field below is the address password managers save under
+    document.getElementById("code-fields").hidden = false;
+    emailIn.value = email;
+    form.hidden = false;
+    (email ? codeIn : emailIn).focus();
+  } else if (!email) {
     document.getElementById("lede").textContent =
       "This link is missing something.";
     fail(
@@ -152,11 +179,12 @@
       "<strong>Forgot password</strong>.</p>"
     );
     return;
+  } else {
+    document.getElementById("who").textContent = email;
+    document.getElementById("username").value = email;
+    form.hidden = false;
   }
-
-  document.getElementById("who").textContent = email;
-  document.getElementById("username").value = email;
-  form.hidden = false;
+  codeIn.addEventListener("input", function () { codeIn.value = codeIn.value.replace(/\D/g, "").slice(0, 6); });
 
   /**
    * The two checks as each field is left, under the field, not only once the form is sent: a short password, and a
@@ -203,6 +231,20 @@
     event.preventDefault();
     errorBox.hidden = true;
 
+    if (byCode) {
+      email = emailIn.value.trim();
+      if (!email || email.indexOf("@") < 1) {
+        fail("<p>Enter the email address of your account.</p>");
+        emailIn.focus();
+        return;
+      }
+      if (!/^[0-9]{6}$/.test(codeIn.value)) {
+        fail("<p>The code is the six digits we sent to your WhatsApp.</p>");
+        codeIn.focus();
+        return;
+      }
+    }
+
     // Checked here as well as by the API: the API cannot see the confirm field at all,
     // and a mismatch caught after the token is spent leaves the user with a password
     // they did not mean to set and no second link.
@@ -223,7 +265,9 @@
     fetch(API + "/api/auth/reset-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, token: token, newPassword: pw.value })
+      body: JSON.stringify(byCode
+        ? { email: email, code: codeIn.value, newPassword: pw.value }
+        : { email: email, token: token, newPassword: pw.value })
     }).then(function (response) {
       // 204 is the success contract. Anything else carries an ApiError envelope
       // {code, message, details?}; problemLines decides what of it is shown.
@@ -240,6 +284,7 @@
       submit.textContent = "Set new password";
       showLines(errorBox, problemLines(err, "Something went wrong setting your password. Try again in a moment."));
       if (err && err.body && err.body.code === "AUTH_INVALID_RESET_TOKEN") offerNewLink();
+      if (err && err.body && err.body.code === "AUTH_INVALID_RESET_CODE") offerNewLink(true);
     });
   });
 
@@ -247,11 +292,13 @@
    * An old or used link: "Request a new one" came with nothing to press. The form goes (this link cannot set a
    * password), and one button sends a fresh link to the same address.
    */
-  function offerNewLink() {
-    form.hidden = true;
+  function offerNewLink(keepForm) {
+    // A wrong code may be retyped (it allows a few tries), so the form stays; a dead link cannot set a password.
+    if (!keepForm) form.hidden = true;
+    var label = keepForm ? "Send me a new link and code" : "Email me a new link";
     var again = document.createElement("button");
     again.type = "submit"; // outside any form it submits nothing; the type gives it the page's one button style
-    again.textContent = "Email me a new link";
+    again.textContent = label;
     again.addEventListener("click", function () {
       again.disabled = true;
       again.textContent = "Sending…";
@@ -264,12 +311,14 @@
         errorBox.hidden = true;
         doneBox.innerHTML = "";
         var p = document.createElement("p");
-        p.textContent = "A new link is on its way to " + email + ". It works once, for an hour.";
+        p.textContent = keepForm
+          ? "If " + email + " has an account, a new link is on its way, and a new code on WhatsApp if you turned that on."
+          : "A new link is on its way to " + email + ". It works once, for an hour.";
         doneBox.appendChild(p);
         doneBox.hidden = false;
       }, function () { throw { status: 0, body: null }; }).catch(function (e) {
         again.disabled = false;
-        again.textContent = "Email me a new link";
+        again.textContent = label;
         showLines(errorBox, problemLines(e, "We couldn't send a new link just now. Try again in a moment."));
         errorBox.appendChild(again);
       });

@@ -358,6 +358,21 @@ internal static class OutboundResilience
         BreakDuration = TimeSpan.FromMinutes(1),
     };
 
+    /// <summary>
+    /// Gemini writing a WhatsApp chat reply: a short answer someone is waiting for, so half a minute at most, never
+    /// repeated here (the chat moves to the next model, then to its rules). A breaker of its own, so the chat never
+    /// closes the blog's drafts or the other way round; busy answers do not count against it.
+    /// </summary>
+    public static readonly OutboundResilienceOptions WhatsAppChat = new()
+    {
+        Provider = OutboundProviders.WhatsAppChat,
+        AttemptTimeout = TimeSpan.FromSeconds(25),
+        TotalTimeout = TimeSpan.FromSeconds(30),
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(2),
+        BusyCountsAsFailure = false,
+    };
+
     /// <summary>The scheduled posts' files (up to 95 MB) in and out of the file store: ten minutes, nothing repeated.</summary>
     public static readonly OutboundResilienceOptions SocialFiles = new()
     {

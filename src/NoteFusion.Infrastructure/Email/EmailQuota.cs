@@ -82,7 +82,8 @@ public sealed class EmailQuota : IEmailQuota
                 s => s.RecipientHash == inbox && s.SentAtUtc > dayAgo
                     && (s.Kind == EmailKind.Verification || s.Kind == EmailKind.AccountAlreadyExists
                         || s.Kind == EmailKind.PasswordReset || s.Kind == EmailKind.PasswordChanged
-                        || s.Kind == EmailKind.PaymentFailed || s.Kind == EmailKind.AccountDeletion), ct);
+                        || s.Kind == EmailKind.PaymentFailed || s.Kind == EmailKind.AccountDeletion
+                        || s.Kind == EmailKind.SecurityNotice), ct);
             if (toInbox < EmailBudget.PerRecipientDaily)
                 return true;
             // The address stays out of the log, as it stays out of the table.

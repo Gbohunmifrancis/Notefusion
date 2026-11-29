@@ -322,6 +322,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `tipWhatsApp: true`, `DeviceToken.TipWhatsApp`); the launch post `tonic-solfa-on-whatsapp` (migration
   `PublishWhatsAppLaunchPost`); and click-to-WhatsApp ads (`tools/ads/meta_ads.py`, a plan's `destination = "whatsapp"`
   and `[whatsapp]` table; `ads/whatsapp-01.toml`, created paused; the ads' Page must be linked to the number).
+  The bot talks (`WhatsAppChat.cs`, prompt `whatsapp-writer.md`): text is a hymn lookup only when confident
+  (`WhatsAppHymnTitles.Confident`: every significant word of a 2+-word title, at most one extra, or 3+ words of a first
+  line in order covering 60%; request words dropped first), else a chat reply written by `IClaude` when Ready, else
+  Gemini (`WhatsAppGeminiClient`, the blog's key and fallback models, its own breaker), else fixed replies in code; from
+  the person's last 10 messages of 24 h (only their own words are stored) and a linked account's first name and plan,
+  never an email or number (scrubbed from the output too), ≤ 600 characters; topic questions get only real catalogue
+  hymns (`ForTopic`, slugs checked). Caps a UTC day: `WhatsApp__ChatRepliesPerDay` 30 linked, `…Unlinked` 10 (0 off),
+  counted from `chat_claude|chat_gemini|chat_rules` rows, then one `chat_limit` line. Security codes on WhatsApp
+  (`Auth/Services/WhatsAppSecurityCodes.cs`, `Me/SecurityCodes.cs`, `GET/PUT /api/me/security-codes`): opt-in
+  (`WhatsAppContact.SecurityCodesFromUtc`, off on unlink or STOP), only with `WhatsApp__CodeTemplate` (an approved
+  Authentication template, `security_code`: the code in the body and the copy-code button, `SendAuthCodeAsync`); turning
+  it on needs the password (sign-in lockout counted) or, without one, a sign-in in 10 minutes (`auth_time` claim, kept
+  through refreshes by `RefreshToken.SignedInAtUtc`; `REAUTH_REQUIRED`), and a number linked a day ago
+  (`WHATSAPP_CODES_TOO_SOON`); an inbox notice says it was turned on. Email always goes too; WhatsApp is a copy: the admin
+  phone code (never for a passkey admin) and a 6-digit forgot-password code (15 min, 5 tries, `User.PasswordResetCode*`,
+  made only when it is sent, using it spends the link and the reverse; `/reset-password` takes it, `AUTH_INVALID_RESET_CODE`);
+  at most 8 a day an account; the code is never logged or stored.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off

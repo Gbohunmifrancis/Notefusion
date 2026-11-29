@@ -285,6 +285,7 @@ services:
       WhatsApp__VerifyToken: ${WhatsApp__VerifyToken:-}
       WhatsApp__ReadyTemplate: ${WhatsApp__ReadyTemplate:-}
       WhatsApp__ReminderTemplate: ${WhatsApp__ReminderTemplate:-}
+      WhatsApp__CodeTemplate: ${WhatsApp__CodeTemplate:-}
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-}
       Gemini__FallbackModels: ${Gemini__FallbackModels:-}

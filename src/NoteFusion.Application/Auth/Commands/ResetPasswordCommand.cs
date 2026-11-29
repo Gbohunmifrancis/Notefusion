@@ -18,17 +18,31 @@ namespace NoteFusion.Application.Auth.Commands;
 /// session: a reset is how someone takes an account back, so a session opened with the old password
 /// must not outlive it.
 /// </summary>
+/// <remarks>
+/// Takes either the emailed link's <paramref name="Token"/> or the six-digit <paramref name="Code"/> sent to the account's
+/// WhatsApp (when it turned that on), never both. A code that is wrong, expired, used, or guessed at
+/// <see cref="NoteFusion.Core.Entities.User.MaxPasswordResetCodeAttempts"/> times answers <c>AUTH_INVALID_RESET_CODE</c>,
+/// as an unknown address does.
+/// </remarks>
 public sealed record ResetPasswordCommand(
     string Email,
-    string Token,
-    string NewPassword) : IRequest<Result<Unit>>;
+    string? Token,
+    string NewPassword,
+    string? Code = null) : IRequest<Result<Unit>>;
 
 public sealed class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordCommand>
 {
     public ResetPasswordCommandValidator()
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
-        RuleFor(x => x.Token).NotEmpty();
+        RuleFor(x => x)
+            .Must(x => string.IsNullOrWhiteSpace(x.Token) != string.IsNullOrWhiteSpace(x.Code))
+            .OverridePropertyName("token")
+            .WithMessage("Use the link from the email or the code we sent, one of the two.");
+        RuleFor(x => x.Code)
+            .Must(c => c!.Trim().Length == 6 && c.Trim().All(char.IsAsciiDigit))
+            .When(x => !string.IsNullOrWhiteSpace(x.Code))
+            .WithMessage("The code is the six digits we sent.");
         RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8);
     }
 }
@@ -61,13 +75,23 @@ public sealed class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordC
 
         // Avoid revealing whether the email is registered. Token mismatch and unknown email
         // both return the same generic error.
+        var byCode = !string.IsNullOrWhiteSpace(request.Code);
         if (user is null)
-            return AuthErrors.InvalidResetToken;
+            return byCode ? AuthErrors.InvalidResetCode : AuthErrors.InvalidResetToken;
 
-        var tokenHash = HashToken(request.Token);
-
-        if (!user.ConsumePasswordResetToken(tokenHash, newPasswordHash, _clock.UtcNow))
+        if (byCode)
+        {
+            if (!user.ConsumePasswordResetCode(HashToken(request.Code!.Trim()), newPasswordHash, _clock.UtcNow))
+            {
+                // A wrong guess is counted (and the fifth burns the code), so the count is saved even on a refusal.
+                await _db.SaveChangesAsync(cancellationToken);
+                return AuthErrors.InvalidResetCode;
+            }
+        }
+        else if (!user.ConsumePasswordResetToken(HashToken(request.Token!), newPasswordHash, _clock.UtcNow))
+        {
             return AuthErrors.InvalidResetToken;
+        }
 
         await RefreshTokenRevocation.RevokeAllAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
         // An admin's remembered browsers and phone keys open the console without the password: they go with it.

@@ -51,11 +51,33 @@ public sealed class WhatsAppSettings
     /// </summary>
     public string ReminderTemplate { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The approved Authentication template (WhatsApp Manager, category Authentication, a Copy code button) that carries a
+    /// security code to an account that asked for its codes here too: the code is the body's <c>{{1}}</c> and the button's
+    /// value. Sent inside the window as well, as Meta wants one-time codes in that category. Empty: off.
+    /// </summary>
+    public string CodeTemplate { get; init; } = string.Empty;
+
     /// <summary>The templates' language code as approved ("en").</summary>
     public string TemplateLanguage { get; init; } = "en";
 
     /// <summary>Part tracks one contact may be sent in a day (a rolling 24 hours).</summary>
     public int PartTracksPerContactPerDay { get; init; } = 10;
+
+    /// <summary>
+    /// Chat replies (<see cref="WhatsAppIntentKind.Chat"/>) one contact linked to an account is sent in a UTC day
+    /// (<c>WhatsApp__ChatRepliesPerDay</c>); past it, one line a day saying what still works, then nothing for chat.
+    /// </summary>
+    public int ChatRepliesPerDay { get; init; } = 30;
+
+    /// <summary>The same for a contact not linked to an account (<c>WhatsApp__ChatRepliesPerDayUnlinked</c>).</summary>
+    public int ChatRepliesPerDayUnlinked { get; init; } = 10;
+
+    /// <summary>
+    /// The Gemini models the chat asks in turn when Claude is not set up or fails: the blog's <c>Gemini__Model</c> then
+    /// its <c>Gemini__FallbackModels</c>. Empty: Gemini is never asked.
+    /// </summary>
+    public IReadOnlyList<string> ChatGeminiModels { get; init; } = [];
 
     /// <summary>On, and every secret it needs present.</summary>
     public bool Ready => Enabled

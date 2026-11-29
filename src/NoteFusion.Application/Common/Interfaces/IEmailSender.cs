@@ -184,6 +184,15 @@ public interface IEmailSender
         CancellationToken ct = default)
         => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
 
+    /// <summary>
+    /// A notice to the account's own inbox that a security setting changed (its security codes now also go to WhatsApp):
+    /// the custom layout, counted as <see cref="NoteFusion.Core.Enums.EmailKind.SecurityNotice"/>, account mail.
+    /// </summary>
+    Task SendSecurityNoticeAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => SendCustomEmailAsync(to, subject, heading, bodyHtml, ctaText, ctaUrl, ct);
+
     /// <summary>The domain every email goes from; a letter's From is a name on it ("notefusion.studio").</summary>
     string SendingDomain { get; }
 

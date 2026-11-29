@@ -108,3 +108,4 @@ WhatsApp__AppSecret                    WHATSAPP_APP_SECRET
 WhatsApp__VerifyToken                  WHATSAPP_VERIFY_TOKEN
 WhatsApp__ReadyTemplate                WHATSAPP_READY_TEMPLATE
 WhatsApp__ReminderTemplate             WHATSAPP_REMINDER_TEMPLATE
+WhatsApp__CodeTemplate                 WHATSAPP_CODE_TEMPLATE

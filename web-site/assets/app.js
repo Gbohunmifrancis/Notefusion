@@ -636,6 +636,20 @@
     hint.classList.toggle("ok", met);
     hint.querySelector("use").setAttribute("href", "/assets/icons.svg#i-" + (met ? "check" : "minus"));
   });
+  /**
+   * After Forgot password: the link is on its way by email, and to WhatsApp as a code for an account that turned that on
+   * (said for every address alike, so it tells nothing). The code is typed on the reset page.
+   */
+  function resetSent(email) {
+    var box = $("auth-alert");
+    alertIn(box, "success", "If that address has an account, a reset link is on its way by email, and a code on WhatsApp if you turned that on.");
+    var a = document.createElement("a");
+    a.href = "/reset-password?email=" + encodeURIComponent(email);
+    a.textContent = "Got a code? Enter it here";
+    var p = document.createElement("p");
+    p.appendChild(a);
+    box.appendChild(p);
+  }
   $("forgot").addEventListener("click", function () {
     var email = $("login-email").value.trim(), btn = $("forgot");
     if (!email) { alertIn($("auth-alert"), "info", "Type your email above, then press Forgot password."); $("login-email").focus(); return; }
@@ -645,7 +659,7 @@
     request("/api/auth/forgot-password", { method: "POST", anonymous: true, body: { email: email } })
       .then(function () {
         track("Asked for a password reset");
-        alertIn($("auth-alert"), "success", "If that address has an account, a reset link is on its way.");
+        resetSent(email);
         $("auth-alert").scrollIntoView({ block: "nearest", behavior: glide() }); // asked from under the password, it may be out of sight
       })
       .catch(function (err) { track("Password reset request failed", failCode(err)); alertIn($("auth-alert"), "danger", err.message || "Could not send the reset email."); })
@@ -2023,6 +2037,7 @@
     google ? show($("acct-password-google")) : hide($("acct-password-google"));
     loadEmailPrefs();
     loadHelpImprove();
+    loadSecurityCodes();
     if (tipState === null) loadTip(); else renderTipsSwitch();
   }
 
@@ -2057,7 +2072,7 @@
     openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; });
   }
   $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
-  ["name-dialog", "password-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
+  ["name-dialog", "password-dialog", "codes-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
     var el = $(id);
     el.addEventListener("click", function (e) { if (e.target === el || e.target.closest("[data-close]")) closeDialog(); });
     el.addEventListener("keydown", function (e) {
@@ -2199,6 +2214,86 @@
       .then(function (state) { tipState = state || { enabled: want, tip: null }; track(want ? "Tips on" : "Tips off"); })
       .catch(function () { tipState = before; showToast("That didn't save. Check your connection and try again."); })
       .finally(function () { renderTip(); renderTipsSwitch(); });
+  });
+
+  /**
+   * "Security codes on WhatsApp too" (GET/PUT /api/me/security-codes): `{available, enabled, number}`, null until read. The
+   * group shows only while the account has a linked WhatsApp number to send codes to.
+   */
+  var securityCodes = null;
+  function renderSecurityCodes() {
+    var s = $("acct-codes"), on = !!(securityCodes && securityCodes.enabled);
+    if (!securityCodes || !securityCodes.available) { hide($("acct-codes-group")); return; }
+    show($("acct-codes-group"));
+    s.disabled = false;
+    s.setAttribute("aria-checked", String(on));
+    $("acct-codes-note").textContent = "A code to reset your password also goes to your WhatsApp" +
+      (securityCodes.number ? " (" + securityCodes.number + ")" : "") + ". The email still comes too.";
+  }
+  function loadSecurityCodes() {
+    var at = epoch;
+    request("/api/me/security-codes").then(function (p) {
+      if (at !== epoch || !p) return;
+      securityCodes = p; renderSecurityCodes();
+    }, function () { /* the group stays as it was */ });
+  }
+  /**
+   * Saves the switch. Off needs nothing more; on proves the person: the password (asked in #codes-dialog) or, for an
+   * account without one, a sign-in in the last 10 minutes (REAUTH_REQUIRED: "Sign in again to turn this on").
+   */
+  function saveSecurityCodes(want, password) {
+    var before = securityCodes, body = { enabled: want };
+    if (password) body.password = password;
+    $("acct-codes").disabled = true;
+    return request("/api/me/security-codes", { method: "PUT", body: body })
+      .then(function (p) {
+        securityCodes = p || { available: true, enabled: want, number: before.number, asksPassword: before.asksPassword };
+        track(want ? "WhatsApp codes on" : "WhatsApp codes off");
+        if (want) showToast("Your security codes now go to WhatsApp too.");
+      })
+      .catch(function (err) {
+        securityCodes = before;
+        if (err && err.code === "REAUTH_REQUIRED") {
+          confirmDialog("Sign in again to turn this on",
+            "For your security, this needs a sign-in from the last 10 minutes. Sign out, sign in again, then turn it on.",
+            "Sign out", function () { $("signout").click(); }, true);
+          return;
+        }
+        throw err;
+      })
+      .finally(renderSecurityCodes);
+  }
+  $("acct-codes").addEventListener("click", function () {
+    if (!securityCodes || !securityCodes.available) return;
+    var want = !securityCodes.enabled;
+    if (want && securityCodes.asksPassword) {
+      clearFieldError("codes-password"); $("codes-password").value = ""; $("codes-password").type = "password";
+      openDialog("codes-dialog", "codes-password");
+      return;
+    }
+    saveSecurityCodes(want).catch(function (err) {
+      showToast((err && err.message) || "That didn't save. Check your connection and try again.");
+    });
+  });
+  $("codes-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    clearFieldError("codes-password");
+    var password = $("codes-password").value;
+    if (!password) { fieldError("codes-password", "Enter your password."); $("codes-password").focus(); return; }
+    var btn = $("codes-save"), done = waitLabel(btn, "Turning on…");
+    btn.disabled = true;
+    saveSecurityCodes(true, password)
+      .then(function () { closeDialog(); })
+      .catch(function (err) {
+        if (err && (err.code === "AUTH_CURRENT_PASSWORD_INCORRECT" || err.code === "AUTH_PASSWORD_REQUIRED")) {
+          fieldError("codes-password", err.code === "AUTH_PASSWORD_REQUIRED" ? "Enter your password." : "That password isn't right.");
+          $("codes-password").focus();
+          return;
+        }
+        closeDialog();
+        showToast((err && err.message) || "That didn't save. Check your connection and try again.");
+      })
+      .finally(function () { done(); btn.disabled = false; });
   });
 
   /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): null until Account has read it. */

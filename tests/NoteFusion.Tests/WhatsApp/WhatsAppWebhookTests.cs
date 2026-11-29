@@ -118,9 +118,9 @@ public class WhatsAppWebhookTests
         => Assert.Equal(kind, WhatsAppRouter.Route(Row("text", text), optedOut: false).Kind);
 
     [Fact]
-    public void A_long_text_is_not_a_hymn_search_and_a_link_is_passed_on_bare()
+    public void A_long_text_is_the_chat_not_a_hymn_search_and_a_link_is_passed_on_bare()
     {
-        Assert.Equal(WhatsAppIntentKind.Help, WhatsAppRouter.Route(Row("text", new string('a', 81)), false).Kind);
+        Assert.Equal(WhatsAppIntentKind.Chat, WhatsAppRouter.Route(Row("text", new string('a', 81)), false).Kind);
         var link = WhatsAppRouter.Route(Row("text", "check (https://open.spotify.com/track/xyz)."), false);
         Assert.Equal("https://open.spotify.com/track/xyz", link.Url);
     }

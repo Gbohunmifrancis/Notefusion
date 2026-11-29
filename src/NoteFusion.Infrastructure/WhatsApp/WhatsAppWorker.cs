@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
@@ -99,6 +100,12 @@ public static class WhatsAppDependencyInjection
         var settings = ResolveSettings(configuration);
         services.AddSingleton(settings);
         services.AddSingleton<ISolfaSheetPdf, SolfaSheetPdf>();
+
+        // The chat's replies: Claude (IClaude, Anthropic__ApiKey), else Gemini on a client of its own (Gemini__ApiKey,
+        // the blog's models; short timeouts and a breaker apart from the blog's), else the rules in code.
+        services.TryAddSingleton(Blog.BlogDependencyInjection.ResolveGemini(configuration));
+        services.AddHttpClient<IWhatsAppGemini, WhatsAppGeminiClient>().AddOutboundResilience(OutboundResilience.WhatsAppChat);
+        services.AddScoped<WhatsAppChatWriter>();
         if (settings.Ready)
         {
             services.AddHttpClient<IWhatsAppClient, GraphWhatsAppClient>()
@@ -117,6 +124,7 @@ public static class WhatsAppDependencyInjection
     {
         var section = configuration.GetSection("WhatsApp");
         var defaults = new WhatsAppSettings();
+        var blog = Blog.BlogDependencyInjection.ResolveSettings(configuration);
         static string? Value(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
         return new WhatsAppSettings
         {
@@ -133,10 +141,19 @@ public static class WhatsAppDependencyInjection
                 : defaults.ChatUrl,
             ReadyTemplate = Value(section["ReadyTemplate"]) ?? string.Empty,
             ReminderTemplate = Value(section["ReminderTemplate"]) ?? string.Empty,
+            CodeTemplate = Value(section["CodeTemplate"]) ?? string.Empty,
             TemplateLanguage = Value(section["TemplateLanguage"]) ?? defaults.TemplateLanguage,
             MessagesPerContactPerHour = int.TryParse(Value(section["MessagesPerContactPerHour"]), out var cap) && cap > 0
                 ? cap
                 : defaults.MessagesPerContactPerHour,
+            ChatRepliesPerDay = int.TryParse(Value(section["ChatRepliesPerDay"]), out var chatCap) && chatCap >= 0
+                ? chatCap
+                : defaults.ChatRepliesPerDay,
+            ChatRepliesPerDayUnlinked = int.TryParse(Value(section["ChatRepliesPerDayUnlinked"]), out var chatUnlinked) && chatUnlinked >= 0
+                ? chatUnlinked
+                : defaults.ChatRepliesPerDayUnlinked,
+            ChatGeminiModels = new[] { blog.GeminiModel }.Concat(blog.GeminiFallbackModels)
+                .Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.Ordinal).ToList(),
         };
     }
 }
