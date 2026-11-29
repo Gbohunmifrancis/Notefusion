@@ -124,6 +124,12 @@ export function WhatsAppView() {
                   hint="Replies to messages that were not a command, a file, a link or a hymn's name: written by Claude while it is set up, else Gemini, else the fixed rules. What was said is never kept or shown."
                 />
                 <StatTile
+                  label="Playbacks, 14 days"
+                  value={formatCount(d.playbacks?.sent ?? 0)}
+                  sub={`voice notes · ${formatCount(d.playbacks?.locked ?? 0)} locked · ${formatCount(d.playbacks?.tooLong ?? 0)} too long · ${formatCount(d.playbacks?.failed ?? 0)} failed · ${formatCount(d.playbacks?.dayUsed ?? 0)} day caps`}
+                  hint="A sheet's tune sent as a voice note after the sheet, or to play, slow or a part's name. Locked: the week's free sheet got the Pro line instead."
+                />
+                <StatTile
                   label="Held back, 14 days"
                   value={formatCount(heldBack)}
                   sub={`${formatCount(d.limits?.stillWriting ?? 0)} still writing · ${formatCount(d.limits?.previewsBusy ?? 0)} free tries busy · ${formatCount(d.limits?.partTracks ?? 0)} track caps · ${formatCount(d.limits?.linksRefused ?? 0)} links refused · ${formatCount(d.limits?.hourlyCap ?? 0)} hourly cap`}

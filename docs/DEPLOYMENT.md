@@ -575,6 +575,13 @@ the word "solfa" for a tonic solfa page) or a song link becomes a transcription,
 text, a PDF and a link to the full result; a hymn's name is answered with its page and PDF; a voice and a carol ("alto
 silent night", "all parts o holy night") is answered with that part's rehearsal track as a voice note, rendered by the
 worker (`POST /v1/render/part`, Ogg Opus); `help`, `link`, `stop`, `start`, `remind me` and `reminders off` are commands.
+Inside the 24-hour window a ready sheet's tune follows the PDF as a voice note (the same renderer: the tune alone after
+a bar of clicks) when its owner may hear it played, the app's own rule for playback: Pro or a choir seat now, or the job
+unlocked for good (the trial's, a bought one, a rewarded ad's), or an unlinked number's preview (a website visitor's
+preview is never locked); the week's free sheet gets one line, "Hear it played with Pro: …/app?upgrade=1". The number's
+last sheet (7 days) is played again on exactly `play`, at 75% on `slow`, and with one part loud (the others at 0.3) on
+`soprano`, `alto`, `tenor` or `bass` when it has parts (`tune`: the tune); over six minutes or 4,000 notes is too long
+for a voice note and links to the app (`WhatsAppPlayback`, never as a template).
 An unlinked number gets the website's one anonymous preview (a recording or link only) and Silent Night's tracks;
 `link` sends a one-day `/app?wa=…` link that ties the number to a NoteFusion account, whose allowances (and carol pack or
 Pro) then apply. Code: `Application/WhatsApp`, `Infrastructure/WhatsApp` (`GraphWhatsAppClient`, `SolfaSheetPdf`,
@@ -629,6 +636,7 @@ the chat, nothing charged, counted on the console's WhatsApp page under "Held ba
 | `WhatsApp__PreviewsPerDay` | 100 | Free previews from unlinked numbers in a rolling day, all together (and at most 4 running); past it they are asked to link an account; 0 none. |
 | `WhatsApp__PartTracksPerContactPerDay` | 10 | Part tracks a number is sent in a rolling day. |
 | `WhatsApp__PartTracksPerAccountPerDay` | 10 | The same for all of an account's numbers together (chat replies are counted per account too). |
+| `WhatsApp__PlaybacksPerDay` | 20 | Sheets played back as voice notes in a rolling day, per number and for an account's numbers together (apart from the part tracks); the one after a ready sheet counts and is left out quietly past it. |
 | `WhatsApp__SendsPerMinute` | 120 | Messages the number sends in a minute, everyone's together; past it the inbox, sheets and reminders wait for the next run (security codes are not held); 0 no ceiling. |
 
 One transcription runs per number at a time (a second gets "still writing out your last one"). Every file is read for

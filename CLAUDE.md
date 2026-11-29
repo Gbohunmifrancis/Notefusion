@@ -351,7 +351,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   code cancels it), and "unlink" works from the chat. The webhook stores only our own `phone_number_id`'s deliveries;
   media is identified by its first bytes (`WhatsAppMediaCheck`: `WA_MEDIA_UNREADABLE`, a picture over 12,000 px or 40 MP
   `WA_PICTURE_TOO_LARGE`); chat output keeps only notefusion.studio links and is dropped if it repeats ten words of the
-  person's own message.
+  person's own message. Playback (`WhatsAppPlayback.cs`): a ready sheet's tune follows its replies as a voice note
+  (`/v1/render/part`, count-in, the caption "▶ *Title* · Doh is G · 3/4 · 92 BPM"), inside the window only, when the
+  sheet is unlocked as the app's `proFeatures` are (`ProGate.Full`, Pro or a choir seat, the trial, a bought or rewarded
+  one) or it is an unlinked number's preview; the week's free sheet gets "Hear it played with Pro". The exact words
+  `play`, `slow` (75%), `soprano|alto|tenor|bass` (that part at 1.0, the others 0.3) and `tune` replay the number's last
+  answered sheet of 7 days; `WhatsApp__PlaybacksPerDay` (20, rolling, per number and per account, `playback` rows), apart
+  from the carol tracks' caps; over 6 minutes or 4,000 notes it points to the app.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off

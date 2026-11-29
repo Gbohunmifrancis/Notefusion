@@ -71,6 +71,14 @@ public sealed class WhatsAppSettings
     public int PartTracksPerAccountPerDay { get; init; } = 10;
 
     /// <summary>
+    /// The sheet played back as a voice note (<see cref="WhatsAppPlayback"/>: after a ready sheet, and to "play", "slow" or a
+    /// part's name), at most this many a rolling day to one number and to all the numbers linked to one account together
+    /// (<c>WhatsApp__PlaybacksPerDay</c>). Apart from the carol part tracks, so December's carols and a person's own sheets
+    /// never take each other's room.
+    /// </summary>
+    public int PlaybacksPerDay { get; init; } = 20;
+
+    /// <summary>
     /// WhatsApp numbers one account may have linked at a time (<c>WhatsApp__MaxNumbersPerAccount</c>): a person's own
     /// phone and one more, never a Pro account shared out to a group's phones (a choir has its own seats).
     /// </summary>

@@ -42,6 +42,12 @@ public enum WhatsAppIntentKind
     /// <summary>A choir part's rehearsal track of a carol: <see cref="WhatsAppIntent.Voice"/> and the carol's name.</summary>
     PartTrack,
 
+    /// <summary>
+    /// "play", "slow", or a voice's name alone ("soprano", "alto", "tenor", "bass", "tune"): the number's last sheet played
+    /// back as a voice note (<see cref="WhatsAppPlayback"/>); <see cref="WhatsAppIntent.Voice"/> the part, <see cref="WhatsAppIntent.Slow"/> 75%.
+    /// </summary>
+    Playback,
+
     /// <summary>"remind me": practice reminders on (a linked contact).</summary>
     RemindersOn,
 
@@ -62,7 +68,8 @@ public sealed record WhatsAppIntent(
     string? Url = null,
     TranscriptionMode Mode = TranscriptionMode.Melody,
     bool SolfaPage = false,
-    string? Voice = null);
+    string? Voice = null,
+    bool Slow = false);
 
 /// <summary>
 /// Reads what an incoming WhatsApp message asks for. Pure, so every rule is a test: a few command words, a song link
@@ -105,6 +112,18 @@ public static class WhatsAppRouter
 
     /// <summary>Words around a part track's request that are not the carol's name ("part for", "track", "please").</summary>
     private static readonly HashSet<string> PartFiller = ["part", "parts", "track", "tracks", "line", "voice", "for", "of", "please", "loud", "in", "-", ":"];
+
+    /// <summary>The whole message, and nothing else, that asks for the last sheet played back: its voice (null the tune alone) and speed.</summary>
+    private static readonly Dictionary<string, (string? Voice, bool Slow)> PlaybackWords = new(StringComparer.Ordinal)
+    {
+        ["play"] = (null, false),
+        ["slow"] = (null, true),
+        ["tune"] = (WhatsAppPlaybackRules.TuneVoice, false),
+        ["soprano"] = ("soprano", false),
+        ["alto"] = ("alto", false),
+        ["tenor"] = ("tenor", false),
+        ["bass"] = ("bass", false),
+    };
 
     private static readonly HashSet<string> ThanksWords = ["thanks", "thank you", "thank you so much", "thanks a lot", "ok", "okay", "ok thanks", "great", "nice", "cool"];
 
@@ -156,6 +175,8 @@ public static class WhatsAppRouter
         if (ThanksWords.Contains(words)) return new(WhatsAppIntentKind.Thanks);
         if (RemindOnWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOn);
         if (RemindOffWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOff);
+        if (PlaybackWords.TryGetValue(words, out var playback))
+            return new(WhatsAppIntentKind.Playback, Voice: playback.Voice, Slow: playback.Slow);
         if (SongLinks.TryExtract(text, out var url)) return new(WhatsAppIntentKind.LinkJob, Url: url);
 
         if (PartTrack(text) is { } part) return part;

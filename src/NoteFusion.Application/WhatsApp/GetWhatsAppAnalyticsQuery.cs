@@ -9,7 +9,7 @@ namespace NoteFusion.Application.WhatsApp;
 /// <summary>
 /// The console's WhatsApp page (<c>GET /api/admin/whatsapp</c>): whether it is set up (never a secret, only whether each
 /// piece is there), the contacts, messages in and out a day for <see cref="GetWhatsAppAnalyticsQueryHandler.Days"/> days,
-/// what became of the transcriptions, templates, part tracks and hymn lookups sent, the chat's replies by who wrote them
+/// what became of the transcriptions, templates, part tracks, playbacks and hymn lookups sent, the chat's replies by who wrote them
 /// (Claude, Gemini or the rules) and the days a contact reached its cap, what WhatsApp's limits held back, the commonest failure codes and the
 /// latest conversations (a name, a masked number, linked or not, the last message's kind and time). Never a word anyone
 /// wrote: message rows are read for their kind, status and code alone.
@@ -33,7 +33,15 @@ public sealed record WhatsAppAnalyticsDto(
     IReadOnlyList<WhatsAppCodeDto> TopFailures,
     IReadOnlyList<WhatsAppConversationDto> Recent,
     WhatsAppChatDto Chat,
-    WhatsAppLimitsDto Limits);
+    WhatsAppLimitsDto Limits,
+    WhatsAppPlaybacksDto Playbacks);
+
+/// <summary>
+/// The sheets played back as voice notes in the window (<see cref="WhatsAppPlayback"/>), counted off the outgoing rows'
+/// kinds and the incoming rows' codes, never a note of them: voice notes sent, "hear it played with Pro" lines to locked
+/// sheets, sheets too long for a voice note, renders that failed, and asks past the day's playbacks.
+/// </summary>
+public sealed record WhatsAppPlaybacksDto(int Sent, int Locked, int TooLong, int Failed, int DayUsed);
 
 /// <summary>
 /// What WhatsApp's own limits held back in the window (<see cref="WhatsAppLimits"/>), counted off the message rows' codes
@@ -176,7 +184,13 @@ public sealed class GetWhatsAppAnalyticsQueryHandler : IRequestHandler<GetWhatsA
                 Held(WhatsAppLimits.PartTracksContactCode) + Held(WhatsAppLimits.PartTracksAccountCode),
                 outgoing.Count(r => r.Type == WhatsAppLimits.LinkRefusedKind),
                 rows.Count(r => r.Direction == WhatsAppDirection.In && r.Status == WhatsAppMessageStatus.Skipped
-                                && r.Error == ProcessWhatsAppInboxCommandHandler.CapReason)));
+                                && r.Error == ProcessWhatsAppInboxCommandHandler.CapReason)),
+            new WhatsAppPlaybacksDto(
+                outgoing.Count(r => r.Type == WhatsAppPlayback.Kind),
+                outgoing.Count(r => r.Type == WhatsAppPlayback.LockedKind),
+                outgoing.Count(r => r.Type == WhatsAppPlayback.LongKind),
+                outgoing.Count(r => r.Type == WhatsAppPlayback.FailedKind),
+                Held(WhatsAppLimits.PlaybacksContactCode) + Held(WhatsAppLimits.PlaybacksAccountCode)));
 
         int Held(string code) => rows.Count(r => r.Direction == WhatsAppDirection.In && r.Error == code);
     }

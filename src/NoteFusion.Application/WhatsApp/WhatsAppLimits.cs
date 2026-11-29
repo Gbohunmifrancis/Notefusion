@@ -21,7 +21,7 @@ namespace NoteFusion.Application.WhatsApp;
 /// <see cref="PreviewsInFlight"/> at once, all numbers together (<see cref="PreviewsBusyAsync"/>);</item>
 /// <item>at most <see cref="WhatsAppSettings.MaxNumbersPerAccount"/> numbers linked to an account, and a number moving
 /// to one other account at most within <see cref="WhatsAppSettings.RelinkCooldownDays"/> (<see cref="LinkRefusalAsync"/>);</item>
-/// <item>part tracks and chat replies counted across every number linked to the account as well as per number.</item>
+/// <item>part tracks, playbacks and chat replies counted across every number linked to the account as well as per number.</item>
 /// </list>
 /// Every refusal is a plain line in the chat, nothing is charged, and its code is kept on the message row (never a word
 /// of it) for the console's WhatsApp page.
@@ -39,6 +39,12 @@ public static class WhatsAppLimits
 
     /// <summary>A part track refused by the number's own day.</summary>
     public const string PartTracksContactCode = "PART_TRACKS_DAY_USED";
+
+    /// <summary>A playback refused by the account's day, its numbers together (<see cref="WhatsAppSettings.PlaybacksPerDay"/>).</summary>
+    public const string PlaybacksAccountCode = "PLAYBACKS_ACCOUNT_DAY_USED";
+
+    /// <summary>A playback refused by the number's own day.</summary>
+    public const string PlaybacksContactCode = "PLAYBACKS_DAY_USED";
 
     /// <summary>The outgoing row's kind when a link from the chat was refused on the website.</summary>
     public const string LinkRefusedKind = "link_refused";
