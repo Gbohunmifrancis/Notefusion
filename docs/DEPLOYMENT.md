@@ -611,6 +611,19 @@ All seven are read as a repository variable or a secret (either works); EC2's de
 (`https://notefusion.studio`), `WhatsApp__MessagesPerContactPerHour` (20), `WhatsApp__TemplateLanguage` (`en`). The
 worker's line on System Health is `WhatsApp`; a failed delivery Meta reports is logged with Meta's error code.
 
+**The chat.** A text that is no command, link, carol part track or hymn's name gets a short conversational reply
+(`WhatsAppChatWriter`, rules in `Application/WhatsApp/whatsapp-writer.md`). Who writes it, in order: Claude while
+`Anthropic__ApiKey` is set (the key the Social page and Notes use; `Anthropic__Model`); else, or when Claude fails,
+Gemini while `Gemini__ApiKey` is set (the blog's key: `Gemini__Model`, then `Gemini__FallbackModels`, one try each, on a
+client of its own, `OutboundResilience.WhatsAppChat`, 30 s); else fixed replies in code (`WhatsAppChatRules`), so the bot
+always answers and never with an error. A contact gets at most `WhatsApp__ChatRepliesPerDay` (30) replies a UTC day when
+linked to an account and `WhatsApp__ChatRepliesPerDayUnlinked` (10) when not (counted from the outgoing rows
+`chat_claude|chat_gemini|chat_rules`; 0 turns the chat off), then one line that day saying voice notes and hymns by name
+still work (`chat_limit`); the hourly cap above still applies. The model is given the message, the person's own words
+of the past day (our replies only by kind; their words are never kept) and, when linked, the account's first name and
+plan, never an email address or a number; whatever it writes has addresses and numbers taken out. The console's
+WhatsApp page counts the replies by who wrote them, never their words.
+
 **The 24-hour window and templates.** Replies are free-form only within 24 hours of the person's last message (Meta's
 rule). Past it only an approved template may go, and Meta charges for each one delivered; nothing is sent past the
 window unless its template is set, and never to someone who sent STOP. Create both in WhatsApp Manager › Message

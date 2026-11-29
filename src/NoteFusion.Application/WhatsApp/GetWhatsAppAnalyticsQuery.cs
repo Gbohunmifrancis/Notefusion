@@ -9,7 +9,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// <summary>
 /// The console's WhatsApp page (<c>GET /api/admin/whatsapp</c>): whether it is set up (never a secret, only whether each
 /// piece is there), the contacts, messages in and out a day for <see cref="GetWhatsAppAnalyticsQueryHandler.Days"/> days,
-/// what became of the transcriptions, templates, part tracks and hymn lookups sent, the commonest failure codes and the
+/// what became of the transcriptions, templates, part tracks and hymn lookups sent, the chat's replies by who wrote them
+/// (Claude, Gemini or the rules) and the days a contact reached its cap, the commonest failure codes and the
 /// latest conversations (a name, a masked number, linked or not, the last message's kind and time). Never a word anyone
 /// wrote: message rows are read for their kind, status and code alone.
 /// </summary>
@@ -30,7 +31,11 @@ public sealed record WhatsAppAnalyticsDto(
     int HymnLookups,
     int RemindersSent,
     IReadOnlyList<WhatsAppCodeDto> TopFailures,
-    IReadOnlyList<WhatsAppConversationDto> Recent);
+    IReadOnlyList<WhatsAppConversationDto> Recent,
+    WhatsAppChatDto Chat);
+
+/// <summary>The chat's replies of the window by who wrote them, and the "that's all for today" lines sent (caps reached).</summary>
+public sealed record WhatsAppChatDto(int Replies, int ByClaude, int ByGemini, int ByRules, int CapsReached);
 
 public sealed record WhatsAppTotalsDto(int Contacts, int Linked, int OptedOut, int RemindersOn);
 
@@ -149,6 +154,12 @@ public sealed class GetWhatsAppAnalyticsQueryHandler : IRequestHandler<GetWhatsA
             outgoing.Count(r => r.Type is "hymn" or "hymn_none"),
             outgoing.Count(r => ReminderKinds.Contains(r.Type)),
             failures,
-            recent);
+            recent,
+            new WhatsAppChatDto(
+                outgoing.Count(r => WhatsAppChatKinds.Replies.Contains(r.Type)),
+                outgoing.Count(r => r.Type == WhatsAppChatKinds.Claude),
+                outgoing.Count(r => r.Type == WhatsAppChatKinds.Gemini),
+                outgoing.Count(r => r.Type == WhatsAppChatKinds.Rules),
+                outgoing.Count(r => r.Type == WhatsAppChatKinds.Limit)));
     }
 }

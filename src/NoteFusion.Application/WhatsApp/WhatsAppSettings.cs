@@ -57,6 +57,21 @@ public sealed class WhatsAppSettings
     /// <summary>Part tracks one contact may be sent in a day (a rolling 24 hours).</summary>
     public int PartTracksPerContactPerDay { get; init; } = 10;
 
+    /// <summary>
+    /// Chat replies (<see cref="WhatsAppIntentKind.Chat"/>) one contact linked to an account is sent in a UTC day
+    /// (<c>WhatsApp__ChatRepliesPerDay</c>); past it, one line a day saying what still works, then nothing for chat.
+    /// </summary>
+    public int ChatRepliesPerDay { get; init; } = 30;
+
+    /// <summary>The same for a contact not linked to an account (<c>WhatsApp__ChatRepliesPerDayUnlinked</c>).</summary>
+    public int ChatRepliesPerDayUnlinked { get; init; } = 10;
+
+    /// <summary>
+    /// The Gemini models the chat asks in turn when Claude is not set up or fails: the blog's <c>Gemini__Model</c> then
+    /// its <c>Gemini__FallbackModels</c>. Empty: Gemini is never asked.
+    /// </summary>
+    public IReadOnlyList<string> ChatGeminiModels { get; init; } = [];
+
     /// <summary>On, and every secret it needs present.</summary>
     public bool Ready => Enabled
         && PhoneNumberId.Length > 0 && AccessToken.Length > 0 && AppSecret.Length > 0 && VerifyToken.Length > 0;

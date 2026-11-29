@@ -79,6 +79,9 @@ public static class OutboundProviders
     /// <summary>Meta's WhatsApp Cloud API: the replies, the files people send and the PDFs we send back.</summary>
     public const string WhatsApp = "whatsapp";
 
+    /// <summary>Gemini writing the WhatsApp chat's replies: short timeouts and a breaker apart from the blog's.</summary>
+    public const string WhatsAppChat = "whatsapp-chat";
+
     /// <summary>"paystack", "bachs", "flutterwave": also the name of that provider's HttpClient.</summary>
     public static string Payment(PaymentProvider provider) => provider.ToString().ToLowerInvariant();
 }

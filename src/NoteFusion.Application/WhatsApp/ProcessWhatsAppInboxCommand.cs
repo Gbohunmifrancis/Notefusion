@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Carols;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Preview;
@@ -19,7 +20,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// <summary>
 /// Answers the WhatsApp messages the webhook stored, oldest first, a batch a run (<c>WhatsAppWorker</c>). Each is routed
 /// (<see cref="WhatsAppRouter"/>) and acted on: the help and its buttons, an account link, STOP and START, a hymn by
-/// name with its page and PDF, a carol's part track (rendered by the worker and sent as a voice note), practice reminders
+/// name with its page and PDF, a chat reply to any other text (<see cref="WhatsAppChatWriter"/>, at most
+/// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> a UTC day), a carol's part track (rendered by the worker and sent as a voice note), practice reminders
 /// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
@@ -53,15 +55,17 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private readonly ILogger<ProcessWhatsAppInboxCommandHandler> _logger;
     private readonly ITranscriptionApi _worker;
     private readonly WhatsAppReplier _reply;
+    private readonly WhatsAppChatWriter _chat;
 
     /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
     public const string PartTrackKind = "part_track";
 
     public ProcessWhatsAppInboxCommandHandler(
         IApplicationDbContext db, IWhatsAppClient client, ISender sender, IActingIdentity acting, IDateTimeProvider clock,
-        ISecureTokenGenerator tokens, WhatsAppSettings settings, ITranscriptionApi worker,
+        ISecureTokenGenerator tokens, WhatsAppSettings settings, ITranscriptionApi worker, WhatsAppChatWriter chat,
         ILogger<ProcessWhatsAppInboxCommandHandler> logger)
     {
+        _chat = chat;
         _worker = worker;
         _db = db;
         _client = client;
@@ -169,6 +173,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             case WhatsAppIntentKind.HymnLookup:
                 await HymnAsync(row, contact, intent.Query!, ct);
                 break;
+            case WhatsAppIntentKind.Chat:
+                await ChatAsync(row, contact, intent.Query!, ct);
+                break;
             case WhatsAppIntentKind.AudioJob or WhatsAppIntentKind.ScoreJob:
                 await MediaJobAsync(row, contact, intent, ct);
                 break;
@@ -220,22 +227,117 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
 
     private async Task HymnAsync(WhatsAppMessage row, WhatsAppContact contact, string query, CancellationToken ct)
     {
-        var hymns = FindHymns(query);
-        if (hymns.Count == 0)
+        // The router sent it here because it names a hymn: that one first, then up to two others that match.
+        if (WhatsAppHymnTitles.Confident(query) is not { } best)
         {
-            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.HymnNotFound(query), "hymn_none", ct));
+            await ChatAsync(row, contact, query, ct);
             return;
         }
 
-        var best = hymns[0];
+        var others = FindHymns(query).Where(h => h.Slug != best.Slug).Take(2).Select(h => h.Title).ToList();
         var page = $"{_settings.Site}/hymns/{Uri.EscapeDataString(best.Slug)}";
-        var text = WhatsAppReplies.Hymn(best.Title, best.FirstLine, page, hymns.Skip(1).Select(h => h.Title).ToList());
+        var text = WhatsAppReplies.Hymn(best.Title, best.FirstLine, page, others);
         var sent = await _reply.TextAsync(contact, text, "hymn", ct);
         Answered(row, sent);
         if (sent.IsSuccess)
             await _reply.DocumentAsync(contact, WhatsAppDocument.FromLink(WhatsAppReplies.HymnPdfUrl(_settings.Site, best.Slug)),
                 best.Slug + "-tonic-solfa.pdf", best.Title, "hymn_pdf", ct);
     }
+
+    // ------------------------------------------------------------------ the chat
+
+    /// <summary>How many of the chat's messages of the past day the model is shown.</summary>
+    public const int ChatHistoryLines = 10;
+
+    private const string ChatCapReason = "chat cap";
+
+    /// <summary>
+    /// A chat reply: at most the day's replies (a UTC day, counted from the outgoing rows:
+    /// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> for a linked contact, <see cref="WhatsAppSettings.ChatRepliesPerDayUnlinked"/>
+    /// otherwise), then one line that day saying what still works and nothing more for chat. The reply is written from
+    /// the message, the day's chat so far (what the person wrote, and only the kinds of our replies, whose words are never
+    /// kept), the account's first name and plan when linked, and the hymns a topic asks for.
+    /// </summary>
+    private async Task ChatAsync(WhatsAppMessage row, WhatsAppContact contact, string text, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var dayStart = now.Date;
+        var cap = Math.Max(0, contact.UserId is null ? _settings.ChatRepliesPerDayUnlinked : _settings.ChatRepliesPerDay);
+        var used = await _db.WhatsAppMessages.CountAsync(
+            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
+                 && WhatsAppChatKinds.Replies.Contains(m.Type), ct);
+        if (used >= cap)
+        {
+            var told = await _db.WhatsAppMessages.AnyAsync(
+                m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
+                     && m.Type == WhatsAppChatKinds.Limit, ct);
+            if (!told)
+                await _reply.TextAsync(contact, WhatsAppReplies.ChatDayUsed, WhatsAppChatKinds.Limit, ct);
+            row.Skip(now, ChatCapReason);
+            return;
+        }
+
+        string? firstName = null;
+        var pro = false;
+        if (contact.UserId is { } userId)
+        {
+            var name = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+            firstName = name?.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            pro = await ProStatus.IsProAsync(_db, _clock, userId, ct);
+        }
+
+        var ask = new WhatsAppChatAsk(
+            text, await ChatHistoryAsync(row, contact, ct), contact.UserId is not null, firstName, pro,
+            WhatsAppHymnTitles.ForTopic(text));
+
+        if (_chat.UsesModel && row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+        var answer = await _chat.WriteAsync(ask, ct);
+        Answered(row, await _reply.TextAsync(contact, answer.Text, answer.Kind, ct));
+    }
+
+    /// <summary>The past day's messages before this one, oldest first: their words, or what they sent; our replies by kind.</summary>
+    private async Task<IReadOnlyList<WhatsAppChatLine>> ChatHistoryAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var since = row.CreatedAtUtc.AddHours(-24);
+        var rows = await _db.WhatsAppMessages.AsNoTracking()
+            .Where(m => m.ContactId == contact.Id && m.Id != row.Id && m.CreatedAtUtc >= since && m.CreatedAtUtc <= row.CreatedAtUtc)
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .Take(ChatHistoryLines)
+            .Select(m => new { m.Direction, m.Type, m.Text, m.CreatedAtUtc })
+            .ToListAsync(ct);
+        return rows
+            .OrderBy(m => m.CreatedAtUtc)
+            .Select(m => m.Direction == WhatsAppDirection.In
+                ? new WhatsAppChatLine(true, m.Type == "text" && !string.IsNullOrWhiteSpace(m.Text) ? m.Text! : Sent(m.Type))
+                : new WhatsAppChatLine(false, Replied(m.Type)))
+            .ToList();
+    }
+
+    private static string Sent(string type) => type switch
+    {
+        "audio" => "[sent a voice note or audio]",
+        "image" => "[sent a photo]",
+        "document" => "[sent a file]",
+        "interactive" or "button" => "[tapped a button]",
+        _ => "[sent a " + type + "]",
+    };
+
+    private static string Replied(string kind) => kind switch
+    {
+        "welcome" or "help" => "[sent the help menu]",
+        "link" => "[sent a link to connect their account]",
+        "hymn" => "[sent a hymn's page]",
+        "hymn_pdf" => "[sent a hymn's PDF]",
+        "writing" => "[said it is writing their music out]",
+        "refused" => "[said it could not take that one]",
+        PartTrackKind => "[sent a carol part track]",
+        WhatsAppChatKinds.Claude or WhatsAppChatKinds.Gemini or WhatsAppChatKinds.Rules => "[sent a chat reply]",
+        WhatsAppChatKinds.Limit => "[said that was all the chat for today]",
+        "slow_down" => "[asked them to slow down]",
+        "thanks" => "[said you're welcome]",
+        _ => "[sent a message: " + kind + "]",
+    };
 
     public sealed record FoundHymn(string Slug, string Title, string FirstLine);
 
