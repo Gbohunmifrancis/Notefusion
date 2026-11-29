@@ -5,7 +5,8 @@ name: Backup restore drill
 #     different platform from production's Alpine one, so portability is tested too) and must match its
 #     manifest row for row; then the invariants in ops/backup/drill-checks.sql (every foreign key holds,
 #     the ledger agrees with its payments, an admin exists) and the EF migrations against this repository.
-#  2. Point-in-time recovery: the newest base backup plus the archived WAL, replayed to 20 minutes ago.
+#  2. Point-in-time recovery: the newest base backup plus the archived WAL, replayed to 20 minutes ago. Only
+#     where physical backups are kept (repository variable BACKUP_PHYSICAL=on); Railway keeps logical dumps only.
 #  3. The result goes to the backup bucket (status/restore-drill.json); the backup service brings it into
 #     the admin console's System Health page within the hour, and a failure there alerts the admins.
 # A failed drill fails this workflow, which GitHub emails about. Nothing here touches production: the
@@ -18,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       pitr:
-        description: "Also test point-in-time recovery (base backup + WAL)"
+        description: "Also test point-in-time recovery (base backup + WAL; only where BACKUP_PHYSICAL=on keeps them)"
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: backup-restore-drill
@@ -147,7 +148,10 @@ jobs:
 
       - name: Point-in-time recovery to 20 minutes ago
         id: pitr
-        if: steps.cfg.outputs.configured == 'true' && (github.event_name == 'schedule' || inputs.pitr)
+        # Only where physical backups (wal-g base + WAL) are kept: the variable BACKUP_PHYSICAL=on. Railway keeps
+        # logical dumps only (BACKUP_PHYSICAL=off, docs/RAILWAY.md), so there is no WAL to replay and the scheduled
+        # drill reports point-in-time as off rather than failing every week; by hand, tick pitr to try it anyway.
+        if: steps.cfg.outputs.configured == 'true' && ((github.event_name == 'schedule' && vars.BACKUP_PHYSICAL == 'on') || inputs.pitr)
         run: |
           # 20 minutes ago, or (on a setup younger than that) 90 s after the first base backup finished;
           # a setup only minutes old has nothing to replay yet, which is not a failure.
@@ -179,13 +183,13 @@ jobs:
           LOGICAL: ${{ steps.logical.outcome }}
           INVARIANTS: ${{ steps.invariants.outcome }}
           MIGRATIONS: ${{ steps.migrations.outcome }}
-          PITR: ${{ steps.pitr.outputs.result || steps.pitr.outcome }}
+          PITR: ${{ steps.pitr.outputs.result || (steps.pitr.outcome == 'skipped' && 'off (logical dumps only)') || steps.pitr.outcome }}
           STARTED_AT: ${{ steps.cfg.outputs.started_at }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           ok=true
           for o in "$LOGICAL" "$INVARIANTS" "$MIGRATIONS"; do [ "$o" = success ] || ok=false; done
-          case "$PITR" in success | skipped | "too new" | "") ;; *) ok=false ;; esac
+          case "$PITR" in success | skipped | "off (logical dumps only)" | "too new" | "") ;; *) ok=false ;; esac
           rows="?"
           [ -f "$RUNNER_TEMP/out/report.json" ] && rows=$(jq -r '"\(.tables_restored) tables, \(.rows_restored) rows"' "$RUNNER_TEMP/out/report.json")
           summary="logical restore: $LOGICAL ($rows) · invariants: $INVARIANTS · migrations: $MIGRATIONS · point-in-time: ${PITR:-skipped}"
