@@ -65,6 +65,40 @@ public sealed class WhatsAppSettings
     public int PartTracksPerContactPerDay { get; init; } = 10;
 
     /// <summary>
+    /// Part tracks all the numbers linked to one account may be sent in a day together (a rolling 24 hours,
+    /// <c>WhatsApp__PartTracksPerAccountPerDay</c>), so a second number linked does not double them.
+    /// </summary>
+    public int PartTracksPerAccountPerDay { get; init; } = 10;
+
+    /// <summary>
+    /// WhatsApp numbers one account may have linked at a time (<c>WhatsApp__MaxNumbersPerAccount</c>): a person's own
+    /// phone and one more, never a Pro account shared out to a group's phones (a choir has its own seats).
+    /// </summary>
+    public int MaxNumbersPerAccount { get; init; } = 2;
+
+    /// <summary>
+    /// A number's transcriptions count on the number whatever account it is linked to; besides, within this many days
+    /// (<c>WhatsApp__RelinkCooldownDays</c>, 0 off) it may move to one other account only: a number that has worked for
+    /// one account and then another in the window is refused a third.
+    /// </summary>
+    public int RelinkCooldownDays { get; init; } = 30;
+
+    /// <summary>
+    /// Free previews (the website's one try, for a number not linked to an account) started on WhatsApp in a rolling day,
+    /// all numbers together (<c>WhatsApp__PreviewsPerDay</c>; 0: none, every unlinked number is asked to link an
+    /// account). A WhatsApp submit has no network address, so the website's per-address ceilings cannot apply; this is
+    /// what stops a stack of cheap numbers from each taking a preview.
+    /// </summary>
+    public int PreviewsPerDay { get; init; } = 100;
+
+    /// <summary>
+    /// Messages the number sends in a minute, everyone's together, before the worker waits for the next run
+    /// (<c>WhatsApp__SendsPerMinute</c>; 0: no ceiling). Far under Meta's throughput, so a flood of messages never gets the
+    /// number rate-limited or its quality rating lowered.
+    /// </summary>
+    public int SendsPerMinute { get; init; } = 120;
+
+    /// <summary>
     /// Chat replies (<see cref="WhatsAppIntentKind.Chat"/>) one contact linked to an account is sent in a UTC day
     /// (<c>WhatsApp__ChatRepliesPerDay</c>); past it, one line a day saying what still works, then nothing for chat.
     /// </summary>

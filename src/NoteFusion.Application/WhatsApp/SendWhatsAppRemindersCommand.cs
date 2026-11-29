@@ -81,6 +81,9 @@ public sealed class SendWhatsAppRemindersCommandHandler : IRequestHandler<SendWh
         {
             if (!WhatsAppReminderRules.Wanted(contact))
                 continue;
+            // The number's minute of sends is full: the rest are looked at on the next run, still in their hour.
+            if (await WhatsAppLimits.OutboundBusyAsync(_db, _settings, _clock.UtcNow, ct))
+                break;
             var userId = contact.UserId!.Value;
             var user = await _db.Users.AsNoTracking()
                 .Where(u => u.Id == userId && u.IsActive)

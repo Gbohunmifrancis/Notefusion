@@ -103,7 +103,8 @@ public sealed class WhatsAppChatWriter
     public static string? Finish(ModelAnswer answer, WhatsAppChatAsk ask)
     {
         var text = WhatsAppChatText.Clean(answer.Reply);
-        if (text.Length == 0)
+        // Nothing left, or the person's own words said back (a way to put words in our mouth): the next writer answers.
+        if (text.Length == 0 || WhatsAppChatText.Echoes(text, ask.Message))
             return null;
         var chosen = (answer.Hymns ?? [])
             .Select(slug => ask.Hymns.FirstOrDefault(h => h.Slug == slug?.Trim()))
@@ -273,12 +274,53 @@ public static class WhatsAppChatText
     /// <summary>A run of seven or more digits, spaced, dashed or bracketed as a phone number is, an optional + before.</summary>
     private static readonly Regex Phone = new(@"\+?\(?\d[\d\s().\-]{5,}\d", RegexOptions.Compiled);
 
+    /// <summary>
+    /// A web address as WhatsApp would make it a link: with a scheme, from "www.", or a bare name under a common top-level
+    /// domain ("evil.com/x"); only one on notefusion.studio is kept, so a message talked into pointing elsewhere cannot.
+    /// </summary>
+    private static readonly Regex Address = new(
+        @"(?:\b(?:https?|ftp)://|\bwww\.)[^\s<>]+|\b(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|net|org|info|biz|io|co|me|ly|ng|gh|ke|za|uk|us|ru|cn|tk|ml|ga|cf|gq|xyz|top|site|online|link|click|app|dev|live|shop|store|club|win|bid|cc|to|gg|tv|ai|studio)\b(?:/[^\s<>]*)?",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Whether an address found by <see cref="Address"/> is on notefusion.studio (or one of its own names).</summary>
+    public static bool Ours(string address)
+    {
+        var a = address.Trim().TrimEnd('.', ',', ')', '!', '?', ';', ':');
+        var withScheme = a.Contains("://", StringComparison.Ordinal) ? a : "https://" + a;
+        if (!Uri.TryCreate(withScheme, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http") || !string.IsNullOrEmpty(uri.UserInfo))
+            return false;
+        var host = uri.IdnHost.ToLowerInvariant();
+        return host == "notefusion.studio" || host.EndsWith(".notefusion.studio", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="reply"/> repeats a stretch of the person's own message (ten words running): an answer never
+    /// says back what it was sent, so what someone types cannot be made to come out as NoteFusion's words.
+    /// </summary>
+    public static bool Echoes(string reply, string message)
+    {
+        const int Run = 10;
+        static string[] Words(string s) => Regex.Split(s.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToArray();
+        var said = Words(message);
+        if (said.Length < Run)
+            return false;
+        var runs = new HashSet<string>(StringComparer.Ordinal);
+        for (var i = 0; i + Run <= said.Length; i++)
+            runs.Add(string.Join(' ', said, i, Run));
+        var written = Words(reply);
+        for (var i = 0; i + Run <= written.Length; i++)
+            if (runs.Contains(string.Join(' ', written, i, Run)))
+                return true;
+        return false;
+    }
+
     public static string Clean(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
             return "";
         var t = text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
         t = Email.Replace(t, "");
+        t = Address.Replace(t, m => Ours(m.Value) ? m.Value : "");
         t = Phone.Replace(t, m => m.Value.Count(char.IsDigit) >= 7 ? "" : m.Value);
         t = Regex.Replace(t, @"\*\*\s*\*\*", "");
         t = Regex.Replace(t, @"\*\*(.+?)\*\*", "*$1*");

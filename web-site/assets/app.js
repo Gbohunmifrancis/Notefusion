@@ -468,7 +468,16 @@
     try { token = sessionStorage.getItem(WA_KEY); sessionStorage.removeItem(WA_KEY); } catch (e) { /* nothing kept */ }
     if (!token) return;
     request("/api/whatsapp/link", { method: "POST", body: { token: token } })
-      .then(function () { track("Linked WhatsApp"); showToast("WhatsApp linked. Send a voice note to NoteFusion on WhatsApp any time."); })
+      .then(function (res) {
+        if (res && res.linked) { track("Linked WhatsApp"); showToast("WhatsApp linked. Send a voice note to NoteFusion on WhatsApp any time."); return; }
+        if (!res || !res.confirmCode) return;
+        // Not linked yet: the code has to come from the number itself, so a forwarded link never links someone else's account.
+        track("WhatsApp link code shown");
+        confirmDialog("One more step",
+          "To finish, send the code " + res.confirmCode + " to NoteFusion on WhatsApp from " + (res.number || "your number") +
+          ". It works for 10 minutes.",
+          "Send it on WhatsApp", function () { location.href = res.confirmUrl; }, true);
+      })
       .catch(function (err) { showToast((err && err.message) || "That WhatsApp link didn't work. Send \"link\" on WhatsApp for a new one."); });
   }
 

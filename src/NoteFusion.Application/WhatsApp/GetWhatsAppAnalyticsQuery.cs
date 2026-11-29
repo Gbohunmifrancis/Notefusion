@@ -10,7 +10,7 @@ namespace NoteFusion.Application.WhatsApp;
 /// The console's WhatsApp page (<c>GET /api/admin/whatsapp</c>): whether it is set up (never a secret, only whether each
 /// piece is there), the contacts, messages in and out a day for <see cref="GetWhatsAppAnalyticsQueryHandler.Days"/> days,
 /// what became of the transcriptions, templates, part tracks and hymn lookups sent, the chat's replies by who wrote them
-/// (Claude, Gemini or the rules) and the days a contact reached its cap, the commonest failure codes and the
+/// (Claude, Gemini or the rules) and the days a contact reached its cap, what WhatsApp's limits held back, the commonest failure codes and the
 /// latest conversations (a name, a masked number, linked or not, the last message's kind and time). Never a word anyone
 /// wrote: message rows are read for their kind, status and code alone.
 /// </summary>
@@ -32,7 +32,16 @@ public sealed record WhatsAppAnalyticsDto(
     int RemindersSent,
     IReadOnlyList<WhatsAppCodeDto> TopFailures,
     IReadOnlyList<WhatsAppConversationDto> Recent,
-    WhatsAppChatDto Chat);
+    WhatsAppChatDto Chat,
+    WhatsAppLimitsDto Limits);
+
+/// <summary>
+/// What WhatsApp's own limits held back in the window (<see cref="WhatsAppLimits"/>), counted off the message rows' codes
+/// and kinds, never their words: a recording sent while the last was still being written, an unlinked number's try past
+/// the day's previews, a part track past the number's or the account's day, a link refused on the website (the account's
+/// numbers, a number's moves; counted when the chat could be told), and messages past the hourly cap.
+/// </summary>
+public sealed record WhatsAppLimitsDto(int StillWriting, int PreviewsBusy, int PartTracks, int LinksRefused, int HourlyCap);
 
 /// <summary>The chat's replies of the window by who wrote them, and the "that's all for today" lines sent (caps reached).</summary>
 public sealed record WhatsAppChatDto(int Replies, int ByClaude, int ByGemini, int ByRules, int CapsReached);
@@ -160,6 +169,15 @@ public sealed class GetWhatsAppAnalyticsQueryHandler : IRequestHandler<GetWhatsA
                 outgoing.Count(r => r.Type == WhatsAppChatKinds.Claude),
                 outgoing.Count(r => r.Type == WhatsAppChatKinds.Gemini),
                 outgoing.Count(r => r.Type == WhatsAppChatKinds.Rules),
-                outgoing.Count(r => r.Type == WhatsAppChatKinds.Limit)));
+                outgoing.Count(r => r.Type == WhatsAppChatKinds.Limit)),
+            new WhatsAppLimitsDto(
+                Held(WhatsAppLimits.StillWritingCode),
+                Held(WhatsAppLimits.PreviewsBusyCode),
+                Held(WhatsAppLimits.PartTracksContactCode) + Held(WhatsAppLimits.PartTracksAccountCode),
+                outgoing.Count(r => r.Type == WhatsAppLimits.LinkRefusedKind),
+                rows.Count(r => r.Direction == WhatsAppDirection.In && r.Status == WhatsAppMessageStatus.Skipped
+                                && r.Error == ProcessWhatsAppInboxCommandHandler.CapReason)));
+
+        int Held(string code) => rows.Count(r => r.Direction == WhatsAppDirection.In && r.Error == code);
     }
 }
