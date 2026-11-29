@@ -34,7 +34,7 @@
 <!-- The interface font, fetched alongside the CSS rather than after it: the first screen's text is set in it. -->
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site-pages.css?v=7">
-<link rel="stylesheet" href="/assets/home.css?v=8">
+<link rel="stylesheet" href="/assets/home.css?v=9">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 
 <script type="application/ld+json">
@@ -227,6 +227,27 @@
   <p class="yule-strip-title"><a href="/hymns/occasions/christmas" data-track="Yule strip (home): all carols">Christmas Carols &amp; Yuletide Choir Solfa →</a></p>
   <ul><li><a href="/hymns/joy-to-the-world" data-track="Yule strip (home): Joy to the World">Joy to the World</a></li><li><a href="/hymns/silent-night" data-track="Yule strip (home): Silent Night">Silent Night</a></li><li><a href="/hymns/away-in-a-manger" data-track="Yule strip (home): Away in a Manger">Away in a Manger</a></li><li><a href="/hymns/the-first-noel" data-track="Yule strip (home): The First Noel">The First Noel</a></li><li><a href="/hymns/once-in-royal-davids-city" data-track="Yule strip (home): Once in Royal David’s City">Once in Royal David’s City</a></li><li><a href="/hymns/hark-the-herald-angels-sing" data-track="Yule strip (home): Hark! The Herald Angels Sing">Hark! The Herald Angels Sing</a></li></ul>
 </nav>
+
+<!-- NoteFusion on WhatsApp: the chat in one line, a key into it and /whatsapp (the same markup as
+     tools/blog/lib/render-whatsapp.mjs whatsAppStrip; styled in home.css). Link and QR only: the number is never printed.
+     The QR shows from a tablet up and is lazy, so a phone never fetches it. -->
+<section class="wa-strip" aria-labelledby="wa-strip-title">
+  <div class="wrap wa-strip-inner">
+    <div class="wa-strip-copy">
+      <p class="wa-strip-kicker">New</p>
+      <h2 id="wa-strip-title">NoteFusion is on WhatsApp</h2>
+      <p>Send the chat a voice note, a song link or a photo of the page, and get the Tonic Solfa back with a PDF.</p>
+      <div class="wa-strip-actions">
+        <a class="btn btn-secondary" href="https://wa.me/2349157581398?text=hi" target="_blank" rel="noopener" data-track="WhatsApp: open chat (home)"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-message"/></svg>Open WhatsApp</a>
+        <a class="text-link" href="/whatsapp" data-track="WhatsApp: how it works (home)">How it works <svg class="ic ic-16" aria-hidden="true"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+      </div>
+    </div>
+    <figure class="wa-strip-qr">
+      <img class="wa-qr-code" src="/assets/whatsapp-qr.svg" width="112" height="112" loading="lazy" decoding="async" alt="QR code that opens the NoteFusion chat on WhatsApp">
+      <figcaption>Scan with your phone</figcaption>
+    </figure>
+  </div>
+</section>
 
 <!-- How it works: three short steps beside the real web app. -->
 <section class="section" id="how" tabindex="-1" aria-labelledby="how-title">
@@ -447,6 +468,7 @@
         <li><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a></li>
         <li><a href="/hymns/identify">Hum to find a hymn</a></li>
         <li><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a></li>
+        <li><a href="/whatsapp">NoteFusion on WhatsApp</a></li>
         <li><a href="/tools/hum-to-sheet-music">Hum to sheet music</a></li>
         <li><a href="/tools/youtube-to-sheet-music">YouTube to sheet music</a></li>
         <li><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a></li>

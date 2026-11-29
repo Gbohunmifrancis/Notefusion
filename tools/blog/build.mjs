@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the blog and hymn pages into web-site/ from content/ and, with --api, from the API's posts:
-//   web-site/blog/**, web-site/hymns/**, web-site/tools/**, web-site/compare/**
+//   web-site/blog/**, web-site/hymns/**, web-site/tools/**, web-site/compare/**, web-site/whatsapp/**
 //                                         (wholly generated: rebuilt from scratch every time; tune pages at /hymns/tunes/<slug>,
 //                                          the hum-to-find page at /hymns/identify, the seasons and occasions at
 //                                          /hymns/occasions/<slug>, writers and composers at /hymns/people/<slug>,
@@ -40,6 +40,8 @@ import { prepareTune, renderTune } from "./lib/render-tunes.mjs";
 import { renderIdentify, IDENTIFY_PATH, IDENTIFY_UPDATED } from "./lib/render-identify.mjs";
 import { renderToolPages, toolSitemapEntries, TOOL_ENTRIES } from "./lib/render-tools.mjs";
 import { renderGuidePages, guideSitemapEntries, llmsFull } from "./lib/guides.mjs";
+import { renderWhatsAppPage, whatsAppSitemapEntry } from "./lib/render-whatsapp.mjs";
+import { WHATSAPP_PATH } from "./lib/site.mjs";
 import { occasionPages, collectPeople, peopleAddresses, PEOPLE_ADDRESSES_PATH, firstLineEntries } from "./lib/collections.mjs";
 import { renderOccasion, renderOccasionsHub, renderPerson, renderPeopleHub, renderFirstLines, OCCASIONS_PATH, PEOPLE_PATH, FIRST_LINES_PATH } from "./lib/render-collections.mjs";
 import { buildSolfaPdf, hymnPdfItem, tunePdfItem, pdfPath } from "./lib/render-pdf.mjs";
@@ -54,7 +56,7 @@ import { spriteSvg, licenseText } from "./icons.mjs";
 import { renderHomeSheet, SHEET_START, SHEET_END, SAMPLE_HYMN, SEASON_SAMPLE_HYMN, HALLOWEEN_SAMPLE_TUNE } from "./lib/render-home.mjs";
 
 /** The folders of web-site/ the build owns outright: cleared and rebuilt every time (check.mjs compares them whole). */
-export const GENERATED_DIRS = ["blog", "hymns", "tools", "compare"];
+export const GENERATED_DIRS = ["blog", "hymns", "tools", "compare", "whatsapp"];
 
 /** Pages under /hymns that a hymn's slug must never take. */
 const RESERVED_HYMN_PATHS = ["/hymns/credits", IDENTIFY_PATH, "/hymns/tunes", OCCASIONS_PATH, PEOPLE_PATH, FIRST_LINES_PATH];
@@ -122,6 +124,8 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
   for (const [urlPath, html] of renderToolPages({ hymnsBySlug, posts })) put(urlPath, html);
   // The guides (/guides): answer-first pages on Tonic Solfa, and their full text for language models.
   for (const [urlPath, html] of renderGuidePages({ hymnsBySlug })) put(urlPath, html);
+  // NoteFusion on WhatsApp (/whatsapp): what to send the chat and what comes back, with the way in and its QR code.
+  put(WHATSAPP_PATH, renderWhatsAppPage({ hymnsBySlug }));
   files.set("llms-full.txt", llmsFull({ hymnCount: hymns.length, tuneCount: tunePages.length, tools: TOOL_ENTRIES }));
   // The printable solfa next to each hymn and tune page, built by writeSite (pdf-lib is asynchronous).
   const named = (list) => list.filter((p) => !p.traditional).map((p) => p.name);
@@ -144,6 +148,7 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
     { loc: ORIGIN + IDENTIFY_PATH, lastmod: IDENTIFY_UPDATED, changefreq: "monthly", priority: "0.8" },
     ...toolSitemapEntries(),
     ...guideSitemapEntries(),
+    whatsAppSitemapEntry(),
     { loc: ORIGIN + "/hymns/credits", lastmod: newest([...hymns.map((h) => h.updated), ...tunePages.map((t) => t.updated)]), changefreq: "monthly", priority: "0.3" },
     { loc: ORIGIN + OCCASIONS_PATH, lastmod: newest(occasions.flatMap((o) => o.hymns.map((h) => h.updated))), changefreq: "monthly", priority: "0.6" },
     ...occasions.map((o) => ({ loc: ORIGIN + o.url, lastmod: newest(o.hymns.map((h) => h.updated)), changefreq: "monthly", priority: "0.6" })),

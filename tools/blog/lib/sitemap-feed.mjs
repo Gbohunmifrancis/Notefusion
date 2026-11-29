@@ -3,7 +3,7 @@
 import { ORIGIN } from "./site.mjs";
 import { escapeXml, rfc822 } from "./util.mjs";
 
-const GENERATED_PREFIXES = ["/blog", "/hymns", "/tools", "/compare", "/guides"];
+const GENERATED_PREFIXES = ["/blog", "/hymns", "/tools", "/compare", "/guides", "/whatsapp"];
 
 /** The entries of an existing sitemap that the build does not own, verbatim. */
 export function handWrittenEntries(xml) {
