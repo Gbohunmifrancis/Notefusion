@@ -87,10 +87,12 @@ export function WhatsAppView() {
         {(d) => {
           const sentIn = d.days.reduce((n, day) => n + day.in, 0);
           const sentOut = d.days.reduce((n, day) => n + day.out, 0);
+          const l = d.limits;
+          const heldBack = l ? l.stillWriting + l.previewsBusy + l.partTracks + l.linksRefused + l.hourlyCap : 0;
           return (
             <>
               <Setup d={d} />
-              <StatStrip className="xl:grid-cols-5">
+              <StatStrip className="xl:grid-cols-3">
                 <StatTile
                   label="Contacts"
                   value={formatCount(d.totals.contacts)}
@@ -120,6 +122,12 @@ export function WhatsAppView() {
                   value={formatCount(d.chat?.replies ?? 0)}
                   sub={`${formatCount(d.chat?.byClaude ?? 0)} Claude · ${formatCount(d.chat?.byGemini ?? 0)} Gemini · ${formatCount(d.chat?.byRules ?? 0)} rules · ${formatCount(d.chat?.capsReached ?? 0)} day caps reached`}
                   hint="Replies to messages that were not a command, a file, a link or a hymn's name: written by Claude while it is set up, else Gemini, else the fixed rules. What was said is never kept or shown."
+                />
+                <StatTile
+                  label="Held back, 14 days"
+                  value={formatCount(heldBack)}
+                  sub={`${formatCount(d.limits?.stillWriting ?? 0)} still writing · ${formatCount(d.limits?.previewsBusy ?? 0)} free tries busy · ${formatCount(d.limits?.partTracks ?? 0)} track caps · ${formatCount(d.limits?.linksRefused ?? 0)} links refused · ${formatCount(d.limits?.hourlyCap ?? 0)} hourly cap`}
+                  hint="What WhatsApp's own limits held back, each answered with a line in the chat and nothing charged: one transcription at a time per number, a day's budget of free tries for unlinked numbers, part tracks per number and per account, two numbers per account and one move between accounts in 30 days."
                 />
               </StatStrip>
               <div className="grid gap-5 lg:grid-cols-2">

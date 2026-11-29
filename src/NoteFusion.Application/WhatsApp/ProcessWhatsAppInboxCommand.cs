@@ -25,7 +25,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
-/// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). A contact's very first message is greeted with the
+/// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). WhatsApp's own rules come first
+/// (<see cref="WhatsAppLimits"/>: one running per contact, a day's budget of unlinked previews). A contact's very first message is greeted with the
 /// help first; past <see cref="WhatsAppSettings.MessagesPerContactPerHour"/> in an hour the rest wait unanswered (one
 /// "slow down" an hour); nothing is sent outside the 24-hour window or to someone who sent STOP.
 /// </summary>
@@ -195,7 +196,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         }
     }
 
-    private const string CapReason = "hourly cap";
+    /// <summary>A message held back by the hourly cap: its row's reason, which the console counts.</summary>
+    public const string CapReason = "hourly cap";
 
     /// <summary>
     /// Whether the contact has had their hour's allowance already: messages of the last hour answered before this one
@@ -254,7 +256,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// <summary>
     /// A chat reply: at most the day's replies (a UTC day, counted from the outgoing rows:
     /// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> for a linked contact, <see cref="WhatsAppSettings.ChatRepliesPerDayUnlinked"/>
-    /// otherwise), then one line that day saying what still works and nothing more for chat. The reply is written from
+    /// otherwise; a linked contact's counted across every number linked to its account), then one line that day saying what still works and nothing more for chat. The reply is written from
     /// the message, the day's chat so far (what the person wrote, and only the kinds of our replies, whose words are never
     /// kept), the account's first name and plan when linked, and the hymns a topic asks for.
     /// </summary>
@@ -263,8 +265,12 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         var now = _clock.UtcNow;
         var dayStart = now.Date;
         var cap = Math.Max(0, contact.UserId is null ? _settings.ChatRepliesPerDayUnlinked : _settings.ChatRepliesPerDay);
+        // A linked number shares its account's day with the account's other numbers, so a second one does not double it.
+        var numbers = contact.UserId is { } owner
+            ? WhatsAppLimits.ContactsOf(_db, owner)
+            : _db.WhatsAppContacts.Where(c => c.Id == contact.Id).Select(c => c.Id);
         var used = await _db.WhatsAppMessages.CountAsync(
-            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
+            m => numbers.Contains(m.ContactId) && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
                  && WhatsAppChatKinds.Replies.Contains(m.Type), ct);
         if (used >= cap)
         {
@@ -331,6 +337,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         "hymn_pdf" => "[sent a hymn's PDF]",
         "writing" => "[said it is writing their music out]",
         "refused" => "[said it could not take that one]",
+        "still_writing" => "[said it is still writing out their last one]",
+        WhatsAppLimits.LinkRefusedKind => "[said their account could not be linked]",
         PartTrackKind => "[sent a carol part track]",
         WhatsAppChatKinds.Claude or WhatsAppChatKinds.Gemini or WhatsAppChatKinds.Rules => "[sent a chat reply]",
         WhatsAppChatKinds.Limit => "[said that was all the chat for today]",
@@ -385,7 +393,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// <summary>
     /// A carol's part track: found by name, allowed by the carol pack's own rule (<see cref="CarolAccess"/>: the free
     /// carol to anyone, every carol to Pro, a choir seat or the pack's owner; an unlinked contact is nobody's account),
-    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day, rendered by the worker and sent as a voice
+    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day (and <see cref="WhatsAppSettings.PartTracksPerAccountPerDay"/>
+    /// for all the numbers linked to one account), rendered by the worker and sent as a voice
     /// note (an audio file when the worker answers MP3), then a line saying what it is.
     /// </summary>
     private async Task PartTrackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
@@ -415,8 +424,22 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         if (today >= Math.Max(1, _settings.PartTracksPerContactPerDay))
         {
             await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
-            row.Fail(now, "PART_TRACKS_DAY_USED");
+            row.Fail(now, WhatsAppLimits.PartTracksContactCode);
             return;
+        }
+        // ...and the account's, its numbers together, so a second number linked does not double them.
+        if (contact.UserId is { } owner)
+        {
+            var numbers = WhatsAppLimits.ContactsOf(_db, owner);
+            var account = await _db.WhatsAppMessages.CountAsync(
+                m => numbers.Contains(m.ContactId) && m.Direction == WhatsAppDirection.Out && m.Type == PartTrackKind
+                     && m.CreatedAtUtc >= dayAgo, ct);
+            if (account >= Math.Max(1, _settings.PartTracksPerAccountPerDay))
+            {
+                await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
+                row.Fail(now, WhatsAppLimits.PartTracksAccountCode);
+                return;
+            }
         }
 
         // A track takes the worker a second or two: "typing…" meanwhile.
@@ -476,6 +499,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
             return;
         }
+        if (await HeldBackAsync(row, contact, ct))
+            return;
 
         if (row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
@@ -515,6 +540,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
 
     private async Task LinkJobAsync(WhatsAppMessage row, WhatsAppContact contact, string url, CancellationToken ct)
     {
+        if (await HeldBackAsync(row, contact, ct))
+            return;
         if (row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
         ActAs(contact);
@@ -522,6 +549,29 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             ? await _sender.Send(new SubmitLinkTranscriptionCommand(url, Core.Enums.TranscriptionMode.Melody, null, null), ct)
             : await _sender.Send(new SubmitPreviewLinkCommand(url), ct);
         await SubmittedAsync(row, contact, submitted, ct);
+    }
+
+    /// <summary>
+    /// The WhatsApp rules a transcription meets before anything is downloaded or sent (<see cref="WhatsAppLimits"/>): one
+    /// running per contact, and an unlinked number's preview only while WhatsApp's previews for the day are not spent.
+    /// Held back, the person is told in a line, the row fails with the rule's code and nothing is charged. True when held.
+    /// </summary>
+    private async Task<bool> HeldBackAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (await WhatsAppLimits.StillWritingAsync(_db, contact, row.Id, now, ct))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.StillWriting, "still_writing", ct);
+            row.Fail(now, WhatsAppLimits.StillWritingCode);
+            return true;
+        }
+        if (contact.UserId is null && await WhatsAppLimits.PreviewsBusyAsync(_db, _settings, now, ct))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkToContinue(WhatsAppReplies.PreviewsBusy, IssueLink(contact)), "link", ct);
+            row.Fail(now, WhatsAppLimits.PreviewsBusyCode);
+            return true;
+        }
+        return false;
     }
 
     private async Task SubmittedAsync(WhatsAppMessage row, WhatsAppContact contact, Result<string> submitted, CancellationToken ct)

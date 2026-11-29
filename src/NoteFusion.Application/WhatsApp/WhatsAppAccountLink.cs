@@ -14,7 +14,8 @@ public sealed record WhatsAppLinkDto(bool Linked, string? Number, DateTime? Link
 /// <summary>
 /// Links the WhatsApp contact that was sent <paramref name="Token"/> (the <c>?wa=</c> link from the chat) to the signed-in
 /// account: from then on its messages are that account's transcriptions. The link opens once and for a day; a contact
-/// linked to someone else is refused. The contact is told in the chat when its window is still open.
+/// linked to someone else is refused, and so is one past <see cref="WhatsAppLimits.LinkRefusalAsync"/> (the account's
+/// numbers, a number's moves). The contact is told in the chat when its window is still open.
 /// </summary>
 public sealed record LinkWhatsAppCommand(string Token) : IRequest<Result<WhatsAppLinkDto>>;
 
@@ -55,19 +56,31 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
         if (contact.UserId is { } other && other != userId)
             return WhatsAppErrors.LinkTaken;
 
+        // An account has its few numbers, and a number does not hop between accounts (WhatsAppLimits). The token is not
+        // spent, so the same link works once the account has made room. Said in the chat too, while it may be.
+        if (await WhatsAppLimits.LinkRefusalAsync(_db, _settings, contact, userId, now, ct) is { } refused)
+        {
+            await TellAsync(contact, refused.Message, WhatsAppLimits.LinkRefusedKind, now, ct);
+            return refused;
+        }
+
         contact.Link(userId, now);
         await _db.SaveChangesAsync(ct);
 
-        if (_settings.Ready && contact.InWindow(now) && !contact.OptedOut)
-        {
-            var reply = new WhatsAppReplier(_db, _client, _clock);
-            var sent = await reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct);
-            if (sent.IsFailure)
-                _logger.LogWarning("The WhatsApp link's confirmation did not go: {Code}.", sent.Error.Code);
-            else
-                await _db.SaveChangesAsync(ct);
-        }
+        await TellAsync(contact, WhatsAppReplies.Linked(), "linked", now, ct);
         return WhatsAppAccount.Describe(contact);
+    }
+
+    private async Task TellAsync(WhatsAppContact contact, string text, string kind, DateTime now, CancellationToken ct)
+    {
+        if (!_settings.Ready || !contact.InWindow(now) || contact.OptedOut)
+            return;
+        var reply = new WhatsAppReplier(_db, _client, _clock);
+        var sent = await reply.TextAsync(contact, text, kind, ct);
+        if (sent.IsFailure)
+            _logger.LogWarning("A WhatsApp link's {Kind} line did not go: {Code}.", kind, sent.Error.Code);
+        else
+            await _db.SaveChangesAsync(ct);
     }
 }
 

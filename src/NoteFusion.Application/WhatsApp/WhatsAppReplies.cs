@@ -47,6 +47,12 @@ public static class WhatsAppReplies
     public const string FreeTryUsed = "You've had your free try here.";
     public const string PagesNeedAccount = "Reading sheet music needs a free NoteFusion account.";
 
+    /// <summary>An unlinked number's free try, while WhatsApp's free tries for the day are all taken.</summary>
+    public const string PreviewsBusy = "The free tries here are all taken for now.";
+
+    /// <summary>A second recording, page or link while the last one is still being written out.</summary>
+    public const string StillWriting = "I'm still writing out your last one. Send this again once it's back.";
+
     public const string Stopped = "Done: you won't get any more messages from NoteFusion here. Send *start* any time to begin again.";
     public const string Started = "Welcome back! Send a voice note of a tune, a photo of sheet music, a song link or a hymn's name.";
     public const string Thanks = "You're welcome! Send another tune any time. 🎵";
