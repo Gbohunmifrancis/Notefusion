@@ -2362,6 +2362,12 @@ export interface WhatsAppAnalytics {
   recent: WhatsAppConversation[];
   /** The chat's replies of the 14 days by who wrote them; capsReached = "that's all for today" lines sent. Never their words. */
   chat: { replies: number; byClaude: number; byGemini: number; byRules: number; capsReached: number };
+  /**
+   * What WhatsApp's limits held back in the 14 days: a recording while the last was still being written, an unlinked
+   * number's try past the day's previews, part tracks past the number's or account's day, links refused (too many
+   * numbers on an account, a number moving between accounts), messages past the hourly cap. Counts only.
+   */
+  limits?: { stillWriting: number; previewsBusy: number; partTracks: number; linksRefused: number; hourlyCap: number };
 }
 
 export interface WhatsAppConversation {

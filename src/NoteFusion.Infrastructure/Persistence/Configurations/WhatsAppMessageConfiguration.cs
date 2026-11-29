@@ -32,6 +32,8 @@ public sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<What
         builder.HasIndex(m => new { m.Status, m.CreatedAtUtc });
         builder.HasIndex(m => new { m.ContactId, m.CreatedAtUtc });
         builder.HasIndex(m => m.JobId);
+        // WhatsApp's day of previews for unlinked numbers (WhatsAppLimits.PreviewsBusyAsync).
+        builder.HasIndex(m => new { m.IsPreview, m.CreatedAtUtc });
 
         builder.HasOne<WhatsAppContact>().WithMany().HasForeignKey(m => m.ContactId).OnDelete(DeleteBehavior.Cascade);
     }

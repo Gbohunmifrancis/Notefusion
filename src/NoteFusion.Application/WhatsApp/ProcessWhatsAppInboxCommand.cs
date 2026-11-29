@@ -25,7 +25,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
-/// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). A contact's very first message is greeted with the
+/// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). WhatsApp's own rules come first
+/// (<see cref="WhatsAppLimits"/>: one running per contact, a day's budget of unlinked previews). A contact's very first message is greeted with the
 /// help first; past <see cref="WhatsAppSettings.MessagesPerContactPerHour"/> in an hour the rest wait unanswered (one
 /// "slow down" an hour); nothing is sent outside the 24-hour window or to someone who sent STOP.
 /// </summary>
@@ -89,6 +90,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         int handled = 0, jobs = 0, failed = 0;
         foreach (var row in due)
         {
+            // The number's minute of sends is full: the rest wait, as received, for the next run.
+            if (await WhatsAppLimits.OutboundBusyAsync(_db, _settings, _clock.UtcNow, ct))
+                break;
             var contact = await _db.WhatsAppContacts.FirstAsync(c => c.Id == row.ContactId, ct);
             row.Begin(_clock.UtcNow);
             try
@@ -141,6 +145,13 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
+        // The code that finishes a link the website opened ("link 123456", or the six digits while one waits).
+        if (row.Type == "text" && WhatsAppLinkCode.Read(row.Text) is { } code && (code.Named || contact.PendingLinkUserId is not null))
+        {
+            await ConfirmLinkAsync(row, contact, code.Code, ct);
+            return;
+        }
+
         // Someone new is told what this is before their first message is answered.
         if (intent.Kind is not (WhatsAppIntentKind.Help or WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start)
             && !await _db.WhatsAppMessages.AnyAsync(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out, ct))
@@ -154,6 +165,11 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             case WhatsAppIntentKind.Link:
                 var url = WhatsAppReplier.IssueLink(contact, _tokens, _settings, now);
                 Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.LinkAccount(url), "link", ct));
+                break;
+            case WhatsAppIntentKind.Unlink:
+                var wasLinked = contact.UserId is not null;
+                contact.Unlink();
+                Answered(row, await _reply.TextAsync(contact, wasLinked ? WhatsAppReplies.Unlinked : WhatsAppReplies.NotLinkedHere, "unlinked", ct));
                 break;
             case WhatsAppIntentKind.Stop:
                 contact.OptOut(now);
@@ -195,7 +211,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         }
     }
 
-    private const string CapReason = "hourly cap";
+    /// <summary>A message held back by the hourly cap: its row's reason, which the console counts.</summary>
+    public const string CapReason = "hourly cap";
 
     /// <summary>
     /// Whether the contact has had their hour's allowance already: messages of the last hour answered before this one
@@ -221,6 +238,51 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         }
         if (!row.SendFailed(_clock.UtcNow, sent.Error.Code))
             row.Requeue();
+    }
+
+    // ------------------------------------------------------------------ finishing a link
+
+    /// <summary>A link-code row whose code was wrong (the waiting link is dropped: one try) or had run out.</summary>
+    public const string LinkCodeWrongCode = "WA_LINK_CODE_WRONG";
+    public const string LinkCodeExpiredCode = "WA_LINK_CODE_EXPIRED";
+
+    /// <summary>
+    /// The number sent a link code: the account waiting on it is linked when the code is the one the website showed it, in
+    /// its ten minutes, the account still active and the number still free to move (<see cref="WhatsAppLimits"/>). One
+    /// try: a wrong code drops the waiting link, so six digits cannot be guessed at.
+    /// </summary>
+    private async Task ConfirmLinkAsync(WhatsAppMessage row, WhatsAppContact contact, string code, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (!contact.AwaitsLink(now) || contact.PendingLinkUserId is not { } userId)
+        {
+            contact.ClearPendingLink();
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeExpired, "link_code", ct);
+            row.Fail(now, LinkCodeExpiredCode);
+            return;
+        }
+        var right = contact.CanConfirmLink(WhatsAppLinkCode.Hash(contact, code), now);
+        contact.ClearPendingLink();
+        if (!right)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeWrong, "link_code", ct);
+            row.Fail(now, LinkCodeWrongCode);
+            return;
+        }
+        if (!await _db.Users.AnyAsync(u => u.Id == userId && u.IsActive, ct) || (contact.UserId is { } other && other != userId))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeExpired, "link_code", ct);
+            row.Fail(now, LinkCodeExpiredCode);
+            return;
+        }
+        if (await WhatsAppLimits.LinkRefusalAsync(_db, _settings, contact, userId, now, ct) is { } refused)
+        {
+            await _reply.TextAsync(contact, refused.Message, WhatsAppLimits.LinkRefusedKind, ct);
+            row.Fail(now, refused.Code);
+            return;
+        }
+        contact.Link(userId, now);
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct));
     }
 
     // ------------------------------------------------------------------ hymns by name
@@ -254,7 +316,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// <summary>
     /// A chat reply: at most the day's replies (a UTC day, counted from the outgoing rows:
     /// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> for a linked contact, <see cref="WhatsAppSettings.ChatRepliesPerDayUnlinked"/>
-    /// otherwise), then one line that day saying what still works and nothing more for chat. The reply is written from
+    /// otherwise; a linked contact's counted across every number linked to its account), then one line that day saying what still works and nothing more for chat. The reply is written from
     /// the message, the day's chat so far (what the person wrote, and only the kinds of our replies, whose words are never
     /// kept), the account's first name and plan when linked, and the hymns a topic asks for.
     /// </summary>
@@ -263,8 +325,12 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         var now = _clock.UtcNow;
         var dayStart = now.Date;
         var cap = Math.Max(0, contact.UserId is null ? _settings.ChatRepliesPerDayUnlinked : _settings.ChatRepliesPerDay);
+        // A linked number shares its account's day with the account's other numbers, so a second one does not double it.
+        var numbers = contact.UserId is { } owner
+            ? WhatsAppLimits.ContactsOf(_db, owner)
+            : _db.WhatsAppContacts.Where(c => c.Id == contact.Id).Select(c => c.Id);
         var used = await _db.WhatsAppMessages.CountAsync(
-            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
+            m => numbers.Contains(m.ContactId) && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= dayStart
                  && WhatsAppChatKinds.Replies.Contains(m.Type), ct);
         if (used >= cap)
         {
@@ -331,6 +397,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         "hymn_pdf" => "[sent a hymn's PDF]",
         "writing" => "[said it is writing their music out]",
         "refused" => "[said it could not take that one]",
+        "still_writing" => "[said it is still writing out their last one]",
+        WhatsAppLimits.LinkRefusedKind => "[said their account could not be linked]",
         PartTrackKind => "[sent a carol part track]",
         WhatsAppChatKinds.Claude or WhatsAppChatKinds.Gemini or WhatsAppChatKinds.Rules => "[sent a chat reply]",
         WhatsAppChatKinds.Limit => "[said that was all the chat for today]",
@@ -385,7 +453,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// <summary>
     /// A carol's part track: found by name, allowed by the carol pack's own rule (<see cref="CarolAccess"/>: the free
     /// carol to anyone, every carol to Pro, a choir seat or the pack's owner; an unlinked contact is nobody's account),
-    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day, rendered by the worker and sent as a voice
+    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day (and <see cref="WhatsAppSettings.PartTracksPerAccountPerDay"/>
+    /// for all the numbers linked to one account), rendered by the worker and sent as a voice
     /// note (an audio file when the worker answers MP3), then a line saying what it is.
     /// </summary>
     private async Task PartTrackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
@@ -415,8 +484,22 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         if (today >= Math.Max(1, _settings.PartTracksPerContactPerDay))
         {
             await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
-            row.Fail(now, "PART_TRACKS_DAY_USED");
+            row.Fail(now, WhatsAppLimits.PartTracksContactCode);
             return;
+        }
+        // ...and the account's, its numbers together, so a second number linked does not double them.
+        if (contact.UserId is { } owner)
+        {
+            var numbers = WhatsAppLimits.ContactsOf(_db, owner);
+            var account = await _db.WhatsAppMessages.CountAsync(
+                m => numbers.Contains(m.ContactId) && m.Direction == WhatsAppDirection.Out && m.Type == PartTrackKind
+                     && m.CreatedAtUtc >= dayAgo, ct);
+            if (account >= Math.Max(1, _settings.PartTracksPerAccountPerDay))
+            {
+                await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
+                row.Fail(now, WhatsAppLimits.PartTracksAccountCode);
+                return;
+            }
         }
 
         // A track takes the worker a second or two: "typing…" meanwhile.
@@ -476,6 +559,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
             return;
         }
+        if (await HeldBackAsync(row, contact, ct))
+            return;
 
         if (row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
@@ -493,28 +578,43 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
-        var ext = Extension(media.Value.MimeType, row.FileName) ?? Extension(row.MimeType, row.FileName);
-        if (ext is null || (intent.Kind == WhatsAppIntentKind.AudioJob) != AudioExtensions.Contains(ext))
+        // What the bytes are, never what the sender's phone said they were: a recording goes on only as a recording and a
+        // page only as a page, and a picture too large to draw is refused from its header. Downloaded once: a refusal here
+        // fails the row rather than putting it back for another run.
+        var bytes = media.Value.Bytes;
+        var ext = WhatsAppMediaCheck.Sniff(bytes);
+        var wanted = intent.Kind == WhatsAppIntentKind.AudioJob ? WhatsAppMediaCheck.AudioExtensions : WhatsAppMediaCheck.PageExtensions;
+        if (ext is null || !wanted.Contains(ext))
         {
-            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
+            await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct);
+            row.Fail(now, UnreadableMediaCode);
+            return;
+        }
+        if (WhatsAppMediaCheck.ImageTooLarge(bytes, ext))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PictureTooLarge, "media_failed", ct);
+            row.Fail(now, PictureTooLargeCode);
             return;
         }
 
         var fileName = "whatsapp-" + row.Id.ToString("N")[..8] + ext;
-        using var stream = new MemoryStream(media.Value.Bytes, writable: false);
+        var contentType = WhatsAppMediaCheck.MimeOf(ext);
+        using var stream = new MemoryStream(bytes, writable: false);
         ActAs(contact);
         Result<string> submitted = linked is not null
             ? await _sender.Send(new SubmitTranscriptionCommand(
                 stream, fileName, intent.Mode, null, null,
-                ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length,
+                ContentType: contentType, SizeBytes: bytes.Length,
                 IdempotencyKey: IdempotencyKey(row), SolfaPage: intent.SolfaPage), ct)
             : await _sender.Send(new SubmitPreviewCommand(
-                stream, fileName, Mode: intent.Mode, ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length), ct);
+                stream, fileName, Mode: intent.Mode, ContentType: contentType, SizeBytes: bytes.Length), ct);
         await SubmittedAsync(row, contact, submitted, ct);
     }
 
     private async Task LinkJobAsync(WhatsAppMessage row, WhatsAppContact contact, string url, CancellationToken ct)
     {
+        if (await HeldBackAsync(row, contact, ct))
+            return;
         if (row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
         ActAs(contact);
@@ -522,6 +622,29 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             ? await _sender.Send(new SubmitLinkTranscriptionCommand(url, Core.Enums.TranscriptionMode.Melody, null, null), ct)
             : await _sender.Send(new SubmitPreviewLinkCommand(url), ct);
         await SubmittedAsync(row, contact, submitted, ct);
+    }
+
+    /// <summary>
+    /// The WhatsApp rules a transcription meets before anything is downloaded or sent (<see cref="WhatsAppLimits"/>): one
+    /// running per contact, and an unlinked number's preview only while WhatsApp's previews for the day are not spent.
+    /// Held back, the person is told in a line, the row fails with the rule's code and nothing is charged. True when held.
+    /// </summary>
+    private async Task<bool> HeldBackAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (await WhatsAppLimits.StillWritingAsync(_db, contact, row.Id, now, ct))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.StillWriting, "still_writing", ct);
+            row.Fail(now, WhatsAppLimits.StillWritingCode);
+            return true;
+        }
+        if (contact.UserId is null && await WhatsAppLimits.PreviewsBusyAsync(_db, _settings, now, ct))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkToContinue(WhatsAppReplies.PreviewsBusy, IssueLink(contact)), "link", ct);
+            row.Fail(now, WhatsAppLimits.PreviewsBusyCode);
+            return true;
+        }
+        return false;
     }
 
     private async Task SubmittedAsync(WhatsAppMessage row, WhatsAppContact contact, Result<string> submitted, CancellationToken ct)
@@ -559,34 +682,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private static string? IdempotencyKey(WhatsAppMessage row)
         => row.WaMessageId is { } id ? "wa:" + id : null;
 
-    private static readonly HashSet<string> AudioExtensions = [".ogg", ".opus", ".m4a", ".mp3", ".aac", ".amr", ".wav", ".flac", ".webm"];
+    /// <summary>A file whose bytes are not the recording or page it was sent as (or nothing we read).</summary>
+    public const string UnreadableMediaCode = "WA_MEDIA_UNREADABLE";
 
-    /// <summary>The file name's extension the worker reads a file by, from its media type (or the name it was sent with).</summary>
-    public static string? Extension(string? mimeType, string? fileName)
-    {
-        var mime = (mimeType ?? "").Split(';')[0].Trim().ToLowerInvariant();
-        var ext = mime switch
-        {
-            "audio/ogg" or "audio/opus" => ".ogg",
-            "audio/mp4" or "audio/x-m4a" or "audio/m4a" => ".m4a",
-            "audio/mpeg" or "audio/mp3" => ".mp3",
-            "audio/aac" => ".aac",
-            "audio/amr" => ".amr",
-            "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
-            "audio/flac" or "audio/x-flac" => ".flac",
-            "audio/webm" => ".webm",
-            "image/jpeg" or "image/jpg" => ".jpg",
-            "image/png" => ".png",
-            "image/webp" => ".webp",
-            "application/pdf" => ".pdf",
-            _ => null,
-        };
-        if (ext is not null)
-            return ext;
-        var named = Path.GetExtension(fileName ?? "").ToLowerInvariant();
-        return named is ".ogg" or ".opus" or ".m4a" or ".mp3" or ".aac" or ".amr" or ".wav" or ".flac" or ".webm"
-            or ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf"
-            ? named == ".jpeg" ? ".jpg" : named
-            : null;
-    }
+    /// <summary>A picture whose header says it is too large to draw.</summary>
+    public const string PictureTooLargeCode = "WA_PICTURE_TOO_LARGE";
 }

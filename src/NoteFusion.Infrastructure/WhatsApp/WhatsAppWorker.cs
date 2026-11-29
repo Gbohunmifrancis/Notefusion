@@ -126,6 +126,9 @@ public static class WhatsAppDependencyInjection
         var defaults = new WhatsAppSettings();
         var blog = Blog.BlogDependencyInjection.ResolveSettings(configuration);
         static string? Value(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        // A whole number set (over 0 where 0 would make no sense), else null for the default.
+        static int? Count(string? v, bool positive)
+            => int.TryParse(Value(v), out var n) && (positive ? n > 0 : n >= 0) ? n : null;
         return new WhatsAppSettings
         {
             Enabled = bool.TryParse(Value(section["Enabled"]), out var on) && on,
@@ -152,6 +155,12 @@ public static class WhatsAppDependencyInjection
             ChatRepliesPerDayUnlinked = int.TryParse(Value(section["ChatRepliesPerDayUnlinked"]), out var chatUnlinked) && chatUnlinked >= 0
                 ? chatUnlinked
                 : defaults.ChatRepliesPerDayUnlinked,
+            PartTracksPerContactPerDay = Count(section["PartTracksPerContactPerDay"], positive: true) ?? defaults.PartTracksPerContactPerDay,
+            PartTracksPerAccountPerDay = Count(section["PartTracksPerAccountPerDay"], positive: true) ?? defaults.PartTracksPerAccountPerDay,
+            MaxNumbersPerAccount = Count(section["MaxNumbersPerAccount"], positive: true) ?? defaults.MaxNumbersPerAccount,
+            RelinkCooldownDays = Count(section["RelinkCooldownDays"], positive: false) ?? defaults.RelinkCooldownDays,
+            PreviewsPerDay = Count(section["PreviewsPerDay"], positive: false) ?? defaults.PreviewsPerDay,
+            SendsPerMinute = Count(section["SendsPerMinute"], positive: false) ?? defaults.SendsPerMinute,
             ChatGeminiModels = new[] { blog.GeminiModel }.Concat(blog.GeminiFallbackModels)
                 .Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.Ordinal).ToList(),
         };

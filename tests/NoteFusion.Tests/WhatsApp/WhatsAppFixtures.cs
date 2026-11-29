@@ -163,7 +163,7 @@ internal sealed class RecordingWhatsAppClient : IWhatsAppClient
     public List<(string MediaId, long MaxBytes)> Downloads { get; } = [];
 
     /// <summary>What a download answers: an Ogg voice note by default.</summary>
-    public Result<WhatsAppMedia> Media { get; set; } = new WhatsAppMedia([1, 2, 3, 4], "audio/ogg; codecs=opus");
+    public Result<WhatsAppMedia> Media { get; set; } = new WhatsAppMedia("OggS\0\x02"u8.ToArray(), "audio/ogg; codecs=opus");
 
     /// <summary>When set, every send is refused with it.</summary>
     public Error? Refuse { get; set; }

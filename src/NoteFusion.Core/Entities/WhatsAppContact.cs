@@ -7,7 +7,8 @@ namespace NoteFusion.Core.Entities;
 /// Someone who messaged NoteFusion's WhatsApp number. Known by Meta's business-scoped user id (the BSUID,
 /// <c>contacts[].user_id</c>), which every message carries even when the phone number is hidden behind a username;
 /// the number is kept when Meta sends it, and used to address replies. A contact is not an account: it may be linked to
-/// one (<see cref="UserId"/>, by a one-day link the contact opens while signed in), and then its messages are that
+/// one (<see cref="UserId"/>, by a one-day link the contact opens while signed in, confirmed by sending the code the
+/// website then shows from this number), and then its messages are that
 /// account's transcriptions; unlinked, it gets the website's one anonymous preview. Linked rows lose the link, not the
 /// row, when the account is erased.
 /// </summary>
@@ -42,6 +43,21 @@ public class WhatsAppContact : BaseEntity
 
     public DateTime? LinkTokenExpiresAtUtc { get; private set; }
     public DateTime? LinkedAtUtc { get; private set; }
+
+    /// <summary>How long the code shown on the website after opening a link may be sent from this number.</summary>
+    public static readonly TimeSpan PendingLinkLifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// The account that opened this contact's link and waits for the number to confirm it, by sending the 6-digit code the
+    /// website showed: only someone holding both the account and the number can link them, so a link forwarded to
+    /// someone else never ties their account to this number. Null when nothing waits.
+    /// </summary>
+    public Guid? PendingLinkUserId { get; private set; }
+
+    /// <summary>SHA-256 (hex) of the contact's id and that code; the code itself is never kept.</summary>
+    public string? PendingLinkCodeHash { get; private set; }
+
+    public DateTime? PendingLinkExpiresAtUtc { get; private set; }
 
     /// <summary>When their latest message was sent: the start of the 24-hour window replies must fall in.</summary>
     public DateTime? LastInboundAtUtc { get; private set; }
@@ -110,6 +126,37 @@ public class WhatsAppContact : BaseEntity
         LinkedAtUtc = utcNow;
         LinkTokenHash = null;
         LinkTokenExpiresAtUtc = null;
+        ClearPendingLink();
+    }
+
+    /// <summary>
+    /// The link was opened by <paramref name="userId"/>: the token is spent (it opens once) and the account waits
+    /// <see cref="PendingLinkLifetime"/> for this number to send the code hashed as <paramref name="codeHash"/>.
+    /// </summary>
+    public void AwaitLink(Guid userId, string codeHash, DateTime utcNow)
+    {
+        PendingLinkUserId = Guard.AgainstEmpty(userId);
+        PendingLinkCodeHash = Guard.NotNullOrWhiteSpace(codeHash);
+        PendingLinkExpiresAtUtc = utcNow + PendingLinkLifetime;
+        LinkTokenHash = null;
+        LinkTokenExpiresAtUtc = null;
+    }
+
+    /// <summary>Whether an account waits for this number's code and it has not run out.</summary>
+    public bool AwaitsLink(DateTime utcNow)
+        => PendingLinkUserId is not null && PendingLinkExpiresAtUtc is { } expires && utcNow < expires;
+
+    /// <summary>Whether <paramref name="codeHash"/> is the waiting link's code and still in date.</summary>
+    public bool CanConfirmLink(string codeHash, DateTime utcNow)
+        => AwaitsLink(utcNow) && PendingLinkCodeHash is not null
+           && string.Equals(PendingLinkCodeHash, codeHash, StringComparison.Ordinal);
+
+    /// <summary>Nothing waits any more: confirmed, a wrong code (one try), unlinked, or a fresh link.</summary>
+    public void ClearPendingLink()
+    {
+        PendingLinkUserId = null;
+        PendingLinkCodeHash = null;
+        PendingLinkExpiresAtUtc = null;
     }
 
     /// <summary>Unlinked: its practice reminders stop too, as they are the account's.</summary>
@@ -119,6 +166,7 @@ public class WhatsAppContact : BaseEntity
         LinkedAtUtc = null;
         RemindersFromUtc = null;
         SecurityCodesFromUtc = null;
+        ClearPendingLink();
     }
 
     public void OptOut(DateTime utcNow) => OptedOutAtUtc ??= utcNow;
