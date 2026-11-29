@@ -76,7 +76,8 @@ before. Nothing starts ahead of the scheduler there (compose has `init: true`), 
 started by its full path: by its bare name it could not re-execute itself and crash-looped, and no backup ran in the
 first hours after the move. What does not come along: point-in-time recovery to the minute (WAL-G), which needs the database's own disk,
 and Railway gives each volume to one service. Railway's own volume backups can be turned on in the database service's
-settings for a second copy.
+settings for a second copy. The weekly restore drill therefore tests the dumps only and reports point-in-time as "off (logical dumps
+only)": it replays WAL only where the repository variable `BACKUP_PHYSICAL` is `on` (or when run by hand with `pitr`).
 
 The daily files backup has no server to read the JWT key, Caddyfile and setting names from: the backup service gets
 the key as `JWT_PRIVATE_KEY_PEM`, a reference to the API's own (`${{ember-otter-4b40.Jwt__PrivateKeyPem}}` on the
