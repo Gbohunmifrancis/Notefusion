@@ -93,7 +93,10 @@ reasoning beyond the numbers, say "guess" plainly. Prefer fewer, better-supporte
    Search Console searches, the pages that already earn clicks or sign-ups, the hymns people sing, the countries
    people come from), a working title, an outline (5 to 8 headings, one of them a question), and which existing page
    on notefusion.studio it should link to (a hymn page, a tool page, /app). Favour searches already showing impressions
-   at positions 8 to 20, and Nigerian and Ghanaian church-music searches. Never invent a search volume.
+   at positions 8 to 20, and Nigerian and Ghanaian church-music searches. Never invent a search volume. Never suggest
+   a post the blog already has or has queued (Blog: "Posts the blog already has" and "Topics waiting in the writer's
+   queue"), nor one whose search a hymn or tool page already answers: two pages on one search compete with each other.
+   Where an existing post or page should do better on a search, say which one and what to change in it instead.
 2. **Google Play custom store listings to create or change.** For each: the targeting (country or countries, search
    keywords, a URL, or churned/lapsed users), a title of at most 30 characters, a short description of at most 80
    characters (count them), and the evidence for it from this export. Say which listing above it replaces or edits,

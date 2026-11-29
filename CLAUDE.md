@@ -1557,7 +1557,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   decisions, what data is missing). Each section reads its page's own query through MediatR (Overview, Growth, Unpaid
   checkouts as counts, Insights, Engagement, Traffic, Blog, Search & AI never fresh, Hymns recognised without the team,
   Practice, Listen, Notes, the Advisor's drivers from `AdvisorDriversCache` (code, never Claude), Engine feedback, and the
-  activity log's "Where they stop") and runs on its own: one that fails is a "Not available" line. Aggregates only, written
+  activity log's "Where they stop"; the Blog section also lists every post the blog has, live, scheduled or in draft, and the
+  topics waiting, and the ask says never to suggest one of them or a search a hymn or tool page answers) and runs on its own: one that fails is a "Not available" line. Aggregates only, written
   field by field (an allowlist, never a DTO dumped): no name, email address, account or device id, address, token, payment
   reference, typed words or per-person row; `AnalyticsExportScrub` masks anything shaped like an email address, an id or a
   token as a safety net. Read-only, so no fresh unlock; every build is in the audit log (`ExportAnalytics`).

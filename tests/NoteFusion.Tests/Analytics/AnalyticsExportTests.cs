@@ -195,6 +195,32 @@ public class AnalyticsExportTests
     }
 
     [Fact]
+    public async Task The_blog_section_lists_the_posts_the_blog_has_and_the_topics_waiting_but_no_archived_post()
+    {
+        using var h = new TestHarness(Now);
+        var admin = Admin(h);
+        BlogPost Post(string slug, string title) => BlogPost.Create(slug,
+            new BlogPostContent(title, null, "d", "body", [], null, null, null, null, null, [], null, null, "francis"),
+            BlogPostSource.Manual, Now.AddDays(-30));
+        var live = Post("la-based-minor-explained", "La-Based Minor in Tonic Solfa: The Choir Guide");
+        live.Publish(Now.AddDays(-30));
+        var gone = Post("an-old-post", "An Old Post Taken Down");
+        gone.Publish(Now.AddDays(-30));
+        gone.Archive(Now.AddDays(-1));
+        h.Db.BlogPosts.AddRange(live, gone, Post("a-draft-post", "A Draft Still Waiting"));
+        h.Db.BlogTopics.Add(BlogTopic.Create("hark-the-herald-angels-sing-for-choir", "hark the herald angels sing tonic solfa", "i", "a", [], 10, Now));
+        await h.Db.SaveChangesAsync();
+
+        var md = (await Build(h, admin)).Markdown;
+
+        Assert.Contains("| /blog/la-based-minor-explained | La-Based Minor in Tonic Solfa: The Choir Guide | Published |", md);
+        Assert.Contains("| /blog/a-draft-post | A Draft Still Waiting | Draft |", md);
+        Assert.DoesNotContain("an-old-post", md);
+        Assert.Contains("| /blog/hark-the-herald-angels-sing-for-choir | hark the herald angels sing tonic solfa |", md);
+        Assert.Contains("Never suggest\n   a post the blog already has", md);
+    }
+
+    [Fact]
     public async Task A_section_that_fails_is_said_and_the_rest_are_built()
     {
         using var h = new TestHarness(Now);
