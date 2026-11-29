@@ -3,12 +3,15 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Assistant.Tools;
+using NoteFusion.Application.Carols;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Preview;
 using NoteFusion.Application.Preview.Commands;
 using NoteFusion.Application.Transcriptions.Commands;
+using NoteFusion.Application.Practice.Reminders;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Solfa;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.WhatsApp;
@@ -16,7 +19,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// <summary>
 /// Answers the WhatsApp messages the webhook stored, oldest first, a batch a run (<c>WhatsAppWorker</c>). Each is routed
 /// (<see cref="WhatsAppRouter"/>) and acted on: the help and its buttons, an account link, STOP and START, a hymn by
-/// name with its page and PDF, or a transcription. A recording, a page or a song link is sent as the website or the app
+/// name with its page and PDF, a carol's part track (rendered by the worker and sent as a voice note), practice reminders
+/// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
 /// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). A contact's very first message is greeted with the
@@ -47,12 +51,18 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private readonly ISecureTokenGenerator _tokens;
     private readonly WhatsAppSettings _settings;
     private readonly ILogger<ProcessWhatsAppInboxCommandHandler> _logger;
+    private readonly ITranscriptionApi _worker;
     private readonly WhatsAppReplier _reply;
+
+    /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
+    public const string PartTrackKind = "part_track";
 
     public ProcessWhatsAppInboxCommandHandler(
         IApplicationDbContext db, IWhatsAppClient client, ISender sender, IActingIdentity acting, IDateTimeProvider clock,
-        ISecureTokenGenerator tokens, WhatsAppSettings settings, ILogger<ProcessWhatsAppInboxCommandHandler> logger)
+        ISecureTokenGenerator tokens, WhatsAppSettings settings, ITranscriptionApi worker,
+        ILogger<ProcessWhatsAppInboxCommandHandler> logger)
     {
+        _worker = worker;
         _db = db;
         _client = client;
         _sender = sender;
@@ -165,6 +175,16 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             case WhatsAppIntentKind.LinkJob:
                 await LinkJobAsync(row, contact, intent.Url!, ct);
                 break;
+            case WhatsAppIntentKind.PartTrack:
+                await PartTrackAsync(row, contact, intent, ct);
+                break;
+            case WhatsAppIntentKind.RemindersOn:
+                await RemindersOnAsync(row, contact, ct);
+                break;
+            case WhatsAppIntentKind.RemindersOff:
+                contact.RemindersOff();
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.RemindersOff, "reminders_off", ct));
+                break;
         }
     }
 
@@ -257,6 +277,84 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
 
     private static List<string> Words(string text)
         => System.Text.RegularExpressions.Regex.Split(text.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToList();
+
+    // ------------------------------------------------------------------ part tracks
+
+    /// <summary>
+    /// A carol's part track: found by name, allowed by the carol pack's own rule (<see cref="CarolAccess"/>: the free
+    /// carol to anyone, every carol to Pro, a choir seat or the pack's owner; an unlinked contact is nobody's account),
+    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day, rendered by the worker and sent as a voice
+    /// note (an audio file when the worker answers MP3), then a line saying what it is.
+    /// </summary>
+    private async Task PartTrackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var query = intent.Query!;
+        var voice = intent.Voice ?? WhatsAppRouter.AllVoices;
+        if (WhatsAppCarols.Find(query) is not { } carol)
+        {
+            Answered(row, await _reply.TextAsync(contact,
+                WhatsAppReplies.CarolNotFound(query, WhatsAppCarols.SuggestedTitles(), _settings.Site), "carol_none", ct));
+            return;
+        }
+
+        if (carol.Slug != CarolCatalogue.FreeSlug
+            && !CarolAccess.HasEveryCarol(await CarolAccess.ForAsync(_db, _clock, contact.UserId, ct)))
+        {
+            var link = contact.UserId is null ? IssueLink(contact) : null;
+            await _reply.TextAsync(contact, WhatsAppReplies.CarolNeedsPack(carol.Title, _settings.Site, link), "carol_pack", ct);
+            row.Fail(now, CarolErrors.PackRequired.Code);
+            return;
+        }
+
+        var dayAgo = now.AddDays(-1);
+        var today = await _db.WhatsAppMessages.CountAsync(
+            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.Type == PartTrackKind && m.CreatedAtUtc >= dayAgo, ct);
+        if (today >= Math.Max(1, _settings.PartTracksPerContactPerDay))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
+            row.Fail(now, "PART_TRACKS_DAY_USED");
+            return;
+        }
+
+        // A track takes the worker a second or two: "typing…" meanwhile.
+        if (row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+        var rendered = await _worker.RenderPartAsync(WhatsAppCarols.Request(carol, voice), ct);
+        if (rendered.IsFailure)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PartTrackFailed, "part_failed", ct);
+            row.Fail(now, rendered.Error.Code);
+            return;
+        }
+
+        var audio = rendered.Value;
+        var sent = await _reply.AudioAsync(contact, audio.Bytes, audio.ContentType, audio.IsVoiceNote, PartTrackKind, ct);
+        Answered(row, sent);
+        if (sent.IsFailure)
+            return;
+        var doh = KeyParser.Parse(carol.Key) is { IsSuccess: true } key ? key.Value.DohHeader() : "";
+        var note = WhatsAppReplies.PartTrackNote(WhatsAppCarols.VoiceLabel(voice), voice == WhatsAppRouter.AllVoices, carol.Title, doh);
+        var told = await _reply.TextAsync(contact, note, "part_note", ct);
+        if (told.IsFailure)
+            _logger.LogWarning("WhatsApp's part track note for {MessageId} did not go: {Code}.", row.Id, told.Error.Code);
+    }
+
+    // ------------------------------------------------------------------ practice reminders
+
+    /// <summary>Reminders on, for a linked contact (they follow its account's practice); unlinked, the link first.</summary>
+    private async Task RemindersOnAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        if (contact.UserId is not { } userId)
+        {
+            Answered(row, await _reply.TextAsync(contact,
+                WhatsAppReplies.LinkToContinue(WhatsAppReplies.RemindersNeedAccount, IssueLink(contact)), "link", ct));
+            return;
+        }
+        var hour = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.PracticeReminderHour).FirstOrDefaultAsync(ct);
+        contact.RemindersOn(_clock.UtcNow);
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.RemindersOn(PracticeReminderRules.HourOf(hour)), "reminders_on", ct));
+    }
 
     // ------------------------------------------------------------------ transcriptions
 

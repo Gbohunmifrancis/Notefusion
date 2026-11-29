@@ -32,8 +32,9 @@ public static class WhatsAppReplies
         • a photo or PDF of sheet music (add the word *solfa* to read a page of tonic solfa)
         • a YouTube, Spotify or Apple Music link
         • a hymn's name, like _Amazing Grace_
+        • your part and a carol, like _alto silent night_, for a rehearsal track
 
-        Send *link* to connect your NoteFusion account, or *stop* to stop.
+        Send *link* to connect your NoteFusion account, *remind me* for practice reminders, or *stop* to stop.
         """;
 
     public static string LinkAccount(string url) =>
@@ -163,6 +164,50 @@ public static class WhatsAppReplies
         var name = slug.ToString().Trim('-');
         return (name.Length == 0 ? "notefusion" : name) + "-tonic-solfa.pdf";
     }
+
+    // ------------------------------------------------------------------ part tracks
+
+    /// <summary>After the track: "*Alto loud · Silent Night* · Doh is Bb." and what it holds.</summary>
+    public static string PartTrackNote(string voiceLabel, bool all, string title, string doh)
+    {
+        var head = all ? $"*{voiceLabel} · {title}*" : $"*{voiceLabel} loud · {title}*";
+        if (doh.Length > 0)
+            head += " · " + doh;
+        return head + (all
+            ? ". Every part even, after a bar of clicks."
+            : ". Your part is loud with the others soft beside it, after a bar of clicks.");
+    }
+
+    public static string CarolNotFound(string query, IReadOnlyList<string> titles, string site) =>
+        $"I couldn't find a carol called \"{query}\". I have part tracks for "
+        + string.Join(", ", titles.Select(t => "*" + t + "*"))
+        + $" and many more: {site}/app?view=carols\n\nSend your part and the carol, like *alto silent night*.";
+
+    /// <summary>A carol outside the free one, asked for by someone without the pack or Pro.</summary>
+    public static string CarolNeedsPack(string title, string site, string? linkUrl)
+    {
+        var text = $"*{title}*'s part tracks come with the Christmas carol pack or Pro: {site}/app?view=carols\n\n"
+                   + "*Silent Night* is free to everyone: send *alto silent night*.";
+        if (linkUrl is not null)
+            text += $"\n\nAlready have the pack or Pro? Connect your NoteFusion account here:\n{linkUrl}\n\nThe link works for a day.";
+        return text;
+    }
+
+    public const string PartTracksDayUsed = "That's today's part tracks. More tomorrow!";
+    public const string PartTrackFailed = "Sorry, I couldn't make that track just now. Please try again in a few minutes.";
+
+    // ------------------------------------------------------------------ practice reminders
+
+    public static string RemindersOn(int hour) =>
+        $"Practice reminders are on. I'll remind you at {hour:00}:00 on a day you haven't practised yet. Send *reminders off* to stop them.";
+
+    public const string RemindersOff = "Practice reminders are off. Send *remind me* to turn them back on.";
+
+    public const string RemindersNeedAccount = "Practice reminders follow your NoteFusion account's practice.";
+
+    /// <summary>A reminder inside the window: Doh's words, then where to practise.</summary>
+    public static string Reminder(string title, string body, string site) =>
+        $"*{title}*\n{body}\n\nPractise here: {site}/app?view=practice\n\nSend *reminders off* to stop these.";
 
     /// <summary>A hymn's printable solfa on the website.</summary>
     public static string HymnPdfUrl(string site, string slug)

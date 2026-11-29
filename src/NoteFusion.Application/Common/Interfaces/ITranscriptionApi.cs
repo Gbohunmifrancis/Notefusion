@@ -99,6 +99,33 @@ public interface ITranscriptionApi
     /// </summary>
     Task<bool> PromoteJobAsync(string jobId, CancellationToken cancellationToken = default)
         => Task.FromResult(false);
+
+    /// <summary>
+    /// POST /v1/render/part — a choir part's rehearsal track (the parts on a soft piano, one loud and the others soft, a bar
+    /// of clicks first), as Ogg Opus (<c>audio/ogg</c>, WhatsApp's voice note) or MP3 where the worker has no Opus encoder.
+    /// Synchronous; a carol takes a second or two. Refusals are <see cref="Errors.TranscriptionErrors"/>.
+    /// </summary>
+    Task<Result<RenderedAudio>> RenderPartAsync(PartRenderRequest request, CancellationToken cancellationToken = default)
+        => Task.FromResult<Result<RenderedAudio>>(Errors.TranscriptionErrors.ServiceUnavailable);
+}
+
+/// <summary>
+/// What <see cref="ITranscriptionApi.RenderPartAsync"/> plays: each voice's notes as <c>[pitchMidi, startBeat, durBeats]</c>
+/// rows, each voice's level (0–1; a voice left out is silent), the count-in, and the speed (1 or 0.75 as the web's tracks).
+/// </summary>
+public sealed record PartRenderRequest(
+    int Tempo,
+    string TimeSignature,
+    double PickupBeats,
+    IReadOnlyDictionary<string, double[][]> Parts,
+    IReadOnlyDictionary<string, double> Gains,
+    bool CountIn = true,
+    double Speed = 1);
+
+/// <summary>A rendered track: its bytes and their media type (<c>audio/ogg</c> or <c>audio/mpeg</c>).</summary>
+public sealed record RenderedAudio(byte[] Bytes, string ContentType)
+{
+    public bool IsVoiceNote => ContentType.StartsWith("audio/ogg", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>

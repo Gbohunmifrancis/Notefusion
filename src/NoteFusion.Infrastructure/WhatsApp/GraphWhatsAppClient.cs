@@ -82,6 +82,49 @@ internal sealed class GraphWhatsAppClient : IWhatsAppClient
         return await SendAsync(to, "document", new JsonObject { ["type"] = "document", ["document"] = doc }, ct);
     }
 
+    public async Task<Result<string>> SendAudioAsync(
+        WhatsAppRecipient to, byte[] bytes, string mimeType, bool voice, CancellationToken ct = default)
+    {
+        var ext = mimeType.StartsWith("audio/ogg", StringComparison.OrdinalIgnoreCase) ? ".ogg" : ".mp3";
+        var uploaded = await UploadAsync(bytes, mimeType, "track" + ext, ct);
+        if (uploaded.IsFailure)
+            return uploaded;
+        var audio = new JsonObject { ["id"] = uploaded.Value };
+        if (voice)
+            audio["voice"] = true;
+        return await SendAsync(to, voice ? "voice" : "audio", new JsonObject { ["type"] = "audio", ["audio"] = audio }, ct);
+    }
+
+    public Task<Result<string>> SendTemplateAsync(
+        WhatsAppRecipient to, string name, string language, IReadOnlyList<string> bodyParams, string? urlButtonSuffix,
+        CancellationToken ct = default)
+    {
+        var components = new JsonArray();
+        if (bodyParams.Count > 0)
+        {
+            var parameters = new JsonArray();
+            foreach (var p in bodyParams)
+                parameters.Add(new JsonObject { ["type"] = "text", ["text"] = Clip(p, 1024) });
+            components.Add(new JsonObject { ["type"] = "body", ["parameters"] = parameters });
+        }
+        if (!string.IsNullOrWhiteSpace(urlButtonSuffix))
+            components.Add(new JsonObject
+            {
+                ["type"] = "button",
+                ["sub_type"] = "url",
+                ["index"] = "0",
+                ["parameters"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = urlButtonSuffix }),
+            });
+        var template = new JsonObject
+        {
+            ["name"] = name,
+            ["language"] = new JsonObject { ["code"] = language },
+        };
+        if (components.Count > 0)
+            template["components"] = components;
+        return SendAsync(to, "template", new JsonObject { ["type"] = "template", ["template"] = template }, ct);
+    }
+
     public async Task<Result> MarkReadAsync(string waMessageId, bool typing, CancellationToken ct = default)
     {
         var body = new JsonObject
@@ -271,6 +314,12 @@ internal sealed class DisabledWhatsAppClient : IWhatsAppClient
         => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
 
     public Task<Result<string>> SendDocumentAsync(WhatsAppRecipient to, WhatsAppDocument document, string fileName, string? caption, CancellationToken ct = default)
+        => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
+
+    public Task<Result<string>> SendAudioAsync(WhatsAppRecipient to, byte[] bytes, string mimeType, bool voice, CancellationToken ct = default)
+        => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
+
+    public Task<Result<string>> SendTemplateAsync(WhatsAppRecipient to, string name, string language, IReadOnlyList<string> bodyParams, string? urlButtonSuffix, CancellationToken ct = default)
         => Task.FromResult<Result<string>>(WhatsAppErrors.Off);
 
     public Task<Result> MarkReadAsync(string waMessageId, bool typing, CancellationToken ct = default)

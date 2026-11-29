@@ -62,7 +62,7 @@ internal sealed class WhatsAppWorld : IDisposable
     public Task<int> IngestAsync(string body) => Ingest().Handle(new IngestWhatsAppWebhookCommand(body), default);
 
     public Task<WhatsAppInboxRun> ProcessAsync()
-        => new ProcessWhatsAppInboxCommandHandler(H.Db, Client, Sender, Acting, H.Clock, H.Tokens, Settings,
+        => new ProcessWhatsAppInboxCommandHandler(H.Db, Client, Sender, Acting, H.Clock, H.Tokens, Settings, Worker,
                 NullLogger<ProcessWhatsAppInboxCommandHandler>.Instance)
             .Handle(new ProcessWhatsAppInboxCommand(), default);
 
@@ -70,6 +70,11 @@ internal sealed class WhatsAppWorld : IDisposable
         => new FollowWhatsAppJobsCommandHandler(H.Db, Client, Sender, new SolfaSheetPdf(), H.Clock, Settings,
                 NullLogger<FollowWhatsAppJobsCommandHandler>.Instance)
             .Handle(new FollowWhatsAppJobsCommand(), default);
+
+    public Task<int> RemindAsync()
+        => new SendWhatsAppRemindersCommandHandler(H.Db, Client, H.Clock, Settings,
+                NullLogger<SendWhatsAppRemindersCommandHandler>.Instance)
+            .Handle(new SendWhatsAppRemindersCommand(), default);
 
     public User Account(string email = "singer@example.com")
     {
@@ -142,6 +147,8 @@ internal sealed class RecordingWhatsAppClient : IWhatsAppClient
     public List<(WhatsAppRecipient To, string Body, IReadOnlyList<WhatsAppButton> Buttons)> Buttons { get; } = [];
     public List<(WhatsAppRecipient To, WhatsAppDocument Document, string FileName, string? Caption)> Documents { get; } = [];
     public List<(string Id, bool Typing)> Read { get; } = [];
+    public List<(WhatsAppRecipient To, byte[] Bytes, string MimeType, bool Voice)> Audios { get; } = [];
+    public List<(WhatsAppRecipient To, string Name, string Language, IReadOnlyList<string> Params, string? UrlSuffix)> Templates { get; } = [];
     public List<(string MediaId, long MaxBytes)> Downloads { get; } = [];
 
     /// <summary>What a download answers: an Ogg voice note by default.</summary>
@@ -168,6 +175,20 @@ internal sealed class RecordingWhatsAppClient : IWhatsAppClient
     {
         if (Refuse is { } refused) return Task.FromResult<Result<string>>(refused);
         Documents.Add((to, document, fileName, caption));
+        return Task.FromResult<Result<string>>($"wamid.out.{++_next}");
+    }
+
+    public Task<Result<string>> SendAudioAsync(WhatsAppRecipient to, byte[] bytes, string mimeType, bool voice, CancellationToken ct = default)
+    {
+        if (Refuse is { } refused) return Task.FromResult<Result<string>>(refused);
+        Audios.Add((to, bytes, mimeType, voice));
+        return Task.FromResult<Result<string>>($"wamid.out.{++_next}");
+    }
+
+    public Task<Result<string>> SendTemplateAsync(WhatsAppRecipient to, string name, string language, IReadOnlyList<string> bodyParams, string? urlButtonSuffix, CancellationToken ct = default)
+    {
+        if (Refuse is { } refused) return Task.FromResult<Result<string>>(refused);
+        Templates.Add((to, name, language, bodyParams, urlButtonSuffix));
         return Task.FromResult<Result<string>>($"wamid.out.{++_next}");
     }
 
@@ -229,4 +250,16 @@ internal sealed class FakeWorker : ITranscriptionApi
         => throw new NotSupportedException();
 
     public Task<Result<int>> PingAsync(CancellationToken ct = default) => Task.FromResult(Result<int>.Success(1));
+
+    /// <summary>What each track render asked for.</summary>
+    public List<PartRenderRequest> Renders { get; } = [];
+
+    /// <summary>What a render answers: a short Ogg voice note by default.</summary>
+    public Result<RenderedAudio> Rendered { get; set; } = new RenderedAudio([0x4F, 0x67, 0x67, 0x53, 0, 2], "audio/ogg");
+
+    public Task<Result<RenderedAudio>> RenderPartAsync(PartRenderRequest request, CancellationToken ct = default)
+    {
+        Renders.Add(request);
+        return Task.FromResult(Rendered);
+    }
 }

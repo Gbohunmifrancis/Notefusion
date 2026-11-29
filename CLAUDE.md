@@ -284,10 +284,25 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `ProcessWhatsAppInboxCommand` (`WhatsAppRouter`, pure: help/hi/menu with two buttons, link, stop/start, thanks, a song
   link via `SongLinks`, other text 2–80 characters a hymn by name from `HymnCatalogue` with its page and
   `/hymns/<slug>/<slug>-tonic-solfa.pdf`, a voice note or audio a tune, a photo or PDF a page, caption "solfa"/"chords"/
-  "choir"; a first message greeted first; `MessagesPerContactPerHour` 20, then one "slow down" an hour; nothing after
-  STOP or outside the 24-hour window) and `FollowWhatsAppJobsCommand` (a settled job's solfa as monospace text cut at
-  whole lines under 3,800 characters, `WhatsAppReplies`, a PDF from `SolfaSheetPdf` (Skia, JetBrains Mono, OFL), the
-  hymn book version when `HymnMatch` names one; failed, timed out after 3 h or skipped once the window closed). A
+  "choir"; a voice and a carol, "alto silent night"/"all parts o holy night" (`WhatsAppRouter.PartTrack`, a voice word
+  first or last), a carol's part track: `WhatsAppCarols.Find` by title words, `CarolAccess` (Silent Night anyone's, the
+  rest Pro, a choir seat or the pack's owner; unlinked, the pack and the link), `PartTracksPerContactPerDay` 10, rendered
+  by the worker's `POST /v1/render/part` (`app/pipeline/part_audio.py`: numpy piano, carol-tracks.js's levels 1/0.3/0.8
+  and bar of clicks, ffmpeg Ogg Opus 32 kbps mono 48 kHz, MP3 without libopus; `ITranscriptionApi.RenderPartAsync`)
+  and sent as a voice note (`IWhatsAppClient.SendAudioAsync`, uploaded first) with a line naming it; `remind me`/
+  `reminders off` (a linked contact, `WhatsAppContact.RemindersFromUtc`, off on unlinking); a first message greeted
+  first; `MessagesPerContactPerHour` 20, then one "slow down" an hour; nothing after STOP or outside the 24-hour
+  window) and `FollowWhatsAppJobsCommand` (a settled job's solfa as monospace text cut at whole lines under 3,800
+  characters, `WhatsAppReplies`, a PDF from `SolfaSheetPdf` (Skia, JetBrains Mono, OFL), the hymn book version when
+  `HymnMatch` names one; failed, timed out after 3 h; settled after the window closed, an account's sheet goes once as
+  the approved `WhatsApp__ReadyTemplate` (`SendTemplateAsync`: the title, a URL button `app?job=<id>`; charged by Meta),
+  else skipped), and every 10 minutes `SendWhatsAppRemindersCommand` (`WhatsAppReminderRules`: a linked contact that
+  asked, its account unpractised today on `users.TimeZone`, in its reminder hour (`PracticeReminderRules.HourOf`, 19),
+  once a local day, never 22:00–08:00; in the window Doh's words from `PracticeReminderCopy`, outside it
+  `WhatsApp__ReminderTemplate` with the first name and streak, else none; the template names and their bodies are
+  docs/DEPLOYMENT.md §3.6). The console's WhatsApp page (`/whatsapp`, `GET /api/admin/whatsapp`,
+  `GetWhatsAppAnalyticsQuery`): set up or not (never a secret), contacts, 14 days in/out, jobs, templates, tracks,
+  hymn lookups, reminders, failure codes and the latest 20 conversations with masked numbers, never a word written. A
   transcription is sent with the same commands as a client's, acting for the contact through the scoped
   `IActingIdentity`, which `CurrentUser` and `RequestDeviceFingerprint` read only with no request in flight (device
   "whatsapp:" + BSUID): a linked account's `SubmitTranscriptionCommand`/`SubmitLinkTranscriptionCommand`

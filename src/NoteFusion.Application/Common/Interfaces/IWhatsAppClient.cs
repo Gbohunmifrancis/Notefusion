@@ -35,6 +35,22 @@ public interface IWhatsAppClient
     Task<Result<string>> SendDocumentAsync(
         WhatsAppRecipient to, WhatsAppDocument document, string fileName, string? caption, CancellationToken ct = default);
 
+    /// <summary>
+    /// Uploads our own audio and sends it: with <paramref name="voice"/> as a voice note (Ogg Opus, mono, as WhatsApp
+    /// wants one), else as an audio file (MP3, M4A, AAC or AMR, at most 16 MB).
+    /// </summary>
+    Task<Result<string>> SendAudioAsync(
+        WhatsAppRecipient to, byte[] bytes, string mimeType, bool voice, CancellationToken ct = default);
+
+    /// <summary>
+    /// A template message, the only kind Meta lets through outside the 24-hour window (charged per delivery): the
+    /// template's <paramref name="name"/> as approved in WhatsApp Manager, its language, the body's <c>{{n}}</c> values in
+    /// order and, for a template with a URL button, the suffix its address ends with.
+    /// </summary>
+    Task<Result<string>> SendTemplateAsync(
+        WhatsAppRecipient to, string name, string language, IReadOnlyList<string> bodyParams, string? urlButtonSuffix,
+        CancellationToken ct = default);
+
     /// <summary>Marks a message read (the blue ticks) and, with <paramref name="typing"/>, shows "typing…" for up to 25 s.</summary>
     Task<Result> MarkReadAsync(string waMessageId, bool typing, CancellationToken ct = default);
 

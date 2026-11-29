@@ -36,6 +36,29 @@ public sealed class WhatsAppReplier
         WhatsAppContact contact, WhatsAppDocument document, string fileName, string? caption, string kind, CancellationToken ct)
         => Log(contact, kind, await _client.SendDocumentAsync(To(contact), document, fileName, caption, ct));
 
+    public async Task<Result> AudioAsync(
+        WhatsAppContact contact, byte[] bytes, string mimeType, bool voice, string kind, CancellationToken ct)
+        => Log(contact, kind, await _client.SendAudioAsync(To(contact), bytes, mimeType, voice, ct));
+
+    /// <summary>A template (outside the window); its values are made one line each, as Meta requires.</summary>
+    public async Task<Result> TemplateAsync(
+        WhatsAppContact contact, string name, string language, IReadOnlyList<string> bodyParams, string? urlSuffix, string kind,
+        CancellationToken ct)
+        => Log(contact, kind, await _client.SendTemplateAsync(To(contact), name, language,
+            bodyParams.Select(TemplateValue).ToList(), urlSuffix, ct));
+
+    /// <summary>
+    /// A template's value: Meta refuses one with a new line, a tab or more than four spaces in a row, so they are made
+    /// single spaces; at most 60 characters.
+    /// </summary>
+    public static string TemplateValue(string value)
+    {
+        var one = string.Join(' ', (value ?? string.Empty).Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries));
+        if (one.Length == 0)
+            return "-";
+        return one.Length <= 60 ? one : one[..59] + "…";
+    }
+
     private Result Log(WhatsAppContact contact, string kind, Result<string> sent)
     {
         if (sent.IsFailure)

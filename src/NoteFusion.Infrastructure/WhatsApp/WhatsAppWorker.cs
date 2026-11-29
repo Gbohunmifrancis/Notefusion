@@ -13,12 +13,18 @@ namespace NoteFusion.Infrastructure.WhatsApp;
 /// <summary>
 /// Answers WhatsApp: each pass handles the messages the webhook stored (<see cref="ProcessWhatsAppInboxCommand"/>) and
 /// then sends the sheets of the transcriptions that settled (<see cref="FollowWhatsAppJobsCommand"/>). Rung the moment
-/// a message is saved, else every <see cref="Interval"/>, which is also how soon a finished sheet goes back. Does nothing
+/// a message is saved, else every <see cref="Interval"/>, which is also how soon a finished sheet goes back; every
+/// <see cref="RemindersEvery"/> it also sends the practice reminders due (<see cref="SendWhatsAppRemindersCommand"/>). Does nothing
 /// while WhatsApp is not set up.
 /// </summary>
 internal sealed class WhatsAppWorker : BackgroundService
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+
+    /// <summary>How often the practice reminders due are looked for (<see cref="SendWhatsAppRemindersCommand"/>).</summary>
+    internal static readonly TimeSpan RemindersEvery = TimeSpan.FromMinutes(10);
+
+    private DateTime _remindersLookedAt = DateTime.MinValue;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly WhatsAppSettings _settings;
@@ -63,9 +69,15 @@ internal sealed class WhatsAppWorker : BackgroundService
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
                 var inbox = await sender.Send(new ProcessWhatsAppInboxCommand(), stoppingToken);
                 var follow = await sender.Send(new FollowWhatsAppJobsCommand(), stoppingToken);
+                var reminders = 0;
+                if (DateTime.UtcNow - _remindersLookedAt >= RemindersEvery)
+                {
+                    _remindersLookedAt = DateTime.UtcNow;
+                    reminders = await sender.Send(new SendWhatsAppRemindersCommand(), stoppingToken);
+                }
                 _heartbeats?.RecordHeartbeat("WhatsApp", sw.ElapsedMilliseconds,
                     inbox.Failed + follow.Failed > 0 ? "Degraded" : "Healthy",
-                    $"Handled {inbox.Handled} ({inbox.Jobs} to transcribe), sheets sent {follow.Replied}, waiting {follow.Waiting}, failed {inbox.Failed + follow.Failed}");
+                    $"Handled {inbox.Handled} ({inbox.Jobs} to transcribe), sheets sent {follow.Replied}, waiting {follow.Waiting}, reminders {reminders}, failed {inbox.Failed + follow.Failed}");
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -116,6 +128,9 @@ public static class WhatsAppDependencyInjection
             ApiVersion = Value(section["ApiVersion"]) ?? defaults.ApiVersion,
             GraphBaseUrl = Value(section["GraphBaseUrl"]) ?? defaults.GraphBaseUrl,
             SiteUrl = Value(section["SiteUrl"]) ?? defaults.SiteUrl,
+            ReadyTemplate = Value(section["ReadyTemplate"]) ?? string.Empty,
+            ReminderTemplate = Value(section["ReminderTemplate"]) ?? string.Empty,
+            TemplateLanguage = Value(section["TemplateLanguage"]) ?? defaults.TemplateLanguage,
             MessagesPerContactPerHour = int.TryParse(Value(section["MessagesPerContactPerHour"]), out var cap) && cap > 0
                 ? cap
                 : defaults.MessagesPerContactPerHour,

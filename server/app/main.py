@@ -15,6 +15,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from app.api.practice import router as practice_router
+from app.api.render import router as render_router
 from app.api.solfa_pages import router as solfa_pages_router
 from app.api.studio import router as studio_router
 from app.api.routes import router
@@ -260,6 +261,7 @@ app.include_router(router)
 app.include_router(practice_router)
 app.include_router(studio_router)
 app.include_router(solfa_pages_router)
+app.include_router(render_router)
 
 
 @app.get("/healthz", include_in_schema=False)

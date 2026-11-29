@@ -106,3 +106,5 @@ WhatsApp__PhoneNumberId                WHATSAPP_PHONE_NUMBER_ID
 WhatsApp__AccessToken                  WHATSAPP_ACCESS_TOKEN
 WhatsApp__AppSecret                    WHATSAPP_APP_SECRET
 WhatsApp__VerifyToken                  WHATSAPP_VERIFY_TOKEN
+WhatsApp__ReadyTemplate                WHATSAPP_READY_TEMPLATE
+WhatsApp__ReminderTemplate             WHATSAPP_REMINDER_TEMPLATE

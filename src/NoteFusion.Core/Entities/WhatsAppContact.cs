@@ -49,9 +49,17 @@ public class WhatsAppContact : BaseEntity
     /// <summary>When they sent STOP; nothing but START is answered while set.</summary>
     public DateTime? OptedOutAtUtc { get; private set; }
 
+    /// <summary>
+    /// Since when they asked for practice reminders here ("remind me"); null when they have not, or said "reminders off".
+    /// Only a linked contact is reminded, on its account's own practice days and hour.
+    /// </summary>
+    public DateTime? RemindersFromUtc { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public bool OptedOut => OptedOutAtUtc is not null;
+
+    public bool WantsReminders => RemindersFromUtc is not null;
 
     public static WhatsAppContact Create(string userKey, DateTime utcNow)
     {
@@ -96,15 +104,22 @@ public class WhatsAppContact : BaseEntity
         LinkTokenExpiresAtUtc = null;
     }
 
+    /// <summary>Unlinked: its practice reminders stop too, as they are the account's.</summary>
     public void Unlink()
     {
         UserId = null;
         LinkedAtUtc = null;
+        RemindersFromUtc = null;
     }
 
     public void OptOut(DateTime utcNow) => OptedOutAtUtc ??= utcNow;
 
     public void OptIn() => OptedOutAtUtc = null;
+
+    /// <summary>Practice reminders on from now (kept from the first time when asked again).</summary>
+    public void RemindersOn(DateTime utcNow) => RemindersFromUtc ??= utcNow;
+
+    public void RemindersOff() => RemindersFromUtc = null;
 
     /// <summary>Whether a free-form reply may be sent now: within 24 hours of their latest message.</summary>
     public bool InWindow(DateTime utcNow) => LastInboundAtUtc is { } last && utcNow - last < ServiceWindow;

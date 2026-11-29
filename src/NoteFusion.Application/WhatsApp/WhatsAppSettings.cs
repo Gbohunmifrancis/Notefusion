@@ -32,6 +32,25 @@ public sealed class WhatsAppSettings
     /// <summary>Messages one contact may send in an hour before the rest wait out the hour (one "slow down" an hour).</summary>
     public int MessagesPerContactPerHour { get; init; } = 20;
 
+    /// <summary>
+    /// The approved template (WhatsApp Manager, category Utility) sent when a sheet is ready after the person's 24-hour
+    /// window has closed: body <c>{{1}}</c> the sheet's title, a URL button ending in <c>{{1}}</c> the job's path. Empty:
+    /// off, and such a sheet is not sent. Each one is charged by Meta.
+    /// </summary>
+    public string ReadyTemplate { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The approved template for a practice reminder outside the window: body <c>{{1}}</c> the first name, <c>{{2}}</c> the
+    /// streak's days. Empty: off, and a reminder goes only inside the window, as a plain message.
+    /// </summary>
+    public string ReminderTemplate { get; init; } = string.Empty;
+
+    /// <summary>The templates' language code as approved ("en").</summary>
+    public string TemplateLanguage { get; init; } = "en";
+
+    /// <summary>Part tracks one contact may be sent in a day (a rolling 24 hours).</summary>
+    public int PartTracksPerContactPerDay { get; init; } = 10;
+
     /// <summary>On, and every secret it needs present.</summary>
     public bool Ready => Enabled
         && PhoneNumberId.Length > 0 && AccessToken.Length > 0 && AppSecret.Length > 0 && VerifyToken.Length > 0;

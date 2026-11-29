@@ -276,6 +276,15 @@ services:
       MetaConversions__DatasetId: ${MetaConversions__DatasetId:-}
       MetaConversions__AccessToken: ${MetaConversions__AccessToken:-}
       MetaConversions__TestEventCode: ${MetaConversions__TestEventCode:-}
+      # WhatsApp (docs/DEPLOYMENT.md §3.6): off unless Enabled and the four secrets are set; the templates are names
+      # approved in WhatsApp Manager, blank off.
+      WhatsApp__Enabled: ${WhatsApp__Enabled:-false}
+      WhatsApp__PhoneNumberId: ${WhatsApp__PhoneNumberId:-}
+      WhatsApp__AccessToken: ${WhatsApp__AccessToken:-}
+      WhatsApp__AppSecret: ${WhatsApp__AppSecret:-}
+      WhatsApp__VerifyToken: ${WhatsApp__VerifyToken:-}
+      WhatsApp__ReadyTemplate: ${WhatsApp__ReadyTemplate:-}
+      WhatsApp__ReminderTemplate: ${WhatsApp__ReminderTemplate:-}
       Gemini__ApiKey: ${Gemini__ApiKey:-}
       Gemini__Model: ${Gemini__Model:-}
       Gemini__FallbackModels: ${Gemini__FallbackModels:-}

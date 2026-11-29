@@ -15,7 +15,9 @@ namespace NoteFusion.Application.WhatsApp;
 /// own row (settled by the worker's webhook or the completion sweep, as every job is), a preview's off its row and then
 /// the worker. Done: the solfa as text (title, doh, meter and pace, the lines in monospace, the full result's link), the
 /// solfa as a PDF, and the hymn book version when the tune is a hymn we hold. Failed: what makes a good take. A job not
-/// settled in <see cref="GiveUpAfter"/> is given up with a word. Nothing is sent once the 24-hour window has closed.
+/// settled in <see cref="GiveUpAfter"/> is given up with a word. Once the 24-hour window has closed only an account's
+/// finished sheet is told, by the approved ready template when one is set (<see cref="WhatsAppSettings.ReadyTemplate"/>);
+/// anything else is skipped.
 /// </summary>
 public sealed record FollowWhatsAppJobsCommand : IRequest<WhatsAppFollowRun>;
 
@@ -99,9 +101,18 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         var overdue = now - row.CreatedAtUtc > GiveUpAfter;
         if (outcome is Pending && !overdue)
             return;
-        if (contact.OptedOut || !contact.InWindow(now))
+        if (contact.OptedOut)
         {
-            row.Skip(now, contact.OptedOut ? "opted out" : "window closed");
+            row.Skip(now, "opted out");
+            return;
+        }
+        if (!contact.InWindow(now))
+        {
+            // Past the 24-hour window only an approved template may go: an account's finished sheet, once.
+            if (outcome is Done ready && !row.IsPreview && _settings.ReadyTemplate.Length > 0)
+                await SendReadyTemplateAsync(row, contact, ready, ct);
+            else
+                row.Skip(now, "window closed");
             return;
         }
 
@@ -217,6 +228,28 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
                     slug + "-tonic-solfa.pdf", hymn.ShownTitle(), "hymn_pdf", ct), "hymn PDF");
         }
     }
+
+    /// <summary>The kind an outgoing ready template is logged as.</summary>
+    public const string ReadyTemplateKind = "ready_template";
+
+    /// <summary>
+    /// The ready template (<see cref="WhatsAppSettings.ReadyTemplate"/>): the sheet's title, and its button opens the
+    /// job's result ("app?job=…" after the template's own address). Sent once: the row is answered when it goes, and
+    /// tried again on the next run (three times in all) when it does not.
+    /// </summary>
+    private async Task SendReadyTemplateAsync(WhatsAppMessage row, WhatsAppContact contact, Done done, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var sent = await _reply.TemplateAsync(contact, _settings.ReadyTemplate, _settings.TemplateLanguage,
+            [done.Title], ReadyPath(row.JobId!), ReadyTemplateKind, ct);
+        if (sent.IsSuccess)
+            row.MarkReplied(now);
+        else
+            row.SendFailed(now, sent.Error.Code);
+    }
+
+    /// <summary>The ready template's URL suffix: the result's path on the site, the template's button being <c>{site}/{{1}}</c>.</summary>
+    public static string ReadyPath(string jobId) => "app?job=" + Uri.EscapeDataString(jobId);
 
     private void Log(WhatsAppMessage row, Shared.Results.Result sent, string what)
     {

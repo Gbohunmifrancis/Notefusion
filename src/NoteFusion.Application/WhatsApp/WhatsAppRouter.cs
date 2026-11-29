@@ -30,6 +30,15 @@ public enum WhatsAppIntentKind
     /// <summary>A photo or a PDF of printed music.</summary>
     ScoreJob,
 
+    /// <summary>A choir part's rehearsal track of a carol: <see cref="WhatsAppIntent.Voice"/> and the carol's name.</summary>
+    PartTrack,
+
+    /// <summary>"remind me": practice reminders on (a linked contact).</summary>
+    RemindersOn,
+
+    /// <summary>"reminders off": practice reminders off; everything else stays.</summary>
+    RemindersOff,
+
     /// <summary>Something we cannot read (a sticker, a video, a location…).</summary>
     Unsupported,
 
@@ -43,7 +52,8 @@ public sealed record WhatsAppIntent(
     string? Query = null,
     string? Url = null,
     TranscriptionMode Mode = TranscriptionMode.Melody,
-    bool SolfaPage = false);
+    bool SolfaPage = false,
+    string? Voice = null);
 
 /// <summary>
 /// Reads what an incoming WhatsApp message asks for. Pure, so every rule is a test: a few command words, a song link
@@ -64,6 +74,23 @@ public static class WhatsAppRouter
     private static readonly HashSet<string> StartWords = ["start", "unstop"];
     private static readonly HashSet<string> HelpWords = ["help", "hi", "hello", "hey", "menu", "?", "hallo", "good morning", "good evening", "good afternoon"];
     private static readonly HashSet<string> LinkWords = ["link", "connect", "login", "log in", "sign in", "link my account"];
+    private static readonly HashSet<string> RemindOnWords =
+        ["remind me", "reminders on", "reminder on", "turn on reminders", "remind me to practise", "remind me to practice", "practice reminders", "practise reminders"];
+    private static readonly HashSet<string> RemindOffWords =
+        ["reminders off", "reminder off", "stop reminders", "stop reminding me", "no reminders", "turn off reminders"];
+
+    /// <summary>The voices a part track is asked for by, and "all" for every part even.</summary>
+    public const string AllVoices = "all";
+
+    private static readonly Dictionary<string, string> VoiceWords = new(StringComparer.Ordinal)
+    {
+        ["soprano"] = "soprano", ["sopranos"] = "soprano", ["alto"] = "alto", ["altos"] = "alto",
+        ["tenor"] = "tenor", ["tenors"] = "tenor", ["bass"] = "bass", ["basses"] = "bass",
+    };
+
+    /// <summary>Words around a part track's request that are not the carol's name ("part for", "track", "please").</summary>
+    private static readonly HashSet<string> PartFiller = ["part", "parts", "track", "tracks", "line", "voice", "for", "of", "please", "loud", "in", "-", ":"];
+
     private static readonly HashSet<string> ThanksWords = ["thanks", "thank you", "thank you so much", "thanks a lot", "ok", "okay", "ok thanks", "great", "nice", "cool"];
 
     private static readonly HashSet<string> PageImageTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -111,12 +138,61 @@ public static class WhatsAppRouter
         if (HelpWords.Contains(words)) return new(WhatsAppIntentKind.Help);
         if (LinkWords.Contains(words)) return new(WhatsAppIntentKind.Link);
         if (ThanksWords.Contains(words)) return new(WhatsAppIntentKind.Thanks);
+        if (RemindOnWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOn);
+        if (RemindOffWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOff);
         if (SongLinks.TryExtract(text, out var url)) return new(WhatsAppIntentKind.LinkJob, Url: url);
+
+        if (PartTrack(text) is { } part) return part;
 
         var query = (text ?? string.Empty).Trim();
         return query.Length is >= MinQueryLength and <= MaxQueryLength
             ? new(WhatsAppIntentKind.HymnLookup, Query: query)
             : new(WhatsAppIntentKind.Help);
+    }
+
+    /// <summary>
+    /// "alto silent night", "soprano part for o holy night", "bass, joy to the world", "all parts silent night", "silent
+    /// night tenor": a voice (or "all parts", "all four") first or last, the carol's name the rest. Null when the text
+    /// names no voice or nothing beside it, so a hymn's name ("All hail the power") is still a hymn.
+    /// </summary>
+    public static WhatsAppIntent? PartTrack(string? text)
+    {
+        var words = System.Text.RegularExpressions.Regex.Split((text ?? string.Empty).ToLowerInvariant(), @"[^\p{L}\p{N}'’]+")
+            .Where(w => w.Length > 0)
+            .ToList();
+        if (words.Count < 2 || words.Count > 14)
+            return null;
+
+        string? voice = null;
+        if (VoiceWords.TryGetValue(words[0], out var first))
+        {
+            voice = first;
+            words.RemoveAt(0);
+        }
+        else if (words[0] == "all" && words[1] is "parts" or "four" or "voices" or "satb")
+        {
+            voice = AllVoices;
+            words.RemoveRange(0, 2);
+        }
+        else if (VoiceWords.TryGetValue(words[^1], out var last))
+        {
+            voice = last;
+            words.RemoveAt(words.Count - 1);
+        }
+        else if (words.Count >= 3 && words[^2] == "all" && words[^1] is "parts" or "four" or "voices" or "satb")
+        {
+            voice = AllVoices;
+            words.RemoveRange(words.Count - 2, 2);
+        }
+        if (voice is null)
+            return null;
+
+        while (words.Count > 0 && (PartFiller.Contains(words[0]) || words[0] is "parts" or "four" or "voices"))
+            words.RemoveAt(0);
+        while (words.Count > 0 && PartFiller.Contains(words[^1]))
+            words.RemoveAt(words.Count - 1);
+        var query = string.Join(' ', words);
+        return query.Length >= MinQueryLength ? new(WhatsAppIntentKind.PartTrack, Query: query, Voice: voice) : null;
     }
 
     private static WhatsAppIntent Page(string? caption)
