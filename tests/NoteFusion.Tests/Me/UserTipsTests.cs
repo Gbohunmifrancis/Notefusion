@@ -2,6 +2,7 @@ using NoteFusion.Application.Admin.Advisor;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Me.Tips;
 using NoteFusion.Application.Transcriptions;
+using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.Solfa;
@@ -22,9 +23,17 @@ public class UserTipsTests
     private static TipFacts Facts(
         bool pro = false, bool sent = true, bool finished = true, (string, string?)? failed = null, (Guid, string)? waiting = null,
         int kept = 0, bool parts = false, bool shared = false, bool practised = true, int trial = 0, int free = 0,
-        bool thisWeek = true, int lastDaysAgo = 1)
+        bool thisWeek = true, int lastDaysAgo = 1, string? chat = null, bool linked = false)
         => new(Now, pro, sent, finished, failed, waiting, kept, parts, shared, practised, trial, free, thisWeek,
-            sent ? Now.AddDays(-lastDaysAgo) : null);
+            sent ? Now.AddDays(-lastDaysAgo) : null, chat, linked);
+
+    private const string Chat = "https://wa.me/2349157581398?text=hi";
+
+    /// <summary>WhatsApp on, every secret it needs present.</summary>
+    internal static readonly WhatsAppSettings WhatsAppOn = new()
+    {
+        Enabled = true, PhoneNumberId = "1", AccessToken = "token", AppSecret = "secret", VerifyToken = "verify",
+    };
 
     [Fact]
     public void What_just_happened_comes_first_a_failed_take_then_a_sheet_waiting()
@@ -96,6 +105,60 @@ public class UserTipsTests
     }
 
     [Fact]
+    public void WhatsApp_comes_after_what_just_happened_and_the_week_and_before_the_habits_until_a_chat_is_linked()
+    {
+        var sheet = Guid.NewGuid();
+        var all = UserTipRules.Candidates(Facts(waiting: (sheet, "Abide with Me"), free: 1, thisWeek: false, lastDaysAgo: 9,
+            practised: false, chat: Chat)).ToList();
+        Assert.Equal([$"open:{sheet:N}", "week:20261120", "whatsapp", "practise:2026-11"], all.Select(t => t.Key));
+        var tip = all[2];
+        Assert.Equal(("Get your solfa on WhatsApp", "Open WhatsApp", "whatsapp", Chat), (tip.Title, tip.Action, tip.Target, tip.Url));
+        Assert.Contains("voice note", tip.Body);
+
+        // Not offered: to a client that cannot open it (no chat), once a chat is linked, before a sheet ever came out.
+        Assert.DoesNotContain(UserTipRules.Candidates(Facts(practised: false)), t => t.Key == "whatsapp");
+        Assert.DoesNotContain(UserTipRules.Candidates(Facts(practised: false, chat: Chat, linked: true)), t => t.Key == "whatsapp");
+        Assert.DoesNotContain(UserTipRules.Candidates(Facts(finished: false, chat: Chat)), t => t.Key == "whatsapp");
+        Assert.Equal("first", UserTipRules.Pick(Facts(sent: false, finished: false, chat: Chat))!.Key);
+
+        // Only targets this API knows are kept from the query; the chat only while WhatsApp is set up and asked for.
+        Assert.Equal(["whatsapp"], UserTipTargets.Parse(" WhatsApp ,upgrade,whatsapp"));
+        Assert.Empty(UserTipTargets.Parse(null));
+        Assert.Equal(WhatsAppOn.ChatUrl, UserTipFacts.WhatsAppChatFor(WhatsAppOn, ["whatsapp"]));
+        Assert.Null(UserTipFacts.WhatsAppChatFor(WhatsAppOn, []));
+        Assert.Null(UserTipFacts.WhatsAppChatFor(new WhatsAppSettings(), ["whatsapp"]));
+    }
+
+    [Fact]
+    public async Task The_endpoint_offers_WhatsApp_only_to_a_client_that_asks_and_only_until_a_chat_is_linked()
+    {
+        using var h = new TestHarness(Now);
+        var ada = User.Create("Ada Obi", "ada@example.com", "hash", Now.AddDays(-20));
+        ada.RecordCountry("NG");
+        h.Db.Users.Add(ada);
+        var done = TranscriptionJob.Record("job-done", ada.Id, Now.AddDays(-2), "phone-a");
+        done.Settle("{}", Now.AddDays(-2));
+        h.Db.TranscriptionJobs.Add(done);
+        await h.Db.SaveChangesAsync();
+
+        // An older client, which names no targets: the tip it can show, never one it would drop.
+        Assert.Equal("practise:2026-11", (await Tips(h, ada).Handle(new GetMyTipQuery(), default)).Value.Tip!.Key);
+        var asked = (await Tips(h, ada).Handle(new GetMyTipQuery(["whatsapp"]), default)).Value.Tip!;
+        Assert.Equal(("whatsapp", "whatsapp", WhatsAppOn.ChatUrl), (asked.Key, asked.Target, asked.Url));
+        // WhatsApp not set up: nothing to offer.
+        Assert.Equal("practise:2026-11", (await Tips(h, ada, new WhatsAppSettings()).Handle(new GetMyTipQuery(["whatsapp"]), default)).Value.Tip!.Key);
+        // The switch turned on answers with the same tip the GET would.
+        Assert.Equal("whatsapp", (await Tips(h, ada).Handle(new SetMyTipsCommand(true, ["whatsapp"]), default)).Value.Tip!.Key);
+
+        // Linked: the chat is theirs already.
+        var contact = WhatsAppContact.Create("US.1", Now.AddDays(-1));
+        contact.Link(ada.Id, Now.AddDays(-1));
+        h.Db.WhatsAppContacts.Add(contact);
+        await h.Db.SaveChangesAsync();
+        Assert.Equal("practise:2026-11", (await Tips(h, ada).Handle(new GetMyTipQuery(["whatsapp"]), default)).Value.Tip!.Key);
+    }
+
+    [Fact]
     public void Only_what_the_measurement_is_sure_goes_with_coming_back_is_quoted()
     {
         var drivers = new AdvisorDriversDto(Now.AddDays(-120), Now.AddDays(-30), 200,
@@ -161,7 +224,7 @@ public class UserTipsTests
         Assert.Equal((true, later.Key), (on.Enabled, on.Tip!.Key));
     }
 
-    private static UserTipHandlers Tips(TestHarness h, User user)
+    private static UserTipHandlers Tips(TestHarness h, User user, WhatsAppSettings? whatsApp = null)
         => new(h.Db, new StubCurrentUser(user.Id, UserRole.User), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
-            new AdvisorDriversCache());
+            new AdvisorDriversCache(), whatsApp ?? WhatsAppOn);
 }

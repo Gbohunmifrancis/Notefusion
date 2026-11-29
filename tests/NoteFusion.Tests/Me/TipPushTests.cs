@@ -1,6 +1,7 @@
 using NoteFusion.Application.Admin.Advisor;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Me.Tips;
+using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Solfa;
 using NoteFusion.Tests.Support;
@@ -19,8 +20,8 @@ public class TipPushTests
 
     private static TipFacts Facts(
         bool pro = false, bool sent = true, bool finished = true, (string, string?)? failed = null, (Guid, string)? waiting = null,
-        int kept = 0, bool parts = false, bool shared = false, bool practised = true, int free = 0, bool thisWeek = true)
-        => new(Now, pro, sent, finished, failed, waiting, kept, parts, shared, practised, 0, free, thisWeek, sent ? Now.AddDays(-9) : null);
+        int kept = 0, bool parts = false, bool shared = false, bool practised = true, int free = 0, bool thisWeek = true, string? chat = null)
+        => new(Now, pro, sent, finished, failed, waiting, kept, parts, shared, practised, 0, free, thisWeek, sent ? Now.AddDays(-9) : null, chat);
 
     private static readonly (string, string, DateTime)[] None = [];
 
@@ -66,6 +67,69 @@ public class TipPushTests
         var sheet = Guid.NewGuid();
         (string, string, DateTime)[] opened = [(TipPush.Open, "open:another", Now.AddDays(-3))];
         Assert.Null(TipPushRules.Pick(Facts(waiting: (sheet, "Tune")), null, TipPush.Open, opened, false));
+    }
+
+    [Fact]
+    public void WhatsApp_is_pushed_once_only_to_someone_who_came_up_for_it_and_its_tap_opens_the_chat()
+    {
+        const string chat = "https://wa.me/2349157581398?text=hi";
+        var facts = Facts(kept: 3, practised: false, chat: chat);
+
+        Assert.Equal(TipPush.WhatsApp, TipPushRules.KindOf("whatsapp"));
+        Assert.Equal("whatsapp", TipPushRules.Pick(facts, null, TipPush.WhatsApp, None, false)!.Key);
+        // Came up for a habit (their phone may not open WhatsApp): the habit, never WhatsApp.
+        Assert.Equal("practise:2026-11", TipPushRules.Pick(facts, null, TipPush.Habit, None, false)!.Key);
+        // Told once: not again.
+        (string, string, DateTime)[] told = [(TipPush.WhatsApp, "whatsapp", Now.AddDays(-60))];
+        Assert.NotEqual("whatsapp", TipPushRules.Pick(facts, null, TipPush.WhatsApp, told, false)?.Key);
+
+        var tip = UserTipRules.Candidates(facts).First(t => t.Key == "whatsapp");
+        var push = TipPushRules.Message(tip, TipPush.WhatsApp, null, new DateTime(2026, 11, 25, 13, 0, 0));
+        Assert.Equal(("Get your solfa on WhatsApp", "WhatsApp", chat), (push.Title, push.Data!["screen"], push.Data["url"]));
+        Assert.Equal("tips", push.ChannelId);
+    }
+
+    [Fact]
+    public async Task A_run_tells_WhatsApp_only_to_phones_that_open_it_and_never_to_a_linked_account()
+    {
+        using var h = new TestHarness(Now);
+        // Seen yesterday, a sheet came out this week, a phone that opens WhatsApp: told.
+        var ada = Seed(h, "ada", Now.AddDays(-20), whatsApp: true);
+        ada.MarkSeen(Now.AddDays(-1));
+        Job(h, ada, "job-ada", Now.AddDays(-2));
+        // The same, on a phone whose code cannot open it: only a tip it can act on, never WhatsApp.
+        var old = Seed(h, "old", Now.AddDays(-20));
+        old.MarkSeen(Now.AddDays(-1));
+        Job(h, old, "job-old", Now.AddDays(-2));
+        // Linked already: not WhatsApp.
+        var cal = Seed(h, "cal", Now.AddDays(-20), whatsApp: true);
+        cal.MarkSeen(Now.AddDays(-1));
+        Job(h, cal, "job-cal", Now.AddDays(-2));
+        var contact = WhatsAppContact.Create("US.cal", Now.AddDays(-2));
+        contact.Link(cal.Id, Now.AddDays(-2));
+        h.Db.WhatsAppContacts.Add(contact);
+        // Not seen for six weeks: not WhatsApp.
+        var gone = Seed(h, "gone", Now.AddDays(-90), whatsApp: true);
+        gone.MarkSeen(Now.AddDays(-42));
+        Job(h, gone, "job-gone", Now.AddDays(-50));
+        await h.Db.SaveChangesAsync();
+
+        await Run(h).Handle(new SendTipPushesCommand(), default);
+
+        var byToken = h.Push.DeviceSends.ToDictionary(s => s.Tokens.Single(), s => s.Message);
+        Assert.Equal(("Get your solfa on WhatsApp", "WhatsApp"), (byToken["ExponentPushToken[ada]"].Title, byToken["ExponentPushToken[ada]"].Data!["screen"]));
+        Assert.Equal(UserTipsTests.WhatsAppOn.ChatUrl, byToken["ExponentPushToken[ada]"].Data!["url"]);
+        Assert.All(byToken.Where(kv => kv.Key != "ExponentPushToken[ada]"), kv => Assert.NotEqual("WhatsApp", kv.Value.Data!.GetValueOrDefault("screen")));
+        Assert.Single(h.Db.TipPushes.Where(p => p.Kind == TipPush.WhatsApp));
+
+        // WhatsApp not set up: nobody comes up for it.
+        using var off = new TestHarness(Now);
+        var dee = Seed(off, "dee", Now.AddDays(-20), whatsApp: true);
+        dee.MarkSeen(Now.AddDays(-1));
+        Job(off, dee, "job-dee", Now.AddDays(-2));
+        await off.Db.SaveChangesAsync();
+        await Run(off, whatsApp: new WhatsAppSettings()).Handle(new SendTipPushesCommand(), default);
+        Assert.DoesNotContain(off.Push.DeviceSends, s => s.Message.Data!.GetValueOrDefault("screen") == "WhatsApp");
     }
 
     [Fact]
@@ -202,15 +266,16 @@ public class TipPushTests
         Assert.Equal(2, (await Run(h).Handle(new SendTipPushesCommand(), default)).Value.Sent);
     }
 
-    private static SendTipPushesCommandHandler Run(TestHarness h, TipPushSettings? settings = null)
-        => new(h.Db, h.Clock, h.Push, settings ?? new TipPushSettings(), new AdvisorDriversCache(),
+    private static SendTipPushesCommandHandler Run(TestHarness h, TipPushSettings? settings = null, WhatsAppSettings? whatsApp = null)
+        => new(h.Db, h.Clock, h.Push, settings ?? new TipPushSettings(), new AdvisorDriversCache(), whatsApp ?? UserTipsTests.WhatsAppOn,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SendTipPushesCommandHandler>.Instance);
 
-    private static User Seed(TestHarness h, string name, DateTime joined, bool takesTips = true, string? timeZone = null)
+    private static User Seed(TestHarness h, string name, DateTime joined, bool takesTips = true, string? timeZone = null, bool whatsApp = false)
     {
         var user = User.Create(name, $"{name}@example.com", "hash", joined);
         user.RecordCountry("NG");
-        user.RegisterDeviceToken($"ExponentPushToken[{name}]", "android", 42, joined, serverReminders: true, tipPushes: takesTips);
+        user.RegisterDeviceToken($"ExponentPushToken[{name}]", "android", 42, joined, serverReminders: true, tipPushes: takesTips,
+            tipWhatsApp: whatsApp);
         h.Db.Users.Add(user);
         // The zone is written by the API's middleware from X-Time-Zone; here, straight onto the row.
         if (timeZone is not null)

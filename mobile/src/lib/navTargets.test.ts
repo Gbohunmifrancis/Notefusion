@@ -24,6 +24,14 @@ test("a practice reminder opens the Practice tab, and the record nudge the Recor
   assert.deepEqual(notificationTarget("Record"), { kind: "tab", tab: "Record" });
 });
 
+test("the WhatsApp tip opens its wa.me chat, and nothing else: anything else is Home", () => {
+  const url = "https://wa.me/2349157581398?text=hi";
+  assert.deepEqual(notificationTarget("WhatsApp", { url }), { kind: "chat", url });
+  assert.deepEqual(notificationTarget("WhatsApp"), { kind: "tab", tab: "Home" });
+  assert.deepEqual(notificationTarget("WhatsApp", { url: "https://evil.example/wa.me/1" }), { kind: "tab", tab: "Home" });
+  assert.deepEqual(notificationTarget("WhatsApp", { url: "intent://wa.me/1" }), { kind: "tab", tab: "Home" });
+});
+
 test("the other screens the server sends keep their places, and an update goes to the store", () => {
   assert.deepEqual(notificationTarget("Upgrade"), { kind: "route", route: "Upgrade" });
   assert.deepEqual(notificationTarget("AppUpdate"), { kind: "store" });

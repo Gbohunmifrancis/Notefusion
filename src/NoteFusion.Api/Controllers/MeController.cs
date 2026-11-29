@@ -111,15 +111,16 @@ public sealed class MeController : ApiControllerBase
     /// <summary>
     /// "Tips for you": <c>{enabled, tip}</c>, Home's one suggestion for this account from its own activity (a failed take
     /// to try again, a sheet waiting, the week's free one, a habit worth starting), or no tip when there is nothing to say.
+    /// <c>?targets=whatsapp</c>: this client opens the WhatsApp tip's link, so that tip may be chosen for it.
     /// </summary>
     [HttpGet("tip")]
-    public async Task<IActionResult> Tip(CancellationToken ct)
-        => HandleResult(await _sender.Send(new Application.Me.Tips.GetMyTipQuery(), ct));
+    public async Task<IActionResult> Tip([FromQuery] string? targets, CancellationToken ct)
+        => HandleResult(await _sender.Send(new Application.Me.Tips.GetMyTipQuery(Application.Me.Tips.UserTipTargets.Parse(targets)), ct));
 
-    /// <summary>Turns the tips on or off for the account, on every device.</summary>
+    /// <summary>Turns the tips on or off for the account, on every device (<c>?targets=</c> as for the GET).</summary>
     [HttpPut("tip")]
-    public async Task<IActionResult> SetTips(Application.Me.Tips.SetMyTipsCommand command, CancellationToken ct)
-        => HandleResult(await _sender.Send(command, ct));
+    public async Task<IActionResult> SetTips(Application.Me.Tips.SetMyTipsCommand command, [FromQuery] string? targets, CancellationToken ct)
+        => HandleResult(await _sender.Send(command with { Targets = Application.Me.Tips.UserTipTargets.Parse(targets) }, ct));
 
     /// <summary>
     /// Closes the authenticated user's account, taking their library with it. Irreversible;
