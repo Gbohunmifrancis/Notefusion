@@ -18,6 +18,8 @@ def test_committed_parts_are_what_the_harmoniser_writes_today():
 def test_every_christmas_hymn_in_the_pack_has_four_parts_in_singable_ranges():
     pack = json.loads(carol_parts.PACK.read_text(encoding="utf-8"))
     christmas = {h["slug"] for h in pack["hymns"] if "Christmas" in (h.get("occasions") or [])}
+    # The site's Christmas tune pages by name, and the Christmas pieces the pack does not already hold as hymns.
+    christmas |= carol_parts.TUNES | {p["slug"] for p in carol_parts._pieces({h["slug"] for h in pack["hymns"]})}
     data = _committed()
     assert {c["slug"] for c in data["carols"]} == christmas
     assert data["count"] == len(christmas) >= 20
