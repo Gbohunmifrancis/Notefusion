@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Api.Common;
 using NoteFusion.Application.Activity;
+using NoteFusion.Application.Blog.Drafting;
+using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Hymns.Dtos;
@@ -16,6 +18,7 @@ using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.WhatsApp;
 using NoteFusion.Shared.Results;
+using NoteFusion.Tests.Ai;
 using NoteFusion.Tests.Support;
 
 namespace NoteFusion.Tests.WhatsApp;
@@ -51,6 +54,14 @@ internal sealed class WhatsAppWorld : IDisposable
     public RecordingWhatsAppClient Client { get; } = new();
     public FakeWorker Worker { get; } = new();
     public ActingIdentity Acting { get; } = new();
+
+    /// <summary>Claude for the chat: not set up unless a test says otherwise.</summary>
+    public IClaude Claude { get; set; } = new FakeClaude("{}", ready: false);
+
+    /// <summary>Gemini for the chat: not set up unless a test says otherwise.</summary>
+    public FakeWhatsAppGemini Gemini { get; } = new();
+
+    public WhatsAppChatWriter Chat => new(Claude, Gemini, Settings, NullLogger<WhatsAppChatWriter>.Instance);
     public ISender Sender { get; }
 
     public ICurrentUser CurrentUser => new CurrentUser(new HttpContextAccessor(), Acting);
@@ -62,7 +73,7 @@ internal sealed class WhatsAppWorld : IDisposable
     public Task<int> IngestAsync(string body) => Ingest().Handle(new IngestWhatsAppWebhookCommand(body), default);
 
     public Task<WhatsAppInboxRun> ProcessAsync()
-        => new ProcessWhatsAppInboxCommandHandler(H.Db, Client, Sender, Acting, H.Clock, H.Tokens, Settings, Worker,
+        => new ProcessWhatsAppInboxCommandHandler(H.Db, Client, Sender, Acting, H.Clock, H.Tokens, Settings, Worker, Chat,
                 NullLogger<ProcessWhatsAppInboxCommandHandler>.Instance)
             .Handle(new ProcessWhatsAppInboxCommand(), default);
 
@@ -262,4 +273,29 @@ internal sealed class FakeWorker : ITranscriptionApi
         Renders.Add(request);
         return Task.FromResult(Rendered);
     }
+}
+
+/// <summary>Gemini for the chat's tests: answers each model as the test says, and keeps which models were asked.</summary>
+internal sealed class FakeWhatsAppGemini : IWhatsAppGemini
+{
+    public bool IsConfigured { get; set; }
+
+    public List<string> Models { get; } = [];
+
+    public List<GeminiRequest> Requests { get; } = [];
+
+    /// <summary>The answer per model; a model not in it fails as busy (503).</summary>
+    public Dictionary<string, GeminiResponse> Answers { get; } = [];
+
+    public Task<GeminiResponse> GenerateAsync(GeminiRequest request, CancellationToken ct)
+    {
+        Models.Add(request.Model);
+        Requests.Add(request);
+        return Task.FromResult(Answers.TryGetValue(request.Model, out var answer)
+            ? answer
+            : GeminiResponse.Fail(Error.Network("GEMINI_SERVER_ERROR", "busy"), 503));
+    }
+
+    public static GeminiResponse Reply(string json)
+        => GeminiResponse.Ok(new GeminiReply(json, new GeminiUsage(1, 1, 0, 0, 2), "test", GeminiTurn.User("x")));
 }

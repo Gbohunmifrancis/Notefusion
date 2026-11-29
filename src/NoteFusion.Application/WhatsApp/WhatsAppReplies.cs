@@ -64,8 +64,9 @@ public static class WhatsAppReplies
 
     public static string Linked() => "Linked to your NoteFusion account. Send a voice note any time, and the sheet is kept in your library.";
 
-    public static string HymnNotFound(string query) =>
-        $"I couldn't find a hymn called \"{query}\". Try its first line, or send a voice note of the tune.";
+    /// <summary>The one line a day past the chat's cap: what still works.</summary>
+    public const string ChatDayUsed =
+        "That's all the chatting I can do today. I can still write out your voice notes and send hymns by name: send one any time.";
 
     /// <summary>A hymn found by name: its title, first line, page and, after it, the others that matched.</summary>
     public static string Hymn(string title, string firstLine, string url, IReadOnlyList<string> others)

@@ -90,7 +90,7 @@ export function WhatsAppView() {
           return (
             <>
               <Setup d={d} />
-              <StatStrip>
+              <StatStrip className="xl:grid-cols-5">
                 <StatTile
                   label="Contacts"
                   value={formatCount(d.totals.contacts)}
@@ -114,6 +114,12 @@ export function WhatsAppView() {
                   value={formatCount(d.partTracksSent)}
                   sub={`part tracks · ${formatCount(d.hymnLookups)} hymn lookups · ${formatCount(d.templatesSent)} templates · ${formatCount(d.remindersSent)} reminders`}
                   hint="Templates are the only messages Meta charges for: a ready sheet or a reminder after the 24-hour window."
+                />
+                <StatTile
+                  label="Chat replies, 14 days"
+                  value={formatCount(d.chat?.replies ?? 0)}
+                  sub={`${formatCount(d.chat?.byClaude ?? 0)} Claude · ${formatCount(d.chat?.byGemini ?? 0)} Gemini · ${formatCount(d.chat?.byRules ?? 0)} rules · ${formatCount(d.chat?.capsReached ?? 0)} day caps reached`}
+                  hint="Replies to messages that were not a command, a file, a link or a hymn's name: written by Claude while it is set up, else Gemini, else the fixed rules. What was said is never kept or shown."
                 />
               </StatStrip>
               <div className="grid gap-5 lg:grid-cols-2">

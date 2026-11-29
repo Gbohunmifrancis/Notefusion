@@ -18,8 +18,14 @@ public enum WhatsAppIntentKind
     /// <summary>"thanks", "ok": a short word back rather than a hymn search.</summary>
     Thanks,
 
-    /// <summary>Text that is not a command: a hymn's name or a line of it.</summary>
+    /// <summary>
+    /// Text that is (close to) a hymn's title or the start of its first line (<see cref="WhatsAppHymnTitles.Confident"/>):
+    /// its page and PDF.
+    /// </summary>
     HymnLookup,
+
+    /// <summary>Any other text: a short conversational reply (<see cref="WhatsAppChatWriter"/>), within the day's cap.</summary>
+    Chat,
 
     /// <summary>A song link in the text.</summary>
     LinkJob,
@@ -57,7 +63,8 @@ public sealed record WhatsAppIntent(
 
 /// <summary>
 /// Reads what an incoming WhatsApp message asks for. Pure, so every rule is a test: a few command words, a song link
-/// anywhere in the text, any other short text a hymn's name; a voice note or audio file is a tune, a photo or PDF a page
+/// anywhere in the text, a carol's part track, a hymn's name only when it clearly is one (<see cref="WhatsAppHymnTitles"/>),
+/// and any other text the conversation (<see cref="WhatsAppIntentKind.Chat"/>); a voice note or audio file is a tune, a photo or PDF a page
 /// of music (its caption saying "solfa" for a page of tonic solfa, "chords" or "choir" for those modes). An opted-out
 /// contact is heard only for START.
 /// </summary>
@@ -65,6 +72,9 @@ public static class WhatsAppRouter
 {
     public const int MinQueryLength = 2;
     public const int MaxQueryLength = 80;
+
+    /// <summary>The most of a chat message the model is shown (WhatsApp allows 4096; the row keeps 2000).</summary>
+    public const int MaxChatLength = 1000;
 
     /// <summary>The reply buttons' ids (<see cref="WhatsAppReplies.HelpButtons"/>).</summary>
     public const string LinkButton = "link";
@@ -145,9 +155,11 @@ public static class WhatsAppRouter
         if (PartTrack(text) is { } part) return part;
 
         var query = (text ?? string.Empty).Trim();
-        return query.Length is >= MinQueryLength and <= MaxQueryLength
-            ? new(WhatsAppIntentKind.HymnLookup, Query: query)
-            : new(WhatsAppIntentKind.Help);
+        if (query.Length < MinQueryLength)
+            return new(WhatsAppIntentKind.Help);
+        if (query.Length is >= MinQueryLength and <= MaxQueryLength && WhatsAppHymnTitles.Confident(query) is not null)
+            return new(WhatsAppIntentKind.HymnLookup, Query: query);
+        return new(WhatsAppIntentKind.Chat, Query: query.Length <= MaxChatLength ? query : query[..MaxChatLength]);
     }
 
     /// <summary>
