@@ -166,5 +166,8 @@ public interface IApplicationDbContext
     DbSet<WhatsAppContact> WhatsAppContacts { get; }
     DbSet<WhatsAppMessage> WhatsAppMessages { get; }
 
+    /// <summary>Changes to an account's WhatsApp link (connected, changed, disconnected), for the clients' one notice.</summary>
+    DbSet<WhatsAppLinkChange> WhatsAppLinkChanges { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

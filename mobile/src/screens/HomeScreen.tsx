@@ -69,6 +69,7 @@ import { loadDohMemory, saveDohMemory, useDohSuggestions } from '../lib/dohPrefs
 import { logAppEvent } from '../lib/appEvents';
 import { isChatLink, shownTip } from '../lib/userTip';
 import { loadUserTip, putUserTipAway, tipsAwayFor } from '../lib/userTipStore';
+import { useWhatsAppChange } from '../lib/useWhatsAppChange';
 import type { UserTip } from '../api/types';
 import { parseUtc } from '../lib/sheetMeta';
 import { REFRESH_FAILED, isUnopened, unsavedStillShown } from '../lib/savedSheet';
@@ -272,6 +273,8 @@ export function HomeScreen({ navigation }: Props) {
   const outbox = useOutbox();
   const sendProgress = useSendProgress();
   const song = useSongOnItsWay(user?.id, focused);
+  // WhatsApp connected, changed or disconnected (here, on the website or in the chat): told once on this phone.
+  useWhatsAppChange(user?.id, focused);
   useEffect(
     () =>
       onTakeChange((_before, after) => {

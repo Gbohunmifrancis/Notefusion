@@ -624,7 +624,7 @@ the chat, nothing charged, counted on the console's WhatsApp page under "Held ba
 
 | Container var | Default | What it holds |
 |---|---|---|
-| `WhatsApp__MaxNumbersPerAccount` | 2 | Numbers linked to one account at a time (a choir has its own seats). |
+| `WhatsApp__MaxNumbersPerAccount` | 1 | Numbers linked to one account at a time (a choir has its own seats). At 1 a new number replaces the old one; above 1 the next is refused (`WHATSAPP_LINK_TOO_MANY`). |
 | `WhatsApp__RelinkCooldownDays` | 30 | Within it a number may work for one other account only; 0 off. |
 | `WhatsApp__PreviewsPerDay` | 100 | Free previews from unlinked numbers in a rolling day, all together (and at most 4 running); past it they are asked to link an account; 0 none. |
 | `WhatsApp__PartTracksPerContactPerDay` | 10 | Part tracks a number is sent in a rolling day. |

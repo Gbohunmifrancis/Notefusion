@@ -203,9 +203,10 @@ public class WhatsAppQuotaTests
     // ---------------------------------------------------------------- linking
 
     [Fact]
-    public async Task An_account_links_two_numbers_and_a_third_is_refused_until_it_makes_room()
+    public async Task Set_to_two_numbers_an_account_links_two_and_a_third_is_refused_until_it_makes_room()
     {
         using var w = new WhatsAppWorld();
+        w.Settings = Settings(maxNumbers: 2); // the old rule, kept for a setting above one
         var ada = w.Account();
         w.Contact(linkedTo: ada.Id, bsuid: OtherBsuid, phone: "15550002222");
         w.Contact(linkedTo: ada.Id, bsuid: ThirdBsuid, phone: "15550003333");
@@ -222,7 +223,7 @@ public class WhatsAppQuotaTests
         Assert.Contains(await w.H.Db.WhatsAppMessages.ToListAsync(), m => m.Type == WhatsAppLimits.LinkRefusedKind);
 
         // Unlinked (every number, as the account page does), the same link now works.
-        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id))
+        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id), w.H.Clock, w.Settings)
             .Handle(new UnlinkWhatsAppCommand(), default)).IsSuccess);
         Assert.True((await LinkAndConfirm(w, ada.Id, token, "wamid.k1")).IsSuccess);
         Assert.Equal(ada.Id, third.UserId);
@@ -353,7 +354,7 @@ public class WhatsAppQuotaTests
     {
         var defaults = WhatsAppDependencyInjection.ResolveSettings(new ConfigurationBuilder().AddInMemoryCollection(
             new Dictionary<string, string?> { ["WhatsApp:MaxNumbersPerAccount"] = "" }).Build());
-        Assert.Equal((2, 30, 100, 10, 10),
+        Assert.Equal((1, 30, 100, 10, 10),
             (defaults.MaxNumbersPerAccount, defaults.RelinkCooldownDays, defaults.PreviewsPerDay,
                 defaults.PartTracksPerAccountPerDay, defaults.PartTracksPerContactPerDay));
 
@@ -373,10 +374,11 @@ public class WhatsAppQuotaTests
 
     // ---------------------------------------------------------------- helpers
 
-    private static WhatsAppSettings Settings(int previewsPerDay = 100, int partTracksPerAccount = 10, int chatPerDay = 30) => new()
+    internal static WhatsAppSettings Settings(int previewsPerDay = 100, int partTracksPerAccount = 10, int chatPerDay = 30, int maxNumbers = 1) => new()
     {
         Enabled = true, PhoneNumberId = "100000000000001", AccessToken = "t", AppSecret = "s", VerifyToken = "v",
         PreviewsPerDay = previewsPerDay, PartTracksPerAccountPerDay = partTracksPerAccount, ChatRepliesPerDay = chatPerDay,
+        MaxNumbersPerAccount = maxNumbers,
     };
 
     private static Task<WhatsAppMessage> Row(WhatsAppWorld w, string wamid)

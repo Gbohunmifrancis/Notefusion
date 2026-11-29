@@ -70,6 +70,8 @@ internal sealed class WhatsAppWorker : BackgroundService
                 var sender = scope.ServiceProvider.GetRequiredService<ISender>();
                 var inbox = await sender.Send(new ProcessWhatsAppInboxCommand(), stoppingToken);
                 var follow = await sender.Send(new FollowWhatsAppJobsCommand(), stoppingToken);
+                // A link connected, changed or let go: the inbox's notice and the old number's line, once each.
+                await sender.Send(new SendWhatsAppLinkNoticesCommand(), stoppingToken);
                 var reminders = 0;
                 if (DateTime.UtcNow - _remindersLookedAt >= RemindersEvery)
                 {

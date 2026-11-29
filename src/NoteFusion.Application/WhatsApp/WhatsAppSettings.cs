@@ -71,10 +71,11 @@ public sealed class WhatsAppSettings
     public int PartTracksPerAccountPerDay { get; init; } = 10;
 
     /// <summary>
-    /// WhatsApp numbers one account may have linked at a time (<c>WhatsApp__MaxNumbersPerAccount</c>): a person's own
-    /// phone and one more, never a Pro account shared out to a group's phones (a choir has its own seats).
+    /// WhatsApp numbers one account may have linked at a time (<c>WhatsApp__MaxNumbersPerAccount</c>): one, the person's
+    /// own phone, never a Pro account shared out to a group's phones (a choir has its own seats). At 1 a new number takes
+    /// the old one's place (<see cref="WhatsAppLinks"/>); set higher, an account keeps that many and the next is refused.
     /// </summary>
-    public int MaxNumbersPerAccount { get; init; } = 2;
+    public int MaxNumbersPerAccount { get; init; } = 1;
 
     /// <summary>
     /// A number's transcriptions count on the number whatever account it is linked to; besides, within this many days

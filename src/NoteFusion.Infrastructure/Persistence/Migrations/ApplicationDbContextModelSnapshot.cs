@@ -4106,6 +4106,51 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("whatsapp_contacts", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.WhatsAppLinkChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("By")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("NoticeSentAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("PreviousContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PreviousNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NoticeSentAtUtc");
+
+                    b.HasIndex("UserId", "AtUtc");
+
+                    b.ToTable("whatsapp_link_changes", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.WhatsAppMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4633,6 +4678,15 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.WhatsAppLinkChange", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NoteFusion.Core.Entities.WhatsAppMessage", b =>
