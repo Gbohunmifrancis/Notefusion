@@ -30,3 +30,46 @@
 .tool-page .post-body .answer { margin: 0 0 28px; padding: 16px 18px; border: 1px solid var(--tint-line); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--tint); }
 .tool-page .post-body .answer h2 { margin: 0 0 6px; font-family: var(--sans); font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .tool-page .post-body .answer p { margin: 0; font-size: 18px; line-height: 1.55; }
+
+/* "Prefer WhatsApp?" under a free tool's try box: one quiet line into the chat and to /whatsapp. */
+.tool-page .tool-wa { display: flex; align-items: flex-start; gap: 10px; max-width: var(--measure); margin: -14px auto 28px; padding: 12px 14px; border: 1px solid var(--tint-line); border-radius: 10px; font-family: var(--sans); font-size: 15px; line-height: 1.5; color: var(--text); }
+.tool-page .tool-wa .ic { flex: none; margin-top: 3px; color: var(--accent); }
+.tool-page .tool-wa a { font-weight: 600; }
+
+/* /whatsapp (lib/render-whatsapp.mjs): the key into the chat, its QR code, and the example chats. Phone first. */
+.wa-page .wa-open { display: flex; flex-direction: column; gap: 18px; }
+.wa-page .wa-open-main { flex: 1; }
+.wa-page .wa-open .wa-go { width: 100%; min-height: 54px; font-size: 17px; }
+.wa-page .wa-open-note { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.wa-page .wa-qr { display: flex; align-items: center; gap: 14px; margin: 0; padding-top: 16px; border-top: 1px solid var(--tint-line); }
+.wa-page .wa-qr-code { flex: none; width: 104px; height: 104px; border-radius: 8px; background: #fff; }
+.wa-page .wa-qr figcaption { color: var(--muted); font-size: 14px; line-height: 1.45; }
+@media (min-width: 600px) {
+  .wa-page .wa-open { flex-direction: row; align-items: center; gap: 28px; }
+  .wa-page .wa-open .wa-go { width: auto; padding: 0 28px; }
+  .wa-page .wa-qr { flex: none; flex-direction: column; width: 172px; padding: 0 0 0 28px; border-top: 0; border-left: 1px solid var(--tint-line); text-align: center; }
+  .wa-page .wa-qr-code { width: 148px; height: 148px; }
+}
+
+.wa-page .post-body .wa-sends { list-style: none; margin: 0 0 1.15em; padding: 0; border-top: 1px solid var(--rule); }
+.wa-page .post-body .wa-send { margin: 0; padding: 20px 0; border-bottom: 1px solid var(--rule); }
+.wa-page .post-body .wa-send h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-family: var(--sans); font-size: 18px; }
+.wa-page .post-body .wa-send h3 .ic { flex: none; color: var(--accent); }
+.wa-page .post-body .wa-send > p { margin: 0 0 14px; }
+.wa-page .wa-chat { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--tint-line); border-radius: 12px; background: var(--tint); font-family: var(--sans); font-size: 15px; line-height: 1.45; }
+.wa-page .wa-msg { max-width: 90%; padding: 8px 12px; border-radius: 12px; color: var(--text); }
+.wa-page .wa-msg-you { align-self: flex-end; border: 1px solid var(--callout-line); border-bottom-right-radius: 4px; background: var(--callout); }
+.wa-page .wa-msg-nf { align-self: flex-start; border: 1px solid var(--rule); border-bottom-left-radius: 4px; background: var(--bg); }
+.wa-page .wa-who { display: block; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.wa-page .post-body .wa-msg p { margin: 0; font-size: 15px; line-height: 1.45; }
+.wa-page .post-body .wa-msg p + .wa-chip, .wa-page .post-body .wa-msg .wa-chip + p { margin-top: 4px; }
+.wa-page .post-body .wa-solfa { display: block; margin: 6px 0 0; padding: 0; overflow-x: auto; border: 0; background: none; font-size: 14px; white-space: pre; color: var(--ink); }
+.wa-page .wa-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.wa-page .wa-chip .ic { flex: none; color: var(--accent); }
+.wa-page .wa-attached { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wa-page .wa-attached .wa-chip { padding: 3px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--tint); font-size: 13px; font-weight: 550; }
+.wa-page .post-body .wa-more { margin: 10px 0 0; font-family: var(--sans); font-size: 15px; color: var(--muted); }
+
+.wa-page .post-body .wa-words { margin: 0 0 1.15em; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 16px; line-height: 1.5; }
+.wa-page .wa-words div { display: grid; grid-template-columns: 6.6em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.wa-page .wa-words dt, .wa-page .wa-words dd { margin: 0; }

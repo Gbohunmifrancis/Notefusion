@@ -11,17 +11,33 @@
 // (`page({ ads: "native" })`, assets/site-ads.js); the Pro tools, comparisons and index none: they are the site's front doors, and the
 // apps beside us are rated down for ads. What /compare says of another app comes from its own store listing and
 // website, as each page says; never its price, which changes, and never a rating of it.
-import { ORIGIN, ASSET_VERSION } from "./site.mjs";
+import { ORIGIN, ASSET_VERSION, WHATSAPP_CHAT_URL, WHATSAPP_PATH } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
 import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, adSlot, yuleStrip } from "./layout.mjs";
 
 /** The tool pages that carry the Christmas carols link strip under their converter while the season is on. */
 const YULE_STRIP_TOOLS = ["tonic-solfa-converter", "youtube-to-sheet-music"];
+
+/** The line under a free tool's try box offering the same on WhatsApp (lib/render-whatsapp.mjs, /whatsapp), in its own words. */
+const WHATSAPP_LINES = {
+  "tonic-solfa-converter": "Send NoteFusion a voice note of the tune and get the solfa back in the chat.",
+  "hum-to-sheet-music": "Hum into a voice note and get the solfa back in the chat, with a PDF.",
+  "youtube-to-sheet-music": "Paste the song's link into the NoteFusion chat and get its melody in solfa.",
+  "sheet-music-to-tonic-solfa": "Send a photo or PDF of the page to the NoteFusion chat and get its solfa back.",
+  "tonic-solfa-of-worship-songs": "Type a hymn's name or send a voice note, and get the solfa back in the chat.",
+};
+
+/** "Prefer WhatsApp?": straight into the chat, or to the page that says how it works. */
+export function whatsAppLine(slug) {
+  const words = WHATSAPP_LINES[slug];
+  if (!words) return "";
+  return `<p class="tool-wa">${icon("message", "ic-16")}<span><strong>Prefer WhatsApp?</strong> ${escapeHtml(words)} <a href="${WHATSAPP_CHAT_URL}" target="_blank" rel="noopener" data-track="WhatsApp: open chat (tool-${slug})">Open WhatsApp</a> or <a href="${WHATSAPP_PATH}" data-track="WhatsApp: how it works (tool-${slug})">see how it works</a>.</span></p>`;
+}
 import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
 /** The pages' own date for the sitemap: change it when the words change, so a rebuild stays byte-for-byte the same. */
-export const TOOLS_UPDATED = "2026-11-18";
+export const TOOLS_UPDATED = "2026-11-29";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.notefusion.com";
 
@@ -576,6 +592,7 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
     <p class="post-lede">${escapeHtml(t.dek)}</p>
   </header>
 ${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
+${whatsAppLine(t.slug)}
 ${YULE_STRIP_TOOLS.includes(t.slug) ? yuleStrip(`tool-${t.slug}`) : ""}
 ${sample(hymnsBySlug.get(SAMPLE_HYMN))}
 ${t.pro ? "" : adSlot("native")}
@@ -671,6 +688,7 @@ function renderToolsIndex() {
 <ul class="tool-links tool-links-big">
 ${FREE_TOOLS.map(toolLine).join("\n")}
   <li><a href="/hymns/identify">Hum to find a hymn</a> <span>Hum a few bars and find which hymn it is.</span></li>
+  <li><a href="${WHATSAPP_PATH}">NoteFusion on WhatsApp</a> <span>Send a voice note, a song link or a photo of the page, and get the solfa back in the chat.</span></li>
 </ul>
 <h2>With Pro</h2>
 <ul class="tool-links">

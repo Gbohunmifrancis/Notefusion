@@ -4,7 +4,7 @@
 // assistant quotes a source, then the detail: a table, steps, and questions marked up as FAQPage. What a page says of
 // another app is only what that app's own listing says (render-tools.mjs COMPARISONS), named and dated, never its
 // price or ratings. The same text, as plain text, is llms-full.txt (llmsFull), for the assistants that read it.
-import { ORIGIN, ASSET_VERSION } from "./site.mjs";
+import { ORIGIN, ASSET_VERSION, WHATSAPP_PATH } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
 import { page, breadcrumbs, breadcrumbLd, ctaBox, PUBLISHER } from "./layout.mjs";
 import { tryBox, sample, faqSection, faqLd, STYLES, TRY_SCRIPTS, COMPARISONS, TOOLS_PATH } from "./render-tools.mjs";
@@ -13,7 +13,7 @@ import { SAMPLE_HYMN } from "./render-home.mjs";
 export const GUIDES_PATH = "/guides";
 export const GUIDES_PUBLISHED = "2026-11-17";
 /** The day the guides last changed: their sitemap date and dateModified. */
-export const GUIDES_UPDATED = "2026-11-17";
+export const GUIDES_UPDATED = "2026-11-29";
 
 /** "2,500": the hymns we hold, rounded down to the hundred, so a page never claims one more than the site has. */
 const hymnsOver = (n) => (Math.floor(n / 100) * 100).toLocaleString("en-GB");
@@ -149,6 +149,7 @@ ${g.steps.map(([s, d]) => `  <li><strong>${escapeHtml(s)}.</strong> ${escapeHtml
   <li><strong>Photograph or upload sheet music</strong> (a photo or a PDF) to turn staff notation into solfa.</li>
 </ul>
 <p>It finds the doh, writes every note in movable-doh Tonic Solfa the way a hymn book prints it (la-based minor, chromatics, octave marks, bars), and puts the staff notation under it. If two dohs fit the tune, it asks which one your choir sings. You can change the key, fix a note, add alto, tenor and bass, and download a PDF.</p>
+<p>Prefer WhatsApp? There is nothing to install: <a href="${WHATSAPP_PATH}">send the NoteFusion chat a voice note, a song link, a photo of the page or a hymn's name</a>, and the solfa comes back in the chat with a PDF.</p>
 <p>Try it below: the first 30 seconds need no account.</p>`,
     faq: [
       { q: "Can I convert a YouTube song to Tonic Solfa?", a: "Yes. Paste the YouTube link into NoteFusion, pick the part of the song you want, and it separates the singer from the band and writes the melody in Tonic Solfa and staff notation. Spotify and Apple Music links work too." },
@@ -183,11 +184,14 @@ ${table(["App", "Made by", "Tonic Solfa", "Made for"], [
 <p>Side by side, one at a time: ${COMPARISONS.map((c) => `<a href="/compare/${c.slug}">NoteFusion and ${escapeHtml(c.other)}</a>`).join(", ")}.</p>
 
 <h2>What NoteFusion writes</h2>
-<p>Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.</p>`,
+<p>Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.</p>
+
+<h2>Without an app: Tonic Solfa on WhatsApp</h2>
+<p>NoteFusion also answers on WhatsApp, on any phone. <a href="${WHATSAPP_PATH}">Send the NoteFusion chat</a> a voice note of a tune, a photo or PDF of sheet music, a YouTube, Spotify or Apple Music link, or a hymn's name, and it sends the Tonic Solfa back in the chat with a PDF of the sheet and a link to the full result. Type a voice part and a carol, such as “alto Silent Night”, and it sends that part as a practice track.</p>`,
     faq: [
       { q: "Is there an app that converts songs to Tonic Solfa?", a: "Yes. NoteFusion converts a sung, hummed or recorded tune, a song from a YouTube, Spotify or Apple Music link, or a photo of sheet music into movable-doh Tonic Solfa with the staff notation under it, on Android and in any browser." },
       { q: "Is there a free Tonic Solfa app?", a: "NoteFusion is free to start: 30 seconds on its website with no account, then one full transcription and one a week on a free account, with no card." },
-      { q: "Does it work on iPhone?", a: "NoteFusion runs in any browser, Safari on iPhone and iPad included, at notefusion.studio/app. The installable app is on Android." },
+      { q: "Does it work on iPhone?", a: "NoteFusion runs in any browser, Safari on iPhone and iPad included, at notefusion.studio/app. The installable app is on Android. On any phone with WhatsApp, you can also send NoteFusion a voice note and get the solfa back in the chat." },
     ],
   },
 ];
@@ -338,6 +342,7 @@ export function llmsFull({ hymnCount, tuneCount, tools }) {
 
 - What it is: a music transcription app that writes any tune in movable-doh Tonic Solfa with the staff notation under it.
 - Where: in any web browser at ${ORIGIN}/app, and as an Android app (Google Play, com.notefusion.com). Sheets sync between them.
+- On WhatsApp (${ORIGIN}${WHATSAPP_PATH}): send the NoteFusion chat a voice note of a tune, a photo or PDF of sheet music (caption "solfa" for a page printed in Tonic Solfa), a YouTube, Spotify or Apple Music link, or a hymn's name, and it answers with the Tonic Solfa as text, a PDF of the sheet and a link to the full result. "alto Silent Night" (a voice part and a carol) sends that part as a practice track in a voice note: Silent Night is free, the other carols come with Pro or the Christmas carol pack. "remind me" sets daily practice reminders, "link" connects the chat to a NoteFusion account, "help" shows the menu, "stop" stops the messages. Without an account, one free 30-second preview; linked to an account, the account's own allowance.
 - Input: singing, humming or playing into the microphone; an uploaded recording (a song with a band has its voice separated first); a YouTube, Spotify or Apple Music link; a photo or PDF of sheet music in staff notation or in Tonic Solfa.
 - Output: Tonic Solfa as hymn books print it (doh from the key in all 24 keys, la-based minor, chromatics named de re fe se le / ra ma ta, octave marks, bars and beats), staff notation, a piano that plays it back, PDF, and MusicXML and MIDI with Pro.
 - For choirs: alto, tenor and bass written under a tune on request, or a choir recording read part by part; "Learn my part" plays your line loud and the others soft.

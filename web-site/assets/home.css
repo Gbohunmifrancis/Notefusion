@@ -110,6 +110,19 @@ html { scroll-padding-top: 80px; }
 
 /* ── Sections ─────────────────────────────────────────────────────────── */
 .section { padding: 64px 0; border-top: 1px solid var(--page-line); }
+
+/* NoteFusion on WhatsApp, under the hero (tools/blog/lib/render-whatsapp.mjs whatsAppStrip): one quiet panel; its QR code
+   only from a tablet up (a phone opens the chat with the key). */
+.wa-strip { padding: 32px 0; border-top: 1px solid var(--page-line); }
+.wa-strip-inner { display: flex; align-items: center; gap: 24px; padding: 20px; border: 1px solid var(--page-line); border-radius: var(--r-md); background: var(--page-wash); }
+.wa-strip-copy { flex: 1; min-width: 0; }
+.wa-strip-kicker { color: var(--page-blue-dark); font-size: 13px; font-weight: 600; }
+.home .wa-strip h2 { margin-top: 4px; font-size: 24px; }
+.wa-strip-copy > p:not(.wa-strip-kicker) { margin-top: 8px; max-width: 36em; color: var(--page-text-2); font-size: 16px; line-height: 1.55; }
+.wa-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 16px; }
+.wa-strip-qr { display: none; flex: none; margin: 0; text-align: center; }
+.wa-strip-qr img { display: block; margin: 0 auto; border-radius: 8px; background: #fff; }
+.wa-strip-qr figcaption { margin-top: 8px; color: var(--page-muted); font-size: 13px; }
 .section-head { max-width: 760px; margin-bottom: 40px; }
 .section-head--row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; max-width: none; margin-bottom: 32px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -254,6 +267,10 @@ html { scroll-padding-top: 80px; }
   .home .plan .blurb, .plan li, .try-note, .hero-apps, .home .pricing-note, .home .rekey-note { font-size: 14px; }
   .hero { padding: 64px 0 96px; }
   .section { padding: 96px 0; }
+  .wa-strip { padding: 40px 0; }
+  .wa-strip-inner { padding: 24px 28px; }
+  .home .wa-strip h2 { font-size: 28px; }
+  .wa-strip-qr { display: block; }
   .try-main .btn { flex: 0 1 auto; }
   .try-form { flex-direction: row; }
   .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
