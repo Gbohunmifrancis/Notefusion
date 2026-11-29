@@ -43,9 +43,17 @@ export type NavTarget =
   /** Not a screen: the store listing (an out-of-date app has nothing in it to show). */
   | { kind: "store" }
   /** A web console page, opened in the in-app browser (`lib/adminConsole`). Resolves for an admin only. */
-  | { kind: "console"; path: string };
+  | { kind: "console"; path: string }
+  /** Not a screen: a WhatsApp chat (a wa.me link only), opened in WhatsApp. */
+  | { kind: "chat"; url: string };
 
-type Entry = { admin?: boolean; target: (data: { paymentId?: unknown; userId?: unknown }) => NavTarget | null };
+type Entry = {
+  admin?: boolean;
+  target: (data: { paymentId?: unknown; userId?: unknown; url?: unknown }) => NavTarget | null;
+};
+
+/** A WhatsApp chat's address as the server sends it; anything else is not opened. */
+const CHAT = /^https:\/\/wa\.me\/[0-9]+(\?[^\s]*)?$/;
 
 /** A payment or account id as the server sends it (a GUID); anything else is not followed. */
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -93,6 +101,14 @@ const NOTIFICATION_TARGETS: Record<string, Entry> = {
   Practice: { target: () => ({ kind: "tab", tab: "Practice" }) },
   /** A tip about the saved sheets (C# `TipPushRules.Message`: four parts, sharing, a sheet with no job to open): the Library tab. */
   Library: { target: () => ({ kind: "tab", tab: "Library" }) },
+  /**
+   * The WhatsApp tip (C# `TipPushRules.Message`, sent only to code that registered `tipWhatsApp`): its chat, a wa.me
+   * link; with no such link, Home.
+   */
+  WhatsApp: {
+    target: (data) =>
+      typeof data.url === "string" && CHAT.test(data.url) ? { kind: "chat", url: data.url } : { kind: "tab", tab: "Home" },
+  },
 };
 
 /**
@@ -101,12 +117,12 @@ const NOTIFICATION_TARGETS: Record<string, Entry> = {
  */
 export function notificationTarget(
   screen: unknown,
-  opts: { isAdmin?: boolean; paymentId?: unknown; userId?: unknown } = {},
+  opts: { isAdmin?: boolean; paymentId?: unknown; userId?: unknown; url?: unknown } = {},
 ): NavTarget | null {
   if (typeof screen !== "string" || !Object.prototype.hasOwnProperty.call(NOTIFICATION_TARGETS, screen)) return null;
   const entry = NOTIFICATION_TARGETS[screen];
   if (!entry || (entry.admin && opts.isAdmin !== true)) return null;
-  return entry.target({ paymentId: opts.paymentId, userId: opts.userId });
+  return entry.target({ paymentId: opts.paymentId, userId: opts.userId, url: opts.url });
 }
 
 /** Whether a `screen` names an admin place: the tap is then held until the lock opens. */

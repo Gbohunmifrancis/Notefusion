@@ -190,9 +190,12 @@ export const meApi = {
   setHelpImprove: (helpImprove: boolean) =>
     api.put<HelpImprove>("/api/me/help-improve", { helpImprove }).then((r) => r.data),
 
-  /** "Tips for you": Home's one suggestion from the account's own activity, and the account's switch for it. */
-  tip: () => api.get<UserTipState>("/api/me/tip").then((r) => r.data),
-  setTips: (enabled: boolean) => api.put<UserTipState>("/api/me/tip", { enabled }).then((r) => r.data),
+  /**
+   * "Tips for you": Home's one suggestion from the account's own activity, and the account's switch for it. `path` is
+   * `lib/userTip` `tipPath`, which asks for the WhatsApp tip too until it is put away on this phone.
+   */
+  tip: (path = "/api/me/tip") => api.get<UserTipState>(path).then((r) => r.data),
+  setTips: (enabled: boolean, path = "/api/me/tip") => api.put<UserTipState>(path, { enabled }).then((r) => r.data),
 };
 
 /** The answers to "where did you hear about us?" the API accepts (UserFeedback.HeardAboutSources). */
@@ -306,10 +309,11 @@ export const devicesApi = {
    * air and leaves `appBuild` as it was — so a phone still on older code (which leaves it out) is skipped.
    *
    * `tips: true` says the same of tip notifications: this code has their channel (`lib/push`) and opens where a
-   * tip's tap goes (`lib/navTargets`), so the server may send them here.
+   * tip's tap goes (`lib/navTargets`), so the server may send them here. `tipWhatsApp: true`: this code opens the
+   * WhatsApp tip's chat from its notification (`navTargets` "WhatsApp"), so that tip may be pushed here too.
    */
   register: (token: string, platform: "ios" | "android" | "web", appBuild = 0) =>
-    api.post("/api/devices", { token, platform, appBuild, serverReminders: true, tips: true }).then(() => undefined),
+    api.post("/api/devices", { token, platform, appBuild, serverReminders: true, tips: true, tipWhatsApp: true }).then(() => undefined),
   unregister: (token: string) =>
     api.delete("/api/devices", { data: { token } }).then(() => undefined),
 };

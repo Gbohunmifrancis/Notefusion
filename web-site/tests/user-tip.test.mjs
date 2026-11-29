@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const window = {};
 vm.runInNewContext(readFileSync(new URL("../assets/user-tip.js", import.meta.url), "utf8"), { window, JSON, Array });
-const { shown, putAway, read, write, KEPT } = window.NfUserTip;
+const { shown, putAway, read, write, path, KEPT } = window.NfUserTip;
 
 const tip = (over = {}) => ({ key: "practise:2026-11", title: "Two minutes of practice a day", body: "Sing a short drill.", action: "Start practising", target: "practice", sheetId: null, ...over });
 
@@ -28,6 +28,22 @@ test("a tip this client cannot act on is left out", () => {
   assert.equal(shown({ enabled: true, tip: tip({ target: "sheet" }) }, []), null);
   assert.equal(shown({ enabled: true, tip: tip({ target: "sheet", sheetId: "abc" }) }, []).sheetId, "abc");
   assert.equal(shown({ enabled: true, tip: tip({ title: "" }) }, []), null);
+});
+
+test("the WhatsApp tip is drawn only with a wa.me chat link", () => {
+  const chat = tip({ key: "whatsapp", target: "whatsapp", url: "https://wa.me/2349157581398?text=hi" });
+  assert.equal(shown({ enabled: true, tip: chat }, []).url, "https://wa.me/2349157581398?text=hi");
+  assert.equal(shown({ enabled: true, tip: { ...chat, url: null } }, []), null);
+  assert.equal(shown({ enabled: true, tip: { ...chat, url: "https://example.com/wa.me/1" } }, []), null);
+  assert.equal(shown({ enabled: true, tip: { ...chat, url: "javascript:alert(1)" } }, []), null);
+  assert.equal(shown({ enabled: true, tip: chat }, ["whatsapp"]), null);
+});
+
+test("the WhatsApp tip is asked for until it is put away", () => {
+  assert.equal(path([]), "/api/me/tip?targets=whatsapp");
+  assert.equal(path(null), "/api/me/tip?targets=whatsapp");
+  assert.equal(path(["practise:2026-11"]), "/api/me/tip?targets=whatsapp");
+  assert.equal(path(["practise:2026-11", "whatsapp"]), "/api/me/tip");
 });
 
 test("putting a key away keeps the newest and never repeats one", () => {

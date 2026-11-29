@@ -5,6 +5,7 @@ using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Common.Errors;
+using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -15,8 +16,25 @@ namespace NoteFusion.Application.Me.Tips;
 /// Home's one suggestion for this account. <paramref name="Key"/> names what it is about (a job, a sheet, a week, a
 /// month), so a client that was told "not this one" (×) can leave it out until the key changes.
 /// </summary>
-/// <param name="Target">Where the action goes: "record", "sheet" (with <paramref name="SheetId"/>), "practice" or "library".</param>
-public sealed record UserTipDto(string Key, string Title, string Body, string Action, string Target, Guid? SheetId = null);
+/// <param name="Target">
+/// Where the action goes: "record", "sheet" (with <paramref name="SheetId"/>), "practice" or "library"; or, only to a
+/// client that asked for it (<see cref="UserTipTargets"/>), "whatsapp" (with <paramref name="Url"/>, the chat to open).
+/// </param>
+public sealed record UserTipDto(string Key, string Title, string Body, string Action, string Target, Guid? SheetId = null, string? Url = null);
+
+/// <summary>
+/// Targets a client must say it can act on (<c>GET /api/me/tip?targets=whatsapp</c>) before a tip with one is chosen for
+/// it: shipped apps draw no card for a target they do not know, and the tip would take the place of one they could show.
+/// </summary>
+public static class UserTipTargets
+{
+    public const string WhatsApp = "whatsapp";
+
+    /// <summary>The targets named in <paramref name="query"/> (comma separated), the known ones only.</summary>
+    public static IReadOnlyList<string> Parse(string? query)
+        => (query ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t.ToLowerInvariant()).Where(t => t == WhatsApp).Distinct().ToList();
+}
 
 /// <summary><c>GET /api/me/tip</c>: whether "Tips for you" is on, and the tip when there is one to give.</summary>
 public sealed record UserTipStateDto(bool Enabled, UserTipDto? Tip);
@@ -24,6 +42,8 @@ public sealed record UserTipStateDto(bool Enabled, UserTipDto? Tip);
 /// <summary>
 /// What the tip is chosen from: the account's own rows as they stand, nothing else. <paramref name="LastFailed"/> is the
 /// newest job when it settled without a result in the last <see cref="UserTipRules.RescueDays"/> days.
+/// <paramref name="WhatsAppChat"/> is the chat's link when the WhatsApp tip may be given (WhatsApp is set up and the
+/// client opens it), else null; <paramref name="WhatsAppLinked"/>, whether a WhatsApp chat is linked to the account.
 /// </summary>
 public sealed record TipFacts(
     DateTime Now,
@@ -39,17 +59,23 @@ public sealed record TipFacts(
     int TrialRemaining,
     int FreeRemaining,
     bool SentThisWeek,
-    DateTime? LastSentUtc);
+    DateTime? LastSentUtc,
+    string? WhatsAppChat = null,
+    bool WhatsAppLinked = false);
 
 /// <summary>
 /// The rules, in code from the account's own rows: what happened last first (a failed take to rescue, a sheet waiting
-/// to be opened), then the first take, then the week's free one, then the habits (four parts for Pro alone, whose
+/// to be opened), then the first take, then the week's free one, then WhatsApp (once a sheet has come back, until a
+/// chat is linked), then the habits (four parts for Pro alone, whose
 /// it is). The habits come in the order the
 /// Advisor's measurement says goes with coming back (<see cref="AdvisorDriversReader"/>), and say so when it is sure.
 /// </summary>
 public static class UserTipRules
 {
     public const int RescueDays = 3;
+
+    /// <summary>The WhatsApp tip's key: one thing, once; put away, it stays away (the client stops asking for it).</summary>
+    public const string WhatsAppKey = "whatsapp";
     public const int WaitingDays = 7;
 
     /// <summary>The week's free one is offered to someone who transcribed within this many days.</summary>
@@ -107,6 +133,12 @@ public static class UserTipRules
 
         if (!f.EverFinished)
             yield break;
+
+        if (f.WhatsAppChat is { } chat && !f.WhatsAppLinked)
+            yield return new UserTipDto(WhatsAppKey, "Get your solfa on WhatsApp",
+                "Send a voice note to NoteFusion on WhatsApp and the solfa comes back in the chat.",
+                "Open WhatsApp", UserTipTargets.WhatsApp, Url: chat);
+
         var month = f.Now.ToString("yyyy-MM");
         foreach (var habit in InMeasuredOrder(comesBack))
         {
@@ -156,13 +188,16 @@ public static class UserTipRules
 /// Reads <see cref="TipFacts"/> for one account: its newest job, its sheets, whether it ever practised, and for a free
 /// account what it may still transcribe. <paramref name="device"/> is the phone asking (null from a worker, where only
 /// the account and its inbox are counted, and the trial, which wants a device, reads as none left).
+/// <paramref name="whatsAppChat"/>: the chat's link when the WhatsApp tip may be offered at all, else null (and the
+/// contacts are not read).
 /// </summary>
 public static class UserTipFacts
 {
     private const int SheetsRead = 500;
 
     public static async Task<TipFacts> ReadAsync(
-        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, string? country, string? device, CancellationToken ct)
+        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, string? country, string? device, CancellationToken ct,
+        string? whatsAppChat = null)
     {
         var now = clock.UtcNow;
         var last = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
@@ -188,6 +223,7 @@ public static class UserTipFacts
         var isPro = await ProStatus.IsProAsync(db, clock, userId, ct);
         var allowance = isPro ? null : await TrialUsage.ReadAsync(db, userId, device, country, now, ct);
         var weekStart = FreeTier.WeekStart(now);
+        var whatsAppLinked = whatsAppChat is not null && await db.WhatsAppContacts.AnyAsync(c => c.UserId == userId, ct);
 
         return new TipFacts(
             now,
@@ -205,14 +241,22 @@ public static class UserTipFacts
             TrialRemaining: allowance?.TrialRemaining ?? 0,
             FreeRemaining: allowance?.FreeRemaining ?? 0,
             SentThisWeek: last is not null && last.CreatedAtUtc >= weekStart,
-            LastSentUtc: last?.CreatedAtUtc);
+            LastSentUtc: last?.CreatedAtUtc,
+            WhatsAppChat: whatsAppChat,
+            WhatsAppLinked: whatsAppLinked);
     }
+
+    /// <summary>The chat's link when WhatsApp is set up and the asker can open it, else null.</summary>
+    public static string? WhatsAppChatFor(WhatsAppSettings settings, IReadOnlyCollection<string>? targets)
+        => settings.Ready && targets is not null && targets.Contains(UserTipTargets.WhatsApp) ? settings.ChatUrl : null;
 }
 
-public sealed record GetMyTipQuery : IRequest<Result<UserTipStateDto>>;
+/// <param name="Targets">The targets beyond the first four this client can act on (<see cref="UserTipTargets"/>).</param>
+public sealed record GetMyTipQuery(IReadOnlyList<string>? Targets = null) : IRequest<Result<UserTipStateDto>>;
 
 /// <summary><c>PUT /api/me/tip</c>: turns "Tips for you" on or off for the account, everywhere it signs in.</summary>
-public sealed record SetMyTipsCommand(bool Enabled) : IRequest<Result<UserTipStateDto>>;
+/// <param name="Targets">As <see cref="GetMyTipQuery.Targets"/>, for the tip the answer carries.</param>
+public sealed record SetMyTipsCommand(bool Enabled, IReadOnlyList<string>? Targets = null) : IRequest<Result<UserTipStateDto>>;
 
 public sealed class UserTipHandlers :
     IRequestHandler<GetMyTipQuery, Result<UserTipStateDto>>,
@@ -223,15 +267,18 @@ public sealed class UserTipHandlers :
     private readonly IDateTimeProvider _clock;
     private readonly IDeviceFingerprint _device;
     private readonly AdvisorDriversCache _drivers;
+    private readonly WhatsAppSettings _whatsApp;
 
     public UserTipHandlers(
-        IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, AdvisorDriversCache drivers)
+        IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, AdvisorDriversCache drivers,
+        WhatsAppSettings whatsApp)
     {
         _db = db;
         _user = user;
         _clock = clock;
         _device = device;
         _drivers = drivers;
+        _whatsApp = whatsApp;
     }
 
     public async Task<Result<UserTipStateDto>> Handle(GetMyTipQuery request, CancellationToken ct)
@@ -245,7 +292,8 @@ public sealed class UserTipHandlers :
             return new UserTipStateDto(false, null);
 
         var now = _clock.UtcNow;
-        var facts = await UserTipFacts.ReadAsync(_db, _clock, userId, account.Country, _device.Current, ct);
+        var facts = await UserTipFacts.ReadAsync(_db, _clock, userId, account.Country, _device.Current, ct,
+            UserTipFacts.WhatsAppChatFor(_whatsApp, request.Targets));
         // What is already measured, never a fresh read: a person's Home does not wait on the Advisor's three months of rows.
         return new UserTipStateDto(true, UserTipRules.Pick(facts, UserTipRules.SureOf(_drivers.Get(now))));
     }
@@ -256,6 +304,6 @@ public sealed class UserTipHandlers :
             return UserErrors.NotFound;
         user.SetTips(request.Enabled);
         await _db.SaveChangesAsync(ct);
-        return request.Enabled ? await Handle(new GetMyTipQuery(), ct) : new UserTipStateDto(false, null);
+        return request.Enabled ? await Handle(new GetMyTipQuery(request.Targets), ct) : new UserTipStateDto(false, null);
     }
 }

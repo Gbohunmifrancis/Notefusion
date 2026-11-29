@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Linking } from 'react-native';
 import { createNavigationContainerRef } from '@react-navigation/native';
 import { appApi, transcriptionsApi } from '../api/endpoints';
 import { openConsole } from './adminConsole';
@@ -120,10 +121,11 @@ export async function openTranscriptionFromNotification(jobId: string): Promise<
  * Admin (behind its lock) on that tab, with the payment's sheet when the push named one; for anyone but an admin it
  * resolves to nothing.
  */
-function openScreen(screen: string, opts: { isAdmin: boolean; paymentId?: string; userId?: string }): void {
+function openScreen(screen: string, opts: { isAdmin: boolean; paymentId?: string; userId?: string; url?: string }): void {
   const target = notificationTarget(screen, opts);
   if (!target) return;
-  if (target.kind === 'store') void openStoreListing();
+  if (target.kind === 'chat') void Linking.openURL(target.url).catch(() => undefined);
+  else if (target.kind === 'store') void openStoreListing();
   else if (target.kind === 'console') openConsole(target.path);
   else if (target.kind === 'tab') navigationRef.navigate('Tabs', { screen: target.tab });
   else if (target.kind === 'adminUser')
@@ -149,7 +151,14 @@ function openScreen(screen: string, opts: { isAdmin: boolean; paymentId?: string
  * that name the same place (the evening reminder, then the last chance) are both followed. `mute` is a payment
  * alert's "Mute 1 hour" button: it opens nothing.
  */
-type PendingTap = { kind: 'job' | 'screen' | 'mute'; value: string; id?: string; paymentId?: string; userId?: string };
+type PendingTap = {
+  kind: 'job' | 'screen' | 'mute';
+  value: string;
+  id?: string;
+  paymentId?: string;
+  userId?: string;
+  url?: string;
+};
 
 /**
  * How long a cold start waits to hear whether a notification launched it before showing the app. The answer is
@@ -194,7 +203,7 @@ export function useNotificationDeepLink(ready: boolean, isAdmin = false): Notifi
       };
       const request = r?.notification?.request;
       const data = request?.content?.data as
-        | { jobId?: unknown; screen?: unknown; paymentId?: unknown; userId?: unknown; offerToken?: unknown }
+        | { jobId?: unknown; screen?: unknown; paymentId?: unknown; userId?: unknown; offerToken?: unknown; url?: unknown }
         | undefined;
       const id = typeof request?.identifier === 'string' ? request.identifier : undefined;
 
@@ -211,6 +220,7 @@ export function useNotificationDeepLink(ready: boolean, isAdmin = false): Notifi
           id,
           paymentId: typeof data.paymentId === 'string' ? data.paymentId : undefined,
           userId: typeof data.userId === 'string' ? data.userId : undefined,
+          url: typeof data.url === 'string' ? data.url : undefined,
         };
       }
       return null;
@@ -283,7 +293,7 @@ export function useNotificationDeepLink(ready: boolean, isAdmin = false): Notifi
       return;
     }
     if (navigationRef.isReady())
-      openScreen(pending.value, { isAdmin, paymentId: pending.paymentId, userId: pending.userId });
+      openScreen(pending.value, { isAdmin, paymentId: pending.paymentId, userId: pending.userId, url: pending.url });
   }, [ready, pending, isAdmin]);
 
   // A tapped transcription is covered from the tap to its screen; signed out, the sign-in screen stays visible

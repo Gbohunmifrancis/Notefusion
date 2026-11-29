@@ -149,6 +149,22 @@ public class RegisterDeviceTests
         Assert.False(await h.Db.DeviceTokens.AnyAsync());
     }
 
+    [Fact]
+    public async Task A_phone_says_at_every_registration_whether_its_code_opens_the_WhatsApp_tip()
+    {
+        using var h = new TestHarness();
+        var user = await SeedUser(h);
+
+        await RegisterHandler(h, user.Id).Handle(new RegisterDeviceCommand(Token, "android", 80, true, true, TipWhatsApp: true), default);
+        Assert.True((await h.Db.DeviceTokens.SingleAsync()).TipWhatsApp);
+
+        // Back on older code (an OTA rolled back): it says nothing, which is "no".
+        h.Db.ChangeTracker.Clear();
+        await RegisterHandler(h, user.Id).Handle(new RegisterDeviceCommand(Token, "android", 80, true, true), default);
+        var row = await h.Db.DeviceTokens.SingleAsync();
+        Assert.Equal((true, false), (row.TipPushes, row.TipWhatsApp));
+    }
+
     private static RegisterDeviceCommandHandler RegisterHandler(TestHarness h, Guid userId)
         => new(h.Db, h.Clock, new StubCurrentUser(userId));
 

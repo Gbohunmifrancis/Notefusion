@@ -7,7 +7,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { meApi } from "../api/endpoints";
 import type { UserTipState } from "../api/types";
 import { freshness } from "./freshness";
-import { putTipAway, readTipsAway, writeTipsAway } from "./userTip";
+import { putTipAway, readTipsAway, tipPath, writeTipsAway } from "./userTip";
 import { onSheetEvent } from "./sheetEvents";
 
 const AWAY_KEY = "nf.tips.away";
@@ -26,7 +26,7 @@ export async function loadUserTip(userId: string): Promise<UserTipState | null> 
   if (held?.userId === userId && userTipFresh.fresh()) return held.state;
   const asked = userTipFresh.asking();
   try {
-    const state = await meApi.tip();
+    const state = await meApi.tip(tipPath(await tipsAwayFor(userId)));
     held = { userId, state };
     userTipFresh.answered(asked);
     return state;
