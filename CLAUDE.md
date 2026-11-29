@@ -312,7 +312,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`POST /api/whatsapp/link`, `LinkWhatsAppCommand`: single use, `WHATSAPP_LINK_INVALID`/`_TAKEN`; `GET|DELETE
   /api/whatsapp/me`); the link is let go (FK set null) when the account is erased. `GraphWhatsAppClient` over
   `OutboundResilience.WhatsApp` (sends never retried, media reads once) logs ids and status codes only; the privacy
-  policy's "WhatsApp" says what is kept.
+  policy's "WhatsApp" says what is kept. The bot's number is its own (not Intercom's support number), and the site never
+  prints it: only the chat link `WhatsApp__ChatUrl` (`https://wa.me/2349157581398?text=hi`, wa.me only) and its QR
+  (`web-site/assets/whatsapp-qr.svg`, made with segno and decoded to the link; remake it if the link changes). The launch
+  (29 Nov 2026): the `/whatsapp` page (`tools/blog/lib/render-whatsapp.mjs`), a home strip, every footer, the free tools'
+  "Prefer WhatsApp?" line and two guides; the Home tip `whatsapp` (target "whatsapp", `UserTipDto.Url`) for an account with
+  a finished sheet and no linked chat, chosen only for a client that asks `GET /api/me/tip?targets=whatsapp` (older ones
+  drop unknown targets) and its push `TipPush.WhatsApp` (once ever, `screen: "WhatsApp"`, only to phones that registered
+  `tipWhatsApp: true`, `DeviceToken.TipWhatsApp`); the launch post `tonic-solfa-on-whatsapp` (migration
+  `PublishWhatsAppLaunchPost`); and click-to-WhatsApp ads (`tools/ads/meta_ads.py`, a plan's `destination = "whatsapp"`
+  and `[whatsapp]` table; `ads/whatsapp-01.toml`, created paused; the ads' Page must be linked to the number).
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off

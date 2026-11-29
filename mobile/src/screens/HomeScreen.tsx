@@ -5,6 +5,7 @@ import {
   AppState,
   Easing,
   FlatList,
+  Linking,
   RefreshControl,
   StyleSheet,
   Text,
@@ -66,7 +67,7 @@ import {
 } from '../lib/dohSuggestion';
 import { loadDohMemory, saveDohMemory, useDohSuggestions } from '../lib/dohPrefs';
 import { logAppEvent } from '../lib/appEvents';
-import { shownTip } from '../lib/userTip';
+import { isChatLink, shownTip } from '../lib/userTip';
 import { loadUserTip, putUserTipAway, tipsAwayFor } from '../lib/userTipStore';
 import type { UserTip } from '../api/types';
 import { parseUtc } from '../lib/sheetMeta';
@@ -468,6 +469,11 @@ export function HomeScreen({ navigation }: Props) {
 
   function actOnTip(t: UserTip) {
     putTipCardAway(t, true);
+    if (t.target === 'whatsapp') {
+      // The chat, in WhatsApp (or the browser where it is not installed). `shownTip` let only a wa.me link through.
+      if (isChatLink(t.url)) void Linking.openURL(t.url).catch(() => undefined);
+      return;
+    }
     const sheet = t.target === 'sheet' ? all.find((s) => s.id === t.sheetId) : undefined;
     if (sheet) void openRecent(sheet);
     else if (t.target === 'practice') navigation.navigate('Practice');

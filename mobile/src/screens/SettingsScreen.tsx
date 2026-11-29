@@ -18,7 +18,8 @@ import { meApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { setDataSaver, useDataSaver } from "../lib/dataSaver";
 import { setDohSuggestions, useDohSuggestions } from "../lib/dohPrefs";
-import { knownTipsEnabled, rememberTips } from "../lib/userTipStore";
+import { knownTipsEnabled, rememberTips, tipsAwayFor } from "../lib/userTipStore";
+import { tipPath } from "../lib/userTip";
 import { clearAutomaticCopies, setKeepAllOffline, useOfflineLibrary } from "../lib/offlineLibrary";
 import { usePackState } from "../lib/hymnPackStore";
 import { formatBytes } from "../lib/hymnPack";
@@ -119,7 +120,7 @@ export function SettingsScreen({ navigation }: Props) {
     const before = tipsOn;
     setTipsOn(on);
     try {
-      const saved = await meApi.setTips(on);
+      const saved = await meApi.setTips(on, tipPath(user ? await tipsAwayFor(user.id) : []));
       setTipsOn(saved.enabled);
       if (user) rememberTips(user.id, saved);
       logAppEvent("setting_changed", { setting: "tips", on });

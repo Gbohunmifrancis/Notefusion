@@ -1,7 +1,7 @@
 // The same cases as web-site/tests/user-tip.test.mjs: the two copies choose alike.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { TIPS_KEPT, putTipAway, readTipsAway, shownTip, writeTipsAway } from "./userTip.ts";
+import { TIPS_KEPT, isChatLink, putTipAway, readTipsAway, shownTip, tipPath, writeTipsAway } from "./userTip.ts";
 import type { UserTip } from "../api/types.ts";
 
 const tip = (over: Partial<UserTip> = {}): UserTip => ({
@@ -31,6 +31,24 @@ test("a tip this build cannot act on is left out", () => {
   assert.equal(shownTip({ enabled: true, tip: tip({ target: "sheet" }) }, []), null);
   assert.equal(shownTip({ enabled: true, tip: tip({ target: "sheet", sheetId: "abc" }) }, [])?.sheetId, "abc");
   assert.equal(shownTip({ enabled: true, tip: tip({ title: "" }) }, []), null);
+});
+
+test("the WhatsApp tip is drawn only with a wa.me chat link", () => {
+  const chat = tip({ key: "whatsapp", target: "whatsapp", url: "https://wa.me/2349157581398?text=hi" });
+  assert.equal(shownTip({ enabled: true, tip: chat }, [])?.url, "https://wa.me/2349157581398?text=hi");
+  assert.equal(shownTip({ enabled: true, tip: { ...chat, url: null } }, []), null);
+  assert.equal(shownTip({ enabled: true, tip: { ...chat, url: "https://example.com/wa.me/1" } }, []), null);
+  assert.equal(shownTip({ enabled: true, tip: { ...chat, url: "javascript:alert(1)" } }, []), null);
+  assert.equal(shownTip({ enabled: true, tip: chat }, ["whatsapp"]), null);
+  assert.equal(isChatLink("https://wa.me/2349157581398?text=hi"), true);
+  assert.equal(isChatLink(undefined), false);
+});
+
+test("the WhatsApp tip is asked for until it is put away", () => {
+  assert.equal(tipPath([]), "/api/me/tip?targets=whatsapp");
+  assert.equal(tipPath(null), "/api/me/tip?targets=whatsapp");
+  assert.equal(tipPath(["practise:2026-11"]), "/api/me/tip?targets=whatsapp");
+  assert.equal(tipPath(["practise:2026-11", "whatsapp"]), "/api/me/tip");
 });
 
 test("putting a key away keeps the newest and never repeats one", () => {

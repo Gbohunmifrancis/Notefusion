@@ -1633,6 +1633,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<bool>("TipPushes")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("TipWhatsApp")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasMaxLength(200)

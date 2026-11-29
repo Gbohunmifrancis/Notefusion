@@ -1,7 +1,7 @@
 // The page shell for generated pages: the same branded header and footer as the policy pages
 // (assets/site-pages.css), the blog's own styles, SEO head tags, the colour theme (theme-boot.js before
 // the first paint, the header toggle in site-theme.js) and the first-party tracker.
-import { ORIGIN, SITE_NAME, DEFAULT_OG, ASSET_VERSION } from "./site.mjs";
+import { ORIGIN, SITE_NAME, DEFAULT_OG, ASSET_VERSION, WHATSAPP_PATH } from "./site.mjs";
 import { escapeHtml, jsonForScript } from "./util.mjs";
 
 // Three links (board n-ux-low V3a); How it works, Tonic Solfa and FAQ are sections of the home page and in its footer.
@@ -123,7 +123,7 @@ ${body}
 </main>
 
 <footer class="wrap">
-  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a><a href="/tools">Free tools</a><a href="/guides">Tonic Solfa guides</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/privacy#cookies" data-consent-open>Cookie settings</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
+  <p class="site-footer-links"><a href="/blog">Blog</a><a href="/hymns">Hymns in Tonic Solfa</a><a href="/hymns/occasions/christmas">Christmas carols in Tonic Solfa</a><a href="/tools/tonic-solfa-converter">Tonic Solfa converter</a><a href="${WHATSAPP_PATH}">NoteFusion on WhatsApp</a><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a><a href="/tools">Free tools</a><a href="/guides">Tonic Solfa guides</a><a href="/hymns/identify">Hum to find a hymn</a><a href="/app">Web app</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/privacy#cookies" data-consent-open>Cookie settings</a><a href="mailto:hello@notefusion.studio">Contact</a></p>
   <p>NoteFusion. Hear it. See it. Notate it. &copy; 2026 NoteFusion.</p>
 </footer>
 <script src="/assets/site-theme.js?v=${ASSET_VERSION.siteTheme}" defer></script>

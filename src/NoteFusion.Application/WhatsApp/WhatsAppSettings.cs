@@ -29,6 +29,12 @@ public sealed class WhatsAppSettings
     /// <summary>The website the replies link to (the result, the hymn pages and their PDFs, the account link).</summary>
     public string SiteUrl { get; init; } = "https://notefusion.studio";
 
+    /// <summary>
+    /// The chat's address people are sent to (Home's tip, its notification): <c>wa.me</c> with a first "hi" typed for
+    /// them. Only ever shown as a link or a QR code, never as a number to read.
+    /// </summary>
+    public string ChatUrl { get; init; } = "https://wa.me/2349157581398?text=hi";
+
     /// <summary>Messages one contact may send in an hour before the rest wait out the hour (one "slow down" an hour).</summary>
     public int MessagesPerContactPerHour { get; init; } = 20;
 

@@ -2166,7 +2166,7 @@
   function loadTip() {
     var at = epoch;
     if (guest || !tokens()) return;
-    request("/api/me/tip").then(function (state) {
+    request(window.NfUserTip ? window.NfUserTip.path(tipsAway()) : "/api/me/tip").then(function (state) {
       if (at !== epoch || !state) return;
       tipState = state; renderTip(); renderTipsSwitch();
     }, function () { /* no card; the switch keeps what it showed */ });
@@ -2185,7 +2185,8 @@
     var tip = putTipAway();
     if (!tip) return;
     track("Tip taken", tip.key.split(":")[0]);
-    if (tip.target === "sheet") openSaved(tip.sheetId);
+    if (tip.target === "whatsapp") window.open(tip.url, "_blank", "noopener");
+    else if (tip.target === "sheet") openSaved(tip.sheetId);
     else if (tip.target === "practice") setView("practice");
     else if (tip.target === "library") setView("library");
     else { setView("transcribe"); selectSource("record", true); $("studio").scrollIntoView({ block: "start", behavior: "smooth" }); }
@@ -2194,7 +2195,7 @@
     if (tipState === null) return;
     var want = !tipState.enabled, before = tipState;
     tipState = { enabled: want, tip: null }; renderTip(); renderTipsSwitch(); $("acct-tips").disabled = true;
-    request("/api/me/tip", { method: "PUT", body: { enabled: want } })
+    request(window.NfUserTip ? window.NfUserTip.path(tipsAway()) : "/api/me/tip", { method: "PUT", body: { enabled: want } })
       .then(function (state) { tipState = state || { enabled: want, tip: null }; track(want ? "Tips on" : "Tips off"); })
       .catch(function () { tipState = before; showToast("That didn't save. Check your connection and try again."); })
       .finally(function () { renderTip(); renderTipsSwitch(); });

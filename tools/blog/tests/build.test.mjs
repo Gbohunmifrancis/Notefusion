@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { SITE_DIR, INDEXNOW_KEY } from "../lib/site.mjs";
+import { SITE_DIR, INDEXNOW_KEY, WHATSAPP_CHAT_URL } from "../lib/site.mjs";
+import { whatsAppStrip } from "../lib/render-whatsapp.mjs";
 import { writeSite } from "../build.mjs";
 import { checkSite, checkPdfs, staleFiles, xmlError, resolveSitePath } from "../check.mjs";
 import { handWrittenEntries } from "../lib/sitemap-feed.mjs";
@@ -318,6 +319,43 @@ test("the home page shows the newest posts between its markers", () => {
   const block = html.slice(html.indexOf("<!-- blog-latest:start -->"), html.indexOf("<!-- blog-latest:end -->"));
   assert.match(block, /href="\/blog\/how-to-read-tonic-solfa"/);
   assert.equal(read(`${INDEXNOW_KEY}.txt`).trim(), INDEXNOW_KEY);
+});
+
+test("NoteFusion on WhatsApp: its page, the home page's strip, every footer and the converters lead to the chat, and no page prints the number", () => {
+  const html = read("whatsapp/index.html");
+  assert.match(html, /<link rel="canonical" href="https:\/\/notefusion\.studio\/whatsapp">/);
+  assert.match(html, /<h1>Get Tonic Solfa on WhatsApp<\/h1>/);
+  assert.ok(html.includes(`<a class="btn btn-primary btn-lg wa-go" href="${WHATSAPP_CHAT_URL}" target="_blank" rel="noopener"`));
+  assert.match(html, /<img class="wa-qr-code" src="\/assets\/whatsapp-qr\.svg" width="164" height="164"/);
+  assert.ok(fs.existsSync(path.join(SITE_DIR, "assets", "whatsapp-qr.svg")));
+  const ld = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  assert.ok(ld.find((d) => d["@type"] === "FAQPage").mainEntity.length >= 5);
+  assert.ok(ld.some((d) => d["@type"] === "HowTo"));
+  assert.equal(read("sitemap.xml").split("<loc>https://notefusion.studio/whatsapp</loc>").length, 2);
+  assert.equal(handWrittenEntries(read("sitemap.xml")).length, 3, "the page is the build's, never kept as a hand-written entry");
+  // The home page carries the strip exactly as the builder writes it, under the hero, after the try box.
+  const home = fs.readFileSync(path.join(SITE_DIR, "index.html"), "utf8");
+  assert.ok(home.includes(whatsAppStrip()));
+  assert.ok(home.indexOf('id="try"') < home.indexOf('class="wa-strip"') && home.indexOf('class="wa-strip"') < home.indexOf('id="how"'));
+  // Every footer, generated and hand-written, links the page.
+  for (const rel of ["index.html", "blog/index.html", "hymns/amazing-grace/index.html", "tools/index.html", "guides/index.html", "privacy/index.html", "terms/index.html", "delete-account/index.html"]) {
+    const page = read(rel);
+    assert.match(page.slice(page.lastIndexOf("<footer")), /<a href="\/whatsapp">NoteFusion on WhatsApp<\/a>/, rel);
+  }
+  // The free converters offer it under their try box; the Pro pages do not.
+  for (const slug of ["tonic-solfa-converter", "hum-to-sheet-music", "youtube-to-sheet-music", "sheet-music-to-tonic-solfa", "tonic-solfa-of-worship-songs"]) {
+    assert.match(read(`tools/${slug}/index.html`), /<p class="tool-wa">[\s\S]*?<strong>Prefer WhatsApp\?<\/strong>[\s\S]*?href="https:\/\/wa\.me\//, slug);
+  }
+  assert.doesNotMatch(read("tools/backing-track-maker/index.html"), /class="tool-wa"/);
+  assert.match(read("guides/how-to-convert-a-song-to-tonic-solfa/index.html"), /<a href="\/whatsapp">/);
+  assert.match(read("guides/tonic-solfa-apps/index.html"), /<h2>Without an app: Tonic Solfa on WhatsApp<\/h2>/);
+  // Link and QR only: the number lives in the wa.me address and nowhere else, on any page or in the files for assistants.
+  const digits = /\d{7,}/.exec(new URL(WHATSAPP_CHAT_URL).pathname)[0];
+  const local = digits.slice(3);
+  for (const rel of ["index.html", "whatsapp/index.html", "tools/tonic-solfa-converter/index.html", "guides/tonic-solfa-apps/index.html", "llms.txt", "llms-full.txt"]) {
+    const text = read(rel).split(WHATSAPP_CHAT_URL).join("");
+    assert.ok(!text.includes(local) && !text.replace(/[\s-]/g, "").includes(local), `${rel} prints the number`);
+  }
 });
 
 test("every page's header names three places, Pricing, Hymns and Blog; the hand-written copies too (board n-ux-low V3a)", () => {

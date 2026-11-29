@@ -22,6 +22,9 @@ public class TipPush
     /// <summary>A habit not yet begun (a practice take, four parts, a shared sheet), or a look that found none to suggest.</summary>
     public const string Habit = "habit";
 
+    /// <summary>NoteFusion answers on WhatsApp, told once to someone seen lately whose account no chat is linked to.</summary>
+    public const string WhatsApp = "whatsapp";
+
     public const int KeyMaxLength = 80;
     public const int ErrorMaxLength = 300;
 
@@ -32,7 +35,7 @@ public class TipPush
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
 
-    /// <summary><see cref="First"/>, <see cref="Open"/>, <see cref="Week"/> or <see cref="Habit"/>.</summary>
+    /// <summary><see cref="First"/>, <see cref="Open"/>, <see cref="Week"/>, <see cref="Habit"/> or <see cref="WhatsApp"/>.</summary>
     public string Kind { get; private set; } = Habit;
 
     /// <summary>The tip's own key (<c>open:&lt;sheet&gt;</c>, <c>week:20261120</c>, <c>practise:2026-11</c>), or <c>checked-&lt;kind&gt;:&lt;day&gt;</c> for a look with nothing to say.</summary>

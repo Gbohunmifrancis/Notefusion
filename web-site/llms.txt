@@ -1,6 +1,6 @@
 # NoteFusion
 
-> NoteFusion transcribes music into Tonic Solfa (movable doh) and staff notation. Sing, hum or play a tune, upload a recording, paste a YouTube, Spotify or Apple Music link, or photograph a printed page, and it writes the melody out in solfa with the staff notation under it, in the key it was sung in. It works in the browser at notefusion.studio/app and as an Android app. Built for choir directors, worship teams, music teachers, singers and instrumentalists, especially those who read Tonic Solfa (common in church choirs in Nigeria, Ghana and across Africa, and in the UK).
+> NoteFusion transcribes music into Tonic Solfa (movable doh) and staff notation. Sing, hum or play a tune, upload a recording, paste a YouTube, Spotify or Apple Music link, or photograph a printed page, and it writes the melody out in solfa with the staff notation under it, in the key it was sung in. It works in the browser at notefusion.studio/app, as an Android app, and on WhatsApp. Built for choir directors, worship teams, music teachers, singers and instrumentalists, especially those who read Tonic Solfa (common in church choirs in Nigeria, Ghana and across Africa, and in the UK).
 
 What it does:
 
@@ -23,6 +23,7 @@ Free and paid:
 - [Home](https://notefusion.studio/): what NoteFusion does, with a free 30-second try.
 - [Web app](https://notefusion.studio/app): record, upload, paste a link or a photo of sheet music.
 - [Android app](https://play.google.com/store/apps/details?id=com.notefusion.com): the same account on the phone, with an offline library.
+- [NoteFusion on WhatsApp](https://notefusion.studio/whatsapp): send the chat a voice note, a photo or PDF of sheet music, a YouTube, Spotify or Apple Music link, or a hymn's name, and get the Tonic Solfa back with a PDF and a link to the full result. "alto Silent Night" sends that carol part as a practice track. One free 30-second preview without an account; linked to an account, its own allowance.
 
 ## Free tools
 

@@ -787,16 +787,17 @@ public class User : BaseEntity
     /// scheduling its own); see <see cref="DeviceToken.ServerReminders"/>.
     /// </param>
     public void RegisterDeviceToken(
-        string tokenValue, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
+        string tokenValue, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false,
+        bool tipWhatsApp = false)
     {
         var existing = _deviceTokens.FirstOrDefault(t => t.Token == tokenValue);
         if (existing is not null)
         {
-            existing.ReportBuild(appBuild, utcNow, serverReminders, tipPushes);
+            existing.ReportBuild(appBuild, utcNow, serverReminders, tipPushes, tipWhatsApp);
             return;
         }
 
-        _deviceTokens.Add(DeviceToken.Create(Id, tokenValue, platform, appBuild, utcNow, serverReminders, tipPushes));
+        _deviceTokens.Add(DeviceToken.Create(Id, tokenValue, platform, appBuild, utcNow, serverReminders, tipPushes, tipWhatsApp));
     }
 
     /// <summary>

@@ -6,6 +6,7 @@
 
 - What it is: a music transcription app that writes any tune in movable-doh Tonic Solfa with the staff notation under it.
 - Where: in any web browser at https://notefusion.studio/app, and as an Android app (Google Play, com.notefusion.com). Sheets sync between them.
+- On WhatsApp (https://notefusion.studio/whatsapp): send the NoteFusion chat a voice note of a tune, a photo or PDF of sheet music (caption "solfa" for a page printed in Tonic Solfa), a YouTube, Spotify or Apple Music link, or a hymn's name, and it answers with the Tonic Solfa as text, a PDF of the sheet and a link to the full result. "alto Silent Night" (a voice part and a carol) sends that part as a practice track in a voice note: Silent Night is free, the other carols come with Pro or the Christmas carol pack. "remind me" sets daily practice reminders, "link" connects the chat to a NoteFusion account, "help" shows the menu, "stop" stops the messages. Without an account, one free 30-second preview; linked to an account, the account's own allowance.
 - Input: singing, humming or playing into the microphone; an uploaded recording (a song with a band has its voice separated first); a YouTube, Spotify or Apple Music link; a photo or PDF of sheet music in staff notation or in Tonic Solfa.
 - Output: Tonic Solfa as hymn books print it (doh from the key in all 24 keys, la-based minor, chromatics named de re fe se le / ra ma ta, octave marks, bars and beats), staff notation, a piano that plays it back, PDF, and MusicXML and MIDI with Pro.
 - For choirs: alto, tenor and bass written under a tune on request, or a choir recording read part by part; "Learn my part" plays your line loud and the others soft.
@@ -126,6 +127,7 @@ Upload a recording of the song. With a band behind the singer, the voice is sepa
 Paste a link from YouTube, Spotify or Apple Music and choose the part of the song you want.
 Photograph or upload sheet music (a photo or a PDF) to turn staff notation into solfa.
 It finds the doh, writes every note in movable-doh Tonic Solfa the way a hymn book prints it (la-based minor, chromatics, octave marks, bars), and puts the staff notation under it. If two dohs fit the tune, it asks which one your choir sings. You can change the key, fix a note, add alto, tenor and bass, and download a PDF.
+Prefer WhatsApp? There is nothing to install: send the NoteFusion chat a voice note, a song link, a photo of the page or a hymn's name (https://notefusion.studio/whatsapp), and the solfa comes back in the chat with a PDF.
 Try it below: the first 30 seconds need no account.
 
 Q: Can I convert a YouTube song to Tonic Solfa?
@@ -163,6 +165,8 @@ What this table says of each other app comes from its own listing or website (Si
 Side by side, one at a time: NoteFusion and Sing2Notes (https://notefusion.studio/compare/sing2notes-alternative), NoteFusion and Melody Scanner (https://notefusion.studio/compare/melody-scanner-alternative), NoteFusion and ScoreCloud (https://notefusion.studio/compare/scorecloud-alternative).
 What NoteFusion writes
 Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.
+Without an app: Tonic Solfa on WhatsApp
+NoteFusion also answers on WhatsApp, on any phone. Send the NoteFusion chat (https://notefusion.studio/whatsapp) a voice note of a tune, a photo or PDF of sheet music, a YouTube, Spotify or Apple Music link, or a hymn's name, and it sends the Tonic Solfa back in the chat with a PDF of the sheet and a link to the full result. Type a voice part and a carol, such as “alto Silent Night”, and it sends that part as a practice track.
 
 Q: Is there an app that converts songs to Tonic Solfa?
 A: Yes. NoteFusion converts a sung, hummed or recorded tune, a song from a YouTube, Spotify or Apple Music link, or a photo of sheet music into movable-doh Tonic Solfa with the staff notation under it, on Android and in any browser.
@@ -171,5 +175,5 @@ Q: Is there a free Tonic Solfa app?
 A: NoteFusion is free to start: 30 seconds on its website with no account, then one full transcription and one a week on a free account, with no card.
 
 Q: Does it work on iPhone?
-A: NoteFusion runs in any browser, Safari on iPhone and iPad included, at notefusion.studio/app. The installable app is on Android.
+A: NoteFusion runs in any browser, Safari on iPhone and iPad included, at notefusion.studio/app. The installable app is on Android. On any phone with WhatsApp, you can also send NoteFusion a voice note and get the solfa back in the chat.
 

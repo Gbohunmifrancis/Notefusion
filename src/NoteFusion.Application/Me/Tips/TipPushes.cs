@@ -5,6 +5,7 @@ using NoteFusion.Application.Admin.Advisor;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice;
+using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -50,6 +51,9 @@ public static class TipPushRules
     public const int HabitAfterDays = 3;
     public const int HabitEveryDays = 14;
 
+    /// <summary>WhatsApp is told once ever, to someone seen within this many days whose account no chat is linked to.</summary>
+    public const int WhatsAppSeenWithinDays = 30;
+
     /// <summary>Not within this long of a founder's note or a practice reminder: one voice at a time.</summary>
     public static readonly TimeSpan AfterOutreach = TimeSpan.FromDays(2);
     public static readonly TimeSpan AfterReminder = TimeSpan.FromHours(3);
@@ -60,6 +64,7 @@ public static class TipPushRules
     /// <summary>What kind of moment a tip's key is, or null for one that is never pushed (a failed take has its own notification).</summary>
     public static string? KindOf(string key)
         => key == "first" ? TipPush.First
+            : key == UserTipRules.WhatsAppKey ? TipPush.WhatsApp
             : key.StartsWith("open:", StringComparison.Ordinal) ? TipPush.Open
             : key.StartsWith("week:", StringComparison.Ordinal) ? TipPush.Week
             : key.StartsWith("practise:", StringComparison.Ordinal) || key.StartsWith("parts:", StringComparison.Ordinal)
@@ -71,9 +76,9 @@ public static class TipPushRules
 
     /// <summary>
     /// The tip to push to someone who came up for <paramref name="cameUpFor"/>, or null. Of the tips Home would show, the
-    /// first that is a moment worth a notification, was not pushed before, and keeps to its own pace: "no first take" and
-    /// "a sheet is waiting" only to someone who came up for exactly that (they carry a wait the tip itself does not), a
-    /// practice suggestion never to someone who already gets practice reminders.
+    /// first that is a moment worth a notification, was not pushed before, and keeps to its own pace: "no first take",
+    /// "a sheet is waiting" and WhatsApp only to someone who came up for exactly that (they carry a wait, or a phone that
+    /// can open it, the tip itself does not), a practice suggestion never to someone who already gets practice reminders.
     /// </summary>
     /// <param name="already">The account's tip rows of the last weeks: (kind, key, when).</param>
     public static UserTipDto? Pick(
@@ -85,7 +90,7 @@ public static class TipPushRules
             var kind = KindOf(tip.Key);
             if (kind is null || already.Any(a => a.Key == tip.Key))
                 continue;
-            if (kind is TipPush.First or TipPush.Open && kind != cameUpFor)
+            if (kind is TipPush.First or TipPush.Open or TipPush.WhatsApp && kind != cameUpFor)
                 continue;
             if (kind == TipPush.Open && already.Any(a => a.Kind == TipPush.Open && facts.Now - a.AtUtc < TimeSpan.FromDays(OpenEveryDays)))
                 continue;
@@ -103,13 +108,19 @@ public static class TipPushRules
 
     /// <summary>
     /// The notification: the tip's own words; a tap opens where its action goes (<c>screen</c> is the phone's allow-list,
-    /// <c>jobId</c> the waiting sheet's own result). Held for an offline phone only until the evening ends.
+    /// <c>jobId</c> the waiting sheet's own result, <c>url</c> WhatsApp's chat for the "WhatsApp" screen, which only code
+    /// that said <see cref="DeviceToken.TipWhatsApp"/> knows). Held for an offline phone only until the evening ends.
     /// </summary>
     public static PushMessage Message(UserTipDto tip, string kind, string? sheetJobId, DateTime localNow)
     {
         var data = new Dictionary<string, string> { ["tip"] = kind };
         if (tip.Target == "sheet" && sheetJobId is not null)
             data["jobId"] = sheetJobId;
+        else if (tip.Target == UserTipTargets.WhatsApp && tip.Url is not null)
+        {
+            data["screen"] = "WhatsApp";
+            data["url"] = tip.Url;
+        }
         else
             data["screen"] = tip.Target switch { "practice" => "Practice", "library" or "sheet" => "Library", _ => "Record" };
         var untilEvening = localNow.Date.AddHours(LatestHour + 1) - localNow;
@@ -126,9 +137,10 @@ public sealed record TipPushRun(int Looked, int Sent)
 
 /// <summary>
 /// One run (<c>TipPushWorker</c>, every 15 minutes): finds the accounts a tip is worth notifying now (a first take not
-/// made, a sheet waiting, the week's free one back, a habit not begun), reads each one's tip with the rules Home uses,
-/// and sends it to their phones within the limits. Only phones whose app code said it takes them
-/// (<see cref="DeviceToken.TipPushes"/>), never to an account with "Tips for you" off.
+/// made, a sheet waiting, the week's free one back, WhatsApp not yet linked, a habit not begun), reads each one's tip
+/// with the rules Home uses, and sends it to their phones within the limits. Only phones whose app code said it takes
+/// them (<see cref="DeviceToken.TipPushes"/>; the WhatsApp tip only those that also open it,
+/// <see cref="DeviceToken.TipWhatsApp"/>), never to an account with "Tips for you" off.
 /// </summary>
 public sealed record SendTipPushesCommand : IRequest<Result<TipPushRun>>;
 
@@ -142,17 +154,19 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
     private readonly IPushSender _push;
     private readonly TipPushSettings _settings;
     private readonly AdvisorDriversCache _drivers;
+    private readonly WhatsAppSettings _whatsApp;
     private readonly ILogger<SendTipPushesCommandHandler> _logger;
 
     public SendTipPushesCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IPushSender push, TipPushSettings settings, AdvisorDriversCache drivers,
-        ILogger<SendTipPushesCommandHandler> logger)
+        WhatsAppSettings whatsApp, ILogger<SendTipPushesCommandHandler> logger)
     {
         _db = db;
         _clock = clock;
         _push = push;
         _settings = settings;
         _drivers = drivers;
+        _whatsApp = whatsApp;
         _logger = logger;
     }
 
@@ -175,7 +189,9 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
         var sent = 0;
         foreach (var c in batch)
         {
-            var facts = await UserTipFacts.ReadAsync(_db, _clock, c.Id, c.Country, device: null, ct);
+            // The WhatsApp tip is read only for someone who came up for it: their phone said it opens it.
+            var chat = c.Kind == TipPush.WhatsApp && _whatsApp.Ready ? _whatsApp.ChatUrl : null;
+            var facts = await UserTipFacts.ReadAsync(_db, _clock, c.Id, c.Country, device: null, ct, chat);
             var since = now.AddDays(-40);
             var already = (await _db.TipPushes.AsNoTracking().Where(p => p.UserId == c.Id && p.CreatedAtUtc > since)
                     .Select(p => new { p.Kind, p.Key, p.CreatedAtUtc }).ToListAsync(ct))
@@ -194,7 +210,9 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
             var claim = TipPush.Claim(c.Id, kind, tip.Key, now);
             if (!await ClaimAsync(claim, ct))
                 continue;
-            var tokens = await _db.DeviceTokens.Where(t => t.UserId == c.Id && t.TipPushes).Select(t => t.Token).ToListAsync(ct);
+            var whatsApp = kind == TipPush.WhatsApp;
+            var tokens = await _db.DeviceTokens.Where(t => t.UserId == c.Id && t.TipPushes && (!whatsApp || t.TipWhatsApp))
+                .Select(t => t.Token).ToListAsync(ct);
             var jobId = tip.SheetId is { } sheet
                 ? await _db.Transcriptions.Where(t => t.Id == sheet && t.UserId == c.Id).Select(t => t.SourceJobId).FirstOrDefaultAsync(ct)
                 : null;
@@ -282,6 +300,18 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
             .Take(Fetched)
             .Select(u => new Candidate(u.Id, u.TimeZone, u.Country, u.PracticeTrack != null, TipPush.Week)).ToListAsync(ct);
 
+        var chatSeenSince = now.AddDays(-TipPushRules.WhatsAppSeenWithinDays);
+        List<Candidate> whatsApp = !_whatsApp.Ready
+            ? []
+            : await able
+                .Where(u => u.LastSeenAtUtc != null && u.LastSeenAtUtc > chatSeenSince
+                            && _db.DeviceTokens.Any(d => d.UserId == u.Id && d.TipPushes && d.TipWhatsApp)
+                            && _db.TranscriptionJobs.Any(j => j.UserId == u.Id && j.ResultJson != null)
+                            && !_db.WhatsAppContacts.Any(w => w.UserId == u.Id)
+                            && !_db.TipPushes.Any(p => p.UserId == u.Id && p.Kind == TipPush.WhatsApp))
+                .OrderByDescending(u => u.LastSeenAtUtc).Take(Fetched)
+                .Select(u => new Candidate(u.Id, u.TimeZone, u.Country, u.PracticeTrack != null, TipPush.WhatsApp)).ToListAsync(ct);
+
         var seenSince = now.AddDays(-TipPushRules.HabitSeenWithinDays);
         var joinedBefore = now.AddDays(-TipPushRules.HabitAfterDays);
         var habitSince = now.AddDays(-TipPushRules.HabitEveryDays);
@@ -292,7 +322,7 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
             .OrderByDescending(u => u.LastSeenAtUtc).Take(Fetched)
             .Select(u => new Candidate(u.Id, u.TimeZone, u.Country, u.PracticeTrack != null, TipPush.Habit)).ToListAsync(ct);
 
-        return [.. first, .. open, .. week, .. habit];
+        return [.. first, .. open, .. week, .. whatsApp, .. habit];
     }
 
     private static DateTime Local(DateTime utcNow, string? timeZone)

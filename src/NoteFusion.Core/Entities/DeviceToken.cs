@@ -111,11 +111,20 @@ public class DeviceToken : BaseEntity
     /// </summary>
     public bool TipPushes { get; private set; }
 
+    /// <summary>
+    /// This phone's app code opens a WhatsApp tip: Home's card and a notification's tap open the chat (<c>wa.me</c>) in
+    /// WhatsApp. Said at every registration, as <see cref="TipPushes"/> is; false from older code, which would show the
+    /// notification and open nothing, so it is never sent that tip.
+    /// </summary>
+    public bool TipWhatsApp { get; private set; }
+
     public static DeviceToken Create(
-        Guid userId, string token, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
+        Guid userId, string token, string platform, int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false,
+        bool tipWhatsApp = false)
         => new()
         {
             TipPushes = tipPushes,
+            TipWhatsApp = tipWhatsApp,
             Id = Guid.NewGuid(),
             UserId = Guard.AgainstEmpty(userId),
             Token = Guard.NotNullOrWhiteSpace(token),
@@ -136,11 +145,12 @@ public class DeviceToken : BaseEntity
     /// it only has to stop the notice for a given release repeating, and the next release moves past
     /// it regardless.
     /// </remarks>
-    public void ReportBuild(int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false)
+    public void ReportBuild(int appBuild, DateTime utcNow, bool serverReminders = false, bool tipPushes = false, bool tipWhatsApp = false)
     {
         AppBuild = appBuild;
         ServerReminders = serverReminders;
         TipPushes = tipPushes;
+        TipWhatsApp = tipWhatsApp;
         UpdatedAt = utcNow;
     }
 

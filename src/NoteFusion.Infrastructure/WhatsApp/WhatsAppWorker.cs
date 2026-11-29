@@ -128,6 +128,9 @@ public static class WhatsAppDependencyInjection
             ApiVersion = Value(section["ApiVersion"]) ?? defaults.ApiVersion,
             GraphBaseUrl = Value(section["GraphBaseUrl"]) ?? defaults.GraphBaseUrl,
             SiteUrl = Value(section["SiteUrl"]) ?? defaults.SiteUrl,
+            ChatUrl = Value(section["ChatUrl"]) is { } chat && chat.StartsWith("https://wa.me/", StringComparison.Ordinal)
+                ? chat
+                : defaults.ChatUrl,
             ReadyTemplate = Value(section["ReadyTemplate"]) ?? string.Empty,
             ReminderTemplate = Value(section["ReminderTemplate"]) ?? string.Empty,
             TemplateLanguage = Value(section["TemplateLanguage"]) ?? defaults.TemplateLanguage,
