@@ -170,8 +170,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
                 Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.LinkAccount(url), "link", ct));
                 break;
             case WhatsAppIntentKind.Unlink:
-                var wasLinked = contact.UserId is not null;
-                contact.Unlink();
+                var wasLinked = WhatsAppLinks.Unlink(_db, contact, WhatsAppLinkChangeBy.Chat, now) is not null;
                 Answered(row, await _reply.TextAsync(contact, wasLinked ? WhatsAppReplies.Unlinked : WhatsAppReplies.NotLinkedHere, "unlinked", ct));
                 break;
             case WhatsAppIntentKind.Stop:
@@ -287,7 +286,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             row.Fail(now, refused.Code);
             return;
         }
-        contact.Link(userId, now);
+        // In the place of the account's number, if it has one (one number an account); the change is kept for the notices.
+        await WhatsAppLinks.LinkAsync(_db, _settings, contact, userId, WhatsAppLinkChangeBy.App, now, ct);
         Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct));
     }
 

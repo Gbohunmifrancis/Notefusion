@@ -300,10 +300,10 @@ public class WhatsAppConversationTests
         Assert.Equal("WHATSAPP_LINK_INVALID", (await Link(w, ada.Id, "made-up")).Error.Code);
 
         // What the account sees, and unlinking.
-        var mine = await new GetMyWhatsAppQueryHandler(w.H.Db, new StubCurrentUser(ada.Id)).Handle(new GetMyWhatsAppQuery(), default);
+        var mine = await new GetMyWhatsAppQueryHandler(w.H.Db, new StubCurrentUser(ada.Id), w.Settings).Handle(new GetMyWhatsAppQuery(), default);
         Assert.True(mine.Value.Linked);
-        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id)).Handle(new UnlinkWhatsAppCommand(), default)).IsSuccess);
-        Assert.False((await new GetMyWhatsAppQueryHandler(w.H.Db, new StubCurrentUser(ada.Id)).Handle(new GetMyWhatsAppQuery(), default)).Value.Linked);
+        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id), w.H.Clock, w.Settings).Handle(new UnlinkWhatsAppCommand(), default)).IsSuccess);
+        Assert.False((await new GetMyWhatsAppQueryHandler(w.H.Db, new StubCurrentUser(ada.Id), w.Settings).Handle(new GetMyWhatsAppQuery(), default)).Value.Linked);
     }
 
     [Fact]

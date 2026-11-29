@@ -132,7 +132,7 @@ public class WhatsAppSecurityTests
         await WhatsAppQuotaTests.Link(w, ada.Id, token);
         Assert.Equal(ada.Id, contact.PendingLinkUserId);
 
-        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id))
+        Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id), w.H.Clock, w.Settings)
             .Handle(new UnlinkWhatsAppCommand(), default)).IsSuccess);
 
         Assert.Null(contact.PendingLinkUserId);

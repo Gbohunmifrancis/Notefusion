@@ -35,7 +35,11 @@ public sealed class WhatsAppController : ApiControllerBase
         return HandleResult(await _sender.Send(new GetMyWhatsAppQuery(), ct));
     }
 
+    /// <summary>Unlinks the account's number; answers what <c>GET me</c> now says (its <c>lastChange</c> the disconnect).</summary>
     [HttpDelete("me")]
     public async Task<IActionResult> Unlink(CancellationToken ct)
-        => HandleNoContent(await _sender.Send(new UnlinkWhatsAppCommand(), ct));
+    {
+        Response.Headers.CacheControl = "private, no-store";
+        return HandleResult(await _sender.Send(new UnlinkWhatsAppCommand(), ct));
+    }
 }

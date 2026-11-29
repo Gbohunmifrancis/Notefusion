@@ -19,7 +19,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// <item>one transcription running per contact at a time (<see cref="StillWritingAsync"/>);</item>
 /// <item>unlinked numbers' previews: <see cref="WhatsAppSettings.PreviewsPerDay"/> a rolling day and
 /// <see cref="PreviewsInFlight"/> at once, all numbers together (<see cref="PreviewsBusyAsync"/>);</item>
-/// <item>at most <see cref="WhatsAppSettings.MaxNumbersPerAccount"/> numbers linked to an account, and a number moving
+/// <item>at most <see cref="WhatsAppSettings.MaxNumbersPerAccount"/> numbers linked to an account (at 1, a new one replaces
+/// the old: <see cref="WhatsAppLinks"/>), and a number moving
 /// to one other account at most within <see cref="WhatsAppSettings.RelinkCooldownDays"/> (<see cref="LinkRefusalAsync"/>);</item>
 /// <item>part tracks, playbacks and chat replies counted across every number linked to the account as well as per number.</item>
 /// </list>
@@ -98,7 +99,7 @@ public static class WhatsAppLimits
 
     /// <summary>
     /// Why <paramref name="contact"/> may not be linked to <paramref name="userId"/>, or null when it may: the account has
-    /// its numbers already, or the number has worked for two other accounts within the cooldown (its first move is free).
+    /// its numbers already (only when more than one is allowed; at one the new number replaces the old), or the number has worked for two other accounts within the cooldown (its first move is free).
     /// A contact already linked to the account is never refused.
     /// </summary>
     public static async Task<Error?> LinkRefusalAsync(
@@ -107,10 +108,14 @@ public static class WhatsAppLimits
         if (contact.UserId == userId)
             return null;
 
-        var max = Math.Max(1, settings.MaxNumbersPerAccount);
-        var others = await db.WhatsAppContacts.CountAsync(c => c.UserId == userId && c.Id != contact.Id, ct);
-        if (others >= max)
-            return WhatsAppErrors.LinkTooMany(max);
+        // One number an account (the default): the new number takes the old one's place (WhatsAppLinks.LinkAsync).
+        if (!WhatsAppLinks.Replaces(settings))
+        {
+            var max = Math.Max(1, settings.MaxNumbersPerAccount);
+            var others = await db.WhatsAppContacts.CountAsync(c => c.UserId == userId && c.Id != contact.Id, ct);
+            if (others >= max)
+                return WhatsAppErrors.LinkTooMany(max);
+        }
 
         if (settings.RelinkCooldownDays > 0)
         {
