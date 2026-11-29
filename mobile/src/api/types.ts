@@ -66,6 +66,34 @@ export interface SecurityCodes {
   asksPassword: boolean;
 }
 
+/**
+ * A change to the account's WhatsApp link (GET /api/whatsapp/me `lastChange`): `number` the number linked now (or the one
+ * let go), `previousNumber` the one a replacement took the place of, both masked. Mirrors the C# `WhatsAppLinkChangeDto`.
+ */
+export interface WhatsAppLinkChange {
+  kind: "connected" | "disconnected" | "replaced";
+  atUtc: string;
+  number: string;
+  previousNumber: string | null;
+  by: "app" | "chat" | "admin";
+}
+
+/**
+ * The account's WhatsApp link (GET/DELETE /api/whatsapp/me; POST /api/whatsapp/link answers it with the code to send).
+ * One number an account: `replaces` is the number a pending link will take the place of. Mirrors the C# `WhatsAppLinkDto`.
+ */
+export interface WhatsAppLink {
+  linked: boolean;
+  number: string | null;
+  linkedAtUtc: string | null;
+  confirmCode: string | null;
+  confirmUrl: string | null;
+  confirmByUtc: string | null;
+  replaces: string | null;
+  lastChange: WhatsAppLinkChange | null;
+  chatUrl: string | null;
+}
+
 /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): the switch, and how many recordings are kept now. */
 export interface HelpImprove {
   helpImprove: boolean;

@@ -463,23 +463,103 @@
     try { sessionStorage.setItem(WA_KEY, token.slice(0, 200)); } catch (e) { /* private mode: the link is opened again */ }
     dropParam("wa");
   })();
+  /** Spends a kept link (true when there was one): the code dialog, then the wait for the number to send it. */
   function maybeLinkWhatsApp() {
     var token = null;
     try { token = sessionStorage.getItem(WA_KEY); sessionStorage.removeItem(WA_KEY); } catch (e) { /* nothing kept */ }
-    if (!token) return;
+    if (!token) return false;
     request("/api/whatsapp/link", { method: "POST", body: { token: token } })
       .then(function (res) {
         if (res && res.linked) { track("Linked WhatsApp"); showToast("WhatsApp linked. Send a voice note to NoteFusion on WhatsApp any time."); return; }
         if (!res || !res.confirmCode) return;
         // Not linked yet: the code has to come from the number itself, so a forwarded link never links someone else's account.
+        // One number an account: a link sent from a new number takes the place of the one the account has.
         track("WhatsApp link code shown");
         confirmDialog("One more step",
           "To finish, send the code " + res.confirmCode + " to NoteFusion on WhatsApp from " + (res.number || "your number") +
-          ". It works for 10 minutes.",
-          "Send it on WhatsApp", function () { location.href = res.confirmUrl; }, true);
+          ". It works for 10 minutes." +
+          (res.replaces ? " Your account will then use this number instead of " + res.replaces + "." : ""),
+          "Send it on WhatsApp", function () { window.open(res.confirmUrl, "_blank", "noopener"); }, true);
+        confirmKind = "wa-code";
+        watchWhatsAppLink(res.confirmByUtc);
       })
       .catch(function (err) { showToast((err && err.message) || "That WhatsApp link didn't work. Send \"link\" on WhatsApp for a new one."); });
+    return true;
   }
+
+  // ── WhatsApp connected, changed or disconnected: told once on this browser (GET /api/whatsapp/me `lastChange`) ──
+  // Wherever the change was made (here, the phone app, the chat's "unlink", the code sent from the number), the popup
+  // shows once per browser and account (whatsapp-change.js, `nf.web.waSeen`).
+  var whatsApp = null;
+  function waSeenRaw() { try { return localStorage.getItem(window.NfWaChange.KEY); } catch (_) { return null; } }
+  /** Shows `state.lastChange` when it is news to this browser; true when it did. */
+  function showWhatsAppChange(state) {
+    var c = state && state.lastChange, W = window.NfWaChange;
+    if (!W || !me || !me.id || !c || !W.due(c, W.read(waSeenRaw(), me.id), Date.now())) return false;
+    // Never over another dialog, except the code dialog it answers: it waits for the next look.
+    if (dialogOpen && !(dialogOpen === "confirm-dialog" && confirmKind === "wa-code")) return false;
+    try { localStorage.setItem(W.KEY, W.write(waSeenRaw(), me.id, c.atUtc)); } catch (_) { /* private mode: shown this visit */ }
+    var m = W.message(c);
+    var chat = state.chatUrl && /^https:\/\/wa\.me\/[0-9]+/.test(state.chatUrl) ? state.chatUrl : null;
+    track("WhatsApp notice", c.kind);
+    noticeDialog(m.title, m.text, m.open && chat ? "Open WhatsApp" : null, function () { window.open(chat, "_blank", "noopener"); });
+    return true;
+  }
+  /** Reads the account's WhatsApp link (the Account page's group) and shows its last change if it is news here. */
+  function checkWhatsAppChange() {
+    var at = epoch;
+    request("/api/whatsapp/me").then(function (s) {
+      if (at !== epoch || !s) return;
+      whatsApp = s; renderWhatsApp(); showWhatsAppChange(s);
+    }, function () { /* told next time */ });
+  }
+  /**
+   * After the code is shown: the link is finished on the phone, so this tab looks again when it is back in sight and every
+   * 8 s while it is, until the code runs out, and says "WhatsApp connected" (or "changed") once the number has sent it.
+   */
+  var waWatchStop = null;
+  function watchWhatsAppLink(untilUtc) {
+    if (waWatchStop) waWatchStop();
+    var until = Date.parse(untilUtc) || Date.now() + 10 * 60 * 1000, at = epoch, busy = false, timer = null;
+    function stop() { clearInterval(timer); document.removeEventListener("visibilitychange", look); waWatchStop = null; }
+    function look() {
+      if (at !== epoch || Date.now() > until + 30 * 1000) { stop(); return; }
+      if (document.hidden || busy) return;
+      busy = true;
+      request("/api/whatsapp/me").then(function (s) {
+        busy = false;
+        if (at !== epoch || !s) return;
+        whatsApp = s; renderWhatsApp();
+        if (s.linked && showWhatsAppChange(s)) stop();
+      }, function () { busy = false; });
+    }
+    timer = setInterval(look, 8000);
+    document.addEventListener("visibilitychange", look);
+    waWatchStop = stop;
+  }
+  function renderWhatsApp() {
+    if (!whatsApp || !whatsApp.linked) { hide($("acct-wa-group")); return; }
+    show($("acct-wa-group"));
+    $("acct-wa-number").textContent = whatsApp.number || "WhatsApp";
+    $("acct-wa-disconnect").disabled = false;
+  }
+  $("acct-wa-disconnect").addEventListener("click", function () {
+    if (!whatsApp || !whatsApp.linked) return;
+    confirmDialog("Disconnect WhatsApp?",
+      "NoteFusion will stop answering " + (whatsApp.number || "your number") + " for this account. You can connect it again any time by sending \"link\" on WhatsApp.",
+      "Disconnect", function () {
+        $("acct-wa-disconnect").disabled = true;
+        request("/api/whatsapp/me", { method: "DELETE" })
+          .then(function (s) {
+            whatsApp = s || { linked: false }; renderWhatsApp();
+            track("Disconnected WhatsApp");
+            if (!showWhatsAppChange(whatsApp)) showToast("WhatsApp disconnected.");
+            loadSecurityCodes(); // the codes go with the number
+          })
+          .catch(function (err) { showToast((err && err.message) || "That didn't work. Check your connection and try again."); })
+          .finally(renderWhatsApp);
+      });
+  });
 
   // ── Auth view ────────────────────────────────────────────────────────────
   /**
@@ -490,6 +570,7 @@
     epoch++;
     stopFollowing();
     current = null; keepPreviewJob = null; submitting = false; transposing = false;
+    whatsApp = null; if (waWatchStop) waWatchStop(); // the next account reads its own
     if (player) { player.stop(); player.setBacking(null); }
     cancelSinging(); cancelPracticeTake();
     closeTool(); closeFull();
@@ -2047,6 +2128,7 @@
     loadEmailPrefs();
     loadHelpImprove();
     loadSecurityCodes();
+    renderWhatsApp(); checkWhatsAppChange(); // the WhatsApp group, read afresh
     if (tipState === null) loadTip(); else renderTipsSwitch();
   }
 
@@ -2073,12 +2155,25 @@
    * happens (`yes`), red unless `plain`; Cancel, Escape, a tap outside or Back leave everything as it was. The focus
    * starts on Cancel, and the dialog sits over whatever asked (a tool, the account page).
    */
-  var confirmGo = null;
+  var confirmGo = null, confirmKind = null;
   function confirmDialog(title, text, yes, go, plain) {
     $("confirm-title").textContent = title; $("confirm-text").textContent = text;
+    $("confirm-cancel").textContent = "Cancel";
     var b = $("confirm-yes"); b.textContent = yes; b.className = plain ? "btn btn-primary" : "btn btn-ghost btn-danger";
-    confirmGo = go;
-    openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; });
+    confirmGo = go; confirmKind = null;
+    openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; confirmKind = null; });
+  }
+  /**
+   * Good news or a plain notice in the same dialog (a bottom sheet on a phone): Done, and beside it one action when
+   * `action` is given (`go` runs on it).
+   */
+  function noticeDialog(title, text, action, go) {
+    $("confirm-title").textContent = title; $("confirm-text").textContent = text;
+    $("confirm-cancel").textContent = "Done";
+    var b = $("confirm-yes");
+    b.textContent = action || ""; b.className = action ? "btn btn-primary" : "btn btn-primary hidden";
+    confirmGo = action ? go : null; confirmKind = null;
+    openDialog("confirm-dialog", action ? "confirm-yes" : "confirm-cancel", function () { confirmGo = null; confirmKind = null; });
   }
   $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
   ["name-dialog", "password-dialog", "codes-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
@@ -2866,8 +2961,9 @@
       if (kept && !$("view-account").classList.contains("hidden")) renderAccount(); // drawn from the copy: now the answer
       // Signed in from a choir invite (or already signed in when it was opened): join now.
       maybeJoinFromInvite();
-      // Signed in from the link sent on WhatsApp: that WhatsApp number is this account's now.
-      maybeLinkWhatsApp();
+      // Signed in from the link sent on WhatsApp: the code that makes that number this account's. Otherwise, a change to
+      // the account's WhatsApp made elsewhere (the chat, the phone app, another browser) is told here once.
+      if (!maybeLinkWhatsApp()) checkWhatsAppChange();
       var upgradeTo = new URLSearchParams(location.search).get("upgrade");
       // The offer's email button (?offer=<key>&m=<token>), or the pricing page's card during an offer (&offer=<key>).
       var fromOffer = offerLinkKey;

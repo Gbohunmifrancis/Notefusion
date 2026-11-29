@@ -11,11 +11,26 @@ namespace NoteFusion.Application.WhatsApp;
 /// <summary>
 /// What the account's page says of WhatsApp: whether a number is linked, shown masked, and since when. After a link is
 /// opened, nothing is linked yet: <see cref="ConfirmCode"/> is the code the person sends from that number (by
-/// <see cref="ConfirmUrl"/>, the chat with it typed) before <see cref="ConfirmByUtc"/> to finish.
+/// <see cref="ConfirmUrl"/>, the chat with it typed) before <see cref="ConfirmByUtc"/> to finish, and
+/// <see cref="Replaces"/> is the number it will take the place of (one number an account), masked. <see cref="LastChange"/>
+/// is the account's latest change to its link, which each client shows once; <see cref="ChatUrl"/> opens the chat.
 /// </summary>
 public sealed record WhatsAppLinkDto(
     bool Linked, string? Number, DateTime? LinkedAtUtc,
-    string? ConfirmCode = null, string? ConfirmUrl = null, DateTime? ConfirmByUtc = null);
+    string? ConfirmCode = null, string? ConfirmUrl = null, DateTime? ConfirmByUtc = null,
+    string? Replaces = null, WhatsAppLinkChangeDto? LastChange = null, string? ChatUrl = null);
+
+/// <summary>
+/// A change to the account's WhatsApp link: <see cref="Kind"/> "connected", "disconnected" or "replaced";
+/// <see cref="Number"/> the number linked now (or the one let go), <see cref="PreviousNumber"/> the one a replacement
+/// took the place of, both masked; <see cref="By"/> "app", "chat" or "admin".
+/// </summary>
+public sealed record WhatsAppLinkChangeDto(string Kind, DateTime AtUtc, string Number, string? PreviousNumber, string By)
+{
+    public static WhatsAppLinkChangeDto From(WhatsAppLinkChange change)
+        => new(change.Kind.ToString().ToLowerInvariant(), DateTime.SpecifyKind(change.AtUtc, DateTimeKind.Utc), change.Number,
+            change.PreviousNumber, change.By.ToString().ToLowerInvariant());
+}
 
 /// <summary>
 /// Opens the WhatsApp link that was sent <paramref name="Token"/> (the <c>?wa=</c> link from the chat) for the signed-in
@@ -84,12 +99,24 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
         contact.AwaitLink(userId, WhatsAppLinkCode.Hash(contact, code), now);
         await _db.SaveChangesAsync(ct);
 
+        // One number an account: the code, once sent, puts this number in the place of the one the account has.
+        string? replaces = null;
+        if (WhatsAppLinks.Replaces(_settings))
+        {
+            var current = await _db.WhatsAppContacts.AsNoTracking()
+                .Where(c => c.UserId == userId && c.Id != contact.Id)
+                .OrderByDescending(c => c.LinkedAtUtc)
+                .FirstOrDefaultAsync(ct);
+            replaces = current is null ? null : WhatsAppAccount.Masked(current);
+        }
+
         await TellAsync(contact, WhatsAppReplies.SendLinkCode, CodeAskedKind, now, ct);
         return WhatsAppAccount.Describe(contact) with
         {
             ConfirmCode = code,
             ConfirmUrl = WhatsAppLinkCode.ChatWith(_settings, code),
             ConfirmByUtc = contact.PendingLinkExpiresAtUtc,
+            Replaces = replaces,
         };
     }
 
@@ -106,47 +133,56 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
     }
 }
 
-/// <summary>The WhatsApp number linked to the signed-in account, if any (the latest linked, should there be two).</summary>
+/// <summary>
+/// The WhatsApp number linked to the signed-in account, if any (the latest linked, should an account from before the
+/// one-number rule have two), with the account's latest change to its link and the chat's address.
+/// </summary>
 public sealed record GetMyWhatsAppQuery : IRequest<Result<WhatsAppLinkDto>>;
 
 public sealed class GetMyWhatsAppQueryHandler : IRequestHandler<GetMyWhatsAppQuery, Result<WhatsAppLinkDto>>
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    private readonly WhatsAppSettings _settings;
 
-    public GetMyWhatsAppQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public GetMyWhatsAppQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, WhatsAppSettings settings)
     {
         _db = db;
         _currentUser = currentUser;
+        _settings = settings;
     }
 
     public async Task<Result<WhatsAppLinkDto>> Handle(GetMyWhatsAppQuery request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId)
             return UserErrors.NotFound;
-        var contact = await _db.WhatsAppContacts.AsNoTracking()
-            .Where(c => c.UserId == userId)
-            .OrderByDescending(c => c.LinkedAtUtc)
-            .FirstOrDefaultAsync(ct);
-        return contact is null ? new WhatsAppLinkDto(false, null, null) : WhatsAppAccount.Describe(contact);
+        return await WhatsAppAccount.ReadAsync(_db, _settings, userId, ct);
     }
 }
 
-/// <summary>Unlinks every WhatsApp contact from the signed-in account; their messages are anonymous again.</summary>
-public sealed record UnlinkWhatsAppCommand : IRequest<Result>;
+/// <summary>
+/// Unlinks every WhatsApp contact from the signed-in account; their messages are anonymous again. Each number let go is
+/// kept as a change (<see cref="WhatsAppLinkChangeKind.Disconnected"/>, by the app) and told so in its chat while it may
+/// be written to (<see cref="SendWhatsAppLinkNoticesCommand"/>). Answers what the account's page now shows.
+/// </summary>
+public sealed record UnlinkWhatsAppCommand : IRequest<Result<WhatsAppLinkDto>>;
 
-public sealed class UnlinkWhatsAppCommandHandler : IRequestHandler<UnlinkWhatsAppCommand, Result>
+public sealed class UnlinkWhatsAppCommandHandler : IRequestHandler<UnlinkWhatsAppCommand, Result<WhatsAppLinkDto>>
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    private readonly IDateTimeProvider _clock;
+    private readonly WhatsAppSettings _settings;
 
-    public UnlinkWhatsAppCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public UnlinkWhatsAppCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, WhatsAppSettings settings)
     {
         _db = db;
         _currentUser = currentUser;
+        _clock = clock;
+        _settings = settings;
     }
 
-    public async Task<Result> Handle(UnlinkWhatsAppCommand request, CancellationToken ct)
+    public async Task<Result<WhatsAppLinkDto>> Handle(UnlinkWhatsAppCommand request, CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId)
             return UserErrors.NotFound;
@@ -154,15 +190,68 @@ public sealed class UnlinkWhatsAppCommandHandler : IRequestHandler<UnlinkWhatsAp
         var contacts = await _db.WhatsAppContacts.Where(c => c.UserId == userId || c.PendingLinkUserId == userId).ToListAsync(ct);
         if (contacts.Count == 0)
             return WhatsAppErrors.NotLinked;
+        var now = _clock.UtcNow;
         foreach (var contact in contacts)
         {
             if (contact.UserId == userId)
-                contact.Unlink();
+                WhatsAppLinks.Unlink(_db, contact, WhatsAppLinkChangeBy.App, now);
             else
                 contact.ClearPendingLink();
         }
         await _db.SaveChangesAsync(ct);
-        return Result.Success();
+        return await WhatsAppAccount.ReadAsync(_db, _settings, userId, ct);
+    }
+}
+
+/// <summary>
+/// Linking and unlinking, with each change kept for the clients' notice. One number an account
+/// (<see cref="WhatsAppSettings.MaxNumbersPerAccount"/> 1, the default): a number linked to an account that has one takes
+/// its place, the old one unlinked in the same save (its reminders and security codes off, any link it was waiting on
+/// dropped), so <see cref="WhatsAppLimits.LinkRefusalAsync"/> never refuses it as one too many. Set above 1, an account
+/// keeps that many and the next is refused, as before. An account from before the rule with two numbers keeps them until
+/// it links again, when both make way.
+/// </summary>
+public static class WhatsAppLinks
+{
+    /// <summary>Whether a link takes the place of the account's number rather than being refused at the cap.</summary>
+    public static bool Replaces(WhatsAppSettings settings) => Math.Max(1, settings.MaxNumbersPerAccount) == 1;
+
+    /// <summary>
+    /// Links <paramref name="contact"/> to <paramref name="userId"/>, replacing the account's number when one number is
+    /// the rule, and adds the change, to be saved by the caller in the same save as the link.
+    /// </summary>
+    public static async Task<WhatsAppLinkChange> LinkAsync(
+        IApplicationDbContext db, WhatsAppSettings settings, WhatsAppContact contact, Guid userId, WhatsAppLinkChangeBy by,
+        DateTime utcNow, CancellationToken ct)
+    {
+        var replaced = Replaces(settings)
+            ? await db.WhatsAppContacts.Where(c => c.UserId == userId && c.Id != contact.Id)
+                .OrderByDescending(c => c.LinkedAtUtc).ToListAsync(ct)
+            : [];
+        foreach (var old in replaced)
+            old.Unlink();
+        contact.Link(userId, utcNow);
+
+        var number = WhatsAppAccount.Masked(contact);
+        var change = replaced.Count == 0
+            ? WhatsAppLinkChange.Connected(userId, number, by, utcNow)
+            : WhatsAppLinkChange.Replaced(userId, number, WhatsAppAccount.Masked(replaced[0]), replaced[0].Id, by, utcNow);
+        db.WhatsAppLinkChanges.Add(change);
+        return change;
+    }
+
+    /// <summary>Unlinks <paramref name="contact"/>, adding the change when it was linked; null when it was not.</summary>
+    public static WhatsAppLinkChange? Unlink(IApplicationDbContext db, WhatsAppContact contact, WhatsAppLinkChangeBy by, DateTime utcNow)
+    {
+        if (contact.UserId is not { } userId)
+        {
+            contact.Unlink();
+            return null;
+        }
+        var change = WhatsAppLinkChange.Disconnected(userId, WhatsAppAccount.Masked(contact), contact.Id, by, utcNow);
+        contact.Unlink();
+        db.WhatsAppLinkChanges.Add(change);
+        return change;
     }
 }
 
@@ -202,6 +291,21 @@ public static class WhatsAppAccount
 {
     public static WhatsAppLinkDto Describe(WhatsAppContact contact)
         => new(contact.UserId is not null, Masked(contact), contact.LinkedAtUtc);
+
+    /// <summary>What <c>GET /api/whatsapp/me</c> answers for <paramref name="userId"/>.</summary>
+    public static async Task<WhatsAppLinkDto> ReadAsync(IApplicationDbContext db, WhatsAppSettings settings, Guid userId, CancellationToken ct)
+    {
+        var contact = await db.WhatsAppContacts.AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.LinkedAtUtc)
+            .FirstOrDefaultAsync(ct);
+        var last = await db.WhatsAppLinkChanges.AsNoTracking()
+            .Where(c => c.UserId == userId)
+            .OrderByDescending(c => c.AtUtc)
+            .FirstOrDefaultAsync(ct);
+        var dto = contact is null ? new WhatsAppLinkDto(false, null, null) : Describe(contact);
+        return dto with { LastChange = last is null ? null : WhatsAppLinkChangeDto.From(last), ChatUrl = settings.ChatUrl };
+    }
 
     /// <summary>"+234 •••• 1234": the country code and the last four digits; the profile name when Meta gave no number.</summary>
     public static string Masked(WhatsAppContact contact)

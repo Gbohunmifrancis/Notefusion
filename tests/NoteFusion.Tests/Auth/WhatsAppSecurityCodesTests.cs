@@ -98,7 +98,7 @@ public class WhatsAppSecurityCodesTests
         Linked(w, user.Id);
         await Set(w, user, true);
 
-        var unlinked = await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(user.Id))
+        var unlinked = await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(user.Id), w.H.Clock, w.Settings)
             .Handle(new UnlinkWhatsAppCommand(), default);
         Assert.True(unlinked.IsSuccess);
 

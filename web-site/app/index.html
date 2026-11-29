@@ -1234,6 +1234,17 @@
             </div>
           </section>
 
+          <!-- The account's WhatsApp number (GET/DELETE /api/whatsapp/me): shown only while one is connected. One number an
+               account: connecting another from the chat replaces it. -->
+          <section class="hidden" id="acct-wa-group" aria-labelledby="acct-wa-title">
+            <h2 class="group-title" id="acct-wa-title">WhatsApp</h2>
+            <div class="list-card">
+              <div class="lrow"><span class="k"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-message"/></svg>Connected number</span><span class="v"><span class="acct-val" id="acct-wa-number">WhatsApp</span></span></div>
+              <button class="lrow lrow-btn danger" id="acct-wa-disconnect" type="button"><span class="k"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg>Disconnect WhatsApp</span></button>
+              <div class="lrow lrow-block"><p class="lrow-note">Voice notes, photos and song links you send NoteFusion from this number become your transcriptions. An account has one WhatsApp number: connecting another one replaces it.</p></div>
+            </div>
+          </section>
+
           <!-- "Security codes on WhatsApp too" (GET/PUT /api/me/security-codes): shown only while the account has a linked
                WhatsApp number to send them to. -->
           <section class="hidden" id="acct-codes-group" aria-labelledby="acct-codes-title">
@@ -1368,13 +1379,14 @@
 <script src="/assets/notify.js?v=2" defer></script>
 <script src="/assets/freeweek.js?v=3" defer></script>
 <script src="/assets/user-tip.js?v=2" defer></script>
+<script src="/assets/whatsapp-change.js?v=1" defer></script>
 <script src="/assets/sse.js?v=1" defer></script>
 <script src="/assets/library-groups.js?v=1" defer></script>
 <script src="/assets/sheet-edit.js?v=2" defer></script>
 <script src="/assets/musicxml.js?v=1" defer></script>
 <script src="/assets/pdf-credit.js?v=1" defer></script>
 <script src="/assets/pro-first.js?v=1" defer></script>
-<script src="/assets/app.js?v=136" defer></script>
+<script src="/assets/app.js?v=137" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>

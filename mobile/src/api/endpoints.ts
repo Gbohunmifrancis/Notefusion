@@ -37,6 +37,7 @@ import type {
   EmailPreferences,
   HelpImprove,
   SecurityCodes,
+  WhatsAppLink,
   UserTipState,
   ChoirMember,
   ChoirSheet,
@@ -190,6 +191,9 @@ export const meApi = {
   securityCodes: () => api.get<SecurityCodes>("/api/me/security-codes").then((r) => r.data),
   setSecurityCodes: (enabled: boolean) =>
     api.put<SecurityCodes>("/api/me/security-codes", { enabled }).then((r) => r.data),
+
+  /** The account's WhatsApp number (masked) and its latest change, which Home tells once (`lib/whatsAppChange`). */
+  whatsApp: () => api.get<WhatsAppLink>("/api/whatsapp/me").then((r) => r.data),
 
   /** "Help improve NoteFusion": off unless turned on; off deletes every recording kept. */
   helpImprove: () => api.get<HelpImprove>("/api/me/help-improve").then((r) => r.data),

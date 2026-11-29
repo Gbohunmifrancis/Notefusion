@@ -343,7 +343,14 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   charged): the device is always "whatsapp:"+BSUID, so the trial, the week's free one and the preview are the number's
   whatever account it is on; one job running per number (`WA_STILL_WRITING`); unlinked previews a rolling day in all
   `WhatsApp__PreviewsPerDay` (100) and 4 at once (`WA_PREVIEWS_BUSY`; address rules do not apply, there is no address),
-  none for a number that ever ran jobs; `WhatsApp__MaxNumbersPerAccount` (2, `WHATSAPP_LINK_TOO_MANY`); a number serves
+  none for a number that ever ran jobs; one number an account (`WhatsApp__MaxNumbersPerAccount` 1: a new number linked
+  takes the old one's place in the same save, its reminders, codes and waiting link off; above 1 the next is refused
+  `WHATSAPP_LINK_TOO_MANY`), every change kept (`WhatsAppLinkChange`, `whatsapp_link_changes`: connected, replaced,
+  disconnected, by app, chat or admin, masked numbers only, gone with the account; STOP is none) and told: `GET
+  /api/whatsapp/me` carries `lastChange` and `chatUrl` (DELETE answers the same), `SendWhatsAppLinkNoticesCommand` (the
+  worker, claimed first) emails a security notice on connected and replaced and tells a number let go, and the clients
+  show it once as a popup (web `assets/whatsapp-change.js` in the confirm dialog, `nf.web.waSeen`, Account › WhatsApp with
+  Disconnect; phone Home, `lib/whatsAppChange`/`useWhatsAppChange`, `nf.waSeen.<userId>`); a number serves
   one other account in `WhatsApp__RelinkCooldownDays` (30, `WHATSAPP_RELINK_TOO_SOON`); part tracks and chat replies
   counted per number and per account (`WhatsApp__PartTracksPerAccountPerDay` 10); a global `WhatsApp__SendsPerMinute`
   (120, security codes exempt) holds sends to the next run. Linking needs the number: `/app?wa=` shows the signed-in
