@@ -636,6 +636,20 @@
     hint.classList.toggle("ok", met);
     hint.querySelector("use").setAttribute("href", "/assets/icons.svg#i-" + (met ? "check" : "minus"));
   });
+  /**
+   * After Forgot password: the link is on its way by email, and to WhatsApp as a code for an account that turned that on
+   * (said for every address alike, so it tells nothing). The code is typed on the reset page.
+   */
+  function resetSent(email) {
+    var box = $("auth-alert");
+    alertIn(box, "success", "If that address has an account, a reset link is on its way by email, and a code on WhatsApp if you turned that on.");
+    var a = document.createElement("a");
+    a.href = "/reset-password?email=" + encodeURIComponent(email);
+    a.textContent = "Got a code? Enter it here";
+    var p = document.createElement("p");
+    p.appendChild(a);
+    box.appendChild(p);
+  }
   $("forgot").addEventListener("click", function () {
     var email = $("login-email").value.trim(), btn = $("forgot");
     if (!email) { alertIn($("auth-alert"), "info", "Type your email above, then press Forgot password."); $("login-email").focus(); return; }
@@ -645,7 +659,7 @@
     request("/api/auth/forgot-password", { method: "POST", anonymous: true, body: { email: email } })
       .then(function () {
         track("Asked for a password reset");
-        alertIn($("auth-alert"), "success", "If that address has an account, a reset link is on its way.");
+        resetSent(email);
         $("auth-alert").scrollIntoView({ block: "nearest", behavior: glide() }); // asked from under the password, it may be out of sight
       })
       .catch(function (err) { track("Password reset request failed", failCode(err)); alertIn($("auth-alert"), "danger", err.message || "Could not send the reset email."); })
@@ -2023,6 +2037,7 @@
     google ? show($("acct-password-google")) : hide($("acct-password-google"));
     loadEmailPrefs();
     loadHelpImprove();
+    loadSecurityCodes();
     if (tipState === null) loadTip(); else renderTipsSwitch();
   }
 
@@ -2199,6 +2214,37 @@
       .then(function (state) { tipState = state || { enabled: want, tip: null }; track(want ? "Tips on" : "Tips off"); })
       .catch(function () { tipState = before; showToast("That didn't save. Check your connection and try again."); })
       .finally(function () { renderTip(); renderTipsSwitch(); });
+  });
+
+  /**
+   * "Security codes on WhatsApp too" (GET/PUT /api/me/security-codes): `{available, enabled, number}`, null until read. The
+   * group shows only while the account has a linked WhatsApp number to send codes to.
+   */
+  var securityCodes = null;
+  function renderSecurityCodes() {
+    var s = $("acct-codes"), on = !!(securityCodes && securityCodes.enabled);
+    if (!securityCodes || !securityCodes.available) { hide($("acct-codes-group")); return; }
+    show($("acct-codes-group"));
+    s.disabled = false;
+    s.setAttribute("aria-checked", String(on));
+    $("acct-codes-note").textContent = "A code to reset your password also goes to your WhatsApp" +
+      (securityCodes.number ? " (" + securityCodes.number + ")" : "") + ". The email still comes too.";
+  }
+  function loadSecurityCodes() {
+    var at = epoch;
+    request("/api/me/security-codes").then(function (p) {
+      if (at !== epoch || !p) return;
+      securityCodes = p; renderSecurityCodes();
+    }, function () { /* the group stays as it was */ });
+  }
+  $("acct-codes").addEventListener("click", function () {
+    if (!securityCodes || !securityCodes.available) return;
+    var want = !securityCodes.enabled, before = securityCodes;
+    securityCodes = { available: true, enabled: want, number: before.number }; renderSecurityCodes(); $("acct-codes").disabled = true;
+    request("/api/me/security-codes", { method: "PUT", body: { enabled: want } })
+      .then(function (p) { securityCodes = p || securityCodes; track(want ? "WhatsApp codes on" : "WhatsApp codes off"); })
+      .catch(function (err) { securityCodes = before; showToast((err && err.message) || "That didn't save. Check your connection and try again."); })
+      .finally(renderSecurityCodes);
   });
 
   /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): null until Account has read it. */

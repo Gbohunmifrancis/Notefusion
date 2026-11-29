@@ -55,11 +55,19 @@ public class WhatsAppContact : BaseEntity
     /// </summary>
     public DateTime? RemindersFromUtc { get; private set; }
 
+    /// <summary>
+    /// Since when the account's security codes (a password reset's, an admin's phone code) also come here, as the
+    /// account asked in its settings; null when off. Only ever read while the contact is linked and has a number.
+    /// </summary>
+    public DateTime? SecurityCodesFromUtc { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public bool OptedOut => OptedOutAtUtc is not null;
 
     public bool WantsReminders => RemindersFromUtc is not null;
+
+    public bool WantsSecurityCodes => SecurityCodesFromUtc is not null;
 
     public static WhatsAppContact Create(string userKey, DateTime utcNow)
     {
@@ -110,6 +118,7 @@ public class WhatsAppContact : BaseEntity
         UserId = null;
         LinkedAtUtc = null;
         RemindersFromUtc = null;
+        SecurityCodesFromUtc = null;
     }
 
     public void OptOut(DateTime utcNow) => OptedOutAtUtc ??= utcNow;
@@ -120,6 +129,11 @@ public class WhatsAppContact : BaseEntity
     public void RemindersOn(DateTime utcNow) => RemindersFromUtc ??= utcNow;
 
     public void RemindersOff() => RemindersFromUtc = null;
+
+    /// <summary>Security codes here too, from now (kept from the first time when asked again).</summary>
+    public void SecurityCodesOn(DateTime utcNow) => SecurityCodesFromUtc ??= utcNow;
+
+    public void SecurityCodesOff() => SecurityCodesFromUtc = null;
 
     /// <summary>Whether a free-form reply may be sent now: within 24 hours of their latest message.</summary>
     public bool InWindow(DateTime utcNow) => LastInboundAtUtc is { } last && utcNow - last < ServiceWindow;

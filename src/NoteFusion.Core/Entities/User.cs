@@ -45,6 +45,15 @@ public class User : BaseEntity
     public static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// How long the six-digit reset code works (sent beside the link to a WhatsApp number the account opted in). Shorter
+    /// than the link: six digits can be guessed where the link's random token cannot.
+    /// </summary>
+    public static readonly TimeSpan PasswordResetCodeLifetime = TimeSpan.FromMinutes(15);
+
+    /// <summary>Wrong guesses against one reset code before it is burned.</summary>
+    public const int MaxPasswordResetCodeAttempts = 5;
+
+    /// <summary>
     /// The wait between "you already have an account" notices to one address. Registration answers a
     /// taken address exactly as it answers a new one and mails the owner instead, so this is what stops
     /// the sign-up form being used to fill somebody's inbox.
@@ -122,6 +131,18 @@ public class User : BaseEntity
 
     /// <summary>UTC expiry for the current reset token. Null when no token is set.</summary>
     public DateTime? PasswordResetTokenExpiry { get; private set; }
+
+    /// <summary>
+    /// SHA-256 of the six-digit reset code sent to the account's WhatsApp (only when it opted in); null otherwise. It
+    /// resets the password as the link does, from the same reset page.
+    /// </summary>
+    public string? PasswordResetCodeHash { get; private set; }
+
+    /// <summary>UTC expiry of the current reset code. Null when none is outstanding.</summary>
+    public DateTime? PasswordResetCodeExpiry { get; private set; }
+
+    /// <summary>Wrong guesses against the current reset code; the code is burned at <see cref="MaxPasswordResetCodeAttempts"/>.</summary>
+    public int PasswordResetCodeAttempts { get; private set; }
 
     /// <summary>
     /// Whether the address on this account has been proved to belong to whoever signed up. False until
@@ -637,6 +658,7 @@ public class User : BaseEntity
         // A reset link sent before this change must not be able to overwrite the password just chosen.
         PasswordResetTokenHash = null;
         PasswordResetTokenExpiry = null;
+        ClearPasswordResetCode();
     }
 
     /// <summary>
@@ -647,6 +669,8 @@ public class User : BaseEntity
     {
         PasswordResetTokenHash = Guard.NotNullOrWhiteSpace(tokenHash);
         PasswordResetTokenExpiry = utcNow.Add(PasswordResetLifetime);
+        // A code sent with an earlier link goes with it; the caller issues a new one beside this link when it sends one.
+        ClearPasswordResetCode();
     }
 
     /// <summary>Whether a reset link went out within <see cref="PasswordResetResendCooldown"/>.</summary>
@@ -672,6 +696,7 @@ public class User : BaseEntity
         PasswordHash = Guard.NotNullOrWhiteSpace(newPasswordHash);
         PasswordResetTokenHash = null;
         PasswordResetTokenExpiry = null;
+        ClearPasswordResetCode();
         IsFirstLogin = false;
 
         // The mailbox's owner chose a new password, so a lockout someone else's guesses set on the old one
@@ -686,6 +711,65 @@ public class User : BaseEntity
         EmailVerified = true;
         EmailVerificationCodeHash = null;
         EmailVerificationExpiry = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Stores the hash of a six-digit reset code, valid for <see cref="PasswordResetCodeLifetime"/>, with a fresh count of
+    /// guesses. Issued beside a reset link (<see cref="SetPasswordResetToken"/>), never alone.
+    /// </summary>
+    public void SetPasswordResetCode(string codeHash, DateTime utcNow)
+    {
+        PasswordResetCodeHash = Guard.NotNullOrWhiteSpace(codeHash);
+        PasswordResetCodeExpiry = utcNow.Add(PasswordResetCodeLifetime);
+        PasswordResetCodeAttempts = 0;
+    }
+
+    /// <summary>No reset code outstanding (a new link went without one, its message did not go, or a password was set).</summary>
+    public void ClearPasswordResetCode()
+    {
+        PasswordResetCodeHash = null;
+        PasswordResetCodeExpiry = null;
+        PasswordResetCodeAttempts = 0;
+    }
+
+    /// <summary>
+    /// Checks a reset code and, on a match, sets the new password: the code and the link are both spent, and the lockout
+    /// lifted, as with the link. False for a code that is wrong, expired, burned or absent, one answer for all four; a
+    /// wrong one counts, and the <see cref="MaxPasswordResetCodeAttempts"/>th burns the code.
+    /// </summary>
+    /// <remarks>
+    /// Unlike the link it does not mark the address verified: the code went to WhatsApp, which proves the phone, not the inbox.
+    /// </remarks>
+    public bool ConsumePasswordResetCode(string codeHash, string newPasswordHash, DateTime utcNow)
+    {
+        if (PasswordResetCodeHash is null
+            || PasswordResetCodeExpiry is null
+            || PasswordResetCodeExpiry.Value < utcNow
+            || PasswordResetCodeAttempts >= MaxPasswordResetCodeAttempts)
+        {
+            return false;
+        }
+
+        if (!string.Equals(PasswordResetCodeHash, codeHash, StringComparison.Ordinal))
+        {
+            PasswordResetCodeAttempts++;
+            if (PasswordResetCodeAttempts >= MaxPasswordResetCodeAttempts)
+            {
+                PasswordResetCodeHash = null;
+                PasswordResetCodeExpiry = null;
+            }
+
+            return false;
+        }
+
+        PasswordHash = Guard.NotNullOrWhiteSpace(newPasswordHash);
+        PasswordResetTokenHash = null;
+        PasswordResetTokenExpiry = null;
+        ClearPasswordResetCode();
+        IsFirstLogin = false;
+        FailedLoginAttempts = 0;
+        LockoutEndAt = null;
         return true;
     }
 

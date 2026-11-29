@@ -22,6 +22,7 @@ public sealed class WhatsAppContactConfiguration : IEntityTypeConfiguration<What
         builder.Property(c => c.CreatedAtUtc).IsRequired();
         builder.Ignore(c => c.OptedOut);
         builder.Ignore(c => c.WantsReminders);
+        builder.Ignore(c => c.WantsSecurityCodes);
 
         builder.HasIndex(c => c.UserKey).IsUnique();
         // A link opened from the chat finds its contact by the token's hash.

@@ -54,6 +54,16 @@ export interface EmailPreferences {
   founderNotes: boolean;
 }
 
+/**
+ * "Security codes on WhatsApp too" (GET/PUT /api/me/security-codes): `available` only with a linked WhatsApp number to send
+ * codes to (the row is shown only then); `number` masked ("+234 •••• 1234"). Mirrors the C# `SecurityCodesDto`.
+ */
+export interface SecurityCodes {
+  available: boolean;
+  enabled: boolean;
+  number: string | null;
+}
+
 /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): the switch, and how many recordings are kept now. */
 export interface HelpImprove {
   helpImprove: boolean;

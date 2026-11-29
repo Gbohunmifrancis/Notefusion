@@ -85,7 +85,8 @@ public static class EmailBudget
         EmailKind.PasswordReset
         or EmailKind.PasswordChanged
         or EmailKind.PaymentFailed
-        or EmailKind.AccountDeletion;
+        or EmailKind.AccountDeletion
+        or EmailKind.SecurityNotice;
 
     /// <summary>One inbox gets at most this many sign-up and account emails in 24 hours, whoever asks for them.</summary>
     public const int PerRecipientDaily = 8;

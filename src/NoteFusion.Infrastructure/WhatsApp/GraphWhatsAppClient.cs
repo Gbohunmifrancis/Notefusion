@@ -125,6 +125,38 @@ internal sealed class GraphWhatsAppClient : IWhatsAppClient
         return SendAsync(to, "template", new JsonObject { ["type"] = "template", ["template"] = template }, ct);
     }
 
+    public Task<Result<string>> SendAuthCodeAsync(
+        WhatsAppRecipient to, string templateName, string language, string code, CancellationToken ct = default)
+        => SendAsync(to, "auth_code", AuthCodeMessage(templateName, language, code), ct);
+
+    /// <summary>
+    /// An Authentication template's message (Meta, "Copy code authentication templates", Sending): the code as the body's
+    /// one parameter and again as button 0's, whose sub_type is "url" whatever the template calls it. No clipping or
+    /// trimming of the code: a changed code is a wrong one.
+    /// </summary>
+    internal static JsonObject AuthCodeMessage(string templateName, string language, string code) => new()
+    {
+        ["type"] = "template",
+        ["template"] = new JsonObject
+        {
+            ["name"] = templateName,
+            ["language"] = new JsonObject { ["code"] = language },
+            ["components"] = new JsonArray(
+                new JsonObject
+                {
+                    ["type"] = "body",
+                    ["parameters"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = code }),
+                },
+                new JsonObject
+                {
+                    ["type"] = "button",
+                    ["sub_type"] = "url",
+                    ["index"] = "0",
+                    ["parameters"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = code }),
+                }),
+        },
+    };
+
     public async Task<Result> MarkReadAsync(string waMessageId, bool typing, CancellationToken ct = default)
     {
         var body = new JsonObject

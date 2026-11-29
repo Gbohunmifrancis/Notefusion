@@ -109,6 +109,22 @@ public sealed class MeController : ApiControllerBase
         => HandleResult(await _sender.Send(command, ct));
 
     /// <summary>
+    /// "Security codes on WhatsApp too": <c>{available, enabled, number}</c>. Available only with WhatsApp codes set up and a
+    /// linked number that has not sent STOP; the number masked.
+    /// </summary>
+    [HttpGet("security-codes")]
+    public async Task<IActionResult> SecurityCodes(CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "private, no-store";
+        return HandleResult(await _sender.Send(new Application.Me.GetMySecurityCodesQuery(), ct));
+    }
+
+    /// <summary>Turns it on (409 <c>WHATSAPP_CODES_UNAVAILABLE</c> with no linked number) or off; answers as for the GET.</summary>
+    [HttpPut("security-codes")]
+    public async Task<IActionResult> SetSecurityCodes(Application.Me.SetMySecurityCodesCommand command, CancellationToken ct)
+        => HandleResult(await _sender.Send(command, ct));
+
+    /// <summary>
     /// "Tips for you": <c>{enabled, tip}</c>, Home's one suggestion for this account from its own activity (a failed take
     /// to try again, a sheet waiting, the week's free one, a habit worth starting), or no tip when there is nothing to say.
     /// <c>?targets=whatsapp</c>: this client opens the WhatsApp tip's link, so that tip may be chosen for it.

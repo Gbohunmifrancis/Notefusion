@@ -24,6 +24,7 @@ public static class DependencyInjection
 
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         services.AddScoped<ITokenIssuer, TokenIssuer>();
+        services.AddScoped<Auth.Services.WhatsAppSecurityCodes>();
         services.AddScoped<IAuditLogger, AuditLogger>();
         services.AddScoped<ITrialDeviceRecorder, TrialDeviceRecorder>();
         services.AddScoped<Activity.ActivityRecorder>();

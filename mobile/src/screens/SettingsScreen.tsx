@@ -43,7 +43,7 @@ import {
 import { signOutWarning } from "../lib/sendQueue";
 import { logAnalyticsEvent } from "../lib/analytics";
 import { logAppEvent } from "../lib/appEvents";
-import type { MyProfile } from "../api/types";
+import type { MyProfile, SecurityCodes } from "../api/types";
 import { fonts, spacing, type Palette } from "../design/theme";
 import { useTheme, useThemedStyles, type ThemePreference } from "../lib/theme";
 import type { RootStackParams } from "../navigation/types";
@@ -107,6 +107,27 @@ export function SettingsScreen({ navigation }: Props) {
     // Once per opening; the setter only writes state and the run's copy.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // "Security codes on WhatsApp too" (the account's, on the server); the row only while a WhatsApp number is linked.
+  const [securityCodes, setSecurityCodes] = useState<SecurityCodes | null>(null);
+  useEffect(() => {
+    let live = true;
+    meApi.securityCodes().then((c) => live && setSecurityCodes(c), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function toggleSecurityCodes(on: boolean) {
+    const before = securityCodes;
+    if (!before) return;
+    setSecurityCodes({ ...before, enabled: on });
+    try {
+      setSecurityCodes(await meApi.setSecurityCodes(on));
+      logAppEvent("setting_changed", { setting: "whatsapp_codes", on });
+    } catch {
+      setSecurityCodes(before);
+      showToast("That didn't save. Check your connection and try again.");
+    }
+  }
   // "Tips for you" (the account's, on the server): Home's one suggestion card; null until read.
   const [tipsOn, setTipsOn] = useState<boolean | null>(user ? knownTipsEnabled(user.id) : null);
   useEffect(() => {
@@ -459,6 +480,20 @@ export function SettingsScreen({ navigation }: Props) {
           toggle={{ value: tipsOn ?? false, onChange: (on) => void toggleTips(on), disabled: tipsOn === null }}
         />
       </Group>
+
+      {securityCodes?.available ? (
+        <>
+          <Group title="Security">
+            <Row
+              icon="lock"
+              label="Security codes on WhatsApp too"
+              hint={securityCodes.number ?? undefined}
+              toggle={{ value: securityCodes.enabled, onChange: (on) => void toggleSecurityCodes(on) }}
+            />
+          </Group>
+          <GroupNote>A code to reset your password also goes to your linked WhatsApp. The email still comes too.</GroupNote>
+        </>
+      ) : null}
 
       <Group title="Your recordings">
         <Row

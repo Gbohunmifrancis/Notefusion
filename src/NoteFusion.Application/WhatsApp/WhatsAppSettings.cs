@@ -51,6 +51,13 @@ public sealed class WhatsAppSettings
     /// </summary>
     public string ReminderTemplate { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The approved Authentication template (WhatsApp Manager, category Authentication, a Copy code button) that carries a
+    /// security code to an account that asked for its codes here too: the code is the body's <c>{{1}}</c> and the button's
+    /// value. Sent inside the window as well, as Meta wants one-time codes in that category. Empty: off.
+    /// </summary>
+    public string CodeTemplate { get; init; } = string.Empty;
+
     /// <summary>The templates' language code as approved ("en").</summary>
     public string TemplateLanguage { get; init; } = "en";
 
