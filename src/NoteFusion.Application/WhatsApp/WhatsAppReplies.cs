@@ -38,11 +38,11 @@ public static class WhatsAppReplies
         """;
 
     public static string LinkAccount(string url) =>
-        $"Open this to connect WhatsApp to your NoteFusion account:\n{url}\n\nSign in, or create a free account there. The link works for a day.";
+        $"Open this to connect WhatsApp to your NoteFusion account:\n{url}\n\nSign in, or create a free account there, then send the code it shows you here. The link works for a day; keep it to yourself.";
 
     /// <summary>An unlinked contact whose free try is spent, or who sent what the free try cannot read.</summary>
     public static string LinkToContinue(string reason, string url) =>
-        $"{reason}\n\nConnect a free NoteFusion account to keep going, and your sheets are kept in your library:\n{url}\n\nThe link works for a day.";
+        $"{reason}\n\nConnect a free NoteFusion account to keep going, and your sheets are kept in your library:\n{url}\n\nThen send the code it shows you here. The link works for a day.";
 
     public const string FreeTryUsed = "You've had your free try here.";
     public const string PagesNeedAccount = "Reading sheet music needs a free NoteFusion account.";
@@ -59,6 +59,7 @@ public static class WhatsAppReplies
     public const string SlowDown = "That's a lot of messages at once. Give me a little while, then send the rest again.";
     public const string Unsupported = "I can't read that one. Send a voice note of a tune, a photo or PDF of sheet music, or a song link.";
     public const string Writing = "Got it! Writing it out now. This usually takes under a minute.";
+    public const string PictureTooLarge = "That picture is too large for me. Please send an ordinary photo of the page.";
     public const string DownloadFailed = "Sorry, I couldn't get that file from WhatsApp. Please send it again.";
     public const string TookTooLong = "This one is taking much longer than it should, so I've stopped waiting for it. Please send it again.";
 
@@ -67,6 +68,16 @@ public static class WhatsAppReplies
 
     public const string JobFailed =
         "I couldn't write that one out. A clear take works best: one voice or instrument, close to the phone, in a quiet room, for at least ten seconds. Please try again.";
+
+    /// <summary>Told to the number when its link was opened: the code is on the website; nothing links without it.</summary>
+    public const string SendLinkCode =
+        "Your NoteFusion link was just opened. If that was you, send the 6-digit code the website shows you, here in this chat, to finish linking. If it wasn't you, ignore this: nothing is linked without the code.";
+
+    public const string LinkCodeWrong = "That code doesn't match, so nothing was linked. Send *link* for a new link and try again.";
+    public const string LinkCodeExpired = "That code has run out, so nothing was linked. Send *link* for a new link.";
+
+    public const string Unlinked = "Done: this number is no longer linked to a NoteFusion account. Send *link* any time to link it again.";
+    public const string NotLinkedHere = "This number isn't linked to a NoteFusion account. Send *link* to link one.";
 
     public static string Linked() => "Linked to your NoteFusion account. Send a voice note any time, and the sheet is kept in your library.";
 

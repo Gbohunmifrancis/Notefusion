@@ -160,6 +160,7 @@ public static class WhatsAppDependencyInjection
             MaxNumbersPerAccount = Count(section["MaxNumbersPerAccount"], positive: true) ?? defaults.MaxNumbersPerAccount,
             RelinkCooldownDays = Count(section["RelinkCooldownDays"], positive: false) ?? defaults.RelinkCooldownDays,
             PreviewsPerDay = Count(section["PreviewsPerDay"], positive: false) ?? defaults.PreviewsPerDay,
+            SendsPerMinute = Count(section["SendsPerMinute"], positive: false) ?? defaults.SendsPerMinute,
             ChatGeminiModels = new[] { blog.GeminiModel }.Concat(blog.GeminiFallbackModels)
                 .Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.Ordinal).ToList(),
         };

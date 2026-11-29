@@ -8,34 +8,48 @@ using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.WhatsApp;
 
-/// <summary>What the account's page says of WhatsApp: whether a number is linked, shown masked, and since when.</summary>
-public sealed record WhatsAppLinkDto(bool Linked, string? Number, DateTime? LinkedAtUtc);
+/// <summary>
+/// What the account's page says of WhatsApp: whether a number is linked, shown masked, and since when. After a link is
+/// opened, nothing is linked yet: <see cref="ConfirmCode"/> is the code the person sends from that number (by
+/// <see cref="ConfirmUrl"/>, the chat with it typed) before <see cref="ConfirmByUtc"/> to finish.
+/// </summary>
+public sealed record WhatsAppLinkDto(
+    bool Linked, string? Number, DateTime? LinkedAtUtc,
+    string? ConfirmCode = null, string? ConfirmUrl = null, DateTime? ConfirmByUtc = null);
 
 /// <summary>
-/// Links the WhatsApp contact that was sent <paramref name="Token"/> (the <c>?wa=</c> link from the chat) to the signed-in
-/// account: from then on its messages are that account's transcriptions. The link opens once and for a day; a contact
-/// linked to someone else is refused, and so is one past <see cref="WhatsAppLimits.LinkRefusalAsync"/> (the account's
-/// numbers, a number's moves). The contact is told in the chat when its window is still open.
+/// Opens the WhatsApp link that was sent <paramref name="Token"/> (the <c>?wa=</c> link from the chat) for the signed-in
+/// account. It does not link yet: the link may have been forwarded, and whoever opens it must also hold the number. So
+/// the account is put waiting on the contact (<see cref="WhatsAppContact.AwaitLink"/>) and handed a 6-digit code to send
+/// from that number within ten minutes (<see cref="ProcessWhatsAppInboxCommand"/> links them when it comes, one try). The
+/// link opens once and for a day; a contact linked to someone else is refused, and so is one past
+/// <see cref="WhatsAppLimits.LinkRefusalAsync"/> (the account's numbers, a number's moves). The contact is told in the
+/// chat, while its window is open, that a code is on its way to them; never whose account it is.
 /// </summary>
 public sealed record LinkWhatsAppCommand(string Token) : IRequest<Result<WhatsAppLinkDto>>;
 
 public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCommand, Result<WhatsAppLinkDto>>
 {
+    /// <summary>The outgoing row's kind for the line asking the number for the website's code.</summary>
+    public const string CodeAskedKind = "link_code_asked";
+
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
     private readonly IWhatsAppClient _client;
+    private readonly ISecureTokenGenerator _tokens;
     private readonly WhatsAppSettings _settings;
     private readonly ILogger<LinkWhatsAppCommandHandler> _logger;
 
     public LinkWhatsAppCommandHandler(
         IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IWhatsAppClient client,
-        WhatsAppSettings settings, ILogger<LinkWhatsAppCommandHandler> logger)
+        ISecureTokenGenerator tokens, WhatsAppSettings settings, ILogger<LinkWhatsAppCommandHandler> logger)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
         _client = client;
+        _tokens = tokens;
         _settings = settings;
         _logger = logger;
     }
@@ -55,20 +69,28 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
             return WhatsAppErrors.LinkInvalid;
         if (contact.UserId is { } other && other != userId)
             return WhatsAppErrors.LinkTaken;
+        if (contact.UserId == userId)
+            return WhatsAppAccount.Describe(contact);
 
         // An account has its few numbers, and a number does not hop between accounts (WhatsAppLimits). The token is not
-        // spent, so the same link works once the account has made room. Said in the chat too, while it may be.
+        // spent, so the same link works once the account has made room.
         if (await WhatsAppLimits.LinkRefusalAsync(_db, _settings, contact, userId, now, ct) is { } refused)
         {
             await TellAsync(contact, refused.Message, WhatsAppLimits.LinkRefusedKind, now, ct);
             return refused;
         }
 
-        contact.Link(userId, now);
+        var code = _tokens.GenerateNumericCode(WhatsAppLinkCode.Digits);
+        contact.AwaitLink(userId, WhatsAppLinkCode.Hash(contact, code), now);
         await _db.SaveChangesAsync(ct);
 
-        await TellAsync(contact, WhatsAppReplies.Linked(), "linked", now, ct);
-        return WhatsAppAccount.Describe(contact);
+        await TellAsync(contact, WhatsAppReplies.SendLinkCode, CodeAskedKind, now, ct);
+        return WhatsAppAccount.Describe(contact) with
+        {
+            ConfirmCode = code,
+            ConfirmUrl = WhatsAppLinkCode.ChatWith(_settings, code),
+            ConfirmByUtc = contact.PendingLinkExpiresAtUtc,
+        };
     }
 
     private async Task TellAsync(WhatsAppContact contact, string text, string kind, DateTime now, CancellationToken ct)
@@ -128,13 +150,51 @@ public sealed class UnlinkWhatsAppCommandHandler : IRequestHandler<UnlinkWhatsAp
     {
         if (_currentUser.UserId is not { } userId)
             return UserErrors.NotFound;
-        var contacts = await _db.WhatsAppContacts.Where(c => c.UserId == userId).ToListAsync(ct);
+        // Linked ones, and any still waiting for a code to link to this account.
+        var contacts = await _db.WhatsAppContacts.Where(c => c.UserId == userId || c.PendingLinkUserId == userId).ToListAsync(ct);
         if (contacts.Count == 0)
             return WhatsAppErrors.NotLinked;
         foreach (var contact in contacts)
-            contact.Unlink();
+        {
+            if (contact.UserId == userId)
+                contact.Unlink();
+            else
+                contact.ClearPendingLink();
+        }
         await _db.SaveChangesAsync(ct);
         return Result.Success();
+    }
+}
+
+/// <summary>
+/// The 6-digit code that finishes a link: shown on the website to the account that opened the link, sent from the number
+/// as "link 123456" (the chat link fills it in) or the six digits alone. Kept only as a hash salted by the contact.
+/// </summary>
+public static class WhatsAppLinkCode
+{
+    public const int Digits = 6;
+
+    private static readonly System.Text.RegularExpressions.Regex Shape =
+        new(@"^\s*(link\s*:?\s*)?(\d{6})\s*[.!]?\s*$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The stored form of <paramref name="code"/> for <paramref name="contact"/>.</summary>
+    public static string Hash(WhatsAppContact contact, string code)
+        => WhatsAppReplier.HashToken(contact.Id.ToString("N") + ":" + code);
+
+    /// <summary>The code a message holds, and whether "link" was written before it; null when it is not one.</summary>
+    public static (string Code, bool Named)? Read(string? text)
+    {
+        var m = Shape.Match(text ?? string.Empty);
+        return m.Success ? (m.Groups[2].Value, m.Groups[1].Success) : null;
+    }
+
+    /// <summary>The chat's address with "link 123456" typed in, to send from the phone with one tap.</summary>
+    public static string ChatWith(WhatsAppSettings settings, string code)
+    {
+        var url = settings.ChatUrl;
+        var query = url.IndexOf('?');
+        return (query < 0 ? url : url[..query]) + "?text=" + Uri.EscapeDataString("link " + code);
     }
 }
 

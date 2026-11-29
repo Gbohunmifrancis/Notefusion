@@ -224,7 +224,7 @@ public class WhatsAppQuotaTests
         // Unlinked (every number, as the account page does), the same link now works.
         Assert.True((await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(ada.Id))
             .Handle(new UnlinkWhatsAppCommand(), default)).IsSuccess);
-        Assert.True((await Link(w, ada.Id, token)).IsSuccess);
+        Assert.True((await LinkAndConfirm(w, ada.Id, token, "wamid.k1")).IsSuccess);
         Assert.Equal(ada.Id, third.UserId);
     }
 
@@ -241,7 +241,8 @@ public class WhatsAppQuotaTests
         // First move, Ada's to Bayo's: allowed.
         var token = Token(WhatsAppReplier.IssueLink(contact, w.H.Tokens, w.Settings, Now));
         await w.H.Db.SaveChangesAsync();
-        Assert.True((await Link(w, bayo.Id, token)).IsSuccess);
+        Assert.True((await LinkAndConfirm(w, bayo.Id, token, "wamid.k2")).IsSuccess);
+        Assert.Equal(bayo.Id, contact.UserId);
         Worked(w, contact, bayo.Id, "job-b", Now.AddDays(-1));
         contact.Unlink();
         await w.H.Db.SaveChangesAsync();
@@ -404,8 +405,20 @@ public class WhatsAppQuotaTests
 
     private static string Token(string url) => Uri.UnescapeDataString(url[(url.IndexOf("?wa=", StringComparison.Ordinal) + 4)..].Trim());
 
-    private static Task<Result<WhatsAppLinkDto>> Link(WhatsAppWorld w, Guid userId, string token)
-        => new LinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(userId), w.H.Clock, w.Client, w.Settings,
+    /// <summary>Opens a link on the website for <paramref name="userId"/> (nothing is linked yet: a code is handed back).</summary>
+    internal static Task<Result<WhatsAppLinkDto>> Link(WhatsAppWorld w, Guid userId, string token)
+        => new LinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(userId), w.H.Clock, w.Client, w.H.Tokens, w.Settings,
                 NullLogger<LinkWhatsAppCommandHandler>.Instance)
             .Handle(new LinkWhatsAppCommand(token), default);
+
+    /// <summary>Opens the link, then sends its code from the number (the world's own contact), as a person does.</summary>
+    internal static async Task<Result<WhatsAppLinkDto>> LinkAndConfirm(WhatsAppWorld w, Guid userId, string token, string wamid)
+    {
+        var opened = await Link(w, userId, token);
+        if (opened.IsFailure)
+            return opened;
+        await w.IngestAsync(Payloads.Text(wamid, "link " + opened.Value.ConfirmCode));
+        await w.ProcessAsync();
+        return opened;
+    }
 }

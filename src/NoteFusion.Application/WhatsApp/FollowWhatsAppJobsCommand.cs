@@ -69,6 +69,9 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         int waiting = 0, replied = 0, failed = 0;
         foreach (var row in rows)
         {
+            // The number's minute of sends is full: the rest stay waiting for the next run.
+            if (await WhatsAppLimits.OutboundBusyAsync(_db, _settings, _clock.UtcNow, ct))
+                break;
             try
             {
                 await FollowAsync(row, ct);

@@ -90,6 +90,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         int handled = 0, jobs = 0, failed = 0;
         foreach (var row in due)
         {
+            // The number's minute of sends is full: the rest wait, as received, for the next run.
+            if (await WhatsAppLimits.OutboundBusyAsync(_db, _settings, _clock.UtcNow, ct))
+                break;
             var contact = await _db.WhatsAppContacts.FirstAsync(c => c.Id == row.ContactId, ct);
             row.Begin(_clock.UtcNow);
             try
@@ -142,6 +145,13 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
+        // The code that finishes a link the website opened ("link 123456", or the six digits while one waits).
+        if (row.Type == "text" && WhatsAppLinkCode.Read(row.Text) is { } code && (code.Named || contact.PendingLinkUserId is not null))
+        {
+            await ConfirmLinkAsync(row, contact, code.Code, ct);
+            return;
+        }
+
         // Someone new is told what this is before their first message is answered.
         if (intent.Kind is not (WhatsAppIntentKind.Help or WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start)
             && !await _db.WhatsAppMessages.AnyAsync(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out, ct))
@@ -155,6 +165,11 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             case WhatsAppIntentKind.Link:
                 var url = WhatsAppReplier.IssueLink(contact, _tokens, _settings, now);
                 Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.LinkAccount(url), "link", ct));
+                break;
+            case WhatsAppIntentKind.Unlink:
+                var wasLinked = contact.UserId is not null;
+                contact.Unlink();
+                Answered(row, await _reply.TextAsync(contact, wasLinked ? WhatsAppReplies.Unlinked : WhatsAppReplies.NotLinkedHere, "unlinked", ct));
                 break;
             case WhatsAppIntentKind.Stop:
                 contact.OptOut(now);
@@ -223,6 +238,51 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         }
         if (!row.SendFailed(_clock.UtcNow, sent.Error.Code))
             row.Requeue();
+    }
+
+    // ------------------------------------------------------------------ finishing a link
+
+    /// <summary>A link-code row whose code was wrong (the waiting link is dropped: one try) or had run out.</summary>
+    public const string LinkCodeWrongCode = "WA_LINK_CODE_WRONG";
+    public const string LinkCodeExpiredCode = "WA_LINK_CODE_EXPIRED";
+
+    /// <summary>
+    /// The number sent a link code: the account waiting on it is linked when the code is the one the website showed it, in
+    /// its ten minutes, the account still active and the number still free to move (<see cref="WhatsAppLimits"/>). One
+    /// try: a wrong code drops the waiting link, so six digits cannot be guessed at.
+    /// </summary>
+    private async Task ConfirmLinkAsync(WhatsAppMessage row, WhatsAppContact contact, string code, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (!contact.AwaitsLink(now) || contact.PendingLinkUserId is not { } userId)
+        {
+            contact.ClearPendingLink();
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeExpired, "link_code", ct);
+            row.Fail(now, LinkCodeExpiredCode);
+            return;
+        }
+        var right = contact.CanConfirmLink(WhatsAppLinkCode.Hash(contact, code), now);
+        contact.ClearPendingLink();
+        if (!right)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeWrong, "link_code", ct);
+            row.Fail(now, LinkCodeWrongCode);
+            return;
+        }
+        if (!await _db.Users.AnyAsync(u => u.Id == userId && u.IsActive, ct) || (contact.UserId is { } other && other != userId))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeExpired, "link_code", ct);
+            row.Fail(now, LinkCodeExpiredCode);
+            return;
+        }
+        if (await WhatsAppLimits.LinkRefusalAsync(_db, _settings, contact, userId, now, ct) is { } refused)
+        {
+            await _reply.TextAsync(contact, refused.Message, WhatsAppLimits.LinkRefusedKind, ct);
+            row.Fail(now, refused.Code);
+            return;
+        }
+        contact.Link(userId, now);
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct));
     }
 
     // ------------------------------------------------------------------ hymns by name
@@ -518,23 +578,36 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             return;
         }
 
-        var ext = Extension(media.Value.MimeType, row.FileName) ?? Extension(row.MimeType, row.FileName);
-        if (ext is null || (intent.Kind == WhatsAppIntentKind.AudioJob) != AudioExtensions.Contains(ext))
+        // What the bytes are, never what the sender's phone said they were: a recording goes on only as a recording and a
+        // page only as a page, and a picture too large to draw is refused from its header. Downloaded once: a refusal here
+        // fails the row rather than putting it back for another run.
+        var bytes = media.Value.Bytes;
+        var ext = WhatsAppMediaCheck.Sniff(bytes);
+        var wanted = intent.Kind == WhatsAppIntentKind.AudioJob ? WhatsAppMediaCheck.AudioExtensions : WhatsAppMediaCheck.PageExtensions;
+        if (ext is null || !wanted.Contains(ext))
         {
-            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
+            await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct);
+            row.Fail(now, UnreadableMediaCode);
+            return;
+        }
+        if (WhatsAppMediaCheck.ImageTooLarge(bytes, ext))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PictureTooLarge, "media_failed", ct);
+            row.Fail(now, PictureTooLargeCode);
             return;
         }
 
         var fileName = "whatsapp-" + row.Id.ToString("N")[..8] + ext;
-        using var stream = new MemoryStream(media.Value.Bytes, writable: false);
+        var contentType = WhatsAppMediaCheck.MimeOf(ext);
+        using var stream = new MemoryStream(bytes, writable: false);
         ActAs(contact);
         Result<string> submitted = linked is not null
             ? await _sender.Send(new SubmitTranscriptionCommand(
                 stream, fileName, intent.Mode, null, null,
-                ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length,
+                ContentType: contentType, SizeBytes: bytes.Length,
                 IdempotencyKey: IdempotencyKey(row), SolfaPage: intent.SolfaPage), ct)
             : await _sender.Send(new SubmitPreviewCommand(
-                stream, fileName, Mode: intent.Mode, ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length), ct);
+                stream, fileName, Mode: intent.Mode, ContentType: contentType, SizeBytes: bytes.Length), ct);
         await SubmittedAsync(row, contact, submitted, ct);
     }
 
@@ -609,34 +682,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private static string? IdempotencyKey(WhatsAppMessage row)
         => row.WaMessageId is { } id ? "wa:" + id : null;
 
-    private static readonly HashSet<string> AudioExtensions = [".ogg", ".opus", ".m4a", ".mp3", ".aac", ".amr", ".wav", ".flac", ".webm"];
+    /// <summary>A file whose bytes are not the recording or page it was sent as (or nothing we read).</summary>
+    public const string UnreadableMediaCode = "WA_MEDIA_UNREADABLE";
 
-    /// <summary>The file name's extension the worker reads a file by, from its media type (or the name it was sent with).</summary>
-    public static string? Extension(string? mimeType, string? fileName)
-    {
-        var mime = (mimeType ?? "").Split(';')[0].Trim().ToLowerInvariant();
-        var ext = mime switch
-        {
-            "audio/ogg" or "audio/opus" => ".ogg",
-            "audio/mp4" or "audio/x-m4a" or "audio/m4a" => ".m4a",
-            "audio/mpeg" or "audio/mp3" => ".mp3",
-            "audio/aac" => ".aac",
-            "audio/amr" => ".amr",
-            "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
-            "audio/flac" or "audio/x-flac" => ".flac",
-            "audio/webm" => ".webm",
-            "image/jpeg" or "image/jpg" => ".jpg",
-            "image/png" => ".png",
-            "image/webp" => ".webp",
-            "application/pdf" => ".pdf",
-            _ => null,
-        };
-        if (ext is not null)
-            return ext;
-        var named = Path.GetExtension(fileName ?? "").ToLowerInvariant();
-        return named is ".ogg" or ".opus" or ".m4a" or ".mp3" or ".aac" or ".amr" or ".wav" or ".flac" or ".webm"
-            or ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf"
-            ? named == ".jpeg" ? ".jpg" : named
-            : null;
-    }
+    /// <summary>A picture whose header says it is too large to draw.</summary>
+    public const string PictureTooLargeCode = "WA_PICTURE_TOO_LARGE";
 }

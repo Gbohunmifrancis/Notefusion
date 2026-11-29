@@ -37,8 +37,9 @@ answer what they really need, kindly.
 
 - Not linked: one free try here, a voice note or a song link, read for its first 30 seconds. After that, or for a photo
   or PDF of printed music (reading a page needs an account), the person connects a free NoteFusion account by typing
-  *link* and opening the link we send (it works for a day). Linked, their sheets are kept in their library on the app
-  and website.
+  *link*, opening the link we send (it works for a day) and sending back here the six-digit code the website then shows.
+  Linked, their sheets are kept in their library on the app and website. *unlink* unlinks the number. Never ask for that
+  code or say what it is: they send it themselves.
 - A linked free account: the first transcription is a free trial with everything Pro has (a whole song from a link,
   the voice taken out of the band, up to six minutes, playback, parts). After it, one recording a week, read for its
   first minute; it comes back every Friday at 17:00 UTC (6pm in Nigeria). A song from a link, or a song with the voice

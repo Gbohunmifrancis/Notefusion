@@ -39,9 +39,10 @@ public sealed class IngestWhatsAppWebhookCommandHandler : IRequestHandler<Ingest
             _logger.LogWarning("A WhatsApp message was not delivered: {MessageId} ({Code} {Title}).",
                 failed.MessageId, failed.ErrorCode, failed.ErrorTitle);
 
-        // Another number on the same Meta app is not ours to answer.
+        // Only what was sent to our own number: another number on the same Meta app (signed with the same secret) is not
+        // ours to answer, and a delivery that does not say which number it is for is not taken as ours.
         var messages = delivery.Messages
-            .Where(m => m.PhoneNumberId is null || _settings.PhoneNumberId.Length == 0 || m.PhoneNumberId == _settings.PhoneNumberId)
+            .Where(m => _settings.PhoneNumberId.Length > 0 && m.PhoneNumberId == _settings.PhoneNumberId)
             .Where(m => m.UserKey.Length <= WhatsAppContact.UserKeyMaxLength && m.WaMessageId.Length <= WhatsAppMessage.WaMessageIdMaxLength)
             .GroupBy(m => m.WaMessageId).Select(g => g.First())
             .ToList();

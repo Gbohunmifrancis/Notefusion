@@ -30,5 +30,9 @@ public sealed class WhatsAppContactConfiguration : IEntityTypeConfiguration<What
         builder.HasIndex(c => c.UserId);
 
         builder.HasOne<User>().WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.SetNull);
+
+        // A link waiting for the number's code: let go with the account, like the link itself.
+        builder.Property(c => c.PendingLinkCodeHash).HasMaxLength(64);
+        builder.HasOne<User>().WithMany().HasForeignKey(c => c.PendingLinkUserId).OnDelete(DeleteBehavior.SetNull);
     }
 }

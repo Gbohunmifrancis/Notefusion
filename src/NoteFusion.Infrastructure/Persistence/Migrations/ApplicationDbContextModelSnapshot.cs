@@ -4064,6 +4064,16 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("OptedOutAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("PendingLinkCodeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("PendingLinkExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PendingLinkUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("RemindersFromUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -4085,6 +4095,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LinkTokenHash");
+
+                    b.HasIndex("PendingLinkUserId");
 
                     b.HasIndex("UserId");
 
@@ -4171,6 +4183,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("ContactId", "CreatedAtUtc");
+
+                    b.HasIndex("IsPreview", "CreatedAtUtc");
 
                     b.HasIndex("Status", "CreatedAtUtc");
 
@@ -4610,6 +4624,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NoteFusion.Core.Entities.WhatsAppContact", b =>
                 {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("PendingLinkUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

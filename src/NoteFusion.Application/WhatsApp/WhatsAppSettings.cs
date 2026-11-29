@@ -92,6 +92,13 @@ public sealed class WhatsAppSettings
     public int PreviewsPerDay { get; init; } = 100;
 
     /// <summary>
+    /// Messages the number sends in a minute, everyone's together, before the worker waits for the next run
+    /// (<c>WhatsApp__SendsPerMinute</c>; 0: no ceiling). Far under Meta's throughput, so a flood of messages never gets the
+    /// number rate-limited or its quality rating lowered.
+    /// </summary>
+    public int SendsPerMinute { get; init; } = 120;
+
+    /// <summary>
     /// Chat replies (<see cref="WhatsAppIntentKind.Chat"/>) one contact linked to an account is sent in a UTC day
     /// (<c>WhatsApp__ChatRepliesPerDay</c>); past it, one line a day saying what still works, then nothing for chat.
     /// </summary>

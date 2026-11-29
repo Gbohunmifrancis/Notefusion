@@ -12,6 +12,9 @@ public enum WhatsAppIntentKind
     /// <summary>A link to connect their NoteFusion account.</summary>
     Link,
 
+    /// <summary>"unlink": this number no longer linked to its account (the account's page does the same from the other side).</summary>
+    Unlink,
+
     Stop,
     Start,
 
@@ -84,6 +87,8 @@ public static class WhatsAppRouter
     private static readonly HashSet<string> StartWords = ["start", "unstop"];
     private static readonly HashSet<string> HelpWords = ["help", "hi", "hello", "hey", "menu", "?", "hallo", "good morning", "good evening", "good afternoon"];
     private static readonly HashSet<string> LinkWords = ["link", "connect", "login", "log in", "sign in", "link my account"];
+    private static readonly HashSet<string> UnlinkWords =
+        ["unlink", "disconnect", "unlink my account", "disconnect my account", "unlink account", "log out", "logout", "sign out"];
     private static readonly HashSet<string> RemindOnWords =
         ["remind me", "reminders on", "reminder on", "turn on reminders", "remind me to practise", "remind me to practice", "practice reminders", "practise reminders"];
     private static readonly HashSet<string> RemindOffWords =
@@ -147,6 +152,7 @@ public static class WhatsAppRouter
         if (StartWords.Contains(words)) return new(WhatsAppIntentKind.Start);
         if (HelpWords.Contains(words)) return new(WhatsAppIntentKind.Help);
         if (LinkWords.Contains(words)) return new(WhatsAppIntentKind.Link);
+        if (UnlinkWords.Contains(words)) return new(WhatsAppIntentKind.Unlink);
         if (ThanksWords.Contains(words)) return new(WhatsAppIntentKind.Thanks);
         if (RemindOnWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOn);
         if (RemindOffWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOff);

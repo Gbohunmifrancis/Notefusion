@@ -612,6 +612,31 @@ All eight are read as a repository variable or a secret (either works); EC2's de
 (`https://notefusion.studio`), `WhatsApp__MessagesPerContactPerHour` (20), `WhatsApp__TemplateLanguage` (`en`). The
 worker's line on System Health is `WhatsApp`; a failed delivery Meta reports is logged with Meta's error code.
 
+**Linking, and what stops WhatsApp being a way round a plan.** Opening the `/app?wa=…` link links nothing yet: the
+website shows a 6-digit code (and a button that opens the chat with `link 123456` typed) that must be sent **from that
+number** within 10 minutes, one try (`WhatsAppContact.PendingLink*`: the account waiting, the code's salted SHA-256 and
+its expiry; cleared when used, wrong, unlinked or the account is erased). So a link forwarded to someone else never ties
+their account to the sender's number. `unlink` in the chat unlinks the number, as Account › WhatsApp does from the other
+side. A number's transcriptions count on the device `whatsapp:` + its Meta id whatever account it is linked to, so
+moving it between accounts never brings back a trial, the week's free one or the link preview. A WhatsApp submit has no
+network address, so the website's per-address rules do not apply; these stand in (`WhatsAppLimits`, each a plain line in
+the chat, nothing charged, counted on the console's WhatsApp page under "Held back"):
+
+| Container var | Default | What it holds |
+|---|---|---|
+| `WhatsApp__MaxNumbersPerAccount` | 2 | Numbers linked to one account at a time (a choir has its own seats). |
+| `WhatsApp__RelinkCooldownDays` | 30 | Within it a number may work for one other account only; 0 off. |
+| `WhatsApp__PreviewsPerDay` | 100 | Free previews from unlinked numbers in a rolling day, all together (and at most 4 running); past it they are asked to link an account; 0 none. |
+| `WhatsApp__PartTracksPerContactPerDay` | 10 | Part tracks a number is sent in a rolling day. |
+| `WhatsApp__PartTracksPerAccountPerDay` | 10 | The same for all of an account's numbers together (chat replies are counted per account too). |
+| `WhatsApp__SendsPerMinute` | 120 | Messages the number sends in a minute, everyone's together; past it the inbox, sheets and reminders wait for the next run (security codes are not held); 0 no ceiling. |
+
+One transcription runs per number at a time (a second gets "still writing out your last one"). Every file is read for
+what its bytes are (`WhatsAppMediaCheck`), never the type the phone declared: a recording goes on only as a recording, a
+page as a page, and a picture over 12,000 px a side or 40 MP is refused from its header. A delivery is stored only when
+its `metadata.phone_number_id` is ours. The chat keeps only notefusion.studio links in what a model writes and never
+sends a reply that repeats ten words running of the person's own message.
+
 **The chat.** A text that is no command, link, carol part track or hymn's name gets a short conversational reply
 (`WhatsAppChatWriter`, rules in `Application/WhatsApp/whatsapp-writer.md`). Who writes it, in order: Claude while
 `Anthropic__ApiKey` is set (the key the Social page and Notes use; `Anthropic__Model`); else, or when Claude fails,

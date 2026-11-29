@@ -71,6 +71,21 @@ public static class WhatsAppLimits
                >= PreviewsInFlight;
     }
 
+    /// <summary>
+    /// Whether the number has sent <see cref="WhatsAppSettings.SendsPerMinute"/> messages in the last minute, everyone's
+    /// together: the inbox, the sheets and the reminders then wait for the next run (nothing is dropped), so a flood never
+    /// pushes our number past Meta's throughput or into a quality flag. Security codes are not held by it.
+    /// </summary>
+    public static async Task<bool> OutboundBusyAsync(IApplicationDbContext db, WhatsAppSettings settings, DateTime utcNow, CancellationToken ct)
+    {
+        if (settings.SendsPerMinute <= 0)
+            return false;
+        var since = utcNow.AddMinutes(-1);
+        return await db.WhatsAppMessages.CountAsync(
+                   m => m.Status == WhatsAppMessageStatus.Replied && m.Direction == WhatsAppDirection.Out && m.CreatedAtUtc >= since, ct)
+               >= settings.SendsPerMinute;
+    }
+
     /// <summary>The contacts linked to <paramref name="userId"/>: what the account's caps add up.</summary>
     public static IQueryable<Guid> ContactsOf(IApplicationDbContext db, Guid userId)
         => db.WhatsAppContacts.Where(c => c.UserId == userId).Select(c => c.Id);

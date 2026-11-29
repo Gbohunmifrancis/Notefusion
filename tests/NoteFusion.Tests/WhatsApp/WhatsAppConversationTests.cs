@@ -266,13 +266,26 @@ public class WhatsAppConversationTests
         Assert.Equal(64, contact.LinkTokenHash!.Length);
         Assert.DoesNotContain(token, contact.LinkTokenHash);
 
-        var linked = await Link(w, ada.Id, token);
-        Assert.True(linked.IsSuccess);
-        Assert.Equal((true, "+155 •••• 1111"), (linked.Value.Linked, linked.Value.Number));
-        Assert.Equal(WhatsAppReplies.Linked(), w.Client.Texts.Single().Body);
+        // Opening it links nothing yet: the website shows a code the number itself must send.
+        var opened = await Link(w, ada.Id, token);
+        Assert.True(opened.IsSuccess);
+        Assert.Equal((false, "+155 •••• 1111"), (opened.Value.Linked, opened.Value.Number));
+        Assert.Matches("^[0-9]{6}$", opened.Value.ConfirmCode);
+        Assert.Equal("https://wa.me/2349157581398?text=link%20" + opened.Value.ConfirmCode, opened.Value.ConfirmUrl);
+        Assert.Equal(Now + WhatsAppContact.PendingLinkLifetime, opened.Value.ConfirmByUtc);
+        Assert.Null(contact.UserId);
+        Assert.Equal(WhatsAppReplies.SendLinkCode, w.Client.Texts.Single().Body);
+        Assert.DoesNotContain(opened.Value.ConfirmCode!, contact.PendingLinkCodeHash);
 
         // Single use.
         Assert.Equal("WHATSAPP_LINK_INVALID", (await Link(w, ada.Id, token)).Error.Code);
+
+        // The number sends the code: linked.
+        await w.IngestAsync(Payloads.Text("wamid.code", "link " + opened.Value.ConfirmCode));
+        await w.ProcessAsync();
+        Assert.Equal(ada.Id, contact.UserId);
+        Assert.Null(contact.PendingLinkUserId);
+        Assert.Equal(WhatsAppReplies.Linked(), w.Client.Texts[^1].Body);
 
         // A fresh link for a contact linked to Ada cannot be taken by Bayo.
         var again = Token(WhatsAppReplier.IssueLink(contact, w.H.Tokens, w.Settings, Now));
@@ -310,7 +323,7 @@ public class WhatsAppConversationTests
     private static string Token(string url) => Uri.UnescapeDataString(url[(url.IndexOf("?wa=", StringComparison.Ordinal) + 4)..].Trim());
 
     private static Task<Result<WhatsAppLinkDto>> Link(WhatsAppWorld w, Guid userId, string token)
-        => new LinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(userId), w.H.Clock, w.Client, w.Settings,
+        => new LinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(userId), w.H.Clock, w.Client, w.H.Tokens, w.Settings,
                 NullLogger<LinkWhatsAppCommandHandler>.Instance)
             .Handle(new LinkWhatsAppCommand(token), default);
 
@@ -440,16 +453,25 @@ public class WhatsAppConversationTests
     public void Pdf_names_are_plain(string title, string file) => Assert.Equal(file, WhatsAppReplies.PdfFileName(title));
 
     [Theory]
-    [InlineData("audio/ogg; codecs=opus", null, ".ogg")]
-    [InlineData("audio/mp4", null, ".m4a")]
-    [InlineData("audio/mpeg", null, ".mp3")]
-    [InlineData("audio/amr", null, ".amr")]
-    [InlineData("image/jpeg", null, ".jpg")]
-    [InlineData("application/pdf", null, ".pdf")]
-    [InlineData("application/octet-stream", "take.M4A", ".m4a")]
-    [InlineData("application/zip", "x.zip", null)]
-    public void Files_are_named_for_what_the_worker_reads(string mime, string? name, string? ext)
-        => Assert.Equal(ext, ProcessWhatsAppInboxCommandHandler.Extension(mime, name));
+    [InlineData("4F67675300", ".ogg")]
+    [InlineData("0000002066747970", ".m4a")]
+    [InlineData("4944330400", ".mp3")]
+    [InlineData("FFFB9000", ".mp3")]
+    [InlineData("FFF15080", ".aac")]
+    [InlineData("2321414D520A", ".amr")]
+    [InlineData("52494646000000005741564566", ".wav")]
+    [InlineData("664C614300", ".flac")]
+    [InlineData("1A45DFA300", ".webm")]
+    [InlineData("FFD8FFE000", ".jpg")]
+    [InlineData("89504E470D0A1A0A00", ".png")]
+    [InlineData("524946460000000057454250", ".webp")]
+    [InlineData("255044462D312E37", ".pdf")]
+    [InlineData("504B030414", null)] // a zip
+    [InlineData("4D5A9000", null)] // a Windows program
+    [InlineData("3C68746D6C3E", null)] // "<html>"
+    [InlineData("", null)]
+    public void Files_are_named_for_what_their_bytes_are(string hex, string? ext)
+        => Assert.Equal(ext, WhatsAppMediaCheck.Sniff(Convert.FromHexString(hex)));
 
     // ---------------------------------------------------------------- the PDF
 
