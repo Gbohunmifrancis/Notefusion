@@ -72,6 +72,11 @@ public static class AuthErrors
         Error.Validation("AUTH_INVALID_RESET_TOKEN",
             "The password-reset link is invalid or has expired. Request a new one.");
 
+    /// <summary>A reset code (sent to WhatsApp) that is wrong, expired, used or guessed at too often; also an unknown address.</summary>
+    public static readonly Error InvalidResetCode =
+        Error.Validation("AUTH_INVALID_RESET_CODE",
+            "That code is wrong or has expired. Check the six digits, or ask for a new one.");
+
     /// <summary>
     /// Returned by login when the password was correct but the address has never been confirmed. The
     /// client routes on this code to the code-entry screen, and the handler has already mailed a fresh

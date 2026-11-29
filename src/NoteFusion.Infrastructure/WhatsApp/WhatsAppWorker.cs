@@ -141,6 +141,7 @@ public static class WhatsAppDependencyInjection
                 : defaults.ChatUrl,
             ReadyTemplate = Value(section["ReadyTemplate"]) ?? string.Empty,
             ReminderTemplate = Value(section["ReminderTemplate"]) ?? string.Empty,
+            CodeTemplate = Value(section["CodeTemplate"]) ?? string.Empty,
             TemplateLanguage = Value(section["TemplateLanguage"]) ?? defaults.TemplateLanguage,
             MessagesPerContactPerHour = int.TryParse(Value(section["MessagesPerContactPerHour"]), out var cap) && cap > 0
                 ? cap

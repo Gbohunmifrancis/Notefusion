@@ -36,10 +36,10 @@ public sealed class TokenIssuer : ITokenIssuer
         _ip = ip;
     }
 
-    public TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null)
+    public TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null, DateTime? signedInAtUtc = null)
     {
         client ??= _clientApp?.Current;
-        var access = _jwt.GenerateAccessToken(user, client, sessionId);
+        var access = _jwt.GenerateAccessToken(user, client, sessionId, signedInAtUtc);
 
         var secret = _tokenGenerator.GenerateToken();
         var now = _clock.UtcNow;
@@ -49,7 +49,8 @@ public sealed class TokenIssuer : ITokenIssuer
             now,
             now.AddDays(_settings.RefreshTokenDays),
             client,
-            sessionId);
+            sessionId,
+            signedInAtUtc);
 
         _db.RefreshTokens.Add(refreshToken);
 
@@ -63,7 +64,7 @@ public sealed class TokenIssuer : ITokenIssuer
     {
         // An admin's sign-in starts a session the console's Security page lists and can end (AdminSessions).
         Guid? sessionId = user.Role == UserRole.Admin ? Guid.NewGuid() : null;
-        var tokens = Issue(user, null, sessionId);
+        var tokens = Issue(user, null, sessionId, _clock.UtcNow);
         var client = ActivityClient.From(_clientApp?.Current);
         var detail = $"method={method}";
         if (newAccount)

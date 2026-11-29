@@ -87,7 +87,8 @@ public sealed class ChangePasswordCommandHandler : IRequestHandler<ChangePasswor
         if (user.Role == UserRole.Admin)
             await AdminCredentials.RevokeDevicesAsync(_db, user.Id, _clock.UtcNow, cancellationToken);
         // The caller's admin session goes on with the new pair (AdminSessions), so the Security page still lists it.
-        var tokens = _tokenIssuer.Issue(user, null, user.Role == UserRole.Admin ? _currentUser.SessionId : null);
+        // The current password was just proved, so the new chain starts as a fresh sign-in.
+        var tokens = _tokenIssuer.Issue(user, null, user.Role == UserRole.Admin ? _currentUser.SessionId : null, now);
         await _db.SaveChangesAsync(cancellationToken);
 
         // Security notice, sent whether or not the user expected it: if the change was not theirs, this

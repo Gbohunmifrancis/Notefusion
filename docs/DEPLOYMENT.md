@@ -605,8 +605,9 @@ Pro) then apply. Code: `Application/WhatsApp`, `Infrastructure/WhatsApp` (`Graph
 | `WHATSAPP_VERIFY_TOKEN` (secret) | `WhatsApp__VerifyToken` | — | Echoed to Meta when it checks the webhook address. |
 | `WHATSAPP_READY_TEMPLATE` (var) | `WhatsApp__ReadyTemplate` | — (off) | The approved "sheet ready" template's name, below. |
 | `WHATSAPP_REMINDER_TEMPLATE` (var) | `WhatsApp__ReminderTemplate` | — (off) | The approved practice reminder template's name, below. |
+| `WHATSAPP_CODE_TEMPLATE` (var) | `WhatsApp__CodeTemplate` | — (off) | The approved security code template's name (category Authentication), below. |
 
-All seven are read as a repository variable or a secret (either works); EC2's deploy (`deploy.yml`) and Railway's
+All eight are read as a repository variable or a secret (either works); EC2's deploy (`deploy.yml`) and Railway's
 (`ops/env/api.map`) pass them on. Also read, with defaults: `WhatsApp__ApiVersion` (`v27.0`), `WhatsApp__SiteUrl`
 (`https://notefusion.studio`), `WhatsApp__MessagesPerContactPerHour` (20), `WhatsApp__TemplateLanguage` (`en`). The
 worker's line on System Health is `WhatsApp`; a failed delivery Meta reports is logged with Meta's error code.
@@ -638,6 +639,18 @@ templates › Create template, language English, then put each name in its varia
   `practice_reminder`. Body, e.g.: `Hi {{1}}, Doh here! Your practice streak is {{2}} days. Two minutes of singing
   today keeps it going.` (samples `Ada`, `3`). No button needed. Sent only to a linked number that sent `remind me`,
   outside the window; inside it the reminder is a plain message in Doh's words.
+- **Security code** — category **Authentication** (Meta requires it for one-time codes, inside the window too), name
+  `security_code`, language English (the same code as `WhatsApp__TemplateLanguage`). Its body is Meta's own and cannot be
+  edited: `*{{1}}* is your verification code.` Tick **Add security recommendation** ("For your security, do not share this
+  code.") and **Add expiry time for the code**, 15 minutes (a reset code lives 15 minutes). Code delivery setup: **Copy
+  code**, button text `Copy code`. Optionally set the message validity period to 10 minutes, so a code Meta could not
+  deliver in time is dropped. The sample code: `123456`. Sent only to an account that linked its number and turned on
+  "Security codes on WhatsApp too" (web Account settings, `GET|PUT /api/me/security-codes`; turning it on wants the
+  password, or for a Google account a sign-in in the last 10 minutes, the token's `auth_time`, and a number linked a day
+  or more), never to a number that sent
+  STOP, at most 8 a day an account: the password reset's six-digit code (typed on `/reset-password`, beside the emailed
+  link, which still goes) and an admin's phone code (the email still goes; never for an admin with a passkey, whose code
+  stays in the console). Unset, the switch is not offered and nothing is sent.
 
 **Practice reminders.** `remind me` (a linked number only; others are sent the link first) turns them on and `reminders
 off` turns them off (`WhatsAppContact.RemindersFromUtc`; unlinking turns them off too). Every 10 minutes the worker

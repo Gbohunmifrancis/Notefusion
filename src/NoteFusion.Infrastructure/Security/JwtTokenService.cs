@@ -23,7 +23,7 @@ public sealed class JwtTokenService : IJwtTokenService
         _auth = auth;
     }
 
-    public AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null)
+    public AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null, DateTime? signedInAtUtc = null)
     {
         var now = DateTime.UtcNow;
         var expires = now.AddMinutes(_auth.AccessTokenMinutes);
@@ -40,6 +40,10 @@ public sealed class JwtTokenService : IJwtTokenService
             claims.Add(new Claim(ClientKinds.Claim, client));
         if (sessionId is { } sid)
             claims.Add(new Claim(AdminSession.Claim, sid.ToString("D")));
+        if (signedInAtUtc is { } signedIn)
+            claims.Add(new Claim(AuthTime.Claim,
+                new DateTimeOffset(DateTime.SpecifyKind(signedIn, DateTimeKind.Utc)).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64));
 
         var token = new JwtSecurityToken(
             issuer: _jwt.Issuer,

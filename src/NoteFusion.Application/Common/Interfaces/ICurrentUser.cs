@@ -13,4 +13,10 @@ public interface ICurrentUser
 
     /// <summary>The admin session the caller's token names (<c>AdminSession.Claim</c>); null for everyone else.</summary>
     Guid? SessionId => null;
+
+    /// <summary>
+    /// When the caller last proved who they are (the access token's <c>auth_time</c>, carried from the sign-in through
+    /// every refresh); null when the token carries none (one from before it was written), which counts as long ago.
+    /// </summary>
+    DateTime? SignedInAtUtc => null;
 }

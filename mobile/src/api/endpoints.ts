@@ -36,6 +36,7 @@ import type {
   Drill,
   EmailPreferences,
   HelpImprove,
+  SecurityCodes,
   UserTipState,
   ChoirMember,
   ChoirSheet,
@@ -184,6 +185,11 @@ export const meApi = {
     api.get<EmailPreferences>("/api/me/email-preferences").then((r) => r.data),
   setEmailPreferences: (prefs: EmailPreferences) =>
     api.put<EmailPreferences>("/api/me/email-preferences", prefs).then((r) => r.data),
+
+  /** "Security codes on WhatsApp too": a password reset's code also goes to the linked WhatsApp number. */
+  securityCodes: () => api.get<SecurityCodes>("/api/me/security-codes").then((r) => r.data),
+  setSecurityCodes: (enabled: boolean) =>
+    api.put<SecurityCodes>("/api/me/security-codes", { enabled }).then((r) => r.data),
 
   /** "Help improve NoteFusion": off unless turned on; off deletes every recording kept. */
   helpImprove: () => api.get<HelpImprove>("/api/me/help-improve").then((r) => r.data),

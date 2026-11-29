@@ -4,6 +4,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Shared.Results;
@@ -21,6 +22,12 @@ namespace NoteFusion.Application.Auth.Commands;
 /// caller's choosing: post someone else's address with your own base URL and the account owner receives a
 /// real-looking reset link pointing at your site. The destination now comes from
 /// <see cref="AuthSettings.ResetPasswordUrl"/>, which only a deploy can set.
+/// <para>
+/// An account that turned on "Security codes on WhatsApp too" (<see cref="WhatsAppSecurityCodes"/>) is also sent a
+/// six-digit code there, issued beside the link, which the same reset page takes instead of the link
+/// (<see cref="ResetPasswordCommand.Code"/>). The email goes first and as before; the answer is the same 204 whatever
+/// was sent, so it says nothing of the account or of WhatsApp.
+/// </para>
 /// </remarks>
 public sealed record ForgotPasswordCommand(string Email) : IRequest<Result<Unit>>;
 
@@ -40,11 +47,14 @@ public sealed class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswor
     private readonly IEmailSender _email;
     private readonly AuthSettings _auth;
     private readonly ILogger<ForgotPasswordCommandHandler> _logger;
+    private readonly WhatsAppSecurityCodes? _whatsApp;
 
     public ForgotPasswordCommandHandler(
         IApplicationDbContext db, ISecureTokenGenerator tokenGen, IDateTimeProvider clock,
-        IEmailSender email, AuthSettings auth, ILogger<ForgotPasswordCommandHandler> logger)
+        IEmailSender email, AuthSettings auth, ILogger<ForgotPasswordCommandHandler> logger,
+        WhatsAppSecurityCodes? whatsApp = null)
     {
+        _whatsApp = whatsApp;
         _db = db;
         _tokenGen = tokenGen;
         _clock = clock;
@@ -77,6 +87,16 @@ public sealed class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswor
         var tokenHash = HashToken(plainToken);
 
         user.SetPasswordResetToken(tokenHash, _clock.UtcNow);
+
+        // The code exists only when it will be sent: decided before it is issued, so no live code waits for a send that
+        // was never going to happen.
+        var whatsApp = _whatsApp is null ? null : await _whatsApp.TargetAsync(user.Id, cancellationToken);
+        string? code = null;
+        if (whatsApp is not null)
+        {
+            code = _tokenGen.GenerateNumericCode();
+            user.SetPasswordResetCode(HashToken(code), _clock.UtcNow);
+        }
         await _db.SaveChangesAsync(cancellationToken);
 
         var baseUrl = _auth.ResetPasswordUrl;
@@ -87,6 +107,14 @@ public sealed class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswor
         await _email.SendPasswordResetAsync(
             new EmailRecipient(user.Email, user.FullName), resetUrl, cancellationToken);
 
+        // After the email, so WhatsApp can never hold it up. A code whose message did not go is withdrawn: it could only
+        // be guessed at.
+        if (whatsApp is not null && code is not null && !await _whatsApp!.SendAsync(whatsApp, code, cancellationToken))
+        {
+            user.ClearPasswordResetCode();
+            await _db.SaveChangesAsync(CancellationToken.None);
+        }
+
         return Unit.Value;
     }
 
@@ -94,7 +122,7 @@ public sealed class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswor
     /// SHA-256 of the token. Fast enough for a URL-safe string that is already random;
     /// bcrypt's intentional slowness is wasted here and would add 200 ms to every request.
     /// </summary>
-    private static string HashToken(string token)
+    internal static string HashToken(string token)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToHexString(bytes).ToLowerInvariant();

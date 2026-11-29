@@ -31,10 +31,19 @@ public class RefreshToken : BaseEntity
     /// </summary>
     public Guid? SessionId { get; private set; }
 
+    /// <summary>
+    /// When the person last proved who they are on this chain (a sign-in, or a password change), kept through every
+    /// rotation and written into each access token as <c>auth_time</c>: what "signed in a moment ago" is read from. Null on
+    /// rows from before it was kept, which then count as long ago.
+    /// </summary>
+    public DateTime? SignedInAtUtc { get; private set; }
+
     public static RefreshToken Issue(
-        Guid userId, string tokenHash, DateTime issuedAt, DateTime expiresAt, string? client = null, Guid? sessionId = null)
+        Guid userId, string tokenHash, DateTime issuedAt, DateTime expiresAt, string? client = null, Guid? sessionId = null,
+        DateTime? signedInAtUtc = null)
         => new()
         {
+            SignedInAtUtc = signedInAtUtc,
             Id = Guid.NewGuid(),
             UserId = Guard.AgainstEmpty(userId),
             TokenHash = Guard.NotNullOrWhiteSpace(tokenHash),
@@ -67,4 +76,13 @@ public static class ClientKinds
 
     /// <summary>A browser: the website, the web app, the admin console.</summary>
     public const string Web = "web";
+}
+
+/// <summary>The access token's claim for when the person last signed in (OpenID Connect's <c>auth_time</c>, Unix seconds).</summary>
+public static class AuthTime
+{
+    public const string Claim = "auth_time";
+
+    /// <summary>How recent a sign-in counts as "just signed in" for a step that wants one (turning on WhatsApp codes).</summary>
+    public static readonly TimeSpan Fresh = TimeSpan.FromMinutes(10);
 }
