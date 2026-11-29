@@ -403,6 +403,23 @@
     </form>
   </div>
 
+  <!-- ── Account: the password that turns "Security codes on WhatsApp too" on (PUT /api/me/security-codes) ── -->
+  <div class="modal hidden" id="codes-dialog" role="dialog" aria-modal="true" aria-labelledby="codes-dialog-title" aria-describedby="codes-dialog-note">
+    <form class="modal-card acct-dialog" id="codes-form" novalidate>
+      <button class="modal-close btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
+      <h2 id="codes-dialog-title">Security codes on WhatsApp</h2>
+      <p class="card-lead" id="codes-dialog-note">Type your password to send your security codes to WhatsApp too.</p>
+      <div class="field">
+        <label for="codes-password">Password</label>
+        <span class="input-wrap pw-wrap"><input id="codes-password" type="password" autocomplete="current-password" maxlength="200" required><button class="pw-eye" type="button" data-eye="codes-password" aria-label="Show password"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-eye"/></svg></button></span>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-ghost" type="button" data-close>Cancel</button>
+        <button class="btn btn-primary" type="submit" id="codes-save">Turn on</button>
+      </div>
+    </form>
+  </div>
+
   <!-- ── Library: a folder's name, for a new folder or a rename, in the name dialog's shape (never the browser's prompt) ── -->
   <div class="modal hidden" id="folder-dialog" role="dialog" aria-modal="true" aria-labelledby="folder-dialog-title">
     <form class="modal-card acct-dialog" id="folder-form" novalidate>
@@ -1357,7 +1374,7 @@
 <script src="/assets/musicxml.js?v=1" defer></script>
 <script src="/assets/pdf-credit.js?v=1" defer></script>
 <script src="/assets/pro-first.js?v=1" defer></script>
-<script src="/assets/app.js?v=134" defer></script>
+<script src="/assets/app.js?v=135" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>

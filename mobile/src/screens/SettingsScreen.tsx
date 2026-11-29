@@ -119,6 +119,15 @@ export function SettingsScreen({ navigation }: Props) {
   async function toggleSecurityCodes(on: boolean) {
     const before = securityCodes;
     if (!before) return;
+    // Turning it on proves the person (the password, or a sign-in a moment ago), which the web app asks for; here it is
+    // only turned off.
+    if (on) {
+      showDialog({
+        title: "Turn this on in the web app",
+        message: "Open notefusion.studio/app, then Account › Security. It asks for your password there. Turning it off works here.",
+      });
+      return;
+    }
     setSecurityCodes({ ...before, enabled: on });
     try {
       setSecurityCodes(await meApi.setSecurityCodes(on));

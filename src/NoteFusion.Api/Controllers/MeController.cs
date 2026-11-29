@@ -1,7 +1,9 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Me.Commands;
 using NoteFusion.Application.Me.Queries;
@@ -119,8 +121,14 @@ public sealed class MeController : ApiControllerBase
         return HandleResult(await _sender.Send(new Application.Me.GetMySecurityCodesQuery(), ct));
     }
 
-    /// <summary>Turns it on (409 <c>WHATSAPP_CODES_UNAVAILABLE</c> with no linked number) or off; answers as for the GET.</summary>
+    /// <summary>
+    /// Turns it off, or on with proof: <c>{enabled: true, password}</c> for an account with a password (422
+    /// <c>AUTH_PASSWORD_REQUIRED</c> / <c>AUTH_CURRENT_PASSWORD_INCORRECT</c>, counted toward the sign-in lockout), a sign-in
+    /// in the last 10 minutes for one without (403 <c>REAUTH_REQUIRED</c>), and a number linked a day ago or more (409
+    /// <c>WHATSAPP_CODES_TOO_SOON</c>; <c>WHATSAPP_CODES_UNAVAILABLE</c> with none). Answers as for the GET.
+    /// </summary>
     [HttpPut("security-codes")]
+    [EnableRateLimiting(AuthRateLimiting.Credentials)]
     public async Task<IActionResult> SetSecurityCodes(Application.Me.SetMySecurityCodesCommand command, CancellationToken ct)
         => HandleResult(await _sender.Send(command, ct));
 

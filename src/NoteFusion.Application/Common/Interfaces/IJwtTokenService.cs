@@ -13,5 +13,9 @@ public interface IJwtTokenService
     /// asks a phone's token for its unlocked Admin pass. Null writes none.
     /// </param>
     /// <param name="sessionId">The admin session the token belongs to, written as the <c>sid</c> claim; null writes none.</param>
-    AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null);
+    /// <param name="signedInAtUtc">
+    /// When the person last proved who they are on this chain, written as OpenID's <c>auth_time</c> (Unix seconds); null
+    /// writes none, which reads as a sign-in long ago.
+    /// </param>
+    AccessToken GenerateAccessToken(User user, string? client = null, Guid? sessionId = null, DateTime? signedInAtUtc = null);
 }

@@ -2072,7 +2072,7 @@
     openDialog("confirm-dialog", "confirm-cancel", function () { confirmGo = null; });
   }
   $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
-  ["name-dialog", "password-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
+  ["name-dialog", "password-dialog", "codes-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
     var el = $(id);
     el.addEventListener("click", function (e) { if (e.target === el || e.target.closest("[data-close]")) closeDialog(); });
     el.addEventListener("keydown", function (e) {
@@ -2237,14 +2237,63 @@
       securityCodes = p; renderSecurityCodes();
     }, function () { /* the group stays as it was */ });
   }
+  /**
+   * Saves the switch. Off needs nothing more; on proves the person: the password (asked in #codes-dialog) or, for an
+   * account without one, a sign-in in the last 10 minutes (REAUTH_REQUIRED: "Sign in again to turn this on").
+   */
+  function saveSecurityCodes(want, password) {
+    var before = securityCodes, body = { enabled: want };
+    if (password) body.password = password;
+    $("acct-codes").disabled = true;
+    return request("/api/me/security-codes", { method: "PUT", body: body })
+      .then(function (p) {
+        securityCodes = p || { available: true, enabled: want, number: before.number, asksPassword: before.asksPassword };
+        track(want ? "WhatsApp codes on" : "WhatsApp codes off");
+        if (want) showToast("Your security codes now go to WhatsApp too.");
+      })
+      .catch(function (err) {
+        securityCodes = before;
+        if (err && err.code === "REAUTH_REQUIRED") {
+          confirmDialog("Sign in again to turn this on",
+            "For your security, this needs a sign-in from the last 10 minutes. Sign out, sign in again, then turn it on.",
+            "Sign out", function () { $("signout").click(); }, true);
+          return;
+        }
+        throw err;
+      })
+      .finally(renderSecurityCodes);
+  }
   $("acct-codes").addEventListener("click", function () {
     if (!securityCodes || !securityCodes.available) return;
-    var want = !securityCodes.enabled, before = securityCodes;
-    securityCodes = { available: true, enabled: want, number: before.number }; renderSecurityCodes(); $("acct-codes").disabled = true;
-    request("/api/me/security-codes", { method: "PUT", body: { enabled: want } })
-      .then(function (p) { securityCodes = p || securityCodes; track(want ? "WhatsApp codes on" : "WhatsApp codes off"); })
-      .catch(function (err) { securityCodes = before; showToast((err && err.message) || "That didn't save. Check your connection and try again."); })
-      .finally(renderSecurityCodes);
+    var want = !securityCodes.enabled;
+    if (want && securityCodes.asksPassword) {
+      clearFieldError("codes-password"); $("codes-password").value = ""; $("codes-password").type = "password";
+      openDialog("codes-dialog", "codes-password");
+      return;
+    }
+    saveSecurityCodes(want).catch(function (err) {
+      showToast((err && err.message) || "That didn't save. Check your connection and try again.");
+    });
+  });
+  $("codes-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    clearFieldError("codes-password");
+    var password = $("codes-password").value;
+    if (!password) { fieldError("codes-password", "Enter your password."); $("codes-password").focus(); return; }
+    var btn = $("codes-save"), done = waitLabel(btn, "Turning on…");
+    btn.disabled = true;
+    saveSecurityCodes(true, password)
+      .then(function () { closeDialog(); })
+      .catch(function (err) {
+        if (err && (err.code === "AUTH_CURRENT_PASSWORD_INCORRECT" || err.code === "AUTH_PASSWORD_REQUIRED")) {
+          fieldError("codes-password", err.code === "AUTH_PASSWORD_REQUIRED" ? "Enter your password." : "That password isn't right.");
+          $("codes-password").focus();
+          return;
+        }
+        closeDialog();
+        showToast((err && err.message) || "That didn't save. Check your connection and try again.");
+      })
+      .finally(function () { done(); btn.disabled = false; });
   });
 
   /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): null until Account has read it. */

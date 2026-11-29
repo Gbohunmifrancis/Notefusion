@@ -55,5 +55,11 @@ public sealed class CurrentUser : ICurrentUser
     public string? Email => Principal?.FindFirstValue(JwtRegisteredClaimNames.Email);
     public string? FullName => Principal?.FindFirstValue(JwtRegisteredClaimNames.Name);
 
+    public DateTime? SignedInAtUtc
+        => long.TryParse(Principal?.FindFirstValue(Core.Entities.AuthTime.Claim), System.Globalization.NumberStyles.None,
+               System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime
+            : null;
+
     public Guid? SessionId => Guid.TryParse(Principal?.FindFirstValue(Core.Entities.AdminSession.Claim), out var id) ? id : null;
 }

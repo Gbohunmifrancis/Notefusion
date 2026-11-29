@@ -112,7 +112,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
         // The client the chain began on, never the one this request names: a phone's token refreshed by a thief
         // pretending to be a browser is still a phone token. Rows from before it was kept read the request.
         // The admin session the chain belongs to goes on with it (AdminSessions), so ending it still ends this pair.
-        var tokens = _tokenIssuer.Issue(user, stored.Client, stored.SessionId);
+        var tokens = _tokenIssuer.Issue(user, stored.Client, stored.SessionId, stored.SignedInAtUtc);
 
         // Link the rotated token so the chain is auditable and a later reuse is recognised as one. The row is
         // already revoked in the database; this writes the same state plus the successor.

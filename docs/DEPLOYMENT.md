@@ -632,7 +632,9 @@ templates › Create template, language English, then put each name in its varia
   code.") and **Add expiry time for the code**, 15 minutes (a reset code lives 15 minutes). Code delivery setup: **Copy
   code**, button text `Copy code`. Optionally set the message validity period to 10 minutes, so a code Meta could not
   deliver in time is dropped. The sample code: `123456`. Sent only to an account that linked its number and turned on
-  "Security codes on WhatsApp too" (web Account settings, `GET|PUT /api/me/security-codes`), never to a number that sent
+  "Security codes on WhatsApp too" (web Account settings, `GET|PUT /api/me/security-codes`; turning it on wants the
+  password, or for a Google account a sign-in in the last 10 minutes, the token's `auth_time`, and a number linked a day
+  or more), never to a number that sent
   STOP, at most 8 a day an account: the password reset's six-digit code (typed on `/reset-password`, beside the emailed
   link, which still goes) and an admin's phone code (the email still goes; never for an admin with a passkey, whose code
   stays in the console). Unset, the switch is not offered and nothing is sent.

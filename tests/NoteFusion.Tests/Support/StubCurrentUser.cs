@@ -22,4 +22,5 @@ public sealed class StubCurrentUser : ICurrentUser
     public string? Email { get; }
     public string? FullName { get; }
     public Guid? SessionId { get; }
+    public DateTime? SignedInAtUtc { get; init; }
 }

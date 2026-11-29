@@ -33,7 +33,7 @@ public class WhatsAppSecurityCodesTests
     public async Task It_is_unavailable_without_a_linked_number_and_cannot_be_turned_on()
     {
         using var w = World();
-        var user = w.Account();
+        var user = Account(w);
 
         var read = await Get(w, user);
         Assert.Equal(new SecurityCodesDto(false, false, null), read.Value);
@@ -46,8 +46,8 @@ public class WhatsAppSecurityCodesTests
     public async Task It_is_unavailable_until_the_code_template_is_named()
     {
         using var w = World(template: "");
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
 
         Assert.False((await Get(w, user)).Value.Available);
         Assert.True((await Set(w, user, true)).IsFailure);
@@ -57,10 +57,10 @@ public class WhatsAppSecurityCodesTests
     public async Task It_is_unavailable_for_a_contact_that_sent_stop_or_shows_no_number()
     {
         using var w = World();
-        var user = w.Account();
-        var stopped = w.Contact(user.Id);
+        var user = Account(w);
+        var stopped = Linked(w, user.Id);
         stopped.OptOut(WhatsAppWorld.Now);
-        w.Contact(user.Id, bsuid: "US.2", phone: null);
+        Linked(w, user.Id, bsuid: "US.2", phone: null);
         w.H.Db.SaveChanges();
 
         Assert.False((await Get(w, user)).Value.Available);
@@ -70,13 +70,13 @@ public class WhatsAppSecurityCodesTests
     public async Task Off_by_default_then_on_tells_the_inbox_once_and_shows_the_number_masked()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
 
-        Assert.Equal(new SecurityCodesDto(true, false, "+155 •••• 1111"), (await Get(w, user)).Value);
+        Assert.Equal(new SecurityCodesDto(true, false, "+155 •••• 1111", AsksPassword: true), (await Get(w, user)).Value);
 
         var on = await Set(w, user, true);
-        Assert.Equal(new SecurityCodesDto(true, true, "+155 •••• 1111"), on.Value);
+        Assert.Equal(new SecurityCodesDto(true, true, "+155 •••• 1111", AsksPassword: true), on.Value);
         var notice = Assert.Single(w.H.Email.CustomEmails);
         Assert.Equal(user.Email, notice.To.Email);
         Assert.Contains("+155 •••• 1111", notice.BodyHtml);
@@ -85,8 +85,8 @@ public class WhatsAppSecurityCodesTests
         await Set(w, user, true); // already on: no second notice
         Assert.Single(w.H.Email.CustomEmails);
 
-        var off = await Set(w, user, false);
-        Assert.Equal(new SecurityCodesDto(true, false, "+155 •••• 1111"), off.Value);
+        var off = await Set(w, user, false, password: null); // off needs no proof
+        Assert.Equal(new SecurityCodesDto(true, false, "+155 •••• 1111", AsksPassword: true), off.Value);
         Assert.Null(w.H.Db.WhatsAppContacts.AsNoTracking().Single().SecurityCodesFromUtc);
     }
 
@@ -94,8 +94,8 @@ public class WhatsAppSecurityCodesTests
     public async Task Unlinking_turns_it_off()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
 
         var unlinked = await new UnlinkWhatsAppCommandHandler(w.H.Db, new StubCurrentUser(user.Id))
@@ -107,14 +107,131 @@ public class WhatsAppSecurityCodesTests
         Assert.False((await Get(w, user)).Value.Available);
     }
 
+    // ── Turning it on proves the person ─────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task On_wants_the_password_and_off_does_not()
+    {
+        using var w = World();
+        var user = Account(w);
+        Linked(w, user.Id);
+
+        Assert.Equal("AUTH_PASSWORD_REQUIRED", (await Set(w, user, true, password: null)).Error.Code);
+        Assert.False((await Get(w, user)).Value.Enabled);
+
+        Assert.True((await Set(w, user, true)).Value.Enabled);
+        Assert.False((await Set(w, user, false, password: null)).Value.Enabled);
+    }
+
+    [Fact]
+    public async Task A_wrong_password_is_refused_and_counts_toward_the_sign_in_lockout()
+    {
+        using var w = World();
+        var user = Account(w);
+        Linked(w, user.Id);
+
+        for (var i = 0; i < User.MaxFailedLoginAttempts; i++)
+            Assert.Equal("AUTH_CURRENT_PASSWORD_INCORRECT", (await Set(w, user, true, password: "not it at all")).Error.Code);
+
+        var stored = w.H.Db.Users.AsNoTracking().Single(u => u.Id == user.Id);
+        Assert.True(stored.IsLockedOut(w.H.Clock.UtcNow));
+        // Locked: even the right password does not turn it on now, as it would not sign in.
+        Assert.Equal("AUTH_CURRENT_PASSWORD_INCORRECT", (await Set(w, user, true)).Error.Code);
+        Assert.Null(w.H.Db.WhatsAppContacts.AsNoTracking().Single().SecurityCodesFromUtc);
+        Assert.Empty(w.H.Email.CustomEmails);
+    }
+
+    [Fact]
+    public async Task A_google_account_needs_a_sign_in_in_the_last_ten_minutes()
+    {
+        using var w = World();
+        var user = User.CreateFromGoogle("Ada Singer", "ada@gmail.com", "google-sub-1", null, WhatsAppWorld.Now.AddDays(-30));
+        w.H.Db.Users.Add(user);
+        w.H.Db.SaveChanges();
+        Linked(w, user.Id);
+
+        Assert.False((await Get(w, user)).Value.AsksPassword);
+
+        var noClaim = await Set(w, user, true, password: null);
+        Assert.Equal("REAUTH_REQUIRED", noClaim.Error.Code);
+        Assert.Equal(ErrorType.Forbidden, noClaim.Error.Type);
+
+        var stale = await Set(w, user, true, password: null, signedInAt: WhatsAppWorld.Now.AddMinutes(-11));
+        Assert.Equal("REAUTH_REQUIRED", stale.Error.Code);
+
+        var fresh = await Set(w, user, true, password: null, signedInAt: WhatsAppWorld.Now.AddMinutes(-3));
+        Assert.True(fresh.Value.Enabled);
+    }
+
+    [Fact]
+    public async Task A_number_linked_in_the_last_day_cannot_be_turned_on_yet()
+    {
+        using var w = World();
+        var user = Account(w);
+        Linked(w, user.Id, linkedAgo: TimeSpan.FromHours(2));
+
+        var tooSoon = await Set(w, user, true);
+        Assert.Equal("WHATSAPP_CODES_TOO_SOON", tooSoon.Error.Code);
+        Assert.Contains("Try again tomorrow", tooSoon.Error.Message);
+        // No time zone known: the rule's own clock, 22 hours on (linked at 10:00 UTC on a Friday).
+        Assert.Contains("Saturday at 10:00 UTC", tooSoon.Error.Message);
+        // Refused before the password is looked at, so it costs no guess.
+        Assert.Equal(0, w.H.Db.Users.AsNoTracking().Single(u => u.Id == user.Id).FailedLoginAttempts);
+
+        w.H.Clock.UtcNow = WhatsAppWorld.Now.AddHours(22).AddMinutes(1);
+        Assert.True((await Set(w, user, true)).Value.Enabled);
+    }
+
+    [Fact]
+    public void The_access_token_carries_the_sign_in_time_through_a_refresh()
+    {
+        using var h = new TestHarness(WhatsAppWorld.Now);
+        var user = User.Create("Ada Singer", "ada@example.com", h.Hasher.Hash(Password), WhatsAppWorld.Now.AddDays(-3));
+        h.Db.Users.Add(user);
+        h.Db.SaveChanges();
+
+        var signIn = h.TokenIssuer.IssueForSignIn(user, "password");
+        h.Db.SaveChanges();
+        var row = h.Db.RefreshTokens.AsNoTracking().Single();
+        Assert.Equal(WhatsAppWorld.Now, row.SignedInAtUtc);
+        Assert.Equal(WhatsAppWorld.Now, AuthTimeOf(signIn.AccessToken));
+
+        // A refresh's pair keeps the sign-in's time, not the refresh's.
+        var refreshed = h.TokenIssuer.Issue(user, row.Client, row.SessionId, row.SignedInAtUtc);
+        Assert.Equal(WhatsAppWorld.Now, AuthTimeOf(refreshed.AccessToken));
+        // A token issued with no sign-in time carries none.
+        Assert.Null(AuthTimeOf(h.TokenIssuer.Issue(user).AccessToken));
+    }
+
+    [Fact]
+    public void The_caller_reads_its_sign_in_time_off_the_token()
+    {
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [new System.Security.Claims.Claim(AuthTime.Claim, "1795176000")], "Bearer"));
+        var caller = new NoteFusion.Api.Common.CurrentUser(new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = http });
+
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1795176000).UtcDateTime, caller.SignedInAtUtc);
+
+        http.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "Bearer"));
+        Assert.Null(caller.SignedInAtUtc);
+    }
+
+    private static DateTime? AuthTimeOf(string accessToken)
+    {
+        var token = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().ReadJwtToken(accessToken);
+        var claim = token.Claims.FirstOrDefault(c => c.Type == AuthTime.Claim);
+        return claim is null ? null : DateTimeOffset.FromUnixTimeSeconds(long.Parse(claim.Value)).UtcDateTime;
+    }
+
     // ── Forgot password ─────────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]
     public async Task Forgot_password_emails_the_link_as_ever_and_sends_a_code_to_an_opted_in_number()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
 
         await Forgot(w, user.Email);
@@ -144,8 +261,8 @@ public class WhatsAppSecurityCodesTests
     public async Task No_code_is_made_or_sent_for_an_account_that_did_not_opt_in()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
 
         await Forgot(w, user.Email);
 
@@ -158,8 +275,8 @@ public class WhatsAppSecurityCodesTests
     public async Task A_contact_that_sent_stop_gets_no_code_even_with_the_switch_on()
     {
         using var w = World();
-        var user = w.Account();
-        var contact = w.Contact(user.Id);
+        var user = Account(w);
+        var contact = Linked(w, user.Id);
         await Set(w, user, true);
         contact.OptOut(WhatsAppWorld.Now);
         w.H.Db.SaveChanges();
@@ -175,8 +292,8 @@ public class WhatsAppSecurityCodesTests
     public async Task A_failed_send_never_stops_the_email_and_withdraws_the_code()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         w.Client.Refuse = Error.Failure("WHATSAPP_REFUSED", "no");
 
@@ -192,8 +309,8 @@ public class WhatsAppSecurityCodesTests
     public async Task At_most_eight_codes_a_day_go_to_one_account()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
 
         for (var i = 0; i < 10; i++)
@@ -222,8 +339,8 @@ public class WhatsAppSecurityCodesTests
     public async Task The_code_is_never_written_to_the_log()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         var log = new CapturingLogger<WhatsAppSecurityCodes>();
 
@@ -249,8 +366,8 @@ public class WhatsAppSecurityCodesTests
     public async Task The_code_resets_the_password_once_and_spends_the_link_too()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         await Forgot(w, user.Email);
         var code = w.Client.Templates.Single().Params[0];
@@ -271,8 +388,8 @@ public class WhatsAppSecurityCodesTests
     public async Task An_expired_code_is_refused()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         await Forgot(w, user.Email);
         var code = w.Client.Templates.Single().Params[0];
@@ -286,8 +403,8 @@ public class WhatsAppSecurityCodesTests
     public async Task Five_wrong_guesses_burn_the_code()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         await Forgot(w, user.Email);
         var code = w.Client.Templates.Single().Params[0];
@@ -316,8 +433,8 @@ public class WhatsAppSecurityCodesTests
     public async Task The_link_still_resets_and_spends_the_code()
     {
         using var w = World();
-        var user = w.Account();
-        w.Contact(user.Id);
+        var user = Account(w);
+        Linked(w, user.Id);
         await Set(w, user, true);
         await Forgot(w, user.Email);
         var code = w.Client.Templates.Single().Params[0];
@@ -358,8 +475,8 @@ public class WhatsAppSecurityCodesTests
         var admin = User.CreateAdmin("Francis", "francis@notefusion.studio", w.H.Hasher.Hash(Password), WhatsAppWorld.Now.AddDays(-90));
         w.H.Db.Users.Add(admin);
         w.H.Db.SaveChanges();
-        w.Contact(admin.Id);
-        await Set(w, admin, true);
+        Linked(w, admin.Id);
+        Assert.True((await Set(w, admin, true)).IsSuccess);
 
         var sent = await new RequestAdminCodeCommandHandler(
                 w.H.Db, new StubCurrentUser(admin.Id, UserRole.Admin), w.H.Hasher, new InMemoryAdminPhoneLock(), w.H.Email,
@@ -425,12 +542,36 @@ public class WhatsAppSecurityCodesTests
 
     private static WhatsAppSecurityCodes Codes(WhatsAppWorld w) => new(w.H.Db, w.Client, w.Settings, w.H.Clock);
 
-    private static Task<Result<SecurityCodesDto>> Get(WhatsAppWorld w, User user)
-        => new GetMySecurityCodesQueryHandler(new StubCurrentUser(user.Id), Codes(w)).Handle(new GetMySecurityCodesQuery(), default);
+    private static User Account(WhatsAppWorld w, string email = "singer@example.com")
+    {
+        var user = User.Create("Ada Singer", email, w.H.Hasher.Hash(Password), WhatsAppWorld.Now.AddDays(-30));
+        w.H.Db.Users.Add(user);
+        w.H.Db.SaveChanges();
+        return user;
+    }
 
-    private static Task<Result<SecurityCodesDto>> Set(WhatsAppWorld w, User user, bool on)
-        => new SetMySecurityCodesCommandHandler(w.H.Db, new StubCurrentUser(user.Id), w.H.Clock, Codes(w), w.H.Email)
-            .Handle(new SetMySecurityCodesCommand(on), default);
+    /// <summary>A contact linked to <paramref name="userId"/> <paramref name="linkedAgo"/> ago (two days by default).</summary>
+    private static WhatsAppContact Linked(
+        WhatsAppWorld w, Guid userId, TimeSpan? linkedAgo = null, string bsuid = WhatsAppWorld.Bsuid,
+        string? phone = WhatsAppWorld.Phone)
+    {
+        var contact = WhatsAppContact.Create(bsuid, WhatsAppWorld.Now.AddDays(-3));
+        contact.SeenAt(WhatsAppWorld.Now, "Ada", phone);
+        contact.Link(userId, WhatsAppWorld.Now - (linkedAgo ?? TimeSpan.FromDays(2)));
+        w.H.Db.WhatsAppContacts.Add(contact);
+        w.H.Db.SaveChanges();
+        return contact;
+    }
+
+    private static Task<Result<SecurityCodesDto>> Get(WhatsAppWorld w, User user)
+        => new GetMySecurityCodesQueryHandler(w.H.Db, new StubCurrentUser(user.Id), Codes(w))
+            .Handle(new GetMySecurityCodesQuery(), default);
+
+    private static Task<Result<SecurityCodesDto>> Set(
+        WhatsAppWorld w, User user, bool on, string? password = Password, DateTime? signedInAt = null)
+        => new SetMySecurityCodesCommandHandler(w.H.Db, new StubCurrentUser(user.Id) { SignedInAtUtc = signedInAt },
+                w.H.Clock, Codes(w), w.H.Email, w.H.Hasher, w.H.QuotaGate)
+            .Handle(new SetMySecurityCodesCommand(on, password), default);
 
     private static Task<Result<MediatR.Unit>> Forgot(WhatsAppWorld w, string email)
         => new ForgotPasswordCommandHandler(w.H.Db, w.H.Tokens, w.H.Clock, w.H.Email, w.H.Auth,

@@ -62,6 +62,8 @@ export interface SecurityCodes {
   available: boolean;
   enabled: boolean;
   number: string | null;
+  /** Turning it on wants the password (else, for a Google account, a sign-in in the last 10 minutes). */
+  asksPassword: boolean;
 }
 
 /** "Help improve NoteFusion" (GET/PUT /api/me/help-improve): the switch, and how many recordings are kept now. */
