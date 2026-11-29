@@ -339,6 +339,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   phone code (never for a passkey admin) and a 6-digit forgot-password code (15 min, 5 tries, `User.PasswordResetCode*`,
   made only when it is sent, using it spends the link and the reverse; `/reset-password` takes it, `AUTH_INVALID_RESET_CODE`);
   at most 8 a day an account; the code is never logged or stored.
+  Held to the plan (`WhatsAppLimits.cs`, counted from existing rows; every refusal a plain line, nothing submitted or
+  charged): the device is always "whatsapp:"+BSUID, so the trial, the week's free one and the preview are the number's
+  whatever account it is on; one job running per number (`WA_STILL_WRITING`); unlinked previews a rolling day in all
+  `WhatsApp__PreviewsPerDay` (100) and 4 at once (`WA_PREVIEWS_BUSY`; address rules do not apply, there is no address),
+  none for a number that ever ran jobs; `WhatsApp__MaxNumbersPerAccount` (2, `WHATSAPP_LINK_TOO_MANY`); a number serves
+  one other account in `WhatsApp__RelinkCooldownDays` (30, `WHATSAPP_RELINK_TOO_SOON`); part tracks and chat replies
+  counted per number and per account (`WhatsApp__PartTracksPerAccountPerDay` 10); a global `WhatsApp__SendsPerMinute`
+  (120, security codes exempt) holds sends to the next run. Linking needs the number: `/app?wa=` shows the signed-in
+  person a 6-digit code to send from that number within 10 minutes (`WhatsAppContact.PendingLink*`, salted hash; a wrong
+  code cancels it), and "unlink" works from the chat. The webhook stores only our own `phone_number_id`'s deliveries;
+  media is identified by its first bytes (`WhatsAppMediaCheck`: `WA_MEDIA_UNREADABLE`, a picture over 12,000 px or 40 MP
+  `WA_PICTURE_TOO_LARGE`); chat output keeps only notefusion.studio links and is dropped if it repeats ten words of the
+  person's own message.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off
