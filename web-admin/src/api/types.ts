@@ -2368,6 +2368,11 @@ export interface WhatsAppAnalytics {
    * numbers on an account, a number moving between accounts), messages past the hourly cap. Counts only.
    */
   limits?: { stillWriting: number; previewsBusy: number; partTracks: number; linksRefused: number; hourlyCap: number };
+  /**
+   * Sheets played back as voice notes in the 14 days: sent, "hear it played with Pro" lines to locked sheets, too long
+   * for a voice note, renders that failed, asks past the day's playbacks. Counts only.
+   */
+  playbacks?: { sent: number; locked: number; tooLong: number; failed: number; dayUsed: number };
 }
 
 export interface WhatsAppConversation {

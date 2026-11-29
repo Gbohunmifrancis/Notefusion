@@ -356,6 +356,9 @@ public class WhatsAppConversationTests
 
         Assert.Equal(WhatsAppReplies.HymnMatch("Amazing Grace", "https://notefusion.studio/hymns/amazing-grace"), w.Client.Texts[1].Body);
         Assert.Equal("https://notefusion.studio/hymns/amazing-grace/amazing-grace-tonic-solfa.pdf", w.Client.Documents[1].Document.Link);
+        // The week's free sheet is locked: one line about Pro, no voice note.
+        Assert.Equal(WhatsAppReplies.PlaybackLocked("https://notefusion.studio"), w.Client.Texts[^1].Body);
+        Assert.Empty(w.Client.Audios);
         Assert.Equal(WhatsAppMessageStatus.Replied, (await w.H.Db.WhatsAppMessages.SingleAsync(m => m.Direction == WhatsAppDirection.In)).Status);
     }
 
@@ -373,10 +376,13 @@ public class WhatsAppConversationTests
 
         await w.FollowAsync();
 
-        var sheet = w.Client.Texts.Single().Body;
+        var sheet = w.Client.Texts[0].Body;
         Assert.StartsWith("🎵 *Your tune*", sheet);
         Assert.EndsWith(WhatsAppReplies.PreviewLinkLine("https://notefusion.studio"), sheet);
         Assert.Single(w.Client.Documents);
+        // A visitor's preview is never locked: the tune follows as a voice note and its line.
+        Assert.Single(w.Client.Audios);
+        Assert.StartsWith("▶ *Your tune*", w.Client.Texts[1].Body);
     }
 
     [Fact]

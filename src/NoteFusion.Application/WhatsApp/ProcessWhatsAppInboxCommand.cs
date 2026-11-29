@@ -21,7 +21,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// Answers the WhatsApp messages the webhook stored, oldest first, a batch a run (<c>WhatsAppWorker</c>). Each is routed
 /// (<see cref="WhatsAppRouter"/>) and acted on: the help and its buttons, an account link, STOP and START, a hymn by
 /// name with its page and PDF, a chat reply to any other text (<see cref="WhatsAppChatWriter"/>, at most
-/// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> a UTC day), a carol's part track (rendered by the worker and sent as a voice note), practice reminders
+/// <see cref="WhatsAppSettings.ChatRepliesPerDay"/> a UTC day), a carol's part track (rendered by the worker and sent as a voice note), the last sheet played back ("play", "slow", a
+/// part's name: <see cref="WhatsAppPlayback"/>), practice reminders
 /// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
 /// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
 /// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
@@ -57,6 +58,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private readonly ITranscriptionApi _worker;
     private readonly WhatsAppReplier _reply;
     private readonly WhatsAppChatWriter _chat;
+    private readonly WhatsAppPlayback _playback;
 
     /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
     public const string PartTrackKind = "part_track";
@@ -77,6 +79,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         _settings = settings;
         _logger = logger;
         _reply = new WhatsAppReplier(db, client, clock);
+        _playback = new WhatsAppPlayback(db, worker, client, _reply, clock, settings, logger);
     }
 
     public async Task<WhatsAppInboxRun> Handle(ProcessWhatsAppInboxCommand request, CancellationToken ct)
@@ -200,6 +203,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
                 break;
             case WhatsAppIntentKind.PartTrack:
                 await PartTrackAsync(row, contact, intent, ct);
+                break;
+            case WhatsAppIntentKind.Playback:
+                await PlaybackAsync(row, contact, intent, ct);
                 break;
             case WhatsAppIntentKind.RemindersOn:
                 await RemindersOnAsync(row, contact, ct);
@@ -400,6 +406,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         "still_writing" => "[said it is still writing out their last one]",
         WhatsAppLimits.LinkRefusedKind => "[said their account could not be linked]",
         PartTrackKind => "[sent a carol part track]",
+        WhatsAppPlayback.Kind => "[sent their sheet played as a voice note]",
+        WhatsAppPlayback.LockedKind => "[said hearing it played is part of Pro]",
         WhatsAppChatKinds.Claude or WhatsAppChatKinds.Gemini or WhatsAppChatKinds.Rules => "[sent a chat reply]",
         WhatsAppChatKinds.Limit => "[said that was all the chat for today]",
         "slow_down" => "[asked them to slow down]",
@@ -523,6 +531,28 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         var told = await _reply.TextAsync(contact, note, "part_note", ct);
         if (told.IsFailure)
             _logger.LogWarning("WhatsApp's part track note for {MessageId} did not go: {Code}.", row.Id, told.Error.Code);
+    }
+
+    // ------------------------------------------------------------------ the last sheet played back
+
+    /// <summary>
+    /// "play", "slow" or a voice's name: the number's last sheet (<see cref="WhatsAppPlayback.LastSheetAsync"/>) as a voice
+    /// note, by the same rules as the one after a ready sheet; no sheet in the last week is said in a line. Refusals (the
+    /// day's playbacks used, a render that failed) fail the row with their code for the console; the rest answer it.
+    /// </summary>
+    private async Task PlaybackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
+    {
+        if (await _playback.LastSheetAsync(contact, _sender, ct) is not { } sheet)
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackNoSheet, WhatsAppPlayback.NoSheetKind, ct));
+            return;
+        }
+        var (outcome, sent, code) = await _playback.SendAsync(
+            contact, sheet, new WhatsAppPlaybackAsk(intent.Voice, intent.Slow), afterSheet: false, row.WaMessageId, ct);
+        if (outcome is WhatsAppPlaybackOutcome.DayUsed or WhatsAppPlaybackOutcome.Failed)
+            row.Fail(_clock.UtcNow, code ?? "PLAYBACK_FAILED");
+        else
+            Answered(row, sent);
     }
 
     // ------------------------------------------------------------------ practice reminders

@@ -78,7 +78,7 @@ internal sealed class WhatsAppWorld : IDisposable
             .Handle(new ProcessWhatsAppInboxCommand(), default);
 
     public Task<WhatsAppFollowRun> FollowAsync()
-        => new FollowWhatsAppJobsCommandHandler(H.Db, Client, Sender, new SolfaSheetPdf(), H.Clock, Settings,
+        => new FollowWhatsAppJobsCommandHandler(H.Db, Client, Sender, new SolfaSheetPdf(), H.Clock, Settings, Worker,
                 NullLogger<FollowWhatsAppJobsCommandHandler>.Instance)
             .Handle(new FollowWhatsAppJobsCommand(), default);
 

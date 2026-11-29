@@ -157,6 +157,7 @@ public static class WhatsAppDependencyInjection
                 : defaults.ChatRepliesPerDayUnlinked,
             PartTracksPerContactPerDay = Count(section["PartTracksPerContactPerDay"], positive: true) ?? defaults.PartTracksPerContactPerDay,
             PartTracksPerAccountPerDay = Count(section["PartTracksPerAccountPerDay"], positive: true) ?? defaults.PartTracksPerAccountPerDay,
+            PlaybacksPerDay = Count(section["PlaybacksPerDay"], positive: true) ?? defaults.PlaybacksPerDay,
             MaxNumbersPerAccount = Count(section["MaxNumbersPerAccount"], positive: true) ?? defaults.MaxNumbersPerAccount,
             RelinkCooldownDays = Count(section["RelinkCooldownDays"], positive: false) ?? defaults.RelinkCooldownDays,
             PreviewsPerDay = Count(section["PreviewsPerDay"], positive: false) ?? defaults.PreviewsPerDay,

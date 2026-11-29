@@ -34,6 +34,7 @@ public static class WhatsAppReplies
         • a hymn's name, like _Amazing Grace_
         • your part and a carol, like _alto silent night_, for a rehearsal track
 
+        After a sheet, send *play* to hear it or *slow* to hear it slower.
         Send *link* to connect your NoteFusion account, *remind me* for practice reminders, or *stop* to stop.
         """;
 
@@ -213,6 +214,41 @@ public static class WhatsAppReplies
 
     public const string PartTracksDayUsed = "That's today's part tracks. More tomorrow!";
     public const string PartTrackFailed = "Sorry, I couldn't make that track just now. Please try again in a few minutes.";
+
+    // ------------------------------------------------------------------ the sheet played back
+
+    /// <summary>A locked sheet (the week's free one): playback is Pro's.</summary>
+    public static string PlaybackLocked(string site) => $"Hear it played with Pro: {site}/app?upgrade=1";
+
+    public const string PlaybackNoSheet =
+        "I don't have a sheet of yours from the last 7 days to play. Send me a voice note of a tune, and once it's written out send *play* to hear it.";
+
+    public const string PlaybackNoParts = "This sheet has its tune but no parts. Send *play* to hear the tune.";
+    public const string PlaybacksDayUsed = "That's today's playbacks. More tomorrow!";
+    public const string PlaybackFailed = "Sorry, I couldn't play it just now. Send *play* to try again in a few minutes.";
+
+    public static string PlaybackTooLong(string link) =>
+        $"This sheet is too long to send as a voice note. Hear it played in the app:\n{link}";
+
+    /// <summary>
+    /// The line after the voice note: "▶ *Amazing Grace* · Doh is G · 3/4 · 92 BPM" (a part's name or the slower speed
+    /// after the title), then what else may be asked for.
+    /// </summary>
+    public static string PlaybackNote(string title, string subtitle, string? voiceLabel, bool slow, bool hasParts)
+    {
+        var head = new StringBuilder("▶ *").Append(title).Append('*');
+        if (slow)
+            head.Append(" at 75% speed");
+        if (voiceLabel is not null)
+            head.Append(" · ").Append(voiceLabel).Append(" loud");
+        if (subtitle.Length > 0)
+            head.Append(" · ").Append(subtitle);
+        var parts = hasParts ? ", or *soprano*, *alto*, *tenor* or *bass* for a part" : "";
+        var hint = voiceLabel is not null ? "Send *play* for the tune alone, or another part's name."
+            : slow ? $"Send *play* for full speed{parts}."
+            : $"Send *slow* to hear it slower{parts}.";
+        return head.Append('\n').Append(hint).ToString();
+    }
 
     // ------------------------------------------------------------------ practice reminders
 

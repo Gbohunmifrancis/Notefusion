@@ -2,10 +2,6 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
-using NoteFusion.Application.Library;
-using NoteFusion.Application.Preview.Queries;
-using NoteFusion.Application.Transcriptions;
-using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 
 namespace NoteFusion.Application.WhatsApp;
@@ -14,7 +10,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// Sends the sheet back for every WhatsApp message whose transcription has settled. An account's job is read off its
 /// own row (settled by the worker's webhook or the completion sweep, as every job is), a preview's off its row and then
 /// the worker. Done: the solfa as text (title, doh, meter and pace, the lines in monospace, the full result's link), the
-/// solfa as a PDF, and the hymn book version when the tune is a hymn we hold. Failed: what makes a good take. A job not
+/// solfa as a PDF, the hymn book version when the tune is a hymn we hold, and the tune played as a voice note when its
+/// owner may hear it played (<see cref="WhatsAppPlayback"/>; a locked sheet gets one line with Pro's link). Failed: what makes a good take. A job not
 /// settled in <see cref="GiveUpAfter"/> is given up with a word. Once the 24-hour window has closed only an account's
 /// finished sheet is told, by the approved ready template when one is set (<see cref="WhatsAppSettings.ReadyTemplate"/>);
 /// anything else is skipped.
@@ -39,10 +36,11 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
     private readonly WhatsAppSettings _settings;
     private readonly ILogger<FollowWhatsAppJobsCommandHandler> _logger;
     private readonly WhatsAppReplier _reply;
+    private readonly WhatsAppPlayback _playback;
 
     public FollowWhatsAppJobsCommandHandler(
         IApplicationDbContext db, IWhatsAppClient client, ISender sender, ISolfaSheetPdf pdf, IDateTimeProvider clock,
-        WhatsAppSettings settings, ILogger<FollowWhatsAppJobsCommandHandler> logger)
+        WhatsAppSettings settings, ITranscriptionApi worker, ILogger<FollowWhatsAppJobsCommandHandler> logger)
     {
         _db = db;
         _sender = sender;
@@ -51,12 +49,8 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         _settings = settings;
         _logger = logger;
         _reply = new WhatsAppReplier(db, client, clock);
+        _playback = new WhatsAppPlayback(db, worker, client, _reply, clock, settings, logger);
     }
-
-    private abstract record Outcome;
-    private sealed record Pending : Outcome;
-    private sealed record Failed(string Code) : Outcome;
-    private sealed record Done(TranscriptionResultDto Result, string Title) : Outcome;
 
     public async Task<WhatsAppFollowRun> Handle(FollowWhatsAppJobsCommand request, CancellationToken ct)
     {
@@ -97,12 +91,12 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
     {
         var now = _clock.UtcNow;
         var contact = await _db.WhatsAppContacts.FirstAsync(c => c.Id == row.ContactId, ct);
-        var outcome = row.JobId is null ? new Failed("NO_JOB")
-            : row.IsPreview ? await PreviewAsync(row.JobId, ct)
-            : await AccountJobAsync(row.JobId, ct);
+        var outcome = row.JobId is null ? new WhatsAppSheetRead.Failed("NO_JOB")
+            : row.IsPreview ? await WhatsAppSheetReader.PreviewAsync(_db, _sender, row.JobId, ct)
+            : await WhatsAppSheetReader.AccountAsync(_db, _clock, row.JobId, ct);
 
         var overdue = now - row.CreatedAtUtc > GiveUpAfter;
-        if (outcome is Pending && !overdue)
+        if (outcome is WhatsAppSheetRead.Pending && !overdue)
             return;
         if (contact.OptedOut)
         {
@@ -112,8 +106,8 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         if (!contact.InWindow(now))
         {
             // Past the 24-hour window only an approved template may go: an account's finished sheet, once.
-            if (outcome is Done ready && !row.IsPreview && _settings.ReadyTemplate.Length > 0)
-                await SendReadyTemplateAsync(row, contact, ready, ct);
+            if (outcome is WhatsAppSheetRead.Done ready && !row.IsPreview && _settings.ReadyTemplate.Length > 0)
+                await SendReadyTemplateAsync(row, contact, ready.Sheet, ct);
             else
                 row.Skip(now, "window closed");
             return;
@@ -121,64 +115,21 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
 
         switch (outcome)
         {
-            case Pending:
+            case WhatsAppSheetRead.Pending:
                 await _reply.TextAsync(contact, WhatsAppReplies.TookTooLong, "timed_out", ct);
                 row.Fail(now, "TIMED_OUT");
                 break;
-            case Failed f:
+            case WhatsAppSheetRead.Failed f:
                 await _reply.TextAsync(contact, WhatsAppReplies.JobFailed, "job_failed", ct);
                 row.Fail(now, f.Code);
                 break;
-            case Done d:
-                await SendSheetAsync(row, contact, d, ct);
+            case WhatsAppSheetRead.Done d:
+                await SendSheetAsync(row, contact, d.Sheet, ct);
                 break;
         }
     }
 
-    private async Task<Outcome> AccountJobAsync(string jobId, CancellationToken ct)
-    {
-        var job = await _db.TranscriptionJobs.AsNoTracking().FirstOrDefaultAsync(j => j.JobId == jobId, ct);
-        if (job is null)
-            return new Failed("JOB_NOT_FOUND");
-        if (job.SettledAtUtc is null)
-            return new Pending();
-        if (job.ResultJson is null || TranscriptionResultCache.Deserialize(job.ResultJson) is not { } result)
-            return new Failed(job.FailureCode ?? "FAILED");
-
-        // The name the library filed it under, unless that is only when it was sent.
-        var sheet = await LibraryFiling.FindAsync(_db, job.UserId, job.JobId, ct);
-        var filed = sheet?.Title is { } t && !t.StartsWith("Recording · ", StringComparison.Ordinal) ? t : null;
-        return new Done(result, Named(result) ?? filed ?? "Your tune");
-    }
-
-    private async Task<Outcome> PreviewAsync(string jobId, CancellationToken ct)
-    {
-        var preview = await _db.PreviewJobs.AsNoTracking().FirstOrDefaultAsync(p => p.JobId == jobId, ct);
-        if (preview is null)
-            return new Failed("JOB_NOT_FOUND");
-        if (preview.CompletedAtUtc is null)
-            return new Pending();
-        if (!preview.Succeeded)
-            return new Failed("PREVIEW_FAILED");
-
-        // A preview's result lives on the worker; read as the website reads it (a free account's view).
-        var job = await _sender.Send(new GetPreviewJobQuery(jobId), ct);
-        if (job.IsFailure || job.Value.Result is not { } result)
-            return new Failed(job.IsFailure ? job.Error.Code : "NO_RESULT");
-        return new Done(result, Named(result) ?? preview.SourceTitle ?? "Your tune");
-    }
-
-    /// <summary>The hymn it was recognised as, else a linked song's title and artist.</summary>
-    private static string? Named(TranscriptionResultDto result)
-    {
-        if (result.HymnMatch is { } hymn && !string.IsNullOrWhiteSpace(hymn.ShownTitle()))
-            return hymn.ShownTitle().Trim();
-        if (result.Source is { } source && !string.IsNullOrWhiteSpace(source.Title))
-            return source.Title.Trim() + (string.IsNullOrWhiteSpace(source.Artist) ? "" : " — " + source.Artist.Trim());
-        return null;
-    }
-
-    private async Task SendSheetAsync(WhatsAppMessage row, WhatsAppContact contact, Done done, CancellationToken ct)
+    private async Task SendSheetAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppSheet done, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         var result = done.Result;
@@ -230,6 +181,20 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
                 Log(row, await _reply.DocumentAsync(contact, WhatsAppDocument.FromLink(WhatsAppReplies.HymnPdfUrl(_settings.Site, slug)),
                     slug + "-tonic-solfa.pdf", hymn.ShownTitle(), "hymn_pdf", ct), "hymn PDF");
         }
+
+        // Last, the tune played (or the line saying playback is Pro's). It never takes back what went before: a failure
+        // is said in the chat or logged, by its code alone.
+        try
+        {
+            var (outcome, played, code) = await _playback.SendAsync(contact, done, new WhatsAppPlaybackAsk(), afterSheet: true, null, ct);
+            if (played.IsFailure || outcome is WhatsAppPlaybackOutcome.Failed or WhatsAppPlaybackOutcome.DayUsed)
+                _logger.LogInformation("WhatsApp's playback for {MessageId}: {Outcome} {Code}.", row.Id, outcome,
+                    played.IsFailure ? played.Error.Code : code);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning("WhatsApp's playback for {MessageId} failed ({Kind}).", row.Id, ex.GetType().Name);
+        }
     }
 
     /// <summary>The kind an outgoing ready template is logged as.</summary>
@@ -240,7 +205,7 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
     /// job's result ("app?job=…" after the template's own address). Sent once: the row is answered when it goes, and
     /// tried again on the next run (three times in all) when it does not.
     /// </summary>
-    private async Task SendReadyTemplateAsync(WhatsAppMessage row, WhatsAppContact contact, Done done, CancellationToken ct)
+    private async Task SendReadyTemplateAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppSheet done, CancellationToken ct)
     {
         var now = _clock.UtcNow;
         var sent = await _reply.TemplateAsync(contact, _settings.ReadyTemplate, _settings.TemplateLanguage,
