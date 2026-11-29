@@ -1,0 +1,173 @@
+using System.Globalization;
+using System.Text;
+using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions.Dtos;
+using NoteFusion.Core.Solfa;
+
+namespace NoteFusion.Application.WhatsApp;
+
+/// <summary>
+/// What NoteFusion says in the chat. Pure, so the words and the sheet's layout are tested: WhatsApp's own marks only
+/// (<c>*bold*</c>, <c>_italic_</c>, <c>```monospace```</c>), short lines, never more than one message's 4096 characters.
+/// </summary>
+public static class WhatsAppReplies
+{
+    /// <summary>The sheet's text stays under this, so the link after the solfa always fits.</summary>
+    public const int SheetTextLimit = 3800;
+
+    public const string RestInPdf = "…the rest is in the PDF";
+
+    public static readonly IReadOnlyList<WhatsAppButton> HelpButtons =
+    [
+        new(WhatsAppRouter.LinkButton, "Link my account"),
+        new(WhatsAppRouter.HelpButton, "How it works"),
+    ];
+
+    public static string Help() =>
+        """
+        Hi! I'm *NoteFusion*. I write music out in Tonic Solfa.
+
+        Send me:
+        • a voice note of a tune (hum or sing it)
+        • a photo or PDF of sheet music (add the word *solfa* to read a page of tonic solfa)
+        • a YouTube, Spotify or Apple Music link
+        • a hymn's name, like _Amazing Grace_
+
+        Send *link* to connect your NoteFusion account, or *stop* to stop.
+        """;
+
+    public static string LinkAccount(string url) =>
+        $"Open this to connect WhatsApp to your NoteFusion account:\n{url}\n\nSign in, or create a free account there. The link works for a day.";
+
+    /// <summary>An unlinked contact whose free try is spent, or who sent what the free try cannot read.</summary>
+    public static string LinkToContinue(string reason, string url) =>
+        $"{reason}\n\nConnect a free NoteFusion account to keep going, and your sheets are kept in your library:\n{url}\n\nThe link works for a day.";
+
+    public const string FreeTryUsed = "You've had your free try here.";
+    public const string PagesNeedAccount = "Reading sheet music needs a free NoteFusion account.";
+
+    public const string Stopped = "Done: you won't get any more messages from NoteFusion here. Send *start* any time to begin again.";
+    public const string Started = "Welcome back! Send a voice note of a tune, a photo of sheet music, a song link or a hymn's name.";
+    public const string Thanks = "You're welcome! Send another tune any time. 🎵";
+    public const string SlowDown = "That's a lot of messages at once. Give me a little while, then send the rest again.";
+    public const string Unsupported = "I can't read that one. Send a voice note of a tune, a photo or PDF of sheet music, or a song link.";
+    public const string Writing = "Got it! Writing it out now. This usually takes under a minute.";
+    public const string DownloadFailed = "Sorry, I couldn't get that file from WhatsApp. Please send it again.";
+    public const string TookTooLong = "This one is taking much longer than it should, so I've stopped waiting for it. Please send it again.";
+
+    public static string TooLarge(long maxBytes) =>
+        $"That file is too large for me. Please send one under {maxBytes / (1024 * 1024)} MB.";
+
+    public const string JobFailed =
+        "I couldn't write that one out. A clear take works best: one voice or instrument, close to the phone, in a quiet room, for at least ten seconds. Please try again.";
+
+    public static string Linked() => "Linked to your NoteFusion account. Send a voice note any time, and the sheet is kept in your library.";
+
+    public static string HymnNotFound(string query) =>
+        $"I couldn't find a hymn called \"{query}\". Try its first line, or send a voice note of the tune.";
+
+    /// <summary>A hymn found by name: its title, first line, page and, after it, the others that matched.</summary>
+    public static string Hymn(string title, string firstLine, string url, IReadOnlyList<string> others)
+    {
+        var text = new StringBuilder();
+        text.Append('*').Append(title).Append('*');
+        if (!string.IsNullOrWhiteSpace(firstLine) && !string.Equals(firstLine.Trim(), title.Trim(), StringComparison.OrdinalIgnoreCase))
+            text.Append('\n').Append(firstLine.Trim());
+        text.Append("\nSolfa, words, staff and a piano: ").Append(url);
+        if (others.Count > 0)
+            text.Append("\n\nAlso: ").Append(string.Join(", ", others.Select(o => "*" + o + "*")))
+                .Append(". Send its name to get it.");
+        return text.ToString();
+    }
+
+    /// <summary>The hymn book version, after a sheet the engine recognised.</summary>
+    public static string HymnMatch(string title, string url) =>
+        $"This sounds like *{title}*. Here is the hymn book version:\n{url}";
+
+    /// <summary>"Doh is G · 3/4 · 92 BPM": the sheet's key as the solfa engine names its doh, the meter and the pace.</summary>
+    public static string Subtitle(TranscriptionResultDto result)
+    {
+        var parts = new List<string>();
+        if (KeyParser.Parse(result.Key) is { IsSuccess: true } key)
+            parts.Add(key.Value.DohHeader());
+        if (!string.IsNullOrWhiteSpace(result.TimeSignature))
+            parts.Add(result.TimeSignature.Trim());
+        if (result.Tempo > 0)
+            parts.Add(result.Tempo.ToString(CultureInfo.InvariantCulture) + " BPM");
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>The solfa grid's lines, its header line left out.</summary>
+    public static IReadOnlyList<string> SolfaLines(TranscriptionResultDto result)
+        => result.SolfaLines.Skip(1).Select(l => l.TrimEnd()).ToList();
+
+    /// <summary>
+    /// The sheet as one message: the title, its doh, meter and pace, the solfa in monospace (whole lines only, cut short
+    /// with <see cref="RestInPdf"/> to stay under <see cref="SheetTextLimit"/>), then the link and what it is for.
+    /// </summary>
+    public static string Sheet(string title, string subtitle, IReadOnlyList<string> lines, string linkLine)
+    {
+        var head = new StringBuilder();
+        head.Append("🎵 *").Append(title).Append('*');
+        if (subtitle.Length > 0)
+            head.Append('\n').Append(subtitle);
+        head.Append("\n\n");
+        var foot = "\n\n" + linkLine;
+
+        var room = SheetTextLimit - head.Length - foot.Length - "``````".Length - 2;
+        var body = new StringBuilder();
+        var shown = 0;
+        foreach (var line in lines)
+        {
+            var add = (body.Length > 0 ? 1 : 0) + line.Length;
+            // Room is kept for the "rest is in the PDF" line whenever a line might not be the last.
+            var reserve = shown < lines.Count - 1 ? RestInPdf.Length + 1 : 0;
+            if (body.Length + add + reserve > room)
+                break;
+            if (body.Length > 0)
+                body.Append('\n');
+            body.Append(line);
+            shown++;
+        }
+
+        var text = new StringBuilder(head.ToString());
+        if (body.Length > 0)
+            text.Append("```").Append(body).Append("```");
+        if (shown < lines.Count)
+            text.Append('\n').Append(RestInPdf);
+        text.Append(foot);
+        return text.ToString();
+    }
+
+    public static string AccountLinkLine(string site, string jobId) =>
+        $"Hear it played, see the staff, fix notes and save it:\n{site}/app?job={Uri.EscapeDataString(jobId)}";
+
+    public static string PreviewLinkLine(string site) =>
+        $"Create a free account at {site}/app, then send *link* here, and your next ones are kept in your library.";
+
+    /// <summary>A PDF's file name: the title in lowercase words and hyphens, "-tonic-solfa.pdf" after it.</summary>
+    public static string PdfFileName(string title)
+    {
+        var slug = new StringBuilder();
+        foreach (var c in title.Normalize(NormalizationForm.FormD).ToLowerInvariant())
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark)
+                continue;
+            if (c is >= 'a' and <= 'z' or >= '0' and <= '9')
+                slug.Append(c);
+            else if (slug.Length > 0 && slug[^1] != '-')
+                slug.Append('-');
+            if (slug.Length >= 60)
+                break;
+        }
+        var name = slug.ToString().Trim('-');
+        return (name.Length == 0 ? "notefusion" : name) + "-tonic-solfa.pdf";
+    }
+
+    /// <summary>A hymn's printable solfa on the website.</summary>
+    public static string HymnPdfUrl(string site, string slug)
+    {
+        var s = Uri.EscapeDataString(slug);
+        return $"{site}/hymns/{s}/{s}-tonic-solfa.pdf";
+    }
+}

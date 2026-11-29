@@ -274,6 +274,30 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account, job, preview or payment and of someone coming online (`LastSeenMiddleware`): the console fetches `live` then,
   hidden tabs included, instead of every 15 s. One stream per tab: the Users page follows the same `changed` (and looks every 2 min for
   those who left), and a drafting batch's every move is its `blog` event (Recent drafting, a batch's progress).
+  WhatsApp (Meta's Cloud API, Graph `v27.0`; `Application/WhatsApp`, `Infrastructure/WhatsApp`, docs/DEPLOYMENT.md §3.6;
+  off unless `WhatsApp__Enabled` and `__PhoneNumberId|AccessToken|AppSecret|VerifyToken`, `WhatsAppSettings.Ready`, else
+  the webhook is a 404 and nothing is sent): `WhatsAppWebhookController` (`/api/whatsapp/webhook`: GET answers Meta's
+  `hub.challenge` for the verify token, POST checks `X-Hub-Signature-256` over the exact bytes, `WhatsAppSignature`, 401
+  else, stores and answers 200) has `IngestWhatsAppWebhookCommand` keep a `WhatsAppContact` per Meta user id (the BSUID,
+  `contacts.user_id`; the number when given, name, `LastInboundAtUtc`) and one `WhatsAppMessage` per `wamid` (unique, as
+  Meta redelivers for 36 h); `WhatsAppWorker` (rung by the interceptor's `Work.WhatsApp`, else 10 s) runs
+  `ProcessWhatsAppInboxCommand` (`WhatsAppRouter`, pure: help/hi/menu with two buttons, link, stop/start, thanks, a song
+  link via `SongLinks`, other text 2–80 characters a hymn by name from `HymnCatalogue` with its page and
+  `/hymns/<slug>/<slug>-tonic-solfa.pdf`, a voice note or audio a tune, a photo or PDF a page, caption "solfa"/"chords"/
+  "choir"; a first message greeted first; `MessagesPerContactPerHour` 20, then one "slow down" an hour; nothing after
+  STOP or outside the 24-hour window) and `FollowWhatsAppJobsCommand` (a settled job's solfa as monospace text cut at
+  whole lines under 3,800 characters, `WhatsAppReplies`, a PDF from `SolfaSheetPdf` (Skia, JetBrains Mono, OFL), the
+  hymn book version when `HymnMatch` names one; failed, timed out after 3 h or skipped once the window closed). A
+  transcription is sent with the same commands as a client's, acting for the contact through the scoped
+  `IActingIdentity`, which `CurrentUser` and `RequestDeviceFingerprint` read only with no request in flight (device
+  "whatsapp:" + BSUID): a linked account's `SubmitTranscriptionCommand`/`SubmitLinkTranscriptionCommand`
+  (`Idempotency-Key` "wa:" + wamid), an unlinked contact's one `SubmitPreviewCommand`/`SubmitPreviewLinkCommand` (a
+  page needs an account), a refused preview answered with the link. `link` keeps only a SHA-256 of a one-day token sent
+  as `/app?wa=<token>`, which web `app.js` keeps in `nf.web.waLink` (sessionStorage) and spends once signed in
+  (`POST /api/whatsapp/link`, `LinkWhatsAppCommand`: single use, `WHATSAPP_LINK_INVALID`/`_TAKEN`; `GET|DELETE
+  /api/whatsapp/me`); the link is let go (FK set null) when the account is erased. `GraphWhatsAppClient` over
+  `OutboundResilience.WhatsApp` (sends never retried, media reads once) logs ids and status codes only; the privacy
+  policy's "WhatsApp" says what is kept.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off

@@ -30,8 +30,9 @@ router = APIRouter(prefix="/v1")
 logger = logging.getLogger(__name__)
 
 # What a phone or a browser produces, as well as what a desktop exports. ``.webm`` is what
-# MediaRecorder gives in Chrome and Firefox, ``.mp4`` in Safari; both decode through ffmpeg.
-ACCEPTED_SUFFIXES = {".wav", ".flac", ".ogg", ".opus", ".mp3", ".m4a", ".aac", ".webm", ".mp4", ".mov", ".caf", ".weba"}
+# MediaRecorder gives in Chrome and Firefox, ``.mp4`` in Safari; both decode through ffmpeg. ``.amr`` is an older phone's
+# voice note, which WhatsApp passes on as it was recorded.
+ACCEPTED_SUFFIXES = {".wav", ".flac", ".ogg", ".opus", ".mp3", ".m4a", ".aac", ".webm", ".mp4", ".mov", ".caf", ".weba", ".amr"}
 
 #: Long enough for a GUID or the C# API's own id, short enough that a caller cannot
 #: pad the log file with one header.

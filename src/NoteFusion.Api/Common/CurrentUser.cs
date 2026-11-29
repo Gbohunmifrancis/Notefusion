@@ -13,17 +13,30 @@ namespace NoteFusion.Api.Common;
 public sealed class CurrentUser : ICurrentUser
 {
     private readonly IHttpContextAccessor _http;
+    private readonly IActingIdentity? _acting;
 
-    public CurrentUser(IHttpContextAccessor http) => _http = http;
+    public CurrentUser(IHttpContextAccessor http, IActingIdentity? acting = null)
+    {
+        _http = http;
+        _acting = acting;
+    }
 
     private ClaimsPrincipal? Principal => _http.HttpContext?.User;
 
-    public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true;
+    // With no request in flight (a background job such as the WhatsApp worker), whoever the job says it acts for; with
+    // one, the token alone, so nothing a client sends can reach the acting identity.
+    private bool Background => _http.HttpContext is null;
+
+    public bool IsAuthenticated => Background
+        ? _acting?.UserId is not null
+        : Principal?.Identity?.IsAuthenticated == true;
 
     public Guid? UserId
     {
         get
         {
+            if (Background)
+                return _acting?.UserId;
             var value = Principal?.FindFirstValue(JwtRegisteredClaimNames.Sub)
                         ?? Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
             return Guid.TryParse(value, out var id) ? id : null;

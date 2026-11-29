@@ -67,6 +67,8 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 // Ambient caller identity resolved from the JWT.
 builder.Services.AddHttpContextAccessor();
+// Who a background job acts as (the WhatsApp worker's contact), read only when no request is in flight.
+builder.Services.AddScoped<IActingIdentity, NoteFusion.Application.Common.ActingIdentity>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 // Ambient caller location, resolved from the forwarded chain. Registered here rather than in

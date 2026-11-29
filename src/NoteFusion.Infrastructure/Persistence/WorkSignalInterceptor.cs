@@ -110,6 +110,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case AdminSession: // an admin signed in: where from is looked up at once
                     staged.Work.Add(Work.AdminSessionPlaces);
                     break;
+                case WhatsAppMessage { Direction: WhatsAppDirection.In }: // someone messaged the WhatsApp number
+                    staged.Work.Add(Work.WhatsApp);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;

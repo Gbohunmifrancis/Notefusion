@@ -342,6 +342,22 @@ internal static class OutboundResilience
         BreakDuration = TimeSpan.FromMinutes(2),
     };
 
+    /// <summary>
+    /// Meta's WhatsApp Cloud API. A send is a POST that would reach the person twice if repeated, so it is never retried
+    /// here (the worker tries a reply again on its next run); the media reads (a file's address, then its bytes, up to
+    /// 20 MB) are GETs, retried once. The total covers the largest download on a slow day.
+    /// </summary>
+    public static readonly OutboundResilienceOptions WhatsApp = new()
+    {
+        Provider = OutboundProviders.WhatsApp,
+        AttemptTimeout = TimeSpan.FromSeconds(30),
+        ReadAttemptTimeout = TimeSpan.FromSeconds(30),
+        TotalTimeout = TimeSpan.FromSeconds(65),
+        MaxRetryAttempts = 1,
+        MinimumThroughput = 5,
+        BreakDuration = TimeSpan.FromMinutes(1),
+    };
+
     /// <summary>The scheduled posts' files (up to 95 MB) in and out of the file store: ten minutes, nothing repeated.</summary>
     public static readonly OutboundResilienceOptions SocialFiles = new()
     {

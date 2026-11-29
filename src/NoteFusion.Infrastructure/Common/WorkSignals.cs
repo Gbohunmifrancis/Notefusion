@@ -35,6 +35,9 @@ public enum Work
 
     /// <summary>An admin signed in (<see cref="AdminSession"/>): <c>AdminSessionPlaceWorker</c> looks up where from.</summary>
     AdminSessionPlaces,
+
+    /// <summary>Someone messaged the WhatsApp number (<see cref="WhatsAppMessage"/>, incoming): <c>WhatsAppWorker</c> answers at once.</summary>
+    WhatsApp,
 }
 
 /// <summary>
