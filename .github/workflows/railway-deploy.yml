@@ -204,6 +204,13 @@ jobs:
           SENTRY_DSN_API: ${{ vars.SENTRY_DSN_API || secrets.SENTRY_DSN_API }}
           SENTRY_API_TOKEN: ${{ vars.SENTRY_API_TOKEN || secrets.SENTRY_API_TOKEN }}
           SENTRY_ORG: ${{ vars.SENTRY_ORG || secrets.SENTRY_ORG }}
+          WHATSAPP_ENABLED: ${{ vars.WHATSAPP_ENABLED || secrets.WHATSAPP_ENABLED }}
+          WHATSAPP_PHONE_NUMBER_ID: ${{ vars.WHATSAPP_PHONE_NUMBER_ID || secrets.WHATSAPP_PHONE_NUMBER_ID }}
+          WHATSAPP_ACCESS_TOKEN: ${{ vars.WHATSAPP_ACCESS_TOKEN || secrets.WHATSAPP_ACCESS_TOKEN }}
+          WHATSAPP_APP_SECRET: ${{ vars.WHATSAPP_APP_SECRET || secrets.WHATSAPP_APP_SECRET }}
+          WHATSAPP_VERIFY_TOKEN: ${{ vars.WHATSAPP_VERIFY_TOKEN || secrets.WHATSAPP_VERIFY_TOKEN }}
+          WHATSAPP_READY_TEMPLATE: ${{ vars.WHATSAPP_READY_TEMPLATE || secrets.WHATSAPP_READY_TEMPLATE }}
+          WHATSAPP_REMINDER_TEMPLATE: ${{ vars.WHATSAPP_REMINDER_TEMPLATE || secrets.WHATSAPP_REMINDER_TEMPLATE }}
         run: python3 ops/env/sync.py ops/env/api.map "$RW_APP" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       # The worker first: the API it serves must never be newer than the worker it talks to for long.

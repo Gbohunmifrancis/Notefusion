@@ -2341,3 +2341,35 @@ export interface AdminSecurity {
   admins: AdminAccountSessions[];
   nowUtc: string;
 }
+
+/** GET /api/admin/whatsapp: the WhatsApp page. Numbers and kinds only, never a message's words or a secret. */
+export interface WhatsAppAnalytics {
+  /** On, with every secret present. */
+  ready: boolean;
+  /** The switch alone (WhatsApp__Enabled). */
+  enabled: boolean;
+  readyTemplateSet: boolean;
+  reminderTemplateSet: boolean;
+  totals: { contacts: number; linked: number; optedOut: number; remindersOn: number };
+  /** The last 14 UTC days, oldest first. */
+  days: { date: string; in: number; out: number }[];
+  jobs: { started: number; replied: number; failed: number; skipped: number; waiting: number };
+  templatesSent: number;
+  partTracksSent: number;
+  hymnLookups: number;
+  remindersSent: number;
+  topFailures: { code: string; count: number }[];
+  recent: WhatsAppConversation[];
+}
+
+export interface WhatsAppConversation {
+  contactId: string;
+  name: string | null;
+  /** "+234 •••• 1234", or null when Meta gave no number. */
+  number: string | null;
+  linked: boolean;
+  optedOut: boolean;
+  lastKind: string | null;
+  lastDirection: "in" | "out" | null;
+  lastAtUtc: string | null;
+}

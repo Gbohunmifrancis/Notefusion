@@ -61,6 +61,8 @@ public static class DependencyInjection
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);
         Social.SocialDependencyInjection.AddSocial(services, configuration);
+        // NoteFusion's WhatsApp number: the webhook's messages answered, transcribed and sent back (off until set up).
+        WhatsApp.WhatsAppDependencyInjection.AddWhatsApp(services, configuration);
 
         // The backups run in their own container (ops/backup); the API reads what they record, shows it on
         // System Health and alerts the admins when they fall behind.

@@ -162,5 +162,9 @@ public interface IApplicationDbContext
     /// <summary>Accounts an admin blocked from Notes, or whose automatic pause an admin cleared.</summary>
     DbSet<AssistantRestriction> AssistantRestrictions { get; }
 
+    /// <summary>People who messaged NoteFusion's WhatsApp number, and their messages in and out.</summary>
+    DbSet<WhatsAppContact> WhatsAppContacts { get; }
+    DbSet<WhatsAppMessage> WhatsAppMessages { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

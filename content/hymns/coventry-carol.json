@@ -1,0 +1,59 @@
+{
+  "title": "Coventry Carol",
+  "alsoKnownAs": [
+    "Lully, Lullay",
+    "O Sisters Too"
+  ],
+  "tune": "coventry-carol",
+  "text": [
+    {
+      "name": "Traditional English (the Pageant of the Shearmen and Tailors, Coventry)",
+      "traditional": true,
+      "role": "Words, written down by Robert Croo (1534)"
+    }
+  ],
+  "textPublished": 1825,
+  "category": "Christmas",
+  "occasions": [
+    "Christmas"
+  ],
+  "description": "The Coventry Carol in Tonic Solfa (doh is Bb, lah-based minor): the solfa with the words, staff notation, all three verses and a piano, for carol services.",
+  "about": [
+    "The Coventry Carol comes from the Pageant of the Shearmen and Tailors, a mystery play performed in Coventry in the sixteenth century. The women of Bethlehem sing it as a lullaby to their children before Herod's soldiers come, so it belongs to Holy Innocents' Day, 28 December, as much as to Christmas.",
+    "Robert Croo wrote the words down in 1534, and Thomas Mawdyke added the music in 1591. Many choirs sing the refrain, \"Lully, lulla, thou little tiny child, By by, lully, lullay\", before the verses. The tune is in a minor key and ends on a major chord's B natural, as the 1591 setting does."
+  ],
+  "underlay": "O sis-ters too, how may we do For to pre-serve this day This poor young-ling for whom we sing, By, by, lul-ly, lul-lay?",
+  "verses": [
+    {
+      "lines": [
+        "O sisters too, how may we do",
+        "For to preserve this day",
+        "This poor youngling for whom we sing,",
+        "By, by, lully, lullay?"
+      ]
+    },
+    {
+      "lines": [
+        "Herod the king, in his raging,",
+        "Chargèd he hath this day",
+        "His men of might, in his own sight,",
+        "All young children to slay."
+      ]
+    },
+    {
+      "lines": [
+        "That woe is me, poor child for thee!",
+        "And ever mourn and say,",
+        "For thy parting neither say nor sing,",
+        "By, by, lully, lullay."
+      ]
+    }
+  ],
+  "source": "The words as Robert Croo wrote them down (1534), modernised, as printed by Thomas Sharp (1825); tune from Wikipedia's score",
+  "licence": "Public domain: a traditional carol, written down in 1534 and printed in 1825.",
+  "credits": "Words traditional (Coventry, written down by Robert Croo, 1534); tune traditional (1591). Public domain.",
+  "updated": "2026-11-28",
+  "reviewed": false,
+  "reviewNotes": "Some books sing the fourth line \"for whom we do sing\", on two short notes in place of the one; this page keeps the tune's single note.",
+  "draft": false
+}

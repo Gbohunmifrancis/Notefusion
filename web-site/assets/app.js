@@ -454,6 +454,24 @@
   /** The address a director shares: the web app signs the singer in (or up), then joins them. */
   function inviteUrl(code) { return "https://notefusion.studio/app?join=" + encodeURIComponent(code); }
 
+  // ── A WhatsApp link: /app?wa=TOKEN (sent in the chat when someone types "link") ──
+  // Kept for this tab across the sign-in or sign-up, out of the address bar at once, and spent once signed in.
+  var WA_KEY = "nf.web.waLink";
+  (function rememberWhatsApp() {
+    var token = new URLSearchParams(location.search).get("wa");
+    if (!token) return;
+    try { sessionStorage.setItem(WA_KEY, token.slice(0, 200)); } catch (e) { /* private mode: the link is opened again */ }
+    dropParam("wa");
+  })();
+  function maybeLinkWhatsApp() {
+    var token = null;
+    try { token = sessionStorage.getItem(WA_KEY); sessionStorage.removeItem(WA_KEY); } catch (e) { /* nothing kept */ }
+    if (!token) return;
+    request("/api/whatsapp/link", { method: "POST", body: { token: token } })
+      .then(function () { track("Linked WhatsApp"); showToast("WhatsApp linked. Send a voice note to NoteFusion on WhatsApp any time."); })
+      .catch(function (err) { showToast((err && err.message) || "That WhatsApp link didn't work. Send \"link\" on WhatsApp for a new one."); });
+  }
+
   // ── Auth view ────────────────────────────────────────────────────────────
   /**
    * Drops the sheet, the job being followed and anything playing or recording, so the next person
@@ -2743,6 +2761,8 @@
       if (kept && !$("view-account").classList.contains("hidden")) renderAccount(); // drawn from the copy: now the answer
       // Signed in from a choir invite (or already signed in when it was opened): join now.
       maybeJoinFromInvite();
+      // Signed in from the link sent on WhatsApp: that WhatsApp number is this account's now.
+      maybeLinkWhatsApp();
       var upgradeTo = new URLSearchParams(location.search).get("upgrade");
       // The offer's email button (?offer=<key>&m=<token>), or the pricing page's card during an offer (&offer=<key>).
       var fromOffer = offerLinkKey;

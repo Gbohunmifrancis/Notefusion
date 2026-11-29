@@ -97,6 +97,7 @@ SAMPLES = {
     "webm": ["-c:a", "libopus"],
     "weba": ["-c:a", "libopus", "-f", "webm"],
     "caf": ["-c:a", "pcm_s16le"],
+    "amr": ["-c:a", "libopencore_amrnb", "-ar", "8000", "-ac", "1"],  # skipped where this ffmpeg cannot write it
 }
 
 

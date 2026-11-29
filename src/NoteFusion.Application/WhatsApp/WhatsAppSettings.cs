@@ -1,0 +1,59 @@
+namespace NoteFusion.Application.WhatsApp;
+
+/// <summary>
+/// NoteFusion's WhatsApp number on Meta's Cloud API (section "WhatsApp", <c>WhatsApp__*</c>; docs/DEPLOYMENT.md
+/// "WhatsApp"). Read by hand in Infrastructure so an unset variable (an empty string) keeps the default. Here rather than
+/// in Infrastructure because the replies need the site's address and the hourly cap, and the webhook needs to know
+/// whether it is on.
+/// </summary>
+public sealed class WhatsAppSettings
+{
+    /// <summary>The switch: off (the default), the webhook answers 404 and the worker sends nothing.</summary>
+    public bool Enabled { get; init; }
+
+    /// <summary>The business phone number's id in Meta (not the number itself): where messages are sent from.</summary>
+    public string PhoneNumberId { get; init; } = string.Empty;
+
+    /// <summary>A System User's permanent token with whatsapp_business_messaging and whatsapp_business_management.</summary>
+    public string AccessToken { get; init; } = string.Empty;
+
+    /// <summary>The Meta app's secret: every webhook is signed with it (<c>X-Hub-Signature-256</c>).</summary>
+    public string AppSecret { get; init; } = string.Empty;
+
+    /// <summary>Our own word, typed into Meta's webhook settings, which Meta echoes when it verifies the address.</summary>
+    public string VerifyToken { get; init; } = string.Empty;
+
+    public string ApiVersion { get; init; } = "v27.0";
+    public string GraphBaseUrl { get; init; } = "https://graph.facebook.com";
+
+    /// <summary>The website the replies link to (the result, the hymn pages and their PDFs, the account link).</summary>
+    public string SiteUrl { get; init; } = "https://notefusion.studio";
+
+    /// <summary>Messages one contact may send in an hour before the rest wait out the hour (one "slow down" an hour).</summary>
+    public int MessagesPerContactPerHour { get; init; } = 20;
+
+    /// <summary>
+    /// The approved template (WhatsApp Manager, category Utility) sent when a sheet is ready after the person's 24-hour
+    /// window has closed: body <c>{{1}}</c> the sheet's title, a URL button ending in <c>{{1}}</c> the job's path. Empty:
+    /// off, and such a sheet is not sent. Each one is charged by Meta.
+    /// </summary>
+    public string ReadyTemplate { get; init; } = string.Empty;
+
+    /// <summary>
+    /// The approved template for a practice reminder outside the window: body <c>{{1}}</c> the first name, <c>{{2}}</c> the
+    /// streak's days. Empty: off, and a reminder goes only inside the window, as a plain message.
+    /// </summary>
+    public string ReminderTemplate { get; init; } = string.Empty;
+
+    /// <summary>The templates' language code as approved ("en").</summary>
+    public string TemplateLanguage { get; init; } = "en";
+
+    /// <summary>Part tracks one contact may be sent in a day (a rolling 24 hours).</summary>
+    public int PartTracksPerContactPerDay { get; init; } = 10;
+
+    /// <summary>On, and every secret it needs present.</summary>
+    public bool Ready => Enabled
+        && PhoneNumberId.Length > 0 && AccessToken.Length > 0 && AppSecret.Length > 0 && VerifyToken.Length > 0;
+
+    public string Site => SiteUrl.TrimEnd('/');
+}

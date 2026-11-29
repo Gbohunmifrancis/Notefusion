@@ -24,6 +24,8 @@
     <!-- The Social page's carousel slides are drawn with these (SIL OFL 1.1, licences beside them). -->
     <EmbeddedResource Include="Social\Fonts\Archivo.ttf" LogicalName="NoteFusion.Fonts.Archivo.ttf" />
     <EmbeddedResource Include="Social\Fonts\InstrumentSans.ttf" LogicalName="NoteFusion.Fonts.InstrumentSans.ttf" />
+    <!-- The solfa lines of the PDFs sent on WhatsApp (JetBrains Mono, SIL OFL 1.1, its licence beside it). -->
+    <EmbeddedResource Include="WhatsApp\Fonts\JetBrainsMono-Regular.ttf" LogicalName="NoteFusion.Fonts.JetBrainsMono.ttf" />
   </ItemGroup>
 
   <ItemGroup>

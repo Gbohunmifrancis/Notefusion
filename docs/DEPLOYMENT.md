@@ -568,6 +568,75 @@ from `ads/*.toml` checked or created paused, and activate / pause / budget only 
 | `META_IG_ACTOR_ID` (var, optional) | The Instagram account the ads run as. |
 | `META_ADS_MAX_DAILY_USD` (var) | The most the active ad sets may spend a day together (20 when unset). |
 
+### 3.6 WhatsApp (people message NoteFusion's number)
+
+People message NoteFusion's WhatsApp business number: a voice note, an audio file, a photo or PDF of sheet music (with
+the word "solfa" for a tonic solfa page) or a song link becomes a transcription, and the sheet comes back in the chat as
+text, a PDF and a link to the full result; a hymn's name is answered with its page and PDF; a voice and a carol ("alto
+silent night", "all parts o holy night") is answered with that part's rehearsal track as a voice note, rendered by the
+worker (`POST /v1/render/part`, Ogg Opus); `help`, `link`, `stop`, `start`, `remind me` and `reminders off` are commands.
+An unlinked number gets the website's one anonymous preview (a recording or link only) and Silent Night's tracks;
+`link` sends a one-day `/app?wa=…` link that ties the number to a NoteFusion account, whose allowances (and carol pack or
+Pro) then apply. Code: `Application/WhatsApp`, `Infrastructure/WhatsApp` (`GraphWhatsAppClient`, `SolfaSheetPdf`,
+`WhatsAppWorker`), webhook `POST /api/whatsapp/webhook`; the console's page is Analytics › WhatsApp (`/whatsapp`,
+`GET /api/admin/whatsapp`). Off, the webhook answers 404 and nothing is sent.
+
+1. developers.facebook.com › My apps › Create app (type Business), add the **WhatsApp** product, and attach it to
+   NoteFusion's Meta Business portfolio. Business verification (Business settings › Security centre) must be done for
+   anything past the test number.
+2. WhatsApp › API setup: add the phone number (one not already on WhatsApp), verify it by SMS or call, and set its
+   display name ("NoteFusion"), which Meta reviews. Copy the **Phone number ID** (not the number).
+3. Business settings › Users › System users: a system user (Admin), the app and the WhatsApp account assigned, then
+   Generate token with `whatsapp_business_messaging` and `whatsapp_business_management`, expiry **Never**. Keep it
+   only as the GitHub secret below.
+4. App settings › Basic: the **App secret** (Show). Every webhook is signed with it.
+5. Choose a verify token: any long random word of our own (e.g. `openssl rand -hex 24`).
+6. Set the five settings below and deploy; then WhatsApp › Configuration › Webhook: callback URL
+   `https://api.notefusion.studio/api/whatsapp/webhook`, the verify token from step 5, Verify and save (the API answers
+   Meta's challenge only while on), and under Webhook fields subscribe to **messages**.
+7. Send the number "hi" from a phone: the welcome with its two buttons should come back within seconds.
+
+| GitHub var/secret | Container var | Default | Notes |
+|---|---|---|---|
+| `WHATSAPP_ENABLED` (var) | `WhatsApp__Enabled` | `false` | `true` turns it on once the four below are set. |
+| `WHATSAPP_PHONE_NUMBER_ID` (var) | `WhatsApp__PhoneNumberId` | — | The number's id from API setup. |
+| `WHATSAPP_ACCESS_TOKEN` (secret) | `WhatsApp__AccessToken` | — | The system user's permanent token. Never in chat or the repo. |
+| `WHATSAPP_APP_SECRET` (secret) | `WhatsApp__AppSecret` | — | Checks `X-Hub-Signature-256` on every delivery. |
+| `WHATSAPP_VERIFY_TOKEN` (secret) | `WhatsApp__VerifyToken` | — | Echoed to Meta when it checks the webhook address. |
+| `WHATSAPP_READY_TEMPLATE` (var) | `WhatsApp__ReadyTemplate` | — (off) | The approved "sheet ready" template's name, below. |
+| `WHATSAPP_REMINDER_TEMPLATE` (var) | `WhatsApp__ReminderTemplate` | — (off) | The approved practice reminder template's name, below. |
+
+All seven are read as a repository variable or a secret (either works); EC2's deploy (`deploy.yml`) and Railway's
+(`ops/env/api.map`) pass them on. Also read, with defaults: `WhatsApp__ApiVersion` (`v27.0`), `WhatsApp__SiteUrl`
+(`https://notefusion.studio`), `WhatsApp__MessagesPerContactPerHour` (20), `WhatsApp__TemplateLanguage` (`en`). The
+worker's line on System Health is `WhatsApp`; a failed delivery Meta reports is logged with Meta's error code.
+
+**The 24-hour window and templates.** Replies are free-form only within 24 hours of the person's last message (Meta's
+rule). Past it only an approved template may go, and Meta charges for each one delivered; nothing is sent past the
+window unless its template is set, and never to someone who sent STOP. Create both in WhatsApp Manager › Message
+templates › Create template, language English, then put each name in its variable once Meta approves it:
+
+- **Sheet ready** — category **Utility**, name `transcription_ready`. Body: `Your sheet *{{1}}* is ready in Tonic
+  Solfa.` (sample: `Amazing Grace`). Button: **Visit website**, text `Open it`, URL type **Dynamic**,
+  `https://notefusion.studio/{{1}}` (sample: `app?job=abc123`). Sent once, when a linked account's transcription
+  finishes after the window has closed: `{{1}}` the sheet's title, the button's `{{1}}` `app?job=<id>`. A preview (an
+  unlinked number) is never sent one.
+- **Practice reminder** — category **Utility** (Meta may move it to Marketing, which costs more), name
+  `practice_reminder`. Body, e.g.: `Hi {{1}}, Doh here! Your practice streak is {{2}} days. Two minutes of singing
+  today keeps it going.` (samples `Ada`, `3`). No button needed. Sent only to a linked number that sent `remind me`,
+  outside the window; inside it the reminder is a plain message in Doh's words.
+
+**Practice reminders.** `remind me` (a linked number only; others are sent the link first) turns them on and `reminders
+off` turns them off (`WhatsAppContact.RemindersFromUtc`; unlinking turns them off too). Every 10 minutes the worker
+sends one to each such number whose account has not practised today, during the account's reminder hour (the phone's
+setting, 19:00 by default) on its own time zone, once a local day, never 22:00–08:00; inside the window as text,
+outside it as the reminder template when set, else not at all.
+
+**Part tracks.** The carol pack's own rule decides (`CarolAccess`): Silent Night to anyone, every carol to Pro, a choir
+seat or the pack's owner. At most 10 tracks a number a day, and each message counts toward the hourly cap. The track is
+the web's: the part asked for loud with the others at 0.3 (or all four even), after a bar of clicks, in the book's key
+at full speed, Ogg Opus 32 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had no Opus encoder).
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

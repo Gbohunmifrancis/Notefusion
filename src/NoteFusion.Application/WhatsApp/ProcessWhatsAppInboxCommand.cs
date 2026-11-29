@@ -1,0 +1,490 @@
+using System.Text.Json.Nodes;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Assistant.Tools;
+using NoteFusion.Application.Carols;
+using NoteFusion.Application.Common.Errors;
+using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Preview;
+using NoteFusion.Application.Preview.Commands;
+using NoteFusion.Application.Transcriptions.Commands;
+using NoteFusion.Application.Practice.Reminders;
+using NoteFusion.Core.Entities;
+using NoteFusion.Core.Solfa;
+using NoteFusion.Shared.Results;
+
+namespace NoteFusion.Application.WhatsApp;
+
+/// <summary>
+/// Answers the WhatsApp messages the webhook stored, oldest first, a batch a run (<c>WhatsAppWorker</c>). Each is routed
+/// (<see cref="WhatsAppRouter"/>) and acted on: the help and its buttons, an account link, STOP and START, a hymn by
+/// name with its page and PDF, a carol's part track (rendered by the worker and sent as a voice note), practice reminders
+/// on or off, or a transcription. A recording, a page or a song link is sent as the website or the app
+/// sends it, with the same commands and so the same allowances, acting for the contact (<see cref="IActingIdentity"/>:
+/// the linked account, or none for the anonymous preview, from the device "whatsapp:" + their id); the sheet goes back
+/// when the job settles (<see cref="FollowWhatsAppJobsCommand"/>). A contact's very first message is greeted with the
+/// help first; past <see cref="WhatsAppSettings.MessagesPerContactPerHour"/> in an hour the rest wait unanswered (one
+/// "slow down" an hour); nothing is sent outside the 24-hour window or to someone who sent STOP.
+/// </summary>
+public sealed record ProcessWhatsAppInboxCommand : IRequest<WhatsAppInboxRun>;
+
+public sealed record WhatsAppInboxRun(int Handled, int Jobs, int Failed);
+
+public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<ProcessWhatsAppInboxCommand, WhatsAppInboxRun>
+{
+    public const int Batch = 20;
+
+    /// <summary>The largest file of each kind read: WhatsApp's own audio limit, the API's photo and PDF limits.</summary>
+    public const long MaxAudioBytes = 16 * 1024 * 1024;
+    public const long MaxImageBytes = 5 * 1024 * 1024;
+    public const long MaxPdfBytes = 20 * 1024 * 1024;
+
+    /// <summary>The device a contact's transcriptions are counted on, before it is hashed as any device id is.</summary>
+    public static string DeviceOf(WhatsAppContact contact) => "whatsapp:" + contact.UserKey;
+
+    private readonly IApplicationDbContext _db;
+    private readonly IWhatsAppClient _client;
+    private readonly ISender _sender;
+    private readonly IActingIdentity _acting;
+    private readonly IDateTimeProvider _clock;
+    private readonly ISecureTokenGenerator _tokens;
+    private readonly WhatsAppSettings _settings;
+    private readonly ILogger<ProcessWhatsAppInboxCommandHandler> _logger;
+    private readonly ITranscriptionApi _worker;
+    private readonly WhatsAppReplier _reply;
+
+    /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
+    public const string PartTrackKind = "part_track";
+
+    public ProcessWhatsAppInboxCommandHandler(
+        IApplicationDbContext db, IWhatsAppClient client, ISender sender, IActingIdentity acting, IDateTimeProvider clock,
+        ISecureTokenGenerator tokens, WhatsAppSettings settings, ITranscriptionApi worker,
+        ILogger<ProcessWhatsAppInboxCommandHandler> logger)
+    {
+        _worker = worker;
+        _db = db;
+        _client = client;
+        _sender = sender;
+        _acting = acting;
+        _clock = clock;
+        _tokens = tokens;
+        _settings = settings;
+        _logger = logger;
+        _reply = new WhatsAppReplier(db, client, clock);
+    }
+
+    public async Task<WhatsAppInboxRun> Handle(ProcessWhatsAppInboxCommand request, CancellationToken ct)
+    {
+        var due = await _db.WhatsAppMessages
+            .Where(m => m.Direction == WhatsAppDirection.In && m.Status == WhatsAppMessageStatus.Received)
+            .OrderBy(m => m.CreatedAtUtc)
+            .Take(Batch)
+            .ToListAsync(ct);
+
+        int handled = 0, jobs = 0, failed = 0;
+        foreach (var row in due)
+        {
+            var contact = await _db.WhatsAppContacts.FirstAsync(c => c.Id == row.ContactId, ct);
+            row.Begin(_clock.UtcNow);
+            try
+            {
+                await HandleAsync(row, contact, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "A WhatsApp message could not be handled ({MessageId}).", row.Id);
+                row.Fail(_clock.UtcNow, "ERROR");
+            }
+            finally
+            {
+                _acting.UserId = null;
+                _acting.DeviceId = null;
+            }
+            await _db.SaveChangesAsync(ct);
+
+            handled++;
+            if (row.Status == WhatsAppMessageStatus.Waiting) jobs++;
+            if (row.Status == WhatsAppMessageStatus.Failed) failed++;
+        }
+        return new WhatsAppInboxRun(handled, jobs, failed);
+    }
+
+    private async Task HandleAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var intent = WhatsAppRouter.Route(row, contact.OptedOut);
+        if (intent.Kind == WhatsAppIntentKind.Ignore)
+        {
+            row.Skip(now, "opted out");
+            return;
+        }
+        if (!contact.InWindow(now))
+        {
+            // Stored while we were down for more than a day: a free-form reply may no longer be sent.
+            row.Skip(now, "window closed");
+            return;
+        }
+
+        if (intent.Kind is not (WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start) && await OverCapAsync(row, contact, ct))
+        {
+            var hourAgo = now.AddHours(-1);
+            var told = await _db.WhatsAppMessages.AnyAsync(
+                m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.Type == "slow_down" && m.CreatedAtUtc >= hourAgo, ct);
+            if (!told)
+                await _reply.TextAsync(contact, WhatsAppReplies.SlowDown, "slow_down", ct);
+            row.Skip(now, CapReason);
+            return;
+        }
+
+        // Someone new is told what this is before their first message is answered.
+        if (intent.Kind is not (WhatsAppIntentKind.Help or WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start)
+            && !await _db.WhatsAppMessages.AnyAsync(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out, ct))
+            await _reply.ButtonsAsync(contact, WhatsAppReplies.Help(), WhatsAppReplies.HelpButtons, "welcome", ct);
+
+        switch (intent.Kind)
+        {
+            case WhatsAppIntentKind.Help:
+                Answered(row, await _reply.ButtonsAsync(contact, WhatsAppReplies.Help(), WhatsAppReplies.HelpButtons, "help", ct));
+                break;
+            case WhatsAppIntentKind.Link:
+                var url = WhatsAppReplier.IssueLink(contact, _tokens, _settings, now);
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.LinkAccount(url), "link", ct));
+                break;
+            case WhatsAppIntentKind.Stop:
+                contact.OptOut(now);
+                await _reply.TextAsync(contact, WhatsAppReplies.Stopped, "stop", ct);
+                row.MarkReplied(now); // opted out whether or not the confirmation went: never sent again
+                break;
+            case WhatsAppIntentKind.Start:
+                contact.OptIn();
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Started, "start", ct));
+                break;
+            case WhatsAppIntentKind.Thanks:
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Thanks, "thanks", ct));
+                break;
+            case WhatsAppIntentKind.Unsupported:
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
+                break;
+            case WhatsAppIntentKind.HymnLookup:
+                await HymnAsync(row, contact, intent.Query!, ct);
+                break;
+            case WhatsAppIntentKind.AudioJob or WhatsAppIntentKind.ScoreJob:
+                await MediaJobAsync(row, contact, intent, ct);
+                break;
+            case WhatsAppIntentKind.LinkJob:
+                await LinkJobAsync(row, contact, intent.Url!, ct);
+                break;
+            case WhatsAppIntentKind.PartTrack:
+                await PartTrackAsync(row, contact, intent, ct);
+                break;
+            case WhatsAppIntentKind.RemindersOn:
+                await RemindersOnAsync(row, contact, ct);
+                break;
+            case WhatsAppIntentKind.RemindersOff:
+                contact.RemindersOff();
+                Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.RemindersOff, "reminders_off", ct));
+                break;
+        }
+    }
+
+    private const string CapReason = "hourly cap";
+
+    /// <summary>
+    /// Whether the contact has had their hour's allowance already: messages of the last hour answered before this one
+    /// (those held back by the cap itself not counted, so the allowance comes back as the hour moves on).
+    /// </summary>
+    private async Task<bool> OverCapAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        var hourAgo = _clock.UtcNow.AddHours(-1);
+        var handled = await _db.WhatsAppMessages.CountAsync(
+            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.In && m.Id != row.Id && m.CreatedAtUtc >= hourAgo
+                 && m.Status != WhatsAppMessageStatus.Received && m.Status != WhatsAppMessageStatus.Processing
+                 && (m.Error == null || m.Error != CapReason), ct);
+        return handled >= Math.Max(1, _settings.MessagesPerContactPerHour);
+    }
+
+    /// <summary>A reply that went answers the row; one that did not puts it back for the next run, three times at most.</summary>
+    private void Answered(WhatsAppMessage row, Result sent)
+    {
+        if (sent.IsSuccess)
+        {
+            row.MarkReplied(_clock.UtcNow);
+            return;
+        }
+        if (!row.SendFailed(_clock.UtcNow, sent.Error.Code))
+            row.Requeue();
+    }
+
+    // ------------------------------------------------------------------ hymns by name
+
+    private async Task HymnAsync(WhatsAppMessage row, WhatsAppContact contact, string query, CancellationToken ct)
+    {
+        var hymns = FindHymns(query);
+        if (hymns.Count == 0)
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.HymnNotFound(query), "hymn_none", ct));
+            return;
+        }
+
+        var best = hymns[0];
+        var page = $"{_settings.Site}/hymns/{Uri.EscapeDataString(best.Slug)}";
+        var text = WhatsAppReplies.Hymn(best.Title, best.FirstLine, page, hymns.Skip(1).Select(h => h.Title).ToList());
+        var sent = await _reply.TextAsync(contact, text, "hymn", ct);
+        Answered(row, sent);
+        if (sent.IsSuccess)
+            await _reply.DocumentAsync(contact, WhatsAppDocument.FromLink(WhatsAppReplies.HymnPdfUrl(_settings.Site, best.Slug)),
+                best.Slug + "-tonic-solfa.pdf", best.Title, "hymn_pdf", ct);
+    }
+
+    public sealed record FoundHymn(string Slug, string Title, string FirstLine);
+
+    private static readonly HashSet<string> QueryStop = ["the", "and", "for", "with", "hymn", "song", "solfa", "tonic", "please", "send", "you"];
+
+    /// <summary>
+    /// Up to three hymns or words pages (never a piece, which has no page) whose title or first line holds at least half
+    /// of the query's words, so a chat line that merely shares one word with a title is not answered with a hymn.
+    /// </summary>
+    public static IReadOnlyList<FoundHymn> FindHymns(string query)
+    {
+        var catalogue = HymnCatalogue.Load();
+        var words = Words(query).Where(w => w.Length >= 3 && !QueryStop.Contains(w)).Distinct().ToList();
+        var found = new List<FoundHymn>();
+        if (catalogue.Find(query, null, null, null, 10) is not JsonArray hits)
+            return found;
+        foreach (var hit in hits.OfType<JsonObject>())
+        {
+            var slug = (string?)hit["slug"] ?? "";
+            var story = catalogue.Story(slug);
+            var kind = story.IsSuccess ? (string?)story.Value["kind"] : null;
+            if (kind is not ("hymn" or "words") || string.IsNullOrWhiteSpace((string?)hit["url"]))
+                continue;
+            var title = (string?)hit["title"] ?? slug;
+            var firstLine = (string?)hit["firstLine"] ?? "";
+            if (words.Count > 0)
+            {
+                var have = Words(title + " " + firstLine);
+                var matched = words.Count(w => have.Any(h => h.StartsWith(w, StringComparison.Ordinal)));
+                if (matched * 2 < words.Count)
+                    continue;
+            }
+            found.Add(new FoundHymn(slug, title, firstLine));
+            if (found.Count == 3)
+                break;
+        }
+        return found;
+    }
+
+    private static List<string> Words(string text)
+        => System.Text.RegularExpressions.Regex.Split(text.ToLowerInvariant(), @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToList();
+
+    // ------------------------------------------------------------------ part tracks
+
+    /// <summary>
+    /// A carol's part track: found by name, allowed by the carol pack's own rule (<see cref="CarolAccess"/>: the free
+    /// carol to anyone, every carol to Pro, a choir seat or the pack's owner; an unlinked contact is nobody's account),
+    /// at most <see cref="WhatsAppSettings.PartTracksPerContactPerDay"/> a day, rendered by the worker and sent as a voice
+    /// note (an audio file when the worker answers MP3), then a line saying what it is.
+    /// </summary>
+    private async Task PartTrackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var query = intent.Query!;
+        var voice = intent.Voice ?? WhatsAppRouter.AllVoices;
+        if (WhatsAppCarols.Find(query) is not { } carol)
+        {
+            Answered(row, await _reply.TextAsync(contact,
+                WhatsAppReplies.CarolNotFound(query, WhatsAppCarols.SuggestedTitles(), _settings.Site), "carol_none", ct));
+            return;
+        }
+
+        if (carol.Slug != CarolCatalogue.FreeSlug
+            && !CarolAccess.HasEveryCarol(await CarolAccess.ForAsync(_db, _clock, contact.UserId, ct)))
+        {
+            var link = contact.UserId is null ? IssueLink(contact) : null;
+            await _reply.TextAsync(contact, WhatsAppReplies.CarolNeedsPack(carol.Title, _settings.Site, link), "carol_pack", ct);
+            row.Fail(now, CarolErrors.PackRequired.Code);
+            return;
+        }
+
+        var dayAgo = now.AddDays(-1);
+        var today = await _db.WhatsAppMessages.CountAsync(
+            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.Type == PartTrackKind && m.CreatedAtUtc >= dayAgo, ct);
+        if (today >= Math.Max(1, _settings.PartTracksPerContactPerDay))
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PartTracksDayUsed, "part_day_used", ct);
+            row.Fail(now, "PART_TRACKS_DAY_USED");
+            return;
+        }
+
+        // A track takes the worker a second or two: "typing…" meanwhile.
+        if (row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+        var rendered = await _worker.RenderPartAsync(WhatsAppCarols.Request(carol, voice), ct);
+        if (rendered.IsFailure)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.PartTrackFailed, "part_failed", ct);
+            row.Fail(now, rendered.Error.Code);
+            return;
+        }
+
+        var audio = rendered.Value;
+        var sent = await _reply.AudioAsync(contact, audio.Bytes, audio.ContentType, audio.IsVoiceNote, PartTrackKind, ct);
+        Answered(row, sent);
+        if (sent.IsFailure)
+            return;
+        var doh = KeyParser.Parse(carol.Key) is { IsSuccess: true } key ? key.Value.DohHeader() : "";
+        var note = WhatsAppReplies.PartTrackNote(WhatsAppCarols.VoiceLabel(voice), voice == WhatsAppRouter.AllVoices, carol.Title, doh);
+        var told = await _reply.TextAsync(contact, note, "part_note", ct);
+        if (told.IsFailure)
+            _logger.LogWarning("WhatsApp's part track note for {MessageId} did not go: {Code}.", row.Id, told.Error.Code);
+    }
+
+    // ------------------------------------------------------------------ practice reminders
+
+    /// <summary>Reminders on, for a linked contact (they follow its account's practice); unlinked, the link first.</summary>
+    private async Task RemindersOnAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        if (contact.UserId is not { } userId)
+        {
+            Answered(row, await _reply.TextAsync(contact,
+                WhatsAppReplies.LinkToContinue(WhatsAppReplies.RemindersNeedAccount, IssueLink(contact)), "link", ct));
+            return;
+        }
+        var hour = await _db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.PracticeReminderHour).FirstOrDefaultAsync(ct);
+        contact.RemindersOn(_clock.UtcNow);
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.RemindersOn(PracticeReminderRules.HourOf(hour)), "reminders_on", ct));
+    }
+
+    // ------------------------------------------------------------------ transcriptions
+
+    private async Task MediaJobAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        var linked = contact.UserId;
+        if (intent.Kind == WhatsAppIntentKind.ScoreJob && linked is null)
+        {
+            // The website's anonymous preview reads recordings only.
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkToContinue(WhatsAppReplies.PagesNeedAccount, IssueLink(contact)), "link", ct);
+            row.Fail(now, "PAGE_NEEDS_ACCOUNT");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(row.MediaId))
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
+            return;
+        }
+
+        if (row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+
+        var mime = (row.MimeType ?? "").Split(';')[0].Trim().ToLowerInvariant();
+        var max = intent.Kind == WhatsAppIntentKind.AudioJob
+            ? linked is null ? PreviewLimits.MaxUploadBytes : MaxAudioBytes
+            : mime == "application/pdf" ? MaxPdfBytes : MaxImageBytes;
+        var media = await _client.DownloadMediaAsync(row.MediaId, max, ct);
+        if (media.IsFailure)
+        {
+            var tooLarge = media.Error.Code == WhatsAppErrors.MediaTooLarge.Code;
+            await _reply.TextAsync(contact, tooLarge ? WhatsAppReplies.TooLarge(max) : WhatsAppReplies.DownloadFailed, "media_failed", ct);
+            row.Fail(now, media.Error.Code);
+            return;
+        }
+
+        var ext = Extension(media.Value.MimeType, row.FileName) ?? Extension(row.MimeType, row.FileName);
+        if (ext is null || (intent.Kind == WhatsAppIntentKind.AudioJob) != AudioExtensions.Contains(ext))
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Unsupported, "unsupported", ct));
+            return;
+        }
+
+        var fileName = "whatsapp-" + row.Id.ToString("N")[..8] + ext;
+        using var stream = new MemoryStream(media.Value.Bytes, writable: false);
+        ActAs(contact);
+        Result<string> submitted = linked is not null
+            ? await _sender.Send(new SubmitTranscriptionCommand(
+                stream, fileName, intent.Mode, null, null,
+                ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length,
+                IdempotencyKey: IdempotencyKey(row), SolfaPage: intent.SolfaPage), ct)
+            : await _sender.Send(new SubmitPreviewCommand(
+                stream, fileName, Mode: intent.Mode, ContentType: media.Value.MimeType, SizeBytes: media.Value.Bytes.Length), ct);
+        await SubmittedAsync(row, contact, submitted, ct);
+    }
+
+    private async Task LinkJobAsync(WhatsAppMessage row, WhatsAppContact contact, string url, CancellationToken ct)
+    {
+        if (row.WaMessageId is { } wamid)
+            await _client.MarkReadAsync(wamid, typing: true, ct);
+        ActAs(contact);
+        Result<string> submitted = contact.UserId is not null
+            ? await _sender.Send(new SubmitLinkTranscriptionCommand(url, Core.Enums.TranscriptionMode.Melody, null, null), ct)
+            : await _sender.Send(new SubmitPreviewLinkCommand(url), ct);
+        await SubmittedAsync(row, contact, submitted, ct);
+    }
+
+    private async Task SubmittedAsync(WhatsAppMessage row, WhatsAppContact contact, Result<string> submitted, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        if (submitted.IsSuccess)
+        {
+            row.WaitFor(submitted.Value, isPreview: contact.UserId is null, now);
+            await _reply.TextAsync(contact, WhatsAppReplies.Writing, "writing", ct);
+            return;
+        }
+
+        var error = submitted.Error;
+        // The free try is spent (or this device has an account's jobs): the way on is an account.
+        var reply = contact.UserId is null && error.Code == TranscriptionErrors.PreviewLimitReached.Code
+            ? WhatsAppReplies.LinkToContinue(WhatsAppReplies.FreeTryUsed, IssueLink(contact))
+            : error.Message; // every refusal is a plain sentence written for the person
+        await _reply.TextAsync(contact, reply, "refused", ct);
+        row.Fail(now, error.Code);
+    }
+
+    private string IssueLink(WhatsAppContact contact) => WhatsAppReplier.IssueLink(contact, _tokens, _settings, _clock.UtcNow);
+
+    /// <summary>
+    /// The submit commands read the caller off the acting identity while no request is in flight: the linked account,
+    /// or nobody, on the contact's own device.
+    /// </summary>
+    private void ActAs(WhatsAppContact contact)
+    {
+        _acting.UserId = contact.UserId;
+        _acting.DeviceId = DeviceOf(contact);
+    }
+
+    /// <summary>A redelivered or retried message is handed the job its first submit started, never a second.</summary>
+    private static string? IdempotencyKey(WhatsAppMessage row)
+        => row.WaMessageId is { } id ? "wa:" + id : null;
+
+    private static readonly HashSet<string> AudioExtensions = [".ogg", ".opus", ".m4a", ".mp3", ".aac", ".amr", ".wav", ".flac", ".webm"];
+
+    /// <summary>The file name's extension the worker reads a file by, from its media type (or the name it was sent with).</summary>
+    public static string? Extension(string? mimeType, string? fileName)
+    {
+        var mime = (mimeType ?? "").Split(';')[0].Trim().ToLowerInvariant();
+        var ext = mime switch
+        {
+            "audio/ogg" or "audio/opus" => ".ogg",
+            "audio/mp4" or "audio/x-m4a" or "audio/m4a" => ".m4a",
+            "audio/mpeg" or "audio/mp3" => ".mp3",
+            "audio/aac" => ".aac",
+            "audio/amr" => ".amr",
+            "audio/wav" or "audio/x-wav" or "audio/wave" => ".wav",
+            "audio/flac" or "audio/x-flac" => ".flac",
+            "audio/webm" => ".webm",
+            "image/jpeg" or "image/jpg" => ".jpg",
+            "image/png" => ".png",
+            "image/webp" => ".webp",
+            "application/pdf" => ".pdf",
+            _ => null,
+        };
+        if (ext is not null)
+            return ext;
+        var named = Path.GetExtension(fileName ?? "").ToLowerInvariant();
+        return named is ".ogg" or ".opus" or ".m4a" or ".mp3" or ".aac" or ".amr" or ".wav" or ".flac" or ".webm"
+            or ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf"
+            ? named == ".jpeg" ? ".jpg" : named
+            : null;
+    }
+}

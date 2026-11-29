@@ -70,6 +70,7 @@ import type {
   TranscriptionLogPage,
   WebhookStatus,
   ListenAnalytics,
+  WhatsAppAnalytics,
   NotesAnalytics,
   NotesDeclined,
   NotesFlag,
@@ -626,6 +627,10 @@ export const clearNotesPause = (userId: string) =>
 /** The Listen from anywhere page: takes, ways in, endings, reminders, settings and Pro locks over a window. */
 export const getListenAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>
   request<ListenAnalytics>(`/api/admin/analytics/listen${query({ from, to })}`, signal ? { signal } : {});
+
+/** The WhatsApp page: set up or not, contacts, messages a day, what was sent and the latest conversations (masked). */
+export const getWhatsAppAnalytics = (signal?: AbortSignal) =>
+  request<WhatsAppAnalytics>("/api/admin/whatsapp", signal ? { signal } : {});
 
 /** The Hymns recognised page: which hymns takes matched, how often, by whom, and how many kept the hymnbook version. */
 export const getRecognisedHymns = (from?: string, to?: string, includeInternal?: boolean, signal?: AbortSignal) =>

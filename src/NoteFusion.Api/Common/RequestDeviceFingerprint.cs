@@ -37,8 +37,13 @@ public sealed class RequestDeviceFingerprint : IDeviceFingerprint
         ["null", "undefined", "unknown", "0", "9774d56d682e549c"];
 
     private readonly IHttpContextAccessor _http;
+    private readonly IActingIdentity? _acting;
 
-    public RequestDeviceFingerprint(IHttpContextAccessor http) => _http = http;
+    public RequestDeviceFingerprint(IHttpContextAccessor http, IActingIdentity? acting = null)
+    {
+        _http = http;
+        _acting = acting;
+    }
 
     public string? Current
     {
@@ -46,7 +51,9 @@ public sealed class RequestDeviceFingerprint : IDeviceFingerprint
         {
             var context = _http.HttpContext;
             if (context is null)
-                return null; // no request in flight (a background job, a test)
+                // No request in flight: the device a background job acts from (the WhatsApp worker's contact), hashed as
+                // the header is, or none (any other job, a test).
+                return _acting?.DeviceId is { } acting ? Hash(acting) : null;
 
             return Hash(context.Request.Headers[HeaderName].ToString());
         }

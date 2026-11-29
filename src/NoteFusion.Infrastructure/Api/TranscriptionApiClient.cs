@@ -646,6 +646,59 @@ internal sealed partial class TranscriptionApiClient(
         }
     }
 
+    /// <summary>The largest track read back: WhatsApp's own audio limit.</summary>
+    internal const int MaxRenderedBytes = 16 * 1024 * 1024;
+
+    public async Task<Result<RenderedAudio>> RenderPartAsync(PartRenderRequest request, CancellationToken cancellationToken = default)
+    {
+        // A carol renders in a second or two; a worker that takes far longer is not answering.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        try
+        {
+            var parts = new System.Text.Json.Nodes.JsonObject();
+            foreach (var (voice, rows) in request.Parts)
+            {
+                var list = new System.Text.Json.Nodes.JsonArray();
+                foreach (var row in rows)
+                    list.Add(new System.Text.Json.Nodes.JsonArray(row.Select(v => (System.Text.Json.Nodes.JsonNode?)v).ToArray()));
+                parts[voice] = list;
+            }
+            var gains = new System.Text.Json.Nodes.JsonObject();
+            foreach (var (voice, gain) in request.Gains)
+                gains[voice] = gain;
+            var body = new System.Text.Json.Nodes.JsonObject
+            {
+                ["tempo"] = request.Tempo,
+                ["time_signature"] = request.TimeSignature,
+                ["pickup_beats"] = request.PickupBeats,
+                ["parts"] = parts,
+                ["gains"] = gains,
+                ["count_in"] = request.CountIn,
+                ["speed"] = request.Speed,
+            };
+            using var content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+            using var response = await http.PostAsync("v1/render/part", content, timeout.Token);
+            if (!response.IsSuccessStatusCode)
+                return await RejectedAsync("Api.RenderPart", response, cancellationToken);
+            if (response.Content.Headers.ContentLength > MaxRenderedBytes)
+                return TranscriptionErrors.ServiceUnavailable;
+            var bytes = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+            if (bytes.Length == 0 || bytes.Length > MaxRenderedBytes)
+                return TranscriptionErrors.ServiceUnavailable;
+            var type = response.Content.Headers.ContentType?.MediaType ?? "audio/ogg";
+            return new RenderedAudio(bytes, type);
+        }
+        catch (HttpRequestException ex)
+        {
+            return Unreachable("Api.RenderPart", ex);
+        }
+        catch (Exception ex) when (OutboundFailure.IsUnanswered(ex, cancellationToken))
+        {
+            return Unreachable("Api.RenderPart", ex);
+        }
+    }
+
     internal static Result<TranscriptionJobDto> MapJob(string jobId, JobResponse wire)
     {
         var status = wire.Status.ToLowerInvariant() switch

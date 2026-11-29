@@ -1,0 +1,222 @@
+using NoteFusion.Application.Transcriptions;
+using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
+
+namespace NoteFusion.Application.WhatsApp;
+
+public enum WhatsAppIntentKind
+{
+    /// <summary>What NoteFusion does here, with the two buttons.</summary>
+    Help,
+
+    /// <summary>A link to connect their NoteFusion account.</summary>
+    Link,
+
+    Stop,
+    Start,
+
+    /// <summary>"thanks", "ok": a short word back rather than a hymn search.</summary>
+    Thanks,
+
+    /// <summary>Text that is not a command: a hymn's name or a line of it.</summary>
+    HymnLookup,
+
+    /// <summary>A song link in the text.</summary>
+    LinkJob,
+
+    /// <summary>A voice note or an audio file.</summary>
+    AudioJob,
+
+    /// <summary>A photo or a PDF of printed music.</summary>
+    ScoreJob,
+
+    /// <summary>A choir part's rehearsal track of a carol: <see cref="WhatsAppIntent.Voice"/> and the carol's name.</summary>
+    PartTrack,
+
+    /// <summary>"remind me": practice reminders on (a linked contact).</summary>
+    RemindersOn,
+
+    /// <summary>"reminders off": practice reminders off; everything else stays.</summary>
+    RemindersOff,
+
+    /// <summary>Something we cannot read (a sticker, a video, a location…).</summary>
+    Unsupported,
+
+    /// <summary>Nothing to do: an opted-out contact's message other than START.</summary>
+    Ignore,
+}
+
+/// <summary>What a message asks for, as <see cref="WhatsAppRouter.Route"/> reads it.</summary>
+public sealed record WhatsAppIntent(
+    WhatsAppIntentKind Kind,
+    string? Query = null,
+    string? Url = null,
+    TranscriptionMode Mode = TranscriptionMode.Melody,
+    bool SolfaPage = false,
+    string? Voice = null);
+
+/// <summary>
+/// Reads what an incoming WhatsApp message asks for. Pure, so every rule is a test: a few command words, a song link
+/// anywhere in the text, any other short text a hymn's name; a voice note or audio file is a tune, a photo or PDF a page
+/// of music (its caption saying "solfa" for a page of tonic solfa, "chords" or "choir" for those modes). An opted-out
+/// contact is heard only for START.
+/// </summary>
+public static class WhatsAppRouter
+{
+    public const int MinQueryLength = 2;
+    public const int MaxQueryLength = 80;
+
+    /// <summary>The reply buttons' ids (<see cref="WhatsAppReplies.HelpButtons"/>).</summary>
+    public const string LinkButton = "link";
+    public const string HelpButton = "help";
+
+    private static readonly HashSet<string> StopWords = ["stop", "unsubscribe"];
+    private static readonly HashSet<string> StartWords = ["start", "unstop"];
+    private static readonly HashSet<string> HelpWords = ["help", "hi", "hello", "hey", "menu", "?", "hallo", "good morning", "good evening", "good afternoon"];
+    private static readonly HashSet<string> LinkWords = ["link", "connect", "login", "log in", "sign in", "link my account"];
+    private static readonly HashSet<string> RemindOnWords =
+        ["remind me", "reminders on", "reminder on", "turn on reminders", "remind me to practise", "remind me to practice", "practice reminders", "practise reminders"];
+    private static readonly HashSet<string> RemindOffWords =
+        ["reminders off", "reminder off", "stop reminders", "stop reminding me", "no reminders", "turn off reminders"];
+
+    /// <summary>The voices a part track is asked for by, and "all" for every part even.</summary>
+    public const string AllVoices = "all";
+
+    private static readonly Dictionary<string, string> VoiceWords = new(StringComparer.Ordinal)
+    {
+        ["soprano"] = "soprano", ["sopranos"] = "soprano", ["alto"] = "alto", ["altos"] = "alto",
+        ["tenor"] = "tenor", ["tenors"] = "tenor", ["bass"] = "bass", ["basses"] = "bass",
+    };
+
+    /// <summary>Words around a part track's request that are not the carol's name ("part for", "track", "please").</summary>
+    private static readonly HashSet<string> PartFiller = ["part", "parts", "track", "tracks", "line", "voice", "for", "of", "please", "loud", "in", "-", ":"];
+
+    private static readonly HashSet<string> ThanksWords = ["thanks", "thank you", "thank you so much", "thanks a lot", "ok", "okay", "ok thanks", "great", "nice", "cool"];
+
+    private static readonly HashSet<string> PageImageTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+
+    public static WhatsAppIntent Route(WhatsAppMessage message, bool optedOut)
+    {
+        var words = Command(message.Text);
+        if (optedOut)
+            return message.Type == "text" && StartWords.Contains(words) ? new(WhatsAppIntentKind.Start) : new(WhatsAppIntentKind.Ignore);
+
+        switch (message.Type)
+        {
+            case "text":
+                return RouteText(message.Text);
+
+            case "interactive" or "button":
+                return words == LinkButton ? new(WhatsAppIntentKind.Link) : new(WhatsAppIntentKind.Help);
+
+            case "audio":
+                return new(WhatsAppIntentKind.AudioJob, Mode: ModeFrom(message.Text));
+
+            case "image":
+                return PageImageTypes.Contains(Mime(message.MimeType))
+                    ? Page(message.Text)
+                    : new(WhatsAppIntentKind.Unsupported);
+
+            case "document":
+                var mime = Mime(message.MimeType);
+                if (mime == "application/pdf" || PageImageTypes.Contains(mime))
+                    return Page(message.Text);
+                if (mime.StartsWith("audio/", StringComparison.Ordinal))
+                    return new(WhatsAppIntentKind.AudioJob, Mode: ModeFrom(message.Text));
+                return new(WhatsAppIntentKind.Unsupported);
+
+            default:
+                return new(WhatsAppIntentKind.Unsupported);
+        }
+    }
+
+    private static WhatsAppIntent RouteText(string? text)
+    {
+        var words = Command(text);
+        if (StopWords.Contains(words)) return new(WhatsAppIntentKind.Stop);
+        if (StartWords.Contains(words)) return new(WhatsAppIntentKind.Start);
+        if (HelpWords.Contains(words)) return new(WhatsAppIntentKind.Help);
+        if (LinkWords.Contains(words)) return new(WhatsAppIntentKind.Link);
+        if (ThanksWords.Contains(words)) return new(WhatsAppIntentKind.Thanks);
+        if (RemindOnWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOn);
+        if (RemindOffWords.Contains(words)) return new(WhatsAppIntentKind.RemindersOff);
+        if (SongLinks.TryExtract(text, out var url)) return new(WhatsAppIntentKind.LinkJob, Url: url);
+
+        if (PartTrack(text) is { } part) return part;
+
+        var query = (text ?? string.Empty).Trim();
+        return query.Length is >= MinQueryLength and <= MaxQueryLength
+            ? new(WhatsAppIntentKind.HymnLookup, Query: query)
+            : new(WhatsAppIntentKind.Help);
+    }
+
+    /// <summary>
+    /// "alto silent night", "soprano part for o holy night", "bass, joy to the world", "all parts silent night", "silent
+    /// night tenor": a voice (or "all parts", "all four") first or last, the carol's name the rest. Null when the text
+    /// names no voice or nothing beside it, so a hymn's name ("All hail the power") is still a hymn.
+    /// </summary>
+    public static WhatsAppIntent? PartTrack(string? text)
+    {
+        var words = System.Text.RegularExpressions.Regex.Split((text ?? string.Empty).ToLowerInvariant(), @"[^\p{L}\p{N}'’]+")
+            .Where(w => w.Length > 0)
+            .ToList();
+        if (words.Count < 2 || words.Count > 14)
+            return null;
+
+        string? voice = null;
+        if (VoiceWords.TryGetValue(words[0], out var first))
+        {
+            voice = first;
+            words.RemoveAt(0);
+        }
+        else if (words[0] == "all" && words[1] is "parts" or "four" or "voices" or "satb")
+        {
+            voice = AllVoices;
+            words.RemoveRange(0, 2);
+        }
+        else if (VoiceWords.TryGetValue(words[^1], out var last))
+        {
+            voice = last;
+            words.RemoveAt(words.Count - 1);
+        }
+        else if (words.Count >= 3 && words[^2] == "all" && words[^1] is "parts" or "four" or "voices" or "satb")
+        {
+            voice = AllVoices;
+            words.RemoveRange(words.Count - 2, 2);
+        }
+        if (voice is null)
+            return null;
+
+        while (words.Count > 0 && (PartFiller.Contains(words[0]) || words[0] is "parts" or "four" or "voices"))
+            words.RemoveAt(0);
+        while (words.Count > 0 && PartFiller.Contains(words[^1]))
+            words.RemoveAt(words.Count - 1);
+        var query = string.Join(' ', words);
+        return query.Length >= MinQueryLength ? new(WhatsAppIntentKind.PartTrack, Query: query, Voice: voice) : null;
+    }
+
+    private static WhatsAppIntent Page(string? caption)
+        => new(WhatsAppIntentKind.ScoreJob, Mode: TranscriptionMode.Melody, SolfaPage: CaptionWords(caption).Contains("solfa"));
+
+    private static TranscriptionMode ModeFrom(string? caption)
+    {
+        var words = CaptionWords(caption);
+        return words.Contains("chords") || words.Contains("chord") ? TranscriptionMode.Chords
+            : words.Contains("choir") ? TranscriptionMode.Choir
+            : TranscriptionMode.Melody;
+    }
+
+    /// <summary>The text as a command word: lowercased, spaces squeezed, closing punctuation dropped ("Help!" is help).</summary>
+    private static string Command(string? text)
+    {
+        var t = string.Join(' ', (text ?? string.Empty).Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return t == "?" ? t : t.TrimEnd('.', '!', '?', ',', ' ');
+    }
+
+    private static HashSet<string> CaptionWords(string? caption)
+        => System.Text.RegularExpressions.Regex.Split((caption ?? string.Empty).ToLowerInvariant(), @"[^\p{L}]+")
+            .Where(w => w.Length > 0)
+            .ToHashSet();
+
+    private static string Mime(string? mime) => (mime ?? string.Empty).Split(';')[0].Trim().ToLowerInvariant();
+}
