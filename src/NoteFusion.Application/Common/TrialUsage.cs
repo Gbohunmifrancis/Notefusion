@@ -91,7 +91,16 @@ public static class TrialUsage
             ? await open.CountAsync(j => accounts.Contains(j.UserId), ct)
             : await open.CountAsync(j => accounts.Contains(j.UserId) || j.DeviceFingerprint == deviceFingerprint, ct);
 
-        return charged + running;
+        // The free preview made before signing up is the week's free one (never the trial, FreeTrial.CountUsedAsync): one
+        // that came out this week, claimed by one of these accounts or made on this device. So a newcomer has the preview
+        // and the trial now, and the next free one on Friday, never three at once.
+        var previews = db.PreviewJobs.Where(p => p.Succeeded && p.CreatedAtUtc >= week);
+        var preview = deviceFingerprint is null
+            ? await previews.AnyAsync(p => p.ClaimedByUserId != null && accounts.Contains(p.ClaimedByUserId.Value), ct)
+            : await previews.AnyAsync(
+                p => (p.ClaimedByUserId != null && accounts.Contains(p.ClaimedByUserId.Value)) || p.DeviceFingerprint == deviceFingerprint, ct);
+
+        return charged + running + (preview ? 1 : 0);
     }
 
     /// <summary>
