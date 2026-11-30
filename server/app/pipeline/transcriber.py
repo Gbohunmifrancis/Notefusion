@@ -3545,6 +3545,58 @@ def _band_doubt(
     return [replace(e, alt_steps=st) for e, st in zip(events, steps)], [doh, *roots[:kept]]
 
 
+# A sung phrase starts after a silence this long (seconds).
+PHRASE_GAP_SEC = 0.25
+
+
+def _doh_from_vamp(
+    events: list[Event], fit: "vocal.ScaleFit", band: "chords.BeatEvidence", bpm: float, beat_origin: float,
+    shift: int = 0,
+) -> tuple[list[Event], "vocal.ScaleFit"] | None:
+    """A song's events and fit with the doh of its two-chord vamp's home chord, when the voice
+    fits that doh exactly as well as its own (a tie the tonal profile settled).
+
+    A hook that never sings the degree that tells a scale from the one a fourth away fits both
+    alike, and over an I-IV or i-iv vamp the chords read both ways too; the composed Afrobeats
+    songs' key reader took the vamp's other chord for home on 6 of 8.  ``chords.vamp_home`` reads
+    home off where the singer's phrases come in.  Only between the voice's own exactly tied
+    readings (``vocal.SCALE_FIT_TIE_RATIO``): a voice that is not tied keeps its doh whatever the
+    band says (R5).  Returns the fit unchanged when the vamp's home is the voice's own doh (so
+    the band's other readings stand aside), the notes written in the vamp's doh as a typed key's
+    are (``_rewrite_in_root``) when it is another tied one, and None otherwise.
+
+    Measured (``NF_SONG_VAMP_KEY=1``): the Afrobeats set's doh 28 -> 30 of 40 (dev 16 -> 17, held
+    out 12 -> 13), degree accuracy 0.671 -> 0.721, no doh moved off; of the six vamps the band
+    reader alone gets right, two reach here (the others are not ties, or their chords read on the
+    sheet's own beat grid no longer take turns evenly).  It answers on none of the studio songs
+    (real takes through the model, their simulated stems, the hymn songs).  Real songs' vamps were
+    not measured (the chart bench needs ``NF_CHART_REFS``), so it is off by default.
+    """
+    if fit.cost_margin > vocal.SCALE_FIT_TIE_RATIO or any(e.pyin_midi is None for e in events):
+        return None
+    ordered = sorted(events, key=lambda e: e.start)
+    phrases = [e.start for i, e in enumerate(ordered) if i == 0 or e.start - ordered[i - 1].end >= PHRASE_GAP_SEC]
+    home = chords.vamp_home(band, [(t - beat_origin) * bpm / 60.0 for t in phrases])
+    if home is None:
+        return None
+    if home == fit.root:
+        print(f"[notefusion] doh: the vamp comes home on {home}, the voice's own", flush=True)
+        return events, fit
+    untuned = [float(e.pyin_midi) + fit.offset for e in events]
+    costs, _offsets = vocal.root_costs(untuned, [e.end - e.start for e in events])
+    low = float(costs.min())
+    written = (home + shift) % 12
+    if float(costs[written]) > low * (1.0 + vocal.SCALE_FIT_TIE_RATIO) + vocal.SCALE_FIT_TIE:
+        return None
+    rewritten = _rewrite_in_root(events, fit, written, False)
+    if rewritten is None:
+        return None
+    print(f"[notefusion] doh: the vamp comes home on {home}, tied with the voice's {fit.root}", flush=True)
+    notes, offset = rewritten
+    rivals = (fit.root, *(r for r in fit.alternatives if r != home))
+    return notes, replace(fit, offset=offset, root=home, alternatives=rivals)
+
+
 def _tie_doubt(fit: "vocal.ScaleFit", roots: list[int]) -> bool:
     """Is a song's doh a tie the tonal profile settled, with the tied dohs on offer?
 
@@ -6236,12 +6288,25 @@ def _transcribe_wav(
                     chord_y, sr, bpm, beat_origin, evidence=band_evidence)
             except Exception as exc:  # noqa: BLE001 - the doh stays the voice's
                 print(f"[notefusion] band key skipped: {exc!r}", flush=True)
+        # A two-chord vamp settles a voice's exact tie on the chord the phrases come in on, and the
+        # band's other readings, which read the same vamp less well, stand aside (``_doh_from_vamp``).
+        vamp = (_doh_from_vamp(events, vocal_fit, band_evidence, bpm, beat_origin, shift)
+                if settings.song_vamp_key and band_evidence is not None else None)
+        if vamp is not None:
+            moved_by_vamp = vamp[1].root != vocal_fit.root
+            events, vocal_fit = vamp
+            band_key = None
+            if moved_by_vamp:
+                band_doubt = True
+                if alternative_roots and not harmony:
+                    events, alternative_roots = _key_alternatives(
+                        [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
         unsure = vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives
         settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
         if settled is not None:
             events, vocal_fit = settled
         moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift)
-                 if band_evidence is not None and settings.song_band_notes else None)
+                 if band_evidence is not None and settings.song_band_notes and vamp is None else None)
         if moved is not None:
             events, vocal_fit = moved
             # Taken from the band over the voice's own reading: asked about, the voice's on offer.

@@ -431,6 +431,16 @@ class Settings:
         return os.getenv("NF_SONG_TIE_DOUBT", "0").strip().lower() not in ("0", "false", "no")
 
     @property
+    def song_vamp_key(self) -> bool:
+        """Let a song's two-chord vamp settle which of its voice's exactly tied dohs is meant: the
+        chord the sung phrases come in on is home (``chords.vamp_home``, ``transcriber._doh_from_vamp``,
+        step 7c).  Never over a voice whose fit is not a tie.  Off until real songs are measured:
+        the composed Afrobeats songs' doh 28 -> 30 of 40, the studio songs unmoved (it never
+        answers there), the chart bench not run (``transcriber._doh_from_vamp``, ``chords.vamp_home``).
+        ``NF_SONG_VAMP_KEY=1`` turns it on."""
+        return os.getenv("NF_SONG_VAMP_KEY", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_scoops(self) -> bool:
         """Fold a song singer's slides onto notes into the notes (``vocal.absorb_scoops``)."""
         return os.getenv("NF_SONG_SCOOPS", "1").strip().lower() not in ("0", "false", "no")

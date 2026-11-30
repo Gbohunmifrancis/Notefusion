@@ -401,6 +401,37 @@ def test_tie_doubt_asks_only_about_a_tie_with_something_to_offer():
     assert transcriber._tie_doubt(near, [7])  # within SCALE_FIT_TIE_RATIO: the profile chose
 
 
+def test_doh_from_vamp_settles_only_the_voices_own_tie(monkeypatch):
+    events, fit = _pentatonic()
+    band = object()
+    other = next(r for r in (0, 5, 7) if r != fit.root)
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: other)
+    written, moved = transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0)
+    assert moved.root == other and fit.root in moved.alternatives
+    assert [e.pitch for e in written] == [e.pitch for e in events]  # every note is in both scales
+    # The vamp's home is the voice's own doh: unchanged, but answered (the band's rules stand aside).
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: fit.root)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) == (events, fit)
+    # A doh the voice does not fit as well, or no vamp, or a voice that is not tied: nothing.
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: 2)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) is None
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: None)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) is None
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: other)
+    assert transcriber._doh_from_vamp(events, replace(fit, cost_margin=0.3), band, 120.0, 0.0) is None
+
+
+def test_doh_from_vamp_reads_phrase_starts_on_the_band_grid(monkeypatch):
+    events, fit = _pentatonic()
+    # Two phrases: the notes 0.5 s apart with a 0.05 s gap run on; a 1 s rest starts another.
+    events = [replace(e, start=e.start + (1.0 if i >= 6 else 0.0), end=e.end + (1.0 if i >= 6 else 0.0))
+              for i, e in enumerate(events)]
+    seen = {}
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: seen.setdefault("beats", beats) and None)
+    transcriber._doh_from_vamp(events, fit, object(), 120.0, 0.5)
+    assert seen["beats"] == [-1.0, 7.0]  # (start - origin) at two beats a second
+
+
 # ── The melody floor ──────────────────────────────────────────────────────────
 
 
