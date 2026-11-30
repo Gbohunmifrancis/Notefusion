@@ -5614,7 +5614,14 @@ PICKUP_PRIOR = 0.05
 # of 48 held out (26), every held-out 4/4 still 4/4.  A take read at a dotted tempo level can
 # measure 1.7-2.8 whatever its meter, which is why the level is settled first
 # (``_PLAIN_NOTE_BEATS``).  The API tunes it per job from the meters users change (``tuning``).
-TRIPLE_LIFT = 1.1
+# Lowered to 1.05, the tuner's floor (``tuning.LIMITS``): on dev the 3/4 takes still in 4/4 at
+# the right level measured 1.05-1.10 and no 4/4 take at the right level passed 1.031, so 1.05
+# writes 3/4 right on 65 of the dev 3/4 takes where 1.1 did 56 (meter.exact 0.801 -> 0.820,
+# bars.all_right 0.668 -> 0.687, pickup.exact 0.777 -> 0.794; notes, degree and tempo level
+# unchanged).  Held out, once: meter.exact 0.786 -> 0.800 (3/4 right 33 -> 40 of 48, two 4/4
+# takes of one tune at 1.078 now 3/4), bars.all_right 0.661 -> 0.675, pickup.exact 0.728 -> 0.750.
+# The sung, instrument and song corpora have no take between 1.05 and 1.1 (songs need 1.5).
+TRIPLE_LIFT = 1.05
 
 # The same for a song's separated singer when the band does not mark its downbeats plainly: a
 # sung line over a band is syncopated, and its long notes fall off the bar lines often enough to
