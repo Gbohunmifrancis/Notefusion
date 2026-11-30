@@ -183,7 +183,7 @@
     els.opt.hidden = !(opts.meter && window.NfMeter);
     if (!els.opt.hidden) window.NfMeter.fill(els.beats);
     hook(opts, "track", "Recording started");
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
       rec.opening = false;
       rec.stream = stream; rec.chunks = [];
       var mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");

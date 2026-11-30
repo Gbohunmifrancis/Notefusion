@@ -1114,7 +1114,9 @@
       ? Promise.race([ctx.choir.loadPiano(audio).then(function () { return true; }, function () { return false; }),
           new Promise(function (resolve) { setTimeout(function () { resolve(false); }, PIANO_WAIT_MS); })])
       : Promise.resolve(false);
-    var mic = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    // Auto gain off, as the phone records: it flattens the level dips the marker reads. Kept on only under the live
+    // needle (pitch match, the range finder), which takes a frame under pitch-track.js's MIN_RMS as silence.
+    var mic = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: !!opts.live } });
     Promise.all([mic, piano]).then(function (got) {
       var stream = got[0];
       if (g !== gen || mine.cancelled || take !== mine) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
