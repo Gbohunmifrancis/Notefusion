@@ -146,3 +146,39 @@ def test_an_a_cappella_stem_is_never_gated():
     t = np.arange(int(8 * SR)) / SR
     stem = np.where(t >= 2.0, 0.3 * np.sin(2 * np.pi * 330.0 * t), 1e-4 * np.sin(2 * np.pi * 80.0 * t)).astype(np.float32)
     assert np.array_equal(_gate_bleed(stem, np.zeros_like(stem), SR), stem)
+
+
+def _band_audio(seconds: float = 12.0, sr: int = 22_050, bpm: float = 100.0) -> np.ndarray:
+    """A bass note on every downbeat of 4/4 and a chord on every beat."""
+    t = np.arange(int(seconds * sr)) / sr
+    y = np.zeros_like(t)
+    spb = 60.0 / bpm
+    for b in range(int(seconds / spb)):
+        at = int(b * spb * sr)
+        seg = t[: int(0.3 * sr)]
+        env = np.exp(-seg * 8)
+        if b % 4 == 0:
+            y[at: at + seg.size] += 0.6 * np.sin(2 * np.pi * 55 * seg)[: y.size - at] * env[: y.size - at]
+        for f in (262, 330, 392):
+            y[at: at + seg.size] += 0.15 * np.sin(2 * np.pi * f * seg)[: y.size - at] * env[: y.size - at]
+    return y.astype(np.float32)
+
+
+def test_the_backings_spectrogram_is_read_once_and_reused_to_the_bit(monkeypatch):
+    """The band's chords (``beat_evidence``) and its bars (``downbeats.read``) read one semitone spectrogram of the
+    same audio: the evidence keeps it, and the bars read from it are the bars read from a fresh one."""
+    from app.pipeline import chords
+
+    y, sr, bpm = _band_audio(), 22_050, 100.0
+    evidence = chords.beat_evidence(y, sr, bpm, 0.0)
+    assert np.array_equal(evidence.spectrogram, chords._semitone_spectrogram(y, sr))
+    fresh = downbeats.read(y, sr, 0.0, bpm, 0.0, 16.0)
+    calls = []
+    real = chords._semitone_spectrogram
+    monkeypatch.setattr(chords, "_semitone_spectrogram", lambda *a: calls.append(1) or real(*a))
+    reused = downbeats.read(y, sr, 0.0, bpm, 0.0, 16.0, spectrogram=evidence.spectrogram)
+    assert calls == []
+    assert np.array_equal(reused.halves, fresh.halves) and np.array_equal(reused.salience, fresh.salience)
+    assert reused.start == fresh.start
+    again = chords.beat_evidence(y, sr, bpm, 0.0, spectrogram=evidence.spectrogram)
+    assert calls == [] and np.array_equal(again.chroma, evidence.chroma) and np.array_equal(again.bass, evidence.bass)

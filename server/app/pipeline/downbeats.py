@@ -119,9 +119,10 @@ def _novelty(frames: np.ndarray, frame_t: np.ndarray, times: np.ndarray, span: f
 
 
 def read(y: np.ndarray, sr: int, origin_sec: float, bpm: float, first_beat: float, last_beat: float,
-         song_start: bool = True) -> BandAccents | None:
+         song_start: bool = True, spectrogram: np.ndarray | None = None) -> BandAccents | None:
     """The band's accents on the sheet's grid: beat ``b`` is at ``origin_sec + b * 60 / bpm`` in
-    ``y`` (the instrumental, mono).  None when the clip is too short to say anything."""
+    ``y`` (the instrumental, mono).  None when the clip is too short to say anything.  ``spectrogram``:
+    ``chords._semitone_spectrogram(y, sr)`` when the caller already has it (``BeatEvidence.spectrogram``)."""
     import librosa
 
     from app.pipeline import chords
@@ -145,7 +146,7 @@ def read(y: np.ndarray, sr: int, origin_sec: float, bpm: float, first_beat: floa
     centre = np.clip(np.searchsorted(low_t, times), 0, low.size - 1)
     peak = np.array([low[max(0, c - window): c + window + 1].max() for c in centre])
 
-    spec = chords._semitone_spectrogram(y, sr)
+    spec = chords._semitone_spectrogram(y, sr) if spectrogram is None else spectrogram
     spec_t = np.arange(spec.shape[1]) * chords._HOP / float(sr)
     pcs = (np.arange(spec.shape[0]) + chords._MIDI_LO) % 12
     upper, bass = np.zeros((12, spec.shape[1])), np.zeros((12, spec.shape[1]))

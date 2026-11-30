@@ -33,7 +33,7 @@ re, se, le) — the leading-tone chord it almost always is.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -126,6 +126,9 @@ class BeatEvidence:
     separated: np.ndarray
     silent: np.ndarray
     struck: np.ndarray
+    #: The audio's ``_semitone_spectrogram`` these were read from (None for a clip with no whole beat), kept so a
+    #: later reading of the same audio (``downbeats.read``) need not compute it again.
+    spectrogram: np.ndarray | None = field(default=None, repr=False, compare=False)
 
 
 # ── Evidence ──────────────────────────────────────────────────────────────────
@@ -184,10 +187,12 @@ def _beat_bounds(n_beats: int, bpm: float, beat_origin: float) -> np.ndarray:
 
 def beat_evidence(
     y: np.ndarray, sr: int, bpm: float, beat_origin: float, notes: Sequence | None = None,
+    spectrogram: np.ndarray | None = None,
 ) -> BeatEvidence:
     """Evidence for every whole beat from ``beat_origin`` to the end of the audio.
 
     ``notes`` are objects with ``start``, ``end`` (seconds), ``pitch`` (MIDI) and ``amp``.
+    ``spectrogram``: ``_semitone_spectrogram(y, sr)`` when the caller already has it.
     """
     duration = len(y) / float(sr)
     n_beats = max(0, int(np.ceil((duration - beat_origin) * bpm / 60.0 - 0.25)))
@@ -198,7 +203,7 @@ def beat_evidence(
 
     import librosa
 
-    spec = _semitone_spectrogram(y, sr)
+    spec = _semitone_spectrogram(y, sr) if spectrogram is None else spectrogram
     frame_t = (np.arange(spec.shape[1]) * _HOP) / float(sr)
     rms = librosa.feature.rms(y=y, hop_length=_HOP)[0]
     frame_rms = rms[np.minimum(np.arange(spec.shape[1]), len(rms) - 1)]
@@ -245,7 +250,7 @@ def beat_evidence(
         separated = np.where(heard, note_sep, separated)
     chroma[silent] = 0.0
     bass[silent] = 0.0
-    return BeatEvidence(chroma, bass, separated, silent, struck)
+    return BeatEvidence(chroma, bass, separated, silent, struck, spec)
 
 
 def _note_evidence(notes: Sequence, bounds: np.ndarray):

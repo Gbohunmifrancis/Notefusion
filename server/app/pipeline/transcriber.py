@@ -1393,8 +1393,9 @@ def export_musicxml(measured, part_name: str = "Melody") -> str:
     score.metadata = blank
     return GeneralObjectExporter(score).parse().decode("utf-8")
 
-def _tied_over_bar_lines(measured):
-    """A copy of a measured sheet with each note that crosses a bar line already split and tied.
+def _tied_over_bar_lines(measured, in_place: bool = False):
+    """A copy of a measured sheet with each note that crosses a bar line already split and tied
+    (``in_place``: the sheet itself, for a caller whose sheet is its own copy and goes nowhere else).
 
     Left to the exporter, music21 fills a bar's silence with hidden rests before it ties notes
     over the bar lines: the bar after a held note is still empty at its start then, so it is
@@ -1407,7 +1408,7 @@ def _tied_over_bar_lines(measured):
     """
     import copy
 
-    sheet = copy.deepcopy(measured)
+    sheet = measured if in_place else copy.deepcopy(measured)
     sheet.makeTies(inPlace=True)
     return sheet
 
@@ -1575,7 +1576,36 @@ KEY_MARGIN_FULL = 0.75
 KEY_SCALE_TOLERANCE = 0.03
 
 
-def _profile_z_scores(profile, s) -> dict[tuple[int, str], float]:
+def _key_analysis_stream(s):
+    """The stream music21's key profiles read: ``KeyWeightKeyAnalysis.getSolution`` flattens it and ``process``
+    keeps its pitched notes and rests.  Made once and shared by the five profiles (``_profile_scores``)."""
+    from music21 import note
+
+    return s.flatten().flatten().notesAndRests.getElementsNotOfClass(note.Unpitched)
+
+
+def _profile_scores(profile, flat) -> list[tuple[tuple[int, str], float]]:
+    """Every key's (tonic pitch class, mode) and correlation in one profile's opinion of ``flat`` (from
+    ``_key_analysis_stream``), in the order ``profile.getSolution`` lists its solution and its alternatives.
+
+    This is music21's own ``process`` without the half that costs: it calls the profile's ``_likelyKeys`` and
+    sorts them as ``process`` does, but builds no Key objects and flattens nothing again, which made the vote
+    ten times slower.  ``tests/test_key_profiles.py`` holds it equal to ``getSolution`` on a few hundred random
+    streams under every profile, so a music21 that changes either fails there first."""
+    from music21.analysis.discrete import DiscreteAnalysisException
+
+    major, minor = profile._likelyKeys(flat)
+    ranked = [(cc, p, "major") for (p, cc) in major] if major is not None else []
+    if minor is not None:
+        ranked += [(cc, p, "minor") for (p, cc) in minor]
+    if not ranked:
+        raise DiscreteAnalysisException("failed to get likely keys for Stream component")
+    ranked.sort()
+    ranked.reverse()
+    return [((p.pitchClass, mode), cc) for cc, p, mode in ranked]
+
+
+def _profile_z_scores(profile, s, flat=None) -> dict[tuple[int, str], float]:
     """One profile's opinion of all 24 keys, standardised to mean 0 / sd 1.
 
     Raw ``correlationCoefficient`` values are *not* comparable between profiles —
@@ -1587,15 +1617,12 @@ def _profile_z_scores(profile, s) -> dict[tuple[int, str], float]:
     Keys are ``(tonic pitch class, mode)`` because that is the identity solfa cares
     about; enharmonic spellings of one key must not split the vote.
     """
-    solution = profile.getSolution(s)
-    candidates = [solution, *(solution.alternateInterpretations or [])]
-
     scored: list[tuple[tuple[int, str], float]] = []
-    for candidate in candidates:
-        cc = float(getattr(candidate, "correlationCoefficient", float("nan")))
+    for ident, coefficient in _profile_scores(profile, _key_analysis_stream(s) if flat is None else flat):
+        cc = float(coefficient)
         if np.isnan(cc):
             continue
-        scored.append(((candidate.tonic.pitchClass, candidate.mode), cc))
+        scored.append((ident, cc))
     if not scored:
         return {}
 
@@ -1813,12 +1840,15 @@ def _detect_key(s, n_events: int, doh: int | None = None, doh_confidence: float 
     exemplars: dict[tuple[int, str], object] = {}
     voted = 0
 
+    flat = None
     for name in KEY_PROFILE_NAMES:
         profile_cls = getattr(discrete, name, None)
         if profile_cls is None:
             continue
         try:
-            z_scores = _profile_z_scores(profile_cls(), s)
+            if flat is None:
+                flat = _key_analysis_stream(s)
+            z_scores = _profile_z_scores(profile_cls(), s, flat)
         except Exception as exc:  # noqa: BLE001 — one bad profile must not lose the vote
             print(f"[notefusion] key profile {name} failed ({exc}); skipping it", flush=True)
             continue
@@ -3587,7 +3617,8 @@ def _engrave_in(score, alt: KeyAlternative, chord_spans, shift: int) -> str:
     _respell_to_key(sheet, k)
     sheet.makeAccidentals(inPlace=True, alteredPitches=k.alteredPitches)
     labels = chords.label(chords.transpose(chord_spans, shift), k.tonic.name, k.mode) if chord_spans is not None else []
-    return chords.add_harmony(export_musicxml(_tied_over_bar_lines(sheet)), labels or [])
+    # ``sheet`` is this function's own deep copy and is read no more: it is tied where it stands.
+    return chords.add_harmony(export_musicxml(_tied_over_bar_lines(sheet, in_place=True)), labels or [])
 
 
 def _refine_pitches(
@@ -6317,8 +6348,11 @@ def _transcribe_wav(
             try:
                 if band_y is None:
                     band_y = _load_audio(chord_source, sr=sr)[0]
+                # The backing's semitone spectrogram was computed for its chords (7b) from the same file at the
+                # same rate, so it is handed on rather than computed again.
                 band = downbeats.read(band_y, sr, beat_origin, bpm, min(offsets),
-                                      max(o + d for o, d in zip(offsets, lengths)), song_start=song_start)
+                                      max(o + d for o, d in zip(offsets, lengths)), song_start=song_start,
+                                      spectrogram=band_evidence.spectrogram if band_evidence is not None else None)
             except Exception as exc:  # noqa: BLE001 - the singer's accents still place the bars
                 print(f"[notefusion] band bars skipped: {exc!r}", flush=True)
         time_signature, pickup = _meter_and_pickup(offsets, lengths, time_signature, band=band)

@@ -793,6 +793,23 @@ class JobQueue:
 
         job.stage = STAGE_TRANSCRIBING
         backing = work_dir / "backing.wav"
+        # The words need only the stem: Whisper listens while the notes are read (``NF_LYRICS_OVERLAP``), and is
+        # stopped unheard if the stem is then given up for the mixture, as the old order never started it.
+        hearing = _start_hearing(job, vocals) if separated and not job.instruments else None
+        try:
+            return self._read_separated(job, wav, vocals, separated, backing, mode, mixture_mode, key, tempo,
+                                        time_signature, audio_preview, harmony, keyboard_transpose, song_start,
+                                        hearing)
+        finally:
+            if hearing is not None:
+                hearing.stop()  # nothing when its words were taken; else the child is killed and its words dropped
+
+    def _read_separated(self, job: Job, wav: Path, vocals: Path, separated: bool, backing: Path, mode: str,
+                        mixture_mode: str, key: str | None, tempo: int | None, time_signature: str | None,
+                        audio_preview: bool, harmony: bool, keyboard_transpose: int, song_start: bool,
+                        hearing) -> TranscriptionResult:
+        """The notes of a separated song's stem (or of its mixture), its backing and its words:
+        ``_separate_and_transcribe``'s second half."""
 
         def read(path: Path, stem: bool) -> TranscriptionResult:
             read_mode = mode if stem else mixture_mode
@@ -838,7 +855,7 @@ class JobQueue:
         if separated:
             result.backing_audio_base64 = _encode_backing(backing)
             if not job.instruments:
-                _hear_words(job, vocals, result)
+                _hear_words(job, vocals, result, hearing)
         if job.instruments:
             # The lead instrument the separation lifted out with the voices (``Job.instruments``): no words to hear,
             # and how much of it is sung says nothing of a saxophone.
@@ -1206,16 +1223,37 @@ def _clocked(job: Job, name: str):
         job.timings[name] = job.timings.get(name, 0.0) + time.monotonic() - started
 
 
-def _hear_words(job: Job, vocals: Path, result: TranscriptionResult) -> None:
-    """A separated song's words (``app.pipeline.lyrics``): every line heard, and the sung ones laid
-    under the notes, on ``result.words``.  Nothing when Whisper is off, missing or hears none."""
+def _start_hearing(job: Job, vocals: Path):
+    """Whisper started on a separated song's stem while its notes are read (``lyrics.Hearing``), or None: the
+    overlap off, Whisper off or missing, or one CPU (the reading would only wait on it).  Whisper gets the CPUs the
+    reading leaves, one, at most ``NF_WHISPER_THREADS``, so the two never ask for more than the container has."""
+    from app import cpus
     from app.pipeline import lyrics
 
-    if not lyrics.available():
+    available = cpus.available()
+    if not settings.lyrics_overlap or available < 2 or not lyrics.available():
+        return None
+    try:
+        return lyrics.Hearing(vocals, threads=min(settings.whisper_threads, available - 1))
+    except Exception as exc:  # noqa: BLE001 - the words are heard afterwards, as before
+        logger.warning("Job %s: lyrics could not start beside the notes: %r", job.id[:8], exc)
+        return None
+
+
+def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=None) -> None:
+    """A separated song's words (``app.pipeline.lyrics``): every line heard, and the sung ones laid
+    under the notes, on ``result.words``.  Nothing when Whisper is off, missing or hears none.  ``hearing``:
+    Whisper already listening (``_start_hearing``); the job's ``lyrics`` time is then only its wait for it."""
+    from app.pipeline import lyrics
+
+    if hearing is None and not lyrics.available():
         return
     with _clocked(job, "lyrics"):
         try:
-            heard, clip_seconds = lyrics.hear(vocals), _seconds_of(vocals)
+            heard = hearing.lines() if hearing is not None else lyrics.hear(vocals)
+            if hearing is not None:
+                logger.info("Job %s: words heard beside the notes in %.1fs", job.id[:8], hearing.seconds)
+            clip_seconds = _seconds_of(vocals)
             lines, source = lyrics.published_or_heard(
                 heard, _song_for_words(job, clip_seconds), clip_seconds,
                 log=lambda line: logger.info("Job %s: %s", job.id[:8], line))
