@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Activity.Queries;
 using NoteFusion.Application.Admin.Advisor;
@@ -78,6 +79,9 @@ public sealed class GetAnalyticsExportQueryHandler : IRequestHandler<GetAnalytic
 
     /// <summary>Rows in a long list (pages, searches, posts); shorter lists show what they have.</summary>
     private const int Long = 30;
+
+    /// <summary>The blog's own posts and queued topics are listed whole, so a suggested post is never one the blog has.</summary>
+    private const int MaxPostsListed = 400;
 
     private readonly ISender _sender;
     private readonly IApplicationDbContext _db;
@@ -533,6 +537,16 @@ public sealed class GetAnalyticsExportQueryHandler : IRequestHandler<GetAnalytic
     {
         var b = await Read(new GetBlogAnalyticsQuery(w.From, w.To), ct);
         var k = b.Kpis;
+        // What the blog already has and has queued, so a suggested post is never one we have (titles are our own, public words).
+        var posts = await _db.BlogPosts.AsNoTracking()
+            .Where(p => p.Status != BlogPostStatus.Archived)
+            .Select(p => new { p.Slug, p.Title, p.Status })
+            .ToListAsync(ct);
+        var topics = await _db.BlogTopics.AsNoTracking()
+            .Where(t => t.Status == BlogTopicStatus.Unused)
+            .OrderBy(t => t.Position)
+            .Select(t => new { t.Slug, t.Keyword })
+            .ToListAsync(ct);
         return new ExportMarkdown()
             .Line($"The blog, hymn pages, free tools and comparison pages over {w.Says}. Sign-ups, transcribers and payers are first touch over {b.AttributionWindowDays} days and are floors (only browsers that signed in or previewed on the web are tied to an account).")
             .Line()
@@ -571,7 +585,13 @@ public sealed class GetAnalyticsExportQueryHandler : IRequestHandler<GetAnalytic
             .Sub("Campaigns")
             .Table(["Campaign", "Visitors", "Sign-ups"], b.Campaigns.Select(c => new[] { c.Campaign, Fmt.N(c.Visitors), Fmt.N(c.Signups) }), 15)
             .Sub("Shares by network")
-            .Table(["Network", "Shares"], b.Shares.Select(s => new[] { s.Network, Fmt.N(s.Count) }));
+            .Table(["Network", "Shares"], b.Shares.Select(s => new[] { s.Network, Fmt.N(s.Count) }))
+            .Sub("Posts the blog already has (live, scheduled or in draft)")
+            .Table(["Page", "Title", "Status"],
+                posts.OrderBy(p => p.Slug, StringComparer.Ordinal)
+                    .Select(p => new[] { "/blog/" + p.Slug, p.Title, p.Status.ToString() }), MaxPostsListed)
+            .Sub("Topics waiting in the writer's queue (next first)")
+            .Table(["Page", "Search"], topics.Select(t => new[] { "/blog/" + t.Slug, t.Keyword }), MaxPostsListed);
     }
 
     // ── Search Console and AI assistants ───────────────────────────────────────────────────────────────────────────
