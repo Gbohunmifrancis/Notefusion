@@ -420,6 +420,17 @@ class Settings:
         return os.getenv("NF_SONG_BAND_NOTES", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def song_tie_doubt(self) -> bool:
+        """Ask about a song's doh when its separated voice fits two or more scales alike and only
+        the tonal profile chose between them (``transcriber._tie_doubt``, step 7c): the key
+        confidence is capped under the ask threshold and the tied dohs are offered.  No doh moves.
+        Off: on the studio songs it flags no wrong doh and asks about 10-11 more right ones per set
+        (real takes through the model 13 -> 24 of 47), on the Afrobeats set one wrong one flagged for
+        5 right ones asked, and the confidence separation falls (-0.192 -> -0.265; see
+        ``transcriber._tie_doubt``).  ``NF_SONG_TIE_DOUBT=1`` turns it on."""
+        return os.getenv("NF_SONG_TIE_DOUBT", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_scoops(self) -> bool:
         """Fold a song singer's slides onto notes into the notes (``vocal.absorb_scoops``)."""
         return os.getenv("NF_SONG_SCOOPS", "1").strip().lower() not in ("0", "false", "no")

@@ -3545,6 +3545,29 @@ def _band_doubt(
     return [replace(e, alt_steps=st) for e, st in zip(events, steps)], [doh, *roots[:kept]]
 
 
+def _tie_doubt(fit: "vocal.ScaleFit", roots: list[int]) -> bool:
+    """Is a song's doh a tie the tonal profile settled, with the tied dohs on offer?
+
+    A sung line that never touches the degree two scales differ in (a pentatonic hook, a line
+    with no ti) fits both alike (``vocal.fit_scale_detail``: within ``SCALE_FIT_TIE_RATIO``), and
+    the doh is then the tonal profile's pick, which the fit reports as up to 0.8 sure.  Over a
+    band that pick is a coin the audio has not tossed: on the composed Afrobeats songs every
+    voice fit that tied did so exactly (a cost margin of 0.0), and the profile's pick was wrong
+    on 5 of 17.  The key confidence is then capped as ``_band_doubt`` caps it, so the clients ask
+    "which doh?", with ``roots``, the dohs offered (``_key_alternatives``), which hold the tied
+    ones first.  No doh and no note moves.  False with nothing to offer (a sheet with parts).
+
+    Measured (``NF_SONG_TIE_DOUBT=1``, ``tests.accuracy.doh_trace``): on the Afrobeats set the one
+    wrong doh it newly flags is the three-way tie that read 0.68, and the doh is asked about on 5
+    more right ones (6 -> 11 of 28); on the studio songs it flags no wrong doh and asks about 11
+    more right ones on the real takes through the model (13 -> 24 of 47) and on their simulated
+    stems (11 -> 22 of 46), 10 more on the hymn songs (13 -> 23 of 79).  The confidence
+    separation falls (Afrobeats -0.192 -> -0.265, its most confident wrong doh, a sure voice the
+    band agrees with, untouched), so it is off by default.
+    """
+    return bool(roots) and fit.cost_margin <= vocal.SCALE_FIT_TIE_RATIO
+
+
 def _offered_keys(
     roots: list[int], shift: int, mode: str, doh_pc: int,
     notes: list["TranscribedNote"], steps: list[tuple[int, ...]],
@@ -6204,6 +6227,7 @@ def _transcribe_wav(
     # The chords the sheet shows need a clear backing; which doh the band rests on does not, so an
     # unclear backing is read again for its key.
     band_doubt = False
+    voice_fit = vocal_fit  # the voice's own reading, before the band has its say
     if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override:
         band_key = chord_key
         if band_key is None and band_evidence is not None:
@@ -6232,6 +6256,10 @@ def _transcribe_wav(
             if doubted is not None:
                 events, alternative_roots = doubted
                 band_doubt = True
+    # A voice that fits two scales exactly alike leaves its doh to the tonal profile, which is
+    # asked about however sure the profile was (``_tie_doubt``); the tied dohs are on offer.
+    tie_doubt = (song_stem and settings.song_tie_doubt and voice_fit is not None and bool(events)
+                 and not key_override and _tie_doubt(voice_fit, alternative_roots))
     progress(0.65)
 
     # ── 8. music21 stream, quantized to the configured grid ───────────────────
@@ -6388,9 +6416,9 @@ def _transcribe_wav(
         headline_doh = vocal_fit.headline_confidence
         if len(events) < MIN_NOTES_FOR_KEY:
             headline_doh = min(headline_doh, KEY_CONFIDENCE_CAP_LOW)
-    if band_doubt:
-        # The band disagrees by a fourth or a fifth (step 7c): unsure enough to ask, whatever
-        # the voice's own margin said.
+    if band_doubt or tie_doubt:
+        # The band disagrees by a fourth or a fifth, or the voice fits another doh exactly as well
+        # (step 7c): unsure enough to ask, whatever the voice's own margin said.
         key_confidence = min(
             key_confidence, BAND_DOUBT_SHARE * tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW))
 

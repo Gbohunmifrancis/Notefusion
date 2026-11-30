@@ -596,7 +596,7 @@ def _main_songs(args, parser) -> int:
         # ``band_bars``/``song_bleed``/``song_band_notes``).
         "flags": {**_effective_flags(), "song_doh": settings.song_doh, "song_scoops": settings.song_scoops,
                   "band_bars": settings.band_bars, "song_bleed": settings.song_bleed,
-                  "song_band_notes": settings.song_band_notes},
+                  "song_band_notes": settings.song_band_notes, "song_tie_doubt": settings.song_tie_doubt},
         "corpus": {
             "kind": "studio_songs",
             "n_cases": len(cases),
