@@ -377,6 +377,61 @@ def test_doh_from_band_notes_follows_the_bands_ta_down_a_fifth_and_nothing_else(
     assert transcriber._doh_from_band_notes(flat, in_c, b_flat_over_b) is None
 
 
+# A pentatonic hook (d r m s l, never fa or ti) lies in C, G and F major alike: the fit ties.
+PENTATONIC_SUNG = [60.1, 62.1, 64.1, 67.1, 69.1, 67.1, 64.1, 62.1, 60.1, 64.1, 67.1, 60.1]
+
+
+def _pentatonic() -> tuple[list[Event], vocal.ScaleFit]:
+    durations = [0.45] * len(PENTATONIC_SUNG)
+    fit = vocal.fit_scale_detail(PENTATONIC_SUNG, durations)
+    snapped = vocal.snap_to_scale([m - fit.offset for m in PENTATONIC_SUNG], fit.root)
+    events = [Event(i * 0.5, i * 0.5 + 0.45, p, 0.8, pyin_midi=m - fit.offset, stability=1.0)
+              for i, (m, p) in enumerate(zip(PENTATONIC_SUNG, snapped))]
+    return events, fit
+
+
+def test_tie_doubt_asks_only_about_a_tie_with_something_to_offer():
+    events, fit = _pentatonic()
+    assert fit.cost_margin == 0.0 and set(fit.alternatives) | {fit.root} == {0, 5, 7}
+    assert transcriber._tie_doubt(fit, list(fit.alternatives))
+    assert not transcriber._tie_doubt(fit, [])  # a sheet with parts offers no other doh
+    sure = vocal.ScaleFit(offset=0.1, root=0, cost_margin=0.4, tonal_margin=1.0, alternatives=(7,))
+    assert not transcriber._tie_doubt(sure, [7])
+    near = vocal.ScaleFit(offset=0.1, root=0, cost_margin=0.015, tonal_margin=0.3, alternatives=(7,))
+    assert transcriber._tie_doubt(near, [7])  # within SCALE_FIT_TIE_RATIO: the profile chose
+
+
+def test_doh_from_vamp_settles_only_the_voices_own_tie(monkeypatch):
+    events, fit = _pentatonic()
+    band = object()
+    other = next(r for r in (0, 5, 7) if r != fit.root)
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: other)
+    written, moved = transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0)
+    assert moved.root == other and fit.root in moved.alternatives
+    assert [e.pitch for e in written] == [e.pitch for e in events]  # every note is in both scales
+    # The vamp's home is the voice's own doh: unchanged, but answered (the band's rules stand aside).
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: fit.root)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) == (events, fit)
+    # A doh the voice does not fit as well, or no vamp, or a voice that is not tied: nothing.
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: 2)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) is None
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: None)
+    assert transcriber._doh_from_vamp(events, fit, band, 120.0, 0.0) is None
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: other)
+    assert transcriber._doh_from_vamp(events, replace(fit, cost_margin=0.3), band, 120.0, 0.0) is None
+
+
+def test_doh_from_vamp_reads_phrase_starts_on_the_band_grid(monkeypatch):
+    events, fit = _pentatonic()
+    # Two phrases: the notes 0.5 s apart with a 0.05 s gap run on; a 1 s rest starts another.
+    events = [replace(e, start=e.start + (1.0 if i >= 6 else 0.0), end=e.end + (1.0 if i >= 6 else 0.0))
+              for i, e in enumerate(events)]
+    seen = {}
+    monkeypatch.setattr(transcriber.chords, "vamp_home", lambda ev, beats: seen.setdefault("beats", beats) and None)
+    transcriber._doh_from_vamp(events, fit, object(), 120.0, 0.5)
+    assert seen["beats"] == [-1.0, 7.0]  # (start - origin) at two beats a second
+
+
 # ── The melody floor ──────────────────────────────────────────────────────────
 
 
