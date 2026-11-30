@@ -37,7 +37,10 @@ worker is back to its hundred megabytes.  ``NF_SEPARATE_IN_PROCESS=1`` restores 
 in-process run; ``NF_SEPARATE_TIMEOUT`` (seconds) bounds a child that never finishes.
 The child is also marked for the kernel to take first when memory runs out (``_oom_first``): it
 is the 1.6 GB, and a child killed is a job read from its mixture, where the worker killed is
-every job in memory.
+every job in memory.  The child is forked from ``app.zygote``, a Python that has already imported numpy, scipy,
+librosa and onnxruntime (and opened no model), rather than started afresh, which spent a second and a half
+importing them first (``NF_CHILD_ZYGOTE=0``: a fresh interpreter, as it was); either way it exits when its
+separation is done.
 """
 
 import contextvars
@@ -54,7 +57,7 @@ from pathlib import Path
 
 import numpy as np
 
-from app import cpus
+from app import cpus, zygote
 
 SAMPLE_RATE = 44_100
 N_FFT = 7680
@@ -310,8 +313,9 @@ def _separate_in_child(wav_path: Path, out_path: Path, progress, backing_path: P
     # parent waited for the next progress line — a deadlock held until the timeout.
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as err_file:
         try:
-            proc = subprocess.Popen(_child_command(wav_path, out_path, backing_path), cwd=str(root),
-                                    stdout=subprocess.PIPE, stderr=err_file, text=True)
+            # Forked from the pre-imported zygote when it serves (``app.zygote``), else a fresh interpreter.
+            proc = zygote.popen(_child_command(wav_path, out_path, backing_path), cwd=str(root),
+                                stdout=subprocess.PIPE, stderr=err_file)
         except OSError as ex:
             # A box too deep in swap to fork is the very state this child exists for; the queue
             # treats either of these as "transcribe the mixture", only the log line differs.
@@ -362,10 +366,7 @@ def _oom_first(pid: int) -> None:
     one process here that can be lost without losing a job: ``_separate_in_child`` reads its kill
     as ``MemoryError`` and the queue transcribes the mixture.  Best effort: where it cannot be
     set (not Linux, /proc not there, the child already gone) nothing changes."""
-    try:
-        Path(f"/proc/{pid}/oom_score_adj").write_text("1000")
-    except OSError:
-        pass
+    zygote.oom_first(pid)
 
 
 def _separate_here(wav_path: Path, out_path: Path, progress=lambda f: None,

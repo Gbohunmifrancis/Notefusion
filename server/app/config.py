@@ -709,6 +709,14 @@ class Settings:
         return max(1, int(os.getenv("NF_WHISPER_THREADS", "4")))
 
     @property
+    def child_zygote(self) -> bool:
+        """Fork the per-job children (a song's separation and its words) from one pre-imported Python
+        (``app.zygote``) rather than starting a fresh interpreter for each, which spent its first second and a
+        half importing numpy, scipy, librosa, onnxruntime and faster-whisper.  The children still exit when their
+        job is done, so their memory still goes back.  ``NF_CHILD_ZYGOTE=0`` starts each with ``subprocess``."""
+        return os.getenv("NF_CHILD_ZYGOTE", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def lyrics_language(self) -> str:
         """The language Whisper is told the words are in (``en``: English and Nigerian Pidgin; left to
         guess it took Pidgin for Yoruba); empty lets it guess.  ``NF_LYRICS_LANGUAGE``."""
