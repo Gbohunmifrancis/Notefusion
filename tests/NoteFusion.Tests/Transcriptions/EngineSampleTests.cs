@@ -36,11 +36,13 @@ public class EngineSampleTests
             H.Db.SaveChanges();
         }
 
-        public Task<Result<string>> Submit(string file = "take.m4a")
+        public Task<Result<string>> Submit(string file = "take.m4a") => Submit(new MemoryStream(Take), file);
+
+        public Task<Result<string>> Submit(Stream audio, string file = "take.m4a", long? sizeBytes = null)
             => new SubmitTranscriptionCommandHandler(Api, H.Db, new StubCurrentUser(Singer.Id), H.Clock,
                     new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(Singer.Id)), H.DeviceRegister, H.Activity(Singer.Id), H.QuotaGate,
                     samples: Store)
-                .Handle(new SubmitTranscriptionCommand(new MemoryStream(Take), file, TranscriptionMode.Melody, null, null), default);
+                .Handle(new SubmitTranscriptionCommand(audio, file, TranscriptionMode.Melody, null, null, SizeBytes: sizeBytes), default);
 
         public Task Verdict(string jobId, int rating, string? issue = null)
             => new SubmitFeedbackCommandHandler(H.Db, new StubCurrentUser(Singer.Id), H.Clock, new StubClientApp("app", "Android app"))
@@ -73,6 +75,37 @@ public class EngineSampleTests
         Assert.Equal(1, await rig.Purge());
         Assert.Empty(rig.H.Db.EngineSamples);
         Assert.Contains(held.StorageKey, rig.Store.Deleted);
+    }
+
+    [Theory]
+    [InlineData(true, null)] // an upload as the API hands it over: seekable, its length known
+    [InlineData(false, 3_000_000L)] // not seekable, its size as the client declared it
+    [InlineData(false, null)] // no size at all: read as it comes
+    [InlineData(false, 1_000L)] // a size that undersells it
+    [InlineData(false, 9_000_000L)] // and one that oversells it
+    public async Task A_large_recording_reaches_the_store_and_the_worker_byte_for_byte(bool seekable, long? declared)
+    {
+        using var rig = new Rig();
+        var take = new byte[3_000_000];
+        new Random(7).NextBytes(take);
+        Stream upload = seekable ? new MemoryStream(take) : new OneWay(take);
+
+        var job = (await rig.Submit(upload, sizeBytes: declared)).Value;
+
+        Assert.Equal(take, rig.Api.Audio);
+        var held = Assert.Single(rig.H.Db.EngineSamples.AsNoTracking());
+        Assert.Equal((job, (long)take.Length), (held.JobId, held.Bytes));
+        Assert.Equal(take, rig.Store.Files[held.StorageKey]); // exactly the recording: no slack from a buffer sized ahead
+    }
+
+    [Fact]
+    public async Task With_the_switch_off_the_upload_goes_to_the_worker_as_it_came_unbuffered()
+    {
+        using var rig = new Rig(helpImprove: false);
+        var upload = new OneWay(Take);
+        await rig.Submit(upload, sizeBytes: Take.Length);
+        Assert.Same(upload, rig.Api.Sent);
+        Assert.Equal(Take, rig.Api.Audio);
     }
 
     [Fact]
@@ -165,15 +198,26 @@ public class EngineSampleTests
         Assert.False((await new GetEngineSampleAudioQueryHandler(rig.H.Db, rig.Store).Handle(new GetEngineSampleAudioQuery(held), default)).IsSuccess);
     }
 
+    /// <summary>A request body read as it arrives: no length, no seeking.</summary>
+    private sealed class OneWay(byte[] bytes) : MemoryStream(bytes, writable: false)
+    {
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override long Seek(long offset, SeekOrigin loc) => throw new NotSupportedException();
+    }
+
     /// <summary>The worker as the submit sees it: what audio it was sent.</summary>
     private sealed class WorkerApi : ITranscriptionApi
     {
         private int _next;
         public byte[]? Audio { get; private set; }
+        public Stream? Sent { get; private set; }
         public bool Refuse { get; set; }
 
         public async Task<Result<string>> SubmitAsync(Stream audio, string fileName, TranscribeOptions options, CancellationToken ct = default)
         {
+            Sent = audio;
             using var copy = new MemoryStream();
             await audio.CopyToAsync(copy, ct);
             Audio = copy.ToArray();
