@@ -526,7 +526,7 @@ def test_a_tagged_song_upload_looks_its_published_words_up_by_its_tags(monkeypat
     heard = [lyrics.Line(0.1, 0.5, (lyrics.Word(0.1, 0.5, "baby", 0.9),))]
     asked = []
     monkeypatch.setattr(lyrics, "available", lambda: True)
-    monkeypatch.setattr(lyrics, "hear", lambda path: heard)
+    monkeypatch.setattr(lyrics, "hear", lambda path, **kw: heard)
     monkeypatch.setattr(lyrics, "published_or_heard",
                         lambda lines, song, clip, log=None: asked.append((lines, song, round(clip, 2))) or (lines, "lrclib"))
     queue = JobQueue(workers=1)
@@ -941,3 +941,158 @@ def test_a_separation_that_could_not_deliver_falls_back_to_the_mixture(monkeypat
         assert any("gave up" in r.getMessage() and "transcribing the mixture" in r.getMessage() for r in caplog.records)
     finally:
         queue.shutdown(wait=True)
+
+
+# ── Words heard beside the notes (NF_LYRICS_OVERLAP) ──────────────────────────────────────────────
+
+
+def _overlap_lyrics(monkeypatch, events: list, hear=None):
+    """Whisper as a stand-in: available, on a machine of four CPUs, its hearing logged in ``events``."""
+    from app.pipeline import lyrics
+
+    heard = [lyrics.Line(0.1, 0.5, (lyrics.Word(0.1, 0.5, "baby", 0.9),))]
+
+    def fake_hear(path, threads=None, started=None):
+        events.append(("hear", Path(path).name, threads))
+        if hear is not None:
+            return hear(path)
+        return heard
+
+    monkeypatch.setattr(lyrics, "available", lambda: True)
+    monkeypatch.setattr(lyrics, "hear", fake_hear)
+    monkeypatch.setattr("app.cpus.available", lambda: 4)
+    return heard
+
+
+def test_the_words_are_heard_while_the_notes_are_read(monkeypatch):
+    """The words need only the stem: Whisper starts on it before the notes are read, with the CPUs the reading
+    leaves, and its words are laid under the notes once both are in, exactly as they were after them."""
+    import threading
+
+    _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+    events: list = []
+    began = threading.Event()
+
+    def hear(path):
+        began.set()
+        return heard
+
+    heard = _overlap_lyrics(monkeypatch, events, hear)
+    monkeypatch.setenv("NF_WHISPER_THREADS", "4")
+
+    def fake_transcribe(path, **kw):
+        assert began.wait(5), "Whisper had not started when the notes were read"
+        events.append(("transcribe", Path(path).name))
+        return _result(8)
+
+    monkeypatch.setattr("app.jobs.queue.transcribe", fake_transcribe)
+    queue = JobQueue(workers=1)
+    try:
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True),
+                            STATUS_DONE)
+        assert events == [("hear", "vocals.wav", 3), ("transcribe", "vocals.wav")]
+        assert job.result.words["lines"][0]["text"] == "baby" and job.result.words["source"] == "heard"
+        assert "lyrics" in job.timings
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_the_words_of_the_overlap_are_the_words_of_the_old_order(monkeypatch):
+    """The same stem, the same notes: the words laid are the same whether Whisper listened beside the notes or after."""
+    results = {}
+    for overlap in ("1", "0"):
+        _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+        events: list = []
+        _overlap_lyrics(monkeypatch, events)
+        monkeypatch.setenv("NF_LYRICS_OVERLAP", overlap)
+        queue = JobQueue(workers=1)
+        try:
+            job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True),
+                                STATUS_DONE)
+            results[overlap] = (job.result.words, events)
+        finally:
+            queue.shutdown(wait=True)
+    assert results["1"][0] == results["0"][0] and results["1"][0] is not None
+    assert results["1"][1] == [("hear", "vocals.wav", 3)] and results["0"][1] == [("hear", "vocals.wav", None)]
+
+
+def test_a_stem_given_up_for_the_mixture_has_its_hearing_stopped_and_dropped(monkeypatch):
+    """Too few notes from the stem and more from the mixture: the mixture's sheet is kept, and as in the old order it
+    has no words; the hearing started beside the stem is stopped and what it heard thrown away."""
+    from app.pipeline import lyrics
+
+    _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+    events: list = []
+    _overlap_lyrics(monkeypatch, events)
+    stopped = []
+    real_stop = lyrics.Hearing.stop
+    monkeypatch.setattr(lyrics.Hearing, "stop", lambda self: stopped.append(True) or real_stop(self))
+    monkeypatch.setattr("app.jobs.queue.transcribe",
+                        lambda path, **kw: _result(1 if Path(path).name == "vocals.wav" else 20))
+    queue = JobQueue(workers=1)
+    try:
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True),
+                            STATUS_DONE)
+        assert job.result.separated is False and job.result.words is None and len(job.result.notes) == 20
+        assert stopped and "lyrics" not in job.timings
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_a_hearing_that_fails_leaves_the_sheet_without_words(monkeypatch):
+    _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+
+    def broken(path):
+        raise RuntimeError("Whisper fell over")
+
+    _overlap_lyrics(monkeypatch, [], broken)
+    queue = JobQueue(workers=1)
+    try:
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True),
+                            STATUS_DONE)
+        assert job.result.separated is True and job.result.words is None and len(job.result.notes) == 8
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_one_cpu_hears_the_words_after_the_notes(monkeypatch):
+    """With one CPU the reading would only wait on Whisper: the words are heard after the notes, as before."""
+    _fake_separation(monkeypatch, peaks=9.0, voice_db=-3.0)
+    events: list = []
+    _overlap_lyrics(monkeypatch, events)
+    monkeypatch.setattr("app.cpus.available", lambda: 1)
+    monkeypatch.setattr("app.jobs.queue.transcribe",
+                        lambda path, **kw: events.append(("transcribe", Path(path).name)) or _result(8))
+    queue = JobQueue(workers=1)
+    try:
+        job = _await_status(queue, queue.submit(_temp_audio(), mode="melody", key=None, tempo=None, separate=True),
+                            STATUS_DONE)
+        assert events == [("transcribe", "vocals.wav"), ("hear", "vocals.wav", None)]
+        assert job.result.words is not None
+    finally:
+        queue.shutdown(wait=True)
+
+
+def test_a_hearing_stopped_before_its_child_starts_kills_it_at_once(tmp_path, monkeypatch):
+    """``Hearing.stop`` racing the child's start: the child it is handed afterwards is killed on the spot."""
+    import threading
+
+    from app.pipeline import lyrics
+
+    gate = threading.Event()
+    killed = []
+
+    class Proc:
+        def kill(self):
+            killed.append(True)
+
+    def fake_hear(path, threads=None, started=None):
+        gate.wait(5)
+        started(Proc())
+        return [lyrics.Line(0.0, 1.0, (lyrics.Word(0.0, 1.0, "late", 0.9),))]
+
+    monkeypatch.setattr(lyrics, "hear", fake_hear)
+    hearing = lyrics.Hearing(tmp_path / "v.wav", threads=2)
+    threading.Timer(0.1, gate.set).start()
+    hearing.stop()
+    assert killed == [True] and hearing.lines() == []

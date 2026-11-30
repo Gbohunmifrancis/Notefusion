@@ -709,6 +709,16 @@ class Settings:
         return max(1, int(os.getenv("NF_WHISPER_THREADS", "4")))
 
     @property
+    def lyrics_overlap(self) -> bool:
+        """Start Whisper on a separated song's vocal stem as soon as the stem is in hand, and read the notes while
+        it listens (``queue._separate_and_transcribe``), instead of only after the notes are read.  The words need
+        only the stem; laying them under the notes waits for both.  Whisper then gets the CPUs the reading leaves
+        (``cpus.available()`` - 1, at most ``NF_WHISPER_THREADS``; 1 CPU: no overlap), its words unchanged (the same
+        on 2, 3 and 4 threads, checked byte for byte).  A stem the queue then drops for the mixture has its hearing
+        stopped and thrown away, as the old order never started it.  ``NF_LYRICS_OVERLAP=0`` restores the old order."""
+        return os.getenv("NF_LYRICS_OVERLAP", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def child_zygote(self) -> bool:
         """Fork the per-job children (a song's separation and its words) from one pre-imported Python
         (``app.zygote``) rather than starting a fresh interpreter for each, which spent its first second and a
