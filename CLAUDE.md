@@ -1009,8 +1009,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   table is `HymnBookSolfaTests` and its copies in each language's tests).
 - A free account's first transcription is a trial (`Common/FreeTrial.Transcriptions` 1): everything Pro has (a link's whole song, an upload
   with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
-  spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`; a website
-  preview that came out, claimed by the account or made on the device, is it: `FreeTrial.CountUsedAsync`), and per
+  spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`; a free
+  preview made before signing up is never it but the week's free one: `TrialUsage.CountUsedAsync`, and its sheet kept at
+  sign-up keeps playback, `SaveTranscriptionCommand` claiming it), and per
   network address (hashed, `TrialAddress`: a 4th account starting one from an address in 30 days starts on the week). Only
   ones that came out well count (`JobCharge.ApplyAsync`): a trial's or the week's job under 30% accuracy (a link: ≤ 50%)
   is free (`LowAccuracyWaivedAtUtc`) 3 times per account, inbox and device, ever; failed ones and a store preview standing

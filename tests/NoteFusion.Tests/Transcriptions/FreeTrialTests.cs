@@ -60,7 +60,7 @@ public class FreeTrialTests
     }
 
     [Fact]
-    public async Task A_website_preview_claimed_at_sign_up_is_the_trial()
+    public async Task A_preview_claimed_at_sign_up_leaves_the_trial_and_is_the_weeks_free_one()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
@@ -71,15 +71,27 @@ public class FreeTrialTests
         h.Db.SaveChanges();
         var api = new FakeApi();
 
-        Assert.Equal(0, (await Shown(h, user)).FreeTrialRemaining);
-        var week = await Submit(h, user, api);
-        Assert.True(week.IsSuccess);
-        Assert.False(h.Db.TranscriptionJobs.Single(j => j.JobId == week.Value).IsTrial);
-        Assert.Equal(FreeTier.UploadSeconds, api.LastOptions!.MaxSeconds);
+        var shown = await Shown(h, user);
+        Assert.Equal(FreeTrial.Transcriptions, shown.FreeTrialRemaining);
+        Assert.Equal(0, shown.FreeTranscriptionsRemaining);
+
+        // The newcomer's first transcription as an account is the trial: it plays.
+        var trial = await Submit(h, user, api);
+        Assert.True(trial.IsSuccess, trial.IsFailure ? trial.Error.Message : null);
+        Assert.True(h.Db.TranscriptionJobs.Single(j => j.JobId == trial.Value).IsTrial);
+        Assert.True((await Poll(h, user, trial.Value, api)).Value.ProFeatures);
+
+        // The preview was this week's free one, so the next waits for Friday: never three at once.
+        var refused = await Submit(h, user, api);
+        Assert.Equal("BILLING_FREE_TIER_LIMIT", refused.Error.Code);
+
+        // Next week the free one is back.
+        h.Clock.UtcNow = FreeTier.NextReset(Now).AddHours(1);
+        Assert.True((await Submit(h, user, api)).IsSuccess);
     }
 
     [Fact]
-    public async Task A_website_preview_made_on_the_same_device_is_the_trial_even_unclaimed()
+    public async Task A_preview_made_on_the_same_device_unclaimed_leaves_the_trial_and_spends_the_week()
     {
         using var h = new TestHarness(Now);
         var user = Seed(h);
@@ -88,7 +100,47 @@ public class FreeTrialTests
         h.Db.PreviewJobs.Add(preview);
         h.Db.SaveChanges();
 
-        Assert.Equal(0, (await Shown(h, user)).FreeTrialRemaining);
+        var shown = await Shown(h, user);
+        Assert.Equal(FreeTrial.Transcriptions, shown.FreeTrialRemaining);
+        Assert.Equal(0, shown.FreeTranscriptionsRemaining);
+    }
+
+    [Fact]
+    public async Task A_preview_kept_at_sign_up_keeps_playback_on_its_saved_sheet()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var preview = PreviewJob.Record("preview-1", "upload", StubDeviceFingerprint.OwnPhone(user.Id), null, Now.AddMinutes(-20));
+        preview.Complete(true, null, Now.AddMinutes(-19));
+        h.Db.PreviewJobs.Add(preview);
+        h.Db.SaveChanges();
+
+        // The phone sends its claim beside the save without waiting: the save claims it if the claim has not landed.
+        var saved = await new Application.Library.Commands.SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock)
+            .Handle(new Application.Library.Commands.SaveTranscriptionCommand(
+                "My tune", "C", 100, "4/4", "<score/>", [new NoteEventDto(60, 0, 1, 1, "", "", 1)], 0.9, "preview-1"), default);
+
+        Assert.True(saved.IsSuccess, saved.IsFailure ? saved.Error.Message : null);
+        Assert.True(h.Db.Transcriptions.Single().Unlocked);
+        Assert.Equal(user.Id, h.Db.PreviewJobs.Single().ClaimedByUserId);
+    }
+
+    [Fact]
+    public async Task Someone_elses_preview_never_unlocks_a_saved_sheet()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var preview = PreviewJob.Record("preview-1", "upload", "another-browser", null, Now.AddMinutes(-20));
+        preview.Complete(true, null, Now.AddMinutes(-19));
+        preview.Claim(Guid.NewGuid(), Now.AddMinutes(-10));
+        h.Db.PreviewJobs.Add(preview);
+        h.Db.SaveChanges();
+
+        await new Application.Library.Commands.SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock)
+            .Handle(new Application.Library.Commands.SaveTranscriptionCommand(
+                "My tune", "C", 100, "4/4", "<score/>", [new NoteEventDto(60, 0, 1, 1, "", "", 1)], 0.9, "preview-1"), default);
+
+        Assert.False(h.Db.Transcriptions.Single().Unlocked);
     }
 
     [Fact]

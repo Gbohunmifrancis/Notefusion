@@ -151,6 +151,16 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
             && await _db.TranscriptionJobs.AnyAsync(
                 j => j.JobId == request.SourceJobId && j.UserId == userId && (j.IsTrial || j.PaidByCredit), cancellationToken))
             transcription.Unlock();
+        // So does a free preview kept at sign-up: it played before the account was made, and it does after. Claimed here if
+        // the claim the client sends beside the save has not landed yet (the phone does not wait for it).
+        else if (!string.IsNullOrWhiteSpace(request.SourceJobId)
+                 && await _db.PreviewJobs.FirstOrDefaultAsync(
+                     p => p.JobId == request.SourceJobId && p.Succeeded
+                          && (p.ClaimedByUserId == null || p.ClaimedByUserId == userId), cancellationToken) is { } preview)
+        {
+            preview.Claim(userId, _clock.UtcNow);
+            transcription.Unlock();
+        }
 
         _db.Transcriptions.Add(transcription);
         await _db.SaveChangesAsync(cancellationToken);
