@@ -238,6 +238,7 @@ def test_a_spawn_the_box_cannot_afford_is_an_out_of_memory(monkeypatch, tmp_path
     import subprocess
 
     monkeypatch.setattr(separate, "IN_PROCESS", False)
+    monkeypatch.setenv("NF_CHILD_ZYGOTE", "0")  # the fresh interpreter's start is the one refused here
 
     def no_fork(*a, **k):
         raise OSError(errno.ENOMEM, "Cannot allocate memory")
@@ -252,6 +253,7 @@ def test_a_spawn_that_fails_otherwise_is_a_separation_failure(monkeypatch, tmp_p
     import subprocess
 
     monkeypatch.setattr(separate, "IN_PROCESS", False)
+    monkeypatch.setenv("NF_CHILD_ZYGOTE", "0")
 
     def no_python(*a, **k):
         raise OSError(errno.ENOENT, "No such file or directory")

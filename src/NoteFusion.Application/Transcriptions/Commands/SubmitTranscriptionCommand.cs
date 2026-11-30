@@ -143,14 +143,15 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         if (_solfaPages is null)
             return Common.Ai.AiErrors.Off;
         await request.Audio.CopyToAsync(buffer, ct);
-        var read = await _solfaPages.ReadAsync(buffer.ToArray(), request.FileName, ct);
+        var page = buffer.ToArray(); // one copy, read by the reader and, for a staff page, sent on to the worker
+        var read = await _solfaPages.ReadAsync(page, request.FileName, ct);
         if (read.IsFailure)
             return read.Error;
         var title = Library.LibraryFiling.PageTitle(read.Value.Title, read.Value.Words);
         if (read.Value.IsStaff)
         {
             var printed = $"{read.Value.Title}\n{read.Value.Words}".Trim();
-            return (new MemoryStream(buffer.ToArray()), request.FileName, printed.Length == 0
+            return (new MemoryStream(page, writable: false), request.FileName, printed.Length == 0
                 ? options
                 : options with { FromPage = true, PageWords = printed.Length > PageWordsMax ? printed[..PageWordsMax] : printed }, title);
         }
@@ -171,6 +172,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
 
     /// <summary>The most of a page's words the worker is sent: a title and a verse are a few hundred characters.</summary>
     private const int PageWordsMax = 2000;
+
+    /// <summary>The largest recording kept for the engine that is read into a buffer sized up front: the upload cap.</summary>
+    private const long PresizeAtMostBytes = 25 * 1024 * 1024;
 
     private static bool IsPageFile(string ext) => ext is ".jpg" or ".jpeg" or ".png" or ".webp" or ".pdf";
 
@@ -386,9 +390,12 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         if (!isScore && _samples is not null && _currentUser.UserId is { } giver
             && await Tuning.EngineSamples.WantedAsync(_db, giver, cancellationToken))
         {
-            using var copy = new MemoryStream();
+            // Read once into a buffer of the upload's own size (up to 25 MB), which the store and the worker then share:
+            // no doubling growth and no second copy. A size not known, or wrong, falls back to growing and copying.
+            var size = request.Audio.CanSeek ? request.Audio.Length - request.Audio.Position : request.SizeBytes;
+            using var copy = size is > 0 and <= PresizeAtMostBytes ? new MemoryStream((int)size) : new MemoryStream();
             await request.Audio.CopyToAsync(copy, cancellationToken);
-            var bytes = copy.ToArray();
+            var bytes = copy.Length == copy.Capacity ? copy.GetBuffer() : copy.ToArray();
             storedBytes = bytes.Length;
             audio = new MemoryStream(bytes, writable: false);
             stored = bytes.Length == 0 ? null : Tuning.EngineSamples.StoreAsync(_samples, _logger, giver, bytes, cancellationToken);

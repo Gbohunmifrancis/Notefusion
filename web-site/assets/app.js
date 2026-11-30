@@ -1235,7 +1235,7 @@
   // The 3D level-up and badge pieces: the Practice view only.
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
   var PRACTICE_ASSETS = ["/assets/practice-view.css?v=23", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1"]
-    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=31"]);
+    .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=32"]);
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -4789,7 +4789,7 @@
     if (!notes.length) return;
     hide($("sing-result"));
     var at = epoch;
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
       if (at !== epoch) { stream.getTracks().forEach(function (t) { t.stop(); }); return; } // signed out meanwhile
       sing.stream = stream; sing.notes = notes;
       sing.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -5033,7 +5033,7 @@
     var at = epoch;
     prTake.cancelled = false;
     $("pr-status").textContent = "";
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
       if (at !== epoch || prTake.cancelled) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
       prTake.stream = stream;
       prTake.ctx = new (window.AudioContext || window.webkitAudioContext)();

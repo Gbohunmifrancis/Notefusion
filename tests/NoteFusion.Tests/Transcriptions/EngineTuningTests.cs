@@ -104,7 +104,7 @@ public class EngineTuningTests
         var settings = await new TuneEngineCommandHandler(h.Db, h.Clock, state, NullLogger<TuneEngineCommandHandler>.Instance)
             .Handle(new TuneEngineCommand(), default);
         Assert.Equal(0.55, settings.Single(s => s.Name == "key_ask_below").Value, 3);
-        Assert.Equal(1.1, settings.Single(s => s.Name == "triple_lift").Value, 3);
+        Assert.Equal(1.05, settings.Single(s => s.Name == "triple_lift").Value, 3);
         Assert.Equal(0.55, state.Current["key_ask_below"], 3);
 
         var feedback = (await new GetEngineFeedbackQueryHandler(h.Db, h.Clock).Handle(new GetEngineFeedbackQuery(), default)).Value;

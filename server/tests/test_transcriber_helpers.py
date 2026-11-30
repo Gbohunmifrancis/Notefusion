@@ -1679,18 +1679,11 @@ class TestProfileZScores:
     def test_a_profile_with_no_spread_is_ignored(self):
         # A zero-variance profile has no opinion; dividing by its spread would be a
         # divide-by-zero and letting it through unnormalised would let it dominate.
+        from music21 import pitch
+
         class Flat:
-            def getSolution(self, _s):
-                class K:
-                    correlationCoefficient = 0.5
-
-                    class tonic:
-                        pitchClass = 0
-
-                    mode = "major"
-                    alternateInterpretations = []
-
-                return K()
+            def _likelyKeys(self, _flat):
+                return ([(pitch.Pitch(pc), 0.5) for pc in range(12)], [(pitch.Pitch(pc), 0.5) for pc in range(12)])
 
         assert transcriber._profile_z_scores(Flat(), _stream(["C4"])) == {}
 
@@ -2006,11 +1999,11 @@ class TestDetectKey:
         real = transcriber._profile_z_scores
         calls = {"n": 0}
 
-        def flaky(profile, s):
+        def flaky(profile, s, flat=None):
             calls["n"] += 1
             if calls["n"] == 1:
                 raise RuntimeError("this profile is broken")
-            return real(profile, s)
+            return real(profile, s, flat)
 
         monkeypatch.setattr(transcriber, "_profile_z_scores", flaky)
         s = _stream(["C4", "E4", "G4", "C5", "F4", "A4", "G4", "C4"])
@@ -2432,3 +2425,50 @@ def test_a_transcription_logs_its_stage_timings_and_still_reports_progress(monke
     assert transcriber.transcribe(tmp_path / "none.wav", progress=marks.append) is sheet
     assert marks == [0.05, 0.55, 0.80, 1.0]
     assert list(events[0]["stage_timings_ms"]) == ["decode", "pitch_notes", "tempo_key", "harmony_engrave", "total"]
+
+
+class TestEngraveInTiesItsOwnCopy:
+    """``_engrave_in`` ties its own deep copy where it stands; the MusicXML is byte for byte what the old second
+    copy made, and the caller's sheet is still whole."""
+
+    def _score(self, seed: int):
+        import random
+
+        from music21 import key as m21key, meter, note, stream
+
+        rng = random.Random(seed)
+        s = stream.Stream()
+        s.insert(0, meter.TimeSignature(rng.choice(["4/4", "3/4"])))
+        s.insert(0, m21key.Key("C"))
+        offset = rng.choice([0.0, 0.5, 1.0])
+        for _ in range(rng.randint(8, 30)):
+            length = rng.choice([0.5, 1.0, 1.5, 2.0, 3.0, 4.5])
+            s.insert(offset, note.Note(rng.randint(55, 79), quarterLength=length))
+            offset += length + rng.choice([0.0, 0.0, 0.5])
+        return s.makeMeasures()
+
+    def test_the_musicxml_is_what_the_old_second_copy_made(self):
+        import copy
+        import re
+
+        from music21 import stream
+
+        def old_tie(measured):
+            sheet = copy.deepcopy(measured)
+            sheet.makeTies(inPlace=True)
+            return sheet
+
+        for seed in range(25):
+            score = self._score(seed)
+            n = len([x for m in score.getElementsByClass(stream.Measure) for x in m.notes])
+            alt = transcriber.KeyAlternative(key="G major", pitches=[60 + (i * 7) % 24 for i in range(n)])
+            new = transcriber._engrave_in(score, alt, None, 0)
+            real = transcriber._tied_over_bar_lines
+            try:
+                transcriber._tied_over_bar_lines = lambda measured, in_place=False: old_tie(measured)
+                old = transcriber._engrave_in(score, alt, None, 0)
+            finally:
+                transcriber._tied_over_bar_lines = real
+            # music21 gives every export's part a fresh random id, so two exports of one sheet differ there alone.
+            assert re.sub(r"P[0-9a-f]{32}", "P#", new) == re.sub(r"P[0-9a-f]{32}", "P#", old)
+            assert not any(n.tie for m in score.getElementsByClass(stream.Measure) for n in m.notes)

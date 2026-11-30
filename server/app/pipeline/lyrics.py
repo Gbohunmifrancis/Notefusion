@@ -1,8 +1,9 @@
 """A song's words, heard on its separated vocal and laid under its notes.
 
 Whisper (``faster-whisper``, the ``small`` model, int8 on the CPU) listens to the vocal stem in a
-child process, as the separation runs, so its memory (under 1 GB) goes back when it is done. It
-is told the language is English (``NF_LYRICS_LANGUAGE``): left to guess, it took a Nigerian
+child process (forked from ``app.zygote``, as the separation's is), so its memory (under 1 GB) goes back
+when it is done; the queue starts it as soon as the stem exists and reads the notes while it listens
+(``Hearing``, ``NF_LYRICS_OVERLAP``). It is told the language is English (``NF_LYRICS_LANGUAGE``): left to guess, it took a Nigerian
 Pidgin hook for Yoruba and wrote nonsense; told, it wrote the English and Pidgin lines of the
 Apple Music Nigeria top songs plainly (Yoruba lines come out weaker). Measured on their vocal
 stems: about 5 s of one machine's four cores for 30 s of song.
@@ -75,22 +76,89 @@ def available() -> bool:
 # ── Hearing the words ────────────────────────────────────────────────────────────────────────────
 
 
-def hear(vocal_path: Path) -> list[Line]:
-    """The lines Whisper hears in ``vocal_path``, in a child process; [] when it hears none or fails."""
+def hear(vocal_path: Path, threads: int | None = None, started=None) -> list[Line]:
+    """The lines Whisper hears in ``vocal_path``, in a child process; [] when it hears none or fails.
+
+    ``threads``: Whisper's CPU threads in place of ``NF_WHISPER_THREADS`` (its words are the same on any count).
+    ``started``: called with the child process as soon as it runs, so a caller on another thread can stop it
+    (``Hearing``).  The child is marked for the kernel to take first when memory runs out, as the separation's is:
+    killed, the sheet goes without its words."""
+    from app import zygote
+
     with tempfile.TemporaryDirectory(prefix="nf-lyrics-") as work:
         out = Path(work) / "lines.json"
         cmd = [sys.executable, "-m", "app.pipeline.lyrics", str(vocal_path), str(out)]
-        try:
-            done = subprocess.run(cmd, capture_output=True, timeout=CHILD_TIMEOUT_SECONDS, check=False)
-        except subprocess.TimeoutExpired:
-            print("[notefusion] lyrics: Whisper did not finish in time", flush=True)
-            return []
-        if done.returncode != 0 or not out.exists():
-            print(f"[notefusion] lyrics: Whisper failed ({done.returncode}): {done.stderr.decode(errors='replace')[-300:]}",
-                  flush=True)
+        env = None if threads is None else {**os.environ, "NF_WHISPER_THREADS": str(max(1, int(threads)))}
+        with tempfile.TemporaryFile(mode="w+", encoding="utf-8", errors="replace") as err_file:
+            try:
+                proc = zygote.popen(cmd, stdout=subprocess.DEVNULL, stderr=err_file, env=env, mark_oom_first=True)
+            except OSError as exc:
+                print(f"[notefusion] lyrics: Whisper could not start: {exc}", flush=True)
+                return []
+            if started is not None:
+                started(proc)
+            try:
+                returncode = proc.wait(timeout=CHILD_TIMEOUT_SECONDS)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+                print("[notefusion] lyrics: Whisper did not finish in time", flush=True)
+                return []
+            err_file.seek(0)
+            err = err_file.read()
+        if returncode != 0 or not out.exists():
+            print(f"[notefusion] lyrics: Whisper failed ({returncode}): {err[-300:]}", flush=True)
             return []
         raw = json.loads(out.read_text(encoding="utf-8"))
     return [Line(l["start"], l["end"], tuple(Word(**w) for w in l["words"])) for l in raw]
+
+
+class Hearing:
+    """Whisper listening to a stem in its child while the caller reads the notes (``NF_LYRICS_OVERLAP``):
+    ``lines()`` waits for what it heard, ``stop()`` kills the child and throws the hearing away."""
+
+    def __init__(self, vocal_path: Path, threads: int | None = None) -> None:
+        import threading
+        import time
+
+        self._lock = threading.Lock()
+        self._proc = None
+        self._stopped = False
+        self._lines: list[Line] = []
+        self.started_at = time.monotonic()
+        self.seconds = 0.0  # how long the hearing itself took, once it has ended
+        self._thread = threading.Thread(target=self._run, args=(vocal_path, threads), name="nf-lyrics", daemon=True)
+        self._thread.start()
+
+    def _run(self, vocal_path: Path, threads: int | None) -> None:
+        import time
+
+        try:
+            self._lines = hear(vocal_path, threads=threads, started=self._started)
+        except Exception as exc:  # noqa: BLE001 - the sheet stands without its words
+            print(f"[notefusion] lyrics: hearing failed: {exc!r}", flush=True)
+            self._lines = []
+        finally:
+            self.seconds = time.monotonic() - self.started_at
+
+    def _started(self, proc) -> None:
+        with self._lock:
+            self._proc = proc
+            stopped = self._stopped
+        if stopped:
+            proc.kill()
+
+    def lines(self) -> list[Line]:
+        self._thread.join()
+        return [] if self._stopped else self._lines
+
+    def stop(self) -> None:
+        with self._lock:
+            self._stopped = True
+            proc = self._proc
+        if proc is not None:
+            proc.kill()
+        self._thread.join()
 
 
 # Whisper small writes no Yoruba: asked to, it wrote strings of one Sinhala or Georgian letter, and its

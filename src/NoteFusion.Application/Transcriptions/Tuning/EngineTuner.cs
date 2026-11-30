@@ -18,7 +18,7 @@ public static class EngineSettings
     public static readonly EngineSetting KeyAskBelow = new("key_ask_below", "Ask \"which doh?\" below this confidence", 0.5, 0.35, 0.75, 0.05);
 
     /// <summary>How much more a 3/4 bar must carry on its downbeats than 4/4 (transcriber.TRIPLE_LIFT).</summary>
-    public static readonly EngineSetting TripleLift = new("triple_lift", "3/4 needs this much more downbeat weight than 4/4", 1.1, 1.05, 1.4, 0.03);
+    public static readonly EngineSetting TripleLift = new("triple_lift", "3/4 needs this much more downbeat weight than 4/4", 1.05, 1.05, 1.4, 0.03);
 
     public static readonly IReadOnlyList<EngineSetting> All = [KeyAskBelow, TripleLift];
 

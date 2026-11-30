@@ -447,3 +447,53 @@ def test_a_clear_progression_passes_the_backing_gate_and_noise_does_not():
     assert chords.read_chords(noise, bench.SAMPLE_RATE, bpm, 0.0, min_clarity=chords.BACKING_MIN_CLARITY) == ([], None, 0.0)
     # A player who asked for chords is never left without an answer by the gate.
     assert chords.read_chords(noise, bench.SAMPLE_RATE, bpm, 0.0)[0] is not None
+
+
+# ── A two-chord vamp's home ───────────────────────────────────────────────────
+
+
+def _vamp(monkeypatch, spans):
+    monkeypatch.setattr(chords, "decode", lambda ev, key=None: spans)
+
+
+def _alternating(a, qa, b, qb, bars=10, beats=4.0):
+    return [chords.ChordSpan(i * beats, beats, a if i % 2 == 0 else b, qa if i % 2 == 0 else qb) for i in range(bars)]
+
+
+def test_vamp_home_is_the_chord_the_phrases_come_in_on(monkeypatch):
+    # Dm-Gm, a bar each: phrases starting on Dm make it D minor (doh F); on Gm, G minor (doh Bb).
+    _vamp(monkeypatch, _alternating(2, "min", 7, "min"))
+    assert chords.vamp_home(None, [0.5, 8.0, 16.25, 24.0]) == 5
+    assert chords.vamp_home(None, [4.0, 12.5, 20.0]) == 10
+    # B-E major: home B.
+    _vamp(monkeypatch, _alternating(11, "maj", 4, "maj"))
+    assert chords.vamp_home(None, [0.0, 8.0, 16.0]) == 11
+    # Phrases split between the two: no answer.
+    assert chords.vamp_home(None, [0.0, 4.0, 8.0, 12.0]) is None
+    assert chords.vamp_home(None, []) is None
+
+
+def test_vamp_home_declines_what_is_not_a_vamp(monkeypatch):
+    # A tone apart, not a fourth.
+    _vamp(monkeypatch, _alternating(0, "maj", 2, "min"))
+    assert chords.vamp_home(None, [0.0, 8.0, 16.0]) is None
+    # A hymn's I and V: uneven turns.
+    uneven, at = [], 0.0
+    for i, d in enumerate((4, 2, 6, 1, 3, 4, 2, 8, 1, 3, 2, 4)):
+        uneven.append(chords.ChordSpan(at, float(d), 0 if i % 2 == 0 else 7, "maj"))
+        at += d
+    _vamp(monkeypatch, uneven)
+    assert chords.vamp_home(None, [0.0, 12.0]) is None
+    # Too few turns.
+    _vamp(monkeypatch, _alternating(2, "min", 7, "min", bars=4))
+    assert chords.vamp_home(None, [0.0, 8.0]) is None
+    # One chord held, the other a bar now and then.
+    held = []
+    for i in range(6):
+        held += [chords.ChordSpan(16.0 * i, 13.0, 7, "maj"), chords.ChordSpan(16.0 * i + 13.0, 3.0, 0, "maj")]
+    _vamp(monkeypatch, held)
+    assert chords.vamp_home(None, [0.0, 16.0, 32.0]) is None
+    # A third chord takes too much of it.
+    spans = _alternating(2, "min", 7, "min") + [chords.ChordSpan(40.0 + 4 * i, 4.0, 10, "maj") for i in range(3)]
+    _vamp(monkeypatch, spans)
+    assert chords.vamp_home(None, [0.0, 8.0, 16.0]) is None

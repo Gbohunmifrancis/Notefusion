@@ -33,7 +33,7 @@ re, se, le) — the leading-tone chord it almost always is.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Iterable, Sequence
 
 import numpy as np
@@ -126,6 +126,9 @@ class BeatEvidence:
     separated: np.ndarray
     silent: np.ndarray
     struck: np.ndarray
+    #: The audio's ``_semitone_spectrogram`` these were read from (None for a clip with no whole beat), kept so a
+    #: later reading of the same audio (``downbeats.read``) need not compute it again.
+    spectrogram: np.ndarray | None = field(default=None, repr=False, compare=False)
 
 
 # ── Evidence ──────────────────────────────────────────────────────────────────
@@ -184,10 +187,12 @@ def _beat_bounds(n_beats: int, bpm: float, beat_origin: float) -> np.ndarray:
 
 def beat_evidence(
     y: np.ndarray, sr: int, bpm: float, beat_origin: float, notes: Sequence | None = None,
+    spectrogram: np.ndarray | None = None,
 ) -> BeatEvidence:
     """Evidence for every whole beat from ``beat_origin`` to the end of the audio.
 
     ``notes`` are objects with ``start``, ``end`` (seconds), ``pitch`` (MIDI) and ``amp``.
+    ``spectrogram``: ``_semitone_spectrogram(y, sr)`` when the caller already has it.
     """
     duration = len(y) / float(sr)
     n_beats = max(0, int(np.ceil((duration - beat_origin) * bpm / 60.0 - 0.25)))
@@ -198,7 +203,7 @@ def beat_evidence(
 
     import librosa
 
-    spec = _semitone_spectrogram(y, sr)
+    spec = _semitone_spectrogram(y, sr) if spectrogram is None else spectrogram
     frame_t = (np.arange(spec.shape[1]) * _HOP) / float(sr)
     rms = librosa.feature.rms(y=y, hop_length=_HOP)[0]
     frame_rms = rms[np.minimum(np.arange(spec.shape[1]), len(rms) - 1)]
@@ -245,7 +250,7 @@ def beat_evidence(
         separated = np.where(heard, note_sep, separated)
     chroma[silent] = 0.0
     bass[silent] = 0.0
-    return BeatEvidence(chroma, bass, separated, silent, struck)
+    return BeatEvidence(chroma, bass, separated, silent, struck, spec)
 
 
 def _note_evidence(notes: Sequence, bounds: np.ndarray):
@@ -545,6 +550,86 @@ def pitch_class_shares(ev: BeatEvidence) -> np.ndarray:
     histogram = ev.chroma.sum(axis=0)
     total = float(histogram.sum())
     return histogram / total if total > 0.0 else histogram
+
+
+# A two-chord vamp: two chords a fourth apart that take turns (``vamp_home``).  The chords
+# read with no key (``decode``) must cover this share of the beats that sound one, ...
+VAMP_MIN_SHARE = 0.85
+# ...each holding at least this share of the two's beats (a loop's two halves, not a tune held
+# on I with a bar of V now and then), ...
+VAMP_MIN_BALANCE = 0.35
+# ...change from one to the other at least this many times, ...
+VAMP_MIN_TURNS = 6
+# ...and come back on a steady clock (this share of the gaps between a chord's returns within
+# a beat of their median: a loop's bars, not a hymn's I and V), ...
+VAMP_EVEN_SHARE = 0.95
+# ...and the sung phrases must come in on one of them this share of the time, this far
+# ahead of the other, for it to be home.
+VAMP_HOME_SHARE = 0.6
+VAMP_HOME_LEAD = 0.25
+
+
+def vamp_home(ev: BeatEvidence, phrase_beats: Sequence[float]) -> int | None:
+    """The doh of a two-chord vamp's home chord, or None when the backing is no such vamp or its
+    phrases do not say which chord is home.
+
+    A vamp of two chords a fourth apart (I-IV, i-iv) reads as well as V-I or v-i: the chords
+    hold the same notes either way, each sounds as long as the other, and the clip's first and
+    last chords (``key_scores``) are wherever it was cut.  What says which is home is where the
+    song comes in: a sung phrase starts on the loop's first chord.  ``phrase_beats`` are the
+    beats (on ``ev``'s grid) the singer's phrases start on.  The doh is the home chord's root,
+    a minor home's a minor third above (la-based).
+
+    Measured (the band reader alone on each backing's simulated stem at its true tempo, phrase
+    starts from the reference tune): it answers on 6 of the composed Afrobeats songs, all six
+    vamps, and has all six right where the key reader (``read_chords``) had none (the songs' doh
+    21 -> 27 of 40); on the 80 hymn songs and 47 CSD takes it answers on none (their I and V take
+    turns unevenly, or one holds most of the time), so those stay 79 of 80 and 47 of 47.  Real
+    songs' vamps were not measured.
+    """
+    spans = decode(ev)
+    if not spans or not phrase_beats:
+        return None
+    total: dict[int, float] = {}
+    for sp in spans:
+        total[sp.root] = total.get(sp.root, 0.0) + sp.dur_beats
+    ranked = sorted(total, key=total.get, reverse=True)
+    if len(ranked) < 2:
+        return None
+    a, b = ranked[0], ranked[1]
+    if (a - b) % 12 not in (5, 7) or (total[a] + total[b]) < VAMP_MIN_SHARE * sum(total.values()):
+        return None
+    if total[b] < VAMP_MIN_BALANCE * (total[a] + total[b]):
+        return None
+    pair = [sp for sp in spans if sp.root in (a, b)]
+    turns = sum(1 for x, y in zip(pair, pair[1:]) if x.root != y.root)
+    if turns < VAMP_MIN_TURNS:
+        return None
+    # The clip may cut its first and last turns short: they are left out.
+    turn_starts = [sp for i, sp in enumerate(pair) if i == 0 or pair[i - 1].root != sp.root][1:-1]
+    gaps = [float(g) for root in (a, b)
+            for g in np.diff([sp.start_beat for sp in turn_starts if sp.root == root])]
+    if not gaps:
+        return None
+    typical = float(np.median(gaps))
+    if sum(abs(g - typical) <= 1.0 for g in gaps) < VAMP_EVEN_SHARE * len(gaps):
+        return None
+    came_in: dict[int, int] = {a: 0, b: 0}
+    heard = 0
+    for beat in phrase_beats:
+        sp = next((sp for sp in spans if sp.start_beat - 1e-6 <= beat < sp.start_beat + sp.dur_beats), None)
+        if sp is None:
+            continue
+        heard += 1
+        if sp.root in came_in:
+            came_in[sp.root] += 1
+    if heard == 0:
+        return None
+    home, other = sorted(came_in, key=came_in.get, reverse=True)
+    if came_in[home] < VAMP_HOME_SHARE * heard or came_in[home] - came_in[other] < VAMP_HOME_LEAD * heard:
+        return None
+    minor = sum(sp.dur_beats for sp in spans if sp.root == home and sp.quality.startswith("min")) > 0.5 * total[home]
+    return (home + 3) % 12 if minor else home
 
 
 def read_chords(

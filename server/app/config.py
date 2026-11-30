@@ -420,6 +420,27 @@ class Settings:
         return os.getenv("NF_SONG_BAND_NOTES", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def song_tie_doubt(self) -> bool:
+        """Ask about a song's doh when its separated voice fits two or more scales alike and only
+        the tonal profile chose between them (``transcriber._tie_doubt``, step 7c): the key
+        confidence is capped under the ask threshold and the tied dohs are offered.  No doh moves.
+        Off: on the studio songs it flags no wrong doh and asks about 10-11 more right ones per set
+        (real takes through the model 13 -> 24 of 47), on the Afrobeats set one wrong one flagged for
+        5 right ones asked, and the confidence separation falls (-0.192 -> -0.265; see
+        ``transcriber._tie_doubt``).  ``NF_SONG_TIE_DOUBT=1`` turns it on."""
+        return os.getenv("NF_SONG_TIE_DOUBT", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def song_vamp_key(self) -> bool:
+        """Let a song's two-chord vamp settle which of its voice's exactly tied dohs is meant: the
+        chord the sung phrases come in on is home (``chords.vamp_home``, ``transcriber._doh_from_vamp``,
+        step 7c).  Never over a voice whose fit is not a tie.  Off until real songs are measured:
+        the composed Afrobeats songs' doh 28 -> 30 of 40, the studio songs unmoved (it never
+        answers there), the chart bench not run (``transcriber._doh_from_vamp``, ``chords.vamp_home``).
+        ``NF_SONG_VAMP_KEY=1`` turns it on."""
+        return os.getenv("NF_SONG_VAMP_KEY", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
     def song_scoops(self) -> bool:
         """Fold a song singer's slides onto notes into the notes (``vocal.absorb_scoops``)."""
         return os.getenv("NF_SONG_SCOOPS", "1").strip().lower() not in ("0", "false", "no")
@@ -707,6 +728,24 @@ class Settings:
     @property
     def whisper_threads(self) -> int:
         return max(1, int(os.getenv("NF_WHISPER_THREADS", "4")))
+
+    @property
+    def lyrics_overlap(self) -> bool:
+        """Start Whisper on a separated song's vocal stem as soon as the stem is in hand, and read the notes while
+        it listens (``queue._separate_and_transcribe``), instead of only after the notes are read.  The words need
+        only the stem; laying them under the notes waits for both.  Whisper then gets the CPUs the reading leaves
+        (``cpus.available()`` - 1, at most ``NF_WHISPER_THREADS``; 1 CPU: no overlap), its words unchanged (the same
+        on 2, 3 and 4 threads, checked byte for byte).  A stem the queue then drops for the mixture has its hearing
+        stopped and thrown away, as the old order never started it.  ``NF_LYRICS_OVERLAP=0`` restores the old order."""
+        return os.getenv("NF_LYRICS_OVERLAP", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def child_zygote(self) -> bool:
+        """Fork the per-job children (a song's separation and its words) from one pre-imported Python
+        (``app.zygote``) rather than starting a fresh interpreter for each, which spent its first second and a
+        half importing numpy, scipy, librosa, onnxruntime and faster-whisper.  The children still exit when their
+        job is done, so their memory still goes back.  ``NF_CHILD_ZYGOTE=0`` starts each with ``subprocess``."""
+        return os.getenv("NF_CHILD_ZYGOTE", "1").strip().lower() not in ("0", "false", "no")
 
     @property
     def lyrics_language(self) -> str:

@@ -376,7 +376,7 @@
       ctx.choir.loadPiano(audio).then(function () { return true; }, function () { return false; }),
       new Promise(function (resolve) { setTimeout(function () { resolve(false); }, PIANO_WAIT_MS); })
     ]);
-    var mic = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+    var mic = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     Promise.all([mic, piano]).then(function (got) {
       var stream = got[0];
       if (g !== gen || mine.cancelled || take !== mine) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
