@@ -402,7 +402,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   NoteFusion" (`users.HelpImprove`, on by default: an account that turned it off keeps that, `HelpImproveChangedAtUtc`; web Account ›
   Your recordings, phone Settings; `GET/PUT /api/me/help-improve`)
   keeps an opted-in account's upload and mic takes for the engine's private test set (`EngineSample`, `Tuning/EngineSamples`): copied
-  aside as the submit goes (`SubmitTranscriptionCommand`, never a score or a link) into the backings' store under the owner's folder
+  aside as the submit goes (`SubmitTranscriptionCommand`, never a score or a link; read once into a buffer of the upload's
+  own size, at most 25 MB, shared by the store and the worker with no second copy) into the backings' store under the owner's folder
   (so a closed account takes it), held 48 h, kept 30 days on an off/close verdict (with the issue), released on spot on, all deleted
   when the switch goes off; the hourly sweep is `EngineTuningWorker`'s. The console's Engine page lists and plays them (no names), and
   `engine-samples-bench.yml` (`ENGINE_SAMPLES_KEY` = `EngineSamples__Key`, the keyed `GET /api/engine/samples[/{id}/audio]`) runs this
@@ -426,7 +427,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `key_alternatives`, written as a typed key's, so the clients ask with it on offer; not with a key given or harmony asked;
   the backing is read for its key on every separated song for this (about 2 s on six minutes). Measured on the 167 Afrobeats
   and studio songs: wrong dohs reported sure 8 → 2, right or on offer 158 → 165, right ones shown the question 12 → 16, doh
-  and notes unchanged (`afro_baseline.json`, `song_baseline.json` re-recorded, key confidence only). A melody floor is not handed to a piano when pyin's line moves like a voice
+  and notes unchanged (`afro_baseline.json`, `song_baseline.json` re-recorded, key confidence only). Two more rules, both
+  off: `NF_SONG_TIE_DOUBT` asks about a song voice whose readings tie and the tonal profile chose (it flags no wrong doh on
+  the studio songs and asks about ~11 more right ones a set; Afrobeats separation worse, −0.192 → −0.265), and
+  `NF_SONG_VAMP_KEY` lets a two-chord vamp's home chord (where the sung phrases come in, `chords.vamp_home`) settle the
+  voice's exact tie (Afrobeats doh 28 → 30, degree 0.671 → 0.721, studio songs untouched; turn it on only after the
+  chart bench, which needs `NF_CHART_REFS`). `python -m tests.accuracy.doh_trace` prints each song's fit, band reading and
+  the rule that fired: 5 of the Afrobeats set's 12 wrong dohs are right voices the band rules moved off. A melody floor is not handed to a piano when pyin's line moves like a voice
   (`_stillness`). A sung note's confidence is how near its tuned pitch
   sits to the note written (`_pitch_confidence`), never loudness, and the sheet's overall
   confidence weighs the notes by length and by the doh confidence (the uncapped margin,
@@ -444,9 +451,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   moved; what it gives up is the moment the singer let go (`notes.f1_with_offset` 0.943 to 0.845). Bars
   (melody mode, `_meter_and_pickup`): a time signature given always wins (the API passes None for
   "auto"); otherwise 3/4 only when a three-beat bar puts clearly more of the held length on its
-  downbeats than four does (`TRIPLE_LIFT` 1.1, the API's `EngineSettings.TripleLift` default with it; the stored
-  `triple_lift` was lowered to it, never raised, by migration `LowerTripleLift`: 1.2 left 3/4 hymns with lifts of
-  1.05–1.19 in 4/4), else 4/4 — never 2, 6 or compound — and the first bar
+  downbeats than four does (`TRIPLE_LIFT` 1.05, the tuner's floor, the API's `EngineSettings.TripleLift` default with it;
+  the stored `triple_lift` was lowered to it, never raised, by migrations `LowerTripleLift` (1.2 → 1.1) and
+  `LowerTripleLiftTo105`: hymn dev meter.exact 0.801 → 0.820, held out 0.786 → 0.800, bars.all_right 0.661 → 0.675, one
+  held-out 4/4 tune now in 3/4; no sung, played or song take lies between 1.05 and 1.1), else 4/4 — never 2, 6 or compound — and the first bar
   line is placed by the same durational accent, so an upbeat is written as a pickup
   (`TranscriptionResult.pickup_beats`, not on the wire; `beat_origin_sec` moves with it). A separated song's
   band decides both instead when it marks its downbeats plainly (`app/pipeline/downbeats.py`: onsets under 180 Hz,
@@ -489,7 +497,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   vocal-isolated by `app/pipeline/separate.py` (MDX-Net ONNX, model
   baked into the image at `NF_MDX_MODEL_PATH`; one pass needs ~1.6 GB and the process keeps ~320 MB of it,
   so the model runs in a child process that hands the memory back — `NF_SEPARATE_IN_PROCESS=1` restores
-  the in-process run; its threads, Basic Pitch's and the maths libraries' are sized by the container's CPU quota, `app/cpus.py`
+  the in-process run; both per-job children (separation, Whisper's words) are forked from `app/zygote.py`, one Python
+  started on the first child that has imported numpy, scipy, librosa, onnxruntime and faster-whisper with every maths
+  library at one thread, serves only while it has exactly one thread and opens no model; each child runs the same `-m`
+  module via runpy, resets its BLAS/OpenMP pools from the environment, is marked `oom_score_adj` 1000 and exits when done
+  (start 2.3 s → 0.08 s; ~264 MB resident; falls back to `subprocess`, logged once, retried after 5 min;
+  `NF_CHILD_ZYGOTE=0` off); a song's words are heard while its notes are read (`lyrics.Hearing`, `NF_LYRICS_OVERLAP`):
+  Whisper starts once the stem passes the voice check, with `min(NF_WHISPER_THREADS, cpus.available()-1)` threads (none
+  on 1 CPU), and is stopped and dropped if the mixture wins (words byte-identical; a 70 s song's wait for words 37.6 s →
+  12.5 s); its threads, Basic Pitch's and the maths libraries' are sized by the container's CPU quota, `app/cpus.py`
   and the entrypoint, never the host's count, which on Railway's 8 of a larger machine oversubscribed and was throttled),
   then transcribed; a song's separated vocal (the queue passes the mix as `tempo_source` only
   then) also has its singer's slides folded into the notes they reach (`vocal.absorb_scoops`: a span of at most 0.35 s
@@ -1984,6 +2000,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   host key against the variable `EC2_HOST_FINGERPRINT` (docs/DEPLOYMENT.md, "Pinning the server's host key").
 - Config is env-driven: nested keys use `__` (e.g. `Database__Host`, `TranscriptionApi__BaseUrl`).
   The same image runs in dev and compose with only env changes.
+- Web takes sent to be transcribed or marked record with `autoGainControl: false` (recorder.js, app.js Sing it back and
+  Learn my part, practice-view, practice-carols, and the modes without a live needle), as the phone does: auto gain
+  flattens the level dips and attacks the worker reads. Only Live Tonic Solfa and the modes with a needle (pitch match,
+  the range finder) keep it on, because `pitch-track.js` takes anything under `MIN_RMS` as silence.
 - **Mobile first, always**: most users arrive on phones. Design, layout and performance are judged at 360–414 px on a
   mid-range Android over 3G/4G first (Lighthouse mobile; budget and how to measure in `web-site/README.md`), desktop
   second. CSS base styles are the phone's, `min-width` queries go upward; tap targets ≥ 44 px, inputs ≥ 16 px, no
