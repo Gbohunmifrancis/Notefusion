@@ -26,6 +26,9 @@ internal sealed class PaystackWebhookValidator : IPaymentWebhookValidator
 
     public Result<WebhookMessage> Validate(WebhookRequest request)
     {
+        if (_secret.Length == 0)
+            return Error.Unauthorized("Paystack.Webhook", "Webhook signing secret is not configured.");
+
         if (!request.Headers.TryGetValue(SignatureHeader, out var signature) || string.IsNullOrWhiteSpace(signature))
             return Error.Unauthorized("Paystack.Webhook", "Missing signature header.");
 

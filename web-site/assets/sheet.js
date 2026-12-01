@@ -11,6 +11,13 @@
   function $(id) { return document.getElementById(id); }
   function show(el) { el.classList.remove("hidden"); }
   function hide(el) { el.classList.add("hidden"); }
+  function safeHref(url) {
+    if (typeof url !== "string") return "";
+    var trimmed = url.trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^\/(?!\/)/.test(trimmed)) return trimmed;
+    return "";
+  }
 
   var params = new URLSearchParams(location.search);
   var token = params.get("s"), folderToken = params.get("f"), folderItem = params.get("i");
@@ -87,7 +94,8 @@
       // A hymnbook version credits where its melody and words came from, as the hymn's page does.
       var credit = document.createElement("p"); credit.className = "muted small"; credit.style.margin = "4px 0 0";
       credit.textContent = "Hymnbook version of “" + data.hymn.title + "”. " + (data.hymn.credit || "") + " ";
-      if (data.hymn.url) { var a = document.createElement("a"); a.href = data.hymn.url; a.rel = "noopener"; a.textContent = "See the hymn"; credit.appendChild(a); }
+      var hymnUrl = safeHref(data.hymn.url);
+      if (hymnUrl) { var a = document.createElement("a"); a.href = hymnUrl; a.rel = "noopener"; a.textContent = "See the hymn"; credit.appendChild(a); }
       $("s-by").parentNode.insertBefore(credit, $("s-chips"));
     }
     [data.key, data.tempoBpm + " BPM", data.timeSignature].forEach(function (t) { var c = document.createElement("span"); c.className = "chip"; c.textContent = t; $("s-chips").appendChild(c); });

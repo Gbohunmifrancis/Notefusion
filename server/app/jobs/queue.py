@@ -186,14 +186,20 @@ def _progress_url(job: "Job") -> str | None:
 
 
 def _callback_allowed(url: str) -> bool:
-    """Only http(s) to a host in ``settings.callback_hosts``: the URL comes in on the submit,
-    and the worker must not be made to POST results (or its API key) anywhere else."""
+    """Only http(s) to a host in ``settings.callback_hosts``, with no userinfo or fragment: the URL
+    comes in on the submit, and the worker must not be made to POST results (or its API key) anywhere else."""
     try:
         parsed = urllib.parse.urlsplit(url)
         host = (parsed.hostname or "").lower()
     except ValueError:
         return False
-    return parsed.scheme in ("http", "https") and host in settings.callback_hosts
+    return (
+        parsed.scheme in ("http", "https")
+        and not parsed.username
+        and not parsed.password
+        and not parsed.fragment
+        and host in settings.callback_hosts
+    )
 
 
 class JobQueue:
@@ -1121,7 +1127,7 @@ class JobQueue:
                 if delay:
                     time.sleep(delay)
                 try:
-                    with httpx.Client(timeout=10.0) as client:
+                    with httpx.Client(timeout=10.0, follow_redirects=False) as client:
                         resp = client.post(job.callback_url, json=payload, headers=headers)
                         resp.raise_for_status()
                     job.delivered_at = time.monotonic()

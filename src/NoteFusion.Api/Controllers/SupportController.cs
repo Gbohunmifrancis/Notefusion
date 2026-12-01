@@ -19,7 +19,6 @@ namespace NoteFusion.Api.Controllers;
 /// Live support, the customer's side: their thread, a message, and the thread's live stream. Open to website visitors
 /// (who send <c>X-Support-Key</c>, a random key their browser keeps) and to signed-in people (known by their token).
 /// </summary>
-[AllowAnonymous]
 [Route("api/support")]
 [NoActivity]
 public sealed class SupportController : ApiControllerBase
@@ -52,6 +51,7 @@ public sealed class SupportController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetIntercomIdentityQuery(), ct));
 
     /// <summary>How quickly customers are answered (the median wait in minutes, null until five answers), for the chat's home.</summary>
+    [AllowAnonymous]
     [HttpGet("info")]
     public async Task<IActionResult> Info(CancellationToken ct)
     {
@@ -68,11 +68,13 @@ public sealed class SupportController : ApiControllerBase
     /// The caller's thread (newest 200 messages); <c>conversationId</c> null when they have not written yet. <c>?seen=false</c>
     /// when the chat is not in sight (the button's unread dot, a hidden tab): nothing is marked read.
     /// </summary>
+    [AllowAnonymous]
     [HttpGet("thread")]
     public async Task<IActionResult> Thread([FromQuery] bool seen = true, CancellationToken ct = default)
         => HandleResult(await _sender.Send(new GetSupportThreadQuery(Key, seen), ct));
 
     /// <summary>The caller is typing: the console shows it. Send at most every 3 s while typing; 204 whatever came of it.</summary>
+    [AllowAnonymous]
     [HttpPost("typing")]
     [EnableRateLimiting(AuthRateLimiting.SupportTyping)]
     public async Task<IActionResult> Typing(CancellationToken ct)
@@ -82,6 +84,7 @@ public sealed class SupportController : ApiControllerBase
     /// <c>{ body, source, path?, name?, email? }</c>: a message from the caller; source is "site", "web" or "app".
     /// 422 <c>SUPPORT_TOO_FAST</c> past fifteen in five minutes.
     /// </summary>
+    [AllowAnonymous]
     [HttpPost("messages")]
     [EnableRateLimiting(AuthRateLimiting.Support)]
     public async Task<IActionResult> Send(SupportMessageRequest body, CancellationToken ct)
@@ -94,6 +97,7 @@ public sealed class SupportController : ApiControllerBase
     /// picture. 422 <c>SUPPORT_PICTURE_TYPE</c>, <c>SUPPORT_PICTURE_TOO_LARGE</c>, <c>SUPPORT_PICTURE_LIMIT</c> (ten a day),
     /// <c>SUPPORT_PICTURE_BUSY</c> (website visitors' pictures for the day, in all).
     /// </summary>
+    [AllowAnonymous]
     [HttpPost("pictures")]
     [EnableRateLimiting(AuthRateLimiting.Support)]
     [RequestSizeLimit(SupportPictureUpload.RequestLimit)]
@@ -108,6 +112,7 @@ public sealed class SupportController : ApiControllerBase
     }
 
     /// <summary>A picture in the caller's own thread, as the server's JPEG; 404 for any other.</summary>
+    [AllowAnonymous]
     [HttpGet("pictures/{messageId:guid}")]
     public async Task<IActionResult> Picture(Guid messageId, CancellationToken ct)
     {
@@ -119,6 +124,7 @@ public sealed class SupportController : ApiControllerBase
     /// The thread's live stream while the chat is open: <c>message</c> when either side writes (the client asks for the
     /// thread then), a ping every 20 s, closed after 10 minutes (the client opens another).
     /// </summary>
+    [AllowAnonymous]
     [HttpGet("events")]
     public async Task<IActionResult> Events(
         [FromServices] IJobEvents events, [FromServices] ICurrentUser caller, [FromServices] IOptions<JsonOptions> json,

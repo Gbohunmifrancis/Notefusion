@@ -35,6 +35,18 @@ BUDGET_SECONDS = 4.0
 # A result's length counts as the track's within this; LRCLIB's own /api/get allows 2 s.
 DURATION_TOLERANCE = 3.0
 CACHE_SIZE = 512
+_MAX_RESPONSE_BYTES = 2_000_000
+_STDLIB_URLOPEN = urllib.request.urlopen
+
+
+class _LrclibRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuses redirects off HTTPS or away from lrclib.net."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved = urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl))
+        if resolved.scheme.lower() != "https" or (resolved.hostname or "").lower() != "lrclib.net":
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 _CACHE: OrderedDict[tuple[str, str], "Published | None"] = OrderedDict()
 _LOCK = Lock()
@@ -146,8 +158,15 @@ def _fetch(path: str, params: dict, deadline: float):
     request = urllib.request.Request(f"{API}/{path}?{urllib.parse.urlencode(params)}",
                                      headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=left) as response:  # noqa: S310 - a fixed https host
-            return json.loads(response.read())
+        if urllib.request.urlopen is not _STDLIB_URLOPEN:
+            ctx_mgr = urllib.request.urlopen(request, timeout=left)  # noqa: S310 - fixed https host / test hook
+        else:
+            ctx_mgr = urllib.request.build_opener(_LrclibRedirects()).open(request, timeout=left)
+        with ctx_mgr as response:
+            data = response.read(_MAX_RESPONSE_BYTES + 1)
+            if len(data) > _MAX_RESPONSE_BYTES:
+                raise ValueError("lyrics response exceeded byte limit")
+            return json.loads(data)
     except urllib.error.HTTPError as err:
         if err.code == 404:
             return None

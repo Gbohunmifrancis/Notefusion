@@ -21,7 +21,6 @@ namespace NoteFusion.Api.Controllers;
 /// throttled per browser and per address in the handlers. The claim route is the one that needs a
 /// user: it is how a sign-up gets attributed to the preview that earned it.
 /// </summary>
-[AllowAnonymous]
 [Route("api/preview")]
 public sealed class PreviewController : ApiControllerBase
 {
@@ -31,6 +30,7 @@ public sealed class PreviewController : ApiControllerBase
     public PreviewController(ISender sender) => _sender = sender;
 
     /// <summary>A recording or file; only its first thirty seconds are transcribed.</summary>
+    [AllowAnonymous]
     [HttpPost]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaxAudioBytes)]
@@ -49,6 +49,7 @@ public sealed class PreviewController : ApiControllerBase
     }
 
     /// <summary>A song behind a link; the first thirty seconds of the lead vocal.</summary>
+    [AllowAnonymous]
     [HttpPost("link")]
     [EnableRateLimiting(AuthRateLimiting.LinkInfo)] // a section given is looked up on the worker, as link/info is
     [NoActivity]
@@ -65,17 +66,20 @@ public sealed class PreviewController : ApiControllerBase
     /// What a song link points at and the thirty seconds a preview may have of it, so the visitor can pick
     /// which thirty. Throttled with the previews but not counted as one.
     /// </summary>
+    [AllowAnonymous]
     [HttpPost("link/info")]
     [EnableRateLimiting(AuthRateLimiting.LinkInfo)]
     public async Task<IActionResult> LinkInfo([FromBody] PreviewLinkInfoRequest request, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetPreviewLinkInfoQuery(request.Url ?? string.Empty), ct));
 
     /// <summary>Polls a preview; the job id is the credential.</summary>
+    [AllowAnonymous]
     [HttpGet("jobs/{jobId}")]
     public async Task<IActionResult> GetJob(string jobId, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetPreviewJobQuery(jobId), ct));
 
     /// <summary>The preview's live events, as an account job's (<c>TranscriptionsController.JobEvents</c>).</summary>
+    [AllowAnonymous]
     [HttpGet("jobs/{jobId}/events")]
     public Task<IActionResult> JobEvents(
         string jobId, [FromQuery] bool away, [FromServices] IJobEvents events, [FromServices] IOptions<JsonOptions> json,

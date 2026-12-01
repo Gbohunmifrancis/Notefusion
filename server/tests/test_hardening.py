@@ -414,3 +414,163 @@ def test_a_timeout_kills_the_whole_process_group(tmp_path):
             return  # killed, waiting on a parent that does not reap (no init in this container)
         time.sleep(0.05)
     pytest.fail("the grandchild outlived the timeout")
+
+
+# ── Security hardening: SSRF redirects, HTTP size caps, path traversal, image bombs ──
+
+
+def test_callback_allowed_rejects_userinfo_fragments_and_lookalikes():
+    assert queue_mod._callback_allowed("http://api:8080/api/internal/webhooks/transcription/1")
+    assert not queue_mod._callback_allowed("http://user:pass@localhost/hook")
+    assert not queue_mod._callback_allowed("http://localhost/hook#fragment")
+    assert not queue_mod._callback_allowed("http://localhost@evil.example/hook")
+
+
+def test_webhook_and_progress_clients_disable_redirects(monkeypatch):
+    from app.jobs.progress import ProgressReporter
+
+    seen_kwargs = []
+
+    class _RecordingPosts(_Posts):
+        def __call__(self, *a, **k):
+            seen_kwargs.append(k)
+            return self
+
+    posts = _RecordingPosts()
+    monkeypatch.setattr(queue_mod.httpx, "Client", posts)
+    queue = JobQueue(workers=1, pro_lane_workers=0)
+    queue.shutdown(wait=True, timeout=2)
+    job = queue._new_job(None, "http://localhost/hook", "normal")
+    job.status, job.result = STATUS_DONE, _result()
+    queue._trigger_webhook(job)
+    deadline = time.monotonic() + 2
+    while not posts.posted and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert seen_kwargs and seen_kwargs[0].get("follow_redirects") is False
+
+    seen_progress_kwargs = []
+
+    class _ProgressPosts(_Posts):
+        def __call__(self, *a, **k):
+            seen_progress_kwargs.append(k)
+            return self
+
+    from app.jobs import progress as progress_mod
+
+    progress_posts = _ProgressPosts()
+    monkeypatch.setattr(progress_mod.httpx, "Client", progress_posts)
+    reporter = ProgressReporter(
+        snapshot=lambda j: {"status": j.status},
+        url=lambda j: f"http://localhost/jobs/{j.id}/progress",
+        headers=lambda: {"X-Api-Key": "k"},
+        min_interval=0.01,
+    )
+    reporter.mark(job)
+    deadline = time.monotonic() + 2
+    while not progress_posts.posted and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert seen_progress_kwargs and seen_progress_kwargs[0].get("follow_redirects") is False
+
+
+def test_links_redirect_handler_blocks_downgrade_ips_userinfo_and_off_host():
+    import urllib.request
+
+    handler = links._RestrictedHttpsRedirects(hosts=links._METADATA_HOSTS)
+    req = urllib.request.Request("https://open.spotify.com/oembed?url=x")
+    assert handler.redirect_request(req, None, 302, "Found", {}, "http://open.spotify.com/oembed") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://169.254.169.254/latest") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://127.0.0.1/admin") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://[::1]/admin") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://user:pass@open.spotify.com/x") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example/x") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://open.spotify.com/track/1") is not None
+
+
+def test_http_json_and_download_preview_enforce_byte_limits(monkeypatch, tmp_path):
+    class _FakeResponse:
+        def __init__(self, payload: bytes):
+            self._payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, n=-1):
+            return self._payload if n < 0 else self._payload[:n]
+
+    monkeypatch.setattr(
+        links.urllib.request,
+        "urlopen",
+        lambda req, timeout=None: _FakeResponse(b"x" * (links._HTTP_JSON_MAX_BYTES + 10)),
+    )
+    with pytest.raises(ValueError, match="exceeded"):
+        links._http_json("https://itunes.apple.com/search?term=test")
+
+    monkeypatch.setattr(
+        links.urllib.request,
+        "urlopen",
+        lambda req, timeout=None: _FakeResponse(b"a" * (links._PREVIEW_MAX_BYTES + 10)),
+    )
+    with pytest.raises(links.LinkError, match="too large"):
+        links._download_preview("https://audio-ssl.itunes.apple.com/preview.m4a", tmp_path)
+
+    with pytest.raises(links.LinkError, match="Untrusted preview host"):
+        links._download_preview("https://user@audio-ssl.itunes.apple.com/preview.m4a", tmp_path)
+
+
+def test_lyrics_lookup_blocks_off_host_redirects_and_oversized_bodies(monkeypatch):
+    import urllib.request
+    from app.pipeline import lyrics_lookup
+
+    handler = lyrics_lookup._LrclibRedirects()
+    req = urllib.request.Request("https://lrclib.net/api/get")
+    assert handler.redirect_request(req, None, 302, "Found", {}, "http://lrclib.net/api/get") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://169.254.169.254/latest") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://evil.example/api") is None
+    assert handler.redirect_request(req, None, 302, "Found", {}, "https://lrclib.net/api/search") is not None
+
+    class _HugeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, n=-1):
+            return b"{" + b" " * (lyrics_lookup._MAX_RESPONSE_BYTES + 5)
+
+    monkeypatch.setattr(lyrics_lookup.urllib.request, "urlopen", lambda req, timeout=None: _HugeResponse())
+    with pytest.raises(ValueError, match="byte limit"):
+        lyrics_lookup._fetch("get", {"track_name": "a", "artist_name": "b"}, time.monotonic() + 2.0)
+
+
+@pytest.mark.parametrize("member_name", ["../escape.xml", "/abs/score.xml", "C:drive.xml"])
+def test_mxl_rejects_path_traversal_members(tmp_path, member_name):
+    from app.pipeline.score_transcriber import UNREADABLE_SCORE, _safe_zip_member_name, transcribe_score
+
+    assert not _safe_zip_member_name("dir\\score.xml")
+    assert _safe_zip_member_name("META-INF/container.xml")
+    path = tmp_path / "traversal.mxl"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr(member_name, b"<score-partwise/>")
+    with pytest.raises(LowConfidenceError) as raised:
+        transcribe_score(path)
+    assert str(raised.value) == UNREADABLE_SCORE
+
+
+def test_image_pixel_cap_blocks_decompression_bombs(monkeypatch, tmp_path):
+    from PIL import Image
+    from app.pipeline import sheet_reader, solfa_page
+
+    img_path = tmp_path / "tiny.png"
+    Image.new("L", (64, 64), 255).save(img_path)
+
+    monkeypatch.setattr(sheet_reader, "MAX_IMAGE_PIXELS", 1000)
+    with pytest.raises(LowConfidenceError, match="couldn't be opened"):
+        sheet_reader._ensure_image_within_bounds(img_path)
+
+    monkeypatch.setattr(solfa_page, "MAX_IMAGE_PIXELS", 1000)
+    with pytest.raises(ValueError, match="pixel limit"):
+        solfa_page.load(img_path)
