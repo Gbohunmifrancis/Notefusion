@@ -238,6 +238,7 @@ export function renderHymn(h, { hymns, posts, occasions = [], personByKey = new 
     ["Key", v.key], ["Doh", v.doh], ["Time", v.time], ["Starts on", `${v.first.solfa} (${v.first.letter})`],
     ["Range", `${v.low.solfa} to ${v.high.solfa} (${v.low.letter} to ${v.high.letter}${SPAN_WORDS[v.span] ? `, ${SPAN_WORDS[v.span]}` : ""})`],
     ["Opening line", `<code>${openingLine(v)}</code>`, true],
+    ...(h.alsoKnownAs?.length ? [["Also known as", h.alsoKnownAs.join(", ")]] : []),
     ["Tune", t.name], ["Words", h.text.map(link).join(", "), true], ["Music", t.music.map(link).join(", "), true],
     ...(occasions.some((o) => o.hymns.includes(h)) ? [["Season", occasions.filter((o) => o.hymns.includes(h)).map((o) => `<a href="${o.url}">${escapeHtml(o.name)}</a>`).join(", "), true]] : []),
   ];
@@ -342,6 +343,7 @@ ${usedIn.length ? `<section class="side-list" aria-labelledby="posts-title"><h2 
       "@context": "https://schema.org",
       "@type": "MusicComposition",
       name: h.title,
+      ...(h.alsoKnownAs?.length ? { alternateName: h.alsoKnownAs } : {}),
       url: ORIGIN + path,
       description: h.description,
       inLanguage: "en",

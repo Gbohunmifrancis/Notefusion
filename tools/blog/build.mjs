@@ -90,8 +90,10 @@ export function buildSite({ siteDir = SITE_DIR, includeDrafts = false, api = nul
 
   // Blog
   const pages = Math.max(1, Math.ceil(posts.length / PAGE_SIZE));
-  // The blog's hymnal teaser leads with the hymns encoded and checked by hand, then the imported ones.
-  const hymnal = [...hymns.filter((h) => !h.importedFrom), ...hymns.filter((h) => h.importedFrom)];
+  // The blog's hymnal teaser leads with flagship hymns and seasonal carols, then checked hymns, then imported ones.
+  const FEATURED_HYMNS = ["joy-to-the-world", "silent-night", "hark-the-herald-angels-sing", "away-in-a-manger", "the-first-noel", "o-come-all-ye-faithful", "amazing-grace", "to-god-be-the-glory"];
+  const rankHymn = (h) => { const idx = FEATURED_HYMNS.indexOf(h.slug); return idx >= 0 ? idx : h.importedFrom ? FEATURED_HYMNS.length + 2 : FEATURED_HYMNS.length + 1; };
+  const hymnal = [...hymns].sort((a, b) => rankHymn(a) - rankHymn(b));
   for (let n = 1; n <= pages; n++) put(blogPagePath(n), renderBlogIndex(posts, { pageNo: n, pages, hymns: hymnal }));
   for (const p of posts) put(p.url, renderPost(p, { posts, authors, hymnsBySlug }));
   const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();

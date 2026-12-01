@@ -295,7 +295,7 @@ const TOOLS = [
   {
     slug: "sheet-music-to-tonic-solfa",
     name: "Sheet music to Tonic Solfa",
-    title: "Convert Sheet Music to Tonic Solfa from a Photo or PDF | NoteFusion",
+    title: "Convert Sheet Music to Tonic Solfa (Photo & PDF) | NoteFusion",
     description: "Convert sheet music to Tonic Solfa: photograph the printed page or upload the PDF, and NoteFusion reads the tune and writes it in solfa.",
     h1: "Convert sheet music to Tonic Solfa",
     dek: "Have the staff notation but read from solfa? Photograph the page or upload the PDF, and NoteFusion reads the tune off it and writes it in Tonic Solfa, with doh where the key puts it.",

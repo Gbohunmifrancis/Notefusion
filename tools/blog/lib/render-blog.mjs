@@ -213,6 +213,7 @@ ${relHtml}`;
       keywords: post.tags.join(", "),
       wordCount: post.words,
       articleSection: "Blog",
+      ...(post.hymnsUsed.length ? { mentions: post.hymnsUsed.map((s) => ({ "@type": "MusicComposition", name: hymnsBySlug.get(s)?.title || s, url: `${ORIGIN}/hymns/${s}` })) } : {}),
     },
     breadcrumbLd(crumbs),
   ];

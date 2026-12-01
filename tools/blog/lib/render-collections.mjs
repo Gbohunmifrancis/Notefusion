@@ -77,8 +77,12 @@ const itemUrl = (x) => (x.view && x.view.url ? x.view.url : hymnUrl(x));
 export function occasionTitle(o) {
   if (o.title) return `${o.title} | NoteFusion`;
   if (o.tunes?.length) return `${o.name} ${o.what || "hymns"} in Tonic Solfa | NoteFusion`;
-  const t = `${o.name} hymns in Tonic Solfa — ${o.hymns.length} ${o.slug === "christmas" ? "carols" : "hymns"} with words | NoteFusion`;
-  return t.length <= 70 ? t : `${o.name} hymns in Tonic Solfa | NoteFusion`;
+  const kind = o.slug === "christmas" ? "carols" : "hymns";
+  const withWords = `${o.name} hymns in Tonic Solfa — ${o.hymns.length} ${kind} with words | NoteFusion`;
+  if (withWords.length <= TITLE_MAX) return withWords;
+  const withCount = `${o.name} hymns in Tonic Solfa — ${o.hymns.length} ${kind} | NoteFusion`;
+  if (withCount.length <= TITLE_MAX) return withCount;
+  return `${o.name} hymns in Tonic Solfa | NoteFusion`;
 }
 
 export function renderOccasion(o, { occasions }) {
@@ -182,7 +186,7 @@ ${occasions.map((o) => `    <li class="hymn-item">
 ${browseLinks(path)}
 ${ctaBox("occasions")}`;
   const list = itemList(heading, occasions.map((o) => [o.url, `${o.name} hymns`]));
-  return page({ path, title: "Hymns for every season of the church year in Tonic Solfa | NoteFusion", description, body, active: "/hymns", jsonLd: [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)] });
+  return page({ path, title: "Church Season Hymns in Tonic Solfa | NoteFusion", description, body, active: "/hymns", jsonLd: [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)] });
 }
 
 // ── People ──────────────────────────────────────────────────────────────────
@@ -270,7 +274,7 @@ ${groups.get(L).map((p) => `    <li><a href="${p.url}">${escapeHtml(p.name)}</a>
 ${browseLinks(path)}
 ${ctaBox("people")}`;
   const list = itemList(heading, people.map((p) => [p.url, p.name]));
-  return page({ path, title: "Hymn writers and composers: their hymns in Tonic Solfa | NoteFusion", description, body, active: "/hymns", jsonLd: [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)] });
+  return page({ path, title: "Hymn Writers & Composers in Tonic Solfa | NoteFusion", description, body, active: "/hymns", jsonLd: [collectionLd(path, heading, description, list), breadcrumbLd(crumbs)] });
 }
 
 // ── First lines ─────────────────────────────────────────────────────────────

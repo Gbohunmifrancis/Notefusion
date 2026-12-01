@@ -66,8 +66,8 @@ test("an occasion page: its hymns with their PDFs, the other occasions, Collecti
   const sn = o.hymns.find((h) => h.slug === "silent-night");
   assert.ok(jump.includes(`<a href="/hymns/silent-night">Silent Night</a></th><td>${sn.view.doh}</td><td>${sn.view.time}</td>`));
   assert.match(html, /class="parts-bar-go" href="\/app\?view=carols&amp;utm_source=hymn-parts&amp;utm_medium=seasonal-cta" data-track="Learn my part bar \(christmas-hub\)"/);
-  assert.match(html, /<title>Christmas carols in Tonic Solfa: SATB parts &amp; free PDF \| NoteFusion<\/title>/);
-  assert.ok(occasionTitle(o).length <= 70);
+  assert.match(html, /<title>Christmas Carols in Tonic Solfa: SATB &amp; Free PDF \| NoteFusion<\/title>/);
+  assert.ok(occasionTitle(o).length <= 65);
   assert.match(html, /<link rel="canonical" href="https:\/\/notefusion\.studio\/hymns\/occasions\/christmas">/);
   assert.match(html, /<a href="\/hymns\/silent-night">Silent Night<\/a>/);
   assert.match(html, /href="\/hymns\/silent-night\/silent-night-tonic-solfa\.pdf" type="application\/pdf"/);
@@ -91,7 +91,7 @@ test("the Halloween page speaks to someone looking for spooky songs: the best kn
   const o = all.find((x) => x.slug === "halloween");
   const html = renderOccasion(o, { occasions: all });
   assert.match(html, /<title>Halloween songs to sing and play: spooky classics \| NoteFusion<\/title>/);
-  assert.ok(occasionTitle(o).length <= 70);
+  assert.ok(occasionTitle(o).length <= 65);
   assert.match(html, /<h1>Halloween songs to sing and play<\/h1>/);
   assert.ok(o.description.length <= 155, o.description);
   const order = occasionItems(o).map((x) => (x.view && x.view.url) || `/hymns/${x.slug}`);
