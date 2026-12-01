@@ -3469,22 +3469,26 @@ def _key_alternatives(
 
 def _doh_from_band(
     events: list[Event], fit: "vocal.ScaleFit", band_key: tuple[int, str], shift: int = 0,
+    band_conf: float = 0.0,
 ) -> tuple[list[Event], "vocal.ScaleFit"] | None:
     """A song's events written in the doh of its band's key, when the voice could as well be in it.
 
     The voice alone often cannot tell a tune's doh from its soh or fah: a pentatonic tune lies
     in three major scales, and a tune that never touches fa or ti reads as well a fifth either
-    way.  When the voice's fit is unsure (``KEY_ALTERNATIVES_BELOW``) and the doh of the key the
-    band's chords are in (``chords.read_chords``, in sounding pitch) is one of the dohs it could
-    as well be (``vocal.ScaleFit.alternatives``), that doh is taken and the notes written in its
-    scale as a typed key's are (``_rewrite_in_root``: only notes the voice left in doubt move).
+    way.  When the voice's fit is unsure (``KEY_ALTERNATIVES_BELOW``) — or when the voice itself
+    tied within ``vocal.SCALE_FIT_TIE_RATIO`` and the band's chords rest decisively
+    (``band_conf >= 0.70``) on one of the tied alternatives — that doh is taken and the notes
+    written in its scale as a typed key's are (``_rewrite_in_root``: only notes the voice left in
+    doubt move).
     The voice's own doh becomes one of the alternatives.  None when the voice is sure, the band
     agrees, or the band's doh is not among the voice's readings: taking the band's key over a
     sure voice (R5, reverted) was measured wrong on two real songs, where it moved a doh the voice
     had right; this leaves both alone.  ``shift`` is the keyboard transpose the events already
     carry (step 6c).
     """
-    if fit.confidence >= tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW):
+    ask_below = tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW)
+    band_decisive_tie = band_conf >= 0.70 and fit.cost_margin <= vocal.SCALE_FIT_TIE_RATIO
+    if fit.confidence >= ask_below and not band_decisive_tie:
         return None
     doh = solfa.doh_pitch_class(*band_key)
     if doh == fit.root or doh not in fit.alternatives:
@@ -6406,7 +6410,7 @@ def _transcribe_wav(
         if neural_band_key is not None:
             nk_key, nk_conf = neural_band_key
             if band_key is None or nk_conf > band_conf:
-                band_key = nk_key
+                band_key, band_conf = nk_key, nk_conf
         # A two-chord vamp settles a voice's exact tie on the chord the phrases come in on, and the
         # band's other readings, which read the same vamp less well, stand aside (``_doh_from_vamp``).
         vamp = (_doh_from_vamp(events, vocal_fit, band_evidence, bpm, beat_origin, shift)
@@ -6420,8 +6424,15 @@ def _transcribe_wav(
                 if alternative_roots and not harmony:
                     events, alternative_roots = _key_alternatives(
                         [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
-        unsure = vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives
-        settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
+        unsure = (
+            vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW)
+            or (band_conf >= 0.70 and vocal_fit.cost_margin <= vocal.SCALE_FIT_TIE_RATIO)
+        ) and vocal_fit.alternatives
+        settled = (
+            _doh_from_band(events, vocal_fit, band_key, shift, band_conf=band_conf)
+            if band_key is not None and unsure
+            else None
+        )
         if settled is not None:
             events, vocal_fit = settled
         moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift, band_key=band_key)

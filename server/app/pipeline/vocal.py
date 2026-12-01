@@ -812,7 +812,12 @@ def _clear_attack(c: Contour, k: int, a: int, b: int) -> bool:
     dip = float(np.min(c.voiced_prob[max(a, k - w) : min(b, k + w + 1)], initial=1.0))
     if dip <= 0.0:
         return True
-    if _attack_flux(c, k, a, b) < RESTRIKE_CLEAR_FLUX:
+    flux = _attack_flux(c, k, a, b)
+    # pYIN's unvoiced floor is 0.01 (never 0.00): a consonant/glottal dropout <= 0.03
+    # paired with an onset flux spike is a real syllable re-strike, not vibrato.
+    if dip <= 0.03 and flux >= ONSET_CUE_FLUX:
+        return True
+    if flux < RESTRIKE_CLEAR_FLUX:
         return False
     sides = np.concatenate((c.voiced_prob[max(a, k - 4 * w) : max(a, k - w - 1)],
                             c.voiced_prob[min(b, k + w + 2) : min(b, k + 4 * w + 1)]))
@@ -1594,9 +1599,22 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     amps = [float(np.mean(c.rms[a:b])) if b > a else 0.0 for a, b, _ in spans]
     loudest = max(amps) if amps else 0.0
     vprobs = [float(np.median(c.voiced_prob[a:b])) if b > a else 0.0 for a, b, _ in spans]
+    core_midis = [
+        m
+        for (_, _, m), vp, amp in zip(spans, vprobs, amps)
+        if not (vp < NOISE_MAX_VOICED_PROB and loudest > 0 and amp / loudest < NOISE_MAX_AMP)
+    ]
+    med_midi = float(np.median(core_midis)) if (song and core_midis) else None
     keep = [
         not (vp < NOISE_MAX_VOICED_PROB and loudest > 0 and amp / loudest < NOISE_MAX_AMP)
-        for vp, amp in zip(vprobs, amps)
+        or (
+            med_midi is not None
+            and vp >= 0.06
+            and loudest > 0
+            and amp / loudest >= 0.12
+            and abs(m - med_midi) <= 10.0
+        )
+        for (_, _, m), vp, amp in zip(spans, vprobs, amps)
     ]
     spans = [x for x, k in zip(spans, keep) if k]
     amps = [x for x, k in zip(amps, keep) if k]

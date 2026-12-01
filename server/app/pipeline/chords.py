@@ -482,14 +482,14 @@ def key_scores(spans: Sequence[ChordSpan], histogram: np.ndarray | None = None) 
             score = 0.0
             if total > 0:
                 diatonic = diatonic_chords(tonic, mode)
-                tonic_q = ("maj", "maj7", "sus4") if mode == "major" else ("min", "min7")
+                tonic_q = ("maj", "maj7", "sus4") if mode == "major" else ("min", "min7", "sus4")
                 is_tonic = [s.root == tonic and s.quality in tonic_q for s in spans]
                 fit = sum(s.dur_beats for s in spans if (s.root, s.quality) in diatonic) / total
                 rest = sum(s.dur_beats for s, t in zip(spans, is_tonic) if t) / total
                 dominant = sum(s.dur_beats for s in spans
                                if s.root == (tonic + 7) % 12 and s.quality in ("maj", "7")) / total
-                score += 3.0 * fit + 1.5 * rest + 0.4 * dominant
-                score += 0.4 * is_tonic[0] + 0.8 * is_tonic[-1]
+                score += 3.0 * fit + 1.5 * rest + 0.2 * dominant
+                score += 0.6 * is_tonic[0] + 0.2 * is_tonic[-1]
             if histogram is not None and histogram.sum() > 0:
                 profile = np.roll(_KK_MAJOR if mode == "major" else _KK_MINOR, tonic)
                 r = float(np.corrcoef(profile, histogram)[0, 1])
