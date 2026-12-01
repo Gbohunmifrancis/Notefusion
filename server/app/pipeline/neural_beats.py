@@ -9,11 +9,12 @@ existing librosa + ``downbeats.py`` path runs unchanged.
 from __future__ import annotations
 
 import logging
-import os
 import threading
 from pathlib import Path
 
 import numpy as np
+
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ _CHECKED = False
 
 
 def _enabled() -> bool:
-    return os.getenv("NF_BEAT_THIS", "0").strip().lower() not in ("0", "false", "no")
+    return settings.beat_this
 
 
 def _load():
