@@ -43,6 +43,7 @@ the C# API, which tells the user in its own words.
 """
 
 import html
+import ipaddress
 import json
 import logging
 import os
@@ -167,6 +168,17 @@ _NAMES = {"youtube": "YouTube", "instagram": "Instagram", "tiktok": "TikTok"}
 # Hosts a store's preview may be downloaded from (Spotify's CDN, Apple's).
 _PREVIEW_HOSTS = (".scdn.co", ".apple.com", ".mzstatic.com")
 _PREVIEW_MAX_BYTES = 5_000_000
+_HTTP_JSON_MAX_BYTES = 2_000_000
+_HTTP_TEXT_MAX_BYTES = 2_000_000
+_METADATA_HOSTS = (
+    "www.youtube.com",
+    "open.spotify.com",
+    "itunes.apple.com",
+    "music.apple.com",
+    "geo.music.apple.com",
+)
+# Captured at import so tests that monkeypatch links.urllib.request.urlopen still intercept requests.
+_STDLIB_URLOPEN = urllib.request.urlopen
 # ±seconds a YouTube upload may differ from the store's length and still be the recording.
 DURATION_TOLERANCE = 8.0
 # Seconds longer than the store's length the artist's own official upload of the song may be when none is within
@@ -174,16 +186,66 @@ DURATION_TOLERANCE = 8.0
 PADDED_TOLERANCE = 30.0
 
 
+def _https_host_allowed(url: str, *, hosts: tuple[str, ...] = (), suffixes: tuple[str, ...] = ()) -> bool:
+    """True only for an https URL with no embedded credentials, not a literal IP, and matching host/suffix."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+    except ValueError:
+        return False
+    if parsed.scheme.lower() != "https" or parsed.username or parsed.password:
+        return False
+    host = (parsed.hostname or "").lower()
+    if not host:
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    return (host in hosts) or (bool(suffixes) and host.endswith(suffixes))
+
+
+class _RestrictedHttpsRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuses redirects off HTTPS, to literal IPs, or outside the expected hosts/suffixes."""
+
+    def __init__(self, *, hosts: tuple[str, ...] = (), suffixes: tuple[str, ...] = ()) -> None:
+        self._hosts = hosts
+        self._suffixes = suffixes
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        if not _https_host_allowed(resolved, hosts=self._hosts, suffixes=self._suffixes):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_https(request: urllib.request.Request, *, hosts: tuple[str, ...] = (),
+                suffixes: tuple[str, ...] = ()):
+    if not _https_host_allowed(request.full_url, hosts=hosts, suffixes=suffixes):
+        raise LinkError("Untrusted remote host.")
+    if urllib.request.urlopen is not _STDLIB_URLOPEN:
+        return urllib.request.urlopen(request, timeout=HTTP_TIMEOUT)
+    opener = urllib.request.build_opener(_RestrictedHttpsRedirects(hosts=hosts, suffixes=suffixes))
+    return opener.open(request, timeout=HTTP_TIMEOUT)
+
+
+def _read_bounded(response, max_bytes: int) -> bytes:
+    data = response.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(f"Upstream response exceeded {max_bytes} bytes")
+    return data
+
+
 def _http_json(url: str) -> dict:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
-        return json.loads(response.read().decode("utf-8"))
+    with _open_https(request, hosts=_METADATA_HOSTS) as response:
+        return json.loads(_read_bounded(response, _HTTP_JSON_MAX_BYTES).decode("utf-8"))
 
 
 def _http_text(url: str) -> str:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
-        return response.read(2_000_000).decode("utf-8", errors="replace")
+    with _open_https(request, hosts=_METADATA_HOSTS) as response:
+        return _read_bounded(response, _HTTP_TEXT_MAX_BYTES).decode("utf-8", errors="replace")
 
 
 def _clean(text: str) -> str:
@@ -344,14 +406,14 @@ def _split_title(title: str, fallback_artist: str) -> tuple[str, str]:
 
 
 class _SpotifyRedirects(urllib.request.HTTPRedirectHandler):
-    """Follows a short link's redirects within Spotify's own hosts and nowhere else."""
+    """Follows a short link's redirects within Spotify's own hosts over HTTPS and nowhere else."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        host, _, _ = _host_path_query(newurl)
-        if spotify_track_id(newurl):
-            raise _ShortLinkResolved(newurl)
-        if not (host in _SPOTIFY_SHORT_HOSTS or host.endswith(".spotify.com") or host.endswith(".spotify.link")):
+        resolved = urllib.parse.urljoin(req.full_url, newurl)
+        if not _https_host_allowed(resolved, hosts=_SPOTIFY_SHORT_HOSTS, suffixes=(".spotify.com", ".spotify.link")):
             return None  # urllib then raises the 3xx as an HTTPError
+        if spotify_track_id(resolved):
+            raise _ShortLinkResolved(resolved)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -1406,13 +1468,15 @@ def _itunes_preview(source: Source) -> tuple[str, float | None] | None:
 
 
 def _download_preview(url: str, work: Path) -> Path:
-    host, _, _ = _host_path_query(url)
-    if not url.lower().startswith("https://") or not host.endswith(_PREVIEW_HOSTS):
+    if not _https_host_allowed(url, suffixes=_PREVIEW_HOSTS):
         raise LinkError("Untrusted preview host.")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     target = work / "preview.audio"
-    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT) as response:
-        target.write_bytes(response.read(_PREVIEW_MAX_BYTES))
+    with _open_https(request, suffixes=_PREVIEW_HOSTS) as response:
+        data = response.read(_PREVIEW_MAX_BYTES + 1)
+    if len(data) > _PREVIEW_MAX_BYTES:
+        raise LinkError("Preview audio is too large.")
+    target.write_bytes(data)
     return target
 
 

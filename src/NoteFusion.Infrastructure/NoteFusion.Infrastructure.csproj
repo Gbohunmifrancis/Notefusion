@@ -33,6 +33,8 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     <!-- WebAuthn (admin-console passkeys). Exact pin: a security library is upgraded on purpose. -->
     <PackageReference Include="Fido2" Version="4.3.1" />
+    <!-- Pinned to remediate transitive GHSA-vmv3-wvjp-wqpj (NU1902) in Fido2's System.Formats.Cbor 9.0.0. -->
+    <PackageReference Include="System.Formats.Cbor" Version="10.0.15" />
     <PackageReference Include="Lib.Net.Http.WebPush" Version="3.3.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.3">

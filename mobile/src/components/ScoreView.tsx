@@ -308,7 +308,11 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
             // the gesture and leave the stave stuck mid-page.
             scrollEnabled={false}
             nestedScrollEnabled={false}
-            originWhitelist={["*"]}
+            originWhitelist={["about:blank"]}
+            allowFileAccess={false}
+            allowUniversalAccessFromFileURLs={false}
+            mixedContentMode="never"
+            onShouldStartLoadWithRequest={(req) => req.url === "about:blank" || req.url.startsWith("data:text/html")}
             javaScriptEnabled
             // Nothing here loads, plays or stores anything.
             allowsInlineMediaPlayback={false}

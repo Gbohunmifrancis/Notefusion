@@ -86,9 +86,28 @@ def _homr() -> str:
     return os.getenv("NF_OMR_BIN", "homr")
 
 
+#: Maximum decoded pixel count allowed per page image (guards against decompression bombs).
+MAX_IMAGE_PIXELS = 36_000_000
+
+
+def _ensure_image_within_bounds(page: Path) -> None:
+    """Rejects images whose header dimensions exceed MAX_IMAGE_PIXELS before decoding pixels."""
+    from PIL import Image
+
+    try:
+        with Image.open(page) as opened:
+            if opened.width * opened.height > MAX_IMAGE_PIXELS:
+                raise LowConfidenceError(UNREADABLE)
+    except LowConfidenceError:
+        raise
+    except Exception:  # noqa: BLE001 - corrupt headers are left for the reader/test path
+        return
+
+
 def _pages(path: Path, work: Path) -> list[Path]:
     """The pages to read: the picture itself, or a PDF's first pages drawn as PNGs."""
     if path.suffix.lower() in IMAGE_SUFFIXES:
+        _ensure_image_within_bounds(path)
         return [path]
     prefix = work / "page"
     try:
@@ -101,6 +120,8 @@ def _pages(path: Path, work: Path) -> list[Path]:
     if done.returncode != 0 or not pages:
         logger.warning("pdftoppm could not draw the PDF (exit %d): %s", done.returncode, done.stderr[-300:])
         raise LowConfidenceError(UNREADABLE)
+    for page in pages:
+        _ensure_image_within_bounds(page)
     return pages
 
 
@@ -238,7 +259,10 @@ def _even_light(page: Path, work: Path, enlarge: int = 1) -> Path:
     from PIL import Image, ImageOps
     from scipy import ndimage
 
-    img = ImageOps.exif_transpose(Image.open(page)).convert("L")
+    with Image.open(page) as opened:
+        if opened.width * opened.height > MAX_IMAGE_PIXELS:
+            raise ValueError("image exceeds pixel limit")
+        img = ImageOps.exif_transpose(opened).convert("L")
     small = img.resize((max(1, img.width // 8), max(1, img.height // 8)), Image.BILINEAR)
     paper = ndimage.gaussian_filter(ndimage.maximum_filter(np.asarray(small, dtype=np.float32), size=9), 3)
     paper = np.asarray(Image.fromarray(paper).resize(img.size, Image.BILINEAR), dtype=np.float32)

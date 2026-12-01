@@ -76,6 +76,10 @@ class Line:
 # ── The page ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
+#: Maximum decoded pixel count accepted from an uploaded photo/scan (guards against image bombs).
+MAX_IMAGE_PIXELS = 36_000_000
+
+
 def load(path: Path) -> np.ndarray:
     """The page as grey pixels (0 ink, 255 paper): a PDF's first page drawn, a photo turned as its camera saw it."""
     from PIL import Image, ImageOps
@@ -88,10 +92,16 @@ def load(path: Path) -> np.ndarray:
             drawn = sorted(Path(work).glob("page*.png"))
             if not drawn:
                 raise ValueError("the PDF could not be drawn")
-            img = Image.open(drawn[0]).convert("L")
-            img.load()
+            with Image.open(drawn[0]) as opened:
+                if opened.width * opened.height > MAX_IMAGE_PIXELS:
+                    raise ValueError("the drawn page exceeds the pixel limit")
+                img = opened.convert("L")
+                img.load()
     else:
-        img = ImageOps.exif_transpose(Image.open(path)).convert("L")
+        with Image.open(path) as opened:
+            if opened.width * opened.height > MAX_IMAGE_PIXELS:
+                raise ValueError("the page exceeds the pixel limit")
+            img = ImageOps.exif_transpose(opened).convert("L")
     scale = WORK_WIDTH / img.width
     img = img.resize((WORK_WIDTH, max(1, round(img.height * scale))), Image.LANCZOS)
     return np.asarray(img, dtype=np.uint8)

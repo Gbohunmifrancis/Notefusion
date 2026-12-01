@@ -49,9 +49,16 @@ def _check_xml(data: bytes) -> None:
     defused_et.fromstring(data)
 
 
+def _safe_zip_member_name(name: str) -> bool:
+    if not name or "\\" in name or name.startswith("/"):
+        return False
+    parts = Path(name).parts
+    return not any(p in ("..", "") or ":" in p for p in parts)
+
+
 def _check_mxl(path: Path) -> None:
     """A compressed MusicXML is a zip: its unpacked size is bounded before anything is read,
-    and every XML inside it is parsed with defusedxml before music21 sees it."""
+    member paths cannot escape, and streamed XML reads enforce the budget even if headers lie."""
     with zipfile.ZipFile(path) as archive:
         members = archive.infolist()
         if len(members) > MXL_MAX_ENTRIES:
@@ -59,10 +66,17 @@ def _check_mxl(path: Path) -> None:
         total = sum(m.file_size for m in members)
         if total > MXL_MAX_UNCOMPRESSED_BYTES:
             raise ValueError(f"archive unpacks to {total} bytes")
+        remaining = MXL_MAX_UNCOMPRESSED_BYTES
         for member in members:
+            if not _safe_zip_member_name(member.filename):
+                raise ValueError(f"unsafe entry name: {member.filename!r}")
             if member.filename.lower().endswith((".xml", ".musicxml")):
-                # ZipExtFile stops at the size the header declared, so the check above holds.
-                _check_xml(archive.read(member))
+                with archive.open(member) as handle:
+                    data = handle.read(remaining + 1)
+                if len(data) > remaining:
+                    raise ValueError("archive exceeds uncompressed size budget")
+                remaining -= len(data)
+                _check_xml(data)
 
 
 def _extract_part_notes_and_solfa(
@@ -139,6 +153,8 @@ def transcribe_score(
     try:
         suffix = score_path.suffix.lower()
         if suffix in (".xml", ".musicxml"):
+            if score_path.stat().st_size > MXL_MAX_UNCOMPRESSED_BYTES:
+                raise ValueError("score XML exceeds maximum allowed size")
             _check_xml(score_path.read_bytes())
         elif suffix == ".mxl":
             _check_mxl(score_path)

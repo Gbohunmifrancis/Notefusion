@@ -60,7 +60,7 @@ class ProgressReporter:
             self._cv.notify()
 
     def _run(self) -> None:
-        with httpx.Client(timeout=self._timeout) as client:
+        with httpx.Client(timeout=self._timeout, follow_redirects=False) as client:
             while True:
                 for job in self._due():
                     self._send(client, job)
