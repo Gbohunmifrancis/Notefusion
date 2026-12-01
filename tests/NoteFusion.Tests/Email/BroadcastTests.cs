@@ -186,7 +186,7 @@ public sealed class BroadcastTests
         private int _left = allow;
 
         public Task<bool> AllowsOptionalAsync(EmailKind kind, CancellationToken ct) => Task.FromResult(_left-- > 0);
-        public Task RecordSentAsync(EmailKind kind, string? recipient = null) => Task.CompletedTask;
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null) => Task.CompletedTask;
         public Task<IReadOnlyList<EmailWindowUsage>> ReadUsageAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EmailWindowUsage>>([]);
     }
 }

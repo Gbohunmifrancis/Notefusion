@@ -23,8 +23,22 @@ public class EmailSend : BaseEntity
     /// </summary>
     public string? RecipientHash { get; private set; }
 
-    public static EmailSend Record(EmailKind kind, DateTime utcNow, string? recipient = null)
-        => new() { Id = Guid.NewGuid(), Kind = kind, SentAtUtc = utcNow, RecipientHash = HashOf(recipient) };
+    /// <summary>
+    /// The provider that took it (<c>resend</c>, <c>cloudflare</c>, <c>log</c>): which stream's windows count it while
+    /// transactional mail has a provider of its own. Null on rows from before it was kept (all Resend's).
+    /// </summary>
+    public string? Provider { get; private set; }
+
+    /// <summary>How long <see cref="Provider"/> may be.</summary>
+    public const int ProviderMaxLength = 16;
+
+    public static EmailSend Record(EmailKind kind, DateTime utcNow, string? recipient = null, string? provider = null)
+        => new()
+        {
+            Id = Guid.NewGuid(), Kind = kind, SentAtUtc = utcNow, RecipientHash = HashOf(recipient),
+            Provider = string.IsNullOrWhiteSpace(provider) ? null
+                : provider.Length <= ProviderMaxLength ? provider : provider[..ProviderMaxLength],
+        };
 
     public static string? HashOf(string? address)
         => string.IsNullOrWhiteSpace(address)

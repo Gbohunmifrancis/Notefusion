@@ -13,13 +13,13 @@ public sealed class LoggingEmailTransport : IEmailTransport
 
     public LoggingEmailTransport(ILogger<LoggingEmailTransport> logger) => _logger = logger;
 
-    public Task SendAsync(EmailMessage message, CancellationToken ct)
+    public Task<string> SendAsync(EmailMessage message, CancellationToken ct)
     {
         // The text part, not the HTML: it carries the same facts and is readable in a console.
         _logger.LogInformation(
             "[email] to {Recipient} · {Subject}\n{Body}",
             message.ToEmail, message.Subject, message.TextBody);
 
-        return Task.CompletedTask;
+        return Task.FromResult(NoteFusion.Application.Common.EmailProviders.Log);
     }
 }

@@ -1806,6 +1806,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`EmailKind.AdminNotice`, `SendAdminNoticeAsync`) at 12 a day, the console and phones told regardless. Receipts, expiry,
   the admins' codes and alerts, backup mail and what a person sends from the console always send. Batches ask `IEmailQuota`
   before claiming, so held mail stays due (outreach holds both channels); inline welcome/waitlist is skipped. Usage on System Health.
+  Two streams (`EmailStreams`, `Infrastructure/Email/RoutingEmailTransport`, docs/DEPLOYMENT.md §3.0): marketing mail
+  (`EmailStreams.IsPromotional`: offers, announcements/library templates, outreach, Advisor follow-ups, the checkout
+  reminder; `EmailMessage.Promotional`, set by `EmailSender`) goes through Resend only, from `Email__PromotionalDomain` when
+  set (replies to the real inbox), as Cloudflare Email Service allows transactional mail only; everything else goes through
+  Cloudflare (`CloudflareEmailTransport`, REST `…/email/sending/send`, never retried: no idempotency key; on when
+  `Email__CloudflareAccountId` + `__CloudflareApiToken`, `Email__UseCloudflare=false` off) and through Resend when Cloudflare
+  refused it for a reason of its own or was unreachable before anything left (`EmailDeliveryException.Refused`/
+  `ProviderUnavailable`; never after a timeout once sent, never on a 400). `email_sends.Provider` records who took each
+  email; while split (`EmailQuotaSettings.SplitStreams`) Resend's windows count only Resend's rows and the transactional
+  stream has `Email__TransactionalDailyLimit` (1000) / `__TransactionalMonthlyLimit`, each kind measured on its own
+  stream's windows; System Health, the broadcast's pace and Write's refusal read `EmailWindowUsage.Stream`. Mail › Sent
+  reads Resend only.
   The console's Mail (`/inbox`): Inbox (Resend inbound) and Sent (`?box=sent`, Resend's own sent log read by
   `ResendSentMailService`, `GET /api/admin/inbox/sent[/{id}]`, each with its latest event): a code in a subject is masked and
   the body of a code, password reset or deletion-confirmation email is never sent (`SentMailPrivacy`, whose subjects the templates use).

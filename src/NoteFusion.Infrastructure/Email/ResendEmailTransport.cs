@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common;
 using NoteFusion.Infrastructure.Http;
 
 namespace NoteFusion.Infrastructure.Email;
@@ -42,7 +43,7 @@ public sealed class ResendEmailTransport : IEmailTransport
         _http = http;
     }
 
-    public async Task SendAsync(EmailMessage message, CancellationToken ct)
+    public async Task<string> SendAsync(EmailMessage message, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(_settings.ApiKey))
         {
@@ -50,7 +51,7 @@ public sealed class ResendEmailTransport : IEmailTransport
             // turn every registration into a 500 on an environment that is otherwise working.
             _logger.LogWarning(
                 "Email:UseResend is on but Email:ApiKey is empty — dropping \"{Subject}\".", message.Subject);
-            return;
+            return EmailProviders.Log;
         }
 
         var payload = new ResendRequest(
@@ -109,6 +110,7 @@ public sealed class ResendEmailTransport : IEmailTransport
         _logger.LogInformation(
             "Sent \"{Subject}\" to {Recipient} via Resend (id {MessageId}).",
             message.Subject, message.ToEmail, result?.Id ?? "unknown");
+        return EmailProviders.Resend;
     }
 
     /// <summary>RFC 5322 display-name form, so inboxes show "NoteFusion", not the raw address.</summary>
@@ -155,6 +157,12 @@ public sealed class EmailDeliveryException : Exception
 
     /// <summary>The provider's breaker was open, so the message was never handed over.</summary>
     public bool ProviderUnavailable { get; init; }
+
+    /// <summary>
+    /// The provider answered and kept nothing, for a reason of its own (its limit, its setup, an outage) rather than the
+    /// message's: another provider may send it (<see cref="RoutingEmailTransport"/>).
+    /// </summary>
+    public bool Refused { get; init; }
 }
 
 /// <summary>Source-generated context — keeps the client trim-safe (trimming is enabled repo-wide).</summary>

@@ -926,6 +926,11 @@ export interface EmailWindowUsage {
   limit: number;
   /** From this count optional mail (welcome, tips, reminders, outreach) waits; essential mail always sends. */
   optionalCeiling: number;
+  /**
+   * While transactional mail goes through Cloudflare and marketing mail through Resend: which of the two this window
+   * counts. Absent while one provider carries everything.
+   */
+  stream?: "transactional" | "promotional" | null;
 }
 
 /**

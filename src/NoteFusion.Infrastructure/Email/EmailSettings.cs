@@ -56,6 +56,31 @@ public sealed class EmailSettings
     public string PostalAddress { get; set; } = string.Empty;
 
     /// <summary>
+    /// <c>Email__CloudflareAccountId</c>: the Cloudflare account whose Email Service sends the transactional mail (codes,
+    /// resets, receipts, security notices, welcome, support). With <see cref="CloudflareApiToken"/> it turns the split on
+    /// (<see cref="UseCloudflare"/>); without either, everything goes through Resend as before.
+    /// </summary>
+    public string CloudflareAccountId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// <c>Email__CloudflareApiToken</c>: an API token with the Email Sending send permission. Env-only, never in a file.
+    /// </summary>
+    public string CloudflareApiToken { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether transactional mail goes through Cloudflare Email Service: both settings above set, and
+    /// <c>Email__UseCloudflare</c> not <c>false</c> (the switch to send everything through Resend again without removing the token).
+    /// </summary>
+    public bool UseCloudflare { get; set; }
+
+    /// <summary>
+    /// <c>Email__PromotionalDomain</c>, e.g. <c>news.notefusion.studio</c>: the domain marketing mail is sent from (offers,
+    /// email-library templates, founder notes), verified in Resend, so its reputation is kept apart from the codes' and
+    /// receipts'. The sender keeps its own name before the @. Blank: marketing mail goes from the main domain.
+    /// </summary>
+    public string PromotionalDomain { get; set; } = string.Empty;
+
+    /// <summary>
     /// Binds the <c>Email</c> section and then accepts the key under every name it has been deployed
     /// as: <c>Email__ApiKey</c>, <c>Resend__ApiKey</c> (what the deploy wrote for months while the
     /// app only read the first, so no mail ever left) and the plain <c>RESEND_API_KEY</c>. A key with
@@ -79,7 +104,12 @@ public sealed class EmailSettings
             AppUrl = FirstSet(section["AppUrl"], defaults.AppUrl),
             AssetBaseUrl = FirstSet(section["AssetBaseUrl"], defaults.AssetBaseUrl),
             PostalAddress = FirstSet(section["PostalAddress"]),
+            CloudflareAccountId = FirstSet(section["CloudflareAccountId"]),
+            CloudflareApiToken = FirstSet(section["CloudflareApiToken"]),
+            PromotionalDomain = FirstSet(section["PromotionalDomain"]).TrimStart('@').ToLowerInvariant(),
         };
+        email.UseCloudflare = email.CloudflareAccountId.Length > 0 && email.CloudflareApiToken.Length > 0
+            && !(bool.TryParse(section["UseCloudflare"], out var useCloudflare) && !useCloudflare);
         email.UseResend = bool.TryParse(section["UseResend"], out var explicitUse)
             ? explicitUse
             : email.ApiKey.Length > 0;
@@ -90,7 +120,9 @@ public sealed class EmailSettings
     /// The sending quota from the same section (<c>Email__DailyLimit</c>, <c>Email__WeeklyLimit</c>,
     /// <c>Email__MonthlyLimit</c>, <c>Email__OptionalShare</c>, <c>Email__SignUpShare</c>, <c>Email__AccountShare</c>), read by hand for the same reason as
     /// <see cref="Resolve"/>. A blank or unreadable value keeps the default; a limit of zero or less turns that
-    /// window off; a share outside 0–1 keeps the default.
+    /// window off; a share outside 0–1 keeps the default. With Cloudflare sending the transactional mail the streams are
+    /// split (<see cref="EmailQuotaSettings.SplitStreams"/>) and <c>Email__TransactionalDailyLimit</c> and
+    /// <c>Email__TransactionalMonthlyLimit</c> are its windows.
     /// </summary>
     public static EmailQuotaSettings ResolveQuota(IConfiguration configuration)
     {
@@ -98,6 +130,9 @@ public sealed class EmailSettings
         var defaults = new EmailQuotaSettings();
         return new EmailQuotaSettings
         {
+            SplitStreams = Resolve(configuration).UseCloudflare,
+            TransactionalDailyLimit = Limit(section["TransactionalDailyLimit"], defaults.TransactionalDailyLimit),
+            TransactionalMonthlyLimit = Limit(section["TransactionalMonthlyLimit"], defaults.TransactionalMonthlyLimit),
             DailyLimit = Limit(section["DailyLimit"], defaults.DailyLimit),
             WeeklyLimit = Limit(section["WeeklyLimit"], defaults.WeeklyLimit),
             MonthlyLimit = Limit(section["MonthlyLimit"], defaults.MonthlyLimit),

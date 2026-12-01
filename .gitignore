@@ -573,3 +573,6 @@ mobile/store/out/parts/
 # `out/video/frame/` if the edit ever moves to a machine that can't run the render.
 mobile/store/.build-video/
 mobile/store/out/video/
+
+# The EF tools write build output to a folder literally named "bin\Debug" (a backslash in its name) on Linux.
+**/bin\\*

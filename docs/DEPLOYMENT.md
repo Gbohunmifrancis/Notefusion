@@ -363,6 +363,55 @@ and the refusal is in the API log as a warning.
 > **Rotate the Resend key that was shared during development before using it** — treat it
 > as burned. Create a new key in the Resend dashboard and set only that value above.
 
+### 3.0 Two streams: transactional mail through Cloudflare, marketing mail through Resend
+
+Cloudflare Email Service carries **transactional mail only** (its FAQ: "Can I use Email Service for marketing emails? No."),
+so the app keeps two streams (`EmailStreams`, `RoutingEmailTransport`):
+
+- **Transactional** — sign-up codes, resets, receipts, payment notices, security notices, the admins' codes and alerts,
+  welcome, waitlist, failed-job tips, support follow-ups, a letter written in the console's Write: through **Cloudflare**
+  once it is set up. When Cloudflare refuses a send for a reason of its own (its daily limit, its plan, the domain not set
+  up yet, an outage) or cannot be reached before anything left, the same email goes through **Resend** instead, so nobody
+  waits for a code. Never after a send that may have landed (a timeout once it had left), and never for a 400 (a bad
+  recipient, or one on Cloudflare's suppression list after a bounce).
+- **Marketing** — seasonal offers, the email library's templates (Send to everyone, a template in Write), founder notes,
+  Advisor follow-ups and the abandoned-checkout reminder: through **Resend only**, from `Email__PromotionalDomain` when it
+  is set, so a spam complaint about an offer never costs a code or a receipt its inbox.
+
+Each stream has its own quota (`email_sends.Provider` says who took each email): Resend's windows below count only what
+Resend sent, the transactional stream has `Email__TransactionalDailyLimit` (default `1000`, the ceiling the sign-up and
+account shares are measured against) and `Email__TransactionalMonthlyLimit` (none). System Health shows both. Without
+the Cloudflare settings everything goes through Resend exactly as before.
+
+**Set up (once):**
+
+1. Cloudflare dashboard → Workers & Pages → subscribe to **Workers Paid** ($5 a month: 3,000 emails included, then $0.35 per
+   1,000). On the free Workers plan Email Sending only reaches your own verified addresses.
+2. Cloudflare dashboard → **Email Service → Email Sending** → onboard `notefusion.studio` (the zone is on Cloudflare, so its
+   DNS records are added for you). A new sender starts on a small daily allowance that grows with its reputation; past it
+   the app falls back to Resend by itself.
+3. Cloudflare dashboard → My Profile → API Tokens → **Create token** with only the account's **Email Sending: Send**
+   permission. Save it as the GitHub secret `EMAIL__CLOUDFLAREAPITOKEN`. The account id is read from the existing
+   `CLOUDFLARE_ACCOUNT_ID` (or `EMAIL__CLOUDFLAREACCOUNTID`). The next Railway deploy copies both (`ops/env/api.map`).
+4. Resend: on its **free plan** (100 a day, 3,000 a month) keep `EMAIL__DAILYLIMIT` and `EMAIL__MONTHLYLIMIT` at their
+   defaults and leave `EMAIL__PROMOTIONALDOMAIN` unset; set the variable `EMAIL__OPTIONALSHARE=0.9`, as the codes and
+   receipts no longer need Resend's room (the last tenth is kept for the transactional emails Cloudflare turns away). That
+   is about 90 marketing emails a day: a send to everyone takes (accounts ÷ 90) days. On **Pro** ($20 a month: 50,000
+   emails, no daily limit) add `news.notefusion.studio` under Domains with its DNS records, then set
+   `EMAIL__PROMOTIONALDOMAIN=news.notefusion.studio`, `EMAIL__DAILYLIMIT=0` (no daily cap) and `EMAIL__MONTHLYLIMIT=50000`.
+
+| Setting | Needed | Notes |
+|---|---|---|
+| `Email__CloudflareApiToken` / `EMAIL__CLOUDFLAREAPITOKEN` | for the split | An API token with Email Sending's send permission only. With the account id it turns the split on. |
+| `Email__CloudflareAccountId` / `EMAIL__CLOUDFLAREACCOUNTID` or `CLOUDFLARE_ACCOUNT_ID` | for the split | The Cloudflare account the domain is on. |
+| `Email__UseCloudflare` / `EMAIL__USECLOUDFLARE` | optional | `false` sends everything through Resend again without removing the token. |
+| `Email__PromotionalDomain` / `EMAIL__PROMOTIONALDOMAIN` | recommended | e.g. `news.notefusion.studio`, verified in Resend. Marketing mail keeps its sender's name before the @ and its replies go to the real inbox. Blank: marketing mail goes from the main domain. |
+| `Email__TransactionalDailyLimit` / `EMAIL__TRANSACTIONALDAILYLIMIT` | optional | The transactional stream's last 24 hours. Defaults to `1000`. `0` = no cap (and no sign-up ceiling). |
+| `Email__TransactionalMonthlyLimit` / `EMAIL__TRANSACTIONALMONTHLYLIMIT` | optional | Its last 31 days. No cap by default. |
+
+The console's Mail › Sent reads Resend's log, so it lists the marketing mail and any transactional email that fell back;
+what Cloudflare sent is in its dashboard's Email Sending activity log.
+
 ### 3.1 Outreach (the founder's customer-research emails)
 
 A background job (`OutreachWorker`, hourly) writes to customers on the founder's behalf, once per

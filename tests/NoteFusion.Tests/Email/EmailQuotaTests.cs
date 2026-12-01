@@ -493,12 +493,12 @@ public class EmailQuotaTests
         public List<EmailMessage> Sent { get; } = [];
         public bool Fails { get; set; }
 
-        public Task SendAsync(EmailMessage message, CancellationToken ct)
+        public Task<string> SendAsync(EmailMessage message, CancellationToken ct)
         {
             if (Fails)
                 throw new EmailDeliveryException("Resend returned 422 (UnprocessableEntity).");
             Sent.Add(message);
-            return Task.CompletedTask;
+            return Task.FromResult("resend");
         }
     }
 

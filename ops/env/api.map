@@ -16,6 +16,12 @@ Email__OptionalShare                   EMAIL__OPTIONALSHARE
 Email__SignUpShare                     EMAIL__SIGNUPSHARE
 Email__AccountShare                    EMAIL__ACCOUNTSHARE
 Email__PostalAddress                   EMAIL__POSTALADDRESS
+Email__CloudflareAccountId             EMAIL__CLOUDFLAREACCOUNTID CLOUDFLARE_ACCOUNT_ID
+Email__CloudflareApiToken              EMAIL__CLOUDFLAREAPITOKEN
+Email__UseCloudflare                   EMAIL__USECLOUDFLARE
+Email__PromotionalDomain               EMAIL__PROMOTIONALDOMAIN
+Email__TransactionalDailyLimit         EMAIL__TRANSACTIONALDAILYLIMIT
+Email__TransactionalMonthlyLimit       EMAIL__TRANSACTIONALMONTHLYLIMIT
 Google__ClientId                       GOOGLE__CLIENTID
 Billing__DefaultProvider               BILLING__DEFAULTPROVIDER
 Billing__CheckoutCallbackUrl           BILLING__CHECKOUTCALLBACKURL

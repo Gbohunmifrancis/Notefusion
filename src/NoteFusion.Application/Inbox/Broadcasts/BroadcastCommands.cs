@@ -87,12 +87,13 @@ public static class BroadcastRules
 
     /// <summary>
     /// The most optional mail the quota lets through in a day: each capped window's optional share, the week's over 7 days
-    /// and the month's over 31. Null with no limit.
+    /// and the month's over 31. Null with no limit. A broadcast is marketing mail, so only the promotional stream's
+    /// windows count while the streams are split (<see cref="EmailStreams"/>).
     /// </summary>
     public static int? PerDay(IReadOnlyList<EmailWindowUsage> usage)
     {
         int? least = null;
-        foreach (var w in usage.Where(w => w.Limit > 0))
+        foreach (var w in usage.Where(w => w.Limit > 0 && w.Stream is null or EmailStreams.Promotional))
         {
             var days = w.Window switch { "week" => 7, "month" => 31, _ => 1 };
             var perDay = Math.Max(1, w.OptionalCeiling / days);

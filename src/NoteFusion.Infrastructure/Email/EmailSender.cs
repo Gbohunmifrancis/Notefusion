@@ -50,9 +50,10 @@ public sealed class EmailSender : IEmailSender
     public async Task<Result> SendLetterAsync(OutgoingLetter letter, CancellationToken ct = default)
     {
         var message = _template.Letter(letter);
+        string? provider = null;
         try
         {
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = false }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -66,7 +67,7 @@ public sealed class EmailSender : IEmailSender
                 : Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
         }
 
-        await _quota.RecordSentAsync(EmailKind.Custom);
+        await _quota.RecordSentAsync(EmailKind.Custom, null, provider);
         return Result.Success();
     }
 
@@ -78,9 +79,10 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(EmailBudget.Held);
 
         var message = _template.Announcement(to, email);
+        string? provider = null;
         try
         {
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = true }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -95,7 +97,7 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
         }
 
-        await _quota.RecordSentAsync(kind);
+        await _quota.RecordSentAsync(kind, null, provider);
         return Result.Success();
     }
 
@@ -180,9 +182,10 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(EmailBudget.Held);
 
         var message = _template.Outreach(to, email);
+        string? provider = null;
         try
         {
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = true }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -197,7 +200,7 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(Error.Failure("EMAIL_DELIVERY_FAILED", ex.Message));
         }
 
-        await _quota.RecordSentAsync(EmailKind.Outreach);
+        await _quota.RecordSentAsync(EmailKind.Outreach, null, provider);
         return Result.Success();
     }
 
@@ -209,9 +212,10 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(EmailBudget.Held);
 
         var message = _template.AdvisorFollowUp(to, email);
+        string? provider = null;
         try
         {
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = true }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -225,7 +229,7 @@ public sealed class EmailSender : IEmailSender
                 : Error.Failure("EMAIL_DELIVERY_FAILED", "the email service refused it."));
         }
 
-        await _quota.RecordSentAsync(EmailKind.AdvisorFollowUp);
+        await _quota.RecordSentAsync(EmailKind.AdvisorFollowUp, null, provider);
         return Result.Success();
     }
 
@@ -238,9 +242,10 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(EmailBudget.Held);
 
         var message = _template.Offer(to, email);
+        string? provider = null;
         try
         {
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = true }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -255,12 +260,13 @@ public sealed class EmailSender : IEmailSender
             return Result.Failure(Error.Failure("EMAIL_DELIVERY_FAILED", ex.Message));
         }
 
-        await _quota.RecordSentAsync(kind);
+        await _quota.RecordSentAsync(kind, null, provider);
         return Result.Success();
     }
 
     private async Task TrySendAsync(EmailKind kind, EmailMessage message, CancellationToken ct)
     {
+        string? provider = null;
         try
         {
             // The quota logs the hold. An inline optional email has nothing to retry it later; mail a stranger can
@@ -269,7 +275,7 @@ public sealed class EmailSender : IEmailSender
             if (!await _quota.AllowsAsync(kind, message.ToEmail, ct))
                 return;
 
-            await _transport.SendAsync(message, ct);
+            provider = await _transport.SendAsync(message with { Promotional = EmailStreams.IsPromotional(kind) }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -283,6 +289,6 @@ public sealed class EmailSender : IEmailSender
             return;
         }
 
-        await _quota.RecordSentAsync(kind, message.ToEmail);
+        await _quota.RecordSentAsync(kind, message.ToEmail, provider);
     }
 }

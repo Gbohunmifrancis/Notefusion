@@ -250,13 +250,38 @@ const EMAIL_WINDOW_LABELS: Record<EmailWindowUsage["window"], string> = {
   month: "Last 31 days",
 };
 
-/** Mail sent against the email plan's caps (`EmailBudget`), one tile per capped window. */
+const EMAIL_STREAM_LABELS: Record<string, string> = {
+  transactional: "Transactional · Cloudflare",
+  promotional: "Marketing · Resend",
+};
+
+/**
+ * Mail sent against the email plan's caps (`EmailBudget`), one tile per capped window; while the streams are split
+ * (transactional through Cloudflare, marketing through Resend) one row of tiles a stream.
+ */
 function EmailQuotaCard({ windows }: { windows: EmailWindowUsage[] }) {
+  const streams = Array.from(new Set(windows.map((w) => w.stream ?? null)));
   return (
     <Card
       title="Email quota"
-      hint="Mail the provider accepted, against the plan's caps. Optional mail (welcome, tips, reminders, outreach) waits once a window reaches its optional line; codes, resets, receipts and security notices always send."
+      hint="Mail the provider accepted, against the plan's caps. Optional mail (welcome, tips, reminders, outreach) waits once a window reaches its optional line; codes, resets, receipts and security notices always send. A transactional email Cloudflare turned away goes through Resend and is counted there."
     >
+      {streams.map((stream) => (
+        <div key={stream ?? "all"} className="mt-2 first:mt-0">
+          {stream && (
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {EMAIL_STREAM_LABELS[stream] ?? stream}
+            </p>
+          )}
+          <EmailWindows windows={windows.filter((w) => (w.stream ?? null) === stream)} />
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+function EmailWindows({ windows }: { windows: EmailWindowUsage[] }) {
+  return (
       <div className="grid gap-4 sm:grid-cols-3">
         {windows.map((w) => {
           const held = w.sent >= w.optionalCeiling;
@@ -276,7 +301,6 @@ function EmailQuotaCard({ windows }: { windows: EmailWindowUsage[] }) {
           );
         })}
       </div>
-    </Card>
   );
 }
 

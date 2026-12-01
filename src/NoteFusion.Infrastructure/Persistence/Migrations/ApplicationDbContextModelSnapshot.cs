@@ -1788,6 +1788,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<string>("Provider")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<string>("RecipientHash")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

@@ -9,10 +9,43 @@ namespace NoteFusion.Application.Common;
 public sealed record EmailWindow(string Name, TimeSpan Length, int Limit);
 
 /// <summary>
-/// What one window has sent (every kind, from the <c>email_sends</c> rows) against its limit, and the count at
-/// which optional mail stops. Also the System Health card's shape.
+/// What one window has sent (every kind of its stream, from the <c>email_sends</c> rows) against its limit, and the
+/// count at which optional mail stops. Also the System Health card's shape. <paramref name="Stream"/> is
+/// <see cref="EmailStreams.Transactional"/> or <see cref="EmailStreams.Promotional"/> while the two go through
+/// different providers, null while one provider carries everything.
 /// </summary>
-public sealed record EmailWindowUsage(string Window, int Sent, int Limit, int OptionalCeiling);
+public sealed record EmailWindowUsage(string Window, int Sent, int Limit, int OptionalCeiling, string? Stream = null);
+
+/// <summary>The names the email providers are recorded by (<c>email_sends.Provider</c>).</summary>
+public static class EmailProviders
+{
+    public const string Resend = "resend";
+    public const string Cloudflare = "cloudflare";
+    /// <summary>Development's log: nothing left the server.</summary>
+    public const string Log = "log";
+}
+
+/// <summary>
+/// The two kinds of mail, kept apart so a spam complaint about an offer never costs a sign-up code its inbox:
+/// transactional mail (what a person's own action caused: codes, resets, receipts, security notices, welcome, support)
+/// goes through Cloudflare Email Service when it is set up, which allows nothing else; promotional mail (offers,
+/// email-library templates, founder notes and Advisor follow-ups, the checkout reminder) goes through Resend.
+/// </summary>
+public static class EmailStreams
+{
+    public const string Transactional = "transactional";
+    public const string Promotional = "promotional";
+
+    /// <summary>Marketing mail, by its kind: never sent through Cloudflare, whose terms allow transactional mail only.</summary>
+    public static bool IsPromotional(EmailKind kind) => kind is
+        EmailKind.Offer
+        or EmailKind.Announcement
+        or EmailKind.Outreach
+        or EmailKind.AdvisorFollowUp
+        or EmailKind.CheckoutReminder;
+
+    public static string Of(EmailKind kind) => IsPromotional(kind) ? Promotional : Transactional;
+}
 
 /// <summary>
 /// The sending quota's rules, kept in one place so the sender, the batches and the tests read the same numbers.
@@ -131,6 +164,31 @@ public static class EmailBudget
     }
 
     /// <summary>
+    /// The transactional stream's windows while the streams are split (<see cref="EmailQuotaSettings.SplitStreams"/>):
+    /// <see cref="EmailQuotaSettings.TransactionalDailyLimit"/> and <see cref="EmailQuotaSettings.TransactionalMonthlyLimit"/>.
+    /// </summary>
+    public static IReadOnlyList<EmailWindow> TransactionalWindows(EmailQuotaSettings settings)
+    {
+        var windows = new List<EmailWindow>(2);
+        if (settings.TransactionalDailyLimit is int day and > 0)
+            windows.Add(new EmailWindow("day", Day, day));
+        if (settings.TransactionalMonthlyLimit is int month and > 0)
+            windows.Add(new EmailWindow("month", Month, month));
+        return windows;
+    }
+
+    /// <summary>
+    /// The stream mail of <paramref name="kind"/> is counted in: null while one provider carries everything, else
+    /// <see cref="EmailStreams.Of"/>.
+    /// </summary>
+    public static string? StreamOf(EmailKind kind, EmailQuotaSettings settings)
+        => settings.SplitStreams ? EmailStreams.Of(kind) : null;
+
+    /// <summary>The windows a stream is counted over: the transactional stream's own, else the plan's (Resend's).</summary>
+    public static IReadOnlyList<EmailWindow> WindowsOf(string? stream, EmailQuotaSettings settings)
+        => stream == EmailStreams.Transactional ? TransactionalWindows(settings) : Windows(settings);
+
+    /// <summary>
     /// The count (all kinds) at which a window stops taking optional mail: the share of its limit, rounded down.
     /// In decimal, so 0.29 of 100 is 29 and not the 28 that 28.999999999999996 would floor to.
     /// </summary>
@@ -146,7 +204,7 @@ public static class EmailBudget
 
         public Task<bool> AllowsAsync(EmailKind kind, string recipient, CancellationToken ct) => Task.FromResult(true);
 
-        public Task RecordSentAsync(EmailKind kind, string? recipient = null) => Task.CompletedTask;
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null) => Task.CompletedTask;
 
         public Task<IReadOnlyList<EmailWindowUsage>> ReadUsageAsync(CancellationToken ct)
             => Task.FromResult<IReadOnlyList<EmailWindowUsage>>([]);

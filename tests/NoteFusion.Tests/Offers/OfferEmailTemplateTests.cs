@@ -162,10 +162,10 @@ public class OfferEmailTemplateTests
     {
         public List<EmailMessage> Sent { get; } = [];
 
-        public Task SendAsync(EmailMessage message, CancellationToken ct)
+        public Task<string> SendAsync(EmailMessage message, CancellationToken ct)
         {
             Sent.Add(message);
-            return Task.CompletedTask;
+            return Task.FromResult("resend");
         }
     }
 
@@ -175,7 +175,7 @@ public class OfferEmailTemplateTests
 
         public Task<bool> AllowsOptionalAsync(EmailKind kind, CancellationToken ct) => Task.FromResult(true);
 
-        public Task RecordSentAsync(EmailKind kind, string? recipient = null)
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null)
         {
             Recorded.Add(kind);
             return Task.CompletedTask;

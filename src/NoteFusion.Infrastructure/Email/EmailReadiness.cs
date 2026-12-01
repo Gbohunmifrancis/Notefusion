@@ -33,6 +33,14 @@ public sealed class EmailReadiness : IHostedService
         else
             _logger.LogInformation("Email is delivered through Resend as {From}.", _settings.FromAddress);
 
+        if (_settings.UseCloudflare)
+            _logger.LogInformation(
+                "Transactional email goes through Cloudflare Email Service{Fallback}; its quota: {Caps}.",
+                _settings.UseResend ? ", falling back to Resend" : " (no Resend: marketing mail is not sent)",
+                string.Join(", ", EmailBudget.TransactionalWindows(_quota).Select(w => $"{w.Limit} per {w.Name}")) is { Length: > 0 } caps ? caps : "no caps");
+        if (_settings.UseResend && _settings.PromotionalDomain.Length > 0)
+            _logger.LogInformation("Marketing email goes from @{Domain} (verify it in Resend).", _settings.PromotionalDomain);
+
         var windows = EmailBudget.Windows(_quota);
         if (windows.Count == 0)
             _logger.LogInformation("Email quota: no caps set (Email__DailyLimit, Email__WeeklyLimit, Email__MonthlyLimit); optional mail is never held.");
