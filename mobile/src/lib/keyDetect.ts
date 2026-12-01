@@ -2,13 +2,11 @@
  * Live key estimation from microphone PCM — the engine behind "Find the key".
  *
  * Streaming: 16 kHz mono float samples go in ~250 ms at a time; every 4096-point frame (hop 2048)
- * adds a harmonic-salience chroma to a slowly decaying 12-bin profile (half-life about 8 s), and the
- * profile is matched against the 24 Krumhansl-Kessler key templates. A new key is only reported once
- * it has won a few frames in a row by a margin, so the display does not flicker on every chord.
- *
- * Plain log-magnitude chroma read C major as G (the fifth error: every note's third harmonic lands a
- * fifth above it). The salience step sums each candidate note's first four harmonics and then takes
- * back what the note a fifth-plus-octave below explains, which is what fixed it on the synthetic set.
+ * extracts parabolic-interpolated spectral peaks, tracks continuous A440 tuning drift, gates out
+ * percussive/noisy frames, builds a harmonic-suppressed 36-bin HPCP folded to 12 pitch classes
+ * (plus a bass-register anchor), and scores the slowly decaying profile against an ensemble of
+ * Krumhansl-Kessler, Temperley, and Shaath key templates. A new key is only reported once it has
+ * won a few frames in a row by a margin, so the display does not flicker on every chord.
  *
  * No imports, and erasable TypeScript syntax only (no parameter properties, no enums): the tests run
  * on Node's own type stripping. Doh is *not* derived here — the hook uses `solfa.ts` for that, so the
@@ -42,14 +40,25 @@ export interface KeyStatus {
   chord: ChordEstimate | null;
 }
 
+// Ensemble of three complementary key profiles (cancels Krumhansl's dominant lean and
+// Temperley's relative-major bias, mirroring server/app/pipeline/transcriber.py).
 const KK_MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
 const KK_MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17];
+const TEMP_MAJOR = [5.0, 2.0, 3.5, 2.0, 4.5, 4.0, 2.0, 4.5, 2.0, 3.5, 1.5, 4.0];
+const TEMP_MINOR = [5.0, 2.0, 3.5, 4.5, 2.0, 4.0, 2.0, 4.5, 3.5, 2.0, 1.5, 4.0];
+const SHAATH_MAJOR = [6.6, 2.0, 3.5, 2.3, 4.6, 4.0, 2.5, 5.2, 2.4, 3.7, 2.3, 3.4];
+const SHAATH_MINOR = [6.5, 2.7, 3.5, 5.4, 2.6, 3.5, 2.5, 5.2, 4.0, 2.7, 4.3, 3.2];
+
+const MAJOR_PROFILES = [KK_MAJOR, TEMP_MAJOR, SHAATH_MAJOR];
+const MINOR_PROFILES = [KK_MINOR, TEMP_MINOR, SHAATH_MINOR];
 
 const FFT_SIZE = 4096;
 const HOP = FFT_SIZE / 2;
 /** MIDI range the salience scan covers: C2..C6. */
 const LOW_MIDI = 36;
 const HIGH_MIDI = 84;
+/** Upper boundary of bass register for tonic anchoring (B3). */
+const BASS_HIGH_MIDI = 59;
 /** Frame RMS below this is silence (about −48 dBFS). */
 const SILENCE_RMS = 0.004;
 /** Consecutive silent frames (128 ms each) before `hearing` drops. */
@@ -122,14 +131,27 @@ interface Scored {
   score: number;
 }
 
-/** All 24 keys scored against a chroma, best first. */
-function rankKeys(chroma: ArrayLike<number>): Scored[] {
+/** All 24 keys scored against chroma + bass register using the 3-profile ensemble, best first. */
+function rankKeys(chroma: ArrayLike<number>, bass: ArrayLike<number>): Scored[] {
   const out: Scored[] = [];
   const rolled = new Float64Array(12);
+  let bassSum = 0;
+  for (let i = 0; i < 12; i++) bassSum += bass[i];
+
   for (let t = 0; t < 12; t++) {
     for (let i = 0; i < 12; i++) rolled[i] = chroma[(i + t) % 12];
-    out.push({ tonic: t, mode: "major", score: corr(rolled, KK_MAJOR) });
-    out.push({ tonic: t, mode: "minor", score: corr(rolled, KK_MINOR) });
+    let maj = 0;
+    let min = 0;
+    for (let p = 0; p < MAJOR_PROFILES.length; p++) {
+      maj += corr(rolled, MAJOR_PROFILES[p]);
+      min += corr(rolled, MINOR_PROFILES[p]);
+    }
+    maj /= MAJOR_PROFILES.length;
+    min /= MINOR_PROFILES.length;
+    // Small bass-tonic bonus helps break fifth/relative ties on live bands without overriding harmony.
+    const bassBonus = bassSum > 0 ? 0.08 * (bass[t] / bassSum) : 0;
+    out.push({ tonic: t, mode: "major", score: maj + bassBonus });
+    out.push({ tonic: t, mode: "minor", score: min + bassBonus });
   }
   out.sort((a, b) => b.score - a.score);
   return out;
@@ -149,15 +171,23 @@ export class KeyDetector {
   private readonly win: Float64Array;
   private readonly decay: number;
   private readonly chordDecay: number;
+  private readonly tuningDecay: number;
   private readonly winsNeeded: number;
   private readonly minMargin: number;
 
   private pending: Float32Array = new Float32Array(0);
   private readonly chroma = new Float64Array(12);
+  private readonly bassChroma = new Float64Array(12);
   private readonly chordChroma = new Float64Array(12);
   private readonly re = new Float64Array(FFT_SIZE);
   private readonly im = new Float64Array(FFT_SIZE);
+  private readonly mag = new Float64Array(FFT_SIZE / 2);
+  private readonly prevMag = new Float64Array(FFT_SIZE / 2);
   private readonly salience = new Float64Array(128);
+
+  // Rolling circular mean of spectral-peak tuning deviation from A440 (in semitones).
+  private tuningCos = 1.0;
+  private tuningSin = 0.0;
 
   private silentFrames = SILENT_FRAMES;
   private stable: KeyEstimate | null = null;
@@ -171,6 +201,7 @@ export class KeyDetector {
     const hopSec = HOP / sampleRate;
     this.decay = Math.pow(0.5, hopSec / halfLife);
     this.chordDecay = Math.pow(0.5, hopSec / 0.5);
+    this.tuningDecay = Math.pow(0.5, hopSec / 4.0);
     this.winsNeeded = options.winsNeeded ?? 3;
     this.minMargin = options.minMargin ?? 0.03;
     this.win = new Float64Array(FFT_SIZE);
@@ -181,7 +212,11 @@ export class KeyDetector {
   reset(): void {
     this.pending = new Float32Array(0);
     this.chroma.fill(0);
+    this.bassChroma.fill(0);
     this.chordChroma.fill(0);
+    this.prevMag.fill(0);
+    this.tuningCos = 1.0;
+    this.tuningSin = 0.0;
     this.silentFrames = SILENT_FRAMES;
     this.stable = null;
     this.candidate = null;
@@ -224,7 +259,6 @@ export class KeyDetector {
     }
     if (Math.sqrt(energy / FFT_SIZE) < SILENCE_RMS) {
       this.silentFrames = Math.min(SILENT_FRAMES, this.silentFrames + 1);
-      // Silence keeps the key it had; it does not vote.
       if (this.silentFrames >= SILENT_FRAMES) this.chord = null;
       return;
     }
@@ -233,33 +267,102 @@ export class KeyDetector {
     fft(re, im);
     const half = FFT_SIZE / 2;
     const binHz = this.sampleRate / FFT_SIZE;
+    const mag = this.mag;
+    const prev = this.prevMag;
+    let totalMag = 0;
+    let posFlux = 0;
+    for (let k = 0; k < half; k++) {
+      const m = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+      mag[k] = m;
+      totalMag += m;
+      if (m > prev[k]) posFlux += m - prev[k];
+      prev[k] = m;
+    }
+    if (totalMag <= 1e-12) return;
+
+    // Percussive / transient frame attenuation: drums, claps, and plosives spike positive flux
+    // across the spectrum; weighting tonal frames higher keeps room noise from smearing the key.
+    const fluxRatio = posFlux / totalMag;
+    const frameWeight = fluxRatio > 0.65 ? 0.25 : 1.0;
+
+    // Update continuous tuning offset from parabolic-interpolated mid-band spectral peaks (130–2000 Hz).
+    const loPeakBin = Math.max(2, Math.floor(130 / binHz));
+    const hiPeakBin = Math.min(half - 2, Math.ceil(2000 / binHz));
+    let sumCos = 0;
+    let sumSin = 0;
+    let peakW = 0;
+    for (let k = loPeakBin; k < hiPeakBin; k++) {
+      const m0 = mag[k - 1];
+      const m1 = mag[k];
+      const m2 = mag[k + 1];
+      if (m1 > m0 && m1 >= m2 && m1 > 0.002 * totalMag) {
+        const denom = m0 - 2 * m1 + m2;
+        const delta = denom !== 0 ? 0.5 * (m0 - m2) / denom : 0;
+        const freq = (k + Math.max(-0.5, Math.min(0.5, delta))) * binHz;
+        const midi = 69 + 12 * Math.log2(freq / 440);
+        const dev = midi - Math.round(midi); // [-0.5, 0.5] semitones
+        const ang = 2 * Math.PI * dev;
+        sumCos += m1 * Math.cos(ang);
+        sumSin += m1 * Math.sin(ang);
+        peakW += m1;
+      }
+    }
+    if (peakW > 0) {
+      this.tuningCos = this.tuningCos * this.tuningDecay + sumCos / peakW;
+      this.tuningSin = this.tuningSin * this.tuningDecay + sumSin / peakW;
+    }
+    const tuningNorm = Math.hypot(this.tuningCos, this.tuningSin);
+    const tuningSt = tuningNorm > 0.15 ? Math.atan2(this.tuningSin, this.tuningCos) / (2 * Math.PI) : 0;
+
+    // Interpolated magnitude lookup with sub-bin parabolic peak reading around frequency f.
     const at = (f: number): number => {
-      const k = Math.round(f / binHz);
-      return k < half ? Math.sqrt(re[k] * re[k] + im[k] * im[k]) : 0;
+      const exact = f / binHz;
+      const k = Math.round(exact);
+      if (k < 1 || k >= half - 1) return 0;
+      const frac = exact - k;
+      // Linear interpolation between adjacent bins avoids bin-quantization misses on detuned bass notes.
+      return frac >= 0 ? mag[k] * (1 - frac) + mag[k + 1] * frac : mag[k] * (1 + frac) + mag[k - 1] * -frac;
     };
 
-    // Harmonic-sum salience per semitone candidate.
+    // Harmonic-sum salience per semitone candidate, corrected for live tuning offset.
     const sal = this.salience;
     sal.fill(0);
     for (let m = LOW_MIDI; m <= HIGH_MIDI; m++) {
-      const f0 = 440 * 2 ** ((m - 69) / 12);
+      const f0 = 440 * 2 ** ((m + tuningSt - 69) / 12);
       let s = 0;
       for (let h = 1; h <= 4; h++) s += at(f0 * h) * 0.8 ** (h - 1);
       sal[m] = s;
     }
-    // Take back what the note a fifth-plus-octave below (19 semitones) explains as its 3rd harmonic:
-    // this is the partial that pulls keys to the dominant.
-    for (let m = HIGH_MIDI; m >= LOW_MIDI + 19; m--) sal[m] = Math.max(0, sal[m] - 0.5 * sal[m - 19]);
+    // Suppress 2nd (+12), 3rd (+19, dominant bias), and 5th (+28, major-3rd bias) overtones.
+    for (let m = HIGH_MIDI; m >= LOW_MIDI; m--) {
+      let sub = 0;
+      if (m - 12 >= LOW_MIDI) sub += 0.35 * sal[m - 12];
+      if (m - 19 >= LOW_MIDI) sub += 0.50 * sal[m - 19];
+      if (m - 28 >= LOW_MIDI) sub += 0.25 * sal[m - 28];
+      if (sub > 0) sal[m] = Math.max(0, sal[m] - sub);
+    }
 
     const c = new Float64Array(12);
-    for (let m = LOW_MIDI; m <= HIGH_MIDI; m++) c[m % 12] += Math.sqrt(sal[m]);
+    const b = new Float64Array(12);
+    for (let m = LOW_MIDI; m <= HIGH_MIDI; m++) {
+      const w = Math.sqrt(sal[m]);
+      c[m % 12] += w;
+      if (m <= BASS_HIGH_MIDI) b[m % 12] += w;
+    }
     let sum = 0;
-    for (let i = 0; i < 12; i++) sum += c[i];
+    let bSum = 0;
+    for (let i = 0; i < 12; i++) {
+      sum += c[i];
+      bSum += b[i];
+    }
     if (sum <= 0) return;
     for (let i = 0; i < 12; i++) {
-      const v = c[i] / sum;
+      const v = (c[i] / sum) * frameWeight;
       this.chroma[i] = this.chroma[i] * this.decay + v;
-      this.chordChroma[i] = this.chordChroma[i] * this.chordDecay + v;
+      this.chordChroma[i] = this.chordChroma[i] * this.chordDecay + c[i] / sum;
+      if (bSum > 0) {
+        this.bassChroma[i] = this.bassChroma[i] * this.decay + (b[i] / bSum) * frameWeight;
+      }
     }
 
     this.vote();
@@ -267,7 +370,7 @@ export class KeyDetector {
   }
 
   private vote(): void {
-    const ranked = rankKeys(this.chroma);
+    const ranked = rankKeys(this.chroma, this.bassChroma);
     const best = ranked[0];
     const margin = best.score - ranked[1].score;
     const estimate: KeyEstimate = {

@@ -179,11 +179,30 @@ def _session():
 
 # ── STFT in the model's layout ────────────────────────────────────────────────
 
+_HANN_WINDOW: np.ndarray | None = None
+_ISTFT_NORM: np.ndarray | None = None
+
 
 def _window() -> np.ndarray:
     # Periodic Hann, as torch.hann_window(periodic=True) which the model was trained with.
-    n = np.arange(N_FFT)
-    return (0.5 - 0.5 * np.cos(2.0 * np.pi * n / N_FFT)).astype(np.float32)
+    global _HANN_WINDOW
+    if _HANN_WINDOW is None:
+        n = np.arange(N_FFT)
+        _HANN_WINDOW = (0.5 - 0.5 * np.cos(2.0 * np.pi * n / N_FFT)).astype(np.float32)
+    return _HANN_WINDOW
+
+
+def _istft_norm() -> np.ndarray:
+    global _ISTFT_NORM
+    if _ISTFT_NORM is None:
+        window = _window()
+        w2 = window * window
+        length = CHUNK + N_FFT
+        norm = np.zeros(length, dtype=np.float32)
+        for t in range(DIM_T):
+            norm[t * HOP : t * HOP + N_FFT] += w2
+        _ISTFT_NORM = np.where(norm > 1e-8, norm, 1.0)
+    return _ISTFT_NORM
 
 
 def _stft(x: np.ndarray) -> np.ndarray:
@@ -203,14 +222,11 @@ def _stft(x: np.ndarray) -> np.ndarray:
 def _istft(spec: np.ndarray) -> np.ndarray:
     """(4, DIM_F, DIM_T) -> (2, CHUNK) samples, inverting ``_stft`` exactly."""
     window = _window()
+    norm = _istft_norm()
     n_bins = N_FFT // 2 + 1
     pad = N_FFT // 2
     length = CHUNK + 2 * pad
     out = np.zeros((2, CHUNK), dtype=np.float32)
-    norm = np.zeros(length, dtype=np.float32)
-    for t in range(DIM_T):
-        norm[t * HOP : t * HOP + N_FFT] += window * window
-    norm = np.where(norm > 1e-8, norm, 1.0)
     for ch in range(2):
         full = np.zeros((n_bins, DIM_T), dtype=np.complex64)
         full[:DIM_F] = spec[2 * ch] + 1j * spec[2 * ch + 1]
@@ -380,13 +396,16 @@ def _separate_here(wav_path: Path, out_path: Path, progress=lambda f: None,
     y, sr = librosa.load(str(wav_path), sr=SAMPLE_RATE, mono=False, duration=settings.audio_limit_seconds)
     if y.ndim == 1:
         y = np.stack([y, y])
+    from scipy.signal import resample_poly
+
     vocals = separate_vocals(y, SAMPLE_RATE, progress=progress)
-    mono = librosa.resample(vocals.mean(axis=0), orig_sr=SAMPLE_RATE, target_sr=22_050)
+    # Exact 2:1 polyphase decimation (44,100 -> 22,050 Hz) is faster and cleaner than generic resampy.
+    mono = resample_poly(vocals.mean(axis=0), 1, 2)
     sf.write(str(out_path), mono.astype(np.float32), 22_050, format="WAV", subtype="PCM_16")
     if backing_path is not None:
         n = min(y.shape[1], vocals.shape[1])
         residual = (y[:, :n] - vocals[:, :n]).mean(axis=0)
-        backing = librosa.resample(residual, orig_sr=SAMPLE_RATE, target_sr=22_050)
+        backing = resample_poly(residual, 1, 2)
         peak = float(np.max(np.abs(backing))) if backing.size else 0.0
         if peak > 1.0:
             backing = backing / peak
@@ -485,16 +504,24 @@ def _stem_powers(vocals_path: Path, backing_path: Path) -> tuple[float, float]:
     return (float(np.mean(vocals[:n] ** 2)) if n else 0.0, float(np.mean(backing[:n] ** 2)) if n else 0.0)
 
 
+def stem_shares_db(vocals_path: Path, backing_path: Path) -> tuple[float, float]:
+    """``(voice_share_db, backing_share_db)`` in a single pass over both WAV files."""
+    voice, rest = _stem_powers(vocals_path, backing_path)
+    total = max(voice + rest, 1e-12)
+    return (
+        float(10.0 * np.log10(max(voice, 1e-12) / total)),
+        float(10.0 * np.log10(max(rest, 1e-12) / total)),
+    )
+
+
 def voice_share_db(vocals_path: Path, backing_path: Path) -> float:
     """The vocal stem's share of the mix's energy in dB (0 is all voice)."""
-    voice, rest = _stem_powers(vocals_path, backing_path)
-    return float(10.0 * np.log10(max(voice, 1e-12) / max(voice + rest, 1e-12)))
+    return stem_shares_db(vocals_path, backing_path)[0]
 
 
 def backing_share_db(vocals_path: Path, backing_path: Path) -> float:
     """The backing's share of the mix's energy in dB (0 is no voice at all)."""
-    voice, rest = _stem_powers(vocals_path, backing_path)
-    return float(10.0 * np.log10(max(rest, 1e-12) / max(voice + rest, 1e-12)))
+    return stem_shares_db(vocals_path, backing_path)[1]
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised through _separate_in_child

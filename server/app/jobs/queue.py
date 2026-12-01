@@ -768,14 +768,15 @@ class JobQueue:
                         backing_path=work_dir / "backing.wav")
                 separated = True
                 if band_unsure:
-                    backing_share = separate.backing_share_db(vocals, work_dir / "backing.wav")
+                    share, backing_share = separate.stem_shares_db(vocals, work_dir / "backing.wav")
                     if backing_share < separate.BAND_MIN_BACKING_DB:
                         logger.info("Job %s: no band in the backing (%.0f dB); reading the voice alone",
                                     job.id[:8], backing_share)
                         return None
                     logger.info("Job %s: a band in the backing (%.0f dB); reading the vocal stem",
                                 job.id[:8], backing_share)
-                share = separate.voice_share_db(vocals, work_dir / "backing.wav")
+                else:
+                    share = separate.voice_share_db(vocals, work_dir / "backing.wav")
                 if share < separate.VOICE_MIN_SHARE_DB:
                     logger.info("Job %s: no voice in the vocal stem (%.0f dB); transcribing the mixture%s",
                                 job.id[:8], share, " as chords" if mixture_mode != mode else "")
