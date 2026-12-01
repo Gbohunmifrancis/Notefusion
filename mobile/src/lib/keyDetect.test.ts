@@ -115,3 +115,31 @@ test("a live D minor chord is read from the audio", () => {
   for (let i = 0; i < audio.length; i += SR / 4) s = d.push(audio.subarray(i, i + SR / 4));
   assert.deepEqual(s.chord, { root: 2, quality: "min" });
 });
+
+test("F major played 35 cents flat -> doh F (tuning tracker)", () => {
+  const F_MAJOR = [[41, 57, 60, 65], [46, 58, 62, 65], [48, 55, 60, 64], [41, 57, 60, 65]];
+  const s = run(new KeyDetector(SR), F_MAJOR, -35);
+  assert.ok(s.stable);
+  assert.equal(dohOf(s.stable), 5);
+});
+
+test("D minor Afrobeats i-VI-III-VII loop with percussive room clicks -> doh F", () => {
+  // Dm - Bb - F - C (typical Afrobeats minor loop, doh is F = 5)
+  const AFRO_DM = [[50, 57, 62, 65], [46, 58, 62, 65], [41, 57, 60, 65], [48, 55, 60, 64]];
+  const d = new KeyDetector(SR);
+  let status = d.status();
+  for (let r = 0; r < 3; r++) {
+    for (const c of AFRO_DM) {
+      const audio = chord(c, 1.0, 0);
+      // Inject percussive broadband clicks every 0.25s to simulate drums/claps in a room.
+      for (let t = 0; t < audio.length; t += SR / 4) {
+        for (let k = 0; k < 40 && t + k < audio.length; k++) {
+          audio[t + k] += (k % 2 === 0 ? 0.35 : -0.35) * Math.exp(-k / 12);
+        }
+      }
+      for (let i = 0; i < audio.length; i += SR / 4) status = d.push(audio.subarray(i, i + SR / 4));
+    }
+  }
+  assert.ok(status.stable);
+  assert.equal(dohOf(status.stable), 5);
+});

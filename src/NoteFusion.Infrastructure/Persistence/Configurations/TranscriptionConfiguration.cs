@@ -63,9 +63,9 @@ public sealed class TranscriptionConfiguration : IEntityTypeConfiguration<Transc
                 v => JsonSerializer.Serialize(v, JsonOptions),
                 v => JsonSerializer.Deserialize<Dictionary<string, List<NoteEvent>>>(v, JsonOptions),
                 new ValueComparer<Dictionary<string, List<NoteEvent>>?>(
-                    (a, b) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(b, JsonOptions),
-                    v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(),
-                    v => JsonSerializer.Deserialize<Dictionary<string, List<NoteEvent>>>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)));
+                    (a, b) => PartsEqual(a, b),
+                    v => PartsHash(v),
+                    v => v == null ? null : v.ToDictionary(kv => kv.Key, kv => kv.Value.ToList())));
 
         // The chords likewise: read and written whole, and only pitch classes — the symbols and solfa
         // are named from the key on every read.
@@ -75,9 +75,9 @@ public sealed class TranscriptionConfiguration : IEntityTypeConfiguration<Transc
                 v => JsonSerializer.Serialize(v, JsonOptions),
                 v => JsonSerializer.Deserialize<List<ChordEvent>>(v, JsonOptions),
                 new ValueComparer<List<ChordEvent>?>(
-                    (a, b) => JsonSerializer.Serialize(a, JsonOptions) == JsonSerializer.Serialize(b, JsonOptions),
-                    v => JsonSerializer.Serialize(v, JsonOptions).GetHashCode(),
-                    v => JsonSerializer.Deserialize<List<ChordEvent>>(JsonSerializer.Serialize(v, JsonOptions), JsonOptions)));
+                    (a, b) => ReferenceEquals(a, b) || (a != null && b != null && a.SequenceEqual(b)),
+                    v => v == null ? 0 : v.Aggregate(0, (hash, c) => HashCode.Combine(hash, c)),
+                    v => v == null ? null : v.ToList()));
 
         // The recording the sheet came from: its beat clock, whether it was a pasted link, how far the sheet has been
         // transposed from it, and (an upload's only) the backing kept in the file store under an unguessable name.
@@ -119,5 +119,32 @@ public sealed class TranscriptionConfiguration : IEntityTypeConfiguration<Transc
             notes.Property(n => n.Confidence).IsRequired();
         });
         builder.Navigation(t => t.Notes).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+
+    private static bool PartsEqual(
+        Dictionary<string, List<NoteEvent>>? a,
+        Dictionary<string, List<NoteEvent>>? b)
+    {
+        if (ReferenceEquals(a, b)) return true;
+        if (a is null || b is null || a.Count != b.Count) return false;
+        foreach (var (key, listA) in a)
+        {
+            if (!b.TryGetValue(key, out var listB) || !listA.SequenceEqual(listB))
+                return false;
+        }
+        return true;
+    }
+
+    private static int PartsHash(Dictionary<string, List<NoteEvent>>? parts)
+    {
+        if (parts is null) return 0;
+        var hash = new HashCode();
+        foreach (var (key, list) in parts.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            hash.Add(key, StringComparer.Ordinal);
+            foreach (var note in list)
+                hash.Add(note);
+        }
+        return hash.ToHashCode();
     }
 }

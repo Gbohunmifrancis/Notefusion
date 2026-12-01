@@ -676,10 +676,11 @@ def cached_refusal(text: str) -> LinkError | None:
 # ── Audio ─────────────────────────────────────────────────────────────────────
 
 
-#: Audio only: an m4a (AAC) stream first, any audio stream next — a six-minute song is a few
-#: megabytes either way. A small muxed video is the last resort, for a video YouTube serves
-#: no separate audio for (which happens when it withholds formats from a client).
-_AUDIO_FORMAT = "bestaudio[ext=m4a]/bestaudio/best[height<=480]/best"
+#: Audio only: prefer Opus (YouTube's highest-fidelity audio stream for vocal formants and
+#: stereo separation in MDX-Net), then m4a (AAC), then any audio stream — a six-minute song is
+#: a few megabytes either way. A small muxed video is the last resort, for a video YouTube
+#: serves no separate audio for (which happens when it withholds formats from a client).
+_AUDIO_FORMAT = "bestaudio[acodec^=opus]/bestaudio[ext=m4a]/bestaudio/best[height<=480]/best"
 # Words that mark an upload as some other recording than the song itself: another performance or mix of it, or the
 # recording slowed, sped up or retuned (a "432 Hz" upload is the song a third of a semitone flat).
 _NOT_THE_RECORDING = re.compile(

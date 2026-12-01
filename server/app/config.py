@@ -857,6 +857,49 @@ class Settings:
         """
         return os.getenv("NF_HYMN_MATCH", "1").strip().lower() not in ("0", "false", "no")
 
+    @property
+    def song_fix_octaves(self) -> bool:
+        """Run ``vocal.fix_octaves`` on separated song stems even when a pre-tracked contour
+        was passed in (``singing.assess``).  ``NF_SONG_FIX_OCTAVES=0`` restores the old skip."""
+        return os.getenv("NF_SONG_FIX_OCTAVES", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def vocal_dual_mode_tie(self) -> bool:
+        """Break scale-fit ties in ``vocal.fit_scale_detail`` using the better of major and
+        la-based relative minor Krumhansl-Kessler profiles, preventing minor pentatonic tunes
+        from collapsing onto the subdominant (+5).  ``NF_VOCAL_DUAL_MODE_TIE=0`` uses major only."""
+        return os.getenv("NF_VOCAL_DUAL_MODE_TIE", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def song_band_notes_guard(self) -> bool:
+        """Require ``ta`` to carry meaningful absolute harmonic share before ``_doh_from_band_notes``
+        shifts a song's doh down a fifth, preventing minor-key i-VI-III-VII false shifts."""
+        return os.getenv("NF_SONG_BAND_NOTES_GUARD", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def band_bleed_gate(self) -> bool:
+        """Evaluate ``transcriber._gate_bleed`` in the vocal formant band (250–4000 Hz) so
+        sub-bass kicks/808s and high-frequency hi-hats do not chop quiet vocal phrases."""
+        return os.getenv("NF_BAND_BLEED_GATE", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def melody_viterbi(self) -> bool:
+        """Use Viterbi path decoding in ``Posteriorgram.melody_track`` instead of raw framewise
+        argmax to suppress single-frame octave and harmonic jumps."""
+        return os.getenv("NF_MELODY_VITERBI", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def f0_backend(self) -> str:
+        """Vocal F0 tracker backend: ``hybrid`` (default: SwiftF0 register + octave/ghost
+        oracle fused with fine pYIN boundaries), ``pyin``, ``swiftf0``, or ``auto``."""
+        value = os.getenv("NF_F0_BACKEND", "hybrid").strip().lower()
+        return value if value in {"hybrid", "pyin", "swiftf0", "auto"} else "hybrid"
+
+    @property
+    def swiftf0_model_path(self) -> str:
+        """Optional path to a SwiftF0 ONNX model file for ``NF_F0_BACKEND=swiftf0|auto``."""
+        return os.getenv("NF_SWIFTF0_MODEL_PATH", "").strip()
+
 
 settings = Settings()
 

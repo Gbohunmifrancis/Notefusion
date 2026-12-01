@@ -2331,7 +2331,23 @@ class Posteriorgram:
         if floor_midi is not None:
             usable[:, bin_midi < floor_midi] = 0.0
 
-        best = usable.argmax(axis=1)
+        if settings.melody_viterbi and usable.shape[0] > 1:
+            # Viterbi path over the masked contour bins: penalises octave/harmonic jumps and
+            # single-frame spikes while staying free on stepwise motion (<= 1 semitone).
+            n_frames, n_bins = usable.shape
+            jump_cost = 0.08 * np.maximum(0.0, np.abs(bin_midi[:, None] - bin_midi[None, :]) - 1.0)
+            score = usable[0].astype(np.float64, copy=True)
+            back = np.zeros((n_frames, n_bins), dtype=np.int32)
+            for t in range(1, n_frames):
+                cand = score[:, None] - jump_cost
+                back[t] = np.argmax(cand, axis=0)
+                score = cand[back[t], np.arange(n_bins)] + usable[t]
+            best = np.empty(n_frames, dtype=np.int64)
+            best[-1] = int(np.argmax(score))
+            for t in range(n_frames - 1, 0, -1):
+                best[t - 1] = back[t, best[t]]
+        else:
+            best = usable.argmax(axis=1)
         strength = usable[np.arange(usable.shape[0]), best]
         voiced = strength >= CONTOUR_MIN_ACTIVATION
         midi = np.where(voiced, bin_midi[best], np.nan)
@@ -2784,9 +2800,9 @@ def _median_smooth(x: np.ndarray, width: int) -> np.ndarray:
     """
     if width <= 1 or x.size == 0:
         return x
-    half = width // 2
-    padded = np.pad(x, (half, half), mode="edge")
-    return np.array([np.median(padded[i : i + width]) for i in range(x.size)])
+    from scipy.ndimage import median_filter
+
+    return median_filter(np.asarray(x, dtype=float), size=width, mode="nearest")
 
 
 def _wobble_returns(smoothed: np.ndarray, k: int, centre: float) -> int | None:
@@ -3486,8 +3502,15 @@ def _doh_from_band(
 BAND_NOTE_LEAD = 1.3
 
 
+# Minimum absolute share and lead for ``ta`` in ``_doh_from_band_notes`` so near-zero ``ti``
+# in minor-key i-VI-III-VII loops does not trigger a false downward-fifth shift on chroma noise.
+BAND_NOTE_MIN_SHARE = 0.045
+BAND_NOTE_MIN_DIFF = 0.015
+
+
 def _doh_from_band_notes(
     events: list[Event], fit: "vocal.ScaleFit", band: "np.ndarray", shift: int = 0,
+    band_key: tuple[int, str] | None = None,
 ) -> tuple[list[Event], "vocal.ScaleFit"] | None:
     """A song's events written in the doh a fifth below the voice's, when the band plays in it.
 
@@ -3521,6 +3544,15 @@ def _doh_from_band_notes(
     if not band[ta] > BAND_NOTE_LEAD * band[ti]:
         return None
     doh = (fit.root + 5) % 12
+    if settings.song_band_notes_guard:
+        if float(band[ta]) < BAND_NOTE_MIN_SHARE or float(band[ta] - band[ti]) < BAND_NOTE_MIN_DIFF:
+            return None
+        # Do not override a high-confidence tie-broken vocal fit (e.g., strong dual-mode tonal
+        # lead >= 0.70) or shift to a doh that the backing chord key itself disagrees with.
+        if fit.confidence >= 0.70 and fit.alternatives:
+            return None
+        if band_key is not None and solfa.doh_pitch_class(*band_key) != doh:
+            return None
     rewritten = _rewrite_in_root(events, fit, (doh + shift) % 12, False)
     if rewritten is None:
         return None
@@ -5585,10 +5617,21 @@ def _gate_bleed(vocal_y: np.ndarray, band_y: np.ndarray, sr: int) -> np.ndarray:
     if n < 8 * _BLEED_HOP:
         return vocal_y
     frames = n // _BLEED_HOP
-    v = vocal_y[: frames * _BLEED_HOP].reshape(frames, _BLEED_HOP)
-    b = band_y[: frames * _BLEED_HOP].reshape(frames, _BLEED_HOP)
-    v_db = 10.0 * np.log10(np.mean(v.astype(np.float64) ** 2, axis=1) + 1e-12)
-    b_db = 10.0 * np.log10(np.mean(b.astype(np.float64) ** 2, axis=1) + 1e-12)
+    v_src = vocal_y[: frames * _BLEED_HOP].astype(np.float64)
+    b_src = band_y[: frames * _BLEED_HOP].astype(np.float64)
+    if settings.band_bleed_gate and sr >= 10_000:
+        # Compare energy inside the vocal formant band (250–4000 Hz) so sub-bass kicks/808s
+        # and high-frequency cymbals/shakers in the backing never chop quiet vocal phrases.
+        from scipy import signal
+
+        nyq = 0.5 * sr
+        sos = signal.butter(4, [250.0 / nyq, min(4000.0 / nyq, 0.95)], btype="band", output="sos")
+        v_src = signal.sosfilt(sos, v_src)
+        b_src = signal.sosfilt(sos, b_src)
+    v = v_src.reshape(frames, _BLEED_HOP)
+    b = b_src.reshape(frames, _BLEED_HOP)
+    v_db = 10.0 * np.log10(np.mean(v ** 2, axis=1) + 1e-12)
+    b_db = 10.0 * np.log10(np.mean(b ** 2, axis=1) + 1e-12)
     ratio = v_db - b_db
     singing = v_db >= float(np.percentile(v_db, 95)) - 15.0
     if singing.sum() < 8:
@@ -6343,7 +6386,7 @@ def _transcribe_wav(
         settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
         if settled is not None:
             events, vocal_fit = settled
-        moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift)
+        moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift, band_key=band_key)
                  if band_evidence is not None and settings.song_band_notes and vamp is None else None)
         if moved is not None:
             events, vocal_fit = moved

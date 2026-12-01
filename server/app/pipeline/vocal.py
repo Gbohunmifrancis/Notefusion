@@ -430,30 +430,66 @@ def condition(y: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
 
 
 def track(y: np.ndarray, sr: int = SAMPLE_RATE) -> Contour:
-    """pyin f0 contour with a loudness-gated voicing decision and frame RMS."""
+    """f0 contour (SwiftF0 ONNX when enabled/available, else two-pass pyin) with a loudness-gated
+    voicing decision, frame RMS, and vocal-band spectral-flux onset strength."""
     import librosa
 
+    from app.config import settings
+    from app.pipeline import f0 as neural_f0
+
     y = np.asarray(y, dtype=np.float32)
-    # Two passes.  pyin's Viterbi costs frames x states^2, and states is the search
-    # band in bins: 60-1100 Hz at 10-cent bins is ~1000 states.  A coarse pass at
-    # 50-cent bins finds the register the voice actually uses, and the fine pass then
-    # searches only that register (plus a margin for leaps and scoops), which is a
-    # fraction of the states and several times faster for the same answer.
-    coarse, _flag, _vp = librosa.pyin(
-        y, fmin=FMIN_HZ, fmax=FMAX_HZ, sr=sr, frame_length=FRAME, hop_length=HOP, resolution=0.5
-    )
-    heard = coarse[~np.isnan(coarse)]
-    fmin, fmax = FMIN_HZ, FMAX_HZ
-    if heard.size >= 8:
-        lo, hi = np.percentile(heard, [5, 95])
-        fmin = max(FMIN_HZ, float(lo) / 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
-        fmax = min(FMAX_HZ, float(hi) * 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
-    f0, _flag, vprob = librosa.pyin(
-        y, fmin=fmin, fmax=fmax, sr=sr, frame_length=FRAME, hop_length=HOP, resolution=0.1
-    )
     rms = librosa.feature.rms(y=y, frame_length=FRAME, hop_length=HOP)[0]
     rms_fast = librosa.feature.rms(y=y, frame_length=HOP, hop_length=HOP)[0]
-    onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=HOP)
+    # Vocal-band onset strength (200–5500 Hz) captures vocal harmonics and consonant attacks
+    # while rejecting sub-bass kick/808 bleed and high-frequency cymbal/shaker leakage in stems.
+    onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=HOP, fmin=200.0, fmax=5500.0)
+    n_base = min(rms.size, rms_fast.size, onset.size)
+    target_times = librosa.frames_to_time(np.arange(n_base), sr=sr, hop_length=HOP)
+
+    backend = settings.f0_backend
+    neural = neural_f0.track_neural(y, sr, target_times, FMIN_HZ, FMAX_HZ) if backend != "pyin" else None
+    if neural is not None and backend in ("swiftf0", "auto"):
+        f0, vprob = neural
+    elif neural is not None and backend == "hybrid":
+        # Hybrid: SwiftF0 (~80ms) replaces the slow coarse pYIN pass to bound the vocal
+        # register AND acts as an octave/subharmonic/bleed oracle for fine pYIN, keeping
+        # pYIN's crisp note boundaries and valley dips while eliminating octave/bleed jumps.
+        sf_f0, sf_vp = neural
+        sf_ok = np.isfinite(sf_f0) & (sf_vp >= 0.70)
+        rms_n = rms[: sf_f0.size]
+        if np.any(sf_ok):
+            loud_sf = float(np.percentile(rms_n[sf_ok], 95))
+            sf_loud = sf_ok & (rms_n >= loud_sf * 0.15)  # ~-16.5 dB: real singing, not intro bleed
+            heard = sf_f0[sf_loud] if int(sf_loud.sum()) >= 8 else sf_f0[sf_ok]
+        else:
+            heard = sf_f0[np.isfinite(sf_f0)]
+        fmin, fmax = FMIN_HZ, FMAX_HZ
+        if heard.size >= 8:
+            lo, hi = np.percentile(heard, [5, 95])
+            fmin = max(FMIN_HZ, float(lo) / 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
+            fmax = min(FMAX_HZ, float(hi) * 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
+        f0_p, _flag, vp_p = librosa.pyin(
+            y, fmin=fmin, fmax=fmax, sr=sr, frame_length=FRAME, hop_length=HOP, resolution=0.1
+        )
+        f0, vprob = neural_f0.fuse_hybrid(f0_p, vp_p, sf_f0, sf_vp)
+    else:
+        # Two passes.  pyin's Viterbi costs frames x states^2, and states is the search
+        # band in bins: 60-1100 Hz at 10-cent bins is ~1000 states.  A coarse pass at
+        # 50-cent bins finds the register the voice actually uses, and the fine pass then
+        # searches only that register (plus a margin for leaps and scoops), which is a
+        # fraction of the states and several times faster for the same answer.
+        coarse, _flag, _vp = librosa.pyin(
+            y, fmin=FMIN_HZ, fmax=FMAX_HZ, sr=sr, frame_length=FRAME, hop_length=HOP, resolution=0.5
+        )
+        heard = coarse[~np.isnan(coarse)]
+        fmin, fmax = FMIN_HZ, FMAX_HZ
+        if heard.size >= 8:
+            lo, hi = np.percentile(heard, [5, 95])
+            fmin = max(FMIN_HZ, float(lo) / 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
+            fmax = min(FMAX_HZ, float(hi) * 2.0 ** (RANGE_MARGIN_SEMITONES / 12.0))
+        f0, _flag, vprob = librosa.pyin(
+            y, fmin=fmin, fmax=fmax, sr=sr, frame_length=FRAME, hop_length=HOP, resolution=0.1
+        )
     n = min(f0.size, rms.size, rms_fast.size, onset.size)
     f0, vprob, rms, rms_fast, onset = f0[:n], vprob[:n], rms[:n], rms_fast[:n], onset[:n]
     times = librosa.frames_to_time(np.arange(n), sr=sr, hop_length=HOP)
@@ -1142,6 +1178,24 @@ def _tonality(histogram: np.ndarray, root: int) -> float:
     return float(np.nan_to_num(r, nan=-1.0))
 
 
+def _doh_tonality(histogram: np.ndarray, root: int) -> float:
+    """Strongest Krumhansl-Kessler correlation for a doh at ``root``: either ``root`` major or
+    its la-based relative minor on ``(root + 9) % 12``.
+
+    Using major alone systematically mislabels minor-pentatonic tunes (missing the minor 2nd =
+    relative major's ``ti``) onto the subdominant (+5, the minor key's VI major), because the
+    minor tonic (lah) scores higher as me (4.38) in VI than as lah (3.66) in the true major.
+    """
+    maj = _tonality(histogram, root)
+    from app.config import settings
+
+    if not settings.vocal_dual_mode_tie:
+        return maj
+    minor_tonic = (root + 9) % 12
+    r_min = np.corrcoef(np.roll(histogram, -minor_tonic), _KK_MINOR)[0, 1]
+    return max(maj, float(np.nan_to_num(r_min, nan=-1.0)))
+
+
 def fit_scale_detail(midis: Sequence[float], weights: Sequence[float]) -> ScaleFit | None:
     """The tuning offset and major-scale root that best fit the sung notes, with margins.
 
@@ -1242,7 +1296,7 @@ def fit_scale_detail(midis: Sequence[float], weights: Sequence[float]) -> ScaleF
         histogram = np.zeros(12)
         for value, weight in zip(np.round(m - best_theta[root]).astype(int), w):
             histogram[value % 12] += weight
-        return _tonality(histogram, root)
+        return _doh_tonality(histogram, root)
 
     scored = sorted(
         ((round(tonality(r), 3), -_KEY_SIGNATURE_ACCIDENTALS[r], -i, r) for i, r in enumerate(tied)),
@@ -1521,6 +1575,11 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     spans = clean(c, segment(c), song)
     if contour is None:
         spans = fix_octaves(y, sr, c, spans)
+    elif song:
+        from app.config import settings
+
+        if settings.song_fix_octaves and y.size >= FRAME:
+            spans = fix_octaves(y, sr, c, spans)
     if song:
         from app.config import settings  # the one switch this module reads
 
