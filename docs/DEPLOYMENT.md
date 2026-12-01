@@ -393,9 +393,12 @@ the Cloudflare settings everything goes through Resend exactly as before.
 3. Cloudflare dashboard → My Profile → API Tokens → **Create token** with only the account's **Email Sending: Send**
    permission. Save it as the GitHub secret `EMAIL__CLOUDFLAREAPITOKEN`. The account id is read from the existing
    `CLOUDFLARE_ACCOUNT_ID` (or `EMAIL__CLOUDFLAREACCOUNTID`). The next Railway deploy copies both (`ops/env/api.map`).
-4. Resend → upgrade to **Pro** ($20 a month: 50,000 emails, no daily limit), add `news.notefusion.studio` under Domains
-   with its DNS records, then set the variables `EMAIL__PROMOTIONALDOMAIN=news.notefusion.studio`, `EMAIL__DAILYLIMIT=0`
-   (no daily cap) and `EMAIL__MONTHLYLIMIT=50000`.
+4. Resend: on its **free plan** (100 a day, 3,000 a month) keep `EMAIL__DAILYLIMIT` and `EMAIL__MONTHLYLIMIT` at their
+   defaults and leave `EMAIL__PROMOTIONALDOMAIN` unset; set the variable `EMAIL__OPTIONALSHARE=0.9`, as the codes and
+   receipts no longer need Resend's room (the last tenth is kept for the transactional emails Cloudflare turns away). That
+   is about 90 marketing emails a day: a send to everyone takes (accounts ÷ 90) days. On **Pro** ($20 a month: 50,000
+   emails, no daily limit) add `news.notefusion.studio` under Domains with its DNS records, then set
+   `EMAIL__PROMOTIONALDOMAIN=news.notefusion.studio`, `EMAIL__DAILYLIMIT=0` (no daily cap) and `EMAIL__MONTHLYLIMIT=50000`.
 
 | Setting | Needed | Notes |
 |---|---|---|
