@@ -27,11 +27,15 @@ public interface IEmailQuota
         => EmailBudget.IsOptional(kind) ? AllowsOptionalAsync(kind, ct) : Task.FromResult(true);
 
     /// <summary>
-    /// Records one email the provider accepted, and the inbox it went to as a hash. Never throws, and is not
+    /// Records one email the provider accepted, the inbox it went to as a hash, and the provider that took it
+    /// (<see cref="EmailProviders"/>; it decides which stream's windows count it). Never throws, and is not
     /// cancelled: the email went.
     /// </summary>
-    Task RecordSentAsync(EmailKind kind, string? recipient = null);
+    Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null);
 
-    /// <summary>What each capped window has sent against its limit (the System Health card).</summary>
+    /// <summary>
+    /// What each capped window has sent against its limit, per stream (<see cref="EmailWindowUsage.Stream"/>): the
+    /// System Health card, the broadcast's pace and the console's Write refusal.
+    /// </summary>
     Task<IReadOnlyList<EmailWindowUsage>> ReadUsageAsync(CancellationToken ct);
 }

@@ -23,7 +23,7 @@ public sealed class ComposeEmailTests
     private sealed class Quota(params EmailWindowUsage[] windows) : IEmailQuota
     {
         public Task<bool> AllowsOptionalAsync(EmailKind kind, CancellationToken ct) => Task.FromResult(true);
-        public Task RecordSentAsync(EmailKind kind, string? recipient = null) => Task.CompletedTask;
+        public Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null) => Task.CompletedTask;
         public Task<IReadOnlyList<EmailWindowUsage>> ReadUsageAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EmailWindowUsage>>(windows);
     }
 

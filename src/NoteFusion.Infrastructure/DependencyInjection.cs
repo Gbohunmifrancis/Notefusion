@@ -259,15 +259,25 @@ public static class DependencyInjection
         // Email provider mirrors the push switch: Resend in production, a logging sink otherwise, so a
         // local run needs no key and cannot mail a real person while sign-up is being tested. A key set
         // but UseResend still false stays in the log — turning it on is the deliberate step.
+        // Transactional mail goes through Cloudflare Email Service once its account and token are set (Email__Cloudflare*),
+        // falling back to Resend; marketing mail through Resend only (RoutingEmailTransport). Neither set: the log.
         if (email.UseResend)
         {
-            services.AddHttpClient<IEmailTransport, ResendEmailTransport>()
+            services.AddHttpClient<ResendEmailTransport>()
                 .AddOutboundResilience(OutboundResilience.Email);
         }
-        else
+        if (email.UseCloudflare)
         {
-            services.AddScoped<IEmailTransport, LoggingEmailTransport>();
+            services.AddHttpClient<CloudflareEmailTransport>()
+                .AddOutboundResilience(OutboundResilience.EmailCloudflare);
         }
+        services.AddScoped<LoggingEmailTransport>();
+        services.AddScoped<IEmailTransport>(sp => new RoutingEmailTransport(
+            email.UseCloudflare ? sp.GetRequiredService<CloudflareEmailTransport>() : null,
+            email.UseResend ? sp.GetRequiredService<ResendEmailTransport>() : null,
+            sp.GetRequiredService<LoggingEmailTransport>(),
+            email,
+            sp.GetRequiredService<ILogger<RoutingEmailTransport>>()));
 
         // Inbound email inbox — always registered; returns an empty list when no inbound route
         // is configured in Resend (so the page renders gracefully without crashing).

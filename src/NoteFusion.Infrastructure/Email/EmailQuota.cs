@@ -108,9 +108,10 @@ public sealed class EmailQuota : IEmailQuota
         var share = EmailBudget.Share(kind, _settings);
         if (share >= 1)
             return true;
-        foreach (var window in EmailBudget.Windows(_settings))
+        var stream = EmailBudget.StreamOf(kind, _settings);
+        foreach (var window in EmailBudget.WindowsOf(stream, _settings))
         {
-            var sent = await CountAsync(window, now, ct);
+            var sent = await CountAsync(window, stream, now, ct);
             if (EmailBudget.AllowsOptional(sent, window.Limit, share))
                 continue;
 
@@ -134,12 +135,12 @@ public sealed class EmailQuota : IEmailQuota
         return !optional;
     }
 
-    public async Task RecordSentAsync(EmailKind kind, string? recipient = null)
+    public async Task RecordSentAsync(EmailKind kind, string? recipient = null, string? provider = null)
     {
         try
         {
             await using var db = new ApplicationDbContext(_options);
-            db.EmailSends.Add(EmailSend.Record(kind, _clock.UtcNow, recipient));
+            db.EmailSends.Add(EmailSend.Record(kind, _clock.UtcNow, recipient, provider));
             await db.SaveChangesAsync(CancellationToken.None);
         }
         catch (Exception ex)
@@ -152,21 +153,37 @@ public sealed class EmailQuota : IEmailQuota
     {
         var now = _clock.UtcNow;
         var usage = new List<EmailWindowUsage>();
-        foreach (var window in EmailBudget.Windows(_settings))
+        string?[] streams = _settings.SplitStreams ? [EmailStreams.Transactional, EmailStreams.Promotional] : [null];
+        foreach (var stream in streams)
         {
-            usage.Add(new EmailWindowUsage(
-                window.Name,
-                await CountAsync(window, now, ct),
-                window.Limit,
-                EmailBudget.OptionalCeiling(window.Limit, _settings.OptionalShare)));
+            foreach (var window in EmailBudget.WindowsOf(stream, _settings))
+            {
+                usage.Add(new EmailWindowUsage(
+                    window.Name,
+                    await CountAsync(window, stream, now, ct),
+                    window.Limit,
+                    EmailBudget.OptionalCeiling(window.Limit, _settings.OptionalShare),
+                    stream));
+            }
         }
         return usage;
     }
 
-    /// <summary>Sends in the window: after <c>now - length</c>, so one sent exactly a window ago has left it.</summary>
-    private Task<int> CountAsync(EmailWindow window, DateTime now, CancellationToken ct)
+    /// <summary>
+    /// Sends in the window: after <c>now - length</c>, so one sent exactly a window ago has left it. Of one stream while
+    /// the streams are split: the transactional stream is what Cloudflare took, the promotional what it did not (Resend,
+    /// a transactional email Cloudflare refused included, and rows from before the provider was kept).
+    /// </summary>
+    private Task<int> CountAsync(EmailWindow window, string? stream, DateTime now, CancellationToken ct)
     {
         var after = now - window.Length;
-        return _db.EmailSends.CountAsync(s => s.SentAtUtc > after, ct);
+        var sends = _db.EmailSends.Where(s => s.SentAtUtc > after);
+        sends = stream switch
+        {
+            EmailStreams.Transactional => sends.Where(s => s.Provider == EmailProviders.Cloudflare),
+            EmailStreams.Promotional => sends.Where(s => s.Provider == null || s.Provider != EmailProviders.Cloudflare),
+            _ => sends,
+        };
+        return sends.CountAsync(ct);
     }
 }

@@ -154,7 +154,10 @@ public sealed class ComposeEmailCommandHandler : IRequestHandler<ComposeEmailCom
         {
             return ComposeEmailErrors.QuotaUnknown;
         }
-        if (usage.FirstOrDefault(w => w.Limit > 0 && w.Sent + to.Count > w.Limit) is { } full)
+        // A letter is one person writing to another (transactional); a library template is marketing mail. Each is
+        // measured against the stream that will carry it while the streams are split.
+        var stream = template is null ? Common.EmailStreams.Transactional : Common.EmailStreams.Promotional;
+        if (usage.FirstOrDefault(w => w.Limit > 0 && (w.Stream is null || w.Stream == stream) && w.Sent + to.Count > w.Limit) is { } full)
             return ComposeEmailErrors.OverLimit(full.Window, full.Sent, full.Limit, to.Count);
 
         var from = $"{request.FromLocal}@{_email.SendingDomain}";

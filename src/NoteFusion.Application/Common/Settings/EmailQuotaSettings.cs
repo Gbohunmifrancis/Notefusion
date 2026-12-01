@@ -34,4 +34,21 @@ public sealed class EmailQuotaSettings
     /// and payment-failed notices, the deletion page's). What is above it is for receipts and the admins.
     /// </summary>
     public double AccountShare { get; init; } = 0.9;
+
+    /// <summary>
+    /// Whether transactional mail goes through a provider of its own (Cloudflare Email Service is set up): then the
+    /// limits above are Resend's, counting only what Resend sent, and the transactional stream has the two below.
+    /// </summary>
+    public bool SplitStreams { get; init; }
+
+    /// <summary>
+    /// <c>Email__TransactionalDailyLimit</c>: the transactional stream's last 24 hours while the streams are split. Cloudflare
+    /// starts a new sender on a small daily allowance it raises with its reputation, and charges past 3,000 a month, so
+    /// this is the ceiling the sign-up and account shares are measured against: a script signing addresses up stops at
+    /// <see cref="SignUpShare"/> of it. A send Cloudflare refuses for its own limit goes through Resend instead.
+    /// </summary>
+    public int? TransactionalDailyLimit { get; init; } = 1000;
+
+    /// <summary><c>Email__TransactionalMonthlyLimit</c>: its last 31 days. Null (the default): no monthly cap.</summary>
+    public int? TransactionalMonthlyLimit { get; init; }
 }

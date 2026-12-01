@@ -92,6 +92,17 @@ internal static class OutboundResilience
         RetryKeyedWrites = true,
     };
 
+    /// <summary>
+    /// Cloudflare Email Service sends: one POST, never repeated (it documents no idempotency key, so a retry could mail
+    /// twice). A send it refuses or never received goes through Resend instead (<c>RoutingEmailTransport</c>).
+    /// </summary>
+    public static readonly OutboundResilienceOptions EmailCloudflare = new()
+    {
+        Provider = OutboundProviders.EmailCloudflare,
+        AttemptTimeout = TimeSpan.FromSeconds(8),
+        TotalTimeout = TimeSpan.FromSeconds(10),
+    };
+
     /// <summary>The admin inbox: reads only.</summary>
     public static readonly OutboundResilienceOptions EmailInbox = new()
     {

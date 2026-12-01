@@ -31,6 +31,8 @@ public static class OutboundProviders
 {
     public const string Email = "resend";
     public const string EmailInbox = "resend-inbox";
+    /// <summary>Cloudflare Email Service: the transactional mail, with a breaker of its own so Resend keeps sending when it is down.</summary>
+    public const string EmailCloudflare = "cloudflare-email";
     public const string Push = "expo";
     /// <summary>Expo's receipts: reads of what Google or Apple did with a push, apart so a slow read never stops a send.</summary>
     public const string PushReceipts = "expo-receipts";
