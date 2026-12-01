@@ -75,9 +75,11 @@ def fuse_hybrid(
 
     - Keeps pYIN's exact pitch and voicing probabilities on normal voiced frames so
       note onset/offset timing and consonant valley dips stay intact.
-    - When pYIN jumps >= 7 semitones away from a confident SwiftF0 frame (octave,
-      twelfth, or subharmonic lock), replaces that frame's pitch with SwiftF0's.
-    - Suppresses low-confidence pYIN stem-bleed frames where SwiftF0 sees silence.
+    - Only when pYIN is uncertain (``vp < 0.65``) AND jumps by a true octave/twelfth
+      (``>= 10.5`` semitones) away from a high-confidence SwiftF0 frame (``sf_vp >= 0.80``)
+      that sits closer to the vocal register median, replaces that frame's pitch with
+      SwiftF0's. This avoids ever overwriting clean pYIN melodies with fifths or bleed
+      harmonics while still repairing weak subharmonic/octave dropouts.
     """
     n = min(pyin_f0.size, pyin_vp.size, sf_f0.size, sf_vp.size)
     out_f0 = np.array(pyin_f0[:n], dtype=float, copy=True)
@@ -90,8 +92,17 @@ def fuse_hybrid(
     both = p_voiced & s_voiced
 
     if np.any(both):
-        semi_diff = np.abs(12.0 * np.log2(np.where(both, out_f0 / np.where(both, sf_f0, 1.0), 1.0)))
-        octave_or_sub = both & (semi_diff >= 7.0) & (sf_vp >= 0.70)
+        p_midi = np.where(p_voiced, 69.0 + 12.0 * np.log2(np.where(p_voiced, out_f0 / 440.0, 1.0)), np.nan)
+        s_midi = np.where(s_voiced, 69.0 + 12.0 * np.log2(np.where(s_voiced, sf_f0 / 440.0, 1.0)), np.nan)
+        agree = both & (np.abs(p_midi - s_midi) < 2.0)
+        med = float(np.median(p_midi[agree])) if np.any(agree) else float(np.median(p_midi[p_voiced]))
+        octave_or_sub = (
+            both
+            & (out_vp < 0.65)
+            & (sf_vp >= 0.80)
+            & (np.abs(p_midi - s_midi) >= 10.5)
+            & (np.abs(s_midi - med) + 3.0 < np.abs(p_midi - med))
+        )
         out_f0[octave_or_sub] = sf_f0[octave_or_sub]
         out_vp[octave_or_sub] = np.maximum(out_vp[octave_or_sub], sf_vp[octave_or_sub])
 

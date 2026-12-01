@@ -8,11 +8,11 @@ backing audio. Returns ``None`` otherwise so ``chords.read_chords`` stands uncha
 from __future__ import annotations
 
 import logging
-import os
+import re
 import threading
 from pathlib import Path
 
-import numpy as np
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +21,24 @@ _BACKEND: object | None = None
 _CHECKED = False
 
 _PC = {"C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11}
+_KEY_RE = re.compile(r"^\s*([A-G](?:[#b])?)\s*[:\-]?\s*(maj(?:or)?|min(?:or)?|m)?\s*$", re.IGNORECASE)
 
 
 def _enabled() -> bool:
-    return os.getenv("NF_NEURAL_KEY", "0").strip().lower() not in ("0", "false", "no")
+    return settings.neural_key
+
+
+def _parse_key_label(label: str) -> tuple[int, str] | None:
+    """Parse common neural key strings (``A minor``, ``F#m``, ``Bb:maj``) into ``(pc, mode)``."""
+    match = _KEY_RE.match(label)
+    if not match:
+        return None
+    tonic_raw, mode_raw = match.group(1), (match.group(2) or "major").lower()
+    tonic = tonic_raw[0].upper() + tonic_raw[1:]
+    if tonic not in _PC:
+        return None
+    mode = "minor" if mode_raw.startswith("m") and not mode_raw.startswith("maj") else "major"
+    return _PC[tonic], mode
 
 
 def _load():
@@ -54,11 +68,10 @@ def detect_key(wav_path: Path | str) -> tuple[tuple[int, str], float] | None:
         return None
     try:
         label = str(backend.detect_key(str(wav_path), device="cpu"))
-        parts = label.strip().split()
-        if len(parts) < 2 or parts[0] not in _PC:
+        parsed = _parse_key_label(label)
+        if parsed is None:
             return None
-        mode = "minor" if parts[1].lower().startswith("min") else "major"
-        return (_PC[parts[0]], mode), 0.85
+        return parsed, 0.85
     except Exception as exc:  # noqa: BLE001
         logger.warning("Neural key inference failed (%s); falling back to chord key", exc)
         return None

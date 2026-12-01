@@ -900,6 +900,18 @@ class Settings:
         """Optional path to a SwiftF0 ONNX model file for ``NF_F0_BACKEND=swiftf0|auto``."""
         return os.getenv("NF_SWIFTF0_MODEL_PATH", "").strip()
 
+    @property
+    def neural_key(self) -> bool:
+        """Use the neural backing-key adapter (``deezer/skey`` when installed) to
+        improve ``band_key`` and ``chord_key`` accuracy on ambiguous/modal progressions."""
+        return os.getenv("NF_NEURAL_KEY", "0").strip().lower() not in ("0", "false", "no")
+
+    @property
+    def beat_this(self) -> bool:
+        """Use the neural beat/downbeat tracker (``CPJKU/beat_this`` when installed) for
+        syncopated, ternary, and pickup-bar beat & downbeat tracking."""
+        return os.getenv("NF_BEAT_THIS", "0").strip().lower() not in ("0", "false", "no")
+
 
 settings = Settings()
 

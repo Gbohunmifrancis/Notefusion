@@ -46,6 +46,8 @@ from app.config import TEMP_PREFIX, settings
 from app.pipeline.ffmpeg_input import INPUT_GUARD
 from app.pipeline import chords
 from app.pipeline import downbeats
+from app.pipeline import neural_beats
+from app.pipeline import neural_key
 from app.pipeline import singing
 from app.pipeline import solfa
 from app.pipeline import solfa_render
@@ -3467,22 +3469,26 @@ def _key_alternatives(
 
 def _doh_from_band(
     events: list[Event], fit: "vocal.ScaleFit", band_key: tuple[int, str], shift: int = 0,
+    band_conf: float = 0.0,
 ) -> tuple[list[Event], "vocal.ScaleFit"] | None:
     """A song's events written in the doh of its band's key, when the voice could as well be in it.
 
     The voice alone often cannot tell a tune's doh from its soh or fah: a pentatonic tune lies
     in three major scales, and a tune that never touches fa or ti reads as well a fifth either
-    way.  When the voice's fit is unsure (``KEY_ALTERNATIVES_BELOW``) and the doh of the key the
-    band's chords are in (``chords.read_chords``, in sounding pitch) is one of the dohs it could
-    as well be (``vocal.ScaleFit.alternatives``), that doh is taken and the notes written in its
-    scale as a typed key's are (``_rewrite_in_root``: only notes the voice left in doubt move).
+    way.  When the voice's fit is unsure (``KEY_ALTERNATIVES_BELOW``) — or when the voice itself
+    tied within ``vocal.SCALE_FIT_TIE_RATIO`` and the band's chords rest decisively
+    (``band_conf >= 0.70``) on one of the tied alternatives — that doh is taken and the notes
+    written in its scale as a typed key's are (``_rewrite_in_root``: only notes the voice left in
+    doubt move).
     The voice's own doh becomes one of the alternatives.  None when the voice is sure, the band
     agrees, or the band's doh is not among the voice's readings: taking the band's key over a
     sure voice (R5, reverted) was measured wrong on two real songs, where it moved a doh the voice
     had right; this leaves both alone.  ``shift`` is the keyboard transpose the events already
     carry (step 6c).
     """
-    if fit.confidence >= tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW):
+    ask_below = tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW)
+    band_decisive_tie = band_conf >= 0.70 and fit.cost_margin <= vocal.SCALE_FIT_TIE_RATIO
+    if fit.confidence >= ask_below and not band_decisive_tie:
         return None
     doh = solfa.doh_pitch_class(*band_key)
     if doh == fit.root or doh not in fit.alternatives:
@@ -4828,6 +4834,7 @@ def _estimate_tempo_and_beats(
     post: "Posteriorgram | None" = None,
     sr: int = 22_050,
     mix: bool = False,
+    neural_beat_times: np.ndarray | None = None,
 ) -> tuple[float, np.ndarray]:
     """(BPM, detected beat times in seconds) for the decoded WAV.
 
@@ -4856,23 +4863,34 @@ def _estimate_tempo_and_beats(
 
     beat_times = np.empty(0)
     tracked_bpm = 0.0
-    try:
-        if isinstance(wav_path, (str, Path)):
-            y, sr = _load_audio(wav_path, sr=sr)
-        else:
-            y = np.asarray(wav_path, dtype=np.float32)
+    if neural_beat_times is not None and neural_beat_times.size >= 4:
+        candidates = np.sort(np.asarray(neural_beat_times, dtype=float).ravel())
+        candidates = candidates[np.isfinite(candidates)]
+        if candidates.size >= 4:
+            beat_times = candidates
+            period = float(np.median(np.diff(beat_times)))
+            if period > 0.0:
+                est = 60.0 / period
+                if _MIN_BPM <= est <= _MAX_BPM:
+                    tracked_bpm = est
+    if beat_times.size == 0:
+        try:
+            if isinstance(wav_path, (str, Path)):
+                y, sr = _load_audio(wav_path, sr=sr)
+            else:
+                y = np.asarray(wav_path, dtype=np.float32)
 
-        seed = {"start_bpm": override_bpm} if override_bpm else {}
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            raw_est, beats = librosa.beat.beat_track(y=y, sr=sr, units="time", **seed)
-        raw_bpm = float(np.atleast_1d(raw_est)[0])
-        if np.isfinite(raw_bpm) and _MIN_BPM <= raw_bpm <= _MAX_BPM:
-            tracked_bpm = raw_bpm
-        candidates = np.asarray(beats, dtype=float).ravel()
-        beat_times = candidates[np.isfinite(candidates)]
-    except Exception as exc:
-        print(f"[notefusion] librosa beat_track failed ({exc}); falling back to onsets/default", flush=True)
+            seed = {"start_bpm": override_bpm} if override_bpm else {}
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                raw_est, beats = librosa.beat.beat_track(y=y, sr=sr, units="time", **seed)
+            raw_bpm = float(np.atleast_1d(raw_est)[0])
+            if np.isfinite(raw_bpm) and _MIN_BPM <= raw_bpm <= _MAX_BPM:
+                tracked_bpm = raw_bpm
+            candidates = np.asarray(beats, dtype=float).ravel()
+            beat_times = candidates[np.isfinite(candidates)]
+        except Exception as exc:
+            print(f"[notefusion] librosa beat_track failed ({exc}); falling back to onsets/default", flush=True)
 
     neural_bpm = 0.0
     if post is not None and post.onset.shape[0] > 10:
@@ -6297,8 +6315,17 @@ def _transcribe_wav(
         if choir_voices else sorted(chord_events, key=lambda e: e.start) if chord_events else events
     )
     from_mix = rhythm_y is not y
+    beat_source_path = tempo_source if tempo_source is not None else wav_path
+    nb = (
+        neural_beats.track_beats_and_downbeats(beat_source_path)
+        if isinstance(beat_source_path, (str, Path))
+        else None
+    )
+    neural_beat_times = nb[0] if nb is not None else None
+    neural_downbeats_sec = nb[1] if nb is not None else None
     bpm, beat_times = _estimate_tempo_and_beats(
-        rhythm_y, rhythm_events, tempo_override, post=post, sr=sr, mix=from_mix
+        rhythm_y, rhythm_events, tempo_override, post=post, sr=sr, mix=from_mix,
+        neural_beat_times=neural_beat_times,
     )
     beat_origin = _beat_origin(beat_times, rhythm_events[0].start, bpm) if settings.beat_align else 0.0
     onsets = _tempo_onsets(rhythm_events)[0]
@@ -6353,6 +6380,16 @@ def _transcribe_wav(
                 raise
             print(f"[notefusion] chords skipped: {exc!r}", flush=True)
 
+    # Unsure or weak chord keys can be sharpened by the neural key detector (``deezer/skey``) when enabled.
+    neural_band_key: tuple[tuple[int, str], float] | None = None
+    key_source_path = chord_source if chord_source is not None else (wav_path if mode == "chords" else None)
+    if isinstance(key_source_path, (str, Path)):
+        neural_band_key = neural_key.detect_key(key_source_path)
+    if mode == "chords" and neural_band_key is not None:
+        nk_key, nk_conf = neural_band_key
+        if chord_key is None or nk_conf > chord_key_confidence:
+            chord_key, chord_key_confidence = nk_key, nk_conf
+
     # ── 7c. A song's doh and its band ─────────────────────────────────────────
     # An unsure doh is settled by the band's key (``_doh_from_band``); a doh a fifth above the scale
     # the band plays in gives way to it (``_doh_from_band_notes``) and is asked about; a doh the
@@ -6363,12 +6400,17 @@ def _transcribe_wav(
     voice_fit = vocal_fit  # the voice's own reading, before the band has its say
     if song_stem and settings.song_doh and vocal_fit is not None and events and not key_override:
         band_key = chord_key
+        band_conf = chord_key_confidence
         if band_key is None and band_evidence is not None:
             try:
-                _spans, band_key, _confidence = chords.read_chords(
+                _spans, band_key, band_conf = chords.read_chords(
                     chord_y, sr, bpm, beat_origin, evidence=band_evidence)
             except Exception as exc:  # noqa: BLE001 - the doh stays the voice's
                 print(f"[notefusion] band key skipped: {exc!r}", flush=True)
+        if neural_band_key is not None:
+            nk_key, nk_conf = neural_band_key
+            if band_key is None or nk_conf > band_conf:
+                band_key, band_conf = nk_key, nk_conf
         # A two-chord vamp settles a voice's exact tie on the chord the phrases come in on, and the
         # band's other readings, which read the same vamp less well, stand aside (``_doh_from_vamp``).
         vamp = (_doh_from_vamp(events, vocal_fit, band_evidence, bpm, beat_origin, shift)
@@ -6382,8 +6424,15 @@ def _transcribe_wav(
                 if alternative_roots and not harmony:
                     events, alternative_roots = _key_alternatives(
                         [replace(e, alt_steps=()) for e in events], vocal_fit, shift)
-        unsure = vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW) and vocal_fit.alternatives
-        settled = _doh_from_band(events, vocal_fit, band_key, shift) if band_key is not None and unsure else None
+        unsure = (
+            vocal_fit.confidence < tuning.value("key_ask_below", KEY_ALTERNATIVES_BELOW)
+            or (band_conf >= 0.70 and vocal_fit.cost_margin <= vocal.SCALE_FIT_TIE_RATIO)
+        ) and vocal_fit.alternatives
+        settled = (
+            _doh_from_band(events, vocal_fit, band_key, shift, band_conf=band_conf)
+            if band_key is not None and unsure
+            else None
+        )
         if settled is not None:
             events, vocal_fit = settled
         moved = (_doh_from_band_notes(events, vocal_fit, chords.pitch_class_shares(band_evidence), shift, band_key=band_key)
@@ -6498,6 +6547,14 @@ def _transcribe_wav(
                                       spectrogram=band_evidence.spectrogram if band_evidence is not None else None)
             except Exception as exc:  # noqa: BLE001 - the singer's accents still place the bars
                 print(f"[notefusion] band bars skipped: {exc!r}", flush=True)
+        if neural_downbeats_sec is not None and offsets:
+            neural_band = downbeats.from_neural_downbeats(
+                neural_downbeats_sec, beat_origin, bpm, min(offsets),
+                max(o + d for o, d in zip(offsets, lengths)),
+                start=band.start if band is not None else None,
+            )
+            if neural_band is not None and neural_band.clear():
+                band = neural_band
         time_signature, pickup = _meter_and_pickup(offsets, lengths, time_signature, band=band)
         if pickup:
             s.shiftElements(pickup, classFilterList=[m21note.Note])

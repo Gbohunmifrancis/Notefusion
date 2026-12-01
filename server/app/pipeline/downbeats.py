@@ -166,3 +166,32 @@ def read(y: np.ndarray, sr: int, origin_sec: float, bpm: float, first_beat: floa
         if on.size:
             start = (on[0] * 512 / float(sr) - origin_sec) / spb
     return BandAccents(halves, salience, start)
+
+
+def from_neural_downbeats(
+    downbeats_sec: np.ndarray,
+    origin_sec: float,
+    bpm: float,
+    first_beat: float,
+    last_beat: float,
+    start: float | None = None,
+) -> BandAccents | None:
+    """Build ``BandAccents`` on the half-beat grid from neural downbeat timestamps."""
+    db = np.asarray(downbeats_sec, dtype=float)
+    db = np.sort(db[np.isfinite(db)])
+    if bpm <= 0.0 or db.size < 2:
+        return None
+    spb = 60.0 / bpm
+    halves = np.arange(np.floor(first_beat - LEAD_BEATS) * 2.0, np.ceil(last_beat) * 2.0 + 1.0) / 2.0
+    if halves.size < 16:
+        return None
+    times = origin_sec + halves * spb
+    idx = np.clip(np.searchsorted(db, times), 0, db.size - 1)
+    prev = np.maximum(idx - 1, 0)
+    dist = np.minimum(np.abs(times - db[idx]), np.abs(times - db[prev]))
+    # Gaussian salience scaled smoothly across downbeat tolerance (sigma = 50 ms)
+    sigma = min(0.06, 0.2 * spb)
+    raw = np.exp(-0.5 * (dist / max(sigma, 1e-3)) ** 2)
+    sung = (halves >= first_beat - LEAD_BEATS / 2.0) & (halves <= last_beat)
+    # Match BandAccents unit scale (~sum of 3 z-scored features) so BandAccents.clear() applies identically
+    return BandAccents(halves, 2.0 * _z(raw, sung), start)
