@@ -1,4 +1,4 @@
-# Part of tools/blog/import/scans (docs/BLOG.md, "Importing tunes from scanned hymn books"). Needs music21, defusedxml (and pillow for segment.py).
+# Part of tools/blog/import/scans (docs/BLOG.md, "Importing tunes from scanned hymn books"). Needs music21, defusedxml.
 """Groups a book's read pages into pieces: python -I assemble.py BOOK_DIR HEADING OUT.json
 
 HEADING: 'roman' (Christmas Carols New and Old: "IV. Come ye lofty.") or 'number' (Sankey: "123" at a page's top).
@@ -231,8 +231,10 @@ if HEADING == "segments":
             cur["time"] = cur["time"] or r["time"]
             for k in ("bars", "full", "lost"):
                 cur[k] += r[k]
-    for p in pieces:
+    for i, p in enumerate(pieces):
         p["notes"] = sum(1 for n in p["line"] if n[0] is not None)
+        # The next hymn found: when numbers are skipped, a heading OCR missed may have run its hymn into this one.
+        p["next"] = pieces[i + 1]["number"] if i + 1 < len(pieces) else None
     json.dump(pieces, open(OUT, "w"), indent=1)
     print(len(pieces), "pieces;", sum(1 for p in pieces if p["notes"] >= 16), "with 16+ notes")
     sys.exit(0)

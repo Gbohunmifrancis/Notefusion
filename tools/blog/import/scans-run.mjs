@@ -150,6 +150,7 @@ export function runImport({ book, pieces, names = {}, today, dryRun = false, tun
     const first = Number(String(p.pages[0]).replace(/\D/g, ""));
     const pageUrl = `https://archive.org/details/${B.archiveId}/page/n${first - 1}/mode/1up`;
     const label = { number: p.number, pages: p.pages.join(" "), url: pageUrl };
+    if (p.next != null && p.next - p.number > 1) { report.rejected.push({ ...label, reason: `No. ${p.number + 1} was not found: its music may have run into this one (a heading OCR missed)` }); continue; }
     if (p.pages.length > 6) { report.rejected.push({ ...label, reason: `${p.pages.length} pages: probably several pieces run together (a heading OCR missed)` }); continue; }
     if ((p.notes || 0) < 16) { report.rejected.push({ ...label, reason: `the music reader found ${p.notes || 0} notes` }); continue; }
     const m = melodyOf(p);
