@@ -1,0 +1,31 @@
+{
+  "name": "THE BOY'S DREAM",
+  "title": "The Boy's Dream",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "Eb major",
+  "time": "4/4",
+  "tempo": 96,
+  "pickup": 1,
+  "melody": "G4:.5 Ab4:.5 | Bb4:1 G4:1 Eb4:1 G4:.5 Ab4:.5 | Bb4:.5 C5:1 D4:.5 Bb4:1 Bb4:.5 C5:.5 | D5:1 Bb4:1 G4:1 Bb4:.5 A4:.5 | G4:4 | A4:1 F4:.5 G4:.5 A4:1 Bb4:.5 A4:.5 | G4:.5 G4:.5 A4:.5 G4:1 G4:1 A4:.5 | F4:1 Bb4:1 C5:1 C5:.5 D5:.5 | Bb4:2 r:.5 C5:1.5 | Bb4:1 Bb4:.5 C5:.5 Bb4:1 C5:.5 D5:.5 | Eb5:.5 Eb5:1 Eb5:1 Eb4:1 F4:.5 | G4:1 Ab4:.5 G4:.5 G4:1 F4:1 | F4:3 G4:.5 Ab4:.5 | Bb4:1 G4:.5 Ab4:.5 Bb4:1 C5:.5 D5:.5 | Eb5:1 D5:.5 C5:.5 Bb4:1 G4:.5 F4:.5 | Eb4:1 C5:.5 Bb4:.5 Ab4:1 F4:1 | Eb4:3",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n177/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-178, pg-179 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 5 of 17 bars did not add up to 4/4 as read and were fitted (bar 3, 5, 7, 9, 11): check them against the scan",
+  "importedFrom": "scan:christmascarolsn00lond:pg-178",
+  "updated": "2026-12-02"
+}

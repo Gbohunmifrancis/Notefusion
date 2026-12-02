@@ -1,0 +1,31 @@
+{
+  "name": "THE CHERRY TREE CAROL",
+  "title": "The Cherry Tree Carol",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "G major",
+  "time": "2/4",
+  "tempo": 96,
+  "pickup": 1,
+  "melody": "G4:1 | G4:.5 F#4:.5 E4:.5 G4:.5 | F#4:.25 E4:.25 D4:.75 D5:.75 | C5:.75 B4:.75 A4:.25 C5:.25 | B4:.5 r:1 B4:.5 | A4:.75 A4:.75 G4:.25 B4:.25 | A4:.25 F#4:.25 D4:1 G4:.25 B4:.25 | A4:1 G4:.25 F#4:.25 E4:.25 F#4:.25 | G4:1",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n68/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-069, pg-070 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 8 of 9 bars did not add up to 2/4 as read and were fitted (bar 2, 3, 4, 5, 6, 7, 8, 9): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-069",
+  "updated": "2026-12-02"
+}

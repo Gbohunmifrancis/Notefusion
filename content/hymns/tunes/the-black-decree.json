@@ -1,0 +1,31 @@
+{
+  "name": "THE BLACK DECREE",
+  "title": "The Black Decree",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "F major",
+  "time": "3/4",
+  "tempo": 96,
+  "pickup": 1,
+  "melody": "F4:1 | A4:.5 Bb4:.5 C5:1.5 D5:.5 | C5:.5 A4:.5 G4:.75 r:.75 Bb4:.5 | A4:2 F4:1 | A4:.5 Bb4:.5 C5:1.5 D5:.5 | C5:.5 A4:.5 G4:.75 r:.75 Bb4:.5 | A4:2 D5:1 | C5:.5 A4:.5 F4:1.5 G4:.5 | A4:.5 A4:.5 A4:1.5 F4:.5 | G4:2 F4:1 | A4:.5 Bb4:.5 C5:1.5 D5:.5 | C5:.5 Bb4:.5 A4:.75 E4:.75 G4:.5 | F4:2",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n181/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-182, pg-183, pg-184, pg-185 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 3 of 13 bars did not add up to 3/4 as read and were fitted (bar 3, 6, 12): check them against the scan",
+  "importedFrom": "scan:christmascarolsn00lond:pg-182",
+  "updated": "2026-12-02"
+}

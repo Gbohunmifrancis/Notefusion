@@ -1,0 +1,31 @@
+{
+  "name": "SLEEP, HOLY BABE!",
+  "title": "Sleep, Holy Babe!",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "Eb major",
+  "time": "3/2",
+  "tempo": 96,
+  "pickup": 0,
+  "melody": "Eb4:.75 G4:.75 Bb4:.75 C5:.75 C5:1.5 F4:1.5 | D4:1 Ab4:1 r:2 Eb4:2 | r:1.75 r:.5 Ab4:.75 Ab4:.75 G4:.75 F4:.75 Eb4:.75 | Eb4:.75 r:.75 r:2 Eb4:1.25 D4:1.25 | Eb4:2 Eb4:3 Ab4:1 | G4:3 G4:3 | Eb5:1.25 D5:.5 C5:.5 Bb4:2 F4:1.25 Ab4:.5 | G4:6 | G4:6 | G4:2 G4:1 A4:2 B4:1 | D5:2.25 G4:.75 G4:1.5 G4:1.5 | G4:2 Eb5:1.25 G4:.5 Eb5:1.25 D5:.5 C5:.5 | C5:3 Bb4:1 Bb4:2 | Bb4:6 | Bb4:2 Bb3:1 Eb4:.5 Eb4:1 Eb4:1 Bb3:.5 | Eb4:3 Eb4:3 | E4:1.25 G4:.5 Bb4:.25 C5:.25 Bb4:2 D4:.25 C4:.5 D4:.5 D4:.5 | Eb4:1.25 Eb4:.5 D4:.5 C4:.75 Eb4:1.5 Eb4:1.5 | Eb4:2 r:3 Eb4:1 | Eb4:2 r:4",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n23/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-024, pg-025 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 17 of 20 bars did not add up to 3/2 as read and were fitted (bar 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, …): check them against the scan",
+  "importedFrom": "scan:christmascarolsn00lond:pg-024",
+  "updated": "2026-12-02"
+}

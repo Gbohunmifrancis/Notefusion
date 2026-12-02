@@ -1,0 +1,31 @@
+{
+  "name": "WHY, MOST HIGHEST, ART THOU LYING",
+  "title": "Why, Most Highest, Art Thou Lying",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "A major",
+  "time": "4/4",
+  "tempo": 96,
+  "pickup": 2,
+  "melody": "E4:1 E4:1 | F#4:1 E4:1 A4:1 B4:1 | C#5:.5 D5:.5 E5:1 C#5:1 B4:1 | A4:1 G#4:.5 A4:.5 B4:1 F#4:1 | G#4:1 F#4:1 E4:1 E4:1 | F#4:1 E4:1 A4:1 B4:1 | C#5:.5 D5:.5 E5:.5 A4:1 B4:1 G#4:.5 | C#5:.5 B4:.5 A4:.5 B4:1 G#4:1 D4:.5 | A4:4 | r:4 | E4:1 A4:1 A4:1 G#4:1 | A4:1 C#5:1 F#4:1 G#4:1 | A4:1 C#5:1 B4:1 G#4:1 | A4:.25 F#4:1 E4:1 D5:1.75 | D5:1 C#5:1 B4:1 F#5:1 | F#5:1 E5:1 A4:1 B4:1 | C#5:1 A4:1 A4:1 G#4:1 | A4:2",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n56/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-057, pg-058 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 5 of 18 bars did not add up to 4/4 as read and were fitted (bar 7, 8, 9, 14, 18): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-057",
+  "updated": "2026-12-02"
+}

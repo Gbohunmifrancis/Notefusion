@@ -1,0 +1,31 @@
+{
+  "name": "THE CHILD JESUS IN THE GARDEN",
+  "title": "The Child Jesus in the Garden",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "Ab major",
+  "time": "6/8",
+  "tempo": 96,
+  "pickup": 0,
+  "melody": "C5:1.5 F5:1 F5:.5 | Eb5:1.5 Eb5:1 Db5:.5 | C5:1 C5:.5 Db5:1 Bb4:.5 | Ab4:1.5 F4:1 G4:.5 | Ab4:1 Ab4:.5 Bb4:1 Db5:.5 | Db5:1 C5:.5 C5:.5 D5:.5 Eb5:.5 | Eb5:1 F4:.5 G4:1 Ab4:.5 | G4:1.5 Bb4:1.5 | Bb4:1.5 Db5:1 C5:.5 | Bb4:1.5 A4:1.5 | C5:1 C5:.5 Eb5:.5 Db5:.5 C5:.5 | Bb4:1.5 Db5:1.5 | F5:1.25 Ab4:.5 Eb5:.75 Db5:.5 | C5:1 C5:.5 Db5:1 Bb4:.5 | F4:1.5 G4:1.5 | Ab4:3 | D4:3 | G4:1 G4:1 A4:.5 F#4:.5 | G4:1 G4:.5 r:.5 B4:1 | A4:1 C5:1 B4:.5 A4:.5 | G4:1 r:.5 D5:.5 D4:1 | G4:1 G4:1 A4:.5 F#4:.5 | G4:.75 G4:.5 C4:.5 B4:.75 F4:.5 | A4:1 C5:1 B4:.5 A4:.5 | G4:1 r:.5 C5:1.5 | D5:1 D5:1 E5:.5 C5:.5 | D5:1 D5:1 E5:.5 C5:.5 | D5:1 D5:1 C5:.5 B4:.5 | A4:1 r:.5 G4:1.5 | A4:1 A4:1 B4:.5 G4:.5 | A4:1 A4:1 B4:.5 G4:.5 | F#4:1 A4:1 G4:.5 E4:.5 | D4:1 r:.5 F#4:.5 G4:1 | A4:1.5 A4:.5 B4:.5 C5:.5 | B4:.5 A4:.5 G4:1 D5:1 | C5:.5 C5:.5 B4:.5 A4:1 C4:.5 | G4:3",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n95/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-096, pg-097, pg-098, pg-099 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 10 of 37 bars did not add up to 6/8 as read and were fitted (bar 8, 13, 16, 17, 23, 25, 29, 33, 35, 37): check them against the scan the reader lost the tune staff on some systems; notes may be missing",
+  "importedFrom": "scan:christmascarolsn00lond:pg-096",
+  "updated": "2026-12-02"
+}

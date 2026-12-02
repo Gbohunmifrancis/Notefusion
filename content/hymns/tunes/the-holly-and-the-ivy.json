@@ -1,0 +1,31 @@
+{
+  "name": "THE HOLLY AND THE IVY",
+  "title": "The Holly and the Ivy",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "D minor",
+  "time": "6/8",
+  "tempo": 96,
+  "pickup": 0.5,
+  "melody": "D4:.5 | A4:1 A4:.5 A4:.5 G4:.5 A4:.5 | Bb4:1 A4:1 D4:1 | E4:.5 F4:.5 G4:.5 F4:.5 E4:.5 F4:.5 | D4:1 D4:1 D4:1 | A4:1 A4:.5 A4:1 D5:.5 | C5:1 Bb4:.5 A4:1 G#4:.5 | A4:1 B4:.5 C5:1 B4:.5 | A4:1.5 A4:1 r:.5 | E4:1 F4:.5 G4:1 A4:.5 | G4:1 F4:.5 E4:1 A4:.5 | A4:.5 F4:.5 A4:.5 A4:.5 G4:.5 F4:.5 | E4:1 E4:1 A4:1 | B4:1 B4:.5 C#5:1 C#5:.5 | D5:.5 D5:.5 A4:.5 A4:.5 G4:.5 D5:.5 | D5:.5 C5:.5 Bb4:.5 A4:.5 G4:.5 F#4:.5 | G4:1.5 G4:1 Bb4:.5 | A4:.5 Bb4:.5 G4:.5 F4:1 E4:.5 | D4:1 D4:1.5",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n58/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-059, pg-060 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 5 of 19 bars did not add up to 6/8 as read and were fitted (bar 3, 5, 13, 15, 19): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-059",
+  "updated": "2026-12-02"
+}
