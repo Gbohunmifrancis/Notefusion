@@ -32,6 +32,8 @@ Free and paid:
 - [YouTube to sheet music](https://notefusion.studio/tools/youtube-to-sheet-music): a song link to solfa and staff notation.
 - [Sheet music to Tonic Solfa](https://notefusion.studio/tools/sheet-music-to-tonic-solfa): staff notation (a photo, PDF or file) to solfa.
 - [Tonic Solfa of worship songs](https://notefusion.studio/tools/tonic-solfa-of-worship-songs): worship songs and hymns in solfa, with parts.
+- [Backing track maker (Pro)](https://notefusion.studio/tools/backing-track-maker): remove vocals from a song for rehearsal.
+- [Live Tonic Solfa (Pro)](https://notefusion.studio/tools/live-tonic-solfa): see each sung note in Tonic Solfa live.
 
 ## Guides to Tonic Solfa
 
@@ -42,9 +44,10 @@ Each opens with a short answer, then the detail. The full text of all of them is
 - [How to convert a song to Tonic Solfa](https://notefusion.studio/guides/how-to-convert-a-song-to-tonic-solfa): by hand in six steps, or from a recording, link or photo in seconds.
 - [Tonic Solfa apps](https://notefusion.studio/guides/tonic-solfa-apps): what to look for, and which transcription apps write movable-doh solfa.
 
-## Hymns and more
+## Hymns and Christmas carols
 
 - [Hymns in Tonic Solfa](https://notefusion.studio/hymns): public-domain hymns with solfa, staff and words.
+- [Christmas carols in Tonic Solfa](https://notefusion.studio/hymns/occasions/christmas): Silent Night (free SATB parts), Joy to the World, Hark! The Herald Angels Sing, O Come, All Ye Faithful, Away in a Manger, The First Noel, free printable PDFs, and the 20-carol Christmas carol pack with SATB rehearsal tracks.
 - [Hum to find a hymn](https://notefusion.studio/hymns/identify): hum a tune and find which hymn it is.
 - [Blog](https://notefusion.studio/blog): how to read Tonic Solfa, find the doh, teach a choir a new song.
 

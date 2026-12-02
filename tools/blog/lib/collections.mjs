@@ -25,9 +25,9 @@ export const OCCASIONS = [
   { slug: "advent", name: "Advent", categories: ["Advent"], noun: "hymns", intro: "Advent is the four Sundays before Christmas, when the church prepares to celebrate the coming of Christ. Its hymns look forward: to his birth at Bethlehem and to his coming again." },
   {
     slug: "christmas", name: "Christmas", categories: ["Christmas"], noun: "carols and hymns", what: "carols",
-    title: "Christmas carols in Tonic Solfa: SATB parts & free PDF",
+    title: "Christmas Carols in Tonic Solfa: SATB & Free PDF",
     heading: "Christmas carols in Tonic Solfa and staff notation",
-    description: "Christmas carols in Tonic Solfa: Silent Night, O Come All Ye Faithful, Hark! The Herald Angels Sing and more, with the words, SATB parts and a free PDF.",
+    description: "Tonic solfa for Christmas songs and carols: Silent Night, Joy to the World, Hark! The Herald Angels Sing & more, with SATB parts and free PDFs.",
     intro: "Tonic solfa for Christmas songs and carols, for a carol service, Christmas Eve, Christmas Day and the twelve days that follow, the best known first: Silent Night, O Holy Night, O Come, All Ye Faithful, Hark! The Herald Angels Sing, Joy to the World, Away in a Manger, O Little Town of Bethlehem and The First Noel. They tell of the birth of Jesus at Bethlehem: the angels, the shepherds and the child in the manger.",
     first: [
       "/hymns/silent-night",
@@ -54,6 +54,7 @@ export const OCCASIONS = [
       { q: "Where can I find Christmas carols in Tonic Solfa?", a: "On this page: the best-known Christmas carols, each written out in Tonic Solfa under the words, with the doh, staff notation, a piano to sing along with and a free PDF to print for your choir." },
       { q: "Are there SATB parts for these carols in Tonic Solfa?", a: "Yes. Silent Night's soprano, alto, tenor and bass are free on its page. The Christmas carol pack in NoteFusion's web app has all four parts of 20 carols in Tonic Solfa, with a rehearsal track for each part in your choir's key." },
       { q: "Can I print these carols for my choir?", a: "Yes. Every carol here is in the public domain, and each page has a free PDF of the solfa and the words to print or share." },
+      { q: "What key are tonic solfa Christmas songs and carols written in?", a: "Each carol page gives the hymn-book key and doh (for example, Silent Night in Bb major, Joy to the World in D major, and Hark! The Herald Angels Sing in G or F major), and NoteFusion lets your choir transpose any carol or SATB rehearsal track to fit your voices." },
       { q: "How do I get a carol in Tonic Solfa that is not on this list?", a: "Record it, upload the recording or paste a YouTube link into NoteFusion, and it writes the tune out in Tonic Solfa with staff notation, in the key it was sung in." },
     ],
   },
