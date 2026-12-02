@@ -1,0 +1,31 @@
+{
+  "name": "CRADLE-SONG OF THE BLESSED VIRGIN",
+  "title": "Cradle-Song of the Blessed Virgin",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "F major",
+  "time": "6/8",
+  "tempo": 96,
+  "pickup": 0.5,
+  "melody": "A4:.5 | A4:1 A4:.5 C5:1 A4:.5 | A4:1 G4:1 A4:1 | Bb4:1 Bb4:.5 D5:1 C5:.5 | Bb4:1 r:.5 A4:1 A4:.5 | B4:1 B4:.5 C5:1 A4:.5 | G4:.5 F4:.75 r:.5 G4:.75 G4:.5 | E5:1 E5:.5 D5:1 C5:.5 | C5:1.5 D5:1.5 | C5:1.5 C5:1 C5:.5 | C5:1 A4:.5 G4:1 F4:.5 | F4:1 G4:.5 A4:1 Bb4:.5 | G4:1 G4:2 | F4:1 F4:1.5",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n78/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-079, pg-080 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 4 of 14 bars did not add up to 6/8 as read and were fitted (bar 3, 7, 13, 14): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-079",
+  "updated": "2026-12-02"
+}

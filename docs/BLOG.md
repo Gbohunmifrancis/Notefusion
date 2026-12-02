@@ -441,6 +441,37 @@ wrote (and removes those it no longer produces for a page it has read).
 in `lib/render-tunes.mjs` gives it as a `"score"` entry in the matcher's index format (slug
 `tune-<slug>`, title, tune, url, source, licence, credit, key, time, pickup, tempo, notes, empty lyrics).
 
+### Importing tunes from scanned hymn books
+
+Old hymn books the Internet Archive has scanned are a source of public-domain tunes no website has typed in:
+Bramley and Stainer's *Christmas Carols New and Old* (1871, 1878) and Sankey's *Sacred Songs and Solos* (1890),
+the book Nigerian and Ghanaian churches sing from. Our own music reader reads them: homr, run exactly as the
+server's `sheet_reader` runs it (the top staff's top note at each moment), and Tesseract for the words. Every
+tune is a **draft tune page** (`"reviewed": false`): a reader's notes are checked against the scan before a page
+goes live. Each file's `reviewNotes` names the bars the reader made too long or too short (the importer fits them
+by their last note so the bar adds up) and links the scan's page (`sourceUrl`).
+
+```bash
+# Once: a virtual environment with homr (as the server's Dockerfile installs it) and one with music21,
+# defusedxml and pillow for the scripts; tesseract and pdftoppm (poppler-utils) on the path.
+HOMR_VENV=/path/to/homr TOOLS_PYTHON=/path/to/tools/bin/python \
+  tools/blog/import/scans/read-pages.sh /path/to/cache chricarolsn00bram          # about 13 s a page
+/path/to/tools/bin/python -I tools/blog/import/scans/darkness.py /path/to/cache/chricarolsn00bram/p dark.json
+/path/to/tools/bin/python -I tools/blog/import/scans/assemble.py /path/to/cache/chricarolsn00bram starts carols1.json dark.json
+node tools/blog/import/scans-run.mjs --book carols-new-and-old-1 --pieces carols1.json
+```
+
+`assemble.py` groups pages into pieces by how the book starts one: `starts` (the illustrated reprint: a time
+signature in the first bar, or a picture at the top), `numtitle` ("5 Come, tune your heart."), `roman`
+("IV. Come ye lofty.") or `segments` (Sankey: several hymns a page, so `read-pages.sh --cut` first cuts each page at
+its "No. 49." headings with `segment.py` and homr reads the cuts). A heading counts only when its number follows the
+last; a piece over six pages is rejected as several run together. `scans-run.mjs` (the book in its `BOOKS`) writes the
+drafts and `scans-report-<book>.json`: the same melody as a tune on the site (`sameMelody`, any key) or a book
+earlier in `BOOKS`, or the same title as one, is a duplicate and ours is kept. Names come from
+`scans/<book>.names.json` (the headings, read by eye where they are blackletter), else the first line OCR read under
+the music. Sankey's composer is the credit line's right-hand name as OCR read it, without dates: add them when
+reviewing.
+
 ### Words set by metre: Watts' Hymns and Spiritual Songs
 
 Words-only hymn books printed no tunes: a hymn in Common Metre was sung to any Common Metre tune. `tools/blog/import/watts.mjs`

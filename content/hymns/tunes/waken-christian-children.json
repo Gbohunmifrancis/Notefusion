@@ -1,0 +1,31 @@
+{
+  "name": "WAKEN! CHRISTIAN CHILDREN",
+  "title": "Waken! Christian Children",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "C major",
+  "time": "8/8",
+  "tempo": 96,
+  "pickup": 0,
+  "melody": "r:.5 G4:1 G4:1 F#4:1 F#4:.5 | G4:2 G4:2 | A4:1 A4:1 A4:1 A4:1 | F2:1 r:1 r:1 G4:1",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n44/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-045, pg-046 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 2 of 4 bars did not add up to 8/8 as read and were fitted (bar 1, 4): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-045",
+  "updated": "2026-12-02"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "THE KING OF ALL KINGS TO THIS WORLD BEING BROUGHT",
+  "title": "The King of All Kings to This World Being Brought",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "F major",
+  "time": "4/4",
+  "tempo": 96,
+  "pickup": 3,
+  "melody": "C5:2 A4:.5 Bb4:.5 | C5:1 D5:1 C5:.5 Bb4:1.5 | A4:1 G4:1 C5:.5 A4:1.5 | Bb4:.5 C5:.5 D5:1 C5:2 | F4:4 | D4:1 D4:.5 G4:1 F#4:1.5 | D4:1.5 D4:.5 B4:1 A4:1 | D5:1.5 D5:.5 C#5:1 B4:1 | A4:1 F#4:1 F#4:1 E4:1 | D4:1.5 D4:.5 G4:1 F#4:1 | D4:1.5 D4:.5 B4:1 A4:1 | D5:1.5 D5:.5 D5:1 C#5:1 | B4:1 A#4:1 B4:2 | B4:1.5 B4:.5 B4:1 A4:1 | D5:1.5 r:.5 D5:.5 D5:1 C#5:.5 | D5:1.25 E4:.75 D5:.5 C#5:.75 B4:.75 | A4:1 G#4:1 A4:2 | G4:1.5 G4:.5 G4:1 F#4:1 | C5:1.5 D4:1 C5:.5 B4:1 | E5:1.25 G4:.75 D5:.5 C#5:.75 D5:.75 | F#4:1 E4:1 D4:2 | Eb4:4 | G4:2 Ab4:2 | Bb4:2 G4:2 | Ab4:2 C5:2 | Bb4:4 | Bb4:4 | Eb5:2 D5:.5 C5:1.5 | Bb4:2 A4:1 G4:1 | F4:2 C5:2 | Bb4:2 D5:2 | F5:2 A4:2 | D5:2 Bb4:2 | C5:2 A4:2 | Bb4:4 | Bb4:4 | G4:2 F4:2 | Eb4:2 C5:2 | Ab4:2 G4:2 | F4:4 | G4:4 | Ab4:2 Bb4:2 | C5:2 C5:2 | D5:2 Eb5:1 C5:1 | Bb4:2 Bb4:2 | C5:2 F4:1 Eb4:1 | Bb4:2 Bb4:2 | F4:2 D4:2 | Eb4:1",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n12/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-013, pg-014, pg-015, pg-016, pg-017 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 17 of 49 bars did not add up to 4/4 as read and were fitted (bar 2, 3, 4, 5, 6, 15, 16, 20, 22, 26, …): check them against the scan",
+  "importedFrom": "scan:christmascarolsn00lond:pg-013",
+  "updated": "2026-12-02"
+}

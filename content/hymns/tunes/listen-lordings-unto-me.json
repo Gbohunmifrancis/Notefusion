@@ -1,0 +1,31 @@
+{
+  "name": "LISTEN, LORDINGS, UNTO ME",
+  "title": "Listen, Lordings, unto Me",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "C major",
+  "time": "2/4",
+  "tempo": 96,
+  "pickup": 0,
+  "melody": "C4:.5 C5:.5 B4:.5 A4:.5 | G4:.75 E4:.25 C4:.5 D4:.5 | E4:.25 F4:.25 G4:.5 E4:.5 C5:.5 | B4:2 | A4:.25 B4:.5 C5:.5 E5:.5 G4:.25 | D5:.5 F#4:.5 C4:.25 G4:.5 A4:.25 | B4:.5 C5:.5 A4:.5 D4:.25 G4:.25 | G4:1 C5:1 | D5:.5 D5:.5 E5:.75 E5:.25 | E5:.75 D5:.25 D5:.5 G4:.5 | C5:.5 D5:.5 E5:.5 D5:.25 C5:.25 | D5:1 C5:1 | D5:.75 D5:.25 D5:.5 C5:.5 | B4:.75 C5:.25 A4:.5 E4:.5 | F4:.5 A4:.5 A4:.5 G#4:.5 | A4:.5 r:.5 B4:1 | C5:.5 r:.5 r:.5 G4:.5 | E4:.5 r:.5 r:.5 G4:.5 | A4:.5 G4:.5 F4:.5 G4:.5 | A4:.5 G4:.5 D4:.25 E4:.75 | C5:.5 C5:.25 C5:.25 F5:.5 E5:.5 | D5:1 D5:1 | E5:.5 D5:.5 C5:.5 B4:.5 | A4:.5 G4:.5 F4:.5 B3:.25 E4:.25 | A4:.25 B4:.25 C5:.5 D5:.75 C5:.25 | C5:1 r:1 | G4:2 | D5:.5 B4:.5 G4:.5 A4:.25 B4:.25 | C5:.5 B4:.25 A4:.25 B4:.5 A4:.25 G4:.25 | F#4:.25 E4:.25 E5:.25 D5:.25 C5:.25 B4:.25 A4:.25 G4:.25 | G4:.75 D4:.5 F#4:.25 G4:.5 | G4:2 | D5:.5 B4:.5 G4:.5 A4:.25 B4:.25 | C5:.5 B4:.25 A4:.25 B4:.5 B4:.5 | A4:.75 A4:.25 B4:.5 D5:.5 | E5:.5 D5:.25 C#5:.25 D5:1 | A4:.5 A4:.25 B4:.25 C5:.5 C5:.5 | G4:.5 Eb4:.5 A4:.25 B4:.75 | D5:.75 E5:.25 D5:.5 C5:.25 B4:.25 | A4:1 F#4:.75 G4:.25 | D4:.75 D4:.25 D4:.5 D4:.5 | E4:.5 G4:.5 G4:1 | A4:.75 B4:.25 C5:.5 C5:.5 | B4:.5 A4:.5 B4:1 | D5:.5 G4:.25 D5:.25 G4:.25 A4:.25 B4:.25 C5:.25 | D5:.5 G4:.25 C5:.25 B4:.25 A4:.75 | B4:.25 G4:.25 F#4:.25 C5:.25 D5:.5 G4:.5 | B4:.5 A4:.75 G4:.75 | G4:.25 D5:.25 B4:.75 G4:.75 | D5:.5 B4:.75 G4:.75",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n48/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-049, pg-050, pg-051, pg-052 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 33 of 50 bars did not add up to 2/4 as read and were fitted (bar 5, 6, 7, 8, 12, 16, 20, 24, 26, 27, …): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-049",
+  "updated": "2026-12-02"
+}

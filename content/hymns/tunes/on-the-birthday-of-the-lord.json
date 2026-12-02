@@ -1,0 +1,31 @@
+{
+  "name": "ON THE BIRTHDAY OF THE LORD",
+  "title": "On the Birthday of the Lord",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "D major",
+  "time": "4/4",
+  "tempo": 96,
+  "pickup": 0,
+  "melody": "D4:2 F#4:1 G4:1 | A4:2 A4:2 | B4:1 C#5:1 D5:2 | D5:4 | A4:1.75 B4:1.5 C#4:.75 | B4:1 A4:1 G4:1 F#4:1 | G4:2 A4:2 | D4:4 | D4:2 F#4:1 G4:1 | A4:1.75 A4:1.5 E4:.75 | B4:1 C5:1 D5:2 | D5:4 | A4:2 B4:2 | C#5:3 C#5:1 | C#5:2 C#5:2 | A4:4 | C#5:1.75 D5:1.5 F#4:.75 | E5:1.75 A4:.75 D5:.75 C#5:.75 | B4:2 B4:2 | A4:4 | A4:2.75 B4:1.25 | A4:2.75 F#4:1.25 | A4:2 B4:2 | A4:4 | D5:2 G#4:.5 F#4:.5 D5:1 | A4:1.75 r:1.5 B4:.75 | A4:2.75 B4:1.25 | A4:4 | A4:2.75 A4:1.25 | D5:2.75 D5:1.25 | D5:4 | D5:1.5 C#5:1.25 B4:1.25 | F#4:2.75 F#4:1.25 | E4:2.75 A4:1.25 | D4:4",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old",
+  "sourceUrl": "https://archive.org/details/chricarolsn00bram/page/n38/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (chricarolsn00bram).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, words edited by Henry Ramsden Bramley, music edited by John Stainer (first series, 1871; McLoughlin Brothers' reprint).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old (pages pg-039, pg-040 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 15 of 35 bars did not add up to 4/4 as read and were fitted (bar 5, 10, 17, 18, 21, 22, 25, 26, 27, 29, …): check them against the scan",
+  "importedFrom": "scan:chricarolsn00bram:pg-039",
+  "updated": "2026-12-02"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "CHRISTMAS NIGHT",
+  "title": "Christmas Night",
+  "music": [
+    {
+      "name": "John Stainer",
+      "born": 1840,
+      "died": 1901,
+      "role": "Music edited (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "D major",
+  "time": "6/8",
+  "tempo": 96,
+  "pickup": 0.5,
+  "melody": "F#4:.5 | B3:.75 C#4:.25 D4:.5 E4:.5 F#4:.5 G4:.5 | F#4:1 B4:.5 D5:1 C#5:.5 | B4:1 G4:.5 F#4:.75 E4:.25 D4:.5 | E4:1 F#4:.5 B3:1.5 | F#4:3 | D5:1 D5:.5 C#5:.5 D5:.5 C#5:.5 | B4:1 G4:.5 F#4:1 F#4:.5 | G4:.5 A4:.5 G4:.5 F#4:.5 A4:.5 D5:.5 | C#5:.75 F#4:.5 B4:.5 A4:.75 G4:.5 | F#4:.75 G4:.25 A4:.5 A4:1 A4:.5 | F#4:.75 G4:.25 A4:.5 A4:1 A4:.5 | D5:1 C#5:.5 D5:1 B4:.5 | A4:1 G4:.5 F#4:.5 E4:.5 D4:.5 | F#4:1 B4:.5 C#5:.5 D5:.5 E5:.5 | D5:1 C#5:.5 B4:1 r:.5 | D5:.75 C#5:.25 B4:.5 A#4:.5 B4:.5 G4:.5 | F#4:1 F#4:.5 F#4:1.5 | B4:3 | A4:1 G4:.5 F#4:.75 E4:.25 D4:.5 | G4:1 F#4:.5 E4:1 A4:.5 | F#4:1 D5:.5 C#5:.75 B4:.25 A4:.5 | E5:1 G#4:.5 A4:1 D5:.5 | C#5:1 A4:.5 B4:1 G4:.5 | A4:1 F#4:.5 G4:1 E4:.5 | B4:1 B4:2 | B4:.5 C5:.5 D5:.5 B4:.5 G4:.25 G4:.75 | G4:.5 A4:.5 B4:.25 C5:.75 B4:.5 A4:.5 | B4:.5 C5:.5 D5:.25 D5:.75 C5:.5 B4:.5 | A4:3 | A4:1 E4:.5 A4:1.5 | B4:.25 A#4:.5 B4:.5 C#5:.75 B4:.5 C#5:.5 | D5:.5 C#5:.5 D5:.5 E5:.75 A4:.75 | F#5:.5 D5:.75 E5:.75 D5:.5 C#5:.5 | D5:3 | D5:1 D5:2 | D5:.5 C5:.5 B4:.5 E5:.75 D5:.75 | C5:.75 A4:.75 D5:.75 C5:.75 | B4:.5 A4:.5 B4:.5 C5:.75 F#4:.75 | G4:3 | Bb3:3 | Eb4:1 F4:.5 G4:.75 Ab4:.75 | Bb4:1 C5:.5 Bb4:.75 Bb4:.75 | Eb4:1 F4:.5 G4:.75 Bb4:.75 | C5:1 D5:.5 C5:.75 Eb5:.75 | Ab4:.25 Bb4:.75 Ab4:.5 G4:.5 F4:.5 Eb4:.5 | Bb4:2.25 Bb4:.75 | C5:1 D5:.5 Eb5:.75 C5:.75 | Bb4:.5 Ab4:.5 G4:.5 F4:.75 C4:.75 | F4:.5 G4:.5 Ab4:.5 G4:.75 Bb4:.75 | Ab4:.75 G4:.75 F4:.75 C5:.75 | F4:.75 Ab4:.25 G4:.25 F4:.25 Eb4:.75 D4:.75 | Eb4:2.5",
+  "occasions": [
+    "Christmas"
+  ],
+  "reviewed": false,
+  "confidence": "read from a scan, unchecked",
+  "draft": true,
+  "source": "Scan: Christmas Carols New and Old, Second Series",
+  "sourceUrl": "https://archive.org/details/christmascarolsn00lond/page/n135/mode/1up",
+  "licence": "Public domain: Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878), printed before 1929, everyone named died before 1955. The scan is the Internet Archive's (christmascarolsn00lond).",
+  "credits": "Melody read from the scan of Christmas Carols New and Old, Second Series, words edited by Henry Ramsden Bramley, music edited by John Stainer (Novello, 1878).",
+  "reviewNotes": "Read by NoteFusion's music reader from the scan of Christmas Carols New and Old, Second Series (pages pg-136, pg-137, pg-138, pg-139, pg-140, pg-141 of the Internet Archive's copy); check every note, the bar lines and the key against the scan, then set \"reviewed\": true. The name was read from the scan's heading by eye. 33 of 53 bars did not add up to 6/8 as read and were fitted (bar 5, 6, 10, 18, 19, 26, 27, 28, 29, 30, …): check them against the scan the reader lost the tune staff on some systems; notes may be missing",
+  "importedFrom": "scan:christmascarolsn00lond:pg-136",
+  "updated": "2026-12-02"
+}
