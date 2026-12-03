@@ -32,6 +32,8 @@ export async function openStudio({ siteDir = SITE_DIR, executablePath, relayCdn 
       localStorage.setItem("nf.web.tokens", JSON.stringify({ accessToken: "demo", refreshToken: "demo", expiresAt: "2099-01-01T00:00:00Z" }));
       localStorage.setItem("nf.web.notify.asked", "1");
       localStorage.setItem("nf.web.sounds", "off");
+      // The cookie notice answered (rejected: no ads, no analytics), so it never covers a shot or catches a tap.
+      localStorage.setItem("nf.consent", JSON.stringify({ v: 1, choice: "rejected", at: "2026-01-01T00:00:00Z" }));
     } catch { /* private mode */ }
   }, theme);
   const errors = [];

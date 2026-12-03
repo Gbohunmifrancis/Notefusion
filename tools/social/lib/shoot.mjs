@@ -185,7 +185,7 @@ export async function mockApi(ctx, siteDir, { readyAfterMs = 0 } = {}) {
 }
 
 /** Ads, third-party analytics and Google sign-in never load: they would put someone else's pixels in the shot. */
-export const BLOCKED = /googlesyndication|googletagmanager|google-analytics|doubleclick|adservice|accounts\.google\.com|gstatic\.com\/recaptcha/;
+export const BLOCKED = /intercom\.io|intercomcdn\.com|googlesyndication|googletagmanager|google-analytics|doubleclick|adservice|accounts\.google\.com|gstatic\.com\/recaptcha/;
 
 export const CDN = /^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|cdnjs\.cloudflare\.com)\//;
 export async function relay(route) {
@@ -300,6 +300,8 @@ export async function shoot({ scene, viewport = "phone", theme = "dark", out, si
         localStorage.setItem("nf.web.source", "upload");
         localStorage.setItem("nf.web.tokens", JSON.stringify({ accessToken: "demo", refreshToken: "demo", expiresAt: "2099-01-01T00:00:00Z" }));
         localStorage.setItem("nf.web.notify.asked", "1");
+        // The cookie notice answered (rejected: no ads, no analytics), so it never covers a shot or catches a tap.
+        localStorage.setItem("nf.consent", JSON.stringify({ v: 1, choice: "rejected", at: "2026-01-01T00:00:00Z" }));
       } catch { /* private mode */ }
     }, theme);
     const page = await ctx.newPage();
