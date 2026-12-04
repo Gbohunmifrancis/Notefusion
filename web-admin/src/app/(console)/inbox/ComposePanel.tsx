@@ -25,13 +25,27 @@ export function splitAddresses(text: string): string[] {
  * as edited, previewed as it will be sent. Each address gets its own copy; replies go to the From. The server refuses it
  * whole when it would pass the email plan's limit, and asks for a fresh unlock before it goes.
  */
-export function ComposePanel({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
+export function ComposePanel({
+  onClose,
+  onSent,
+  initialTo = "",
+  initialSubject = "",
+  initialBody = "",
+}: {
+  onClose: () => void;
+  onSent: () => void;
+  /** Addresses to start the To box with (Choir leads' Write). */
+  initialTo?: string;
+  /** A drafted letter to start from (Choir leads' Write), edited before it is sent. */
+  initialSubject?: string;
+  initialBody?: string;
+}) {
   const [info, setInfo] = useState<ComposeEmailInfo | null>(null);
   const [fromLocal, setFromLocal] = useState("");
   const [fromName, setFromName] = useState("");
-  const [to, setTo] = useState("");
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  const [to, setTo] = useState(initialTo);
+  const [subject, setSubject] = useState(initialSubject);
+  const [body, setBody] = useState(initialBody);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ComposeEmailResult | null>(null);

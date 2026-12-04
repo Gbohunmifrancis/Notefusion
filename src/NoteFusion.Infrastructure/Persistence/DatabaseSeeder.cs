@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Admin.ChoirLeads;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
 
@@ -69,6 +70,18 @@ public sealed class DatabaseSeeder : IHostedService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Could not hand back the charges on stand-in link jobs; will retry at next start.");
+        }
+
+        // Not fatal: the Choir leads page shows what is held, and the next start adds the rest.
+        try
+        {
+            var added = await ChoirLeadSeed.RunAsync(context, clock.UtcNow, cancellationToken);
+            if (added > 0)
+                _logger.LogInformation("Added {Count} choir leads from the embedded list.", added);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Could not add the choir leads; will retry at next start.");
         }
     }
 

@@ -145,6 +145,9 @@ public interface IApplicationDbContext
     DbSet<EmailBroadcast> EmailBroadcasts { get; }
     DbSet<EmailBroadcastRecipient> EmailBroadcastRecipients { get; }
 
+    /// <summary>Choirs the choir plan may be offered to (the console's Choir leads page), seeded from the embedded list.</summary>
+    DbSet<ChoirLead> ChoirLeads { get; }
+
     /// <summary>NoteFusion's own Instagram and TikTok accounts, connected from the console's Social page.</summary>
     DbSet<SocialConnection> SocialConnections { get; }
 

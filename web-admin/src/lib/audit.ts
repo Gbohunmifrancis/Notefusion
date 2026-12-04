@@ -62,6 +62,8 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   // Mail › Send to everyone: a template from the email library queued for every account, or stopped.
   { value: "SendBroadcast", label: "Send an email to everyone", tone: "warning" },
   { value: "StopBroadcast", label: "Stop an email to everyone", tone: "neutral" },
+  // Money › Choir leads: a lead's status or notes changed (nothing is sent from there).
+  { value: "UpdateChoirLead", label: "Choir lead", tone: "neutral" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));

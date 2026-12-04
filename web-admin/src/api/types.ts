@@ -437,7 +437,8 @@ export type AuditAction =
   | "SignOutAdminEverywhere"
   | "ExportAnalytics"
   | "SendBroadcast"
-  | "StopBroadcast";
+  | "StopBroadcast"
+  | "UpdateChoirLead";
 
 /** An account its owner closed (kept 30 days, then erased) or one under a legal hold. */
 export interface ClosedAccount {

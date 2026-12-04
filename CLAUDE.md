@@ -1698,6 +1698,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   app's "Notes from the founder" switch, `GET/PUT /api/me/email-preferences`);
   push respects the app's switch (it unregisters the device). Off unless `Outreach__Enabled` + `FounderName` +
   `ReplyTo` are set (prod defaults them on; the code default is off).
+- Choir leads (console Money › Choir leads, `/choir-leads`; `Application/Admin/ChoirLeads`, `AdminChoirLeadsController`
+  `api/admin/choir-leads`, `ChoirLead` rows): choirs around the world the choir plan may be pitched to, only the public,
+  organisation-level facts each publishes on its own site (name, place, website, the inbox its site lists). Seeded at
+  startup from the embedded `choir-leads.json` (`ChoirLeadSeed`, by `DatabaseSeeder`: adds only websites not held, never
+  touches a status or notes; unique website, unique inbox where there is one). `GET` filters by region, country, status,
+  priority, inbox and `q`, with counts by status and region; `PUT {id}` sets the status (New, Contacted (stamps
+  `LastContactedAtUtc`), Replied, Interested, Customer, NotInterested, OptedOut, Bounced) and/or notes (≤ 2000), audit
+  `UpdateChoirLead`, no fresh unlock. Nothing sends mail by itself, no worker or job: a row's Write opens Mail's Write
+  (`ComposePanel` `initialTo`/`initialSubject`/`initialBody`) with the address and a drafted letter (web-admin
+  `lib/choirPitch`: the choir by name, English or French by `language`, the carol pack, Silent Night free and the choir
+  plan, no price, the postal address and "reply no thanks"), which the admin reads, edits and sends by hand, one choir at
+  a time; once sent, a New lead is marked Contacted. Cold mail at volume never goes through Resend or Cloudflare (neither
+  allows it, and they carry the app's own mail).
 - The Christmas carol pack (`Application/Carols`, `CarolsController`, web `/app?view=carols`): every carol in the hymn pack
   (`occasions` Christmas, 33: a carol filed under the Christmas category is tagged so too, or the pack misses it) with soprano, alto, tenor and bass from the engine's own harmoniser (`server/tools/carol_parts.py`
   → `Carols/carol-parts.json`, embedded, never a public file; `server/tests/test_carol_parts.py` fails while it is stale: rerun
