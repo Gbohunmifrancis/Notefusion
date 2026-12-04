@@ -182,6 +182,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ vars.ANTHROPIC_API_KEY || secrets.ANTHROPIC_API_KEY }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL || secrets.ANTHROPIC_MODEL }}
           ANTHROPIC_EFFORT: ${{ vars.ANTHROPIC_EFFORT || secrets.ANTHROPIC_EFFORT }}
+          EXA_API_KEY: ${{ vars.EXA_API_KEY || secrets.EXA_API_KEY }}
           ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || secrets.ASSISTANT_ENABLED }}
           ASSISTANT_ADMINS_ONLY: ${{ vars.ASSISTANT_ADMINS_ONLY || secrets.ASSISTANT_ADMINS_ONLY }}
           META_DATASET_ID: ${{ vars.META_DATASET_ID || secrets.META_DATASET_ID }}

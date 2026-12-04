@@ -68,6 +68,7 @@ public static class BlogDependencyInjection
             ClaudeEffort = Text(blog["ClaudeEffort"]) is { } effort && Efforts.Contains(effort) ? effort : d.ClaudeEffort,
             TopicsLowWater = int.TryParse(blog["TopicsLowWater"], out var low) && low is >= 0 and <= 100 ? low : d.TopicsLowWater,
             CoversEnabled = bool.TryParse(blog["CoversEnabled"], out var covers) ? covers : d.CoversEnabled,
+            WebResearch = bool.TryParse(blog["WebResearch"], out var research) ? research : d.WebResearch,
             AutoDraftCount = int.TryParse(blog["AutoDraftCount"], out var count) && count is > 0 and <= 10 ? count : d.AutoDraftCount,
         };
     }

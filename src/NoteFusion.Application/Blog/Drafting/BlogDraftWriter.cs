@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -47,6 +48,8 @@ public sealed record DraftOutcome(DraftFields? Draft, IReadOnlyList<string> Prob
 ///   <item>the revision goes to the model that wrote the draft (it continues that model's turn);</item>
 ///   <item>our own breaker open (<see cref="IProviderHealth"/>) stops at once, with a sentence that says so.</item>
 /// </list>
+/// While web research is set up (<see cref="BlogResearch"/>), the topic is searched first and the sources go with the topic as
+/// research notes, the only outside links the draft may carry; a failed search leaves them out and the draft goes on.
 /// </summary>
 public sealed class BlogDraftWriter
 {
@@ -55,10 +58,12 @@ public sealed class BlogDraftWriter
     private readonly BlogSettings _settings;
     private readonly IProviderHealth _health;
     private readonly ILogger<BlogDraftWriter> _logger;
+    private readonly BlogResearch _research;
 
     public BlogDraftWriter(IGeminiClient gemini, BlogSettings settings, ILogger<BlogDraftWriter> logger, IProviderHealth? health = null,
-        IBlogClaude? claude = null)
+        IBlogClaude? claude = null, IWebResearch? research = null)
     {
+        _research = new BlogResearch(research ?? NoWebResearch.Instance, settings, logger);
         _gemini = gemini;
         _claude = claude ?? NoBlogClaude.Instance;
         _settings = settings;
@@ -92,9 +97,12 @@ public sealed class BlogDraftWriter
         // A required link to a page that is not on the site yet (an earlier topic still a draft) is left out for now.
         var baseCtx = new BlogCheckContext(catalogue, livePosts, []);
         var required = topic.Links.Where(baseCtx.LinkExists).ToList();
-        var ctx = baseCtx with { RequiredLinks = required };
+        var sources = await _research.ForTopicAsync(topic, ct);
+        var ctx = baseCtx with { RequiredLinks = required, CitedSources = BlogResearch.Addresses(sources) };
         var tags = livePosts.SelectMany(p => p.Tags).Distinct().Order(StringComparer.Ordinal).ToList();
-        var user = BlogPrompt.User(topic with { Links = required }, livePosts, catalogue, tags);
+        var user = BlogPrompt.User(topic with { Links = required }, livePosts, catalogue, tags) + BlogResearch.Notes(sources);
+        if (sources.Count > 0)
+            _logger.LogInformation("Blog draft {Slug} researched: {Sources}", topic.Slug, string.Join(", ", sources.Select(s => s.Url)));
         if (UsesClaude)
             return await WriteWithClaudeAsync(user, topic, ctx, takenSlugs, ct);
 

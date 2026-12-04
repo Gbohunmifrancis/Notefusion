@@ -6,6 +6,7 @@ using NoteFusion.Application.Assistant;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -590,6 +591,76 @@ public class AssistantTurnRunnerTests
     }
 
     [Fact]
+    public async Task Web_search_is_offered_only_while_the_web_can_be_searched()
+    {
+        using var rig = new Rig();
+        rig.Research.Ready = true;
+        var turn = rig.Ask("Who first sang When I Survey?");
+        rig.Script(Answer("A Watts hymn."));
+
+        await rig.RunAsync(turn);
+
+        Assert.Equal(
+            ["list_sheets", "get_sheet", "get_job", "read_page", "check_sheet", "offer_fix", "find_hymns", "hymn_story",
+             "wiki_search", "wiki_page", "web_search", "find_picture"],
+            Assert.Single(rig.Claude.Chats).Tools.Select(t => t.Name));
+        // Not set up, it is not offered: A_plain_question_is_answered_and_charged_one_credit's list has no web_search.
+    }
+
+    [Fact]
+    public async Task A_web_search_returns_its_pages_adds_the_lookup_credit_and_only_its_addresses_are_kept()
+    {
+        using var rig = new Rig();
+        rig.Research.Ready = true;
+        var turn = rig.Ask("Where was When I Survey first sung?");
+        rig.Script(
+            Calls(("web_search", new JsonObject { ["query"] = "When I Survey first sung", ["site"] = "https://www.Hymnary.org/text" })),
+            Answer("Watts wrote it for communion.", sources: [Research.HymnaryUrl, "https://example.com/made-up", Research.ArchiveUrl]));
+
+        await rig.RunAsync(turn);
+
+        var (query, options) = Assert.Single(rig.Research.Searches);
+        Assert.Equal("When I Survey first sung", query);
+        Assert.Equal(["hymnary.org"], options.IncludeDomains);
+        Assert.Equal(5, options.NumResults);
+        var result = JsonNode.Parse((string)rig.Claude.Chats[1].Messages[^1]!["content"]![0]!["content"]!)!;
+        var pages = result["pages"]!.AsArray();
+        Assert.Equal(2, pages.Count);
+        Assert.Equal((Research.HymnaryUrl, "2001-01-01T00:00:00.000Z"), ((string?)pages[0]!["url"], (string?)pages[0]!["date"]));
+        Assert.Equal("First published in Hymns and Spiritual Songs, 1707.", (string?)pages[0]!["highlights"]![0]);
+        Assert.Equal("Isaac Watts wrote it for a communion service.", (string?)pages[1]!["highlights"]![0]); // no highlights: its text
+
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal(2, row.CreditsCharged);
+        Assert.Equal("web_search", row.ToolsUsed);
+        Assert.Equal([Research.HymnaryUrl, Research.ArchiveUrl], AssistantAnswer.Deserialize(row.AnswerJson!).Sources);
+    }
+
+    [Fact]
+    public async Task Web_search_is_limited_to_two_a_turn_and_a_failed_one_costs_nothing()
+    {
+        using var rig = new Rig();
+        rig.Research.Ready = true;
+        rig.Research.Down = true;
+        var turn = rig.Ask("Tell me everything about When I Survey.");
+        JsonObject Search() => new() { ["query"] = "When I Survey" };
+        rig.Script(
+            Calls(("web_search", Search()), ("web_search", Search()), ("web_search", Search())),
+            Answer("I couldn't search the web just now.", sources: [Research.HymnaryUrl]));
+
+        await rig.RunAsync(turn);
+
+        var results = rig.Claude.Chats[1].Messages[^1]!["content"]!.AsArray();
+        Assert.All(results.Take(2), r => Assert.Equal(WebResearchErrors.Unavailable.Message, (string?)r!["content"]));
+        Assert.Equal("That is enough web_search for this message; answer with what you have.", (string?)results[2]!["content"]);
+        Assert.All(results, r => Assert.True((bool?)r!["is_error"]));
+        Assert.Equal(2, rig.Research.Searches.Count);
+        var row = await rig.TurnAsync(turn);
+        Assert.Equal(1, row.CreditsCharged); // nothing found: no lookup credit
+        Assert.Empty(AssistantAnswer.Deserialize(row.AnswerJson!).Sources);
+    }
+
+    [Fact]
     public async Task Claude_is_never_given_the_email_address()
     {
         using var rig = new Rig(email: Email, timeZone: "Europe/London", pro: true);
@@ -864,6 +935,8 @@ public class AssistantTurnRunnerTests
         /// <summary>What <c>AskAsync</c> (the summary) answers.</summary>
         public Func<ClaudeAsk, Result<string>> OnAsk { get; set; } = _ => "{}";
         public Reference Reference { get; } = new();
+        /// <summary>Exa, not set up unless a test says so.</summary>
+        public Research Research { get; } = new();
         public Uploads Uploads { get; } = new();
         public InMemoryJobEvents Events { get; } = new();
 
@@ -960,7 +1033,7 @@ public class AssistantTurnRunnerTests
         {
             _running = turn.Id;
             var claude = new OfferedProposalClaude(Claude, H, () => BeforeChat?.Invoke(Claude.Chats.Count));
-            var tools = new AssistantTools(new SheetTools(RunDb, H.Clock), new FixTools(RunDb, H.Clock), HymnCatalogue.Load(), Reference);
+            var tools = new AssistantTools(new SheetTools(RunDb, H.Clock), new FixTools(RunDb, H.Clock), HymnCatalogue.Load(), Reference, Research);
             var runner = new AssistantTurnRunner(RunDb, H.Clock, claude, tools, Uploads, _spy, Settings, NullLogger<AssistantTurnRunner>.Instance);
             await runner.RunAsync(turn.Id, CancellationToken.None);
         }
@@ -1064,6 +1137,32 @@ public class AssistantTurnRunnerTests
             => Throws ? throw new InvalidOperationException("The picture client broke.") : Task.FromResult(Down
                 ? Result.Failure<IReadOnlyList<Picture>>(AiErrors.Busy)
                 : Result.Success<IReadOnlyList<Picture>>([Watts]));
+    }
+
+    /// <summary>Exa for the tests: two pages, or (Down) unreachable; every search kept.</summary>
+    internal sealed class Research : IWebResearch
+    {
+        public const string HymnaryUrl = "https://hymnary.org/text/when_i_survey_the_wondrous_cross";
+        public const string ArchiveUrl = "https://www.hymnologyarchive.com/when-i-survey-the-wondrous-cross";
+
+        public bool Ready { get; set; }
+
+        public bool Down { get; set; }
+
+        public List<(string Query, WebSearchOptions Options)> Searches { get; } = [];
+
+        public Task<Result<IReadOnlyList<WebSource>>> SearchAsync(string query, WebSearchOptions options, CancellationToken ct)
+        {
+            Searches.Add((query, options));
+            return Task.FromResult(Down
+                ? Result.Failure<IReadOnlyList<WebSource>>(WebResearchErrors.Unavailable)
+                : Result.Success<IReadOnlyList<WebSource>>(
+                [
+                    new WebSource("When I Survey the Wondrous Cross", HymnaryUrl, "2001-01-01T00:00:00.000Z",
+                        ["First published in Hymns and Spiritual Songs, 1707."], "Full text."),
+                    new WebSource("When I Survey: its history", ArchiveUrl, null, [], "Isaac Watts wrote it for a communion service."),
+                ]));
+        }
     }
 
     /// <summary>The page store, in memory.</summary>

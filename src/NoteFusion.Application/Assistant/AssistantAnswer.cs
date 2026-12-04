@@ -42,7 +42,7 @@ public static partial class AssistantAnswer
                 "The bars where the answer says the sheet may be wrong: a bar you ask the member to check on the page, or offer a fix for. Not a bar you mention only to compare, to place a note, or to say it agrees."),
             ["pictures"] = List("string", "Ids of pictures find_picture returned in this turn to show with the answer (p1, p2…)."),
             ["proposals"] = List("string", "Ids of fixes offer_fix returned in this turn."),
-            ["sources"] = List("string", "Addresses that wiki_search, wiki_page or hymn_story returned in this turn and the answer draws on."),
+            ["sources"] = List("string", "Addresses that wiki_search, wiki_page, web_search or hymn_story returned in this turn and the answer draws on."),
             ["followUps"] = List("string", "Up to three short questions the member might ask next, in their words."),
         },
         ["required"] = new JsonArray("answer", "bars", "flagged", "pictures", "proposals", "sources", "followUps"),
