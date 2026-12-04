@@ -33,6 +33,16 @@ public sealed record LivePost(string Slug, string Title, string Description, IRe
 /// </summary>
 public sealed record BlogCheckContext(BlogCatalogue? Catalogue, IReadOnlyList<LivePost> OtherLivePosts, IReadOnlyList<string> RequiredLinks)
 {
+    /// <summary>
+    /// The outside addresses a draft may link to: the research notes it was written from (<c>Drafting/BlogResearch</c>). Any other
+    /// outside link is still advice to remove.
+    /// </summary>
+    public IReadOnlyCollection<string> CitedSources { get; init; } = [];
+
+    /// <summary>Whether <paramref name="href"/> is one of <see cref="CitedSources"/> (a trailing slash and letter case aside).</summary>
+    public bool Cited(string href)
+        => CitedSources.Any(c => string.Equals(c.Trim().TrimEnd('/'), href.Trim().TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Whether an internal path is a page on the site: in the catalogue, or a live post.</summary>
     public bool LinkExists(string href)
     {
@@ -211,7 +221,7 @@ public static partial class BlogChecks
         }
         if (!internalLinks.Contains("/app"))
             advice.Add("Link to /app (the NoteFusion web app) once, where it helps the reader.");
-        foreach (var h in allLinks.Where(h => !h.StartsWith('/') && !h.StartsWith('#')).Distinct())
+        foreach (var h in allLinks.Where(h => !h.StartsWith('/') && !h.StartsWith('#') && !ctx.Cited(h)).Distinct())
             advice.Add($"Remove the external link {h}; link only to pages on notefusion.studio.");
 
         return new BlogCheckResult(blockers.Distinct().ToList(), advice.Distinct().ToList());

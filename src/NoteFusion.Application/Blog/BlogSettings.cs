@@ -58,6 +58,13 @@ public sealed class BlogSettings
 
     public int TopicsPerPlan { get; init; } = 15;
 
+    /// <summary>
+    /// While Exa is set up (<c>Exa__ApiKey</c>), each draft is written from up to six sources found on the web (research notes it
+    /// may cite as outside links) and the topic planner reads what people ask on forums beside Search Console
+    /// (<c>Drafting/BlogResearch</c>). <c>Blog__WebResearch</c>; false drafts and plans without it.
+    /// </summary>
+    public bool WebResearch { get; init; } = true;
+
     /// <summary>Every draft (and every live post without one) gets a cover drawn in the brand's colours.</summary>
     public bool CoversEnabled { get; init; } = true;
 

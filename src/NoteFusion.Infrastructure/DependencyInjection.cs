@@ -49,6 +49,8 @@ public static class DependencyInjection
         services.AddOutreach(configuration);
         Advisor.AdvisorDependencyInjection.AddAdvisor(services, configuration);
         Support.SupportAssistantDependencyInjection.AddSupportAssistant(services, configuration);
+        // Exa's web search, read by Notes' web_search, the blog writer's research and its topic planner (off without Exa__ApiKey).
+        Research.ResearchDependencyInjection.AddWebResearch(services, configuration);
         Assistant.AssistantDependencyInjection.AddAssistant(services, configuration);
         Ads.MetaConversionsDependencyInjection.AddMetaConversions(services, configuration);
         services.AddOffers(configuration);

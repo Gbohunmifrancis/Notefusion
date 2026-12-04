@@ -78,6 +78,7 @@ EngineSamples__Key                     ENGINE_SAMPLES_KEY
 Anthropic__ApiKey                      ANTHROPIC_API_KEY
 Anthropic__Model                       ANTHROPIC_MODEL
 Anthropic__Effort                      ANTHROPIC_EFFORT
+Exa__ApiKey                            EXA_API_KEY
 Assistant__Enabled                     ASSISTANT_ENABLED
 Assistant__AdminsOnly                  ASSISTANT_ADMINS_ONLY
 MetaConversions__DatasetId             META_DATASET_ID

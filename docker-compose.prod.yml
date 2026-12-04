@@ -268,6 +268,8 @@ services:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Anthropic__Model: ${Anthropic__Model:-}
       Anthropic__Effort: ${Anthropic__Effort:-}
+      # Exa's web search (EXA_API_KEY): Notes' web_search, the blog writer's research notes and its topic planner; off when empty.
+      Exa__ApiKey: ${Exa__ApiKey:-}
       # Notes, the in-app assistant (Application/Assistant): off until ASSISTANT_ENABLED is true, then for admins only
       # until ASSISTANT_ADMINS_ONLY is false. A blank value takes the default.
       Assistant__Enabled: ${Assistant__Enabled:-false}

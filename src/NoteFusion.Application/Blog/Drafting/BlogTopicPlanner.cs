@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -19,7 +20,8 @@ public sealed record PlannedTopic(string Keyword, IReadOnlyList<string> Secondar
 /// long-tail phrases a choir member or teacher would type, each with its secondary keywords, intent, a specific angle and
 /// the site's pages it should link to. A topic whose slug or keyword (its carrying words, in any order) is already a post
 /// or a topic, or one with no keyword, is dropped; a link to a page the site does not have is left out. Topics are added
-/// at the end of the queue, so the founder's own stay first.
+/// at the end of the queue, so the founder's own stay first. While web research is set up (<see cref="BlogResearch"/>), Claude also
+/// reads what choir singers, directors and teachers around the world ask on forums and Q&amp;A sites, beside Search Console.
 /// </summary>
 public sealed class BlogTopicPlanner
 {
@@ -32,6 +34,7 @@ public sealed class BlogTopicPlanner
     private readonly IDateTimeProvider _clock;
     private readonly ILogger _logger;
     private readonly ISearchConsole? _search;
+    private readonly BlogResearch _research;
 
     /// <summary>The searches handed to Claude, at most: most impressions first.</summary>
     public const int SearchesOffered = 60;
@@ -40,9 +43,10 @@ public sealed class BlogTopicPlanner
     public const int SearchDays = 28;
 
     public BlogTopicPlanner(IApplicationDbContext db, IBlogClaude claude, BlogSettings settings, IDateTimeProvider clock, ILogger logger,
-        ISearchConsole? search = null)
+        ISearchConsole? search = null, IWebResearch? research = null)
     {
         _search = search;
+        _research = new BlogResearch(research ?? NoWebResearch.Instance, settings, logger);
         _db = db;
         _claude = claude;
         _settings = settings;
@@ -79,8 +83,9 @@ public sealed class BlogTopicPlanner
             .Select(KeywordKey).Where(k => k.Length > 0).ToHashSet(StringComparer.Ordinal);
 
         var searches = await SearchesAsync(ct);
+        var asked = await _research.QuestionsAsync(ct);
         var text = Question(count, posts.Select(p => (p.Title, p.Keyword)).ToList(), topics.Select(t => t.Keyword).ToList(), catalogue, live,
-            searches);
+            searches, asked);
         var reply = await _claude.AskAsync(new ClaudeAsk(System, text, Schema(), _settings.ClaudeEffort, 16000), ct);
         if (reply.IsFailure)
             return reply.Error;
@@ -238,7 +243,7 @@ WHAT MAKES A GOOD TOPIC:
 """)!;
 
     private string Question(int count, IReadOnlyList<(string Title, string? Keyword)> posts, IReadOnlyList<string> topics,
-        BlogCatalogue catalogue, IReadOnlyList<LivePost> live, IReadOnlyList<SearchQueryRow> searches)
+        BlogCatalogue catalogue, IReadOnlyList<LivePost> live, IReadOnlyList<SearchQueryRow> searches, IReadOnlyList<WebSource> asked)
     {
         var searched = searches.Count == 0
             ? ""
@@ -261,7 +266,7 @@ Posts the blog already has (never plan these again, in any wording):
 Topics already queued (never plan these again either):
 {(topics.Count > 0 ? string.Join("\n", topics.Select(t => $"- {t}")) : "(none)")}
 
-{searched}
+{searched}{BlogResearch.Asked(asked)}
 Pages you may link to:
 - /hymns — Hymns in Tonic Solfa (index)
 {string.Join("\n", pages)}

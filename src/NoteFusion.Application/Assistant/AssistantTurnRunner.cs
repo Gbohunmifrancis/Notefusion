@@ -20,7 +20,7 @@ namespace NoteFusion.Application.Assistant;
 /// Runs one queued turn: the conversation and the tools go to Claude, every tool it asks for runs and its result goes back, until
 /// it answers with the JSON (<see cref="AssistantAnswer"/>) or <see cref="AssistantSettings.MaxToolRounds"/> run out. The turn's
 /// progress is told on the conversation's stream after each save, and its credits are charged from what it did: a message or a
-/// page, and one more when a Wikipedia or Commons lookup found something. A failed turn is charged nothing, and so is a page turn
+/// page, and one more when a Wikipedia, Commons or web lookup found something. A failed turn is charged nothing, and so is a page turn
 /// whose page the engine could not read, or had not read by the end of <c>read_page</c>'s wait, and one whose account was blocked
 /// or paused while it waited (<see cref="AssistantAbuse"/>), which never reaches Claude. Every save of the turn
 /// lands only on the status it was read with: once the sweep has failed it, the next save throws
@@ -392,7 +392,7 @@ public sealed class AssistantTurnRunner(
 
 /// <summary>
 /// What one turn's tools returned that its answer may point at: pictures by the short id Claude was shown (p1, p2…, the same id
-/// for the same file), proposals offered, and source addresses; whether a Wikipedia or Commons lookup found anything, whether the
+/// for the same file), proposals offered, and source addresses; whether a Wikipedia, Commons or web lookup found anything, whether the
 /// page went unread, and how often the turn called each tool it may call only so often.
 /// </summary>
 public sealed class TurnLedger

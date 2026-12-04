@@ -1,3 +1,4 @@
+using NoteFusion.Application.Common.Research;
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -293,7 +294,7 @@ public class NotesBenchSeedsTests
         {
             using var rig = new Rig(pro: true);
             var (jobId, saved) = BenchSeeds.SeedPageJob(rig, job);
-            var tools = new AssistantTools(new SheetTools(rig.H.Db, rig.H.Clock), new FixTools(rig.H.Db, rig.H.Clock), HymnCatalogue.Load(), BenchReference.Load());
+            var tools = new AssistantTools(new SheetTools(rig.H.Db, rig.H.Clock), new FixTools(rig.H.Db, rig.H.Clock), HymnCatalogue.Load(), BenchReference.Load(), NoWebResearch.Instance);
             var scope = new ToolScope(rig.User.Id, Guid.NewGuid(), new TurnLedger(), _ => throw new InvalidOperationException());
 
             var check = await tools.RunAsync("check_sheet", new JsonObject { ["sheet_id"] = null, ["job_id"] = jobId }, scope, CancellationToken.None);
@@ -475,7 +476,7 @@ internal static class BenchClaude
         var claude = new RecordingClaude(Live.Value);
         try
         {
-            var tools = new AssistantTools(new SheetTools(rig.H.Db, rig.H.Clock), new FixTools(rig.H.Db, rig.H.Clock), HymnCatalogue.Load(), reference);
+            var tools = new AssistantTools(new SheetTools(rig.H.Db, rig.H.Clock), new FixTools(rig.H.Db, rig.H.Clock), HymnCatalogue.Load(), reference, NoWebResearch.Instance);
             var runner = new AssistantTurnRunner(rig.H.Db, rig.H.Clock, claude, tools, rig.Uploads, rig.Events, rig.Settings,
                 NullLogger<AssistantTurnRunner>.Instance);
             await runner.RunAsync(turn.Id, CancellationToken.None);

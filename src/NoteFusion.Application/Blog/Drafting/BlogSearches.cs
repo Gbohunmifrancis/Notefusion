@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Blog.Drafting;
@@ -50,11 +51,14 @@ public sealed class PlanBlogTopicsCommandHandler : IRequestHandler<PlanBlogTopic
     private readonly IDateTimeProvider _clock;
     private readonly ILogger<PlanBlogTopicsCommandHandler> _logger;
     private readonly ISearchConsole? _search;
+    private readonly IWebResearch? _research;
 
     public PlanBlogTopicsCommandHandler(
         IApplicationDbContext db, IBlogSiteCatalogue catalogue, BlogSettings settings, IDateTimeProvider clock,
-        ILogger<PlanBlogTopicsCommandHandler> logger, IBlogClaude? claude = null, ISearchConsole? search = null)
+        ILogger<PlanBlogTopicsCommandHandler> logger, IBlogClaude? claude = null, ISearchConsole? search = null,
+        IWebResearch? research = null)
     {
+        _research = research;
         _db = db;
         _catalogue = catalogue;
         _settings = settings;
@@ -71,7 +75,7 @@ public sealed class PlanBlogTopicsCommandHandler : IRequestHandler<PlanBlogTopic
         var catalogue = await _catalogue.GetAsync(ct);
         if (catalogue.IsFailure)
             return catalogue.Error;
-        return await new BlogTopicPlanner(_db, _claude, _settings, _clock, _logger, _search)
+        return await new BlogTopicPlanner(_db, _claude, _settings, _clock, _logger, _search, _research)
             .PlanAsync(catalogue.Value, Math.Clamp(request.Count, 1, 30), ct);
     }
 }

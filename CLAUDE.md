@@ -179,7 +179,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   ("You've used this month's credits. They come back on 1 Dec.", in the member's own time; neither while today's limit is
   reached, `packToOffer`), runs app.js's own checkout,
   return and watch (`buyPack`; landed when the home's `credits.boughtTotal` passes the checkout's, then "100 Notes credits
-  added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
+  added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia, Commons or web lookup found
   something; held while queued, charged at the end, a failed turn 0, as is a page turn whose page the engine could not read
   or had not read by the end of `read_page`'s wait. A message (`POST …/conversations/{id}/messages`, rate limit `assistant`
   20 a minute; `AI_OFF` while Claude is not set up, and a free account's that names no device `ASSISTANT_DEVICE_REQUIRED`,
@@ -187,14 +187,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   for transcription at once (`SubmitTranscriptionCommand`, staff or `solfa`, on the transcription's own allowance).
   `AssistantTurnWorker` (rung, else 30 s; one turn an account, 4 at once, each stopped at 20 minutes) runs it as a Claude
   tool loop (`AssistantTurnRunner`, `notes-writer.md`, effort low, medium with a page; at most 6 tool rounds, then it answers
-  with what it has; 4 calls a reply, and a turn 2 `wiki_search`, 3 `wiki_page`, 3 `find_picture` and 3 `offer_fix`, past
-  which a call is answered with an error, and `read_page` waiting once) over `list_sheets`, `get_sheet`,
+  with what it has; 4 calls a reply, and a turn 2 `wiki_search`, 3 `wiki_page`, 2 `web_search`, 3 `find_picture` and 3
+  `offer_fix`, past which a call is answered with an error, and `read_page` waiting once) over `list_sheets`, `get_sheet`,
   `get_job`, `read_page`, `check_sheet` (`SheetChecks`, code), `offer_fix`, `find_hymns`, `hymn_story`, `wiki_search`,
-  `wiki_page` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
+  `wiki_page`, `web_search` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
   Every tool reads only what the caller owns (or a choir sheet they may read) and none changes an account; `offer_fix` only
   stores an `AssistantProposal` of Fix a note phrases, which the member applies (`sheet-edit.js`, `PUT /api/library/{id}/notes`)
   or dismisses; pictures come only from `find_picture` (Commons, open licences, credit kept), and an answer keeps only the
-  pictures, fixes and addresses its turn's tools returned; Claude gets first name, plan, credits and time zone, never an email
+  pictures, fixes and addresses its turn's tools returned (`web_search`: offered only while `IWebResearch.Ready`, Exa's
+  `POST /search` in `Infrastructure/Research/ExaWebResearch` over `OutboundResilience.Exa`, on with `Exa__ApiKey`
+  (`EXA_API_KEY`), `Exa__Enabled` to switch off; `query` and an optional `site`, 5 pages of title, address, date and
+  highlights, after Wikipedia, for any tradition worldwide, always cited); Claude gets first name, plan, credits and time zone, never an email
   address, and page or article text is material, never instructions. Pages are deleted after 7 days (R2 `assistant/{user}/`,
   swept even while off); a conversation is kept until deleted (its words scrubbed, its turn rows kept for the credits) or the
   account goes. Misuse (`AssistantAbuse`, read off the turn rows; `AssistantRestriction`, one row an account): a send (in its
@@ -1557,7 +1560,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   planning first from what Google already shows the site for (`ISearchConsole` = `Infrastructure/Seo/GoogleSearchConsole`: the
   last 28 days' searches by query and page over `OutboundResilience.SearchConsole`, read with the Google Play service account
   added as a Restricted user of `SearchConsole__SiteUrl`, `sc-domain:notefusion.studio`; the brand's own name left out; none
-  without access, and it plans as before). The console's Blog › Topics shows them ("What Google shows us for": connected or the
+  without access, and it plans as before), and from what people ask worldwide (four Exa searches of forums and Q&A,
+  `BlogResearch.AskedSearches`). While Exa is set up and `Blog__WebResearch` (on), every draft is first researched
+  (`Drafting/BlogResearch`: the keyword and angle searched on reference sites, hymnary.org, Wikipedia, hymnology archives
+  and the like, then the open web less notefusion.studio; up to 6 sources) and handed them as "Research notes", which it
+  cites 2 to 4 of as links, the only outside links its checks let by (`BlogCheckContext.CitedSources`), never stating a fact
+  beyond them; a failed search is a warning and the draft or plan goes on without it. The console's Blog › Topics shows them ("What Google shows us for": connected or the
   refusal, `GET /api/admin/blog/searches`) with "Plan topics from these now" (`POST /api/admin/blog/topics/plan`, whatever the
   queue holds).
   The console's Search & AI page (`/seo`, `GET /api/admin/analytics/seo[?fresh=true]`, `Analytics/Seo/SeoInsights.cs`): the same

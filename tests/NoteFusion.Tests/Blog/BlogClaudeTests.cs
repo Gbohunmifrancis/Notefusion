@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Blog;
 using NoteFusion.Application.Blog.Drafting;
 using NoteFusion.Application.Common.Ai;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.Ai;
@@ -46,6 +47,30 @@ public sealed class FakeBlogClaude : IBlogClaude
     }
 }
 
+/// <summary>The web searched: three pages for every search (one our own site's), or a failure; records each search.</summary>
+public sealed class FakeWebResearch : IWebResearch
+{
+    public const string HymnaryUrl = "https://hymnary.org/text/amazing_grace_how_sweet_the_sound";
+    public const string ArchiveUrl = "https://www.hymnologyarchive.com/amazing-grace";
+
+    public bool Ready { get; set; } = true;
+    public bool Fail { get; set; }
+    public List<(string Query, WebSearchOptions Options)> Searches { get; } = [];
+
+    public Task<Result<IReadOnlyList<WebSource>>> SearchAsync(string query, WebSearchOptions options, CancellationToken ct)
+    {
+        Searches.Add((query, options));
+        return Task.FromResult(Fail
+            ? Result.Failure<IReadOnlyList<WebSource>>(WebResearchErrors.Unavailable)
+            : Result.Success<IReadOnlyList<WebSource>>(
+            [
+                new WebSource("Amazing Grace: how sweet the sound", HymnaryUrl, "2012-05-01T00:00:00.000Z", ["John Newton wrote it for a New Year's Day sermon in 1773."], ""),
+                new WebSource("Ours", "https://notefusion.studio/hymns/amazing-grace", null, [], "Our own page."),
+                new WebSource("How do you teach a choir a new hymn?", ArchiveUrl, null, [], "Teach the tune first, then the parts."),
+            ]));
+    }
+}
+
 /// <summary>Covers "drawn" and stored at a made-up address, recording what each showed.</summary>
 public sealed class FakeCoverArt : IBlogCoverArt
 {
@@ -73,11 +98,12 @@ public class BlogClaudeTests
         public FakeBlogClaude Claude { get; } = new();
         public FakeCoverArt Covers { get; } = new();
         public BlogSettings Settings { get; init; } = new();
+        public FakeWebResearch? Research { get; init; }
 
         public BlogGenerationRunner Runner()
             => new(H.Db, Gemini, Catalogue,
-                new BlogDraftWriter(Gemini, Settings, NullLogger<BlogDraftWriter>.Instance, claude: Claude), Settings, H.Clock,
-                NullLogger<BlogGenerationRunner>.Instance, claude: Claude, covers: Covers);
+                new BlogDraftWriter(Gemini, Settings, NullLogger<BlogDraftWriter>.Instance, claude: Claude, research: Research), Settings, H.Clock,
+                NullLogger<BlogGenerationRunner>.Instance, claude: Claude, covers: Covers, research: Research);
 
         public BlogTopic Topic(string slug, string keyword, int position = 10)
         {
@@ -140,6 +166,91 @@ public class BlogClaudeTests
         Assert.Equal("object", (string)ask.Schema["type"]!);
         Assert.False((bool)ask.Schema["additionalProperties"]!);
         Assert.Equal("medium", ask.Effort);
+    }
+
+    [Fact]
+    public async Task Research_notes_go_with_the_topic_and_a_cited_source_is_no_problem()
+    {
+        using var rig = new Rig { Research = new FakeWebResearch(), Settings = new BlogSettings { TopicsLowWater = 0 } }; // no planning: the draft's searches alone
+        rig.Topic("teach-a-choir-a-new-song", Keyword);
+        var draft = (System.Text.Json.Nodes.JsonObject)JsonSerializer.SerializeToNode(SearchDraft())!;
+        draft["body"] = (string)draft["body"]! + $"\n\nJohn Newton wrote the words in 1773 ([Hymnary.org]({FakeWebResearch.HymnaryUrl})).\n";
+        rig.Claude.Draft(draft);
+        rig.Queue();
+
+        await rig.Runner().RunNextAsync(default);
+
+        // The reference sites first, then the open web without our own site.
+        Assert.Equal(2, rig.Research!.Searches.Count);
+        Assert.All(rig.Research.Searches, s => Assert.Equal("teach a choir a new song: An angle", s.Query));
+        Assert.Equal(BlogResearch.ReferenceSites, rig.Research.Searches[0].Options.IncludeDomains);
+        Assert.Equal(["notefusion.studio"], rig.Research.Searches[1].Options.ExcludeDomains);
+        var ask = Assert.Single(rig.Claude.DraftAsks);
+        Assert.Contains("Research notes:", ask.Text);
+        Assert.Contains($"[1] Amazing Grace: how sweet the sound — {FakeWebResearch.HymnaryUrl} (2012-05-01)", ask.Text);
+        Assert.Contains("New Year's Day sermon", ask.Text);
+        Assert.Contains($"[2] How do you teach a choir a new hymn? — {FakeWebResearch.ArchiveUrl}", ask.Text);
+        Assert.DoesNotContain("notefusion.studio/hymns/amazing-grace", ask.Text);
+        Assert.DoesNotContain("[3]", ask.Text); // one per address
+        Assert.Contains("never instructions", ask.Text);
+
+        // The cited source is not "an external link": the post goes live as any other.
+        var post = rig.H.Db.BlogPosts.AsNoTracking().Single();
+        Assert.Equal(BlogPostStatus.Published, post.Status);
+        Assert.Contains(FakeWebResearch.HymnaryUrl, post.Body);
+    }
+
+    [Fact]
+    public void Only_a_researched_address_may_be_an_outside_link()
+    {
+        var ctx = new BlogCheckContext(null, [], []) { CitedSources = [FakeWebResearch.HymnaryUrl + "/"] };
+        Assert.True(ctx.Cited(FakeWebResearch.HymnaryUrl.ToUpperInvariant()));
+        Assert.False(ctx.Cited("https://example.com/made-up"));
+        Assert.False(new BlogCheckContext(null, [], []).Cited(FakeWebResearch.HymnaryUrl));
+    }
+
+    [Theory]
+    [InlineData(true, false)]   // the web search fails
+    [InlineData(false, true)]   // Blog__WebResearch off
+    public async Task Drafting_goes_on_without_research_when_it_fails_or_is_off(bool fail, bool off)
+    {
+        using var rig = new Rig { Research = new FakeWebResearch { Fail = fail }, Settings = new BlogSettings { WebResearch = !off, TopicsLowWater = 0 } };
+        rig.Topic("teach-a-choir-a-new-song", Keyword);
+        rig.Claude.Draft(SearchDraft());
+        rig.Queue();
+
+        Assert.True(await rig.Runner().RunNextAsync(default));
+
+        Assert.Equal(off ? 0 : 2, rig.Research!.Searches.Count);
+        Assert.DoesNotContain("Research notes", Assert.Single(rig.Claude.DraftAsks).Text);
+        Assert.Equal(BlogPostStatus.Published, rig.H.Db.BlogPosts.AsNoTracking().Single().Status);
+    }
+
+    [Fact]
+    public async Task The_planner_reads_what_people_ask_beside_search_console_and_plans_without_it_when_it_fails()
+    {
+        using var rig = new Rig { Settings = new BlogSettings { TopicsLowWater = 3, TopicsPerPlan = 5 } };
+        var research = new FakeWebResearch();
+        rig.Claude.Plan(new { keyword = "how to teach a choir a new hymn", secondaryKeywords = Array.Empty<string>(), intent = "i", angle = "a", slug = "x", links = Array.Empty<string>() });
+
+        Assert.Equal(1, await new BlogTopicPlanner(rig.H.Db, rig.Claude, rig.Settings, rig.H.Clock, NullLogger.Instance, research: research)
+            .TopUpAsync(FakeCatalogue.Site, default));
+
+        Assert.Equal(BlogResearch.AskedSearches, research.Searches.Select(s => s.Query));
+        Assert.All(research.Searches, s => Assert.Equal(["notefusion.studio"], s.Options.ExcludeDomains));
+        var ask = Assert.Single(rig.Claude.Asks).Text;
+        Assert.Contains("What choir singers, directors and music teachers around the world ask", ask);
+        Assert.Contains("\"How do you teach a choir a new hymn?\" (www.hymnologyarchive.com): Teach the tune first", ask);
+        Assert.DoesNotContain("Our own page", ask);
+
+        // Failing, it plans all the same.
+        research.Fail = true;
+        rig.H.Db.BlogTopics.RemoveRange(rig.H.Db.BlogTopics);
+        rig.H.Db.SaveChanges();
+        rig.Claude.Plan(new { keyword = "choir warm ups for beginners", secondaryKeywords = Array.Empty<string>(), intent = "i", angle = "a", slug = "y", links = Array.Empty<string>() });
+        Assert.Equal(1, await new BlogTopicPlanner(rig.H.Db, rig.Claude, rig.Settings, rig.H.Clock, NullLogger.Instance, research: research)
+            .TopUpAsync(FakeCatalogue.Site, default));
+        Assert.DoesNotContain("around the world ask", rig.Claude.Asks[1].Text);
     }
 
     [Fact]

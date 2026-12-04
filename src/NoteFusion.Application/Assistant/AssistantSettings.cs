@@ -40,7 +40,7 @@ public sealed class AssistantSettings
     /// <summary>A message that reads a photo or PDF.</summary>
     public int PageCredits { get; init; } = 3;
 
-    /// <summary>Added when the turn looked something up on Wikipedia or Commons and it returned something.</summary>
+    /// <summary>Added when the turn looked something up on Wikipedia, Commons or the web and it returned something.</summary>
     public int LookupCredits { get; init; } = 1;
 
     /// <summary>Tool rounds one turn may take before it is asked to answer with what it has.</summary>
@@ -50,10 +50,11 @@ public sealed class AssistantSettings
     public const int MaxCallsPerReply = 4;
 
     /// <summary>
-    /// What one turn may call of the tools that cost tokens or rows: Wikipedia searches, articles read, Commons searches and
-    /// fixes offered. A call past it is answered with an error and not run. (<c>read_page</c> waits for the page once a turn.)
+    /// What one turn may call of the tools that cost tokens or rows: Wikipedia searches, articles read, Commons searches, web
+    /// searches (Exa) and fixes offered. A call past it is answered with an error and not run. (<c>read_page</c> waits for the
+    /// page once a turn.)
     /// </summary>
-    public const int MaxWikiSearches = 2, MaxWikiPages = 3, MaxPictureSearches = 3, MaxFixOffers = 3;
+    public const int MaxWikiSearches = 2, MaxWikiPages = 3, MaxPictureSearches = 3, MaxWebSearches = 2, MaxFixOffers = 3;
 
     /// <summary>How long a turn waits for its page's transcription.</summary>
     public int PageWaitSeconds { get; init; } = 240;
