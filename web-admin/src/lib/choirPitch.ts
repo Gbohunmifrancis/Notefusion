@@ -11,7 +11,7 @@ const GENERIC =
 
 /** The choir's own name as a letter would use it, or null when the name says nothing ("Choir Department"). */
 export function choirName(raw: string): string | null {
-  let name = raw.split(/\s+[|–—-]\s+/)[0].trim();
+  let name = (raw.split(/\s+[|–—-]\s+/)[0] ?? raw).trim();
   name = name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
   if (name === name.toUpperCase() && name.length > 6) {
     name = name.toLowerCase().replace(/\b\p{L}/gu, (c) => c.toUpperCase());
