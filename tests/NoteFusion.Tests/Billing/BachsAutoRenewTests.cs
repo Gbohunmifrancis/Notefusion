@@ -301,6 +301,78 @@ public class BachsAutoRenewTests
     // ---------------------------------------------------------------- stopping it
 
     [Fact]
+    public async Task A_monthly_renewal_is_emailed_three_days_before_the_charge_once_with_the_amount()
+    {
+        using var h = new TestHarness(Now);
+        await SeedPlans(h);
+        var user = await Account(h, "GB");
+        var bachs = new FakeBachs();
+        await BuyRenewing(h, user, "pro_monthly_usd", bachs);
+        Assert.True((await Event(h, bachs, "customer.subscription.created", SubscriptionEvent(SubId), "evt_created")).IsSuccess);
+        var row = h.Db.BachsSubscriptions.Single();
+        var chargeAt = row.NextBilledAtUtc!.Value;
+
+        h.Clock.UtcNow = chargeAt.AddDays(-4);
+        Assert.True((await NotifyRenewal(h, row.Id)).IsSuccess);
+        Assert.Empty(h.Email.Expiring);
+
+        h.Clock.UtcNow = chargeAt.AddDays(-3).AddHours(1);
+        Assert.True((await NotifyRenewal(h, row.Id)).IsSuccess);
+        Assert.True((await NotifyRenewal(h, row.Id)).IsSuccess);
+
+        var notice = Assert.Single(h.Email.Expiring);
+        Assert.True(notice.WillRenew);
+        Assert.Equal((chargeAt, 3, "$9.99"), (notice.ExpiresAtUtc, notice.DaysLeft, notice.Amount));
+        Assert.Contains(h.Email.Sent, s => s.Kind == "subscription-expiring" && s.To.Email == user.Email);
+    }
+
+    [Fact]
+    public async Task A_yearly_renewal_is_emailed_a_week_before_and_each_new_charge_date_again()
+    {
+        using var h = new TestHarness(Now);
+        await SeedPlans(h);
+        var user = await Account(h, "GB");
+        var bachs = new FakeBachs();
+        await BuyRenewing(h, user, "choir_yearly_usd", bachs);
+        var row = await h.Db.BachsSubscriptions.SingleAsync();
+        var chargeAt = Now.AddYears(1);
+        row.Record("active", false, chargeAt, chargeAt, null, null, Now);
+        await h.Db.SaveChangesAsync();
+
+        h.Clock.UtcNow = chargeAt.AddDays(-6.5);
+        await NotifyRenewal(h, row.Id);
+        Assert.Equal("$199.00", Assert.Single(h.Email.Expiring).Amount);
+
+        // The next cycle has its own charge date, and its own notice.
+        var nextCharge = chargeAt.AddYears(1);
+        h.Db.ChangeTracker.Clear();
+        row = await h.Db.BachsSubscriptions.SingleAsync();
+        row.Record("active", false, nextCharge, nextCharge, null, null, chargeAt);
+        await h.Db.SaveChangesAsync();
+        h.Clock.UtcNow = nextCharge.AddDays(-2);
+        await NotifyRenewal(h, row.Id);
+        Assert.Equal(2, h.Email.Expiring.Count);
+    }
+
+    [Fact]
+    public async Task No_renewal_email_once_auto_renew_is_stopped()
+    {
+        using var h = new TestHarness(Now);
+        await SeedPlans(h);
+        var user = await Account(h, "GB");
+        var bachs = new FakeBachs();
+        await BuyRenewing(h, user, "pro_monthly_usd", bachs);
+        Assert.True((await Event(h, bachs, "customer.subscription.created", SubscriptionEvent(SubId), "evt_created")).IsSuccess);
+        var row = h.Db.BachsSubscriptions.Single();
+        var chargeAt = row.NextBilledAtUtc!.Value;
+        Assert.True((await Stop(h, user, bachs)).IsSuccess);
+
+        h.Clock.UtcNow = chargeAt.AddDays(-1);
+        Assert.True((await NotifyRenewal(h, row.Id)).IsSuccess);
+        Assert.Empty(h.Email.Expiring);
+    }
+
+    [Fact]
     public async Task Stop_auto_renew_asks_bachs_to_stop_at_the_cycles_end_and_keeps_the_time_paid_for()
     {
         using var h = new TestHarness(Now);
@@ -493,6 +565,9 @@ public class BachsAutoRenewTests
     private static async Task<SubscriptionDto> Shown(TestHarness h, User user)
         => (await new GetMySubscriptionQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock, h.Device)
             .Handle(new GetMySubscriptionQuery(), default)).Value;
+
+    private static Task<Result> NotifyRenewal(TestHarness h, Guid rowId)
+        => new NotifyAutoRenewalCommandHandler(h.Db, h.Clock, h.Email).Handle(new NotifyAutoRenewalCommand(rowId), default);
 
     private static Task<Result> Stop(TestHarness h, User user, FakeBachs bachs)
         => new StopAutoRenewCommandHandler(h.Db, new StubCurrentUser(user.Id), h.Clock, bachs).Handle(new StopAutoRenewCommand(), default);

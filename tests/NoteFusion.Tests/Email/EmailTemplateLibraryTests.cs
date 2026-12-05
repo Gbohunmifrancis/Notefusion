@@ -49,7 +49,7 @@ public sealed class EmailTemplateLibraryTests
         yield return ("payment-failed", t.PaymentFailed(Ada, "Pro Monthly"));
         yield return ("checkout-abandoned", t.CheckoutAbandoned(Ada, "Pro Yearly"));
         yield return ("transcription-failed", t.TranscriptionFailed(Ada, onPro: false));
-        yield return ("pro-renews", t.SubscriptionExpiring(Ada, new SubscriptionExpiry("Pro Monthly", Now.AddDays(3), 3, WillRenew: true)));
+        yield return ("pro-renews", t.SubscriptionExpiring(Ada, new SubscriptionExpiry("NoteFusion Pro (Monthly)", Now.AddDays(3), 3, WillRenew: true, Amount: "$9.99")));
         yield return ("pro-ends", t.SubscriptionExpiring(Ada, new SubscriptionExpiry("Pro Monthly", Now.AddDays(1), 1, WillRenew: false)));
         yield return ("custom-admin-notice", t.Custom(Ada, "Support needs you: a refund", "Support needs you",
             "<p><strong>Ada Obi</strong> wrote in the support chat:</p><blockquote>Can I get a refund?</blockquote><p>Answer them in the console's Support page.</p>",

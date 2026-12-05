@@ -50,6 +50,12 @@ public class BachsSubscription : BaseEntity
     public DateTime? NextBilledAtUtc { get; private set; }
 
     public DateTime? CanceledAtUtc { get; private set; }
+
+    /// <summary>
+    /// The charge the member was last emailed about (<see cref="NextBilledAtUtc"/> as it stood), so each renewal is
+    /// announced once: a new charge date is a new notice.
+    /// </summary>
+    public DateTime? RenewalNoticeSentForUtc { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
 

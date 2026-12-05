@@ -403,28 +403,36 @@ public sealed partial class BrandedEmailTemplate
         // The one line that must not be wrong. An active subscription is about to take money; a
         // cancelled one is about to stop working. Same date, opposite thing to do about it.
         var (lead, callout, cta) = expiry.WillRenew
-            ? ($"Your {expiry.PlanName} subscription renews {window}.",
-               "Nothing to do: we'll charge the card on file and Pro carries on. You can cancel in Account settings.",
-               "Manage subscription")
+            ? ($"Your {expiry.PlanName} renews automatically {window}.",
+               (expiry.Amount is { } amount
+                   ? $"We'll charge {amount} to your card on {ends} and your plan carries on."
+                   : $"We'll charge your card on {ends} and your plan carries on.")
+               + " Don't want it to renew? Open Account and choose Stop auto-renew before then; you keep the time you've paid for.",
+               "Manage auto-renew")
             : ($"Your {expiry.PlanName} ends {window}.",
                "Nothing renews by itself, so Pro switches off on that date unless you add more time. A month or a year added now starts when your current time ends.",
                "Add more Pro time");
         const string kept = "Everything you've transcribed stays in your library either way.";
         var dateLabel = expiry.WillRenew ? "Renews on" : "Ends on";
+        var ctaUrl = expiry.WillRenew ? _settings.AppUrl.TrimEnd('/') + "/app?view=account" : _settings.AppUrl;
+        var facts = expiry.WillRenew && expiry.Amount is { } charge
+            ? FactTable(("Plan", Encode(expiry.PlanName)), (dateLabel, Encode(ends)), ("Amount", Encode(charge)))
+            : FactTable(("Plan", Encode(expiry.PlanName)), (dateLabel, Encode(ends)));
 
         return Compose(
             to,
             subject: expiry.WillRenew
-                ? $"Your NoteFusion Pro renews {window}"
+                ? $"Your {expiry.PlanName} renews {window}"
                 : $"Your NoteFusion Pro ends {window}",
             preheader: $"{expiry.PlanName} {(expiry.WillRenew ? "renews" : "ends")} on {ends}.",
             heading: expiry.WillRenew ? "Renewing soon" : "Ending soon",
             bodyHtml: Paragraphs(Encode(lead))
-                + FactTable(("Plan", Encode(expiry.PlanName)), (dateLabel, Encode(ends)))
+                + facts
                 + Callout(Encode(callout), expiry.WillRenew ? Blue : Danger)
                 + Paragraphs(Encode(kept)),
-            cta: new CallToAction(cta, _settings.AppUrl),
-            textBody: Text(lead, "", $"Plan: {expiry.PlanName}", $"{dateLabel}: {ends}", "", callout, "", kept, "", _settings.AppUrl));
+            cta: new CallToAction(cta, ctaUrl),
+            textBody: Text(lead, "", $"Plan: {expiry.PlanName}", $"{dateLabel}: {ends}",
+                expiry.WillRenew && expiry.Amount is { } a ? $"Amount: {a}" : "", "", callout, "", kept, "", ctaUrl));
     }
 
     /// <summary>
