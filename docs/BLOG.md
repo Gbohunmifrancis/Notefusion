@@ -176,7 +176,7 @@ when a revision is needed.
    **Actions: Read and write**. Add it as the repository secret **`GH_DEPLOY_TOKEN`** (Settings →
    Secrets and variables → Actions → New repository secret). The API deploy passes it as
    `GitHub__Token`. Without it, publishing works but the site only picks the post up at its next deploy.
-3. Redeploy the API (Actions → *Deploy to EC2* → *Run workflow*) after adding or changing either.
+3. Redeploy the API (Actions → *Deploy to Railway* → *Run workflow*) after adding or changing either.
 
 ## Writing a post by hand
 

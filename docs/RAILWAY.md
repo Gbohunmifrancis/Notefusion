@@ -111,4 +111,5 @@ copies the settings and restarts what changed, with no new build. A new setting 
 
 - Delete the `tmp-echo` service (it only shows what the edge forwards) and the `scratch` database on Railway's
   Postgres (the API's boot test before the switch).
-- Retire `deploy.yml`'s EC2 deploy, `check-ec2.yml` and `resize-ec2.yml` once EC2 is stopped.
+- Done 5 Dec 2026: `deploy.yml`'s EC2 deploy, `check-ec2.yml`, `resize-ec2.yml` and `railway-move.yml` are retired
+  (in the git history). The move steps above describe what was done.

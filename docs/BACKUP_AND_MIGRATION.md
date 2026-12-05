@@ -188,7 +188,8 @@ delete.
 
 ### 6. Deploy
 
-GitHub → **Actions → Deploy to EC2 → Run workflow** (on `main`) — ideally at a quiet hour, because of
+GitHub → **Actions → Deploy to EC2 → Run workflow** (on `main`; retired 5 Dec 2026, Railway's deploy builds the
+backup service itself) — ideally at a quiet hour, because of
 the one-time switch-over below. The deploy builds and pushes the backup image, creates the
 `notefusion_backup` database login, restarts the database once, and starts the backup service.
 
@@ -330,9 +331,13 @@ service. To move to another platform, use a logical dump (B), or recover here an
 
 ### B. "The server is gone" → a new server, anywhere
 
-1. Make a new Linux machine with Docker (any provider). Follow `EC2_MIGRATION_GUIDE.md` steps 1 and 3
-   with its address in `EC2_HOST` / `EC2_USER` / `EC2_SSH_KEY`. All other secrets stay as they are.
-2. **Actions → Deploy to EC2 → Run workflow.** This starts an empty database, which the API migrates.
+> These steps were written for the EC2 stack, whose deploy (`deploy.yml`, `ops/ec2/setup-ec2.sh` and
+> `docs/EC2_MIGRATION_GUIDE.md`) was retired on 5 Dec 2026 and is in the git history; bring them back from there to
+> stand up a Docker host again. On Railway, a restore is the backup service's one-off task (docs/RAILWAY.md).
+
+1. Make a new Linux machine with Docker (any provider) and set it up as the retired EC2 guide did, with its
+   address in `EC2_HOST` / `EC2_USER` / `EC2_SSH_KEY`. All other secrets stay as they are.
+2. **Run the retired `deploy.yml`** (restored from the history). This starts an empty database, which the API migrates.
 3. Restore the newest dump into it (on the new server):
    ```bash
    cd /opt/notefusion

@@ -47,7 +47,7 @@ web-admin/      Next.js admin console (Vercel)
 content/        Hymns and authors the website's pages are built from
 tools/          Build tooling: blog/ (site and hymn pages), social/ (X journal), asset and piano-sample builders
 design/         Source art: practice illustrations, website redesign
-ops/            Production operations: backup/ (restic + WAL-G), db/ (database roles), ec2/ (server setup)
+ops/            Production operations: backup/ (restic + WAL-G), db/ (database roles), env/ and railway/ (Railway settings and deploys)
 docs/           Deployment and operations guides, store listing, curriculum; research/ holds past reports
 .github/        CI, deploys, secret scan, the backup drill, scheduled jobs
 ```
@@ -91,7 +91,7 @@ CI ([`ci.yml`](.github/workflows/ci.yml)) runs all of these on every pull reques
 
 | What | How | Guide |
 |---|---|---|
-| API + ML worker | `deploy.yml`: images to GHCR, `docker-compose.prod.yml` on the EC2 host, on every merge to `main` that touches them | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| API + ML worker | `railway-deploy.yml`: Railway builds each changed service from source, on every merge to `main` that touches them | [docs/RAILWAY.md](docs/RAILWAY.md) |
 | Website and web app | `deploy-web.yml` to Vercel | [docs/DEPLOYMENT_WEB.md](docs/DEPLOYMENT_WEB.md) |
 | Admin console | `deploy-admin.yml` to Vercel | [docs/DEPLOYMENT_WEB.md](docs/DEPLOYMENT_WEB.md) |
 | Android app | EAS: store builds, and OTA updates on the `production` channel | [docs/DEPLOYMENT_MOBILE.md](docs/DEPLOYMENT_MOBILE.md) |
