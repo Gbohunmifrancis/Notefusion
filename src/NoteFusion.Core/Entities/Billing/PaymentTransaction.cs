@@ -74,6 +74,13 @@ public class PaymentTransaction : BaseEntity
     /// </summary>
     public Guid? OfferId { get; private set; }
 
+    /// <summary>
+    /// The website checkout had "Renew automatically" ticked: it opened a Bachs subscription (a recurring catalog product,
+    /// card only) rather than a one-off charge, and the subscription is tied to the account when this payment is fulfilled.
+    /// A renewal Bachs charges later is a payment of its own, recorded by its invoice.
+    /// </summary>
+    public bool AutoRenew { get; private set; }
+
     public bool IsTerminal => Status is PaymentStatus.Completed or PaymentStatus.Failed;
 
     /// <summary>Monetary representation as a strongly typed domain Value Object.</summary>
@@ -104,7 +111,8 @@ public class PaymentTransaction : BaseEntity
         string currency,
         DateTime utcNow,
         CheckoutClient client = CheckoutClient.Phone,
-        Guid? offerId = null)
+        Guid? offerId = null,
+        bool autoRenew = false)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -121,7 +129,8 @@ public class PaymentTransaction : BaseEntity
             CreatedAtUtc = utcNow,
             UpdatedAtUtc = utcNow,
             Client = client,
-            OfferId = offerId
+            OfferId = offerId,
+            AutoRenew = autoRenew
         };
 
     /// <summary>

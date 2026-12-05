@@ -71,6 +71,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<StudioProject> StudioProjects => Set<StudioProject>();
     public DbSet<AdminPaymentAlert> AdminPaymentAlerts => Set<AdminPaymentAlert>();
     public DbSet<GooglePlayPurchase> GooglePlayPurchases => Set<GooglePlayPurchase>();
+    public DbSet<BachsSubscription> BachsSubscriptions => Set<BachsSubscription>();
     public DbSet<RewardedAdGrant> RewardedAdGrants => Set<RewardedAdGrant>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<OfferEmail> OfferEmails => Set<OfferEmail>();

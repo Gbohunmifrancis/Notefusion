@@ -10,9 +10,13 @@ namespace NoteFusion.Application.Billing.Dtos;
 /// against the one-song purchase in real numbers ("20 songs a month for the price of 2½ single songs"); null for every
 /// other plan.
 /// </param>
+/// <param name="AutoRenew">
+/// The website may offer "Renew automatically" for this plan (a card subscription Bachs charges every cycle); false
+/// everywhere else, and always in the public pricing.
+/// </param>
 public sealed record PlanDto(
     Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null,
-    int? SongsPerMonth = null)
+    int? SongsPerMonth = null, bool AutoRenew = false)
 {
     /// <summary>The plan with <see cref="SongsPerMonth"/> filled in for Pro's monthly and yearly plans.</summary>
     public PlanDto WithSongs() =>
@@ -117,19 +121,29 @@ public sealed record SubscriptionDto(
     DateTime? FreeResetsAtUtc = null,
     /// <summary>
     /// Who takes the money for this membership: <c>"googlePlay"</c> (Google renews it; it is managed and cancelled in
-    /// Google Play), <c>"web"</c> (bought on the website; nothing renews by itself), or null (a gift, a choir singer,
+    /// Google Play), <c>"web"</c> (bought on the website; renews by itself only with <see cref="AutoRenews"/>), or null (a gift, a choir singer,
     /// no membership).
     /// </summary>
     string? BilledThrough = null,
-    /// <summary>Google Play will charge again when the period ends (false once cancelled in Google Play).</summary>
+    /// <summary>
+    /// The membership renews by itself: Google Play will charge again when the period ends (false once cancelled in
+    /// Google Play), or Bachs will (a website membership with "Renew automatically", false once stopped).
+    /// </summary>
     bool AutoRenews = false,
     /// <summary>
-    /// A Google Play renewal that has not been paid: <c>"grace"</c> (Pro stays on while Google retries the card) or
-    /// <c>"hold"</c> (still unpaid, Pro paused until it is). Null otherwise.
+    /// A renewal that has not been paid: on Google Play <c>"grace"</c> (Pro stays on while Google retries the card) or
+    /// <c>"hold"</c> (still unpaid, Pro paused until it is); on the website <c>"retrying"</c> (Bachs could not take the
+    /// renewal and is trying the card again). Null otherwise.
     /// </summary>
     string? PaymentIssue = null,
     /// <summary>The Google Play product a Play membership is (<c>pro</c> or <c>choir</c>), for the app's link to it in Google Play.</summary>
     string? StoreProductId = null,
+    /// <summary>
+    /// When Bachs next charges the card for a membership bought on the website with "Renew automatically" (then
+    /// <see cref="BilledThrough"/> is <c>"web"</c> and <see cref="AutoRenews"/> true); null otherwise. Each renewal adds a
+    /// period after the time already paid for, so this can be earlier than <c>CurrentPeriodEndUtc</c>.
+    /// </summary>
+    DateTime? RenewsOnUtc = null,
     /// <summary>
     /// Trial transcriptions left (<c>FreeTrial</c>): a free account's first ones, each with everything Pro has, spent
     /// before the week's free one; only those that came out well count. Already counted in

@@ -1658,10 +1658,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `paymentIssue`. Every web checkout is a one-off priced from the
   `Plan` row (`Recurring: false`): Bachs subscription checkouts need a card it can save and this
   account offers none for USD (`CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD`), so no catalog product is
-  needed and a price change is a new plan code in `BillingSeeder`. Nothing renews by itself: a member
-  buys again to add a period, which stacks after the time left (`PaymentFulfillment`), on either plan;
-  two payments landing at once both stack (`Subscription.Version` is a concurrency token and the save is
-  retried). Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
+  needed and a price change is a new plan code in `BillingSeeder`. Nothing renews by itself unless
+  "Renew automatically" was ticked: a member buys again to add a period, which stacks after the time left
+  (`PaymentFulfillment`), on either plan; two payments landing at once both stack (`Subscription.Version` is a
+  concurrency token and the save is retried). Renew automatically (`Billing/BachsRenewals`, docs/DEPLOYMENT.md
+  §1.1.1; off unless `Bachs__AutoRenew` and the plan's recurring `Bachs__ProductMap__<code>`): standard-dollar Pro
+  and choir only, web only (never the phone, an offer, the regional or naira sets; `PlanDto.autoRenew`, else
+  `BILLING_AUTO_RENEW_NOT_AVAILABLE`; one renewing Pro and one choir an account, `BILLING_ALREADY_RENEWS`), a box
+  off until ticked in the plans dialog (web `app.js` `renewable`), sent as `autoRenew` and kept on
+  `PaymentTransaction.AutoRenew`; the checkout is a Bachs subscription (`USD_CARD`), its first payment fulfilled as
+  any and tying the subscription to the account (`BachsSubscription`, `charge.subscription_id`, else our reference in
+  its metadata). `invoice.paid`, `invoice.payment_failed` and `customer.subscription.*` are kept for the worker,
+  which re-reads the subscription from Bachs (out of order is harmless): a renewal's invoice is recorded once under
+  its id at the subscription's price (USD, covering it) and adds one period; the first cycle's is the checkout's and
+  is skipped; a failed one changes no access (`paymentIssue` "retrying"). `SubscriptionDto.autoRenews`/`renewsOnUtc`
+  with `billedThrough` "web"; no expiry notice for it. Stop auto-renew (Account, `POST /api/billing/auto-renew/stop`
+  `{choir}`), Cancel and closing the account ask Bachs to stop at the period's end, and nothing is recorded as stopped
+  until Bachs says so (`BILLING_STOP_AUTO_RENEW_FAILED`). Terms §6 says what it is. Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
   Nigeria gets naira; the lower-income markets in `PlanEligibility.RegionalCountries` (every African country but
   Nigeria, and IN PK BD LK NP ID PH VN MM KH LA) get the regional dollar set (codes carrying `_regional`: Pro
   $4.99/$39.99, one song $1.99: no region sells a song for less, so naira's is ₦3,000); everyone else the standard dollar set; an unknown country sees the standard

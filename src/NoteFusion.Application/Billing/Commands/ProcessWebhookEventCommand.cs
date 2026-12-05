@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
@@ -23,14 +25,19 @@ public sealed class ProcessWebhookEventCommandHandler : IRequestHandler<ProcessW
     private readonly IPaymentGatewayFactory _gateways;
     private readonly IDateTimeProvider _clock;
     private readonly IEmailSender _email;
+    private readonly IBachsSubscriptions? _bachs;
+    private readonly ILogger _logger;
 
     public ProcessWebhookEventCommandHandler(
-        IApplicationDbContext db, IPaymentGatewayFactory gateways, IDateTimeProvider clock, IEmailSender email)
+        IApplicationDbContext db, IPaymentGatewayFactory gateways, IDateTimeProvider clock, IEmailSender email,
+        IBachsSubscriptions? bachs = null, ILogger<ProcessWebhookEventCommandHandler>? logger = null)
     {
         _db = db;
         _gateways = gateways;
         _clock = clock;
         _email = email;
+        _bachs = bachs;
+        _logger = logger ?? (ILogger)NullLogger.Instance;
     }
 
     public async Task<Result> Handle(ProcessWebhookEventCommand request, CancellationToken ct)
@@ -42,6 +49,15 @@ public sealed class ProcessWebhookEventCommandHandler : IRequestHandler<ProcessW
         // Already handled (or parked). Nothing to do — makes reprocessing safe.
         if (e.Status != WebhookStatus.Received)
             return Result.Success();
+
+        // A renewing subscription's own news (a renewal paid or refused, stopping at period end): no checkout to verify,
+        // the subscription is read from Bachs instead (BachsRenewals).
+        if (BachsRenewals.Handles(e.Provider, e.EventType))
+        {
+            return _bachs is null
+                ? Error.Network("BILLING_BACHS_UNAVAILABLE", "Bachs subscriptions are not available to read.")
+                : await BachsRenewals.ApplyAsync(_db, _bachs, _clock, _email, _logger, e, ct);
+        }
 
         if (string.IsNullOrWhiteSpace(e.PaymentReference))
             return Error.Validation("BILLING_WEBHOOK_NO_REFERENCE", "Webhook carried no payment reference.");

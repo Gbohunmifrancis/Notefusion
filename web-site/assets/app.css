@@ -968,6 +968,10 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .pay-help a { position: relative; color: var(--blue-dark); font-weight: 600; }
 .pay-help a::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; transform: translateY(-50%); }
 .pay-error { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--danger-soft, rgba(220, 38, 38, 0.08)); color: var(--danger-text); font-size: 0.9rem; }
+/* "Renew automatically": a plain tick box over Pay, a finger wide on a phone. */
+.pay-renew { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 10px 0 0; font-size: 0.9375rem; cursor: pointer; }
+.pay-renew[hidden] { display: none; }
+.pay-renew input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--accent, #2F6BFF); }
 .pay-reason { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 14px; padding: 10px 12px; border-radius: 8px; background: var(--blue-tint, rgba(37, 99, 235, 0.08)); color: var(--ink); font-size: 0.95rem; line-height: 1.45; }
 .pay-reason .ic { width: 18px; height: 18px; flex: none; margin-top: 2px; color: var(--blue-dark); }
 .pay-actions { display: flex; gap: 10px; flex-wrap: wrap; }

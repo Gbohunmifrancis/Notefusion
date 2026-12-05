@@ -43,12 +43,15 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
+    private readonly IBachsSubscriptions? _bachs;
 
-    public GetPlansQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
+    public GetPlansQueryHandler(
+        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _bachs = bachs;
     }
 
     public async Task<Result<IReadOnlyList<PlanDto>>> Handle(GetPlansQuery request, CancellationToken ct)
@@ -90,7 +93,11 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
         // holds a handful of rows.
         return plans
             .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
-            .Select(p => p.WithSongs())
+            .Select(p => p.WithSongs() with
+            {
+                // "Renew automatically" on the website: said per plan, the checkout decides again.
+                AutoRenew = _bachs is not null && BachsRenewals.Offered(p.Code, p.Currency, p.Interval, _bachs)
+            })
             .ToList();
     }
 }

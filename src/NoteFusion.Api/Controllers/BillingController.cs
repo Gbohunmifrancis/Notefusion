@@ -77,7 +77,7 @@ public sealed class BillingController : ApiControllerBase
     [HttpPost("checkout")]
     [EnableRateLimiting(AuthRateLimiting.Billing)]
     public async Task<IActionResult> Checkout(CheckoutBody body, CancellationToken ct)
-        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey), ct));
+        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey, body.AutoRenew), ct));
 
     /// <summary>
     /// The https landing page hosted checkout returns the browser to, whose only job is to hand off to
@@ -138,6 +138,20 @@ public sealed class BillingController : ApiControllerBase
     public async Task<IActionResult> Cancel(CancellationToken ct)
         => HandleNoContent(await _sender.Send(new CancelSubscriptionCommand(), ct));
 
+    /// <summary>
+    /// Stops the caller's website membership from renewing by itself ("Renew automatically"): Bachs stops charging when
+    /// the current cycle ends, and the time already paid for runs to its end. <c>choir: true</c> stops the choir plan
+    /// they direct instead of their Pro. 204 once Bachs has stopped it; 404 <c>BILLING_NOTHING_RENEWS</c> when nothing
+    /// renews; <c>BILLING_STOP_AUTO_RENEW_FAILED</c> when Bachs could not be reached (nothing changed, try again).
+    /// </summary>
+    [HttpPost("auto-renew/stop")]
+    [EnableRateLimiting(AuthRateLimiting.Billing)]
+    public async Task<IActionResult> StopAutoRenew(StopAutoRenewBody? body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new StopAutoRenewCommand(body?.Choir ?? false), ct));
+
+    /// <summary>Body for stopping auto-renew: <c>choir</c> picks the choir plan the caller directs.</summary>
+    public sealed record StopAutoRenewBody(bool Choir = false);
+
     /// <summary>Total revenue balance, summed from the immutable ledger. Admin only.</summary>
     [HttpGet("ledger-balance")]
     [Authorize(Policy = AuthorizationPolicies.Admin)]
@@ -148,8 +162,11 @@ public sealed class BillingController : ApiControllerBase
     /// Body for a checkout request (plan chosen by id; provider is picked server-side). <c>Client</c> is
     /// optional; <c>"web"</c> returns the browser to the website after paying instead of to the app. <c>OfferKey</c>
     /// (optional) asks for a live seasonal offer's price; 409 <c>BILLING_OFFER_ENDED</c> when it no longer applies.
+    /// <c>AutoRenew</c> (website only, a plan whose <c>autoRenew</c> is true, never with an offer) opens a card
+    /// subscription Bachs charges every cycle: 400 <c>BILLING_AUTO_RENEW_NOT_AVAILABLE</c> where it is not offered, 409
+    /// <c>BILLING_ALREADY_RENEWS</c> beside a plan of the same kind that already renews.
     /// </summary>
-    public sealed record CheckoutBody(Guid PlanId, string? Client = null, string? OfferKey = null);
+    public sealed record CheckoutBody(Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false);
 
     /// <summary>
     /// Body for a checkout's exit: seconds the payment page was open by the client's clock, and the one-tap reason

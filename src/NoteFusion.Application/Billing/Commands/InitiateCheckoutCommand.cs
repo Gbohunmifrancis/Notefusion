@@ -33,7 +33,12 @@ namespace NoteFusion.Application.Billing.Commands;
 /// client shows the usual price. A checkout opened at the offer price keeps it for the reuse window, even past the end.
 /// Without a key the plan's own price, and only checkouts opened at it are reused: the two never share a session.
 /// </param>
-public sealed record InitiateCheckoutCommand(Guid PlanId, string? Client = null, string? OfferKey = null)
+/// <param name="AutoRenew">
+/// "Renew automatically" ticked on the website: a Bachs subscription on the card, charged again every cycle, instead of a
+/// one-off. Only for the plans <see cref="BachsRenewals.Offered"/> names (dollar Pro and choir, standard prices), from the
+/// website, at the plan's own price (never an offer's), and never beside a plan of the same kind that already renews.
+/// </param>
+public sealed record InitiateCheckoutCommand(Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false)
     : IRequest<Result<CheckoutSessionDto>>;
 
 public sealed class InitiateCheckoutCommandValidator : AbstractValidator<InitiateCheckoutCommand>
@@ -51,6 +56,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     private readonly BillingSettings _settings;
     private readonly IEmailSender _email;
     private readonly IClientTimeZone? _timeZone;
+    private readonly IBachsSubscriptions? _bachs;
 
     public InitiateCheckoutCommandHandler(
         IApplicationDbContext db,
@@ -59,7 +65,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         IDateTimeProvider clock,
         BillingSettings settings,
         IEmailSender email,
-        IClientTimeZone? timeZone = null)
+        IClientTimeZone? timeZone = null,
+        IBachsSubscriptions? bachs = null)
     {
         _db = db;
         _currentUser = currentUser;
@@ -68,6 +75,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         _settings = settings;
         _email = email;
         _timeZone = timeZone;
+        _bachs = bachs;
     }
 
     public async Task<Result<CheckoutSessionDto>> Handle(InitiateCheckoutCommand request, CancellationToken ct)
@@ -158,6 +166,18 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         }
         var offerId = offer?.Id;
 
+        // "Renew automatically": a Bachs subscription, so only where one can be opened (the website, a plan mapped to a
+        // recurring product, the plan's own price: a subscription bills its catalog price, never an offer's), and never
+        // a second one beside a plan of the same kind that already renews, which would charge twice for one period.
+        var autoRenew = request.AutoRenew;
+        if (autoRenew)
+        {
+            if (!IsWebClient(request.Client) || offer is not null || _bachs is null || !BachsRenewals.Offered(plan, _bachs))
+                return BillingErrors.AutoRenewNotAvailable;
+            if (await BachsRenewals.RenewingAsync(_db, userId, plan.IsChoir, ct) is not null)
+                return BillingErrors.AlreadyRenews;
+        }
+
         // Retry-safe: an existing in-flight checkout for this user+plan is reused, so tapping "Upgrade"
         // twice returns the same session instead of opening a second charge. Only one opened at the same price:
         // a checkout at the offer's price and one at the plan's own are never handed out for each other, and one at
@@ -167,6 +187,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             .Where(t => t.UserId == userId
                         && t.PlanId == plan.Id
                         && t.OfferId == offerId
+                        && t.AutoRenew == autoRenew
                         && t.Status == PaymentStatus.Processing
                         && t.CheckoutUrl != null)
             .OrderByDescending(t => t.CreatedAtUtc)
@@ -224,6 +245,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         if (gatewayResult.IsFailure)
             return BillingErrors.GatewayInitiationFailed;
         var gateway = gatewayResult.Value;
+        if (autoRenew && gateway.Provider != PaymentProvider.Bachs)
+            return BillingErrors.AutoRenewNotAvailable;
 
         var now = _clock.UtcNow;
 
@@ -245,6 +268,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                         && t.Provider == gateway.Provider
                         && t.AmountMinor == amountMinor
                         && t.OfferId == offerId
+                        && t.AutoRenew == autoRenew
                         && t.Currency == plan.Currency);
         pending = fromWeb
             ? pending.Where(t => t.IdempotencyKey.EndsWith(WebKeySuffix))
@@ -254,7 +278,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             .FirstOrDefaultAsync(ct);
 
         if (transaction is null)
-            transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, now, ct);
+            transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, now, ct);
 
         for (var attempt = 1; ; attempt++)
         {
@@ -262,13 +286,11 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                 new GatewayInitiationRequest(
                     transaction.Reference, transaction.AmountMinor, plan.Currency, user.Email,
                     CallbackUrlFor(request.Client, _settings.CheckoutCallbackUrl),
-                    // Every plan is a single charge for one period, priced from our own plan row. Bachs
-                    // subscription checkouts must be paid by a card it can save, and this account offers
-                    // no card method for USD, so a recurring session is refused outright
-                    // (CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD); Paystack is initialised as a plain transaction
-                    // either way. A one-off needs no catalog product, so changing a price is a plan-row
-                    // change and nothing else.
-                    Recurring: false,
+                    // A one-off unless "Renew automatically" was ticked: a single charge for one period, priced from
+                    // our own plan row, so changing a price is a plan-row change and nothing else. A renewing one is
+                    // a Bachs subscription on its recurring catalog product (card only), whose catalog price the
+                    // verification holds to the amount recorded here.
+                    Recurring: transaction.AutoRenew,
                     transaction.IdempotencyKey, plan.Code,
                     user.FullName),
                 ct);
@@ -301,7 +323,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             // the same two hours later, after refusing every attempt in between.)
             if (initiation.Error.Type == ErrorType.Conflict && attempt == 1)
             {
-                transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, _clock.UtcNow, ct);
+                transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, _clock.UtcNow, ct);
                 continue;
             }
 
@@ -321,8 +343,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     /// suffix records which client started it, for the narrowing in <see cref="Handle"/>.
     /// </summary>
     private async Task<PaymentTransaction> OpenRowAsync(
-        Guid userId, Plan plan, PaymentProvider provider, long amountMinor, bool fromWeb, Guid? offerId, DateTime now,
-        CancellationToken ct)
+        Guid userId, Plan plan, PaymentProvider provider, long amountMinor, bool fromWeb, Guid? offerId, bool autoRenew,
+        DateTime now, CancellationToken ct)
     {
         var reference = $"NF_{Guid.NewGuid():N}";
         var transaction = PaymentTransaction.Create(
@@ -330,7 +352,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             fromWeb ? $"checkout:{reference}{WebKeySuffix}" : $"checkout:{reference}", reference,
             amountMinor, plan.Currency, now,
             fromWeb ? CheckoutClient.Web : CheckoutClient.Phone,
-            offerId);
+            offerId,
+            autoRenew);
 
         _db.PaymentTransactions.Add(transaction);
         await _db.SaveChangesAsync(ct);

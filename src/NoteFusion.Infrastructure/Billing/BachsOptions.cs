@@ -46,6 +46,13 @@ public sealed class BachsOptions
     public Dictionary<string, string> ProductMap { get; init; } = [];
 
     /// <summary>
+    /// Offers "Renew automatically" on the website for the plans <see cref="ProductMap"/> names (<c>Bachs__AutoRenew</c>,
+    /// off unless set): such a checkout opens a Bachs subscription on the card, which Bachs charges again every cycle.
+    /// Off, every checkout is a one-off as before, and subscriptions already open still renew and are still followed.
+    /// </summary>
+    public bool AutoRenew { get; init; }
+
+    /// <summary>
     /// How far a webhook's signed timestamp may be from our clock, in seconds. Bounds replay of a
     /// captured (validly signed) delivery; 300s matches Bachs' documented default and leaves room for
     /// ordinary clock skew.

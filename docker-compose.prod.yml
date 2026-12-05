@@ -217,6 +217,10 @@ services:
       Bachs__ProductMap__pro_yearly_usd: ${Bachs__ProductMap__pro_yearly_usd:-}
       Bachs__ProductMap__pro_monthly: ${Bachs__ProductMap__pro_monthly:-}
       Bachs__ProductMap__pro_yearly: ${Bachs__ProductMap__pro_yearly:-}
+      Bachs__ProductMap__choir_monthly_usd: ${Bachs__ProductMap__choir_monthly_usd:-}
+      Bachs__ProductMap__choir_yearly_usd: ${Bachs__ProductMap__choir_yearly_usd:-}
+      # "Renew automatically" on the website for the plans mapped above (docs/DEPLOYMENT.md §1.1); off by default.
+      Bachs__AutoRenew: ${Bachs__AutoRenew:-false}
       Paystack__BaseUrl: ${Paystack__BaseUrl:-https://api.paystack.co}
       Paystack__SecretKey: ${Paystack__SecretKey}
       Paystack__WebhookSecret: ${Paystack__WebhookSecret:-}

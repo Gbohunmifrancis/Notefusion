@@ -50,6 +50,7 @@ public sealed class DeleteAccountRequestCommandHandler
     private readonly AuthSettings _authSettings;
     private readonly IQuotaGate _gate;
     private readonly ILogger<DeleteAccountRequestCommandHandler> _logger;
+    private readonly IBachsSubscriptions? _bachs;
 
     public DeleteAccountRequestCommandHandler(
         IApplicationDbContext db,
@@ -58,8 +59,10 @@ public sealed class DeleteAccountRequestCommandHandler
         IDateTimeProvider clock,
         AuthSettings authSettings,
         IQuotaGate gate,
-        ILogger<DeleteAccountRequestCommandHandler> logger)
+        ILogger<DeleteAccountRequestCommandHandler> logger,
+        IBachsSubscriptions? bachs = null)
     {
+        _bachs = bachs;
         _gate = gate;
         _db = db;
         _hasher = hasher;
@@ -199,6 +202,8 @@ public sealed class DeleteAccountRequestCommandHandler
         // Closed, not erased: kept for AccountClosure.GraceDays, in which only an admin can restore it (DeleteMyAccountCommand).
         await Me.AccountClosure.CloseAsync(_db, user, "web", _clock.UtcNow, ct);
         await _db.SaveChangesAsync(ct);
+        if (!await Billing.BachsRenewals.StopForClosedAccountAsync(_db, _bachs, user.Id, _clock.UtcNow, ct))
+            _logger.LogWarning("User {UserId}'s renewing plan could not be stopped at closing; its next Bachs event stops it.", user.Id);
 
         _logger.LogInformation("User {UserId} ({Email}) closed their account via the web portal. Reason: {Reason}",
             user.Id, user.Email, reason ?? "None specified");

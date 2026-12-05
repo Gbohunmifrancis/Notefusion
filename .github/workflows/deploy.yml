@@ -226,6 +226,10 @@ jobs:
           BACHS__PRODUCTMAP__PRO_YEARLY_USD: ${{ secrets.BACHS__PRODUCTMAP__PRO_YEARLY_USD }}
           BACHS__PRODUCTMAP__PRO_MONTHLY: ${{ secrets.BACHS__PRODUCTMAP__PRO_MONTHLY }}
           BACHS__PRODUCTMAP__PRO_YEARLY: ${{ secrets.BACHS__PRODUCTMAP__PRO_YEARLY }}
+          BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD: ${{ secrets.BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD }}
+          BACHS__PRODUCTMAP__CHOIR_YEARLY_USD: ${{ secrets.BACHS__PRODUCTMAP__CHOIR_YEARLY_USD }}
+          # "Renew automatically" at the website's checkout for the mapped plans: off unless the variable is "true".
+          BACHS_AUTO_RENEW: ${{ vars.BACHS_AUTO_RENEW }}
           # ── Paystack ──────────────────────────────────────────────────────────
           PAYSTACK__SECRETKEY: ${{ secrets.PAYSTACK__SECRETKEY }}
           PAYSTACK__BASEURL: ${{ secrets.PAYSTACK__BASEURL }}
@@ -393,6 +397,7 @@ jobs:
             BILLING__DEFAULTPROVIDER,BILLING__CHECKOUTCALLBACKURL,
             BACHS__BASEURL,BACHS__SECRETKEY,BACHS__WEBHOOKSECRET,BACHS__SUPPORTEDCURRENCIES,
             BACHS__PRODUCTMAP__PRO_MONTHLY_USD,BACHS__PRODUCTMAP__PRO_YEARLY_USD,BACHS__PRODUCTMAP__PRO_MONTHLY,BACHS__PRODUCTMAP__PRO_YEARLY,
+            BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD,BACHS__PRODUCTMAP__CHOIR_YEARLY_USD,BACHS_AUTO_RENEW,
             PAYSTACK__SECRETKEY,PAYSTACK__BASEURL,PAYSTACK__SUPPORTEDCURRENCIES,PAYSTACK__WEBHOOKSECRET,
             FLUTTERWAVE__BASEURL,FLUTTERWAVE__SECRETKEY,FLUTTERWAVE__WEBHOOKSECRET,FLUTTERWAVE__SUPPORTEDCURRENCIES,SQUAD__BASEURL,
             GOOGLEPLAY__SERVICEACCOUNTJSON,GOOGLEPLAY__PUSHSERVICEACCOUNT,GOOGLEPLAY__PUSHAUDIENCE,
@@ -539,6 +544,9 @@ jobs:
             Bachs__ProductMap__pro_yearly_usd="${BACHS__PRODUCTMAP__PRO_YEARLY_USD}"
             Bachs__ProductMap__pro_monthly="${BACHS__PRODUCTMAP__PRO_MONTHLY}"
             Bachs__ProductMap__pro_yearly="${BACHS__PRODUCTMAP__PRO_YEARLY}"
+            Bachs__ProductMap__choir_monthly_usd="${BACHS__PRODUCTMAP__CHOIR_MONTHLY_USD}"
+            Bachs__ProductMap__choir_yearly_usd="${BACHS__PRODUCTMAP__CHOIR_YEARLY_USD}"
+            Bachs__AutoRenew="${BACHS_AUTO_RENEW:-false}"
             Paystack__SecretKey="${PAYSTACK__SECRETKEY}"
             Paystack__BaseUrl="${PAYSTACK__BASEURL:-https://api.paystack.co}"
             Paystack__SupportedCurrencies="${PAYSTACK__SUPPORTEDCURRENCIES:-NGN}"

@@ -2108,10 +2108,12 @@
     var soon = !play && !proViaChoir() ? daysLeft() : null, ended = lapsedOn();
     $("acct-sub-note").textContent = isPro()
       ? periodLine() + (play ? " " + playLine() : sub && (sub.isLifetime || sub.isGift) ? ""
+        : webRenews() ? " " + renewLine()
         : soon !== null ? " " + (soon < 1 ? "That's today" : soon === 1 ? "That's tomorrow" : "That's in " + soon + " days") + ": add time to keep it."
         : " Nothing renews by itself; add time whenever you like.")
       : play ? playLine()
       : (ended ? "Your Pro ended on " + longDate(ended) + ". " : "") + "Pro adds 20 songs a month, full songs up to six minutes, four-part harmony and every download format.";
+    webRenews() ? show($("acct-stop-renew")) : hide($("acct-stop-renew"));
     $("acct-upgrade-label").textContent = play ? (sub.paymentIssue ? "Fix it in Google Play" : "Manage in Google Play")
       : isPro() ? (sub && (sub.isLifetime || sub.isGift) ? "My membership" : "Add another month") : "See the plans";
     var since = me && (me.createdAtUtc || me.createdAt);
@@ -2706,6 +2708,32 @@
       ? "Google Play charges you again at the end of each period until you cancel there. Receipts come from Google Play."
       : "You cancelled in Google Play. Pro stays on until the end of the period you paid for.";
   }
+  /**
+   * Pro bought on the website with "Renew automatically": Bachs charges the card at the end of each period (API
+   * SubscriptionDto.autoRenews with billedThrough "web"; renewsOnUtc the next charge, paymentIssue "retrying" while a
+   * renewal is being tried again).
+   */
+  function webRenews() { return !!(sub && sub.billedThrough === "web" && sub.autoRenews); }
+  function renewLine() {
+    if (sub.paymentIssue === "retrying") return "We couldn't charge your card for the next period and will try again over the next few days. If it keeps failing, Pro ends when your paid time does.";
+    return (sub.renewsOnUtc ? "Renews automatically on " + longDate(sub.renewsOnUtc) : "Renews automatically at the end of each period")
+      + " on your card. Stop auto-renew whenever you like; you keep the time you've paid for.";
+  }
+  /** Stops a renewal at the end of the period paid for (POST /api/billing/auto-renew/stop); nothing is refunded or cut short. */
+  function stopAutoRenew() {
+    confirmDialog("Stop auto-renew?",
+      "Your card won't be charged again. Pro stays on until " + (sub && sub.currentPeriodEndUtc ? longDate(sub.currentPeriodEndUtc) : "the end of the time you've paid for") + ", and you can add time whenever you like.",
+      "Stop auto-renew", function () {
+        track("Auto-renew: stopped");
+        request("/api/billing/auto-renew/stop", { method: "POST", body: {} })
+          .then(function () { showToast("Auto-renew is off. Pro stays on until the end of your period."); return refreshUsage(); })
+          .catch(function (err) {
+            showToast((err instanceof ApiError && err.message) || "That didn't go through. Check your connection and try again.");
+            refreshUsage();
+          });
+      });
+  }
+  $("acct-stop-renew").addEventListener("click", stopAutoRenew);
   /** Google's page for the subscription: cancel, change card, switch plan. */
   function openPlayManage() {
     track("Opened Google Play subscriptions");
@@ -2723,7 +2751,7 @@
     var singer = proViaChoir() && sub.choirRole === "member";
     if (singer) $("upgrade-pro-period").textContent = "Pro through " + sub.choirName + ". " + periodLine() + " Your choir director renews it.";
     var play = playBilled();
-    $("upgrade-pro-note").textContent = play ? playLine()
+    $("upgrade-pro-note").textContent = play ? playLine() : webRenews() && !proViaChoir() ? renewLine()
       : "Each payment covers one period and nothing renews without you. Add more time whenever you like; it starts when your current time ends. Receipts come by email.";
     if (play) label($("upgrade-extend"), "arrow-right", sub.paymentIssue ? "Fix it in Google Play" : "Manage in Google Play");
     else label($("upgrade-extend"), "plus", proViaChoir() ? (singer ? "Get Pro of my own" : "Add choir time") : "Add more Pro time");
@@ -6822,6 +6850,18 @@
       var fine = document.createElement("p"); fine.className = "pay-fine";
       // A checkout that will not open says so here, above the button, not in the page behind the dialog.
       var payError = document.createElement("p"); payError.className = "pay-error"; payError.setAttribute("role", "alert"); payError.hidden = true;
+      // "Renew automatically" (Bachs subscriptions): offered only where the API says a plan can renew (standard dollar Pro
+      // and choir, on a card), never at an offer's price (Bachs gives recurring products no discount) nor for Pro that
+      // already renews. Off until ticked: a payment that repeats is the payer's own choice.
+      var renew = false;
+      var renewBox = document.createElement("label"); renewBox.className = "pay-renew"; renewBox.hidden = true;
+      var renewTick = document.createElement("input"); renewTick.type = "checkbox";
+      var renewText = document.createElement("span");
+      renewBox.appendChild(renewTick); renewBox.appendChild(renewText);
+      renewTick.addEventListener("change", function () { renew = renewTick.checked; track(renew ? "Auto-renew: ticked" : "Auto-renew: unticked"); renderCta(); });
+      function renewable(plan) {
+        return !!plan.autoRenew && !offerFor(plan) && !(webRenews() && !isChoirPlan(plan));
+      }
       function renderCta() {
         if (lastPlans && lastPlans.grid === grid) lastPlans.chosenId = chosen.id;
         cta.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>';
@@ -6829,7 +6869,13 @@
         // Under an offer, its price ("Pay $6.99 for 1 month of Pro").
         var span = isLifetimePlan(chosen) ? "" : "1 " + (isYearly(chosen) ? "year" : "month");
         var offered = offerFor(chosen), cost = offered ? money({ amountMinor: offered, currency: chosen.currency }) : money(chosen);
-        cta.appendChild(document.createTextNode(isSinglePlan(chosen)
+        var renewing = renew && renewable(chosen), every = isYearly(chosen) ? "year" : "month";
+        renewBox.hidden = !renewable(chosen);
+        renewTick.checked = renewing;
+        renewText.textContent = "Renew automatically every " + every + " (card only; stop any time)";
+        cta.appendChild(document.createTextNode(renewing
+          ? "Subscribe — " + money(chosen) + " a " + every
+          : isSinglePlan(chosen)
           ? "Buy this song — " + money(chosen)
           : isChoirPlan(chosen)
             ? (leadsChoir() ? "Add choir time — " : "Start your choir — ") + money(chosen) + " for " + span
@@ -6837,7 +6883,9 @@
         fine.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg>';
         // Adding time: the date it would run to, so a member sees what the payment buys before paying.
         var until = extendedEnd(chosen);
-        fine.appendChild(document.createTextNode(isSinglePlan(chosen)
+        fine.appendChild(document.createTextNode(renewing
+          ? "Secure checkout. Your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account; stopping keeps the time you've paid for."
+          : isSinglePlan(chosen)
           ? "Secure checkout. One payment, one transcription that never expires."
           : until
             ? "Secure checkout. It starts when your current time ends: " + (isChoirPlan(chosen) ? "your choir's Pro" : "Pro") + " until " + longDate(until) + ". Nothing renews without you."
@@ -6950,7 +6998,7 @@
       renderCta();
       cta.addEventListener("click", function () {
         if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
-        checkout(chosen, cta);
+        checkout(chosen, cta, { autoRenew: renew && renewable(chosen) });
       });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
@@ -6958,7 +7006,7 @@
       // Who to ask and the terms, beside Pay (board m-ux-medium W3f).
       var help = document.createElement("p"); help.className = "pay-help";
       help.innerHTML = 'Help &amp; refunds: <span><a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>';
-      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
+      foot.appendChild(payError); foot.appendChild(renewBox); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
       grid.appendChild(options); grid.appendChild(foot);
       syncOfferLine();
     }).catch(function () {
@@ -7025,6 +7073,7 @@
     // the offer has ended for them (BILLING_OFFER_ENDED).
     var body = { planId: plan.id, client: "web" }, offerAsked = offerFor(plan) ? offerNow : null;
     if (offerAsked) body.offerKey = offerAsked.key;
+    else if (opts.autoRenew) body.autoRenew = true;
     request("/api/billing/checkout", { method: "POST", body: body })
       .then(function (session) {
         if (!session || !trustedCheckout(session.checkoutUrl)) throw new ApiError(502, { code: "BILLING_CHECKOUT_URL" });
