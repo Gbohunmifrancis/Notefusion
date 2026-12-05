@@ -35,7 +35,6 @@ import {
   type AdminOffer,
   type OfferChange,
   type OfferInterval,
-  type OfferPriceSet,
   type OfferRound,
   type OfferTemplate,
   type OfferTemplateDefaults,
@@ -149,7 +148,6 @@ function openOffer(offers: AdminOffer[], chosen: string | null): AdminOffer {
 function Offers({ offers, chosen, onChoose }: { offers: AdminOffer[]; chosen: string | null; onChoose: (id: string) => void }) {
   const offer = openOffer(offers, chosen);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
-  const [priceSet, setPriceSet] = useState<OfferPriceSet>("standard");
   const [wordsDirty, setWordsDirty] = useState(false);
   const [lastCallDirty, setLastCallDirty] = useState(false);
   const [round, setRound] = useState<OfferRound>("launch");
@@ -172,8 +170,6 @@ function Offers({ offers, chosen, onChoose }: { offers: AdminOffer[]; chosen: st
         </div>
         <OfferPreviewPanel
           offer={offer}
-          priceSet={priceSet}
-          onPriceSet={setPriceSet}
           wordsDirty={round === "lastCall" ? lastCallDirty : wordsDirty}
           round={offer.send ? round : "launch"}
           onRound={offer.send ? setRound : undefined}
@@ -640,24 +636,22 @@ function OfferCard({ offer, onConfirm }: { offer: AdminOffer; onConfirm: (reques
         </div>
 
         <div className="overflow-hidden rounded-[8px] border border-border">
-          <div className="hidden grid-cols-[28px_minmax(0,1fr)_140px_140px] items-center gap-2 bg-muted/50 px-3 py-2 text-[11.5px] font-medium text-faint sm:grid">
+          <div className="hidden grid-cols-[28px_minmax(0,1fr)_280px] items-center gap-2 bg-muted/50 px-3 py-2 text-[11.5px] font-medium text-faint sm:grid">
             <span />
             <span>Plan</span>
-            <span>Standard dollars</span>
-            <span>Regional dollars</span>
+            <span>Dollars</span>
           </div>
           {INTERVALS.map(({ interval, name, field }, index) => {
             const included = offer[field];
             const std = priceOf(offer, interval, "standard");
-            const reg = priceOf(offer, interval, "regional");
             const cell = (plan: typeof std) => (plan ? `${formatPrice(plan.amountMinor)} → ${formatPrice(plan.offerAmountMinor)}` : "—");
-            const priced = std !== null || reg !== null;
+            const priced = std !== null;
             const checkboxId = `${percentId}-${interval}`;
             return (
               <div
                 key={interval}
                 className={cn(
-                  "grid grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-3 py-2.5 text-[13px] sm:grid-cols-[28px_minmax(0,1fr)_140px_140px]",
+                  "grid grid-cols-[28px_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 px-3 py-2.5 text-[13px] sm:grid-cols-[28px_minmax(0,1fr)_280px]",
                   index > 0 && "border-t border-border",
                   "sm:border-t sm:border-border",
                 )}
@@ -682,13 +676,10 @@ function OfferCard({ offer, onConfirm }: { offer: AdminOffer; onConfirm: (reques
                 {included || priced ? (
                   <>
                     <span className={cn("hidden tabular-nums sm:block", included ? "text-foreground" : "text-faint")}>{cell(std)}</span>
-                    <span className={cn("hidden tabular-nums sm:block", included ? "text-muted-foreground" : "text-faint")}>{cell(reg)}</span>
-                    <span className="col-start-2 text-xs tabular-nums text-muted-foreground sm:hidden">
-                      {cell(std)} · regional {cell(reg)}
-                    </span>
+                    <span className="col-start-2 text-xs tabular-nums text-muted-foreground sm:hidden">{cell(std)}</span>
                   </>
                 ) : (
-                  <span className="col-start-2 text-xs text-faint sm:col-span-2 sm:col-start-3">Not in this offer</span>
+                  <span className="col-start-2 text-xs text-faint sm:col-start-3">Not in this offer</span>
                 )}
               </div>
             );

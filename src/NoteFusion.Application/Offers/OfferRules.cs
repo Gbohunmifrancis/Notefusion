@@ -103,7 +103,10 @@ public static class OfferSeason
             ? Task.FromResult(true)
             : FeatureFlags.IsOnForEveryoneAsync(db, utcNow, offer.Template, ct);
 }
-/// <summary>Which plans an offer lowers: Pro Monthly and Pro Yearly in dollars (standard and regional), never naira, choir or one song.</summary>
+/// <summary>
+/// Which plans an offer lowers: Pro Monthly and Pro Yearly in dollars, never naira, choir or one song. The regional set
+/// is retired, so its plans are no longer on sale; <see cref="Regional"/> only names the set of past sales made in it.
+/// </summary>
 public static class OfferPlans
 {
     public const string Standard = "standard";
@@ -133,7 +136,6 @@ public static class OfferPlans
             : PlanEligibility.TierFor(country) switch
             {
                 PlanEligibility.Tier.Naira => null,
-                PlanEligibility.Tier.RegionalDollar => Regional,
                 _ => Standard,
             };
 

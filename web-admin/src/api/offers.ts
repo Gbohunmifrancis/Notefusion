@@ -15,7 +15,7 @@ export type OfferTemplate = "halloween" | "christmas" | "blackfriday";
 /** `draft`: off. `scheduled`: on, before its start. `running`: on and live. `ended`: every person's midnight has passed. */
 export type OfferState = "draft" | "scheduled" | "running" | "ended";
 
-/** Which dollar price set: `standard`, or `regional` (the lower-income markets' `_regional` plans). */
+/** Which dollar price set: `standard`, or `regional` (the `_regional` plans, retired 5 Dec 2026; only past sales name it). */
 export type OfferPriceSet = "standard" | "regional";
 
 export type OfferInterval = "Monthly" | "Yearly";

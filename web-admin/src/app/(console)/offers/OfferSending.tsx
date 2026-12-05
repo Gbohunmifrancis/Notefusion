@@ -108,7 +108,6 @@ function Audience({
 }) {
   const id = useId();
   const standard = setPrices(offer, "standard");
-  const regional = setPrices(offer, "regional");
   const order = ["lapsed Pro first", "then free accounts by how recently they used NoteFusion", ...(choice.proNow ? ["then Pro now"] : [])];
 
   return (
@@ -135,8 +134,7 @@ function Audience({
           </p>
           {audience.total > 0 && (
             <p className="text-xs text-muted-foreground">
-              {formatCount(audience.bySet.standard)} see standard prices{standard ? ` (${standard})` : ""} and{" "}
-              {formatCount(audience.bySet.regional)} regional{regional ? ` (${regional})` : ""}
+              All on dollar prices{standard ? ` (${standard})` : ""}
             </p>
           )}
         </div>

@@ -50,8 +50,9 @@ public class OfferPricingAndCheckoutTests
 
         var offer = (await Current(h, user: null, zone: "America/Los_Angeles")).Offer!;
 
-        Assert.Equal(new[] { plans.RegionalMonthly.Id, plans.RegionalYearly.Id }, offer.Plans.Select(p => p.PlanId));
-        Assert.Equal(new long[] { 349, 2_799 }, offer.Plans.Select(p => p.OfferAmountMinor));
+        // Once regional: one international price.
+        Assert.Equal(new[] { plans.Monthly.Id, plans.Yearly.Id }, offer.Plans.Select(p => p.PlanId));
+        Assert.Equal(new long[] { 699, 5_500 }, offer.Plans.Select(p => p.OfferAmountMinor));
         Assert.Equal(new DateTime(2026, 11, 1, 7, 0, 0, DateTimeKind.Utc), offer.EndsAtUtc);
     }
 
@@ -72,7 +73,7 @@ public class OfferPricingAndCheckoutTests
     }
 
     [Fact]
-    public async Task A_regional_account_sees_its_own_set_and_its_own_midnight()
+    public async Task A_once_regional_account_sees_the_standard_set_and_its_own_midnight()
     {
         using var h = new TestHarness(Midweek);
         var plans = AddPlans(h);
@@ -81,7 +82,7 @@ public class OfferPricingAndCheckoutTests
 
         var offer = (await Current(h, kofi, zone: "Pacific/Auckland")).Offer!;
 
-        Assert.Equal(new[] { plans.RegionalMonthly.Id, plans.RegionalYearly.Id }, offer.Plans.Select(p => p.PlanId));
+        Assert.Equal(new[] { plans.Monthly.Id, plans.Yearly.Id }, offer.Plans.Select(p => p.PlanId));
         // The account's own zone, not the request's.
         Assert.Equal(new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc), offer.EndsAtUtc);
     }
@@ -232,13 +233,14 @@ public class OfferPricingAndCheckoutTests
         var gateway = new FakeGateway();
 
         Assert.True((await Checkout(h, grace, gateway, new InitiateCheckoutCommand(plans.Yearly.Id, "web", "halloween-2026"))).IsSuccess);
-        Assert.True((await Checkout(h, kofi, gateway, new InitiateCheckoutCommand(plans.RegionalMonthly.Id, "web", " Halloween-2026 "))).IsSuccess);
+        Assert.True((await Checkout(h, kofi, gateway, new InitiateCheckoutCommand(plans.Monthly.Id, "web", " Halloween-2026 "))).IsSuccess);
+        Assert.False((await Checkout(h, kofi, gateway, new InitiateCheckoutCommand(plans.RegionalMonthly.Id, "web", "halloween-2026"))).IsSuccess);
 
         var graceTx = h.Db.PaymentTransactions.Single(t => t.UserId == grace.Id);
         Assert.Equal((5_500L, (Guid?)offer.Id), (graceTx.AmountMinor, graceTx.OfferId));
         var kofiTx = h.Db.PaymentTransactions.Single(t => t.UserId == kofi.Id);
-        Assert.Equal((349L, (Guid?)offer.Id), (kofiTx.AmountMinor, kofiTx.OfferId));
-        Assert.Equal(new long[] { 5_500, 349 }, gateway.Initiated.Select(i => i.AmountMinor));
+        Assert.Equal((699L, (Guid?)offer.Id), (kofiTx.AmountMinor, kofiTx.OfferId));
+        Assert.Equal(new long[] { 5_500, 699 }, gateway.Initiated.Select(i => i.AmountMinor));
     }
 
     [Fact]

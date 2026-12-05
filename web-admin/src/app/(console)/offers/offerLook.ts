@@ -84,13 +84,6 @@ export function priceOf(offer: AdminOffer, interval: OfferInterval, set: OfferPr
   return offer.plans.find((plan) => plan.interval === interval && plan.set === set) ?? null;
 }
 
-/** The set's headline offer price for the toggles: monthly when it is in the offer, else yearly. */
-export function headlinePrice(offer: AdminOffer, set: OfferPriceSet): string | null {
-  const plan =
-    (offer.includesMonthly ? priceOf(offer, "Monthly", set) : null) ?? (offer.includesYearly ? priceOf(offer, "Yearly", set) : null);
-  return plan ? formatPrice(plan.offerAmountMinor) : null;
-}
-
 /** The set's offer prices in the offer's plans, "$6.99, $55". */
 export function setPrices(offer: AdminOffer, set: OfferPriceSet): string {
   const intervals: OfferInterval[] = [

@@ -183,8 +183,8 @@ A standard-dollar Pro or choir plan bought on the website renews by itself: for 
 API marks `autoRenew` there is no box to tick, the plans dialog says "Subscribe, $9.99 a month"
 and "Renews automatically …" under it, and the checkout is a Bachs subscription checkout (`product_cart` with the
 plan's recurring product, `payment_method_types: ["USD_CARD"]`: Bachs bills subscriptions on
-USD cards only). Never offered on the phone (Google Play's rules), for the regional or naira
-sets, the one-song purchase, packs, or at an offer's price (Bachs gives recurring products no
+USD cards only). Never offered on the phone (Google Play's rules), for the naira
+set, the one-song purchase, packs, or at an offer's price (Bachs gives recurring products no
 discount). Code: `Application/Billing/BachsRenewals.cs`, `BachsSubscription` rows,
 `Infrastructure/Billing/BachsSubscriptionsClient.cs`.
 
@@ -269,8 +269,8 @@ service account every purchase answers "try again" and stays safe with Google, a
 at all: until `GooglePlay__ServiceAccountJson` is set (`GET /api/billing/google-play/status`) and Play sells the
 products, Android keeps the website's checkout (Paystack, Bachs).
 
-**Play Console › Monetize › Products** (prices per country as on the website: ₦ in Nigeria, the regional $ set in the
-regional markets, standard $ elsewhere):
+**Play Console › Monetize › Products** (prices per country as on the website: ₦ in Nigeria, the standard $ set everywhere
+else; the regional $ set was retired on 5 December 2026, so set those countries to the standard prices too):
 
 | Product id | Kind | Base plans |
 |------------|------|------------|
@@ -544,7 +544,7 @@ On Heroku: `heroku config:set Gemini__ApiKey='…' GitHub__Token='github_pat_…
 ### 3.3 Seasonal offers (Operations › Offers)
 
 An offer is a lower Pro price for a few days (Halloween, Christmas): 30% off Pro Monthly and Pro Yearly on the dollar
-plans (standard and regional; never naira, choir or one song), rounded down, from its start until midnight at the end of
+plans (never naira, choir or one song), rounded down, from its start until midnight at the end of
 its last day in each person's own time zone (the UK's when unknown). The web app and the website's pricing read it at
 `GET /api/offers/current`, and the checkout charges it when sent `offerKey` (the payment row keeps the offer's id). An
 admin creates, switches on, previews, tests and sends it in the console (`/api/admin/offers`, Admins only, behind the

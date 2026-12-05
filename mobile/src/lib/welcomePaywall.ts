@@ -44,7 +44,7 @@ type PlanLike = { interval: string; currency: string; amountMinor: number; choir
 
 /**
  * Pro's month and year in the account's own set (the server lists only its region's plans: naira for Nigeria, the
- * regional or standard dollar set elsewhere): never the one-song purchase or a choir plan, both in the currency the
+ * standard dollar set elsewhere): never the one-song purchase or a choir plan, both in the currency the
  * server lists first. Null when either is missing, and then the paywall is not shown.
  */
 export function welcomePlans<T extends PlanLike>(plans: readonly T[]): { monthly: T; yearly: T } | null {

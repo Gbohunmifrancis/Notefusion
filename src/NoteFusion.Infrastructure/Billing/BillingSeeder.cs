@@ -31,11 +31,9 @@ public sealed class BillingSeeder : IHostedService
     // this table cannot check — that the Bachs account can bill USD cards on a schedule — is the one
     // thing to confirm in the Bachs dashboard before the dollar tier goes on sale.
     //
-    // Three tiers (PlanEligibility): naira for Nigeria, the regional dollar set for the lower-income markets
-    // PlanEligibility.RegionalCountries lists (the rest of Africa, South and Southeast Asia), and the standard
-    // dollar set for everyone else. A regional code carries PlanEligibility.RegionalCodeMarker ("_regional"),
-    // which is what keeps it out of every other region's list and checkout — so a regional price change must
-    // ship as a new code that keeps the marker.
+    // Two tiers (PlanEligibility): naira for Nigeria and the standard dollar set for everyone else. International
+    // prices were made one on 5 December 2026: the regional dollar set (codes carrying "_regional", for the rest of
+    // Africa and South and Southeast Asia) is retired below.
     //
     // One song (BillingInterval.Single) is one more transcription for a free account, bought once with no
     // membership: PaymentFulfillment records it as a ledger credit the free-tier gate counts.
@@ -46,35 +44,28 @@ public sealed class BillingSeeder : IHostedService
     //
     // The Christmas carol pack (BillingInterval.CarolPack) is every carol's four parts as rehearsal tracks for an account that
     // is not Pro, bought once on the website with no membership: PaymentFulfillment records it as the ledger credit that is
-    // the access (Carols.CarolAccess). Pro and choir seats have it already. ₦5,000 / $4.99 / $2.99 regional: one Nigerian
+    // the access (Carols.CarolAccess). Pro and choir seats have it already. ₦5,000 / $4.99: one Nigerian
     // seller's parts for a single song were $4.99 in November 2026, and this is twenty carols.
     //
     // The choir plans (Seats set) are bought by a choir director: the payment opens or extends the director's
     // Choir, whose members — up to Seats singers besides the director — are Pro while it runs and share one
-    // monthly song pool (SongCredits.ChoirMonthlyPool). Same three tiers and the same marker convention.
+    // monthly song pool (SongCredits.ChoirMonthlyPool). Same two tiers.
     private static readonly (string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? Seats)[] Plans =
     [
         ("pro_monthly_ngn",          "NoteFusion Pro (Monthly)", 750_000,   "NGN", BillingInterval.Monthly, null),
         ("pro_yearly_ngn_v2",        "NoteFusion Pro (Yearly)",  6_000_000, "NGN", BillingInterval.Yearly, null),
         ("pro_monthly_usd",          "NoteFusion Pro (Monthly)", 999,       "USD", BillingInterval.Monthly, null),
         ("pro_yearly_usd",           "NoteFusion Pro (Yearly)",  7_900,     "USD", BillingInterval.Yearly, null),
-        ("pro_monthly_usd_regional", "NoteFusion Pro (Monthly)", 499,       "USD", BillingInterval.Monthly, null),
-        ("pro_yearly_usd_regional",  "NoteFusion Pro (Yearly)",  3_999,     "USD", BillingInterval.Yearly, null),
         ("one_song_ngn_v2",          "One song",                 300_000,   "NGN", BillingInterval.Single, null),
         ("one_song_usd",             "One song",                 199,       "USD", BillingInterval.Single, null),
-        ("one_song_usd_regional_v3", "One song",                 199,       "USD", BillingInterval.Single, null),
         ("notes_100_ngn",            "100 Notes credits",        450_000,   "NGN", BillingInterval.NotesPack, null),
         ("notes_100_usd",            "100 Notes credits",        499,       "USD", BillingInterval.NotesPack, null),
-        ("notes_100_usd_regional",   "100 Notes credits",        299,       "USD", BillingInterval.NotesPack, null),
         ("carols_2026_ngn",          "Christmas carol pack",     500_000,   "NGN", BillingInterval.CarolPack, null),
         ("carols_2026_usd",          "Christmas carol pack",     499,       "USD", BillingInterval.CarolPack, null),
-        ("carols_2026_usd_regional", "Christmas carol pack",     299,       "USD", BillingInterval.CarolPack, null),
         ("choir_monthly_ngn",          "NoteFusion Choir (Monthly)", 2_500_000,  "NGN", BillingInterval.Monthly, ChoirSeats),
         ("choir_yearly_ngn",           "NoteFusion Choir (Yearly)",  25_000_000, "NGN", BillingInterval.Yearly,  ChoirSeats),
         ("choir_monthly_usd",          "NoteFusion Choir (Monthly)", 1_999,      "USD", BillingInterval.Monthly, ChoirSeats),
         ("choir_yearly_usd",           "NoteFusion Choir (Yearly)",  19_900,     "USD", BillingInterval.Yearly,  ChoirSeats),
-        ("choir_monthly_usd_regional", "NoteFusion Choir (Monthly)", 999,        "USD", BillingInterval.Monthly, ChoirSeats),
-        ("choir_yearly_usd_regional",  "NoteFusion Choir (Yearly)",  9_900,      "USD", BillingInterval.Yearly,  ChoirSeats),
     ];
 
     /// <summary>Singers a choir plan seats besides the director.</summary>
@@ -98,9 +89,15 @@ public sealed class BillingSeeder : IHostedService
     //
     // No region sells a song for less than $1.99: the regional one song moved from $1.00 to $1.99 as
     // one_song_usd_regional_v3, and the naira one from ₦1,500 (about $1) to ₦3,000 as one_song_ngn_v2.
+    //
+    // The whole regional dollar set was retired on 5 December 2026, when every country outside Nigeria was given
+    // the standard dollar prices. A member on a regional plan keeps the time paid for; buying again is at the
+    // standard price.
     private static readonly string[] RetiredCodes =
         ["pro_monthly", "pro_yearly", "test_ngn_monthly", "pro_lifetime", "pro_lifetime_v2", "pro_yearly_ngn",
-         "one_song_usd_regional", "one_song_usd_regional_v2", "one_song_ngn"];
+         "one_song_usd_regional", "one_song_usd_regional_v2", "one_song_ngn",
+         "pro_monthly_usd_regional", "pro_yearly_usd_regional", "one_song_usd_regional_v3", "notes_100_usd_regional",
+         "carols_2026_usd_regional", "choir_monthly_usd_regional", "choir_yearly_usd_regional"];
 
     private readonly IServiceProvider _services;
     private readonly ILogger<BillingSeeder> _logger;

@@ -40,12 +40,13 @@ public class PlanEligibilityTests
     [InlineData(null, "pro_monthly_usd", "USD", true)]   // unknown country gets standard dollars only
     [InlineData(null, "pro_monthly_ngn", "NGN", false)]
     [InlineData(null, "pro_monthly_usd_regional", "USD", false)] // but a failed lookup is not a discount
-    [InlineData("KE", "pro_monthly_usd_regional", "USD", true)]  // Africa outside Nigeria
-    [InlineData("KE", "pro_monthly_usd", "USD", false)]
+    [InlineData("KE", "pro_monthly_usd_regional", "USD", false)] // the regional set is retired: one international price
+    [InlineData("KE", "pro_monthly_usd", "USD", true)]           // Africa outside Nigeria
     [InlineData("KE", "pro_monthly_ngn", "NGN", false)]
-    [InlineData("IN", "one_song_usd_regional_v2", "USD", true)]     // South Asia
-    [InlineData("PH", "one_song_usd_regional_v2", "USD", true)]     // Southeast Asia
-    [InlineData("IN", "one_song_usd", "USD", false)]
+    [InlineData("IN", "one_song_usd_regional_v3", "USD", false)]
+    [InlineData("PH", "one_song_usd_regional_v3", "USD", false)]
+    [InlineData("IN", "one_song_usd", "USD", true)]              // South Asia
+    [InlineData("PH", "one_song_usd", "USD", true)]              // Southeast Asia
     public void Region_decides_which_tier_is_on_offer(string? country, string code, string currency, bool offered)
     {
         Assert.Equal(offered, PlanEligibility.IsOffered(code, currency, country));

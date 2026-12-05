@@ -5,13 +5,13 @@ import { Loader2, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { getOfferPreview, sendOfferTest, type AdminOffer, type OfferPriceSet, type OfferRound } from "@/api/offers";
+import { getOfferPreview, sendOfferTest, type AdminOffer, type OfferRound } from "@/api/offers";
 import { Segmented } from "@/components/Segmented";
 import { ErrorView, LoadingView } from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 
-import { headlinePrice, offerKeys, toastOfferError } from "./offerLook";
+import { offerKeys, toastOfferError } from "./offerLook";
 
 type PreviewSize = "desktop" | "mobile";
 
@@ -31,15 +31,11 @@ const PHONE_HEIGHT = 628;
  */
 export function OfferPreviewPanel({
   offer,
-  priceSet,
-  onPriceSet,
   wordsDirty,
   round = "launch",
   onRound,
 }: {
   offer: AdminOffer;
-  priceSet: OfferPriceSet;
-  onPriceSet: (set: OfferPriceSet) => void;
   /** The words have unsaved changes: the preview and the test are the saved email. */
   wordsDirty: boolean;
   /** Which email: the offer's, or its last call (with the countdown to the UK's midnight). */
@@ -51,21 +47,19 @@ export function OfferPreviewPanel({
   const [size, setSize] = useState<PreviewSize>("desktop");
   const [testing, setTesting] = useState(false);
   const preview = useQuery({
-    queryKey: [...offerKeys.preview(offer.id), priceSet, round],
-    queryFn: ({ signal }) => getOfferPreview(offer.id, priceSet, signal, round),
-    // The other set's email stays up while this one renders, but never another offer's.
+    queryKey: [...offerKeys.preview(offer.id), round],
+    queryFn: ({ signal }) => getOfferPreview(offer.id, "standard", signal, round),
+    // The other email stays up while this one renders, but never another offer's.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === offer.id ? previous : undefined),
   });
 
-  const standard = headlinePrice(offer, "standard");
-  const regional = headlinePrice(offer, "regional");
 
   async function sendTest() {
     setTesting(true);
     try {
-      await sendOfferTest(offer.id, priceSet, round);
+      await sendOfferTest(offer.id, "standard", round);
       toast.success(`Test sent to ${user?.email ?? "your address"}`, {
-        description: `As Grace: free, ${priceSet === "regional" ? "on regional prices" : "UK, standard prices"}.`,
+        description: "As Grace: free, in the UK.",
       });
     } catch (caught) {
       toastOfferError(caught, "The test didn't send. Try again.");
@@ -82,7 +76,7 @@ export function OfferPreviewPanel({
             Preview
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            As Grace: free, {priceSet === "regional" ? "on regional prices" : "in the UK"}
+            As Grace: free, in the UK
           </p>
         </div>
         <Segmented
@@ -109,18 +103,6 @@ export function OfferPreviewPanel({
           />
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3 text-xs text-muted-foreground sm:px-5">
-        <span>Prices</span>
-        <Segmented
-          label="Prices shown"
-          value={priceSet}
-          onChange={onPriceSet}
-          options={[
-            { value: "standard", label: standard ? `Standard ${standard}` : "Standard" },
-            { value: "regional", label: regional ? `Regional ${regional}` : "Regional" },
-          ]}
-        />
-      </div>
       {preview.data && (
         <p className="truncate border-t border-border px-4 py-2 text-xs sm:px-5" title={`${preview.data.subject} · ${preview.data.preheader}`}>
           <span className="font-medium text-foreground">{preview.data.subject}</span>

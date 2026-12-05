@@ -34,7 +34,7 @@ const SECTIONS = [
 
 const SET_LABELS: Record<PriceSetName, { label: string; note: string }> = {
   naira: { label: "Naira", note: "Nigeria" },
-  regional: { label: "Regional $", note: "Africa outside Nigeria, South & Southeast Asia" },
+  regional: { label: "Regional $", note: "Retired 5 Dec 2026" },
   standard: { label: "Standard $", note: "Every other known country" },
   unknown: { label: "Country unknown", note: "Offered naira and standard $" },
 };
