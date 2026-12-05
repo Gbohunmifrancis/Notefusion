@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using NoteFusion.Application.Billing;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -190,7 +191,10 @@ internal sealed class BachsWebhookValidator : IPaymentWebhookValidator
     private static readonly string[] SettlingEvents = ["checkout.completed", "checkout.expired", "collection.succeeded"];
 
     internal static bool Settles(string eventType)
-        => Array.Exists(SettlingEvents, e => string.Equals(e, eventType, StringComparison.OrdinalIgnoreCase));
+        => Array.Exists(SettlingEvents, e => string.Equals(e, eventType, StringComparison.OrdinalIgnoreCase))
+           // A renewing subscription's renewal, failed renewal or change: kept for the worker, which reads the
+           // subscription from Bachs and records a renewal as a payment (BachsRenewals).
+           || BachsRenewals.Handles(PaymentProvider.Bachs, eventType);
 
     private static (string? Timestamp, List<string> Signatures) ParseV2Header(string header)
     {

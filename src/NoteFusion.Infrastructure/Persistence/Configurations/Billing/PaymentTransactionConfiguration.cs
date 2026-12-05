@@ -35,6 +35,7 @@ public sealed class PaymentTransactionConfiguration : IEntityTypeConfiguration<P
         builder.Property(t => t.UpdatedAtUtc).IsRequired();
         builder.Property(t => t.Client).HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(t => t.ProviderAttempt).HasConversion<string>().HasMaxLength(20);
+        builder.Property(t => t.AutoRenew).HasDefaultValue(false);
 
         builder.Ignore(t => t.Money);
 

@@ -76,9 +76,11 @@ public static class BillingDependencyInjection
             // its replay window, and the clock is registered by the persistence/common module.
             services.AddSingleton<IPaymentWebhookValidator>(sp => new BachsWebhookValidator(
                 bachs, sp.GetRequiredService<IDateTimeProvider>()));
+            services.AddScoped<IBachsSubscriptions, BachsSubscriptionsClient>();
         }
         else
         {
+            services.AddSingleton<IBachsSubscriptions, NoBachsSubscriptions>();
             services.AddSingleton<IPaymentGateway>(
                 new StubPaymentGateway(PaymentProvider.Bachs, bachs.Currencies));
             services.AddSingleton<IPaymentWebhookValidator>(new StubWebhookValidator(PaymentProvider.Bachs));

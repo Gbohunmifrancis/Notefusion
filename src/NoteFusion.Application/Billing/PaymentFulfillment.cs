@@ -57,6 +57,10 @@ internal static class PaymentFulfillment
         // payment completed, and its unique payment id refuses a second one. The payment-alert worker sends it.
         db.AdminPaymentAlerts.Add(AdminPaymentAlert.Claim(tx.Id, now));
 
+        // A checkout with "Renew automatically" ticked opened a Bachs subscription: tie it to the account now, in this
+        // same unit of work, so its renewals find who they are for (BachsRenewals).
+        await BachsRenewals.LinkAsync(db, tx, verification.ProviderSubscriptionRef, now, ct);
+
         var plan = await db.Plans.FirstOrDefaultAsync(p => p.Id == tx.PlanId, ct);
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == tx.UserId, ct);

@@ -277,6 +277,21 @@ internal static class OutboundResilience
         MaxRetryAttempts = 1,
     };
 
+    /// <summary>
+    /// Exa's web search (<c>POST /search</c>) for Notes' <c>web_search</c>, the blog writer's research and the topic planner: a
+    /// search changes nothing, but it is a POST Exa gives no idempotency key for, so it is not repeated here (a tool answers
+    /// "couldn't be reached" and Claude goes on; the blog drafts and plans without it). Its 429s are it being busy, not broken.
+    /// </summary>
+    public static readonly OutboundResilienceOptions Exa = new()
+    {
+        Provider = OutboundProviders.Exa,
+        AttemptTimeout = TimeSpan.FromSeconds(15),
+        TotalTimeout = TimeSpan.FromSeconds(20),
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(1),
+        BusyCountsAsFailure = false,
+    };
+
     public static readonly OutboundResilienceOptions SentryApi = new()
     {
         Provider = OutboundProviders.SentryApi,

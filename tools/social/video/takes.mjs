@@ -96,9 +96,9 @@ async function openPractice(d, origin) {
 async function playGame(d, origin, game, seconds, rounds = 2) {
   const deal = practiceDemo()["game:" + game];
   await openPractice(d, origin);
-  await d.page.$eval(`.pv-game[data-game="${game}"]`, (el) => el.scrollIntoView({ block: "center" }));
+  await d.page.$eval(`.pv-game-card[data-game="${game}"]`, (el) => el.scrollIntoView({ block: "center" }));
   await d.hold(0.6);
-  await d.tap(`.pv-game[data-game="${game}"]`);
+  await d.tap(`.pv-game-card[data-game="${game}"]`);
   await d.page.waitForSelector("#pg-start", { timeout: 15_000 });
   await d.page.waitForTimeout(500);
   await d.hold(0.9);

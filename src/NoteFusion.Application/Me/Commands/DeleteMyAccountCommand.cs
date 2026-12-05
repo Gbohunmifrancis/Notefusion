@@ -37,14 +37,17 @@ public sealed class DeleteMyAccountCommandHandler : IRequestHandler<DeleteMyAcco
     private readonly IGoogleTokenValidator _googleTokenValidator;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider? _clock;
+    private readonly IBachsSubscriptions? _bachs;
 
     public DeleteMyAccountCommandHandler(
         IApplicationDbContext db,
         IPasswordHasher hasher,
         IGoogleTokenValidator googleTokenValidator,
         ICurrentUser currentUser,
-        IDateTimeProvider? clock = null)
+        IDateTimeProvider? clock = null,
+        IBachsSubscriptions? bachs = null)
     {
+        _bachs = bachs;
         _db = db;
         _hasher = hasher;
         _googleTokenValidator = googleTokenValidator;
@@ -69,6 +72,10 @@ public sealed class DeleteMyAccountCommandHandler : IRequestHandler<DeleteMyAcco
         // unless a legal hold keeps it.
         await AccountClosure.CloseAsync(_db, user, "app", _clock?.UtcNow ?? DateTime.UtcNow, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
+
+        // A plan that renews by itself is charged nothing more (after the close is saved: closing never waits on Bachs).
+        await Billing.BachsRenewals.StopForClosedAccountAsync(
+            _db, _bachs, user.Id, _clock?.UtcNow ?? DateTime.UtcNow, cancellationToken);
 
         return Result.Success();
     }

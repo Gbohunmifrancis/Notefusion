@@ -142,9 +142,11 @@ internal sealed class BachsPaymentGateway : IPaymentGateway
             // sending both there is redundant at best, so it is omitted.
             billing_currency = request.Recurring ? request.Currency : null,
 
-            // Bachs documents a 400 (SUBSCRIPTION_METHOD_NOT_SUPPORTED) for a subscription paid by
-            // anything but card, so a recurring session offers only card. Null is omitted entirely.
-            allowed_payment_method_types = request.Recurring ? new[] { "card" } : null,
+            // Subscriptions bill USD cards only, and a recurring session needs a method Bachs can save for the
+            // renewals (else CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD), so it offers the dollar card corridor alone.
+            // `payment_method_types` is the documented field and its values are corridors; a corridor left out is
+            // not offered. A one-off offers every method the account is enabled for, so it is omitted.
+            payment_method_types = request.Recurring ? new[] { "USD_CARD" } : null,
             expires_in_minutes = _options.CheckoutExpiryMinutes,
             metadata = new { plan_code = request.PlanCode, reference = request.Reference },
         };

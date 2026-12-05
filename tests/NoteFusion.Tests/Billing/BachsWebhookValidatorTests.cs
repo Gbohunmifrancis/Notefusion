@@ -340,9 +340,12 @@ public class BachsWebhookValidatorTests
     [InlineData("checkout.expired", true)]
     [InlineData("collection.failed", false)] // the session stays open: nothing terminal to record
     [InlineData("payout.paid", false)]
-    [InlineData("customer.subscription.updated", false)]
+    [InlineData("customer.subscription.updated", true)] // a renewing subscription's news: read from Bachs by the worker
+    [InlineData("customer.subscription.deleted", true)]
+    [InlineData("invoice.paid", true)] // a renewal: recorded as a payment
+    [InlineData("invoice.payment_failed", true)]
     [InlineData("dispute.opened", false)]
-    public void Only_an_event_that_can_settle_a_checkout_is_handed_to_the_worker(string type, bool settles)
+    public void Only_an_event_that_settles_a_checkout_or_a_renewal_is_handed_to_the_worker(string type, bool settles)
     {
         var body = $$$"""{"id":"evt_t","type":"{{{type}}}","data":{"reference":"NF_abc"}}""";
 

@@ -22,6 +22,7 @@
     <EmbeddedResource Include="Transcriptions\HymnFinder\hymn-finder.md" LogicalName="NoteFusion.HymnFinder.md" />
     <EmbeddedResource Include="Assistant\Catalogue\hymn-catalogue.json" LogicalName="NoteFusion.Assistant.HymnCatalogue.json" />
     <EmbeddedResource Include="Carols\carol-parts.json" LogicalName="NoteFusion.Carols.Parts.json" />
+    <EmbeddedResource Include="Admin\ChoirLeads\choir-leads.json" LogicalName="NoteFusion.Admin.ChoirLeads.json" />
     <EmbeddedResource Include="Assistant\notes-writer.md" LogicalName="NoteFusion.Assistant.Writer.md" />
     <EmbeddedResource Include="Practice\Coach\coach-writer.md" LogicalName="NoteFusion.CoachWriter.md" />
     <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.md" LogicalName="NoteFusion.SolfaReader.md" />

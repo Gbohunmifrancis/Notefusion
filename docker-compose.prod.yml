@@ -217,6 +217,10 @@ services:
       Bachs__ProductMap__pro_yearly_usd: ${Bachs__ProductMap__pro_yearly_usd:-}
       Bachs__ProductMap__pro_monthly: ${Bachs__ProductMap__pro_monthly:-}
       Bachs__ProductMap__pro_yearly: ${Bachs__ProductMap__pro_yearly:-}
+      Bachs__ProductMap__choir_monthly_usd: ${Bachs__ProductMap__choir_monthly_usd:-}
+      Bachs__ProductMap__choir_yearly_usd: ${Bachs__ProductMap__choir_yearly_usd:-}
+      # "Renew automatically" on the website for the plans mapped above (docs/DEPLOYMENT.md §1.1); off by default.
+      Bachs__AutoRenew: ${Bachs__AutoRenew:-false}
       Paystack__BaseUrl: ${Paystack__BaseUrl:-https://api.paystack.co}
       Paystack__SecretKey: ${Paystack__SecretKey}
       Paystack__WebhookSecret: ${Paystack__WebhookSecret:-}
@@ -268,6 +272,8 @@ services:
       Anthropic__ApiKey: ${Anthropic__ApiKey:-}
       Anthropic__Model: ${Anthropic__Model:-}
       Anthropic__Effort: ${Anthropic__Effort:-}
+      # Exa's web search (EXA_API_KEY): Notes' web_search, the blog writer's research notes and its topic planner; off when empty.
+      Exa__ApiKey: ${Exa__ApiKey:-}
       # Notes, the in-app assistant (Application/Assistant): off until ASSISTANT_ENABLED is true, then for admins only
       # until ASSISTANT_ADMINS_ONLY is false. A blank value takes the default.
       Assistant__Enabled: ${Assistant__Enabled:-false}

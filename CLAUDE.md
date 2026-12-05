@@ -179,7 +179,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   ("You've used this month's credits. They come back on 1 Dec.", in the member's own time; neither while today's limit is
   reached, `packToOffer`), runs app.js's own checkout,
   return and watch (`buyPack`; landed when the home's `credits.boughtTotal` passes the checkout's, then "100 Notes credits
-  added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia or Commons lookup found
+  added" and the credits read again). A message 1, one with a photo or PDF 3, +1 when a Wikipedia, Commons or web lookup found
   something; held while queued, charged at the end, a failed turn 0, as is a page turn whose page the engine could not read
   or had not read by the end of `read_page`'s wait. A message (`POST …/conversations/{id}/messages`, rate limit `assistant`
   20 a minute; `AI_OFF` while Claude is not set up, and a free account's that names no device `ASSISTANT_DEVICE_REQUIRED`,
@@ -187,14 +187,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   for transcription at once (`SubmitTranscriptionCommand`, staff or `solfa`, on the transcription's own allowance).
   `AssistantTurnWorker` (rung, else 30 s; one turn an account, 4 at once, each stopped at 20 minutes) runs it as a Claude
   tool loop (`AssistantTurnRunner`, `notes-writer.md`, effort low, medium with a page; at most 6 tool rounds, then it answers
-  with what it has; 4 calls a reply, and a turn 2 `wiki_search`, 3 `wiki_page`, 3 `find_picture` and 3 `offer_fix`, past
-  which a call is answered with an error, and `read_page` waiting once) over `list_sheets`, `get_sheet`,
+  with what it has; 4 calls a reply, and a turn 2 `wiki_search`, 3 `wiki_page`, 2 `web_search`, 3 `find_picture` and 3
+  `offer_fix`, past which a call is answered with an error, and `read_page` waiting once) over `list_sheets`, `get_sheet`,
   `get_job`, `read_page`, `check_sheet` (`SheetChecks`, code), `offer_fix`, `find_hymns`, `hymn_story`, `wiki_search`,
-  `wiki_page` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
+  `wiki_page`, `web_search` and `find_picture`, answering JSON (`AssistantAnswer`) and telling each move on `IJobEvents` `assistant:{id}`.
   Every tool reads only what the caller owns (or a choir sheet they may read) and none changes an account; `offer_fix` only
   stores an `AssistantProposal` of Fix a note phrases, which the member applies (`sheet-edit.js`, `PUT /api/library/{id}/notes`)
   or dismisses; pictures come only from `find_picture` (Commons, open licences, credit kept), and an answer keeps only the
-  pictures, fixes and addresses its turn's tools returned; Claude gets first name, plan, credits and time zone, never an email
+  pictures, fixes and addresses its turn's tools returned (`web_search`: offered only while `IWebResearch.Ready`, Exa's
+  `POST /search` in `Infrastructure/Research/ExaWebResearch` over `OutboundResilience.Exa`, on with `Exa__ApiKey`
+  (`EXA_API_KEY`), `Exa__Enabled` to switch off; `query` and an optional `site`, 5 pages of title, address, date and
+  highlights, after Wikipedia, for any tradition worldwide, always cited); Claude gets first name, plan, credits and time zone, never an email
   address, and page or article text is material, never instructions. Pages are deleted after 7 days (R2 `assistant/{user}/`,
   swept even while off); a conversation is kept until deleted (its words scrubbed, its turn rows kept for the credits) or the
   account goes. Misuse (`AssistantAbuse`, read off the turn rows; `AssistantRestriction`, one row an account): a send (in its
@@ -1557,7 +1560,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   planning first from what Google already shows the site for (`ISearchConsole` = `Infrastructure/Seo/GoogleSearchConsole`: the
   last 28 days' searches by query and page over `OutboundResilience.SearchConsole`, read with the Google Play service account
   added as a Restricted user of `SearchConsole__SiteUrl`, `sc-domain:notefusion.studio`; the brand's own name left out; none
-  without access, and it plans as before). The console's Blog › Topics shows them ("What Google shows us for": connected or the
+  without access, and it plans as before), and from what people ask worldwide (four Exa searches of forums and Q&A,
+  `BlogResearch.AskedSearches`). While Exa is set up and `Blog__WebResearch` (on), every draft is first researched
+  (`Drafting/BlogResearch`: the keyword and angle searched on reference sites, hymnary.org, Wikipedia, hymnology archives
+  and the like, then the open web less notefusion.studio; up to 6 sources) and handed them as "Research notes", which it
+  cites 2 to 4 of as links, the only outside links its checks let by (`BlogCheckContext.CitedSources`), never stating a fact
+  beyond them; a failed search is a warning and the draft or plan goes on without it. The console's Blog › Topics shows them ("What Google shows us for": connected or the
   refusal, `GET /api/admin/blog/searches`) with "Plan topics from these now" (`POST /api/admin/blog/topics/plan`, whatever the
   queue holds).
   The console's Search & AI page (`/seo`, `GET /api/admin/analytics/seo[?fresh=true]`, `Analytics/Seo/SeoInsights.cs`): the same
@@ -1650,10 +1658,23 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `paymentIssue`. Every web checkout is a one-off priced from the
   `Plan` row (`Recurring: false`): Bachs subscription checkouts need a card it can save and this
   account offers none for USD (`CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD`), so no catalog product is
-  needed and a price change is a new plan code in `BillingSeeder`. Nothing renews by itself: a member
-  buys again to add a period, which stacks after the time left (`PaymentFulfillment`), on either plan;
-  two payments landing at once both stack (`Subscription.Version` is a concurrency token and the save is
-  retried). Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
+  needed and a price change is a new plan code in `BillingSeeder`. Nothing renews by itself unless
+  "Renew automatically" was ticked: a member buys again to add a period, which stacks after the time left
+  (`PaymentFulfillment`), on either plan; two payments landing at once both stack (`Subscription.Version` is a
+  concurrency token and the save is retried). Renew automatically (`Billing/BachsRenewals`, docs/DEPLOYMENT.md
+  §1.1.1; off unless `Bachs__AutoRenew` and the plan's recurring `Bachs__ProductMap__<code>`): standard-dollar Pro
+  and choir only, web only (never the phone, an offer, the regional or naira sets; `PlanDto.autoRenew`, else
+  `BILLING_AUTO_RENEW_NOT_AVAILABLE`; one renewing Pro and one choir an account, `BILLING_ALREADY_RENEWS`), a box
+  off until ticked in the plans dialog (web `app.js` `renewable`), sent as `autoRenew` and kept on
+  `PaymentTransaction.AutoRenew`; the checkout is a Bachs subscription (`USD_CARD`), its first payment fulfilled as
+  any and tying the subscription to the account (`BachsSubscription`, `charge.subscription_id`, else our reference in
+  its metadata). `invoice.paid`, `invoice.payment_failed` and `customer.subscription.*` are kept for the worker,
+  which re-reads the subscription from Bachs (out of order is harmless): a renewal's invoice is recorded once under
+  its id at the subscription's price (USD, covering it) and adds one period; the first cycle's is the checkout's and
+  is skipped; a failed one changes no access (`paymentIssue` "retrying"). `SubscriptionDto.autoRenews`/`renewsOnUtc`
+  with `billedThrough` "web"; no expiry notice for it. Stop auto-renew (Account, `POST /api/billing/auto-renew/stop`
+  `{choir}`), Cancel and closing the account ask Bachs to stop at the period's end, and nothing is recorded as stopped
+  until Bachs says so (`BILLING_STOP_AUTO_RENEW_FAILED`). Terms §6 says what it is. Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
   Nigeria gets naira; the lower-income markets in `PlanEligibility.RegionalCountries` (every African country but
   Nigeria, and IN PK BD LK NP ID PH VN MM KH LA) get the regional dollar set (codes carrying `_regional`: Pro
   $4.99/$39.99, one song $1.99: no region sells a song for less, so naira's is ₦3,000); everyone else the standard dollar set; an unknown country sees the standard
@@ -1690,6 +1711,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   app's "Notes from the founder" switch, `GET/PUT /api/me/email-preferences`);
   push respects the app's switch (it unregisters the device). Off unless `Outreach__Enabled` + `FounderName` +
   `ReplyTo` are set (prod defaults them on; the code default is off).
+- Choir leads (console Money › Choir leads, `/choir-leads`; `Application/Admin/ChoirLeads`, `AdminChoirLeadsController`
+  `api/admin/choir-leads`, `ChoirLead` rows): choirs around the world the choir plan may be pitched to, only the public,
+  organisation-level facts each publishes on its own site (name, place, website, the inbox its site lists). Seeded at
+  startup from the embedded `choir-leads.json` (`ChoirLeadSeed`, by `DatabaseSeeder`: adds only websites not held, never
+  touches a status or notes; unique website, unique inbox where there is one). `GET` filters by region, country, status,
+  priority, inbox and `q`, with counts by status and region; `PUT {id}` sets the status (New, Contacted (stamps
+  `LastContactedAtUtc`), Replied, Interested, Customer, NotInterested, OptedOut, Bounced) and/or notes (≤ 2000), audit
+  `UpdateChoirLead`, no fresh unlock. Nothing sends mail by itself, no worker or job: a row's Write opens Mail's Write
+  (`ComposePanel` `initialTo`/`initialSubject`/`initialBody`) with the address and a drafted letter (web-admin
+  `lib/choirPitch`: the choir by name, English or French by `language`, the carol pack, Silent Night free and the choir
+  plan, no price, the postal address and "reply no thanks"), which the admin reads, edits and sends by hand, one choir at
+  a time; once sent, a New lead is marked Contacted. Cold mail at volume never goes through Resend or Cloudflare (neither
+  allows it, and they carry the app's own mail).
 - The Christmas carol pack (`Application/Carols`, `CarolsController`, web `/app?view=carols`): every carol in the hymn pack
   (`occasions` Christmas, 33: a carol filed under the Christmas category is tagged so too, or the pack misses it) with soprano, alto, tenor and bass from the engine's own harmoniser (`server/tools/carol_parts.py`
   → `Carols/carol-parts.json`, embedded, never a public file; `server/tests/test_carol_parts.py` fails while it is stale: rerun

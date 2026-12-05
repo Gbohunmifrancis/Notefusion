@@ -135,6 +135,7 @@ public interface IApplicationDbContext
 
     /// <summary>Google Play purchase tokens and the account each belongs to (the Android app's purchases).</summary>
     DbSet<GooglePlayPurchase> GooglePlayPurchases { get; }
+    DbSet<BachsSubscription> BachsSubscriptions { get; }
     DbSet<RewardedAdGrant> RewardedAdGrants { get; }
 
     /// <summary>Seasonal Pro offers (Money › Offers): the price, the dates and the email's words.</summary>
@@ -144,6 +145,9 @@ public interface IApplicationDbContext
     DbSet<OfferEmail> OfferEmails { get; }
     DbSet<EmailBroadcast> EmailBroadcasts { get; }
     DbSet<EmailBroadcastRecipient> EmailBroadcastRecipients { get; }
+
+    /// <summary>Choirs the choir plan may be offered to (the console's Choir leads page), seeded from the embedded list.</summary>
+    DbSet<ChoirLead> ChoirLeads { get; }
 
     /// <summary>NoteFusion's own Instagram and TikTok accounts, connected from the console's Social page.</summary>
     DbSet<SocialConnection> SocialConnections { get; }

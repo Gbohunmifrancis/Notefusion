@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Blog.Commands;
 using NoteFusion.Application.Blog.Publishing;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common.Research;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 
@@ -38,11 +39,12 @@ public sealed class BlogGenerationRunner
         IProviderHealth? health = null,
         IBlogClaude? claude = null,
         IBlogCoverArt? covers = null,
-        ISearchConsole? search = null)
+        ISearchConsole? search = null,
+        IWebResearch? research = null)
     {
         _health = health ?? ProviderHealth.AlwaysAvailable;
         _covers = covers;
-        _planner = new BlogTopicPlanner(db, claude ?? NoBlogClaude.Instance, settings, clock, logger, search);
+        _planner = new BlogTopicPlanner(db, claude ?? NoBlogClaude.Instance, settings, clock, logger, search, research);
         _db = db;
         _catalogue = catalogue;
         _writer = writer;

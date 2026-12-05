@@ -153,5 +153,8 @@ public enum AdminAuditAction
     SendBroadcast = 51,
 
     /// <summary>An admin stopped a "Send to everyone" email: what was still queued was skipped.</summary>
-    StopBroadcast = 52
+    StopBroadcast = 52,
+
+    /// <summary>An admin changed a choir lead's status or notes on the Choir leads page (the lead is in the summary).</summary>
+    UpdateChoirLead = 53
 }

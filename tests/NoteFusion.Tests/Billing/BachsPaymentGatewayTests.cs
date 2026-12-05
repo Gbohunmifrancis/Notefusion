@@ -91,7 +91,7 @@ public class BachsPaymentGatewayTests
         Assert.Equal("Jane Doe", root.GetProperty("customer").GetProperty("name").GetString());
 
         // Subscriptions are card-only; offering another method is a documented 400.
-        Assert.Equal("card", root.GetProperty("allowed_payment_method_types")[0].GetString());
+        Assert.Equal("USD_CARD", root.GetProperty("payment_method_types")[0].GetString());
 
         // No raw amount: the price lives in the Bachs catalog, and sending one would make the checkout
         // a one-off charge instead of a subscription.
@@ -183,7 +183,7 @@ public class BachsPaymentGatewayTests
 
         // The card-only restriction is a property of subscriptions. Imposing it on a one-off would hide
         // bank transfer, mobile money and crypto — on this account, every method that actually works.
-        Assert.False(root.TryGetProperty("allowed_payment_method_types", out _));
+        Assert.False(root.TryGetProperty("payment_method_types", out _));
     }
 
     [Fact]

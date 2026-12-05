@@ -1283,6 +1283,8 @@ export interface Plan {
   choirSeats?: number | null;
   /** Whole songs a month Pro gives (`SongCredits.ProMonthlyAllowance`); null for every other plan, absent from an older API. */
   songsPerMonth?: number | null;
+  /** "Renew automatically" may be ticked at this plan's website checkout (standard dollar Pro and choir). */
+  autoRenew?: boolean;
 }
 
 /** Anonymous, location-resolved pricing used by the public website. */
@@ -1403,15 +1405,24 @@ export interface Subscription {
   freeResetsAtUtc?: string | null;
   /**
    * Who takes the money: "googlePlay" (Google renews it; manage and cancel in Google Play), "web" (bought on
-   * the website; nothing renews by itself), or null (a gift, a choir singer, no membership).
+   * the website; renews by itself only when `autoRenews`, "Renew automatically" at its checkout), or null (a gift, a
+   * choir singer, no membership).
    */
   billedThrough?: "googlePlay" | "web" | null;
-  /** Google Play will charge again when the period ends (false once cancelled in Google Play). */
+  /**
+   * The store will charge again when the period ends: Google Play (false once cancelled there), or the website's card
+   * through Bachs ("web", false once stopped on the website).
+   */
   autoRenews?: boolean;
-  /** A Google Play renewal not yet paid: "grace" (Pro stays on while Google retries) or "hold" (Pro paused). */
-  paymentIssue?: "grace" | "hold" | null;
+  /**
+   * A renewal not yet paid: Google Play's "grace" (Pro stays on while Google retries) or "hold" (Pro paused), or the
+   * website's "retrying" (Bachs tries the card again; the period paid for runs on).
+   */
+  paymentIssue?: "grace" | "hold" | "retrying" | null;
   /** The Google Play product a Play membership is ("pro" or "choir"), for the link to it in Google Play. */
   storeProductId?: string | null;
+  /** When the website's card is charged next, for a "web" membership that `autoRenews`; null otherwise. */
+  renewsOnUtc?: string | null;
   /**
    * Trial transcriptions left: a free account's first ones, each with everything Pro has, spent before the week's
    * free one; only those that came out well count. Already counted in `trialGenerationsRemaining`. Zero on Pro.

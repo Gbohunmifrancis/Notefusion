@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -441,6 +442,8 @@ public static class AssistantDependencyInjection
         services.AddScoped<FixTools>();
         services.AddSingleton(_ => HymnCatalogue.Load());
         services.AddHttpClient<IReference, WikimediaReference>().AddOutboundResilience(OutboundResilience.Wikimedia);
+        // web_search is offered only while Exa is set up (Research.ResearchDependencyInjection); none registered, none offered.
+        services.TryAddSingleton<Application.Common.Research.IWebResearch>(Application.Common.Research.NoWebResearch.Instance);
         services.AddScoped<AssistantTools>();
         services.AddScoped<AssistantTurnRunner>();
         services.AddSingleton<IPageImages, Ai.PageImages>();

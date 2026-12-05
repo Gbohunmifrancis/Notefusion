@@ -62,6 +62,11 @@ public sealed class NotifySubscriptionExpiringCommandHandler
         if (sub.Provider == PaymentProvider.GooglePlay)
             return Result.Success();
 
+        // Nor is it for Pro bought with "Renew automatically": Bachs charges the card again, and a failed charge is
+        // Bachs' own email to the member (with the link to update the card).
+        if (await BachsRenewals.RenewingAsync(_db, sub.UserId, choir: false, ct) is not null)
+            return Result.Success();
+
         // Already over, or too far out to be worth mentioning.
         if (sub.CurrentPeriodEndUtc <= now || sub.CurrentPeriodEndUtc > now + NotifySubscriptionExpiringCommand.NoticeWindow)
             return Result.Success();

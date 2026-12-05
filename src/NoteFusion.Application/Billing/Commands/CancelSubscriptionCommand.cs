@@ -20,7 +20,8 @@ namespace NoteFusion.Application.Billing.Commands;
 /// period honest: <see cref="NotifySubscriptionExpiringCommand"/> reads the status, so the notice
 /// switches from "renews in N days" to "ends in N days — resubscribe to keep Pro", and the app stops
 /// describing the plan as renewing. It records the customer's intent so the reminders stop implying
-/// otherwise.
+/// otherwise. The one exception is Pro bought with "Renew automatically": Bachs does charge that again, so cancelling
+/// stops the Bachs subscription at the end of its cycle first (<see cref="StopAutoRenewCommand"/>).
 /// <para>
 /// Idempotent: cancelling twice succeeds and changes nothing, so a double tap or a retried request
 /// cannot fail in the customer's face.
@@ -33,13 +34,15 @@ public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSub
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IDateTimeProvider _clock;
+    private readonly IBachsSubscriptions? _bachs;
 
     public CancelSubscriptionCommandHandler(
-        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
+        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, IBachsSubscriptions? bachs = null)
     {
         _db = db;
         _currentUser = currentUser;
         _clock = clock;
+        _bachs = bachs;
     }
 
     public async Task<Result> Handle(CancelSubscriptionCommand request, CancellationToken ct)
@@ -66,6 +69,16 @@ public sealed class CancelSubscriptionCommandHandler : IRequestHandler<CancelSub
         // Google charges again whatever this row says; only a cancellation in Google Play stops it.
         if (sub.Provider == PaymentProvider.GooglePlay)
             return BillingErrors.ManagedByGooglePlay;
+
+        // Pro bought with "Renew automatically" is charged again by Bachs: cancelling stops that first, and is not
+        // recorded while Bachs may still charge (the member is asked to try again instead).
+        var renewing = await BachsRenewals.RenewingAsync(_db, userId, choir: false, ct);
+        if (renewing is not null)
+        {
+            if (_bachs is null || (await BachsRenewals.StopAsync(_bachs, renewing, _clock.UtcNow, ct)).IsFailure)
+                return BillingErrors.StopAutoRenewFailed;
+            await _db.SaveChangesAsync(ct);
+        }
 
         if (sub.Status == SubscriptionStatus.Canceled)
             return Result.Success();

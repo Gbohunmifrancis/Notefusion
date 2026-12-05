@@ -64,10 +64,10 @@ heroku config:set Squad__SecretKey='...' Squad__BaseUrl='https://api-d.squadco.c
 Bachs needs more than a key and a URL, so it has its own section and its own required set.
 **All three of `SecretKey`, `BaseUrl` and `WebhookSecret` must be present or the adapter
 stays a stub** — a deployment missing the signing secret could take payments it can never
-verify. Every checkout is a one-off charge priced from our own plan row (a member buys the
-next period again; nothing renews by itself), so no catalog product is consulted and
-`ProductMap` is not needed: it is kept only for a recurring plan, should one ever be
-reinstated. The key and the host must belong to the same environment; the API's startup log
+verify. A checkout is a one-off charge priced from our own plan row (a member buys the
+next period again), and needs no catalog product. The exception is **Renew automatically**
+(1.1.1 below): a recurring Bachs product per plan, named in `ProductMap`, and the switch
+`Bachs__AutoRenew`. The key and the host must belong to the same environment; the API's startup log
 says so (`Billing is not ready: Bachs__SecretKey is a sandbox key…`) when they do not.
 
 | Var | Required? | Notes |
@@ -75,7 +75,8 @@ says so (`Billing is not ready: Bachs__SecretKey is a sandbox key…`) when they
 | `Bachs__SecretKey` | **yes** | `sk_sandbox_…` or `sk_live_…`. Sent as `Authorization: Bearer`. |
 | `Bachs__BaseUrl` | **yes** | `https://sandbox-api.bachs.io` or `https://api.bachs.io`. There is no version header — going live is a key swap **and** a host swap. |
 | `Bachs__WebhookSecret` | **yes** | The endpoint's `whsec_…` **signing secret**, which is a different credential from the API key and differs between sandbox and live. Copy it from the webhook endpoint in the Bachs dashboard; it is not retrievable via the API. Never set the API key here — a wrong key makes genuine and forged deliveries indistinguishable. |
-| `Bachs__ProductMap__<plan_code>` | no | Only for a *recurring* plan, which none is today: our plan code → Bachs catalog product id (`Bachs__ProductMap__pro_monthly_usd`, `…pro_yearly_usd`; a bare `pro_monthly` / `pro_yearly` key is honoured as a fallback). Recurrence comes from the product's `billing_cycle`, which is immutable, so monthly and yearly would be two products, each priced exactly as the plan in `BillingSeeder`. The deploy workflow still passes these secrets through; leaving them blank changes nothing. |
+| `Bachs__ProductMap__<plan_code>` | no | Only for Renew automatically (1.1.1): our plan code → Bachs catalog product id (`Bachs__ProductMap__pro_monthly_usd`, `…pro_yearly_usd`, `…choir_monthly_usd`, `…choir_yearly_usd`; a bare `pro_monthly` / `pro_yearly` key is honoured as a fallback). Recurrence comes from the product's `billing_cycle`, which is immutable, so monthly and yearly are two products, each priced exactly as the plan in `BillingSeeder`. Secrets `BACHS__PRODUCTMAP__…`; blank changes nothing. |
+| `Bachs__AutoRenew` | no | `true` offers Renew automatically for the mapped plans. Default `false`. Repository variable `BACHS_AUTO_RENEW`. |
 | `Bachs__SupportedCurrencies` | optional | Comma-separated ISO-4217. Defaults to `USD`. |
 | `Bachs__WebhookToleranceSeconds` | optional | Replay window for the signature timestamp, two-sided. Defaults to `300`. |
 | `Bachs__CheckoutExpiryMinutes` | optional | 1–1440. Defaults to `60`, matching Bachs' own default. |
@@ -175,6 +176,47 @@ providers authenticate by signature, not JWT.
 |-----|---------|-------|
 | `Billing__DefaultProvider` | `Paystack` | Provider chosen when a currency has more than one candidate. |
 | `Billing__CheckoutCallbackUrl` | `https://api.notefusion.studio/api/billing/return` | Where the provider returns the browser after checkout: the API's own bridge page, which hands off to the app's deep link (website checkouts use the same path plus `/web`, which returns to `notefusion.studio/app?paid=1`). Must be an absolute https URL; Bachs refuses anything else. Blank, or a retired `herokuapp.com` host, falls back to the default. The real result still arrives via webhook, and the clients also ask `POST /api/billing/confirm`. |
+
+#### 1.1.1 Renew automatically (Bachs subscriptions)
+
+A standard-dollar Pro or choir plan bought on the website can renew by itself: the plans
+dialog shows a "Renew automatically" tick box (off until ticked) for any plan the API marks
+`autoRenew`. Ticked, the checkout is a Bachs subscription checkout (`product_cart` with the
+plan's recurring product, `payment_method_types: ["USD_CARD"]`: Bachs bills subscriptions on
+USD cards only). Never offered on the phone (Google Play's rules), for the regional or naira
+sets, the one-song purchase, packs, or at an offer's price (Bachs gives recurring products no
+discount). Code: `Application/Billing/BachsRenewals.cs`, `BachsSubscription` rows,
+`Infrastructure/Billing/BachsSubscriptionsClient.cs`.
+
+How it runs: the first payment is fulfilled like any checkout and ties the subscription
+(`charge.subscription_id`, else our reference in its metadata) to the account. Every later
+`invoice.paid` re-reads the subscription from Bachs and is recorded once, under the invoice id,
+at the subscription's price (the invoice must be USD and cover it), adding one period as every
+payment does; the first cycle's invoice is the checkout's own and is skipped.
+`invoice.payment_failed` and `customer.subscription.*` keep Bachs' status: a failed renewal
+changes no access (Account says it is being retried; Bachs retries the card). Stop auto-renew
+(Account, `POST /api/billing/auto-renew/stop`), Cancel and closing the account ask Bachs to
+stop at the period's end (`DELETE /v1/subscriptions/{id}` with `cancel_at_period_end`), and
+nothing is recorded as stopped until Bachs says so.
+
+Turning it on, sandbox first (`sk_sandbox_…`, `https://sandbox-api.bachs.io`):
+
+1. In the Bachs dashboard, confirm the account may bill **USD cards on subscriptions** (a
+   recurring checkout used to be refused with `CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD`).
+2. Create four **recurring** products, priced exactly as `BillingSeeder`: Pro monthly $9.99
+   (month), Pro yearly $79 (year), Choir monthly $19.99 (month), Choir yearly $199 (year).
+3. Put their ids in the secrets `BACHS__PRODUCTMAP__PRO_MONTHLY_USD`, `…PRO_YEARLY_USD`,
+   `…CHOIR_MONTHLY_USD`, `…CHOIR_YEARLY_USD`.
+4. On the webhook endpoint, add the events `invoice.paid`, `invoice.payment_failed`,
+   `customer.subscription.created`, `customer.subscription.updated` and
+   `customer.subscription.deleted` beside the checkout ones.
+5. Set the repository variable `BACHS_AUTO_RENEW` to `true` and deploy.
+6. In the sandbox: buy Pro monthly with the box ticked (Account then says "Renews
+   automatically on …"); advance or renew the subscription in the dashboard and see one more
+   period and one more payment, once, however often the event is sent again; fail a renewal
+   (Account says it is being retried, Pro runs on); stop it from Account (the dashboard shows
+   it cancelling at the period's end, no refund). Check also whether the processing fee passed
+   to the payer is added to renewals (a renewal is recorded at the plan's price either way).
 
 ### 1.2 Flutterwave (ready for dollars, off until switched)
 

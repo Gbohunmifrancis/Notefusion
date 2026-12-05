@@ -191,4 +191,23 @@ public static class BillingErrors
     public static readonly Error ManagedByGooglePlay =
         Error.Conflict("BILLING_MANAGED_BY_GOOGLE_PLAY",
             "Your Pro renews through Google Play on your phone. Manage or cancel it in Google Play.");
+
+    /// <summary>"Renew automatically" asked for a plan, offer or client it is not offered for.</summary>
+    public static readonly Error AutoRenewNotAvailable =
+        Error.Validation("BILLING_AUTO_RENEW_NOT_AVAILABLE",
+            "Automatic renewal isn't available for this plan. You can still pay for it once.");
+
+    /// <summary>A plan of the same kind already renews by itself: a second subscription would charge twice.</summary>
+    public static readonly Error AlreadyRenews =
+        Error.Conflict("BILLING_ALREADY_RENEWS",
+            "Your plan already renews automatically, so there is nothing more to pay. You can stop it from your account.");
+
+    /// <summary>Stop auto-renew with no subscription renewing.</summary>
+    public static readonly Error NothingRenews =
+        Error.NotFound("BILLING_NOTHING_RENEWS", "Nothing on your account renews automatically.");
+
+    /// <summary>Bachs could not be reached to stop the renewal; nothing changed, so it can be tried again.</summary>
+    public static readonly Error StopAutoRenewFailed =
+        Error.Failure("BILLING_STOP_AUTO_RENEW_FAILED",
+            "We couldn't stop the renewal just now. Please try again in a minute.");
 }

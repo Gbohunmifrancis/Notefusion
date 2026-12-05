@@ -128,7 +128,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 BilledThrough: choirBilling.BilledThrough,
                 AutoRenews: choirBilling.AutoRenews,
                 PaymentIssue: choirBilling.PaymentIssue,
-                StoreProductId: choirBilling.StoreProductId);
+                StoreProductId: choirBilling.StoreProductId,
+                RenewsOnUtc: choirBilling.RenewsOnUtc);
         }
 
         // Banner ads for a free account (Ads/AppAds): decided here, where Pro and the trial are already known.
@@ -207,6 +208,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             AutoRenews: billing.AutoRenews,
             PaymentIssue: billing.PaymentIssue,
             StoreProductId: billing.StoreProductId,
+            RenewsOnUtc: billing.RenewsOnUtc,
             ShowAds: memberAds,
             AdBannerUnitId: memberAds ? _ads.AndroidBannerUnitId : null,
             AdRewardedUnitId: memberAds ? RewardedUnit() : null,
@@ -229,7 +231,13 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         if (provider is null)
             return StoreBilling.None;
         if (provider != PaymentProvider.GooglePlay)
-            return new StoreBilling("web", false, null, null);
+        {
+            // Bought on the website: renewing by itself only while a Bachs subscription of this kind will charge again.
+            var renewing = await BachsRenewals.RenewingAsync(_db, userId, productId == GooglePlaySync.ChoirProduct, ct);
+            return renewing is null
+                ? new StoreBilling("web", false, null, null)
+                : new StoreBilling("web", true, renewing.HasPaymentIssue ? "retrying" : null, null, renewing.NextBilledAtUtc);
+        }
 
         var token = await _db.GooglePlayPurchases.AsNoTracking()
             .Where(p => p.UserId == userId && p.ProductId == productId && p.ReplacedByToken == null)
@@ -248,7 +256,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         return new StoreBilling("googlePlay", renews, issue, productId);
     }
 
-    private sealed record StoreBilling(string? BilledThrough, bool AutoRenews, string? PaymentIssue, string? StoreProductId)
+    private sealed record StoreBilling(
+        string? BilledThrough, bool AutoRenews, string? PaymentIssue, string? StoreProductId, DateTime? RenewsOnUtc = null)
     {
         public static readonly StoreBilling None = new(null, false, null, null);
     }
