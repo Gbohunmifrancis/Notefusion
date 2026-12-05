@@ -179,9 +179,9 @@ providers authenticate by signature, not JWT.
 
 #### 1.1.1 Renew automatically (Bachs subscriptions)
 
-A standard-dollar Pro or choir plan bought on the website can renew by itself: the plans
-dialog shows a "Renew automatically" tick box (off until ticked) for any plan the API marks
-`autoRenew`. Ticked, the checkout is a Bachs subscription checkout (`product_cart` with the
+A standard-dollar Pro or choir plan bought on the website renews by itself: for any plan the
+API marks `autoRenew` there is no box to tick, the plans dialog says "Subscribe, $9.99 a month"
+and "Renews automatically …" under it, and the checkout is a Bachs subscription checkout (`product_cart` with the
 plan's recurring product, `payment_method_types: ["USD_CARD"]`: Bachs bills subscriptions on
 USD cards only). Never offered on the phone (Google Play's rules), for the regional or naira
 sets, the one-song purchase, packs, or at an offer's price (Bachs gives recurring products no
@@ -197,7 +197,12 @@ payment does; the first cycle's invoice is the checkout's own and is skipped.
 changes no access (Account says it is being retried; Bachs retries the card). Stop auto-renew
 (Account, `POST /api/billing/auto-renew/stop`), Cancel and closing the account ask Bachs to
 stop at the period's end (`DELETE /v1/subscriptions/{id}` with `cancel_at_period_end`), and
-nothing is recorded as stopped until Bachs says so.
+nothing is recorded as stopped until Bachs says so. Before each charge the member is emailed
+(`NotifyAutoRenewalCommand`, swept by `SubscriptionExpiryWorker`): the plan, the date and the
+amount, 3 days ahead of a monthly charge and 7 of a yearly one, once per charge date
+(`BachsSubscription.RenewalNoticeSentForUtc`), with a link to Account's Stop auto-renew. It keys
+on Bachs' next charge date (`NextBilledAtUtc`, filled by `customer.subscription.created`), not
+the membership's end.
 
 Turning it on, sandbox first (`sk_sandbox_…`, `https://sandbox-api.bachs.io`):
 
@@ -211,7 +216,7 @@ Turning it on, sandbox first (`sk_sandbox_…`, `https://sandbox-api.bachs.io`):
    `customer.subscription.created`, `customer.subscription.updated` and
    `customer.subscription.deleted` beside the checkout ones.
 5. Set the repository variable `BACHS_AUTO_RENEW` to `true` and deploy.
-6. In the sandbox: buy Pro monthly with the box ticked (Account then says "Renews
+6. In the sandbox: buy Pro monthly (Account then says "Renews
    automatically on …"); advance or renew the subscription in the dashboard and see one more
    period and one more payment, once, however often the event is sent again; fail a renewal
    (Account says it is being retried, Pro runs on); stop it from Account (the dashboard shows

@@ -50,13 +50,15 @@ public sealed record SubscriptionReceipt(
 /// <summary>
 /// The facts an "expiring soon" notice states. <paramref name="WillRenew"/> is the difference between
 /// a reminder and a warning: a cancelled subscription is about to stop, an active one is about to
-/// charge. Getting that line wrong is worse than not sending the email.
+/// charge. Getting that line wrong is worse than not sending the email. <paramref name="Amount"/> is what a renewal
+/// will charge ("$9.99"), stated so the member is never surprised by the card statement.
 /// </summary>
 public sealed record SubscriptionExpiry(
     string PlanName,
     DateTime ExpiresAtUtc,
     int DaysLeft,
-    bool WillRenew);
+    bool WillRenew,
+    string? Amount = null);
 
 /// <summary>
 /// The transactional emails the app sends. Methods name the event, not the message, so the copy and

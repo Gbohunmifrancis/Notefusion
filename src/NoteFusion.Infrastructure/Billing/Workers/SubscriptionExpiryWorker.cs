@@ -7,6 +7,7 @@ using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
+using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.Persistence;
 
@@ -109,5 +110,38 @@ internal sealed class SubscriptionExpiryWorker : BackgroundService
 
         if (sent > 0)
             _logger.LogInformation("Sent {Count} subscription expiry notice(s).", sent);
+
+        await SweepRenewalsAsync(db, sender, now, ct);
+    }
+
+    /// <summary>
+    /// Dollar plans that renew automatically (Bachs subscriptions) whose next charge is within the longest notice window
+    /// and not yet announced; <see cref="NotifyAutoRenewalCommand"/> applies the plan's own window and sends once.
+    /// </summary>
+    private async Task SweepRenewalsAsync(ApplicationDbContext db, ISender sender, DateTime now, CancellationToken ct)
+    {
+        var horizon = now + NotifyAutoRenewalCommand.LongestNotice;
+        var due = await db.BachsSubscriptions
+            .Where(s => (s.Status == BachsSubscription.StatusActive || s.Status == BachsSubscription.StatusTrialing)
+                        && !s.CancelAtPeriodEnd
+                        && s.NextBilledAtUtc > now
+                        && s.NextBilledAtUtc <= horizon
+                        && (s.RenewalNoticeSentForUtc == null || s.RenewalNoticeSentForUtc != s.NextBilledAtUtc))
+            .OrderBy(s => s.NextBilledAtUtc)
+            .Take(BatchSize)
+            .Select(s => s.Id)
+            .ToListAsync(ct);
+
+        foreach (var id in due)
+        {
+            var result = await sender.Send(new NotifyAutoRenewalCommand(id), ct);
+            if (result.IsFailure && ProviderErrors.IsUnavailable(result.Error))
+            {
+                _logger.LogWarning("Renewal notices paused for this sweep: the email provider is unavailable.");
+                break;
+            }
+            if (result.IsFailure)
+                _logger.LogWarning("Renewal notice for {Id} failed: {Error}", id, result.Error.Message);
+        }
     }
 }

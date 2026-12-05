@@ -2709,7 +2709,7 @@
       : "You cancelled in Google Play. Pro stays on until the end of the period you paid for.";
   }
   /**
-   * Pro bought on the website with "Renew automatically": Bachs charges the card at the end of each period (API
+   * Pro bought on the website as a renewing dollar plan: Bachs charges the card at the end of each period (API
    * SubscriptionDto.autoRenews with billedThrough "web"; renewsOnUtc the next charge, paymentIssue "retrying" while a
    * renewal is being tried again).
    */
@@ -6850,15 +6850,10 @@
       var fine = document.createElement("p"); fine.className = "pay-fine";
       // A checkout that will not open says so here, above the button, not in the page behind the dialog.
       var payError = document.createElement("p"); payError.className = "pay-error"; payError.setAttribute("role", "alert"); payError.hidden = true;
-      // "Renew automatically" (Bachs subscriptions): offered only where the API says a plan can renew (standard dollar Pro
-      // and choir, on a card), never at an offer's price (Bachs gives recurring products no discount) nor for Pro that
-      // already renews. Off until ticked: a payment that repeats is the payer's own choice.
-      var renew = false;
-      var renewBox = document.createElement("label"); renewBox.className = "pay-renew"; renewBox.hidden = true;
-      var renewTick = document.createElement("input"); renewTick.type = "checkbox";
-      var renewText = document.createElement("span");
-      renewBox.appendChild(renewTick); renewBox.appendChild(renewText);
-      renewTick.addEventListener("change", function () { renew = renewTick.checked; track(renew ? "Auto-renew: ticked" : "Auto-renew: unticked"); renderCta(); });
+      // Renewing automatically (Bachs subscriptions): where the API says a plan can renew (standard dollar Pro and choir,
+      // on a card), the checkout is a subscription, said plainly on the button and under it, with an email before every
+      // charge (RenewalNotices on the server). Never at an offer's price (Bachs gives recurring products no discount) nor
+      // for Pro that already renews: those stay one payment for one period.
       function renewable(plan) {
         return !!plan.autoRenew && !offerFor(plan) && !(webRenews() && !isChoirPlan(plan));
       }
@@ -6869,10 +6864,7 @@
         // Under an offer, its price ("Pay $6.99 for 1 month of Pro").
         var span = isLifetimePlan(chosen) ? "" : "1 " + (isYearly(chosen) ? "year" : "month");
         var offered = offerFor(chosen), cost = offered ? money({ amountMinor: offered, currency: chosen.currency }) : money(chosen);
-        var renewing = renew && renewable(chosen), every = isYearly(chosen) ? "year" : "month";
-        renewBox.hidden = !renewable(chosen);
-        renewTick.checked = renewing;
-        renewText.textContent = "Renew automatically every " + every + " (card only; stop any time)";
+        var renewing = renewable(chosen), every = isYearly(chosen) ? "year" : "month";
         cta.appendChild(document.createTextNode(renewing
           ? "Subscribe — " + money(chosen) + " a " + every
           : isSinglePlan(chosen)
@@ -6884,7 +6876,7 @@
         // Adding time: the date it would run to, so a member sees what the payment buys before paying.
         var until = extendedEnd(chosen);
         fine.appendChild(document.createTextNode(renewing
-          ? "Secure checkout. Your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account; stopping keeps the time you've paid for."
+          ? "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
           : isSinglePlan(chosen)
           ? "Secure checkout. One payment, one transcription that never expires."
           : until
@@ -6998,7 +6990,7 @@
       renderCta();
       cta.addEventListener("click", function () {
         if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
-        checkout(chosen, cta, { autoRenew: renew && renewable(chosen) });
+        checkout(chosen, cta, { autoRenew: renewable(chosen) });
       });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
@@ -7006,7 +6998,7 @@
       // Who to ask and the terms, beside Pay (board m-ux-medium W3f).
       var help = document.createElement("p"); help.className = "pay-help";
       help.innerHTML = 'Help &amp; refunds: <span><a href="mailto:hello@notefusion.studio">hello@notefusion.studio</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a></span>';
-      foot.appendChild(payError); foot.appendChild(renewBox); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
+      foot.appendChild(payError); foot.appendChild(cta); foot.appendChild(fine); foot.appendChild(help);
       grid.appendChild(options); grid.appendChild(foot);
       syncOfferLine();
     }).catch(function () {
