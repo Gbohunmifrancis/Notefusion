@@ -938,8 +938,8 @@ The worker's layers, in order:
    - every image build installs the newest stable yt-dlp in a layer of its own
      (`server/Dockerfile`; the deploy passes a new `YTDLP_REFRESH` build argument each run,
      because the `requirements.txt` layer is cached and used to keep an old yt-dlp for months);
-   - **Deploy to EC2** also runs every Monday at 03:23 UTC (`schedule:` in `deploy.yml`), so the
-     image is rebuilt at least weekly with no push;
+   - (EC2's deploy also rebuilt the image every Monday; it was retired on 5 Dec 2026 and **Deploy to
+     Railway** has no schedule, so the image is rebuilt only when `server/` changes or by hand);
    - the worker installs the newest **nightly** yt-dlp (the channel yt-dlp's README recommends,
      where YouTube fixes land first) beside the image's at startup and every 24 hours
      (`app/ingest/ytdlp_update.py`, into `/home/nf/.local/share/nf-ytdlp`, about 25 MB). An
@@ -1010,7 +1010,7 @@ link_attempt stage=fetch provider=spotify outcome=blocked route=clients ytdlp_ca
 worker started, per stage. Filter Dozzle (`/logs`, transcriber) on `link_attempt`; the **Check
 EC2 Status** workflow prints them with the other link lines and probes YouTube from inside the
 worker with the yt-dlp in use. A block rate that jumps after a quiet spell usually means YouTube
-changed something: wait for the daily update or run **Deploy to EC2**. If it stays high for
+changed something: wait for the daily update or run **Deploy to Railway**. If it stays high for
 days, it is the address, and the proxy below is the lever left.
 
 ### A residential proxy (optional, a later step)
@@ -1073,7 +1073,7 @@ paste). The moment YouTube turns them down:
 5. On GitHub: the repository's Settings, Secrets and variables, Actions, the secret
    `YTDLP_COOKIES`, Update, and paste the whole file's contents. Then delete the file from the
    computer. Never commit it or paste it anywhere else.
-6. Redeploy: Actions, **Deploy to EC2**, Run workflow on `main` (a push to `main` does it too).
+6. Redeploy: Actions, **Deploy to Railway**, Run workflow on `main` (a push to `main` does it too).
 7. Confirm: within about two minutes of the deploy the bell's "YouTube links are failing" is
    gone and System Health's worker panel is healthy; or run **Check EC2 Status** and read
    "youtube probe from inside the worker", where both videos should say `"fetched": true`.
@@ -1191,7 +1191,7 @@ with it is a store build (EAS `production`, or the GitHub workflow above with th
 
 `.github/workflows/secret-scan.yml` runs [gitleaks](https://github.com/gitleaks/gitleaks) (its own rules plus the
 allowances in `.gitleaks.toml`) on every pull request, on every push to main, and as the first job of all three deploys
-(`deploy.yml`, `deploy-web.yml`, `deploy-admin.yml`), which wait for it. Any finding fails the check and nothing is
+(`railway-deploy.yml`, `deploy-web.yml`, `deploy-admin.yml`), which wait for it. Any finding fails the check and nothing is
 built or shipped. It scans the files as they are and the commits being added, so a key committed and then deleted in
 the same push still stops it. Findings are printed redacted. Run it locally the same way:
 `gitleaks dir . --config .gitleaks.toml --redact` and `gitleaks git . --config .gitleaks.toml --log-opts="origin/main..HEAD" --redact`.

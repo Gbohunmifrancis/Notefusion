@@ -166,7 +166,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account in production since 12 Nov 2026. While Claude is not set up (`IClaude.Ready` false) the home says `comingSoon` and
   both clients show "Coming soon" (the intro blurred, no chat; the sheet's "Ask Notes" entries hide). `Assistant__Enabled` (code default off) and `Assistant__AdminsOnly` (code default on;
   `AssistantAccess` re-reads the role) gate every route, else a 404 `ASSISTANT_OFF`; production sets them from the deploy
-  variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`deploy.yml`; "false"/"true" switch
+  variables `ASSISTANT_ENABLED`/`ASSISTANT_ADMINS_ONLY`, which default to on and open (`ops/env/api.map`; "false"/"true" switch
   it back). The privacy policy ("Notes, our music assistant") and terms (§5, §6, §14) say what it sends to Anthropic and
   Wikimedia, the credits and the misuse rules. Credits
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
@@ -626,7 +626,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   82 frozen real searches, `store_match_frozen.json`, 37 held out), but only for a section from the song's start: a part
   chosen 1 s or more in is never answered with the preview, some other 30 seconds, and the refusal stands
   (`_PREVIEW_UP_TO_START`). yt-dlp stays current three
-  ways: a cache-busted Dockerfile layer every build, a weekly scheduled deploy, and the worker installing the
+  ways: a cache-busted Dockerfile layer every build (EC2's weekly scheduled deploy went with it), and the worker installing the
   newest nightly beside the image's at startup and daily (`app/ingest/ytdlp_update.py`, `NF_YTDLP_UPDATE_*`), kept
   only if the pinned PO-token plugin still imports on it (`pot_plugin_loads`, also in the probe's ladder); every call
   carries `--force-ipv4` (`NF_YTDLP_FORCE_IPV4`). A link job YouTube refused (worker `failure_code` refused/blocked) comes
@@ -640,7 +640,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (degraded) say "YouTube links are failing" (`AdminHealthProblems.YouTubeCookies`) and `SendAdminConsoleAlertsCommand`
   pushes every admin's consoles and phones once a day (`CookiesCooldown`; again after an API restart); fresh cookies are
   docs/DEPLOYMENT.md "Cookies". `python -m app.ingest.probe` (run by
-  `check-ec2.yml`) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not
+  hand on the worker; its daily `check-ec2.yml` run went with EC2) prints the ladder as configured and has each rung fetch ten seconds of two videos, a download and not
   only the details, with the jobs' cookies, tokens and proxy (never printing the proxy or cookies); `--links` runs the
   controlled link test matrix (`app/ingest/link_matrix.json`: a public link per shape, through parse, resolve and a ten-second
   fetch, against its expected outcome), which a provider passes in production before a client offers it. Every failure says where it stopped:
@@ -673,7 +673,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   Measured on catalogue pieces (`content/pieces`) engraved and photographed: plain pages 39/40 named, 99.6% of pitches;
   songbook pages (tune with a harmony note, piano bass, words) photographed small, blurred and half in shadow 34/40
   (32 before the enlarged look and the title), none misnamed; two read no notes at all. homr writes no ties, so a held note comes back as the same note again. `python -m app.pipeline.sheet_check` (run by
-  `check-ec2.yml`) reads a known engraved page, `app/data/sheet_check/amazing-grace.png`, the way a job does and fails
+  hand on the worker) reads a known engraved page, `app/data/sheet_check/amazing-grace.png`, the way a job does and fails
   unless its key, meter and 90% of the hymn's notes (`amazing-grace.json`, repeats joined) come back.
   A page of tonic solfa is read by the API instead (homr reads staff only): the Sheet music tab's "Tonic solfa" (web
   `sheet-notation`, kept as `nf.web.sheetNotation`; phone Import asks of a photo or PDF, `lib/importFile` `isPageFile`) sends
@@ -969,16 +969,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   password derived from the database's), which every deploy sets up and hands every table to; if that fails, that deploy
   keeps the superuser rather than start an API that cannot connect.
 
-- **Railway** (docs/RAILWAY.md): the backend's new home (Hobby), built beside EC2 and switched to blue-green. Services
-  carry random names, known to the workflows by id only. Railway builds each from source (Hobby cannot pull GHCR's
-  private images): `railway-deploy.yml` uploads what changed on a push to main (`.railwayignore` trims the API's).
-  `railway-move.yml` (by hand): `rehearse` restores the latest backup into a scratch database there row for row and
-  drops it; `switch` freezes EC2 (`Maintenance__ReadOnly`, which lets the worker's own callbacks through,
-  `IsWorkerCallback`, so running jobs land), waits for them, makes its database read-only, takes the final dump,
-  restores it on Railway on the backup service (`nf-backup-railway-task`, run by its entrypoint when `NF_TASK` is
-  set, so the database is never public), carries EC2's container settings across (`ops/railway/settings.py`, values
-  masked; `ops/railway/railway.py` for the API), starts Railway and marks EC2 `MOVED_TO_RAILWAY` (deploy.yml then
-  stops deploying there); `call-off` undoes a switch while DNS still points at EC2. Railway's edge adds its own
+- **Railway** (docs/RAILWAY.md): the backend's home (Hobby), moved from EC2 blue-green. EC2's workflows (`deploy.yml`,
+  `check-ec2.yml`, `resize-ec2.yml`) and the move's `railway-move.yml` were retired on 5 Dec 2026 and are in the git
+  history. Services carry random names, known to the workflows by id only. Railway builds each from source:
+  `railway-deploy.yml` uploads what changed on a push to main (`.railwayignore` trims the API's; `ops/railway/railway.py`
+  drives Railway's API). The backup service still runs a one-off restore when `NF_TASK` is set
+  (`nf-backup-railway-task`, so the database is never public). Railway's edge adds its own
   `X-Forwarded-For` hop, so both `TrustedProxyHops` are 2 there; the JWT key and YouTube cookies are variables'
   text (`NF_YTDLP_COOKIES`). Backups there are logical dumps only (`BACKUP_PHYSICAL=off`: no minute-level PITR).
   Settings live in GitHub's secrets and variables: `ops/env/api.map`/`worker.map` name the GitHub source of each, and
