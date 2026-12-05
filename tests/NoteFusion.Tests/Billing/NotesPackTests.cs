@@ -44,7 +44,7 @@ public class NotesPackTests
         GoPro(h, lapsed, Now.AddDays(-40), Now.AddDays(-1));
 
         Assert.Equal(["notes_100_ngn"], Codes(await NotesPlans(h, naira)));
-        Assert.Equal(["notes_100_usd_regional"], Codes(await NotesPlans(h, regional)));
+        Assert.Equal(["notes_100_usd"], Codes(await NotesPlans(h, regional))); // once regional: one international price
         Assert.Equal(["notes_100_usd"], Codes(await NotesPlans(h, standard)));
         Assert.Empty(await NotesPlans(h, free));
         Assert.Empty(await NotesPlans(h, lapsed));

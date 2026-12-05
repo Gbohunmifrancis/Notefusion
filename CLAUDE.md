@@ -172,7 +172,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`AssistantCredits`, counted from turn rows and the ledger): Pro 100 a UTC month (each choir member their own), a free
   account 10 once ever per account, inbox and device, bought packs after them (`LedgerEntryReason.AssistantCredits`), at
   most 40 a UTC day. A pack is 100 credits (`BillingInterval.NotesPack`, wire `notesPack`: `notes_100_usd` $4.99,
-  `notes_100_usd_regional` $2.99, `notes_100_ngn` ₦4,500), Pro only (listed at `GET /api/billing/plans/notes` to a Pro
+  `notes_100_ngn` ₦4,500), Pro only (listed at `GET /api/billing/plans/notes` to a Pro
   account alone, never in another list; checkout refuses anyone else, `BILLING_NOTES_PACK_PRO_ONLY`) and on the website
   only (a checkout without `client: "web"` is `BILLING_NOTES_PACK_WEB_ONLY`; the phone sells none and never points to the
   website): the Notes view's "Get 100 more · $4.99" beside the credits, and in the box's place when the month's are spent
@@ -1160,7 +1160,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   credit in the gate and in the displayed count (`SongCredits.CountHeldThisMonthAsync`), and an account may
   have at most 3 running at once (`SongCredits.ProMaxSongsInProgress`). Pro clients show the
   membership (plan name, period, credits) wherever a free account would see prices.
-- The choir plan (`choir_*` codes, `Plan.ChoirSeats` = 25; same regions and `_regional` marker as Pro) is a
+- The choir plan (`choir_*` codes, `Plan.ChoirSeats` = 25; same two sets as Pro) is a
   director's purchase: `PaymentFulfillment` opens or stacks the director's `Choir` (its own period and
   `Version`, never their `Subscription`, so no time converts between the two). While it runs, the director and
   every `ChoirMember` (one choir per account, unique index; 25 seats; join with a revocable 8-character invite
@@ -1663,7 +1663,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`PaymentFulfillment`), on either plan; two payments landing at once both stack (`Subscription.Version` is a
   concurrency token and the save is retried). Renew automatically (`Billing/BachsRenewals`, docs/DEPLOYMENT.md
   §1.1.1; off unless `Bachs__AutoRenew` and the plan's recurring `Bachs__ProductMap__<code>`): standard-dollar Pro
-  and choir only, web only (never the phone, an offer, the regional or naira sets; `PlanDto.autoRenew`, else
+  and choir only, web only (never the phone, an offer or the naira set; `PlanDto.autoRenew`, else
   `BILLING_AUTO_RENEW_NOT_AVAILABLE`; one renewing Pro and one choir an account, `BILLING_ALREADY_RENEWS`), with no
   box to tick: the plans dialog makes every such plan a subscription, saying so on the button and under it (web `app.js`
   `renewable`; since 5 Dec 2026), sent as `autoRenew` and kept on
@@ -1678,11 +1678,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   per `NextBilledAtUtc`, `BachsSubscription.RenewalNoticeSentForUtc`; `EmailKind.SubscriptionExpiring`, essential). Stop auto-renew (Account, `POST /api/billing/auto-renew/stop`
   `{choir}`), Cancel and closing the account ask Bachs to stop at the period's end, and nothing is recorded as stopped
   until Bachs says so (`BILLING_STOP_AUTO_RENEW_FAILED`). Terms §6 says what it is. Plans are offered by the account's stored country (`PlanEligibility`), one set per known country:
-  Nigeria gets naira; the lower-income markets in `PlanEligibility.RegionalCountries` (every African country but
-  Nigeria, and IN PK BD LK NP ID PH VN MM KH LA) get the regional dollar set (codes carrying `_regional`: Pro
-  $4.99/$39.99, one song $1.99: no region sells a song for less, so naira's is ₦3,000); everyone else the standard dollar set; an unknown country sees the standard
+  Nigeria gets naira; everyone else the standard dollar set (Pro $9.99/$79, choir $19.99/$199, one song $1.99; one
+  international price since 5 Dec 2026: the regional dollar set, codes carrying `_regional`, is retired in
+  `BillingSeeder` and offered to no country, its rows kept for the payments made on them); an unknown country sees the standard
   dollar set only (filled in at the next sign-in or token refresh). Checkout refuses a plan from another set
-  (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99 / $1.99) listed
+  (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
   `public-plans`, which older clients label as Pro; hidden for Pro, refused at checkout with `BILLING_SINGLE_NOT_NEEDED`); the
   clients lead with Pro wherever it is offered (Pro first, 26 Nov 2026: Pro Monthly chosen, its value set against the song's price,
@@ -1733,7 +1733,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   after the pack or harmony.py changes). `GET /api/carols` (anonymous: the list and the caller's access, guest/free/owned/pro)
   and `GET /api/carols/{slug}` (the parts: Silent Night, `CarolCatalogue.FreeSlug`, to anyone; the rest to Pro, a choir seat
   too, or an owner, else 403 `CAROL_PACK_REQUIRED`; `CarolAccess`). The pack is `BillingInterval.CarolPack`
-  (`carols_2026_ngn` ₦5,000, `carols_2026_usd` $4.99, `carols_2026_usd_regional` $2.99), listed only at
+  (`carols_2026_ngn` ₦5,000, `carols_2026_usd` $4.99), listed only at
   `GET /api/billing/plans/carols` to a signed-in account without every carol, web checkout only
   (`BILLING_CAROL_PACK_WEB_ONLY`, `BILLING_CAROL_PACK_NOT_NEEDED`); fulfilment writes a `LedgerEntryReason.CarolPack` credit,
   which is the access for good (a `Refund` on that payment takes it back), and the receipt links to the view. Like a Notes
@@ -1793,7 +1793,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the view; the home page's and every page's footer link that page.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
-  Pro price on the web only — dollar plans (standard and regional), never naira, choir, one song or Google Play.
+  Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.
   `OfferPricing` rounds down to the plan's own ending ($9.99→$6.99, $79→$55); `OfferWindow` ends it at midnight after
   `LastDay` in each person's own zone (`users.TimeZone`, a visitor's `X-Time-Zone`, else London; capped at UTC−12), one
   enabled offer at a time, and only while its season flag (the template's key) is on for everyone (`OfferSeason`: off, it

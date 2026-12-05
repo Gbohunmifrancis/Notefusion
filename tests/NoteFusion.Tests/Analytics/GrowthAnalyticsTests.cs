@@ -39,7 +39,7 @@ public class GrowthAnalyticsTests
         var g = await Read(h);
 
         Assert.Equal((0, 0, 0, null), (g.Renewals.DueInWindow, g.Renewals.EndingIn30Days, g.Renewals.Lapsed, g.Renewals.RenewalRate));
-        Assert.Equal(["naira", "regional", "standard", "unknown"], g.FreeToPaid.Select(s => s.Set));
+        Assert.Equal(["naira", "standard", "unknown"], g.FreeToPaid.Select(s => s.Set));
         Assert.All(g.FreeToPaid, s => Assert.Equal((0, null, null), (s.SignedUp, s.PaidRate, s.MedianDaysToPay)));
         Assert.All(g.Transcriptions.ByKind, k => Assert.Null(k.FailureRate));
         Assert.Empty(g.AppVersions.Builds);
@@ -137,10 +137,10 @@ public class GrowthAnalyticsTests
         var naira = sets["naira"];
         Assert.Equal((3, 1, 2, 1, 1), (naira.SignedUp, naira.Transcribed, naira.ReachedFreeLimit, naira.StartedCheckout, naira.Paid));
         Assert.Equal((0.3333, 3.0), (naira.PaidRate, naira.MedianDaysToPay));
-        var regional = sets["regional"];
-        Assert.Equal((1, 1, 0, 1, 0, null), (regional.SignedUp, regional.Transcribed, regional.ReachedFreeLimit, regional.StartedCheckout, regional.Paid, regional.MedianDaysToPay));
+        // Ghana and the US are one set since international prices were made one.
+        Assert.DoesNotContain("regional", sets.Keys);
         var standard = sets["standard"];
-        Assert.Equal((1, 0, 1, 1, 1.0), (standard.SignedUp, standard.Transcribed, standard.StartedCheckout, standard.Paid, standard.MedianDaysToPay));
+        Assert.Equal((2, 1, 0, 2, 1, 1.0), (standard.SignedUp, standard.Transcribed, standard.ReachedFreeLimit, standard.StartedCheckout, standard.Paid, standard.MedianDaysToPay));
         Assert.Equal((1, 0), (sets["unknown"].SignedUp, sets["unknown"].Paid));
     }
 

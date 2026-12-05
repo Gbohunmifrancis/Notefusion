@@ -21,7 +21,7 @@ namespace NoteFusion.Tests.Billing;
 /// do — be offered only there, open a recurring session, tie the subscription to the account at the first payment, add
 /// one period for each renewal Bachs reports (once, at the subscription's price, never the checkout's own invoice again),
 /// keep what Bachs says of it, and stop when the member stops it, cancels or closes the account — and what it must not:
-/// be sold on the phone, in the regional or naira sets or with an offer, or record a renewal Bachs may still charge.
+/// be sold on the phone, in the naira set or with an offer, or record a renewal Bachs may still charge.
 /// </summary>
 public class BachsAutoRenewTests
 {
@@ -38,14 +38,14 @@ public class BachsAutoRenewTests
         await SeedPlans(h);
         var bachs = new FakeBachs();
         var standard = await Account(h, "GB");
-        var regional = await Account(h, "KE");
+        var onceRegional = await Account(h, "KE");
         var naira = await Account(h, "NG");
 
         var pro = await Plans(h, standard, new GetPlansQuery(), bachs);
         Assert.All(pro, p => Assert.True(p.AutoRenew, p.Code));
         Assert.All(await Plans(h, standard, new GetPlansQuery(Choir: true), bachs), p => Assert.True(p.AutoRenew, p.Code));
         Assert.All(await Plans(h, standard, new GetPlansQuery(Single: true), bachs), p => Assert.False(p.AutoRenew, p.Code));
-        Assert.All(await Plans(h, regional, new GetPlansQuery(), bachs), p => Assert.False(p.AutoRenew, p.Code));
+        Assert.All(await Plans(h, onceRegional, new GetPlansQuery(), bachs), p => Assert.True(p.AutoRenew, p.Code)); // one international price
         Assert.All(await Plans(h, naira, new GetPlansQuery(), bachs), p => Assert.False(p.AutoRenew, p.Code));
 
         // Switched off, or a plan with no recurring product, or no Bachs at all: nobody is offered it.
@@ -83,14 +83,12 @@ public class BachsAutoRenewTests
         using var h = new TestHarness(Now);
         await SeedPlans(h);
         var standard = await Account(h, "GB");
-        var regional = await Account(h, "KE");
         var naira = await Account(h, "NG");
 
         var cases = new (User User, string Plan, string? Client, FakeGateway Gateway, FakeBachs Bachs)[]
         {
             (standard, "pro_monthly_usd", null, new FakeGateway(), new FakeBachs()),           // the phone (Google Play's rules)
             (standard, "pro_monthly_usd", "app", new FakeGateway(), new FakeBachs()),
-            (regional, "pro_monthly_usd_regional", "web", new FakeGateway(), new FakeBachs()), // one-off only
             (naira, "pro_monthly_ngn", "web", new FakeGateway(), new FakeBachs()),
             (standard, "one_song_usd", "web", new FakeGateway(), new FakeBachs()),
             (standard, "pro_monthly_usd", "web", new FakeGateway(), new FakeBachs { Switch = false }),

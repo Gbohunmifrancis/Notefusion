@@ -153,7 +153,7 @@ public sealed class GetGrowthQueryHandler : IRequestHandler<GetGrowthQuery, Resu
 
     // ── Free to paid, by price set ──────────────────────────────────────────
 
-    private static readonly string[] Sets = ["naira", "regional", "standard", "unknown"];
+    private static readonly string[] Sets = ["naira", "standard", "unknown"];
 
     private static string SetOf(string? country)
         => string.IsNullOrWhiteSpace(country)
@@ -161,7 +161,6 @@ public sealed class GetGrowthQueryHandler : IRequestHandler<GetGrowthQuery, Resu
             : PlanEligibility.TierFor(country) switch
             {
                 PlanEligibility.Tier.Naira => "naira",
-                PlanEligibility.Tier.RegionalDollar => "regional",
                 _ => "standard"
             };
 

@@ -1,43 +1,27 @@
 namespace NoteFusion.Application.Billing;
 
 /// <summary>
-/// Which pricing tier a user may buy, given where their account was first seen. Three tiers: Nigerian
-/// accounts buy in naira; accounts in the lower-income markets listed in <see cref="RegionalCountries"/> buy
-/// the regional dollar set; everyone else buys the standard dollar set. One rule in one place because it has
-/// two callers that must never disagree — the paywall list and the checkout handler — and a plan hidden from
-/// the list but purchasable by id is not enforcement, it is decoration.
+/// Which pricing tier a user may buy, given where their account was first seen. Two tiers: Nigerian accounts buy
+/// in naira; everyone else buys the standard dollar set. One rule in one place because it has two callers that must
+/// never disagree — the paywall list and the checkout handler — and a plan hidden from the list but purchasable by
+/// id is not enforcement, it is decoration.
 /// </summary>
 /// <remarks>
 /// Currency is what routes a charge to a provider: naira reaches Paystack, dollars reach Bachs (see
-/// <c>PaymentGatewayFactory.SelectForCurrency</c>), so both dollar sets go to Bachs. What tells the two dollar
-/// sets apart is the plan code: a regional plan's code carries <see cref="RegionalCodeMarker"/>
-/// (<c>BillingSeeder</c> names them so), and a price change ships as a new code that keeps the marker.
+/// <c>PaymentGatewayFactory.SelectForCurrency</c>). A third set, the regional dollar prices for the rest of Africa
+/// and South and Southeast Asia, was sold until 5 December 2026, when international prices were made one; its plans
+/// (codes carrying <see cref="RegionalCodeMarker"/>) are retired, so no country is offered them, but they still
+/// name the tier of the payments made on them.
 /// </remarks>
 public static class PlanEligibility
 {
     private const string NairaCountry = "NG";
     private const string NairaCurrency = "NGN";
 
-    /// <summary>The part of a plan code that marks it as one of the regional dollar plans.</summary>
+    /// <summary>The part of a plan code that marks it as one of the retired regional dollar plans.</summary>
     public const string RegionalCodeMarker = "_regional";
 
-    /// <summary>
-    /// The lower-income markets outside Nigeria that are offered the regional dollar prices: every African
-    /// country except Nigeria (which has its own naira tier), and South and Southeast Asia. ISO 3166-1
-    /// alpha-2. The one list; nothing else may name these countries.
-    /// </summary>
-    public static readonly IReadOnlySet<string> RegionalCountries = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-    {
-        // Africa, the 53 sovereign states other than Nigeria, and Western Sahara.
-        "DZ", "AO", "BJ", "BW", "BF", "BI", "CV", "CM", "CF", "TD", "KM", "CG", "CD", "CI", "DJ", "EG", "GQ", "ER",
-        "SZ", "ET", "GA", "GM", "GH", "GN", "GW", "KE", "LS", "LR", "LY", "MG", "MW", "ML", "MR", "MU", "MA", "MZ",
-        "NA", "NE", "RW", "ST", "SN", "SC", "SL", "SO", "ZA", "SS", "SD", "TZ", "TG", "TN", "UG", "ZM", "ZW", "EH",
-
-        // South and Southeast Asia.
-        "IN", "PK", "BD", "LK", "NP", "ID", "PH", "VN", "MM", "KH", "LA",
-    };
-
-    /// <summary>The price tiers. Each account is offered one of them, or both non-regional ones when its country is unknown.</summary>
+    /// <summary>The price tiers. An account is offered naira or the standard dollar set; the regional set is retired and offered to no one.</summary>
     public enum Tier
     {
         Naira,
@@ -65,14 +49,14 @@ public static class PlanEligibility
         var tier = TierOf(code, currency);
 
         // Unknown country is offered the standard dollar set only. A failed or missing country lookup is no
-        // evidence of a Nigerian or lower-income market, so neither the naira nor the regional tier is open to it;
-        // otherwise blanking the country would be the cheapest way to buy.
+        // evidence of a Nigerian account, so the naira tier is not open to it; otherwise blanking the country would
+        // be the cheapest way to buy.
         if (string.IsNullOrWhiteSpace(country))
             return tier == Tier.StandardDollar;
 
-        // Exactly one tier per known country, in every direction: a Nigerian account is not offered dollars,
-        // an international one is not offered naira, and neither dollar set is open to the other's countries.
-        // Barring only one direction would leave the cheaper tier open to whoever thought to ask for it by id.
+        // Exactly one tier per known country, in every direction: a Nigerian account is not offered dollars and
+        // an international one is not offered naira. Barring only one direction would leave the cheaper tier open
+        // to whoever thought to ask for it by id. The regional tier is no country's, so it is never offered.
         return tier == TierFor(country);
     }
 
@@ -82,6 +66,6 @@ public static class PlanEligibility
         if (string.Equals(country.Trim(), NairaCountry, StringComparison.OrdinalIgnoreCase))
             return Tier.Naira;
 
-        return RegionalCountries.Contains(country.Trim()) ? Tier.RegionalDollar : Tier.StandardDollar;
+        return Tier.StandardDollar;
     }
 }

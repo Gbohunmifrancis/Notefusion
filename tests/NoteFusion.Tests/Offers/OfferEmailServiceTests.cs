@@ -36,7 +36,7 @@ public class OfferEmailServiceTests
             h.Email.Offers.Select(o => o.To.Email));
         Assert.All(h.Email.Offers, o => Assert.False(o.Test));
         var kofi = h.Email.Offers.Single(o => o.To.Email == "recent@example.com").Email;
-        Assert.Equal(new long[] { 349, 2_799 }, kofi.Prices.Select(p => p.OfferAmountMinor));
+        Assert.Equal(new long[] { 699, 5_500 }, kofi.Prices.Select(p => p.OfferAmountMinor)); // once regional: one international price
         var token = rows.Single(r => r.UserId == recentFree.Id).Token;
         Assert.Equal($"https://notefusion.studio/app?offer=halloween-2026&m={token}", kofi.OfferUrl);
         Assert.Equal($"https://api.notefusion.studio/api/offers/o/{token}", kofi.OpenPixelUrl);

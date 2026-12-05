@@ -174,11 +174,13 @@ public static class OfferAdmin
         };
     }
 
-    /// <summary>The set a request names: "standard" (the default) or "regional"; null for anything else.</summary>
+    /// <summary>
+    /// The set a request names: "standard" (the default); null for anything else, "regional" included, as that set is
+    /// retired (one international price since 5 December 2026) and an email in it would show no prices.
+    /// </summary>
     public static string? ParseSet(string? set)
-        => string.IsNullOrWhiteSpace(set) ? OfferPlans.Standard
-            : string.Equals(set.Trim(), OfferPlans.Standard, StringComparison.OrdinalIgnoreCase) ? OfferPlans.Standard
-            : string.Equals(set.Trim(), OfferPlans.Regional, StringComparison.OrdinalIgnoreCase) ? OfferPlans.Regional
+        => string.IsNullOrWhiteSpace(set) || string.Equals(set.Trim(), OfferPlans.Standard, StringComparison.OrdinalIgnoreCase)
+            ? OfferPlans.Standard
             : null;
 
     /// <summary>The email a request names: "launch" (the default) or "lastCall"; null for anything else.</summary>

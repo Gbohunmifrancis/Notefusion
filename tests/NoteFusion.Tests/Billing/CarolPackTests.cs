@@ -132,7 +132,7 @@ public class CarolPackTests
         await Fulfil(h, PackPayment(h, owner, "carols_2026_ngn"));
 
         Assert.Equal(["carols_2026_ngn"], Codes(await CarolPlans(h, naira)));
-        Assert.Equal(["carols_2026_usd_regional"], Codes(await CarolPlans(h, regional)));
+        Assert.Equal(["carols_2026_usd"], Codes(await CarolPlans(h, regional))); // once regional: one international price
         Assert.Equal(["carols_2026_usd"], Codes(await CarolPlans(h, standard)));
         Assert.Empty(await CarolPlans(h, member));
         Assert.Empty(await CarolPlans(h, owner));

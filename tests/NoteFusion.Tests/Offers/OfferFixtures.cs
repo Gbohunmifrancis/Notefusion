@@ -24,7 +24,7 @@ internal static class OfferFixtures
     public sealed record SeededPlans(
         Plan Monthly, Plan Yearly, Plan RegionalMonthly, Plan RegionalYearly, Plan NairaMonthly, Plan OneSong, Plan ChoirMonthly);
 
-    /// <summary>The live plan set, as <c>BillingSeeder</c> sells it.</summary>
+    /// <summary>The live plan set, as <c>BillingSeeder</c> sells it, and the retired regional Pro plans.</summary>
     public static SeededPlans AddPlans(TestHarness h)
     {
         var plans = new SeededPlans(
@@ -35,6 +35,9 @@ internal static class OfferFixtures
             Plan.Create(Guid.NewGuid(), "pro_monthly_ngn", "NoteFusion Pro (Monthly)", 750_000, "NGN", BillingInterval.Monthly),
             Plan.Create(Guid.NewGuid(), "one_song_usd", "One song", 199, "USD", BillingInterval.Single),
             Plan.Create(Guid.NewGuid(), "choir_monthly_usd", "NoteFusion Choir (Monthly)", 1_999, "USD", BillingInterval.Monthly, 25));
+        // The regional set is retired (one international price since 5 December 2026), kept for the sales made on it.
+        plans.RegionalMonthly.Retire();
+        plans.RegionalYearly.Retire();
         h.Db.Plans.AddRange(plans.Monthly, plans.Yearly, plans.RegionalMonthly, plans.RegionalYearly, plans.NairaMonthly, plans.OneSong, plans.ChoirMonthly);
         h.Db.SaveChanges();
         return plans;

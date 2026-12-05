@@ -13,33 +13,29 @@ using NoteFusion.Tests.Support;
 namespace NoteFusion.Tests.Billing;
 
 /// <summary>
-/// The regional dollar tier: lower prices for the rest of Africa and for South and Southeast Asia. Each known
-/// country sees exactly one set — naira, regional dollars or standard dollars — and the checkout refuses any
-/// plan from another set, because the cheaper set is worth asking for by id. An unknown country keeps what it
-/// always saw (naira and standard dollars), never the regional set.
+/// One international price: every country outside Nigeria is shown the standard dollar set, and the retired
+/// regional set (lower prices for the rest of Africa and South and Southeast Asia, sold until 5 December 2026) is
+/// shown to no one and refused at checkout, even where a regional plan row is still marked on sale. Nigeria keeps
+/// naira; an unknown country gets standard dollars only.
 /// </summary>
-public class RegionalPricingTests
+public class InternationalPricingTests
 {
-    private static readonly DateTime Now = new(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Now = new(2026, 12, 5, 12, 0, 0, DateTimeKind.Utc);
 
     private static readonly string[] Naira = ["one_song_ngn_v2", "pro_monthly_ngn", "pro_yearly_ngn_v2"];
     private static readonly string[] Standard = ["one_song_usd", "pro_monthly_usd", "pro_yearly_usd"];
-    private static readonly string[] Regional = ["one_song_usd_regional_v3", "pro_monthly_usd_regional", "pro_yearly_usd_regional"];
 
     [Theory]
     [InlineData("NG", "naira")]
     [InlineData("GB", "standard")]
     [InlineData("US", "standard")]
-    [InlineData("KE", "regional")]  // East Africa
-    [InlineData("GH", "regional")]  // West Africa, outside Nigeria
-    [InlineData("ZA", "regional")]  // Southern Africa
-    [InlineData("EG", "regional")]  // North Africa
-    [InlineData("IN", "regional")]  // South Asia
-    [InlineData("BD", "regional")]
-    [InlineData("ID", "regional")]  // Southeast Asia
-    [InlineData("VN", "regional")]
-    [InlineData("CN", "standard")]  // Asia outside the list
-    [InlineData("AE", "standard")]
+    [InlineData("KE", "standard")]  // once regional: East Africa
+    [InlineData("GH", "standard")]  // West Africa, outside Nigeria
+    [InlineData("ZA", "standard")]  // Southern Africa
+    [InlineData("EG", "standard")]  // North Africa
+    [InlineData("IN", "standard")]  // South Asia
+    [InlineData("ID", "standard")]  // Southeast Asia
+    [InlineData("CN", "standard")]
     public async Task Each_known_country_is_shown_one_set(string country, string set)
     {
         using var h = new TestHarness(Now);
@@ -48,7 +44,7 @@ public class RegionalPricingTests
 
         var codes = (await Plans(h, user)).Select(p => p.Code).Order().ToArray();
 
-        Assert.Equal(set switch { "naira" => Naira, "regional" => Regional, _ => Standard }, codes);
+        Assert.Equal(set == "naira" ? Naira : Standard, codes);
     }
 
     [Fact]
@@ -60,30 +56,35 @@ public class RegionalPricingTests
 
         var codes = (await Plans(h, user)).Select(p => p.Code).Order().ToArray();
 
-        Assert.Equal(Standard.Order().ToArray(), codes);
+        Assert.Equal(Standard, codes);
     }
 
-    [Fact]
-    public async Task The_regional_prices_are_the_lower_ones()
+    [Theory]
+    [InlineData("KE")]
+    [InlineData("IN")]
+    [InlineData("GB")]
+    public async Task Every_international_account_pays_the_standard_prices(string country)
     {
         using var h = new TestHarness(Now);
         SeedPlans(h);
-        var user = SeedUser(h, "KE");
+        var user = SeedUser(h, country);
 
         var plans = await Plans(h, user);
 
         Assert.Equal(199, plans.Single(p => p.Interval == BillingInterval.Single).AmountMinor);
-        Assert.Equal(499, plans.Single(p => p.Interval == BillingInterval.Monthly).AmountMinor);
-        Assert.Equal(3_999, plans.Single(p => p.Interval == BillingInterval.Yearly).AmountMinor);
+        Assert.Equal(999, plans.Single(p => p.Interval == BillingInterval.Monthly).AmountMinor);
+        Assert.Equal(7_900, plans.Single(p => p.Interval == BillingInterval.Yearly).AmountMinor);
     }
 
     [Theory]
-    [InlineData("GB", "pro_monthly_usd_regional")] // the cheaper set, asked for by id
-    [InlineData("GB", "one_song_usd_regional_v3")]
-    [InlineData(null, "pro_yearly_usd_regional")]  // a failed lookup is not a discount
+    [InlineData("KE", "pro_monthly_usd_regional")] // the old regional price, asked for by id
+    [InlineData("IN", "one_song_usd_regional_v3")]
+    [InlineData("GB", "pro_monthly_usd_regional")]
+    [InlineData(null, "pro_yearly_usd_regional")]
     [InlineData("NG", "one_song_usd_regional_v3")]
-    [InlineData("KE", "pro_monthly_usd")]          // and the regional countries buy the regional set
+    [InlineData("GB", "one_song_ngn_v2")]
     [InlineData("KE", "one_song_ngn_v2")]
+    [InlineData("NG", "pro_monthly_usd")]
     public async Task Checkout_refuses_a_plan_from_another_set(string? country, string code)
     {
         using var h = new TestHarness(Now);
@@ -98,8 +99,8 @@ public class RegionalPricingTests
     }
 
     [Theory]
-    [InlineData("KE", "pro_monthly_usd_regional")]
-    [InlineData("IN", "one_song_usd_regional_v3")]
+    [InlineData("KE", "pro_monthly_usd")]
+    [InlineData("IN", "one_song_usd")]
     [InlineData("GB", "one_song_usd")]
     [InlineData("NG", "one_song_ngn_v2")]
     [InlineData(null, "pro_monthly_usd")]
@@ -117,7 +118,7 @@ public class RegionalPricingTests
     }
 
     [Fact]
-    public async Task The_public_site_shows_a_regional_visitor_the_regional_set()
+    public async Task The_public_site_shows_a_once_regional_visitor_the_standard_set()
     {
         using var h = new TestHarness(Now);
         SeedPlans(h);
@@ -126,16 +127,16 @@ public class RegionalPricingTests
         var result = (await new GetPublicPricingQueryHandler(h.Db, h.Country).Handle(new GetPublicPricingQuery(), default)).Value;
 
         // The one-song purchase is not on the public page: it shows Pro Monthly and Pro Yearly.
-        Assert.Equal(Regional.Where(c => !c.StartsWith("one_song")).ToArray(), result.Plans.Select(p => p.Code).Order().ToArray());
+        Assert.Equal(Standard.Where(c => !c.StartsWith("one_song")).ToArray(), result.Plans.Select(p => p.Code).Order().ToArray());
     }
 
     [Fact]
-    public void The_country_list_leaves_out_nigeria_and_covers_the_named_asian_markets()
+    public void No_country_is_given_the_regional_tier()
     {
-        Assert.DoesNotContain("NG", PlanEligibility.RegionalCountries);
-        foreach (var asia in new[] { "IN", "PK", "BD", "LK", "NP", "ID", "PH", "VN", "MM", "KH", "LA" })
-            Assert.Contains(asia, PlanEligibility.RegionalCountries);
-        Assert.Equal(54 + 11, PlanEligibility.RegionalCountries.Count); // 53 African states + Western Sahara, 11 Asian
+        foreach (var country in new[] { "KE", "GH", "ZA", "EG", "IN", "PK", "BD", "ID", "PH", "VN", "GB", "US" })
+            Assert.Equal(PlanEligibility.Tier.StandardDollar, PlanEligibility.TierFor(country));
+        Assert.Equal(PlanEligibility.Tier.Naira, PlanEligibility.TierFor("NG"));
+        Assert.False(PlanEligibility.IsOffered("pro_monthly_usd_regional", "USD", "KE"));
     }
 
     // ---------------------------------------------------------------- fixtures

@@ -37,8 +37,8 @@ public class ChoirPlanTests
     [Theory]
     [InlineData("NG", new[] { "choir_monthly_ngn", "choir_yearly_ngn" })]
     [InlineData("GB", new[] { "choir_monthly_usd", "choir_yearly_usd" })]
-    [InlineData("KE", new[] { "choir_monthly_usd_regional", "choir_yearly_usd_regional" })]
-    [InlineData("IN", new[] { "choir_monthly_usd_regional", "choir_yearly_usd_regional" })]
+    [InlineData("KE", new[] { "choir_monthly_usd", "choir_yearly_usd" })] // once regional: one international price
+    [InlineData("IN", new[] { "choir_monthly_usd", "choir_yearly_usd" })]
     [InlineData(null, new[] { "choir_monthly_usd", "choir_yearly_usd" })]
     public async Task Each_region_is_offered_its_own_choir_plans(string? country, string[] expected)
     {
@@ -71,7 +71,7 @@ public class ChoirPlanTests
 
     [Theory]
     [InlineData("NG", "choir_monthly_ngn")]
-    [InlineData("KE", "choir_monthly_usd_regional")]
+    [InlineData("KE", "choir_monthly_usd")]
     [InlineData(null, "choir_monthly_usd")]
     public async Task The_public_page_shows_the_visitors_own_choir_prices(string? country, string cheapest)
     {
@@ -86,7 +86,7 @@ public class ChoirPlanTests
 
     [Theory]
     [InlineData("GB", "choir_monthly_usd_regional")]
-    [InlineData("KE", "choir_monthly_usd")]
+    [InlineData("KE", "choir_monthly_usd_regional")]
     [InlineData("NG", "choir_yearly_usd")]
     [InlineData(null, "choir_yearly_usd_regional")]
     public async Task Checkout_refuses_a_choir_plan_from_another_region(string? country, string code)

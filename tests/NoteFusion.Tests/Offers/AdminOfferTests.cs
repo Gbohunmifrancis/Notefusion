@@ -45,7 +45,8 @@ public class AdminOfferTests
         Assert.Null(dto.Send);
         Assert.Equal("francis@notefusion.studio", dto.CreatedBy);
         Assert.Contains(dto.Plans, p => (p.Code, p.Interval, p.Set, p.AmountMinor, p.OfferAmountMinor) == ("pro_yearly_usd", "Yearly", "standard", 7_900, 5_500));
-        Assert.Contains(dto.Plans, p => (p.Code, p.Set, p.OfferAmountMinor) == ("pro_monthly_usd_regional", "regional", 349));
+        Assert.Contains(dto.Plans, p => (p.Code, p.Set, p.OfferAmountMinor) == ("pro_monthly_usd", "standard", 699));
+        Assert.DoesNotContain(dto.Plans, p => p.Set == "regional"); // retired: one international price
         Assert.DoesNotContain(dto.Plans, p => p.Code is "pro_monthly_ngn" or "one_song_usd" or "choir_monthly_usd");
 
         var audit = h.Db.AdminAuditLogs.Single();
@@ -208,7 +209,7 @@ public class AdminOfferTests
         var offer = AddOffer(h);
         var admin = AdminAccount(h);                                         // free, GB: admins are not left out
         Account(h, "free@example.com", "US");                         // free
-        Account(h, "kofi@example.com", "GH");                         // free, regional
+        Account(h, "kofi@example.com", "GH");                         // free, once regional
         var lapsed = Account(h, "lapsed@example.com", "GB");          // lapsed
         Subscribe(h, lapsed, plans.Monthly, PaymentProvider.Bachs, Midweek.AddDays(-3));
         var member = Account(h, "member@example.com", "US");          // Pro now, web
@@ -237,7 +238,7 @@ public class AdminOfferTests
 
         Assert.Equal(new OfferAudienceGroupsDto(Free: 3, Lapsed: 1, ProNow: 1), audience.Groups);
         Assert.Equal(4, audience.Total);
-        Assert.Equal(new OfferAudienceSetsDto(Standard: 3, Regional: 1), audience.BySet);
+        Assert.Equal(new OfferAudienceSetsDto(Standard: 4, Regional: 0), audience.BySet);
         // The director is on naira prices; the singer is Pro through the choir.
         Assert.Equal(new OfferAudienceExcludedDto(Naira: 2, NoCountry: 1, EmailOff: 1, StoreOrChoir: 2, RecentNote: 1), audience.Excluded);
 
@@ -380,7 +381,7 @@ public class AdminOfferTests
         offer.SetWords("<b>{pct}% off</b>", "Pre <i>", "Pro is {pct}% off <script>", "Hi <img src=x onerror=alert(1)>\n\nFor the rest of October, Pro is {pct}% off.", Midweek);
         h.Db.SaveChanges();
 
-        var preview = (await Queries(h, postal: "").Handle(new PreviewOfferEmailQuery(offer.Id, "regional", "<Grace>"), default)).Value;
+        var preview = (await Queries(h, postal: "").Handle(new PreviewOfferEmailQuery(offer.Id, "standard", "<Grace>"), default)).Value;
 
         Assert.Equal("<b>30% off</b>", preview.Subject);
         Assert.DoesNotContain("<script>", preview.Html);
@@ -388,15 +389,16 @@ public class AdminOfferTests
         Assert.DoesNotContain("<Grace>", preview.Html);
         Assert.Contains("Hello &lt;Grace&gt;,", preview.Html);
         Assert.Contains("Pro is 30% off &lt;script&gt;", preview.Html);
-        Assert.Contains("$4.99", preview.Html);
-        Assert.Contains("$3.49", preview.Html);
-        Assert.Contains("$27.99", preview.Html);
+        Assert.Contains("$9.99", preview.Html);
+        Assert.Contains("$6.99", preview.Html);
+        Assert.Contains("$55", preview.Html);
         Assert.Contains("[the company&#39;s postal address]", preview.Html);
         // The preview's unsubscribe link is the page with no token: clicking it unsubscribes nobody.
         Assert.Contains("href=\"https://api.notefusion.studio/api/email/unsubscribe\"", preview.Html);
         Assert.Contains("https://notefusion.studio/app?offer=halloween-2026\"", preview.Html);
 
         Assert.Equal("OFFER_SET_UNKNOWN", (await Queries(h).Handle(new PreviewOfferEmailQuery(offer.Id, "naira"), default)).Error.Code);
+        Assert.Equal("OFFER_SET_UNKNOWN", (await Queries(h).Handle(new PreviewOfferEmailQuery(offer.Id, "regional"), default)).Error.Code);
         Assert.Equal("OFFER_NOT_FOUND", (await Queries(h).Handle(new PreviewOfferEmailQuery(Guid.NewGuid()), default)).Error.Code);
     }
 
@@ -411,13 +413,13 @@ public class AdminOfferTests
         var test = await new SendOfferTestCommandHandler(
                 h.Db, new StubCurrentUser(admin.Id, UserRole.Admin, admin.Email), h.Email, new HmacEmailUnsubscribeTokens(h.Keys),
                 h.AuditAs(admin), Settings(postal: ""))
-            .Handle(new SendOfferTestCommand(offer.Id, "regional"), default);
+            .Handle(new SendOfferTestCommand(offer.Id, "standard"), default);
 
-        Assert.Equal(new OfferTestDto("francis@notefusion.studio", "regional"), test.Value);
+        Assert.Equal(new OfferTestDto("francis@notefusion.studio", "standard"), test.Value);
         var (to, email, isTest) = Assert.Single(h.Email.Offers);
         Assert.True(isTest);
         Assert.Equal("francis@notefusion.studio", to.Email);
-        Assert.Equal(new long[] { 349, 2_799 }, email.Prices.Select(p => p.OfferAmountMinor));
+        Assert.Equal(new long[] { 699, 5_500 }, email.Prices.Select(p => p.OfferAmountMinor));
         Assert.Equal("https://notefusion.studio/app?offer=halloween-2026", email.OfferUrl);
         Assert.Contains(h.Db.AdminAuditLogs, a => a.Action == AdminAuditAction.SendOfferTest);
     }
