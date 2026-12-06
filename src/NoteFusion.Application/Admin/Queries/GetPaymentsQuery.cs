@@ -139,7 +139,8 @@ public sealed class GetPaymentsQueryHandler
                 t.FailureReason,
                 t.Status == PaymentStatus.Processing && t.UpdatedAtUtc < stuckCutoff,
                 t.CreatedAtUtc,
-                t.UpdatedAtUtc))
+                t.UpdatedAtUtc,
+                t.ClosedByAdminAtUtc))
             .ToListAsync(cancellationToken);
 
         return new PagedResultDto<AdminPaymentRowDto>(items, page, pageSize, totalCount);

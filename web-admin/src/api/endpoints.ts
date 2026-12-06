@@ -71,6 +71,13 @@ import type {
   WebhookStatus,
   ListenAnalytics,
   WhatsAppAnalytics,
+  WhatsAppContactFilter,
+  WhatsAppContactRow,
+  WhatsAppSwitches,
+  WhatsAppThread,
+  WhatsAppThreadMessage,
+  ActivityFeedFilters,
+  ActivityInsights,
   NotesAnalytics,
   NotesDeclined,
   NotesFlag,
@@ -328,6 +335,13 @@ export const getPayment = (id: string, signal?: AbortSignal) =>
  * and reports "already settled" as plain success, so the answer is the only way to tell the console
  * which kind of success it got. Safe to repeat.
  */
+/** Closes a checkout still waiting as incomplete (asks the provider first; a payment that did go through is credited). */
+export const markPaymentIncomplete = (id: string, note?: string) =>
+  request<AdminReconcileResult>(`/api/admin/payments/${id}/mark-incomplete`, {
+    method: "POST",
+    body: { note },
+  });
+
 export const reconcilePayment = (id: string, note?: string) =>
   request<AdminReconcileResult>(`/api/admin/payments/${id}/reconcile`, {
     method: "POST",
@@ -573,8 +587,21 @@ export const getJourney = (subject: JourneySubject, days: number, signal?: Abort
   request<Journey>(`/api/admin/activity/journey${query({ ...subject, days })}`, signal ? { signal } : {});
 
 /** The full user activity feed behind the overview's "Recent activity" panel. */
-export const getActivityFeed = (page: number, pageSize: number, kind?: FeedKind, signal?: AbortSignal) =>
-  request<PagedResult<FeedItem>>(`/api/admin/activity/feed${query({ page, pageSize, kind })}`, signal ? { signal } : {});
+export const getActivityFeed = (
+  page: number,
+  pageSize: number,
+  kind?: FeedKind,
+  signal?: AbortSignal,
+  filters: ActivityFeedFilters = {},
+) =>
+  request<PagedResult<FeedItem>>(
+    `/api/admin/activity/feed${query({ page, pageSize, kind, ...filters })}`,
+    signal ? { signal } : {},
+  );
+
+/** The Activity page's Insights: what accounts did in the window against the one before. */
+export const getActivityInsights = (from?: string, to?: string, client?: "phone" | "web", signal?: AbortSignal) =>
+  request<ActivityInsights>(`/api/admin/activity/insights${query({ from, to, client })}`, signal ? { signal } : {});
 
 /** The checkout funnel and its problems over a window. */
 export const getCheckoutFunnel = (from?: string, to?: string, signal?: AbortSignal) =>
@@ -631,6 +658,27 @@ export const getListenAnalytics = (from?: string, to?: string, signal?: AbortSig
 /** The WhatsApp page: set up or not, contacts, messages a day, what was sent and the latest conversations (masked). */
 export const getWhatsAppAnalytics = (signal?: AbortSignal) =>
   request<WhatsAppAnalytics>("/api/admin/whatsapp", signal ? { signal } : {});
+
+export const getWhatsAppContacts = (
+  params: { search?: string; filter?: WhatsAppContactFilter; page?: number; pageSize?: number },
+  signal?: AbortSignal,
+) => request<PagedResult<WhatsAppContactRow>>(`/api/admin/whatsapp/contacts${query(params)}`, signal ? { signal } : {});
+
+/** A conversation with the person's own words: behind a fresh unlock, each look in the audit log. */
+export const getWhatsAppThread = (contactId: string, signal?: AbortSignal) =>
+  request<WhatsAppThread>(`/api/admin/whatsapp/contacts/${contactId}/messages`, signal ? { signal } : {});
+
+export const sendWhatsAppMessage = (contactId: string, text: string) =>
+  request<WhatsAppThreadMessage>(`/api/admin/whatsapp/contacts/${contactId}/messages`, { method: "POST", body: { text } });
+
+export const blockWhatsAppNumber = (contactId: string, reason: string) =>
+  request<WhatsAppContactRow>(`/api/admin/whatsapp/contacts/${contactId}/block`, { method: "PUT", body: { reason } });
+
+export const unblockWhatsAppNumber = (contactId: string) =>
+  request<WhatsAppContactRow>(`/api/admin/whatsapp/contacts/${contactId}/block`, { method: "DELETE" });
+
+export const setWhatsAppControls = (changes: Partial<Pick<WhatsAppSwitches, "answerMessages" | "chatReplies" | "reminders">>) =>
+  request<WhatsAppSwitches>("/api/admin/whatsapp/controls", { method: "PUT", body: changes });
 
 /** The Hymns recognised page: which hymns takes matched, how often, by whom, and how many kept the hymnbook version. */
 export const getRecognisedHymns = (from?: string, to?: string, includeInternal?: boolean, signal?: AbortSignal) =>

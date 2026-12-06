@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CornerDownLeft, Loader2, Search, Sparkles, X } from "lucide-react";
+import { ArrowRight, CornerDownLeft, Search, Sparkles, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -248,9 +248,7 @@ function AnswerPanel({
     return (
       <div className="nf-rise m-3 rounded-[12px] border border-border bg-card p-4" aria-live="polite">
         <p className="text-xs text-muted-foreground">“{asking}”</p>
-        <p className="mt-2 flex items-center gap-2 text-sm text-foreground">
-          <Loader2 size={15} aria-hidden="true" className="animate-spin text-brand" /> Claude is reading the numbers…
-        </p>
+        <p className="mt-2 text-sm text-foreground">Claude is reading the numbers…</p>
         <div className="mt-3 space-y-2">
           <div className="nf-shimmer h-3 w-11/12 rounded" />
           <div className="nf-shimmer h-3 w-4/5 rounded" />

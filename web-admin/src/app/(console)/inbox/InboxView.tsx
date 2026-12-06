@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingView } from "@/components/StateView";
 import {
   AlertCircle,
   Check,
@@ -272,11 +273,7 @@ function EmailDetailPanel({
 
       {/* body */}
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        {loading && (
-          <div className="flex justify-center py-16">
-            <Loader2 className="animate-spin text-blue-500" size={20} />
-          </div>
-        )}
+        {loading && <LoadingView label="Opening the email" shape="text" rows={8} />}
         {error && <ErrorBanner message={error} />}
 
         {detail && !loading && (
@@ -516,11 +513,7 @@ function SentDetailPanel({ summary, onClose }: { summary: SentEmailSummary; onCl
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        {loading && (
-          <div className="flex justify-center py-16">
-            <Loader2 className="animate-spin text-blue-500" size={20} />
-          </div>
-        )}
+        {loading && <LoadingView label="Opening the email" shape="text" rows={8} />}
         {error && <ErrorBanner message={error} />}
         {detail && !loading && (
           detail.bodyWithheld ? (
@@ -634,11 +627,7 @@ function Mailbox<T extends { id: string }>({
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-2">
-            {loading && (
-              <div className="flex justify-center py-10">
-                <Loader2 className="animate-spin text-blue-500" size={20} />
-              </div>
-            )}
+            {loading && <LoadingView label="Loading the mail" rows={7} className="px-2" />}
             {!loading && !error && items.length === 0 && empty}
             {!loading &&
               items.map((item) => (

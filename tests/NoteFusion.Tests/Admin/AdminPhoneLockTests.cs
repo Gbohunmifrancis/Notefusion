@@ -334,12 +334,14 @@ public class AdminPhoneLockTests
             ["AdminAssistantController.Block", "AdminAssistantController.ClearPause", "AdminAssistantController.Declined",
              "AdminAssistantController.Unblock",
              "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
-             "AdminController.GiftPro", "AdminController.LegalHold", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
+             "AdminController.GiftPro", "AdminController.LegalHold", "AdminController.MarkPaymentIncomplete", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
              "AdminController.Restore", "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminMailController.Send", "AdminMailController.Stop", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminPhonesController.Codes",
              "AdminSecurityController.Block", "AdminSecurityController.End", "AdminSecurityController.Lockdown",
              "AdminSecurityController.SignOutEverywhere", "AdminSocialController.Connect", "AdminSocialController.Disconnect",
-             "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send"],
+             "AdminSocialController.Retry", "AdminSocialController.Schedule", "AdminSocialController.Send",
+             "AdminWhatsAppController.Block", "AdminWhatsAppController.Controls", "AdminWhatsAppController.Send",
+             "AdminWhatsAppController.Thread", "AdminWhatsAppController.Unblock"],
             fresh);
 
         var open = actions.Where(a => a.Method.GetCustomAttribute<AllowLockedPhoneAttribute>() is not null

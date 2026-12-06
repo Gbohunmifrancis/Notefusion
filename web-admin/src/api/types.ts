@@ -438,7 +438,13 @@ export type AuditAction =
   | "ExportAnalytics"
   | "SendBroadcast"
   | "StopBroadcast"
-  | "UpdateChoirLead";
+  | "UpdateChoirLead"
+  | "MarkPaymentIncomplete"
+  | "ReadWhatsAppMessages"
+  | "SendWhatsAppMessage"
+  | "BlockWhatsAppNumber"
+  | "UnblockWhatsAppNumber"
+  | "SetWhatsAppControls";
 
 /** An account its owner closed (kept 30 days, then erased) or one under a legal hold. */
 export interface ClosedAccount {
@@ -663,6 +669,8 @@ export interface AdminPaymentRow {
   isStuck: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
+  /** Set when an admin marked the checkout incomplete (closed as unpaid on the provider's word); shown as "Incomplete". */
+  closedByAdminAtUtc?: string | null;
 }
 
 /**
@@ -2356,7 +2364,9 @@ export interface WhatsAppAnalytics {
   enabled: boolean;
   readyTemplateSet: boolean;
   reminderTemplateSet: boolean;
-  totals: { contacts: number; linked: number; optedOut: number; remindersOn: number };
+  totals: { contacts: number; linked: number; optedOut: number; remindersOn: number; blocked?: number };
+  /** The bot's console switches (PUT /api/admin/whatsapp/controls); absent from an older API. */
+  controls?: WhatsAppSwitches | null;
   /** The last 14 UTC days, oldest first. */
   days: { date: string; in: number; out: number }[];
   jobs: { started: number; replied: number; failed: number; skipped: number; waiting: number };
@@ -2391,4 +2401,99 @@ export interface WhatsAppConversation {
   lastKind: string | null;
   lastDirection: "in" | "out" | null;
   lastAtUtc: string | null;
+}
+
+/** The WhatsApp bot's console switches; with nothing saved, all on. */
+export interface WhatsAppSwitches {
+  /** Answer people at all (STOP and START are always kept). */
+  answerMessages: boolean;
+  /** Claude or Gemini write chat replies; off, only the fixed replies. */
+  chatReplies: boolean;
+  /** Practice reminders on WhatsApp. */
+  reminders: boolean;
+  updatedAtUtc: string | null;
+  updatedByEmail: string | null;
+}
+
+/** GET /api/admin/whatsapp/contacts: a contact, its number masked. */
+export interface WhatsAppContactRow {
+  id: string;
+  name: string | null;
+  number: string | null;
+  userId: string | null;
+  accountName: string | null;
+  accountEmail: string | null;
+  optedOut: boolean;
+  blocked: boolean;
+  blockedReason: string | null;
+  blockedAtUtc: string | null;
+  /** Within 24 hours of their last message: a message may be written to them now. */
+  inWindow: boolean;
+  wantsReminders: boolean;
+  messages: number;
+  lastInboundAtUtc: string | null;
+  createdAtUtc: string;
+}
+
+export type WhatsAppContactFilter = "all" | "window" | "linked" | "blocked" | "stopped";
+
+export interface WhatsAppThreadMessage {
+  id: string;
+  direction: "in" | "out";
+  kind: string;
+  /** Their words or caption, or an admin's message; null for the bot's own replies, whose words are never kept. */
+  text: string | null;
+  mimeType: string | null;
+  fileName: string | null;
+  isVoice: boolean;
+  status: string;
+  error: string | null;
+  hasJob: boolean;
+  atUtc: string;
+}
+
+/** GET /api/admin/whatsapp/contacts/{id}/messages (fresh unlock, audited). */
+export interface WhatsAppThread {
+  contact: WhatsAppContactRow;
+  messages: WhatsAppThreadMessage[];
+  truncated: boolean;
+}
+
+/** GET /api/admin/activity/insights. */
+export interface ActivityInsights {
+  fromUtc: string;
+  toUtc: string;
+  actions: number;
+  people: number;
+  phoneActions: number;
+  webActions: number;
+  previousActions: number;
+  previousPeople: number;
+  /** One per West Africa day of the window. */
+  daily: { date: string; actions: number; people: number }[];
+  /** 24 counts, hour 0 to 23 West Africa Time. */
+  byHour: number[];
+  topActions: { name: string; title: string; count: number; people: number; where: "phone" | "web" | "both" }[];
+  screens: CategoryCount[];
+  topPeople: {
+    userId: string;
+    name: string | null;
+    email: string | null;
+    country: string | null;
+    actions: number;
+    activeDays: number;
+    lastAtUtc: string;
+    topAction: string | null;
+  }[];
+  truncated: boolean;
+}
+
+/** The feed's filters (GET /api/admin/activity/feed). */
+export interface ActivityFeedFilters {
+  search?: string;
+  userId?: string;
+  /** yyyy-MM-dd, West Africa Time. */
+  from?: string;
+  to?: string;
+  client?: "phone" | "web";
 }

@@ -64,7 +64,7 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { blockNotesRequest, clearNotesPauseRequest, unblockNotesRequest } from "@/components/NotesRequests";
 import { PageHeader } from "@/components/PageHeader";
 import { Pager } from "@/components/Pager";
-import { StateView } from "@/components/StateView";
+import { LoadingView, StateView } from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -894,9 +894,11 @@ function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
   return (
     <Card title="Notes" hint="The in-app assistant. Blocked, the account cannot send Notes a message; it still reads and deletes its conversations.">
       {state.data === undefined ? (
-        <p className="text-[13px] text-muted-foreground">
-          {state.isError ? "Couldn’t read whether Notes is blocked or paused here." : "Loading…"}
-        </p>
+        state.isError ? (
+          <p className="text-[13px] text-muted-foreground">Couldn’t read whether Notes is blocked or paused here.</p>
+        ) : (
+          <LoadingView label="Reading Notes" shape="text" rows={2} className="py-1" />
+        )
       ) : (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-[13px]">

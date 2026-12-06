@@ -11,8 +11,9 @@ namespace NoteFusion.Application.WhatsApp;
 /// piece is there), the contacts, messages in and out a day for <see cref="GetWhatsAppAnalyticsQueryHandler.Days"/> days,
 /// what became of the transcriptions, templates, part tracks, playbacks and hymn lookups sent, the chat's replies by who wrote them
 /// (Claude, Gemini or the rules) and the days a contact reached its cap, what WhatsApp's limits held back, the commonest failure codes and the
-/// latest conversations (a name, a masked number, linked or not, the last message's kind and time). Never a word anyone
-/// wrote: message rows are read for their kind, status and code alone.
+/// latest conversations (a name, a masked number, linked or not, the last message's kind and time), and the bot's console
+/// switches. Never a word anyone wrote: message rows are read for their kind, status and code alone. A conversation's
+/// words are read only through <see cref="GetWhatsAppThreadQuery"/>, behind a fresh unlock and in the audit log.
 /// </summary>
 public sealed record GetWhatsAppAnalyticsQuery : IRequest<Result<WhatsAppAnalyticsDto>>;
 
@@ -34,7 +35,8 @@ public sealed record WhatsAppAnalyticsDto(
     IReadOnlyList<WhatsAppConversationDto> Recent,
     WhatsAppChatDto Chat,
     WhatsAppLimitsDto Limits,
-    WhatsAppPlaybacksDto Playbacks);
+    WhatsAppPlaybacksDto Playbacks,
+    WhatsAppSwitches? Controls = null);
 
 /// <summary>
 /// The sheets played back as voice notes in the window (<see cref="WhatsAppPlayback"/>), counted off the outgoing rows'
@@ -54,7 +56,7 @@ public sealed record WhatsAppLimitsDto(int StillWriting, int PreviewsBusy, int P
 /// <summary>The chat's replies of the window by who wrote them, and the "that's all for today" lines sent (caps reached).</summary>
 public sealed record WhatsAppChatDto(int Replies, int ByClaude, int ByGemini, int ByRules, int CapsReached);
 
-public sealed record WhatsAppTotalsDto(int Contacts, int Linked, int OptedOut, int RemindersOn);
+public sealed record WhatsAppTotalsDto(int Contacts, int Linked, int OptedOut, int RemindersOn, int Blocked = 0);
 
 /// <param name="Date">The UTC day, "yyyy-MM-dd".</param>
 public sealed record WhatsAppDayDto(string Date, int In, int Out);
@@ -100,13 +102,14 @@ public sealed class GetWhatsAppAnalyticsQueryHandler : IRequestHandler<GetWhatsA
         var from = first.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
 
         var contacts = await _db.WhatsAppContacts.AsNoTracking()
-            .Select(c => new { c.UserId, c.OptedOutAtUtc, c.RemindersFromUtc })
+            .Select(c => new { c.UserId, c.OptedOutAtUtc, c.RemindersFromUtc, c.BlockedAtUtc })
             .ToListAsync(ct);
         var totals = new WhatsAppTotalsDto(
             contacts.Count,
             contacts.Count(c => c.UserId != null),
             contacts.Count(c => c.OptedOutAtUtc != null),
-            contacts.Count(c => c.RemindersFromUtc != null && c.OptedOutAtUtc == null && c.UserId != null));
+            contacts.Count(c => c.RemindersFromUtc != null && c.OptedOutAtUtc == null && c.UserId != null),
+            contacts.Count(c => c.BlockedAtUtc != null));
 
         // Kind, direction, status and code only: never a message's words.
         var rows = await _db.WhatsAppMessages.AsNoTracking()
@@ -190,7 +193,8 @@ public sealed class GetWhatsAppAnalyticsQueryHandler : IRequestHandler<GetWhatsA
                 outgoing.Count(r => r.Type == WhatsAppPlayback.LockedKind),
                 outgoing.Count(r => r.Type == WhatsAppPlayback.LongKind),
                 outgoing.Count(r => r.Type == WhatsAppPlayback.FailedKind),
-                Held(WhatsAppLimits.PlaybacksContactCode) + Held(WhatsAppLimits.PlaybacksAccountCode)));
+                Held(WhatsAppLimits.PlaybacksContactCode) + Held(WhatsAppLimits.PlaybacksAccountCode)),
+            await WhatsAppControls.ReadAsync(_db, ct));
 
         int Held(string code) => rows.Count(r => r.Direction == WhatsAppDirection.In && r.Error == code);
     }

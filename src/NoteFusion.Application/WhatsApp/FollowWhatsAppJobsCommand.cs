@@ -103,6 +103,11 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
             row.Skip(now, "opted out");
             return;
         }
+        if (contact.Blocked)
+        {
+            row.Skip(now, WhatsAppControls.BlockedReason);
+            return;
+        }
         if (!contact.InWindow(now))
         {
             // Past the 24-hour window only an approved template may go: an account's finished sheet, once.

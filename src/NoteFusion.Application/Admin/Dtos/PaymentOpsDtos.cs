@@ -36,7 +36,9 @@ public sealed record AdminPaymentRowDto(
     string? FailureReason,
     bool IsStuck,
     DateTime CreatedAtUtc,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    /// <summary>When an admin marked this checkout incomplete (it is Failed, and the console calls it Incomplete).</summary>
+    DateTime? ClosedByAdminAtUtc = null);
 
 /// <summary>
 /// One payment in full, including the provider's own words about it.

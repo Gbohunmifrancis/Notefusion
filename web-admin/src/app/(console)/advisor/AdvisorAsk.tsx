@@ -12,6 +12,7 @@ import { Card } from "@/components/Card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatRelative } from "@/lib/format";
+import { LoadingView } from "@/components/StateView";
 
 /* Ask the Advisor: a question in plain words, answered by Claude from the same numbers the page shows (and the facts
  * of anyone named by first name). The last answer is open; earlier ones fold to their question. */
@@ -97,9 +98,10 @@ export function AskCard({ ai, asksLeft, now }: { ai: boolean; asksLeft: number; 
         {asking && (
           <div>
             <p className="text-sm font-semibold">{asking}</p>
-            <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground" role="status">
-              <Loader2 className="size-4 animate-spin" /> Reading the numbers… this takes up to a minute.
+            <p className="mt-1 text-sm text-muted-foreground" role="status">
+              Reading the numbers… this takes up to a minute.
             </p>
+            <LoadingView label="Writing the answer" shape="text" rows={4} />
           </div>
         )}
         {thread.length === 0 && !asking && (

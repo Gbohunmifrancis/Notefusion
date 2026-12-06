@@ -104,7 +104,7 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
 
         // Payment attempts the provider turned down.
         var failed = await _db.PaymentTransactions.AsNoTracking()
-            .Where(t => t.Status == PaymentStatus.Failed && t.UpdatedAtUtc > after && t.UpdatedAtUtc <= until
+            .Where(t => t.Status == PaymentStatus.Failed && t.ClosedByAdminAtUtc == null && t.UpdatedAtUtc > after && t.UpdatedAtUtc <= until
                         && t.Provider != PaymentProvider.GooglePlay && real.Any(u => u.Id == t.UserId))
             .OrderBy(t => t.UpdatedAtUtc)
             .Select(t => new FailedPayment(

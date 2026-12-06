@@ -113,7 +113,7 @@ public sealed class SendWhatsAppLinkNoticesCommandHandler : IRequestHandler<Send
             return;
         var contact = await _db.WhatsAppContacts.FirstOrDefaultAsync(c => c.Id == contactId, ct);
         // Linked again since (to this account or another), out of the window, or STOP: nothing to say.
-        if (contact is null || contact.UserId is not null || contact.OptedOut || !contact.InWindow(_clock.UtcNow))
+        if (contact is null || contact.UserId is not null || contact.OptedOut || contact.Blocked || !contact.InWindow(_clock.UtcNow))
             return;
         var sent = await new WhatsAppReplier(_db, _client, _clock).TextAsync(contact, LetGoLine, LetGoKind, ct);
         if (sent.IsFailure)

@@ -376,6 +376,15 @@ public sealed class AdminController : ApiControllerBase
         => HandleResult(await _sender.Send(new ReconcilePaymentAdminCommand(id, body?.Note), ct));
 
     /// <summary>
+    /// Marks a checkout that is still waiting as incomplete, once the admin has confirmed with the provider that it will
+    /// not be paid. The provider is asked once more first, so a payment that went through is credited instead.
+    /// </summary>
+    [HttpPost("payments/{id:guid}/mark-incomplete")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> MarkPaymentIncomplete(Guid id, NoteBody? body, CancellationToken ct)
+        => HandleResult(await _sender.Send(new MarkPaymentIncompleteCommand(id, body?.Note), ct));
+
+    /// <summary>
     /// Sweeps and clears stale payments (abandoned Pending and expired Processing) that can no longer be processed,
     /// without waiting for the scheduled background worker.
     /// </summary>

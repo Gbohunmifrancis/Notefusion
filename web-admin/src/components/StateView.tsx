@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { ApiError } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,17 +14,52 @@ import { cn } from "@/lib/utils";
  * week" and "the query broke".
  */
 
-export function LoadingView({ label = "Loading" }: { label?: string }) {
+/**
+ * What is coming, drawn as its shape: rows of a list (a round mark, a line and a shorter one under it) shimmering
+ * until the data lands, never a spinner. `rows` is how many; `shape` "text" draws lines only, for a paragraph or a
+ * preview. The label is read out to a screen reader and not shown.
+ */
+export function LoadingView({
+  label = "Loading",
+  rows = 5,
+  shape = "list",
+  className,
+}: {
+  label?: string;
+  rows?: number;
+  shape?: "list" | "text";
+  className?: string;
+}) {
   return (
-    <div
-      className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground"
-      role="status"
-    >
-      <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-      {label}…
+    <div className={cn("py-3", className)} role="status" aria-live="polite">
+      <span className="sr-only">{label}…</span>
+      {shape === "text" ? (
+        <div className="space-y-2.5" aria-hidden="true">
+          {Array.from({ length: rows }, (_, i) => (
+            <Skeleton key={i} className="h-3" style={{ width: `${TEXT_WIDTHS[i % TEXT_WIDTHS.length]}%` }} />
+          ))}
+        </div>
+      ) : (
+        <ul className="divide-y divide-border/60" aria-hidden="true">
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} className="flex items-center gap-3 py-3">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-3" style={{ width: `${ROW_WIDTHS[i % ROW_WIDTHS.length]}%` }} />
+                <Skeleton className="h-2.5 opacity-70" style={{ width: `${ROW_WIDTHS[(i + 2) % ROW_WIDTHS.length]! * 0.6}%` }} />
+              </div>
+              <Skeleton className="hidden h-3 w-14 shrink-0 sm:block" />
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
+
+/** Uneven widths, so the shapes read as words rather than a grid of bars. */
+const ROW_WIDTHS = [62, 48, 71, 55, 40, 66];
+const TEXT_WIDTHS = [96, 88, 92, 70, 84, 58];
 
 /**
  * "Nothing here yet": a quiet icon, the message, and a line on what will fill the space.
@@ -136,7 +172,7 @@ export function StateView<T>({
     return <ErrorView error={state.error} onRetry={state.refetch} retrying={state.isFetching} />;
   }
   // Keeps the previous data visible while a reload is in flight, so the page does not
-  // flash a spinner every time the range changes. `placeholderData: keepPreviousData` on the
+  // flash its skeleton every time the range changes. `placeholderData: keepPreviousData` on the
   // query does the same thing across a key change; this covers the plain refetch.
   if (state.data === undefined) {
     return state.isPending ? (

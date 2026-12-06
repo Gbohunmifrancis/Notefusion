@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { getWhatsAppAnalytics } from "@/api/endpoints";
 import type { WhatsAppAnalytics } from "@/api/types";
@@ -13,8 +14,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatCount, formatInstantDateTime } from "@/lib/format";
 import { TBODY, TD, TH } from "@/lib/tableClasses";
 
-/* WhatsApp: whether the number is set up, who writes to it, what we answered with, and where it went wrong. Kinds,
- * counts and failure codes only: the API never hands the console a message's words, and numbers come masked. */
+import { BotSwitches, ContactsCard, ConversationSheet } from "./WhatsAppControls";
+
+/* WhatsApp: whether the number is set up, the bot's switches, who writes to it, what we answered with, and where it went
+ * wrong. Numbers come masked; a conversation's words are read only in its sheet, after a fresh unlock, and each look is
+ * in the audit log (WhatsAppControls.tsx). */
 
 /** The API's reporting day is West Africa Time, as on the console's other pages. */
 const OFFSET_MINUTES = 60;
@@ -71,6 +75,7 @@ function Setup({ d }: { d: WhatsAppAnalytics }) {
 }
 
 export function WhatsAppView() {
+  const [open, setOpen] = useState<string | null>(null);
   const state = useQuery({
     queryKey: ["whatsapp-analytics"],
     queryFn: ({ signal }) => getWhatsAppAnalytics(signal),
@@ -91,12 +96,15 @@ export function WhatsAppView() {
           const heldBack = l ? l.stillWriting + l.previewsBusy + l.partTracks + l.linksRefused + l.hourlyCap : 0;
           return (
             <>
-              <Setup d={d} />
+              <div className="grid items-start gap-5 lg:grid-cols-2">
+                <Setup d={d} />
+                {d.controls && <BotSwitches switches={d.controls} />}
+              </div>
               <StatStrip className="xl:grid-cols-3">
                 <StatTile
                   label="Contacts"
                   value={formatCount(d.totals.contacts)}
-                  sub={`${formatCount(d.totals.linked)} linked · ${formatCount(d.totals.optedOut)} sent STOP`}
+                  sub={`${formatCount(d.totals.linked)} linked · ${formatCount(d.totals.optedOut)} sent STOP · ${formatCount(d.totals.blocked ?? 0)} blocked`}
                   hint="Everyone who has ever messaged the number; linked ones are tied to a NoteFusion account."
                 />
                 <StatTile
@@ -136,6 +144,7 @@ export function WhatsAppView() {
                   hint="What WhatsApp's own limits held back, each answered with a line in the chat and nothing charged: one transcription at a time per number, a day's budget of free tries for unlinked numbers, part tracks per number and per account, two numbers per account and one move between accounts in 30 days."
                 />
               </StatStrip>
+              <ContactsCard onOpen={setOpen} />
               <div className="grid gap-5 lg:grid-cols-2">
                 <Card title="A day" hint="UTC days, newest last." bleed>
                   <div className="w-full min-w-0 overflow-x-auto">
@@ -177,7 +186,7 @@ export function WhatsAppView() {
                   )}
                 </Card>
               </div>
-              <Card title="Latest conversations" hint="Who wrote last, with the number masked. Never what was said." bleed>
+              <Card title="Latest conversations" hint="Who wrote last, with the number masked. Tap one to open it." bleed>
                 {d.recent.length === 0 ? (
                   <p className="px-5 pb-5 text-sm text-muted-foreground">Nobody has written yet.</p>
                 ) : (
@@ -193,7 +202,18 @@ export function WhatsAppView() {
                       </TableHeader>
                       <TableBody className={TBODY}>
                         {d.recent.map((c) => (
-                          <TableRow key={c.contactId}>
+                          <TableRow
+                            key={c.contactId}
+                            className="cursor-pointer"
+                            tabIndex={0}
+                            onClick={() => setOpen(c.contactId)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setOpen(c.contactId);
+                              }
+                            }}
+                          >
                             <TableCell className={TD}>
                               <p className="font-medium text-foreground">{c.name || "WhatsApp user"}</p>
                               <p className="text-[11.5px] tabular-nums text-faint">{c.number ?? "Username only"}</p>
@@ -229,6 +249,7 @@ export function WhatsAppView() {
           );
         }}
       </StateView>
+      <ConversationSheet contactId={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

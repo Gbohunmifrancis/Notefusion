@@ -156,5 +156,23 @@ public enum AdminAuditAction
     StopBroadcast = 52,
 
     /// <summary>An admin changed a choir lead's status or notes on the Choir leads page (the lead is in the summary).</summary>
-    UpdateChoirLead = 53
+    UpdateChoirLead = 53,
+
+    /// <summary>An admin closed a checkout as incomplete, having confirmed with the provider that it will not be paid.</summary>
+    MarkPaymentIncomplete = 54,
+
+    /// <summary>An admin opened a WhatsApp conversation on the console and read its messages.</summary>
+    ReadWhatsAppMessages = 55,
+
+    /// <summary>An admin wrote to a person on WhatsApp from the console (the words are in the note).</summary>
+    SendWhatsAppMessage = 56,
+
+    /// <summary>An admin blocked a WhatsApp number: nothing it sends is answered and nothing is sent to it.</summary>
+    BlockWhatsAppNumber = 57,
+
+    /// <summary>An admin unblocked a WhatsApp number.</summary>
+    UnblockWhatsAppNumber = 58,
+
+    /// <summary>An admin changed the WhatsApp bot's switches (answers, AI chat replies, reminders).</summary>
+    SetWhatsAppControls = 59
 }

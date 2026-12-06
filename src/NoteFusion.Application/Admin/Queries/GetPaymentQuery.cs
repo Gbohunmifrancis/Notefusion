@@ -73,7 +73,8 @@ public sealed class GetPaymentQueryHandler : IRequestHandler<GetPaymentQuery, Re
             tx.FailureReason,
             tx.Status == PaymentStatus.Processing && tx.UpdatedAtUtc < stuckCutoff,
             tx.CreatedAtUtc,
-            tx.UpdatedAtUtc);
+            tx.UpdatedAtUtc,
+            tx.ClosedByAdminAtUtc);
 
         var ledger = await _db.LedgerEntries
             .AsNoTracking()

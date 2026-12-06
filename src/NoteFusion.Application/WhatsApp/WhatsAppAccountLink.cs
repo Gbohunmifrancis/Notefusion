@@ -122,7 +122,7 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
 
     private async Task TellAsync(WhatsAppContact contact, string text, string kind, DateTime now, CancellationToken ct)
     {
-        if (!_settings.Ready || !contact.InWindow(now) || contact.OptedOut)
+        if (!_settings.Ready || !contact.InWindow(now) || contact.OptedOut || contact.Blocked)
             return;
         var reply = new WhatsAppReplier(_db, _client, _clock);
         var sent = await reply.TextAsync(contact, text, kind, ct);

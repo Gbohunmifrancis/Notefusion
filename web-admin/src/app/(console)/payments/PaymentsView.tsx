@@ -12,6 +12,7 @@ import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
 import { Pager } from "@/components/Pager";
+import { MarkIncompleteButton, paymentStatusLabel } from "@/components/MarkIncompleteButton";
 import { ReconcileButton } from "@/components/ReconcileButton";
 import { StatStrip, StatTile } from "@/components/StatStrip";
 import { StateView } from "@/components/StateView";
@@ -262,8 +263,11 @@ export function PaymentsView() {
                         <TableCell className={TD}>{shortPlan(row.planName)}</TableCell>
                         <TableCell className={TD}>{row.provider}</TableCell>
                         <TableCell className={`${TD} whitespace-normal`}>
-                          <Badge tone={PAYMENT_TONES[row.status]} title={PAYMENT_STATUS_TITLES[row.status]}>
-                            {row.status}
+                          <Badge
+                            tone={row.closedByAdminAtUtc ? "neutral" : PAYMENT_TONES[row.status]}
+                            title={row.closedByAdminAtUtc ? "Closed as unpaid by an admin, on the provider's word." : PAYMENT_STATUS_TITLES[row.status]}
+                          >
+                            {paymentStatusLabel(row)}
                           </Badge>
                           {row.isStuck && (
                             <p className="mt-1 text-[11px] text-faint">Stuck {formatRelative(row.updatedAtUtc, now).replace(" ago", "")}</p>
@@ -272,6 +276,7 @@ export function PaymentsView() {
                         <TableCell className={`${TD} text-right`}>
                           <div className="flex items-center justify-end gap-2">
                             {row.status === "Processing" && <ReconcileButton payment={row} />}
+                            <MarkIncompleteButton payment={row} compact />
                             <Link
                               href={`/payments/${row.id}`}
                               className="rounded-sm px-2 py-1 text-[12.5px] font-medium text-brand transition hover:bg-muted"

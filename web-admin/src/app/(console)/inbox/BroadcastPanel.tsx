@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Loader2, Megaphone, Square } from "lucide-react";
+import { AlertCircle, Megaphone, Square } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +19,7 @@ import {
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 
 import { choiceFor, ImagePicker, TemplatePreview, TemplateWords } from "./EmailTemplatePicker";
+import { LoadingView } from "@/components/StateView";
 
 const FIELD =
   "w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-base text-slate-900 outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 sm:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-blue-500";
@@ -201,9 +202,7 @@ export function BroadcastPanel() {
             </div>
           ) : (
             !error && (
-              <p className="flex items-center gap-2 text-sm text-slate-400">
-                <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Loading the email library…
-              </p>
+              <LoadingView label="Loading the email library" shape="text" rows={4} />
             )
           )}
         </div>
@@ -220,7 +219,7 @@ export function BroadcastPanel() {
           )}
         </header>
         {!list ? (
-          <p className="px-4 py-6 text-sm text-slate-400">Loading…</p>
+          <LoadingView label="Loading the sends" rows={3} className="px-4" />
         ) : list.items.length === 0 ? (
           <p className="px-4 py-6 text-sm text-slate-500 dark:text-slate-400">Nothing sent to everyone yet.</p>
         ) : (

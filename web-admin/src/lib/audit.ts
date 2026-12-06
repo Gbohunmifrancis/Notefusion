@@ -64,6 +64,14 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   { value: "StopBroadcast", label: "Stop an email to everyone", tone: "neutral" },
   // Money › Choir leads: a lead's status or notes changed (nothing is sent from there).
   { value: "UpdateChoirLead", label: "Choir lead", tone: "neutral" },
+  // Payments: a checkout still waiting closed as unpaid, on the provider's word.
+  { value: "MarkPaymentIncomplete", label: "Mark payment incomplete", tone: "warning" },
+  // WhatsApp: a conversation read, a message written, a number blocked or let back, the bot's switches.
+  { value: "ReadWhatsAppMessages", label: "Read WhatsApp messages", tone: "neutral" },
+  { value: "SendWhatsAppMessage", label: "Send a WhatsApp message", tone: "blue" },
+  { value: "BlockWhatsAppNumber", label: "Block a WhatsApp number", tone: "danger" },
+  { value: "UnblockWhatsAppNumber", label: "Unblock a WhatsApp number", tone: "success" },
+  { value: "SetWhatsAppControls", label: "WhatsApp switches", tone: "warning" },
 ];
 
 const BY_VALUE = new Map(AUDIT_ACTIONS.map((entry) => [entry.value, entry]));
