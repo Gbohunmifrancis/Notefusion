@@ -1,0 +1,14 @@
+.nf-install { position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 80; max-width: 480px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: #fff; color: #0f172a; border: 1px solid #dbe4f0; border-radius: 16px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); padding: 12px 14px; }
+.nf-install img { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 10px; }
+.nf-install-text { flex: 1 1 160px; min-width: 0; }
+.nf-install-title { font-weight: 700; font-size: 0.95rem; margin: 0; }
+.nf-install-body { margin: 2px 0 0; font-size: 0.85rem; color: #475569; }
+.nf-install-actions { display: flex; gap: 4px; margin-left: auto; flex: 0 0 auto; align-items: center; }
+.nf-install-install { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.nf-install-gotit { background: none; border: 0; color: #2563eb; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 8px; }
+.nf-install-close { background: none; border: 0; color: #64748b; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 8px; }
+@media (prefers-color-scheme: dark) {
+  .nf-install { background: #111827; color: #f1f5f9; border-color: #1e293b; }
+  .nf-install-body { color: #94a3b8; }
+  .nf-install-close { color: #94a3b8; }
+}

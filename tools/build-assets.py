@@ -21,6 +21,10 @@ All outputs are derived and safe to delete and rebuild:
   icon-192.png / icon-512.png / apple-touch-icon.png
                 the same tile at the sizes Android home screens, the web
                 manifest and iOS "Add to Home Screen" ask for.
+  icon-doh-180.png / icon-doh-192.png / icon-doh-512.png
+                the same tile with Doh waving instead of the mark, rasterised
+                from web-site/assets/doh-icon.svg (needs cairosvg). The
+                manifest and apple-touch-icon point at these once they exist.
   mark-mask.png the brand mark at 145x192 for the CSS masks (header, recorder,
                 app logo): only its alpha matters, so it is a white palette PNG
                 with exact alpha, ~8 KB instead of mark.png's 42 KB on every
@@ -130,6 +134,26 @@ def build_favicons():
     print(f"apple-touch-icon.png  {os.path.getsize(os.path.join(ASSETS, 'apple-touch-icon.png')):>7,} bytes  180x180")
 
 
+def build_doh_icons():
+    """The home-screen icon with Doh, from the committed vector source.
+
+    web-site/assets/doh-icon.svg is Doh waving on a white disc over the brand
+    blue gradient (drawn from design/practice-art/mascot.mjs). Rasterising an
+    SVG needs cairosvg; without it this step says so and moves on, and the
+    manifest keeps pointing at the brand-mark icons until the PNGs exist.
+    """
+    try:
+        import cairosvg
+    except ImportError:
+        print("icon-doh-*.png  skipped: cairosvg is not installed (pip install cairosvg)")
+        return
+    src = os.path.join(ASSETS, "doh-icon.svg")
+    for px, name in ((180, "icon-doh-180.png"), (192, "icon-doh-192.png"), (512, "icon-doh-512.png")):
+        out = os.path.join(ASSETS, name)
+        cairosvg.svg2png(url=src, write_to=out, output_width=px, output_height=px)
+        print(f"{name:<24} {os.path.getsize(out):>7,} bytes  {px}x{px}")
+
+
 def build_og_card():
     W, H = 1200, 630
     card = Image.new("RGB", (W, H))
@@ -201,5 +225,6 @@ def build_web_images():
 if __name__ == "__main__":
     build_hero()
     build_favicons()
+    build_doh_icons()
     build_og_card()
     build_web_images()
