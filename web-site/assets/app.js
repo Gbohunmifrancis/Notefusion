@@ -5713,7 +5713,7 @@
   var TOOL_LOCKS = {
     harmony: ["Alto, tenor and bass, with Pro", "Pro writes all four parts under your tune the way a hymn arranger would, ready for your choir to rehearse."],
     sing: ["Sing it, with Pro", "Sing your part into the microphone and see every note come back marked: in tune, close, or off."],
-    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the parts PDF, and one link where each singer learns their part."],
+    "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the lead sheet and the parts PDF, and one link where each singer learns their part."],
     "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."],
     // Every way of fixing notes by hand is Pro's, a visitor's preview included (the API refuses PRO_REQUIRED_FIX_NOTES).
     "fix-section": ["Fixing notes is Pro", "Correct any wrong note, by tapping it or in words, and trim the recording to its clean part with Pro."]
@@ -6319,7 +6319,7 @@
   }
 
   // ── The rehearsal kit (assets/rehearsal-kit.js): parts, a track for every voice, the parts PDF, one choir link ──
-  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/choir-pack.js?v=1", "/assets/rehearsal-kit.js?v=1"];
+  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/choir-pack.js?v=1", "/assets/lead-sheet.js?v=1", "/assets/rehearsal-kit.js?v=1"];
   function openKit() {
     if (guest) { closeTool(); openAuth("register"); return; }
     if (!current || !current.result) return;
@@ -6332,10 +6332,14 @@
         title: current.title || (src && src.title) || "Untitled",
         savedId: current.savedId,
         choir: C,
+        lyrics: current.lyrics || "",
         track: track,
         writeParts: function () { return harmoniseCurrent().then(function (w) { return !!w; }); },
         partsPdf: renderPartsPdf,
         partsPdfFile: partsPdfFile,
+        leadSheetPdf: renderLeadSheetPdf,
+        leadSheetPdfFile: leadSheetPdfFile,
+        sheetPdfFile: function (result) { return renderPdfFile(result, !isPro()); },
         choirLink: choirLink
       });
     };
@@ -6484,6 +6488,57 @@
     for (var p = 1; p <= pages; p++) {
       doc.setPage(p); doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
       doc.text(F.t("Rehearsal kit from NoteFusion · notefusion.studio"), margin, H - margin + 4);
+      doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
+    }
+    return doc;
+  }
+
+  /** The lead sheet PDF: chords over the solfa, the words under it, a line a syllable (assets/lead-sheet.js), under the sheet's title. */
+  function renderLeadSheetPdf(lines, subtitle, fonts) {
+    if (fonts === undefined || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return renderLeadSheetPdf(lines, subtitle, a[0]); });
+    }
+    buildLeadSheetPdfDoc(lines, subtitle, fonts).save(baseName() + "-lead-sheet.pdf");
+  }
+
+  /** The lead sheet PDF as a file, for the lead sheet share: the same sheet, shared, not saved. */
+  function leadSheetPdfFile(lines, subtitle, fonts) {
+    if (fonts === undefined || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return leadSheetPdfFile(lines, subtitle, a[0]); });
+    }
+    var doc = buildLeadSheetPdfDoc(lines, subtitle, fonts);
+    return Promise.resolve(new File([doc.output("blob")], baseName() + "-lead-sheet.pdf", { type: "application/pdf" }));
+  }
+
+  function buildLeadSheetPdfDoc(lines, subtitle, fonts) {
+    var src = current.result.source || current.source;
+    var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+    var F = pdfType(doc, fonts);
+    var title = F.t(current.title || (src && src.title) || "Untitled");
+    var W = 210, H = 297, margin = 14, y;
+    function head() {
+      doc.setFont(F.sans, "bold"); doc.setFontSize(16); doc.setTextColor(15, 23, 42);
+      doc.text(title, margin, margin + 6);
+      doc.setFont(F.sans, "normal"); doc.setFontSize(10); doc.setTextColor(93, 109, 130);
+      doc.text(F.t("Lead sheet in Tonic Solfa · " + subtitle), margin, margin + 12);
+      doc.setFont(F.mono, "normal"); doc.setFontSize(9.5); doc.setTextColor(15, 23, 42);
+      y = margin + 24;
+    }
+    head();
+    // A system (its rows and the gap after) is never split across pages.
+    var system = [];
+    function flush() {
+      if (!system.length) return;
+      if (y + system.length * 4.6 > H - margin - 8) { doc.addPage(); head(); }
+      system.forEach(function (line) { doc.text(F.t(line), margin, y); y += 4.6; });
+      y += 3; system = [];
+    }
+    lines.forEach(function (line) { if (line) system.push(line); else flush(); });
+    flush();
+    var pages = doc.getNumberOfPages();
+    for (var p = 1; p <= pages; p++) {
+      doc.setPage(p); doc.setFont(F.sans, "normal"); doc.setFontSize(8); doc.setTextColor(148, 163, 184);
+      doc.text(F.t("Lead sheet from NoteFusion · notefusion.studio"), margin, H - margin + 4);
       doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
     }
     return doc;
@@ -6848,9 +6903,29 @@
       doc.text(F.t("Made with NoteFusion free · notefusion.studio · Pro removes this mark"), W / 2, H - 4, { align: "center" });
     }
   }
+  /** The sheet as A4 pages, saved: the staff score engraved, then the solfa on its own page. */
   function renderPdf(result, watermark, fonts) {
+    return buildSheetPdf(result, watermark, fonts).then(function (doc) { doc.save(sheetPdfName(result)); });
+  }
+
+  /** The staff score as a file, for the lead sheet share: the same sheet, shared, not saved. */
+  function renderPdfFile(result, watermark, fonts) {
+    return buildSheetPdf(result, watermark, fonts).then(function (doc) {
+      return new File([doc.output("blob")], sheetPdfName(result), { type: "application/pdf" });
+    });
+  }
+
+  /** The staff score's file name, as the PDF download names it. */
+  function sheetPdfName(result) {
+    var f = pdfFacts(result);
+    var title = window.NfPdfCredit.header({ title: f.title, artist: f.artist, song: f.song }).title;
+    return (f.artist && title !== "Untitled" ? safeName(title + "-" + f.artist) : baseName()) + ".pdf";
+  }
+
+  /** The sheet as A4 pages: the staff score engraved, then the solfa on its own page. Answers the document. */
+  function buildSheetPdf(result, watermark, fonts) {
     if (fonts === undefined || !window.opensheetmusicdisplay || !window.jspdf) {
-      return Promise.all([pdfFonts(), ensureOsmd(), ensureJsPdf()]).then(function (a) { return renderPdf(result, watermark, a[0]); });
+      return Promise.all([pdfFonts(), ensureOsmd(), ensureJsPdf()]).then(function (a) { return buildSheetPdf(result, watermark, a[0]); });
     }
     var stage = $("pdf-stage");
     stage.innerHTML = "";
@@ -6948,8 +7023,8 @@
         });
       }
       if (watermark) watermarkPdf(doc, W, H, F);
-      doc.save((f.artist && title !== "Untitled" ? safeName(title + "-" + f.artist) : baseName()) + ".pdf");
       stage.innerHTML = "";
+      return doc;
     });
   }
 

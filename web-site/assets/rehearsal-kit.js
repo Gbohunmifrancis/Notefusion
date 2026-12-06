@@ -2,13 +2,16 @@
  *   - the four parts, written under the tune if the sheet has none yet (the "Four parts" harmoniser);
  *   - a practice track for every voice, that voice loud and the others soft, with a count-in, in the choir's key and at
  *     either speed, played here or sent to WhatsApp (assets/part-audio.js; the carol pack's own tracks);
+ *   - the lead sheet: chords over the solfa, the words under it, a line a syllable, in the key as written, sent with
+ *     the staff score and the rehearsal track in one message to the choir group (assets/lead-sheet.js);
  *   - the parts PDF: all four voices in solfa, stacked bar by bar as a hymn book prints them (assets/kit-rules.js);
  *   - the choir pack: every track plus the parts PDF in one message to the choir's WhatsApp group (assets/choir-pack.js);
  *   - one choir link: the shared sheet opened on "Learn your part", where each singer picks theirs (assets/sheet.js).
  * Loaded the first time it opens. The rules are assets/kit-rules.js and assets/carol-tracks.js.
  *
- * ctx: { result, title, savedId, choir, track(name, detail), writeParts() → Promise<bool>, partsPdf(lines, subtitle),
- *        partsPdfFile(lines, subtitle) → Promise<File>, choirLink() → Promise<url> }
+ * ctx: { result, title, savedId, choir, lyrics, track(name, detail), writeParts() → Promise<bool>, partsPdf(lines, subtitle),
+ *        partsPdfFile(lines, subtitle) → Promise<File>, leadSheetPdf(lines, subtitle), leadSheetPdfFile(lines, subtitle) → Promise<File>,
+ *        sheetPdfFile(result) → Promise<File>, choirLink() → Promise<url> }
  */
 (function () {
   "use strict";
@@ -53,11 +56,12 @@
     root.innerHTML = "";
     var r = ctx.result;
     root.appendChild(el("p", "kit-head", ctx.title + " · " + T.dohOf(r.key)));
-    if (!K.hasParts(r)) { renderNeedsParts(); return; }
+    if (!K.hasParts(r)) { renderNeedsParts(); renderLeadSheet(); return; }
     song = K.songFromSheet(r, { id: ctx.savedId || ctx.title, title: ctx.title });
     var sets = K.setsFor(song);
     if (sets.indexOf(choice.set) < 0) choice.set = sets[0];
     renderTracks(sets);
+    renderLeadSheet();
     renderPdf();
     renderLink();
   }
@@ -169,6 +173,59 @@
   function pdfSubtitle() {
     var r = ctx.result;
     return T.dohOf(r.key) + " · " + (r.timeSignature || "4/4") + " · " + Math.round(r.tempo || 0) + " BPM";
+  }
+
+  // ── The lead sheet ───────────────────────────────────────────────────────
+  // Chords over the solfa, the words under it, a line a syllable, in the key as written (assets/lead-sheet.js),
+  // with the staff score and the rehearsal track: one message to the choir group holds all three. From any sheet,
+  // parts or none: the tune alone is the rehearsal track when no parts are written yet.
+  function renderLeadSheet() {
+    var L = window.NfLeadSheet;
+    var s = step("Lead sheet", "Chords over the solfa, the words under it, a line a syllable, in the key as written. Send it with the staff score and the rehearsal track, in one message to the choir group.");
+    if (!L) { say(s, "The lead sheet didn't load. Check your connection and try again."); return; }
+    var lines = L.lines(ctx.result, { choir: ctx.choir, chords: window.NfChords }, ctx.lyrics || "");
+    if (!lines.length) { say(s, "This sheet has no tune to write a lead sheet from yet."); return; }
+    var pre = el("pre", "kit-lead-sheet");
+    pre.textContent = lines.join("\n");
+    s.appendChild(pre);
+    var row = el("div", "kit-link-row");
+    row.appendChild(button("btn btn-primary", "share", "Send the lead sheet", function (e) { sendLeadSheet(e.currentTarget, s, lines); }));
+    row.appendChild(button("btn btn-ghost", "download", "Download the lead sheet", function (e) { downloadLeadSheet(e.currentTarget, s, lines); }));
+    s.appendChild(row);
+  }
+  function sendLeadSheet(btn, where, lines) {
+    stop();
+    var was = btn.innerHTML, r = ctx.result, L = window.NfLeadSheet;
+    btn.disabled = true; btn.textContent = "Making the lead sheet…";
+    var all = T.tracksFor("satb").filter(function (t) { return t.id === "all"; })[0];
+    var leadSong = K.songFromSheet(r, { id: ctx.savedId || ctx.title, title: ctx.title });
+    ctx.leadSheetPdfFile(lines, pdfSubtitle()).then(function (leadPdf) {
+      // The staff score rides with it; a staff that could not be made still sends the lead sheet.
+      return ctx.sheetPdfFile(r).then(function (staffPdf) { return [leadPdf, staffPdf]; }, function () {
+        say(where, "The staff score could not be made, so the lead sheet goes on its own.");
+        return [leadPdf];
+      });
+    }).then(function (files) {
+      btn.textContent = "Making the rehearsal track…";
+      return A.makeFile(leadSong, { shift: 0, set: "satb", speed: 1 }, all).then(function (track) {
+        files.push(track); return files;
+      }, function () {
+        say(where, "The rehearsal track could not be made, so the sheets go on their own.");
+        return files;
+      });
+    }).then(function (files) {
+      ctx.track("Kit: sent lead sheet", files.length + " files");
+      return A.deliver(files, L.title(ctx.title), L.shareText(ctx.title, T.dohOf(r.key)), true);
+    }).catch(function () { say(where, "The lead sheet could not be made on this browser. Try again, or use Chrome."); })
+      .then(function () { btn.disabled = false; btn.innerHTML = was; });
+  }
+  function downloadLeadSheet(btn, where, lines) {
+    var was = btn.innerHTML;
+    btn.disabled = true; btn.textContent = "Making the PDF…";
+    ctx.track("Kit: lead sheet PDF");
+    Promise.resolve().then(function () { return ctx.leadSheetPdf(lines, pdfSubtitle()); })
+      .catch(function (err) { say(where, "The PDF couldn't be made: " + ((err && err.message) || "try again.")); })
+      .then(function () { btn.disabled = false; btn.innerHTML = was; });
   }
   function sendAll(btn, where) {
     stop();

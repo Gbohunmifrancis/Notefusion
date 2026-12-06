@@ -19,4 +19,6 @@
 .kit-play { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .kit-track.is-playing .kit-play { background: var(--blue, #2563eb); border-color: transparent; color: #fff; }
 .kit-link-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The lead sheet as the choir will read it: mono, as the PDF prints it, scrolled in place on a long verse. */
+.kit-lead-sheet { margin: 0 0 12px; padding: 12px; max-height: 240px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre; color: var(--ink); }
 @media (max-width: 400px) { .kit-track-acts .btn { padding: 0 8px; } }
