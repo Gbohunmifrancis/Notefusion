@@ -676,7 +676,7 @@ a bar of clicks) when its owner may hear it played, the app's own rule for playb
 unlocked for good (the trial's, a bought one, a rewarded ad's), or an unlinked number's preview (a website visitor's
 preview is never locked); the week's free sheet gets one line, "Hear it played with Pro: …/app?upgrade=1". The number's
 last sheet (7 days) is played again on exactly `play`, at 75% on `slow`, and with one part loud (the others at 0.3) on
-`soprano`, `alto`, `tenor` or `bass` when it has parts (`tune`: the tune); over six minutes or 4,000 notes is too long
+`soprano`, `alto`, `tenor` or `bass` when it has parts (`tune`: the tune); over fifteen minutes or 4,000 notes is too long
 for a voice note and links to the app (`WhatsAppPlayback`, never as a template).
 An unlinked number gets the website's one anonymous preview (a recording or link only) and Silent Night's tracks;
 `link` sends a one-day `/app?wa=…` link that ties the number to a NoteFusion account, whose allowances (and carol pack or
