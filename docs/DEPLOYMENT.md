@@ -1024,7 +1024,8 @@ not enough.
   (`http://user:pass@host:port`, or `socks5://…`; URL-encode special characters in the
   password, and avoid `"` and `$`), the deploy writes it to `.env` as `NF_YTDLP_PROXY`. yt-dlp
   then goes through it **only after** YouTube refused this server directly and with the
-  fallback clients, and only for YouTube: the stores' metadata, previews and everything else go
+  fallback clients, and, for a TikTok or Instagram link, only after the direct try (the fallback
+  clients are YouTube's): the stores' metadata, previews and everything else go
   out directly. A video whose details were read through the proxy is downloaded through it too
   (YouTube binds the media addresses to the address that asked). The proxy's password is
   masked in the worker's log.
@@ -1040,6 +1041,15 @@ not enough.
   proxy sidecar (then `YTDLP_PROXY=socks5://warp:1080`) is reported to get past some blocks;
   its addresses are Cloudflare's, not residential, so expect it to help less, and for less long.
 - **To switch it off**, delete the secret and redeploy.
+
+TikTok links are the reason to buy one: TikTok refuses a datacenter address outright, checked
+2026-12-06 from a cloud server with and without browser impersonation ("Your IP address is
+blocked from accessing this post"), and the image now asks as a browser and climbs to this
+proxy rung when one is set, so a residential proxy is what switching TikTok on needs. Instagram
+signed out serves a reel's video with no audio track (checked the same day: every format listed
+has no audio, and the file decodes to nothing), so switching Instagram on needs the cookies of a
+signed-in account, which nobody has tried yet. Either way, run the link matrix in production
+(`probe --links`) and only set the flag once its case passes.
 
 ### Cookies
 

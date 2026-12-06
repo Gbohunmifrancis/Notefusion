@@ -10,8 +10,9 @@ Only YouTube can supply a whole song: Spotify and Apple Music streams are DRM-pr
 so for those the link supplies the title, artist and length, and the song is then found
 on YouTube by them — which is how every link-to-transcription product does it.  An
 Instagram or TikTok video is fetched itself, like a YouTube one, but on the first rung of
-the ladder only (the rest is YouTube's), and with no store preview to stand in: those
-services often want a signed-in viewer, and the user is then told to upload the file.
+the ladder and the proxy rung only (the fallback clients are YouTube's), and with no store
+preview to stand in: those services often want a signed-in viewer, and the user is then told
+to upload the file.
 
 Metadata comes from the platforms' official endpoints (YouTube and Spotify oEmbed, the
 iTunes lookup API) or the page's Open Graph tags: no API keys, no scraping of signed-in
@@ -28,6 +29,11 @@ a ladder (``_routes``) and climbs a rung only when YouTube refused the one below
 2. the fallback clients (``NF_YTDLP_FALLBACK_CLIENTS``, by default ``mweb`` with its token,
    ``android_vr`` and ``web_embedded``, which need none);
 3. the same through ``NF_YTDLP_PROXY``, a residential proxy, when one is configured.
+
+A TikTok call asks as a browser (``--impersonate chrome``): TikTok refuses a datacenter
+address outright even then, so without a residential proxy it stays refused; Instagram signed
+out serves a video with no audio track, so without signed-in cookies its download has nothing
+to decode.
 
 The yt-dlp that runs is kept current by ``app.ingest.ytdlp_update``.  A store link tries
 the next-best YouTube upload when one cannot be had.  When YouTube still refuses, the
@@ -761,7 +767,8 @@ _PREFERRED = re.compile(r"official (audio|lyric video)|\(audio\)", re.I)
 # content isn't available, try again later", so it is matched before "unavailable" is.
 _AGE_GATE = re.compile(r"confirm your age|age[- ]restricted|inappropriate for some users", re.I)
 _BOT_CHECK = re.compile(
-    r"not a bot|confirm you(?:'|’)re not|rate-limited|rate-limit reached|login required|log in to|try again later|captcha",
+    r"not a bot|confirm you(?:'|’)re not|rate-limited|rate-limit reached|login required|log in to|try again later|captcha"
+    r"|ip address is blocked|blocked from accessing",
     re.I)
 _GONE = re.compile(
     r"private|unavailable|removed|no longer available|terminated|does not exist|members|copyright"
@@ -837,15 +844,20 @@ def _explain(stderr: str, provider: str = "youtube") -> str:
 
 
 @contextmanager
-def _ytdlp_args() -> Iterator[list[str]]:
+def _ytdlp_args(provider: str | None = None) -> Iterator[list[str]]:
     """yt-dlp's common arguments for one job.
 
     Warnings are kept (they go to stderr, which is only logged): the one that says the cookies
     were rotated is how an expired cookies file shows up (``_check_cookies``).
     yt-dlp writes the cookie jar back when it exits, and the deploy mounts the cookies file
     read-only, so it is handed a private copy that is deleted afterwards.
+    A TikTok call asks as a browser (``--impersonate chrome``, which needs the curl-cffi extra
+    of yt-dlp in the image): TikTok's extractor wants a browser's fingerprint, and without it
+    the request is turned away before the address is even judged.
     """
     args = ["yt-dlp", "--no-playlist", "--no-progress", "-q"]
+    if provider == "tiktok":
+        args += ["--impersonate", "chrome"]
     if settings.ytdlp_force_ipv4:
         args.append("--force-ipv4")
     copy: str | None = None
@@ -964,10 +976,14 @@ def _routes(provider: str = "youtube") -> list[_Route]:
 
     The proxy rung exists only with ``settings.ytdlp_proxy`` set, and only yt-dlp is ever sent
     through it: the stores' metadata and previews are fetched directly.  An Instagram or TikTok
-    video has the first rung alone: the others are YouTube's clients and YouTube's proxy.
+    video has the first rung and the proxy rung alone: the fallback clients are YouTube's, but
+    the proxy is the way past an address block for any of them (TikTok refuses datacenter
+    addresses outright, so without a residential proxy its first rung is the only one that runs).
     """
     routes = [_Route("direct", ())]
     if provider in ("instagram", "tiktok"):
+        if settings.ytdlp_proxy:
+            routes.append(_Route("proxy", ("--proxy", settings.ytdlp_proxy)))
         return routes
     if settings.ytdlp_fallback_clients:
         routes.append(_Route("clients", ("--extractor-args", f"youtube:player_client={settings.ytdlp_fallback_clients}")))
@@ -1139,7 +1155,7 @@ _INFO_TIMEOUT = 15.0
 def _extract_info(url: str, timeout: float, provider: str = "youtube") -> tuple[str, int]:
     """yt-dlp's ``-J`` JSON for a video and the rung that read it; raises ``_YtdlpFailed`` (or
     OSError without yt-dlp)."""
-    with _ytdlp_args() as base:
+    with _ytdlp_args(provider) as base:
         result, route = _extract(base, ["-f", _AUDIO_FORMAT, "-J", url], timeout, provider)
         return result.stdout, route
 
@@ -1542,7 +1558,7 @@ def fetch_audio(source: Source, max_seconds: float, work_dir: Path | None = None
     with _tracked("fetch", source.provider) as attempt:
         work = Path(tempfile.mkdtemp(prefix="nf_link_", dir=str(work_dir) if work_dir else None))
         try:
-            with _ytdlp_args() as base:
+            with _ytdlp_args(source.provider) as base:
                 try:
                     got = _download_song(base, source, max_seconds, work, start_seconds, end_seconds)
                 except _YtdlpFailed as failure:
