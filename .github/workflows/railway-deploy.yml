@@ -75,7 +75,7 @@ jobs:
           if [ "$SETTINGS_ONLY" = true ]; then
             files=""
           elif [ "$ALL" = true ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
-            files="src/ server/ ops/backup/"
+            files=$'src/\nserver/\nops/backup/'  # one a line: the checks below match at a line's start
           else
             files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
           fi
