@@ -4,7 +4,7 @@
 .nf-install-title { font-weight: 700; font-size: 0.95rem; margin: 0; }
 .nf-install-body { margin: 2px 0 0; font-size: 0.85rem; color: #475569; }
 .nf-install-actions { display: flex; gap: 4px; margin-left: auto; flex: 0 0 auto; align-items: center; }
-.nf-install-install { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.nf-install-install { display: inline-block; text-decoration: none; white-space: nowrap; background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
 .nf-install-gotit { background: none; border: 0; color: #2563eb; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; padding: 8px; }
 .nf-install-close { background: none; border: 0; color: #64748b; font: inherit; font-size: 1.1rem; line-height: 1; cursor: pointer; padding: 8px; }
 @media (prefers-color-scheme: dark) {
