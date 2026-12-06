@@ -117,11 +117,10 @@ internal sealed record JobResultResponse(
     /// </summary>
     string AudioPreviewBase64 = "",
     /// <summary>
-    /// False when the worker's pyin refinement stage contributed nothing to this clip —
-    /// a decode failure, or a wholly unvoiced clip.  The duration cause is no longer
-    /// reachable through this API: NF_PYIN_MAX_SECONDS now equals the worker's
-    /// NF_MAX_CLIP_SECONDS (180 s), so anything long enough to skip refinement is
-    /// rejected upstream with a 413 instead.
+    /// False when the worker's pyin refinement stage contributed nothing to this clip:
+    /// a decode failure, a wholly unvoiced clip, or a clip longer than the pyin stage
+    /// covers (NF_PYIN_MAX_SECONDS, 180 s). Longer clips keep Basic Pitch's pitches
+    /// and report PitchRefined false instead of being refused.
     ///
     /// It is not cosmetic: with that stage dark the worker's own accuracy corpus records
     /// spurious accidentals rising from 1.53 to 3.53 per clip, so the notation is worth

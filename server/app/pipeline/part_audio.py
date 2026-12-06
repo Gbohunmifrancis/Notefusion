@@ -19,7 +19,7 @@ import numpy as np
 
 SAMPLE_RATE = 24000
 #: The longest track made: a carol at three-quarter speed is two or three minutes.
-MAX_SECONDS = 360.0
+MAX_SECONDS = 900.0
 #: Every part's notes together.
 MAX_NOTES = 4000
 RING_OUT_SEC = 1.6
@@ -109,7 +109,7 @@ def render(parts: dict[str, list[list[float]]], gains: dict[str, float], tempo: 
     sec_per_beat = 60.0 / max(20.0, float(tempo)) / max(0.25, float(speed))
     total = (end - start) * sec_per_beat + RING_OUT_SEC
     if total > MAX_SECONDS:
-        raise RenderError("That track would be longer than six minutes.")
+        raise RenderError("That track would be longer than fifteen minutes.")
 
     out = np.zeros(int(math.ceil(total * SAMPLE_RATE)) + SAMPLE_RATE // 10, dtype=np.float32)
     for voice, rows in voices.items():

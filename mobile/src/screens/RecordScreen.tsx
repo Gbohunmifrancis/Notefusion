@@ -203,7 +203,7 @@ function recordingOptionsFor(dataSaver: boolean): RecordingOptions {
 
 // ── Recording length cap ──────────────────────────────────────────────────────
 //
-// Three minutes for a take on this screen (Pro's files are read for six), and the week's free one
+// Three minutes for a take on this screen (Pro's files are read for fifteen), and the week's free one
 // a minute, all the server reads of it (FreeTier.UploadSeconds; FREE_TAKE_SECONDS). Stopping at the
 // limit and submitting keeps every second that will be read, rather than a take whose end is cut
 // off without a word.
@@ -1599,7 +1599,7 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                         ? freeWeekNext
                           ? `Stopping in ${recordCap - elapsed}s — the free one reads the first minute.`
                           : // True for everyone else: the mic's cap is the pitch tracker's budget above (180 s), while a Pro upload or a
-                            // Listen take runs to six minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
+                            // Listen take runs to fifteen minutes, so "the longest clip we can transcribe" was wrong for Pro (audit M21).
                             `Stopping in ${recordCap - elapsed}s — ${recordCap / 60} minutes is the longest take here.`
                         : "Recording · keep going to the end of the phrase"}
                 </Text>

@@ -21,8 +21,8 @@ public static class SongCredits
     /// <summary>Full songs a Pro account may transcribe per calendar month (UTC).</summary>
     public const int ProMonthlyAllowance = 20;
 
-    /// <summary>The most of a song Pro transcribes: six minutes covers nearly every hymn and worship song.</summary>
-    public const double ProMaxSeconds = 360;
+    /// <summary>The most of a song Pro transcribes: fifteen minutes covers nearly every hymn and worship song.</summary>
+    public const double ProMaxSeconds = 900;
 
     /// <summary>Previews a free account gets, ever.</summary>
     public const int FreePreviews = 1;

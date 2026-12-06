@@ -378,12 +378,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   one) or it is an unlinked number's preview; the week's free sheet gets "Hear it played with Pro". The exact words
   `play`, `slow` (75%), `soprano|alto|tenor|bass` (that part at 1.0, the others 0.3) and `tune` replay the number's last
   answered sheet of 7 days; `WhatsApp__PlaybacksPerDay` (20, rolling, per number and per account, `playback` rows), apart
-  from the carol tracks' caps; over 6 minutes or 4,000 notes it points to the app.
+  from the carol tracks' caps; over 15 minutes or 4,000 notes it points to the app.
 - **`server/` — Python FastAPI ML worker**: Basic Pitch / ONNX CPU inference, single-worker
   job queue. Internal only — never called by a client. Audio deleted after each job.
   It will not start without `NF_API_KEY` (`NF_ALLOW_NO_AUTH=1` for local runs only); `/docs` is off
-  unless `NF_ENABLE_DOCS=1`. Every upload is cut to its cap with ffmpeg `-t` whatever its header says (six minutes, `NF_MAX_CLIP_SECONDS`
-  360, for Pro, a trial and a bought one; the API sends the week's free one's minute, `FreeTier.UploadSeconds`), and read only as the containers people send
+  unless `NF_ENABLE_DOCS=1`. Every upload is cut to its cap with ffmpeg `-t` whatever its header says (fifteen minutes, `NF_MAX_CLIP_SECONDS`
+  900, for Pro, a trial and a bought one; the API sends the week's free one's minute, `FreeTier.UploadSeconds`), and read only as the containers people send
   (`app/pipeline/ffmpeg_input.INPUT_GUARD`: `-protocol_whitelist file -format_whitelist …` on every ffmpeg/ffprobe of an
   outside file, and audioread's ffmpeg wrapped the same way), so a DASH/HLS manifest sent as a recording fetches nothing;
   pending jobs are capped (`NF_MAX_PENDING_JOBS`, 503 past it); completion webhooks go only to
@@ -909,7 +909,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   moves an older setting back once). Android 14+ starts a microphone service only from
   the front: the notification action is its own exemption, the overlay counts while the button is on screen, and the
   tile and the consent go through `ListenTakeActivity`, a translucent activity in front for the moment the recording
-  starts (the button's fallback too). Stop (or the cap: 1:00 for the week's free one, 6:00 for Pro, a trial or a bought one, `listenAnywhere.ts`; under 3 s is not
+  starts (the button's fallback too). Stop (or the cap: 1:00 for the week's free one, 15:00 for Pro, a trial or a bought one, `listenAnywhere.ts`; under 3 s is not
   sent) hands the file to `ListenTakeHeadlessService` → `AppRegistry.registerHeadlessTask` (index.ts) →
   `lib/listenAnywhereBridge.listenTakeTask`: `bindOutbox` the cached account, `enqueueTake` as a melody take, `sendTakeNow`;
   the ready push is unchanged; a file the task never got is swept in at sign-in (`drainPendingTakes`, files older
@@ -1018,7 +1018,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   keep them in lock-step (see `server/app/pipeline` and its `_parse_key_override`; the shared
   table is `HymnBookSolfaTests` and its copies in each language's tests).
 - A free account's first transcription is a trial (`Common/FreeTrial.Transcriptions` 1): everything Pro has (a link's whole song, an upload
-  with the voice isolated, six minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
+  with the voice isolated, fifteen minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
   spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`; a free
   preview made before signing up is never it but the week's free one: `TrialUsage.CountUsedAsync`, and its sheet kept at
   sign-up keeps playback, `SaveTranscriptionCommand` claiming it), and per
@@ -1032,7 +1032,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - After it, a free account gets 1 hummed or recorded transcription a week (`FreeTier`), the sheet alone: plain uploads and mic takes, any mode
   (melody, chords, choir), never a link or an upload with vocal isolation; it is read for its first minute (`FreeTier.UploadSeconds` 60;
   the phone's Record screen and Listen take stop there, `FREE_TAKE_SECONDS`, the web's recorder too, `freeWeekNext`), Pro's,
-  a trial's and a bought one's for six, as a linked song. The week turns every Friday 18:00 West Africa
+  a trial's and a bought one's for fifteen, as a linked song. The week turns every Friday 18:00 West Africa
   Time (17:00 UTC, for everyone; `FreeTier.WeekStart`/`NextReset`, the one place for the maths), and a job counts in
   the week it was submitted. Counted per account, per inbox and per device from `TranscriptionJob` rows
   (`TrialUsage`); old rows simply fall out of the window, nothing to migrate. A free one (or the link preview) wants a
@@ -1060,7 +1060,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   failed job costs nothing). A submit spends a free one while any is left, then a bought one, and marks the job
   `TranscriptionJob.PaidByCredit`. A bought transcription covers anything a free one does and is the only thing that
   pays for a song on a free account: an upload with isolation (else `BILLING_SONG_NOT_FREE`) or a whole linked song
-  (up to Pro's six minutes, normal lane, charged to the trial ledger and never as the one free preview). The refusal
+  (up to Pro's fifteen minutes, normal lane, charged to the trial ledger and never as the one free preview). The refusal
   says when in the account's own time zone ("back on Friday at 1pm"; "Friday at 17:00 UTC" when none is known,
   `FreeTier.ResetWhen`), never in West Africa Time; `SubscriptionDto` carries `freeTranscriptionsRemaining`/
   `freeTranscriptionsPerWeek`/`freeResetsAtUtc` (clients show it in local time: `web-site/assets/freeweek.js`,
@@ -1151,7 +1151,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   shows), or as an interstitial or app-open ad.
 - Trim is Pro's (`Transcriptions/TrimWindow`): an upload's or a mic take's clean part transcribed again as a new job
   (its own `Idempotency-Key`, charged as its kind is): `POST /api/transcriptions` takes `startSeconds`/`endSeconds` (more
-  than 2 s apart, at most 6:00; a free account `PRO_REQUIRED_TRIM` 403, a page or score `TRANS_INVALID_TRIM`), passed on
+  than 2 s apart, at most 15:00; a free account `PRO_REQUIRED_TRIM` 403, a page or score `TRANS_INVALID_TRIM`), passed on
   as the worker's `start_seconds`/`end_seconds` (`routes._trim_window`, ffmpeg `-ss` before the input under
   `INPUT_GUARD`, never `truncated`). The server keeps no audio, so the device sends its own copy: web keeps the newest 4
   uploads/takes of the tab in memory (app.js `keepForTrim`; `assets/trim.js` draws the waveform by `decodeAudioData`),

@@ -758,7 +758,7 @@ export function LinkScreen() {
                       <Text style={styles.hint}>{`Up to ${formatClock(maxSeconds)} at a time on Pro.`}</Text>
                     ) : entitlement ? null : (
                       <Text style={styles.hint}>
-                        {`Up to ${formatClock(maxSeconds)} on the free preview — Pro takes up to 6:00 of any song.`}
+                        {`Up to ${formatClock(maxSeconds)} on the free preview — Pro takes up to 15:00 of any song.`}
                       </Text>
                     )}
                   </>

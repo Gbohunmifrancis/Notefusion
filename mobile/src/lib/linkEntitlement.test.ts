@@ -23,11 +23,11 @@ test("a bought song pays for the link even with the preview used", () => {
 test("the trial pays for a whole linked song first, even with the preview used", () => {
   assert.deepEqual(linkEntitlement({ ...free, credits: 0, trialRemaining: 2 }), {
     kind: "send",
-    line: "Uses 1 of the 2 left in your trial: the whole song, up to six minutes.",
+    line: "Uses 1 of the 2 left in your trial: the whole song, up to fifteen minutes.",
   });
   assert.deepEqual(linkEntitlement({ ...free, trialRemaining: 1, boughtRemaining: 1 }), {
     kind: "send",
-    line: "Uses the last of your trial: the whole song, up to six minutes.",
+    line: "Uses the last of your trial: the whole song, up to fifteen minutes.",
   });
   // Spent, the preview and the bought ones read as before.
   assert.deepEqual(linkEntitlement({ ...free, credits: 0, trialRemaining: 0 }), { kind: "buy", reason: "Your free preview is used." });

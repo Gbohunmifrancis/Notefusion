@@ -17,7 +17,7 @@ namespace NoteFusion.Tests.WhatsApp;
 /// The sheet's tune as a WhatsApp voice note: after a ready sheet when its owner may hear it played (the app's
 /// <c>proFeatures</c> rule: Pro, a choir seat, the trial's, a bought or a rewarded job; a website-style preview), one line
 /// about Pro when not (the week's free sheet); and "play", "slow" or a voice's name about the last sheet, by the same rules,
-/// a day's cap per number and per account, never past six minutes, a failed render never taking back the sheet.
+/// a day's cap per number and per account, never past fifteen minutes, a failed render never taking back the sheet.
 /// </summary>
 public class WhatsAppPlaybackTests
 {
@@ -71,10 +71,10 @@ public class WhatsAppPlaybackTests
         Assert.Equal(8 / 0.75 + 1.6, WhatsAppPlaybackRules.Seconds(request with { Speed = 0.75 }), 6);
         Assert.False(WhatsAppPlaybackRules.TooLong(request));
 
-        // Five minutes of notes fit at full speed and not at 75%.
-        var long5 = WhatsAppPlaybackRules.Request(Sheet(tempo: 60, beats: 300, meter: "4/4"), new WhatsAppPlaybackAsk())!;
-        Assert.False(WhatsAppPlaybackRules.TooLong(long5));
-        Assert.True(WhatsAppPlaybackRules.TooLong(WhatsAppPlaybackRules.Request(Sheet(tempo: 60, beats: 300, meter: "4/4"), new WhatsAppPlaybackAsk(Slow: true))!));
+        // Twelve minutes of notes fit at full speed and not at 75%.
+        var long12 = WhatsAppPlaybackRules.Request(Sheet(tempo: 60, beats: 720, meter: "4/4"), new WhatsAppPlaybackAsk())!;
+        Assert.False(WhatsAppPlaybackRules.TooLong(long12));
+        Assert.True(WhatsAppPlaybackRules.TooLong(WhatsAppPlaybackRules.Request(Sheet(tempo: 60, beats: 720, meter: "4/4"), new WhatsAppPlaybackAsk(Slow: true))!));
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public class WhatsAppPlaybackTests
         var user = await ProAsync(w);
         var contact = w.Contact(linkedTo: user.Id);
         Waiting(w, contact, "job-2");
-        Settle(w, user, "job-2", Sheet(tempo: 40, beats: 260));
+        Settle(w, user, "job-2", Sheet(tempo: 40, beats: 620));
 
         await w.FollowAsync();
 

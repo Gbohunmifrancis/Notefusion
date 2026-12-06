@@ -11,7 +11,7 @@
   /** The handles never come closer than this, so a part they leave always passes. */
   var MIN_GAP = 3;
   /** The longest part: what Pro reads of any recording. */
-  var MAX_SECONDS = 360;
+  var MAX_SECONDS = 900;
   /** How long a finished take's audio is kept on the device for Trim. */
   var KEEP_MS = 24 * 60 * 60 * 1000;
 
