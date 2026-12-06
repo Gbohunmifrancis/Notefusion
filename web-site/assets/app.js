@@ -4201,6 +4201,22 @@
       ? "Lead vocal transcribed from “" + (src.title || "Untitled") + "”" + (src.artist ? " by " + src.artist : "") + " (" + providerName(src.provider) + ")" + sectionNote(src) + " with NoteFusion."
       : "Transcribed with NoteFusion.";
     if (result.hymn) creditHymn($("r-credit"), result.hymn);
+    // A hymn fixed once is not fixed again: corrections remembered for this hymn (assets/note-fixes.js)
+    // are made again on the notes as they arrive, before anything is drawn from them. A saved sheet's copy
+    // is kept the same way, quietly; a fresh sheet carries them into Save.
+    if (result.hymn && result.hymn.slug && window.NfNoteFixes && window.NfSheetEdit) {
+      var remembered = window.NfNoteFixes.applyRemembered(result.notes || [], result.key, result.timeSignature, window.NfNoteFixes.load(result.hymn.slug));
+      if (remembered.applied) {
+        var X0 = window.NfMusicXml, words0 = X0.wordsFor(result.notes, result.musicXml);
+        result = Object.assign({}, result, {
+          notes: remembered.notes,
+          musicXml: X0.build(remembered.notes, result.key, result.timeSignature, result.tempo, words0 && remembered.from.map(function (k) { return words0[k]; })) || result.musicXml,
+          solfaLines: C.renderLines(remembered.notes, C.keyHeader(result.key), result.timeSignature)
+        });
+        if (current) current.result = result;
+        if (current && current.savedId) request("/api/library/" + current.savedId + "/notes", { method: "PUT", body: { notes: result.notes, musicXml: result.musicXml } }).catch(function () { /* the fix still shows; Save keeps it */ });
+      }
+    }
     var chips = $("r-chips");
     chips.innerHTML = "";
     [result.key, result.tempo + " BPM", result.timeSignature].forEach(function (text) {
@@ -4241,6 +4257,7 @@
     setupPractice(result);
     renderTranspose();
     renderFixUndo();
+    fixPicked = -1; renderFixPicker();
     renderSave();
 
     isPro() ? hide($("r-watermark")) : show($("r-watermark"));
@@ -4539,7 +4556,11 @@
           var span = document.createElement("span"); span.className = "cell";
           var bEl = document.createElement("b"); bEl.textContent = cell.solfa; var iEl = document.createElement("i"); iEl.textContent = cell.lyric;
           span.appendChild(bEl); span.appendChild(iEl); td.appendChild(span);
-          hymnCells.push({ el: bEl, beat: (r * 4 + b) * bpb + c * cellBeats });
+          var beat = (r * 4 + b) * bpb + c * cellBeats;
+          hymnCells.push({ el: bEl, beat: beat });
+          // Tap the note to fix it: the note is picked and the fix tool opens on it.
+          var idx = (result.notes || []).findIndex(function (n) { return Math.abs(n.startBeat - beat) < 1e-6; });
+          if (idx >= 0) span.addEventListener("click", function () { selectFixNote(idx); if (isPro()) openTool("fix-section"); });
         });
         tr.appendChild(td);
       });
@@ -5396,25 +5417,36 @@
    * notes. A saved sheet keeps it (its notes and that staff, PUT /api/library/{id}/notes); a fresh one carries it to
    * Save. Each change can be undone, newest first.
    */
-  function fixNote(text) {
+  /** A correction as a request (from the typed words or a tap), made, kept and remembered. */
+  function applyFixRequest(req) {
     if (!current || !current.result || fixing) return;
     if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
-    var r = current.result, out = window.NfSheetEdit.edit(r.notes || [], r.key, r.timeSignature, text);
+    var r = current.result, before = r.notes || [];
+    var out = window.NfSheetEdit.apply(before, r.key, r.timeSignature, req);
     if (out.error) { $("fix-said").textContent = out.error; track("Fix a note: not followed"); return; }
     // The words printed under the staff stay with their notes.
-    var X = window.NfMusicXml, words = X.wordsFor(r.notes, r.musicXml);
+    var X = window.NfMusicXml, words = X.wordsFor(before, r.musicXml);
     var next = Object.assign({}, r, {
       notes: out.notes,
       musicXml: X.build(out.notes, r.key, r.timeSignature, r.tempo, words && out.from.map(function (k) { return words[k]; })) || r.musicXml,
       solfaLines: C.renderLines(out.notes, C.keyHeader(r.key), r.timeSignature)
     });
-    var before = r;
+    // Remembered for this hymn, so the same fix is made for free next time (assets/note-fixes.js).
+    if (r.hymn && r.hymn.slug && window.NfNoteFixes) window.NfNoteFixes.changed(before, out.notes).forEach(function (c) { window.NfNoteFixes.remember(r.hymn.slug, c); });
+    var beforeResult = r;
     keepFix(next, out.said, function () {
-      (current.fixUndo = current.fixUndo || []).push({ result: before, said: out.said });
+      (current.fixUndo = current.fixUndo || []).push({ result: beforeResult, said: out.said });
       $("fix-text").value = "";
     });
     track("Fixed a note");
     firstRunStep("corrected a note");
+  }
+  function fixNote(text) {
+    if (!current || !current.result || fixing) return;
+    if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
+    var parsed = window.NfSheetEdit.read(text);
+    if (!parsed.ok) { $("fix-said").textContent = parsed.error; track("Fix a note: not followed"); return; }
+    applyFixRequest(parsed);
   }
   function keepFix(next, said, done) {
     var owner = current, at = epoch;
@@ -5439,6 +5471,54 @@
     var any = !!(current && current.fixUndo && current.fixUndo.length);
     (any ? show : hide)($("fix-undo"));
     if (!any) $("fix-said").textContent = "";
+  }
+  // ── One tap to fix a note ─────────────────────────────────────────────────
+  // The sheet's notes as buttons, then the twelve syllables: tap the note, tap the syllable it should be.
+  // A note the engine is least sure about (confidence below the badge's cut, assets/note-fixes.js) is marked,
+  // and the guide above the row says to check those first.
+  var fixPicked = -1; // index into current.result.notes, or -1 when none is picked
+  function fixPlace(i) {
+    var notes = (current && current.result && current.result.notes) || [];
+    var order = notes.map(function (_, k) { return k; }).sort(function (a, b) { return notes[a].startBeat - notes[b].startBeat; });
+    return order.indexOf(i) + 1;
+  }
+  function selectFixNote(i) {
+    if (!current || !current.result) return;
+    if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
+    fixPicked = i;
+    renderFixPicker();
+    var n = (current.result.notes || [])[i];
+    if (n) $("fix-said").textContent = "Note " + (i + 1) + " (" + (n.solfa || "") + (n.octaveMark || "") + "): tap the syllable it should be.";
+  }
+  function renderFixPicker() {
+    var box = $("fix-notes"), pick = $("fix-pick"), guide = $("fix-guide");
+    if (!box || !pick || !guide) return;
+    var notes = (current && current.result && current.result.notes) || [];
+    box.innerHTML = ""; pick.innerHTML = "";
+    var anyUnsure = false;
+    notes.forEach(function (n, i) {
+      var unsure = !!(window.NfNoteFixes && window.NfNoteFixes.isUnsure(n));
+      if (unsure) anyUnsure = true;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "fix-note" + (unsure ? " unsure" : "") + (i === fixPicked ? " picked" : "");
+      b.textContent = (n.solfa || "") + (n.octaveMark || "");
+      b.setAttribute("aria-label", "Note " + (i + 1) + ": " + (n.solfa || "") + (n.octaveMark || "") + (unsure ? ", least sure" : ""));
+      b.addEventListener("click", function () { selectFixNote(i); });
+      box.appendChild(b);
+    });
+    guide.hidden = !anyUnsure;
+    if (fixPicked < 0 || fixPicked >= notes.length) { fixPicked = -1; hide(pick); return; }
+    show(pick);
+    (window.NfNoteFixes ? window.NfNoteFixes.SYLLABLES : []).forEach(function (syl) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "fix-syl"; b.textContent = syl;
+      b.setAttribute("aria-label", "Change the selected note to " + syl);
+      b.addEventListener("click", function () {
+        applyFixRequest({ target: { place: fixPlace(fixPicked) }, change: { to: { syl: syl, marks: null } } });
+      });
+      pick.appendChild(b);
+    });
   }
   $("fix-form").addEventListener("submit", function (e) { e.preventDefault(); fixNote($("fix-text").value); });
   $("fix-undo").addEventListener("click", function () {

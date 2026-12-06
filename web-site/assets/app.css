@@ -1243,3 +1243,10 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .song-words-list li{display:flex;gap:10px;align-items:baseline}
 .song-words-list time{flex:none;width:3.2em;color:var(--text-muted);font-variant-numeric:tabular-nums;font-size:13px}
 .song-words-list .rapped{flex:none;font-size:12px;padding:1px 6px;border-radius:6px;border:1px solid var(--border);color:var(--text-muted)}
+
+/* Fix a note, one tap (assets/note-fixes.js): the sheet's notes as buttons, then the syllables. */
+.fix-notes, .fix-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.fix-note, .fix-syl { min-width: 40px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.fix-note.unsure { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.fix-note.picked { background: var(--blue); border-color: var(--blue); color: #fff; }
+.fix-syl { background: var(--wash); }

@@ -30,7 +30,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=55">
+<link rel="stylesheet" href="/assets/app.css?v=56">
 <link rel="stylesheet" href="/assets/night.css?v=20">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=1">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
@@ -917,7 +917,10 @@
       <!-- A correction typed in words (assets/sheet-edit.js), the staff written again from the notes (assets/musicxml.js). -->
       <div class="section" id="fix-section">
         <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg>Fix a note</h2>
-        <p class="card-lead">Say what to change, the way you would tell a choir member.</p>
+        <p class="card-lead">Tap a note, then tap the syllable it should be. Or say it in words, the way you would tell a choir member.</p>
+        <p class="small" id="fix-guide" hidden>These are the notes we are least sure about, check them first.</p>
+        <div class="fix-notes" id="fix-notes" role="group" aria-label="Notes on this sheet"></div>
+        <div class="fix-pick hidden" id="fix-pick" role="group" aria-label="Change the selected note to"></div>
         <form id="fix-form" class="link-form fix-form" novalidate>
           <label class="sr-only" for="fix-text">The change to make</label>
           <input id="fix-text" type="text" placeholder="make the second m an f" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" aria-describedby="fix-hint fix-said">
@@ -1408,7 +1411,8 @@
 <script src="/assets/pro-first.js?v=1" defer></script>
 <script src="/assets/sample-hymn.js?v=1" defer></script>
 <script src="/assets/first-run.js?v=1" defer></script>
-<script src="/assets/app.js?v=143" defer></script>
+<script src="/assets/note-fixes.js?v=1" defer></script>
+<script src="/assets/app.js?v=144" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>
