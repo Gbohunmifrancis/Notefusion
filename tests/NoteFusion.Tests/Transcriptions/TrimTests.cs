@@ -31,12 +31,12 @@ public class TrimTests
     [InlineData(0d, 30d, true)]
     [InlineData(12.5d, 40d, true)]
     [InlineData(null, 30d, true)]
-    [InlineData(0d, 360d, true)]
+    [InlineData(0d, 900d, true)]
     [InlineData(5d, 7d, false)]   // two seconds is not enough
     [InlineData(10d, 5d, false)]  // ends before it starts
     [InlineData(-1d, 10d, false)] // before the recording
     [InlineData(5d, null, false)] // a start needs an end
-    [InlineData(0d, 400d, false)] // longer than six minutes
+    [InlineData(0d, 901d, false)] // longer than fifteen minutes
     [InlineData(double.NaN, 10d, false)]
     public void The_window_rule_is_the_workers(double? start, double? end, bool ok)
         => Assert.Equal(ok, TrimWindow.Problem(start, end) is null);
@@ -111,7 +111,7 @@ public class TrimTests
         var api = new Worker();
 
         Assert.Equal("TRANS_INVALID_TRIM", (await Submit(h, ada, api, 4, 5)).Error.Code);
-        Assert.Equal("TRANS_INVALID_TRIM", (await Submit(h, ada, api, 0, 500)).Error.Code);
+        Assert.Equal("TRANS_INVALID_TRIM", (await Submit(h, ada, api, 0, 1000)).Error.Code);
         Assert.Equal("TRANS_INVALID_TRIM", (await Submit(h, ada, api, 0, 10, file: "page.jpg")).Error.Code);
         Assert.Equal(0, api.Submits);
     }
