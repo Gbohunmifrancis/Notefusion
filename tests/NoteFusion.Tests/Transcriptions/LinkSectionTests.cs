@@ -242,12 +242,12 @@ public class LinkSectionTests
         using var h = new TestHarness(Now);
         var pro = Seed(h);
         GoPro(h, pro);
-        var api = new FakeApi { Duration = 600 };
+        var api = new FakeApi { Duration = 1200 };
 
-        var forPro = await Submit(h, pro, api, start: 0, end: 361);
+        var forPro = await Submit(h, pro, api, start: 0, end: 901);
         var anonymous = await PreviewLink(h, api).Handle(new SubmitPreviewLinkCommand(Link, StartSeconds: 10, EndSeconds: 41), default);
 
-        Assert.Equal("Pick up to 6:00 of the song.", forPro.Error.Message);
+        Assert.Equal("Pick up to 15:00 of the song.", forPro.Error.Message);
         Assert.Equal("Pick up to 0:30 of the song.", anonymous.Error.Message);
         Assert.Empty(h.Db.PreviewJobs);
     }
