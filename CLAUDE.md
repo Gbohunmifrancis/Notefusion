@@ -581,8 +581,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   vowel rule for Yoruba and Pidgin, laid one a note in choir.js `syllabify`'s format, `lyrics.underlay`; tested so its
   entries always equal the notes), every `lines` entry with its kind, and `unheard` (sung stretches of 4 s+ with no word
   caught). The C# `TranscriptionResultDto.Singing`/`Words`, mobile `types.ts` `singing`/`words`; a filed song sheet
-  starts with the underlay as its lyrics (`LibraryFiling.ToSheet`), so the words go wherever the sheet goes; web /app's
-  `#r-singing` line and Lyrics' "Words we heard" (`assets/song-words.js`) and the phone's Result (`lib/songWords.ts`,
+  starts with the underlay as its lyrics (`LibraryFiling.ToSheet`), so the words go wherever the sheet goes, and the
+  same words are written into the staff's MusicXML (`lyrics.attach_to_musicxml`, in the queue once the words are
+  heard), one `<lyric>` under each note's first head, so the staff, the PDF and the downloaded MusicXML carry them;
+  a head count that does not match the notes leaves the score untouched rather than putting a word under the wrong
+  note. Web /app's `#r-singing` line and Lyrics' "Words we heard" (`assets/song-words.js`) and the phone's Result (`lib/songWords.ts`,
   the same tests) say them, and the lyrics start with them only when nothing was typed. Bench of real records:
   `python -m tests.accuracy.chart_songs` (Apple Music Nigeria's most-played, `chart_frozen.json` names and ids only, the
   store previews cached outside the repo, read as a linked song is; scored against a musician's references in

@@ -1250,7 +1250,14 @@ def _start_hearing(job: Job, vocals: Path):
 def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=None) -> None:
     """A separated song's words (``app.pipeline.lyrics``): every line heard, and the sung ones laid
     under the notes, on ``result.words``.  Nothing when Whisper is off, missing or hears none.  ``hearing``:
-    Whisper already listening (``_start_hearing``); the job's ``lyrics`` time is then only its wait for it."""
+    Whisper already listening (``_start_hearing``); the job's ``lyrics`` time is then only its wait for it.
+
+    The words are also written into the staff's MusicXML (``lyrics.attach_to_musicxml``), so the staff,
+    the PDF and the downloaded MusicXML carry them: the clients engrave ``result.musicxml`` as it stands,
+    and a doh the worker was unsure of keeps them too (its alternative engravings are the same notes,
+    respelled).  The attach refuses a score whose heads do not number the notes, so a sheet is never
+    filed with a word under the wrong note.
+    """
     from app.pipeline import lyrics
 
     if hearing is None and not lyrics.available():
@@ -1265,6 +1272,15 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=Non
                 heard, _song_for_words(job, clip_seconds), clip_seconds,
                 log=lambda line: logger.info("Job %s: %s", job.id[:8], line))
             result.words = lyrics.build(lines, result, (result.singing or {}).get("sections"), source=source)
+            if result.words and result.words.get("underlay"):
+                underlay = result.words["underlay"]
+                before = result.musicxml
+                result.musicxml = lyrics.attach_to_musicxml(before, underlay)
+                for alt in result.key_alternatives or []:
+                    alt.musicxml = lyrics.attach_to_musicxml(alt.musicxml, underlay)
+                if result.musicxml != before:
+                    laid = sum(1 for s in lyrics.per_note_syllables(underlay) if s and s != "_")
+                    logger.info("Job %s: %d syllables under the staff", job.id[:8], laid)
         except Exception as exc:  # noqa: BLE001 - the sheet stands without its words
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
     if result.words:

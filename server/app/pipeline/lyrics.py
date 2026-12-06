@@ -17,6 +17,12 @@ dropped, and so is a word over a silent stretch of the stem.
 and laid one a note in the clients' own lyrics format (``choir.js`` ``syllabify``: ``a-maz-ing``,
 ``_`` holds a syllable over one more note), each word on the notes that start while it is sung.
 
+``attach_to_musicxml`` writes those same words into the staff's MusicXML (a ``<lyric>`` under each
+note's first head), so the staff, the PDF and the downloaded MusicXML carry them without the clients
+rebuilding the score; a head count that does not match the notes leaves the score untouched rather
+than putting a word under the wrong note. A held syllable is written once, on its first note: the
+notes it holds over carry no lyric, as a hymn book prints a melisma.
+
 Where the song's own lyrics are published (``lyrics_lookup``, LRCLIB, by the song's title and artist) and plainly
 belong to what was heard, ``published_or_heard`` lays those instead, spelt as published and on the clip's clock
 (``from_published``), and the result's ``words.source`` says "lrclib"; else Whisper's words stand ("heard").
@@ -443,6 +449,84 @@ def underlay(note_times: list[float], words: list[Word]) -> str:
     if lead % 2:
         laid[0][0] += "_"
     return " ".join(["_"] * (lead // 2) + ["-".join(w) for w in laid])
+
+
+def per_note_syllables(underlay: str) -> list[str]:
+    """``underlay`` (``underlay``'s string) read back as one entry a note, in the clients' own
+    reading of it (``choir.js`` ``syllabify``, mobile ``lib/choir.ts``): a syllable with a trailing
+    ``-`` when another of its word follows, ``_`` where a syllable is held over one more note, ``""``
+    where a note before the first word is blank.  The staff's lyrics are built from these, so the
+    words under the staff and under the solfa are the same entries, never two layings that drift."""
+    out: list[str] = []
+    for word in (underlay or "").split():
+        pieces = [p for p in word.split("-") if p]
+        for i, piece in enumerate(pieces):
+            for j, h in enumerate(piece.split("_")):
+                out.append((h + "-" if i < len(pieces) - 1 else h) if j == 0 else "_")
+    return out
+
+
+# ── The words under the staff ────────────────────────────────────────────────────────────────────
+
+
+def attach_to_musicxml(musicxml: str, underlay: str) -> str:
+    """``musicxml`` with the underlay's words under its notes, one ``<lyric>`` a note's first head.
+
+    The heads are paired with the notes the way the clients pair them (``musicxml.js``
+    ``wordsFor``): in time order, skipping rests, chord tones, grace notes and the heads tied on
+    from an earlier one.  A syllable's ``<syllabic>`` is ``begin`` on its word's first, ``middle``
+    between, ``end`` on its last and ``single`` alone; a held syllable (``_``) and a blank (``""``)
+    get no lyric, so the word is sung once and held, as a hymn book prints a melisma.  The input
+    is returned unchanged when there is nothing to lay, it is not a score, the heads do not number
+    the syllables, or the staff already carries words: a word under the wrong note is worse than
+    no word there, and two layings under one note worse than one.
+    """
+    import xml.etree.ElementTree as ET
+
+    syllables = per_note_syllables(underlay)
+    if not syllables or not musicxml:
+        return musicxml
+    head, sep, body = musicxml.partition("<score-partwise")
+    if not sep:
+        return musicxml
+    try:
+        root = ET.fromstring(sep + body)
+    except ET.ParseError:
+        return musicxml
+    part = root.find("part")
+    if part is None:
+        return musicxml
+    heads: list = []
+    for measure in part.findall("measure"):
+        for note in measure.findall("note"):
+            if note.find("rest") is not None or note.find("chord") is not None or note.find("grace") is not None:
+                continue
+            if any(t.get("type") == "stop" for t in note.findall("tie")):
+                continue
+            heads.append(note)
+    if len(heads) != len(syllables):
+        return musicxml
+    # A staff that already carries words keeps them: laying a second set over them would put two
+    # words under one note, and the first laying is the one the sheet was filed with.
+    if any(note.find("lyric") is not None for note in heads):
+        return musicxml
+    word_open = False
+    for note, entry in zip(heads, syllables):
+        if not entry or entry == "_":
+            word_open = False
+            continue
+        if entry.endswith("-"):
+            text, syllabic = entry[:-1], "middle" if word_open else "begin"
+            word_open = True
+        else:
+            text, syllabic = entry, "end" if word_open else "single"
+            word_open = False
+        if not text:
+            continue
+        lyric = ET.SubElement(note, "lyric", {"number": "1"})
+        ET.SubElement(lyric, "syllabic").text = syllabic
+        ET.SubElement(lyric, "text").text = text
+    return head + ET.tostring(root, encoding="unicode")
 
 
 def build(lines: list[Line], result, sections: list[dict] | None, source: str = "heard") -> dict | None:
