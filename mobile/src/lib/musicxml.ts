@@ -25,8 +25,9 @@
  * `offset` and `dur_beats` from `quarterLength`.
  */
 
-import { C_MAJOR, keySignatureFor, spell, type KeySignature } from "./keySignature";
-import { parseKey } from "./solfa";
+import { lyricsUnderNotes } from "./choir.ts";
+import { C_MAJOR, keySignatureFor, spell, type KeySignature } from "./keySignature.ts";
+import { parseKey } from "./solfa.ts";
 
 /**
  * Divisions per quarter note. 96 = 2^5 · 3, so every duration the quantizer can
@@ -78,6 +79,11 @@ export interface BuildOptions {
   title?: string;
   /** Print each note's solfa syllable under its notehead. */
   lyrics?: boolean;
+  /**
+   * The sheet's own lyrics (choir `syllabify`'s format), printed under the notes as the solfa grid lays them
+   * (`lyricWords`): a verse of their own, under the solfa when that is printed too. Omit or leave blank for none.
+   */
+  words?: string | null;
   /**
    * Tint each notehead by its own confidence. Returning null leaves the head
    * black. This is how the PRD's honesty rule survives the move off the native
@@ -265,6 +271,8 @@ function noteXml(
   /** First of a note's fragments carries the lyric; continuations must not. */
   head: boolean,
   opts: BuildOptions,
+  /** The words sung on this note (`lyricWords`'s), "" or undefined for none. */
+  words?: string,
 ): string {
   const parts: string[] = [];
 
@@ -305,9 +313,51 @@ function noteXml(
     parts.push(`          <text>${esc(frag.note.solfa)}</text>`);
     parts.push("        </lyric>");
   }
+  if (head && words) parts.push(`        ${words}`);
 
   const id = noteIndex >= 0 ? ` id="n${noteIndex}"` : "";
   return `      <note${id}>\n${parts.join("\n")}\n      </note>`;
+}
+
+/**
+ * The sheet's own lyrics as the words under the staff, mirrored by web-site/assets/musicxml.js `lyricWords` (same
+ * tests): by the notes' index, a `<lyric>` (verse `verse`) for each note that sings a syllable, "" for one that sings
+ * none; null when there are no lyrics. The syllables are paired with the notes exactly as the solfa grid pairs them
+ * (choir `lyricsUnderNotes`: `syllabify`'s syllables, one a note in time order), so the staff and the grid agree; a
+ * word the staff cannot show (a second note on one onset) goes with its note and no other word moves. A syllable is
+ * begin, middle or end of its word ("-" joins them), or single; a held one ("_") and a note past the last syllable get
+ * none, so the word is sung once and held, as a hymn book prints a melisma.
+ */
+export function lyricWords(
+  notes: readonly ScoreNote[],
+  lyrics: string | null | undefined,
+  verse = 1,
+): string[] | null {
+  if (notes.length === 0 || !(lyrics ?? "").trim()) return null;
+  const under = lyricsUnderNotes(notes, lyrics ?? "");
+  const out: string[] = notes.map(() => "");
+  const order = notes.map((_, i) => i).sort((a, b) => notes[a]!.startBeat - notes[b]!.startBeat);
+  let open = false;
+  for (const i of order) {
+    const entry = under[i];
+    if (!entry) {
+      open = false;
+      continue;
+    }
+    if (entry === "_") continue; // held over this note: the word goes on
+    let text = entry;
+    let syllabic: string;
+    if (entry.endsWith("-")) {
+      text = entry.slice(0, -1);
+      syllabic = open ? "middle" : "begin";
+      open = true;
+    } else {
+      syllabic = open ? "end" : "single";
+      open = false;
+    }
+    if (text) out[i] = `<lyric number="${verse}"><syllabic>${syllabic}</syllabic><text>${esc(text)}</text></lyric>`;
+  }
+  return out;
 }
 
 /**
@@ -365,6 +415,8 @@ export function buildMusicXml(
   // tap on a notehead names the same note the notes grid does.
   const indexOf = new Map<ScoreNote, number>();
   notes.forEach((n, i) => indexOf.set(n, i));
+  // The words: their own verse, under the solfa's when that is printed too.
+  const words = lyricWords(notes, opts.words, opts.lyrics ? 2 : 1);
 
   const [num, den] = timeSignature.split("/").map(Number);
   const clef = opts.clef ?? pickClef(notes);
@@ -408,7 +460,7 @@ export function buildMusicXml(
           tiedFrom: frag.tiedFrom || (frag.note !== null && i > 0),
           tiedTo: frag.tiedTo || (frag.note !== null && i < heads.length - 1),
         };
-        body.push(noteXml(piece, w, key, index, !frag.tiedFrom && i === 0, opts));
+        body.push(noteXml(piece, w, key, index, !frag.tiedFrom && i === 0, opts, index >= 0 ? words?.[index] : undefined));
       });
     }
 

@@ -873,9 +873,10 @@
       keepSheet(s);
       var preview = s.blocked ? null : A.proposalPreview(s.notes, s.key, s.timeSignature, edits);
       if (!preview || !preview.ok) return null; // the card is drawn again from the fresh sheet, as not applying
-      var X = window.NfMusicXml, words = X && X.wordsFor(s.notes, s.musicXml);
+      // The words under it: the sheet's own lyrics laid as its solfa grid lays them, else the old staff's kept with their notes.
+      var X = window.NfMusicXml, own = X && X.lyricWords(preview.notes, s.lyrics), words = !own && X && X.wordsFor(s.notes, s.musicXml);
       var xml = (X && X.build(preview.notes, s.key, s.timeSignature, s.tempo,
-        words && preview.from.map(function (k) { return words[k]; }))) || s.musicXml;
+        own || (words && preview.from.map(function (k) { return words[k]; })))) || s.musicXml;
       return ctx.request("/api/library/" + encodeURIComponent(p.sheetId) + "/notes", { method: "PUT", body: { notes: preview.notes, musicXml: xml } })
         .then(function () {
           if (g !== gen) return null;

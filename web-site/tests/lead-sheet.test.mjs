@@ -93,6 +93,35 @@ test("no tune, no lead sheet", () => {
   assert.deepEqual(L.lines({ ...sheet, notes: [] }, engines, lyrics), []);
 });
 
+// The same case, line for line, is in mobile/src/lib/leadSheet.test.ts.
+const PAST_THE_TUNE = [
+  "Doh is C",
+  "  C                         G",
+  "  d                         s",
+  "| d  -  r  -  m  -  f  -  | _  _  _  _  _  _  _  _  |",
+  "",
+  "  Am                        F",
+  "  l                         f",
+  "| _  _  _  _  _  _  _  _  | _  _  _  _  _  _  _  _  |",
+  "",
+];
+const pastTheTune = {
+  ...sheet,
+  notes: sheet.notes.slice(0, 4),
+  chords: ["C", "G", "Am", "F"].map((symbol, b) => ({ startBeat: b * 4, durBeats: 4, symbol, solfa: ["d", "s", "l", "f"][b] })),
+};
+
+test("chords past the last note get blank bars of their own, one chord a bar", () => {
+  assert.deepEqual(L.lines(pastTheTune, engines, ""), PAST_THE_TUNE);
+});
+
+test("a key that cannot be read leaves the header out, never an empty first line", () => {
+  const lines = L.lines({ ...pastTheTune, key: "not a key" }, engines, "");
+  assert.deepEqual([...lines], PAST_THE_TUNE.slice(1)); // a copy: the rows are made in the engines' own context
+  assert.notEqual(lines[0], "");
+  assert.equal(L.lines({ ...sheet, key: "" }, engines, lyrics)[0].trim().split(/\s+/)[0], "C");
+});
+
 test("notes without labels are labelled against the key", () => {
   const bare = { ...sheet, notes: sheet.notes.map(({ pitchMidi, startBeat, durBeats }) => ({ pitchMidi, startBeat, durBeats })) };
   const lines = L.lines(bare, engines, lyrics);

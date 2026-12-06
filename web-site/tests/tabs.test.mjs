@@ -197,8 +197,27 @@ test("a fretted diagram shows its window: open marks, mutes, barres and fret num
   assert.match(eb, /dg-barre/);
   assert.match(eb, />6<\/text>/); // the window starts at fret 6
   const bm = T.diagramSvg(T.diagramFor("Bm", "guitar"));
-  assert.doesNotMatch(bm, /dg-barre/); // open shape, even with two strings on fret 2
   assert.match(bm, />2<\/text>/);
+  const em = T.diagramSvg(T.diagramFor("Em", "guitar"));
+  assert.doesNotMatch(em, /dg-barre/); // open shape, even with two strings on fret 2
+});
+
+test("the open F and Bm are drawn with their barre, not a dot a string", () => {
+  const f = T.diagramFor("F", "guitar");
+  assert.equal(f.barre, true);
+  const fSvg = T.diagramSvg(f);
+  assert.equal((fSvg.match(/dg-barre/g) || []).length, 1);
+  assert.equal((fSvg.match(/dg-dot/g) || []).length, 3); // the 3, 3 and 2 over the barre at fret 1
+  assert.doesNotMatch(fSvg, /dg-fret-no/); // at the nut
+  const bm = T.diagramFor("Bm", "guitar");
+  assert.equal(bm.barre, true);
+  const bmSvg = T.diagramSvg(bm);
+  assert.equal((bmSvg.match(/dg-barre/g) || []).length, 1); // fret 2, A string to high E
+  assert.equal((bmSvg.match(/dg-dot/g) || []).length, 3); // the 4, 4 and 3
+  assert.equal(T.diagramFor("C", "guitar").barre, false);
+  assert.equal(T.diagramFor("Em", "guitar").barre, false);
+  assert.match(T.diagramSvg(T.diagramFor("Bm", "ukulele")), /dg-barre/);
+  assert.doesNotMatch(T.diagramSvg(T.diagramFor("Am", "ukulele")), /dg-barre/);
 });
 
 test("the diagram strip takes each chord once, in the order it first sounds", () => {
@@ -209,4 +228,43 @@ test("the diagram strip takes each chord once, in the order it first sounds", ()
     { symbol: "D", startBeat: 12, durBeats: 4 },
   ];
   assert.deepEqual(plain(T.uniqueChords(chords).map((c) => c.symbol)), ["C", "G", "D"]);
+});
+
+// The width a 360 px phone gives the tab: the screen less main's 14 px and the card's 16 px a side.
+const PHONE_BOX = 300;
+const DESKTOP_BOX = 880; // main is 1000 px wide at most, less its padding and the card's
+const fretPx = (svg, boxPx) => (11 * boxPx) / Number(/viewBox="0 0 (\d+(?:\.\d+)?) /.exec(svg)[1]);
+
+test("on a phone a tab line holds as many bars as keep the fret numbers readable", () => {
+  const cases = [
+    ["4/4", notesOf([62, 64, 66, 67, 69, 71, 72, 74, 76, 74, 72, 71, 69, 67, 66, 64, 62])],
+    ["3/4", notesOf([62, 64, 66, 67, 69, 71, 72, 74, 76, 74, 72, 71])],
+    ["2/4", notesOf([62, 64, 66, 67, 69, 71, 72, 74])],
+    ["4/4", Array.from({ length: 64 }, (_, i) => ({ pitchMidi: 60 + (i % 12), startBeat: i / 4, durBeats: 0.25 }))], // sixteenths
+  ];
+  for (const [meter, notes] of cases) {
+    const grid = T.tabGrid(notes, meter);
+    const phone = T.barsPerLine(grid.cellsPerBar, PHONE_BOX);
+    assert.ok(phone >= 1 && phone < 4, `${meter} at ${grid.cellsPerBar} cells a bar: ${phone} bars on a phone`);
+    const svg = T.tabSvg(T.tabRows(grid, phone)[0], T.GUITAR_TUNING, 0);
+    assert.ok(fretPx(svg, PHONE_BOX) >= 10, `${meter}: fret numbers ${fretPx(svg, PHONE_BOX).toFixed(1)} px on a phone`);
+    // One bar more would print them under 10 px: the most that fit, not just one.
+    const wider = T.tabSvg(T.tabRows(grid, phone + 1)[0], T.GUITAR_TUNING, 0);
+    assert.ok(fretPx(wider, PHONE_BOX) < 10, `${meter}: ${phone + 1} bars would still fit`);
+    // The old drawing, four bars at the phone's width, printed them under 10 px (4/4: about 4 px).
+    const four = T.tabSvg(T.tabRows(grid, 4)[0], T.GUITAR_TUNING, 0);
+    assert.ok(fretPx(four, PHONE_BOX) < 10);
+    assert.equal(T.barsPerLine(grid.cellsPerBar, DESKTOP_BOX), 4, `${meter}: four bars on a wide screen, as before`);
+  }
+  assert.equal(T.barsPerLine(8, 0), 4); // an unmeasured box keeps the old four
+  assert.equal(T.barsPerLine(24, PHONE_BOX), 1); // never fewer than one
+  assert.equal(T.barsPerLine(6, 400), 2); // a larger phone gets more
+});
+
+test("the lines are cut at the bars per line, numbered on from the line before", () => {
+  const grid = T.tabGrid(notesOf([62, 66, 69, 71, 74, 74, 71, 69, 66, 64, 62, 60, 59, 57, 55, 52, 50, 48]), "4/4");
+  const rows = T.tabRows(grid, 2);
+  assert.deepEqual(plain(rows.map((r) => r.length)), [2, 2, 1]);
+  assert.deepEqual(plain(T.tabRows(grid).map((r) => r.length)), [4, 1]); // four by default, as before
+  assert.match(T.tabSvg(rows[1], T.GUITAR_TUNING, 2), />3<\/text>/); // the second line starts at bar 3
 });

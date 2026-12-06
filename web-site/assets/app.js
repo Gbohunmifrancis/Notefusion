@@ -1464,7 +1464,7 @@
   // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
   // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
   var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
-  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=10"];
+  var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=11"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
   /** The sheet "Ask Notes about this sheet" opens the view on, once. */
   var assistantAsk = null;
@@ -4377,10 +4377,10 @@
     if (result.hymn && result.hymn.slug && window.NfNoteFixes && window.NfSheetEdit) {
       var remembered = window.NfNoteFixes.applyRemembered(result.notes || [], result.key, result.timeSignature, window.NfNoteFixes.load(result.hymn.slug));
       if (remembered.applied) {
-        var X0 = window.NfMusicXml, words0 = X0.wordsFor(result.notes, result.musicXml);
+        var X0 = window.NfMusicXml;
         result = Object.assign({}, result, {
           notes: remembered.notes,
-          musicXml: X0.build(remembered.notes, result.key, result.timeSignature, result.tempo, words0 && remembered.from.map(function (k) { return words0[k]; })) || result.musicXml,
+          musicXml: X0.build(remembered.notes, result.key, result.timeSignature, result.tempo, staffWords(current && current.lyrics, remembered.notes, result.notes, result.musicXml, remembered.from)) || result.musicXml,
           solfaLines: C.renderLines(remembered.notes, C.keyHeader(result.key), result.timeSignature)
         });
         if (current) current.result = result;
@@ -5617,6 +5617,18 @@
   // ── Fix a note, said in words (assets/sheet-edit.js; the staff written again by assets/musicxml.js) ──
   var fixing = false;
   /**
+   * The words under a staff written here from `notes`: the sheet's own lyrics (the Lyrics box, as the owner left
+   * them) laid one syllable a note as the solfa grid lays them; with none, the old staff's words kept with their
+   * notes (`from`: each new note's index in `before`), as before.
+   */
+  function staffWords(lyrics, notes, before, oldXml, from) {
+    var X = window.NfMusicXml;
+    var own = X.lyricWords(notes, lyrics);
+    if (own) return own;
+    var words = X.wordsFor(before, oldXml);
+    return words && from.map(function (k) { return words[k]; });
+  }
+  /**
    * Makes the change typed and shows the sheet with it: the notes, their solfa, and a staff written from those
    * notes. A saved sheet keeps it (its notes and that staff, PUT /api/library/{id}/notes); a fresh one carries it to
    * Save. Each change can be undone, newest first.
@@ -5628,11 +5640,10 @@
     var r = current.result, before = r.notes || [];
     var out = window.NfSheetEdit.apply(before, r.key, r.timeSignature, req);
     if (out.error) { $("fix-said").textContent = out.error; track("Fix a note: not followed"); return; }
-    // The words printed under the staff stay with their notes.
-    var X = window.NfMusicXml, words = X.wordsFor(before, r.musicXml);
+    var X = window.NfMusicXml;
     var next = Object.assign({}, r, {
       notes: out.notes,
-      musicXml: X.build(out.notes, r.key, r.timeSignature, r.tempo, words && out.from.map(function (k) { return words[k]; })) || r.musicXml,
+      musicXml: X.build(out.notes, r.key, r.timeSignature, r.tempo, staffWords(current.lyrics, out.notes, before, r.musicXml, out.from)) || r.musicXml,
       solfaLines: C.renderLines(out.notes, C.keyHeader(r.key), r.timeSignature)
     });
     // Remembered for this hymn, so the same fix is made for free next time (assets/note-fixes.js).
@@ -6442,7 +6453,7 @@
   }
 
   // ── The rehearsal kit (assets/rehearsal-kit.js): parts, a track for every voice, the parts PDF, one choir link ──
-  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/choir-pack.js?v=1", "/assets/lead-sheet.js?v=1", "/assets/rehearsal-kit.js?v=1"];
+  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=2", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/choir-pack.js?v=1", "/assets/lead-sheet.js?v=2", "/assets/rehearsal-kit.js?v=2"];
   function openKit() {
     if (guest) { closeTool(); openAuth("register"); return; }
     if (!current || !current.result) return;

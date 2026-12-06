@@ -119,7 +119,7 @@ export function syllabify(lyrics: string): string[] {
 }
 
 /** The syllable each note sings, by index into `notes`, in onset order. */
-export function lyricsUnderNotes(notes: readonly NoteEvent[], lyrics: string): (string | null)[] {
+export function lyricsUnderNotes(notes: readonly Pick<NoteEvent, "startBeat">[], lyrics: string): (string | null)[] {
   const syllables = syllabify(lyrics);
   const order = notes.map((_, i) => i).sort((a, b) => notes[a]!.startBeat - notes[b]!.startBeat);
   const out: (string | null)[] = new Array(notes.length).fill(null);

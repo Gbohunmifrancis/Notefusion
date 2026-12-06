@@ -62,7 +62,8 @@
     var made = build(4);
     if (widest(made) > MAX_CHARS) made = build(2);
     if (widest(made) > MAX_CHARS) made = build(1);
-    return [header].concat(made);
+    // A key that cannot be read names no doh: no header line rather than an empty one.
+    return header ? [header].concat(made) : made;
   }
 
   /** "Silent Night · lead sheet": the file the share sheet shows, and the PDF's name. */
