@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 
 import { AskCard } from "./AdvisorAsk";
 import { Drivers } from "./AdvisorDrivers";
+import { withFlag } from "@/lib/countryFlag";
 
 /* The Advisor: the business read for the founder on a phone. Live numbers first, then Claude's brief, then the payment
  * forecast, then the people: who to write to and why (each with a ready email to read and send), who is likely to pay,
@@ -831,7 +832,7 @@ function PersonSheet({ row, onClose, ai }: { row: AdvisorPersonRow | null; onClo
               <SheetTitle className="text-lg">{row.name}</SheetTitle>
               <SheetDescription className="break-all">
                 {row.email}
-                {row.country && ` · ${row.country}`} · {STAGES[row.stage]}
+                {row.country && ` · ${withFlag(row.country)}`} · {STAGES[row.stage]}
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-5 p-4 pb-28">
