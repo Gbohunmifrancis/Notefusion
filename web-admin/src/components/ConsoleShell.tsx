@@ -1,55 +1,15 @@
 "use client";
 
-import {
-  Activity,
-  BookOpenText,
-  ChartNoAxesCombined,
-  Lightbulb,
-  ChevronDown,
-  CreditCard,
-  Flag,
-  Footprints,
-  Globe,
-  HeartPulse,
-  Inbox,
-  LayoutDashboard,
-  ListMusic,
-  LogOut,
-  Megaphone,
-  FileMusic,
-  FileDown,
-  MessageSquareHeart,
-  MessageCircle,
-  MessagesSquare,
-  MicVocal,
-  MonitorPlay,
-  Moon,
-  Music2,
-  Newspaper,
-  NotebookPen,
-  Radio,
-  SlidersHorizontal,
-  Scale,
-  ScrollText,
-  Search,
-  Settings,
-  ShieldCheck,
-  ShoppingCart,
-  Contact,
-  Sparkles,
-  Sun,
-  TicketPercent,
-  TrendingUp,
-  Users2,
-  Webhook,
-} from "lucide-react";
+import { ChevronDown, LogOut, Moon, Sun } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { AdvisorBriefCard } from "@/components/AdvisorBriefCard";
+import { CommandMenu, type CommandPage } from "@/components/CommandMenu";
+import { Icon8, PAGE_ICONS } from "@/components/Icon8";
 import { Avatar } from "@/components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -74,15 +34,17 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth";
+import { installTapHaptics } from "@/lib/haptics";
+import { useLiveRefresh } from "@/lib/liveRefresh";
 import { followLiveFeed } from "@/lib/liveFeed";
 import { cn } from "@/lib/utils";
 
-type NavEntry = { to: string; label: string; icon: typeof LayoutDashboard; badge?: string };
+type NavEntry = { to: string; label: string; badge?: string };
 
 /** Always open at the top: where the day starts and the inbox that needs a person. */
 const TOP_NAV: NavEntry[] = [
-  { to: "/", label: "Overview", icon: LayoutDashboard },
-  { to: "/support", label: "Support", icon: MessagesSquare },
+  { to: "/", label: "Overview" },
+  { to: "/support", label: "Support" },
 ];
 
 /** The rest, by what you came to do. A group folds away; the one holding the open page never does. */
@@ -91,66 +53,72 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
     key: "people",
     label: "People",
     items: [
-      { to: "/users", label: "Users", icon: Users2 },
-      { to: "/transcriptions", label: "Transcriptions", icon: Music2 },
-      { to: "/activity", label: "Activity", icon: Activity },
-      { to: "/sessions", label: "Sessions", icon: MonitorPlay },
-      { to: "/feedback", label: "Feedback", icon: MessageSquareHeart },
-      { to: "/waitlist", label: "Waitlist", icon: Sparkles },
+      { to: "/users", label: "Users" },
+      { to: "/transcriptions", label: "Transcriptions" },
+      { to: "/activity", label: "Activity" },
+      { to: "/sessions", label: "Sessions" },
+      { to: "/feedback", label: "Feedback" },
+      { to: "/waitlist", label: "Waitlist" },
     ],
   },
   {
     key: "analytics",
     label: "Analytics",
     items: [
-      { to: "/advisor", label: "Advisor", icon: Lightbulb },
-      { to: "/insights", label: "Insights", icon: ChartNoAxesCombined },
-      { to: "/growth", label: "Growth", icon: TrendingUp },
-      { to: "/traffic", label: "Traffic", icon: Footprints },
-      { to: "/seo", label: "Search & AI", icon: Globe },
-      { to: "/export", label: "Export for AI", icon: FileDown },
-      { to: "/practice", label: "Practice", icon: MicVocal },
-      { to: "/listen", label: "Listen anywhere", icon: Radio },
-      { to: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
-      { to: "/notes", label: "Notes", icon: NotebookPen },
-      { to: "/engine", label: "Engine feedback", icon: SlidersHorizontal },
-      { to: "/hymns", label: "Hymns recognised", icon: ListMusic },
+      { to: "/advisor", label: "Advisor" },
+      { to: "/insights", label: "Insights" },
+      { to: "/growth", label: "Growth" },
+      { to: "/traffic", label: "Traffic" },
+      { to: "/seo", label: "Search & AI" },
+      { to: "/export", label: "Export for AI" },
+      { to: "/practice", label: "Practice" },
+      { to: "/listen", label: "Listen anywhere" },
+      { to: "/whatsapp", label: "WhatsApp" },
+      { to: "/notes", label: "Notes" },
+      { to: "/engine", label: "Engine feedback" },
+      { to: "/hymns", label: "Hymns recognised" },
     ],
   },
   {
     key: "money",
     label: "Money",
     items: [
-      { to: "/payments", label: "Payments", icon: CreditCard },
-      { to: "/checkouts", label: "Unpaid checkouts", icon: ShoppingCart },
-      { to: "/offers", label: "Offers", icon: TicketPercent },
-      { to: "/choir-leads", label: "Choir leads", icon: Contact },
-      { to: "/ledger", label: "Ledger", icon: Scale },
-      { to: "/webhooks", label: "Webhooks", icon: Webhook },
+      { to: "/payments", label: "Payments" },
+      { to: "/checkouts", label: "Unpaid checkouts" },
+      { to: "/offers", label: "Offers" },
+      { to: "/choir-leads", label: "Choir leads" },
+      { to: "/ledger", label: "Ledger" },
+      { to: "/webhooks", label: "Webhooks" },
     ],
   },
   {
     key: "content",
     label: "Content & mail",
     items: [
-      { to: "/blog", label: "Blog posts", icon: Newspaper },
-      { to: "/blog-analytics", label: "Blog analytics", icon: BookOpenText },
-      { to: "/inbox", label: "Mail", icon: Inbox },
-      { to: "/social", label: "Social", icon: Megaphone },
-      { to: "/studio", label: "Publishing studio", icon: FileMusic },
+      { to: "/blog", label: "Blog posts" },
+      { to: "/blog-analytics", label: "Blog analytics" },
+      { to: "/inbox", label: "Mail" },
+      { to: "/social", label: "Social" },
+      { to: "/studio", label: "Publishing studio" },
     ],
   },
   {
     key: "system",
     label: "System",
     items: [
-      { to: "/health", label: "System Health", icon: HeartPulse },
-      { to: "/security", label: "Security", icon: ShieldCheck },
-      { to: "/flags", label: "Feature flags", icon: Flag },
-      { to: "/audit-log", label: "Audit Log", icon: ScrollText },
-      { to: "/settings", label: "Settings", icon: Settings },
+      { to: "/health", label: "System Health" },
+      { to: "/security", label: "Security" },
+      { to: "/flags", label: "Feature flags" },
+      { to: "/audit-log", label: "Audit Log" },
+      { to: "/settings", label: "Settings" },
     ],
   },
+];
+
+/** Every page, for the command menu (Ctrl K). */
+const COMMAND_PAGES: CommandPage[] = [
+  ...TOP_NAV.map((p) => ({ to: p.to, label: p.label, group: "Console" })),
+  ...NAV_GROUPS.flatMap((g) => g.items.map((p) => ({ to: p.to, label: p.label, group: g.label }))),
 ];
 
 /** The groups folded away in this browser (a convenience: unreadable storage just opens them all). */
@@ -284,14 +252,10 @@ function userInitials(name: string): string {
  */
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const { user, avatarUrl } = useAuth();
-  const router = useRouter();
 
-  function onSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const term = new FormData(event.currentTarget).get("q");
-    const query = typeof term === "string" ? term.trim() : "";
-    router.push(query ? `/users?q=${encodeURIComponent(query)}` : "/users");
-  }
+  const pathname = usePathname();
+  useLiveRefresh();
+  useEffect(() => installTapHaptics(), []);
 
   const firstName = user?.fullName
     ? user.fullName.trim().split(/\s+/)[0]
@@ -330,6 +294,15 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
         <SidebarFooter className="border-t border-sidebar-border p-2">
           <SignedInCard name={user?.fullName || firstName || "Admin"} email={user?.email ?? ""} />
+          {/* Icons8's free licence asks for a link wherever its icons are used. */}
+          <a
+            href="https://icons8.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-1.5 text-[10.5px] text-faint hover:text-muted-foreground group-data-[collapsible=icon]:hidden"
+          >
+            Icons by Icons8
+          </a>
         </SidebarFooter>
       </Sidebar>
 
@@ -339,20 +312,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           <div className="mx-auto flex w-full max-w-7xl items-center">
             <SidebarTrigger className="mr-3 size-8 rounded-[8px] text-muted-foreground hover:bg-accent hover:text-foreground" />
 
-            <form onSubmit={onSearch} className="relative w-full max-w-md">
-              <Search
-                size={16}
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-              />
-              <input
-                name="q"
-                type="search"
-                aria-label="Search users"
-                placeholder="Search users, transactions, or anything..."
-                className="h-8 w-full rounded-[8px] border border-border bg-card pl-9 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-faint focus:border-ring sm:text-sm"
-              />
-            </form>
+            <CommandMenu pages={COMMAND_PAGES} />
 
             <div className="ml-auto flex items-center gap-2">
               <LiveNotices />
@@ -382,7 +342,10 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         </header>
 
         <div className="min-h-[calc(100vh-3.5rem)] w-full min-w-0 bg-background px-4 py-6 text-foreground sm:px-6 sm:py-8 lg:px-8">
-          <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6">{children}</div>
+          {/* Keyed by the page, so each page arrives with the app's short rise (none with reduced motion). */}
+          <div key={pathname} className="nf-page mx-auto w-full min-w-0 max-w-7xl space-y-6">
+            {children}
+          </div>
         </div>
       </SidebarInset>
 
@@ -393,20 +356,18 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * One nav entry. The page you are on is a neutral raised row with its icon in brand blue; the
- * rest are quiet until pointed at.
+ * One nav entry, its page's colour icon first (Icon8, PAGE_ICONS). The page you are on is a raised row with a blue
+ * bar at its edge and its icon at full strength; the rest sit a shade back until pointed at, when the icon lifts.
  */
 function NavItem({
   to,
   label,
-  icon: Icon,
   active,
   badge,
   unread = 0,
 }: {
   to: string;
   label: string;
-  icon: NavEntry["icon"];
   active: boolean;
   /** A small blue pill after the label ("New"); hidden when the sidebar is folded to icons. */
   badge?: string;
@@ -421,18 +382,22 @@ function NavItem({
         isActive={active}
         tooltip={label}
         className={cn(
-          "h-8 rounded-[6px] px-2.5 text-[13px] font-medium transition-colors",
+          "nf-nav-row group/nav relative h-9 rounded-[8px] px-2.5 text-[13px] font-medium transition-colors",
           active
-            ? "bg-sidebar-accent text-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-foreground"
+            ? "bg-sidebar-accent text-foreground shadow-[inset_0_-1px_0_var(--border)] data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-foreground"
             : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
         )}
       >
         <Link href={to} onClick={() => setOpenMobile(false)} className="flex items-center gap-2.5">
+          {active && <span aria-hidden="true" className="nf-nav-bar absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-brand group-data-[collapsible=icon]:hidden" />}
           <span className="relative flex">
-            <Icon
-              size={16}
-              className={active || unread > 0 ? "text-brand" : "text-faint"}
-              aria-hidden="true"
+            <Icon8
+              name={PAGE_ICONS[to] ?? "dashboard-layout"}
+              size={20}
+              className={cn(
+                "shrink-0 transition-[transform,opacity,filter] duration-200 ease-out motion-safe:group-hover/nav:-translate-y-px motion-safe:group-hover/nav:scale-110",
+                active || unread > 0 ? "opacity-100" : "opacity-80 saturate-[0.85] group-hover/nav:opacity-100 group-hover/nav:saturate-100",
+              )}
             />
             {unread > 0 && (
               <span
@@ -444,7 +409,8 @@ function NavItem({
           <span className={unread > 0 ? "text-foreground" : undefined}>{label}</span>
           {unread > 0 ? (
             <span
-              className="ml-auto min-w-5 rounded-full bg-brand px-1.5 py-px text-center text-[10.5px] font-semibold text-white tabular-nums group-data-[collapsible=icon]:hidden"
+              key={unread}
+              className="nf-pop ml-auto min-w-5 rounded-full bg-brand px-1.5 py-px text-center text-[10.5px] font-semibold text-white tabular-nums group-data-[collapsible=icon]:hidden"
               aria-label={`${unread} unread`}
             >
               {unread > 99 ? "99+" : unread}
@@ -475,12 +441,11 @@ function ConsoleNav() {
     <SidebarContent className="gap-3 px-2 py-3">
       <SidebarGroup className="p-0">
         <SidebarMenu className="gap-0.5">
-          {TOP_NAV.map(({ to, label, icon }) => (
+          {TOP_NAV.map(({ to, label }) => (
             <NavItem
               key={to}
               to={to}
               label={label}
-              icon={icon}
               active={isActivePath(pathname, to)}
               unread={badges[to] ?? 0}
             />
@@ -526,7 +491,6 @@ function ConsoleNav() {
                     key={item.to}
                     to={item.to}
                     label={item.label}
-                    icon={item.icon}
                     active={isActivePath(pathname, item.to)}
                     unread={badges[item.to] ?? 0}
                     {...(item.badge ? { badge: item.badge } : {})}

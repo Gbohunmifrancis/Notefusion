@@ -2,6 +2,7 @@ import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { CountUp } from "@/components/CountUp";
 import { InfoHint } from "@/components/InfoHint";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ interface StatTileProps {
 
 export function StatTile({ label, value, icon: Icon, hint, sub, change, unknown = false }: StatTileProps) {
   return (
-    <div className="nf-panel p-5">
+    <div className="nf-panel nf-tile p-5">
       <p className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
         {Icon && <Icon size={14} aria-hidden="true" className="shrink-0 text-faint" />}
         <span className="truncate">{label}</span>
@@ -45,7 +46,7 @@ export function StatTile({ label, value, icon: Icon, hint, sub, change, unknown 
             unknown ? "text-faint" : "text-foreground",
           )}
         >
-          {value}
+          <CountUp value={value} />
         </p>
         {change && (
           <span

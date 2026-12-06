@@ -1,24 +1,30 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Banknote, Music2, Radio, Volume2, VolumeX } from "lucide-react";
+import { Banknote, Music2, Play, Radio, Volume2, VolumeX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { getLiveActivity } from "@/api/endpoints";
+import { Icon8 } from "@/components/Icon8";
+import { Switch } from "@/components/ui/switch";
 import type { LiveActivity } from "@/api/types";
 import { formatMoney } from "@/lib/format";
+import { playJob, playOnline, playPayment } from "@/lib/consoleSounds";
+import { haptic } from "@/lib/haptics";
 import { followLiveFeed } from "@/lib/liveFeed";
 
 const SOUND_KEY = "notefusion_admin_live_sound";
 
 /**
- * Live notices for the console: a pop-up and a short chime when someone comes online or starts a
- * transcription, and a loud cash-register "ka-ching" when a payment goes through. The live endpoint is
+ * Live notices for the console: a pop-up and a sound of its own for each kind of news (src/lib/consoleSounds.ts):
+ * a soft drop when someone comes online, a marimba run when a transcription starts, and a loud cash-register
+ * "ka-ching" when a payment goes through (with a buzz on a phone that can). The live endpoint is
  * fetched when its feed says something changed (src/lib/liveFeed.ts), and only what is new since the last
  * look is announced; the first look of a session is taken quietly, so opening the console does not ring for
- * everyone who was already there. The speaker button mutes the sound (remembered on this browser); the pop-ups stay.
+ * everyone who was already there. The speaker button opens a small menu: sound on or off (remembered on this browser; the pop-ups stay) and
+ * a play button for each sound, so an admin learns which is which.
  */
 export function LiveNotices() {
   const router = useRouter();
@@ -68,74 +74,11 @@ export function LiveNotices() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.data]);
 
-  function chime(kind: "online" | "job") {
-    if (!soundOn || !audio.current || audio.current.state !== "running") return;
-    const ctx = audio.current;
-    // Two soft notes: rising for someone arriving, a fifth for a transcription starting.
-    const notes = kind === "online" ? [659.25, 880] : [523.25, 783.99];
-    notes.forEach((freq, i) => {
-      const at = ctx.currentTime + i * 0.12;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(0.18, at + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.35);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(at);
-      osc.stop(at + 0.4);
-    });
-  }
-
-  /**
-   * A cash register, made here so there is no sound file to ship: the drawer's short metallic rattle,
-   * then two bright bell strikes ("ka-ching"), loud on purpose. A compressor keeps it from clipping.
-   */
-  function kaChing() {
-    if (!soundOn || !audio.current || audio.current.state !== "running") return;
-    const ctx = audio.current;
-    const out = ctx.createDynamicsCompressor();
-    out.threshold.value = -6;
-    out.ratio.value = 4;
-    const master = ctx.createGain();
-    master.gain.value = 0.6; // peaks just under full scale: as loud as it gets without clipping
-    out.connect(master).connect(ctx.destination);
-    const t0 = ctx.currentTime;
-
-    // "Ka": a burst of filtered noise, the drawer and the key.
-    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.09), ctx.sampleRate);
-    const samples = noise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length);
-    const rattle = ctx.createBufferSource();
-    rattle.buffer = noise;
-    const band = ctx.createBiquadFilter();
-    band.type = "bandpass";
-    band.frequency.value = 3200;
-    band.Q.value = 0.9;
-    const rattleGain = ctx.createGain();
-    rattleGain.gain.value = 0.9;
-    rattle.connect(band).connect(rattleGain).connect(out);
-    rattle.start(t0);
-
-    // "Ching": two bell strikes, each a few inharmonic partials that ring out.
-    const strike = (at: number, base: number, level: number) => {
-      [1, 2.76, 5.4, 8.93].forEach((ratio, k) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.value = base * ratio;
-        const peak = level / (k + 1);
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(peak, at + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.4 / (k + 1));
-        osc.connect(gain).connect(out);
-        osc.start(at);
-        osc.stop(at + 1.5);
-      });
-    };
-    strike(t0 + 0.07, 1568, 0.8); // G6
-    strike(t0 + 0.19, 2093, 0.9); // C7
+  /** Plays one of the three sounds while sound is on and the browser has let the page make one. */
+  function ring(kind: "online" | "job" | "payment", force = false) {
+    if ((!soundOn && !force) || !audio.current || audio.current.state !== "running") return;
+    const play = kind === "online" ? playOnline : kind === "job" ? playJob : playPayment;
+    play(audio.current);
   }
 
   function announce(data: LiveActivity) {
@@ -163,7 +106,10 @@ export function LiveNotices() {
         action: { label: "View", onClick: () => router.push(`/users/${p.userId}`) },
       });
     }
-    if (paid.length) kaChing();
+    if (paid.length) {
+      ring("payment");
+      haptic("success");
+    }
 
     const arrived = data.online.filter((u) => !seenOnline.current!.has(u.id));
     const started = data.transcribing.filter((j) => !seenJobs.current!.has(j.jobId) && !j.finished);
@@ -182,7 +128,7 @@ export function LiveNotices() {
         });
       }
     }
-    if (arrived.length) chime("online");
+    if (arrived.length) ring("online");
 
     for (const j of started.slice(0, 3)) {
       const who = j.preview ? "Someone on the website" : j.fullName || j.email || "A user";
@@ -193,25 +139,38 @@ export function LiveNotices() {
       });
     }
     if (started.length > 3) toast(`${started.length - 3} more transcriptions started`);
-    if (started.length) chime("job");
+    if (started.length) ring("job");
   }
 
-  function toggleSound() {
-    const next = !soundOn;
+  function setSound(next: boolean) {
     setSoundOn(next);
     try {
       localStorage.setItem(SOUND_KEY, next ? "on" : "off");
     } catch {
       /* private mode */
     }
-    if (next) {
-      try {
-        audio.current ??= new AudioContext();
-        void audio.current.resume();
-      } catch {
-        /* no Web Audio */
-      }
+    if (next) wake();
+  }
+
+  function wake() {
+    try {
+      audio.current ??= new AudioContext();
+      void audio.current.resume();
+    } catch {
+      /* no Web Audio */
     }
+  }
+
+  /** A preview from the menu: the click itself unlocks the audio, so it plays even before any other tap. */
+  async function preview(kind: "online" | "job" | "payment") {
+    wake();
+    try {
+      await audio.current?.resume();
+    } catch {
+      /* no Web Audio */
+    }
+    ring(kind, true);
+    if (kind === "payment") haptic("success");
   }
 
   const online = live.data?.online.length ?? 0;
@@ -227,16 +186,87 @@ export function LiveNotices() {
         </span>
         {online} online
       </span>
+      <SoundMenu soundOn={soundOn} onSound={setSound} onPreview={(kind) => void preview(kind)} />
+    </div>
+  );
+}
+
+const SOUNDS: { kind: "online" | "job" | "payment"; label: string; what: string; icon: string }[] = [
+  { kind: "online", label: "Someone came online", what: "A soft drop", icon: "online" },
+  { kind: "job", label: "A transcription started", what: "A marimba run", icon: "musical-notes" },
+  { kind: "payment", label: "A payment", what: "Ka-ching", icon: "cash-register" },
+];
+
+/** The speaker: a menu with sound on or off and a play button for each of the three sounds. */
+function SoundMenu({
+  soundOn,
+  onSound,
+  onPreview,
+}: {
+  soundOn: boolean;
+  onSound: (on: boolean) => void;
+  onPreview: (kind: "online" | "job" | "payment") => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (box.current && event.target instanceof Node && !box.current.contains(event.target)) setOpen(false);
+    };
+    const key = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
       <button
         type="button"
-        onClick={toggleSound}
-        aria-pressed={soundOn}
-        aria-label={soundOn ? "Mute live alert sounds" : "Turn on live alert sounds"}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-haspopup="true"
+        aria-label={soundOn ? "Live alert sounds: on" : "Live alert sounds: off"}
         title={soundOn ? "Live alerts: sound on" : "Live alerts: sound off"}
-        className="flex size-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="nf-press flex size-8 items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         {soundOn ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
       </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Live alert sounds"
+          className="nf-pop fixed inset-x-4 top-14 z-50 rounded-[12px] sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:w-72 border border-border bg-popover p-2 text-popover-foreground shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-3 px-2 py-1.5">
+            <span className="text-sm font-medium">Sounds</span>
+            <Switch checked={soundOn} onCheckedChange={onSound} aria-label="Live alert sounds" />
+          </div>
+          <p className="px-2 pb-2 text-xs text-muted-foreground">Each kind of news has its own sound. Tap one to hear it.</p>
+          <ul className="space-y-0.5">
+            {SOUNDS.map((s) => (
+              <li key={s.kind}>
+                <button
+                  type="button"
+                  onClick={() => onPreview(s.kind)}
+                  className="nf-press flex w-full items-center gap-3 rounded-[8px] px-2 py-2 text-left transition-colors hover:bg-accent"
+                >
+                  <Icon8 name={s.icon} size={22} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium text-foreground">{s.label}</span>
+                    <span className="block text-xs text-muted-foreground">{s.what}</span>
+                  </span>
+                  <Play size={14} aria-hidden="true" className="text-brand" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

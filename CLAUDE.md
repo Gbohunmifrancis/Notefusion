@@ -277,6 +277,17 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account, job, preview or payment and of someone coming online (`LastSeenMiddleware`): the console fetches `live` then,
   hidden tabs included, instead of every 15 s. One stream per tab: the Users page follows the same `changed` (and looks every 2 min for
   those who left), and a drafting batch's every move is its `blog` event (Recent drafting, a batch's progress).
+  Every console page stays current without a reload: `lib/liveRefresh` (mounted once in the shell) has the queries that
+  show what `changed` or `attention` can move read again (only those on screen fetch; a burst is one round per 4 s). The console's look follows the app's (Dec 2026): shadcn Buttons are the phone's
+  NightButton by variant (globals.css "The keys": the blue primary's face, gloss, lip and glow; quiet keys a lip; pressed,
+  a sink and spring), cards a little raised, each page's Icons8 Fluency colour icon (`components/Icon8`, PNGs in
+  `public/icons8/`, free with the sidebar's "Icons by Icons8" link; lucide stays for small controls) on its nav row and
+  page header, a page's rise, stat figures counting up (`CountUp`), badges popping; none with reduced motion. A tap on a
+  phone that can buzz (`lib/haptics`, `navigator.vibrate`, buttons, nav rows, switches; a payment's notice). The live
+  sounds are three, each its own (`lib/consoleSounds`): a soft drop for someone online, a marimba run for a transcription,
+  the cash register for a payment; the speaker opens a menu to mute them and hear each. Ctrl K (or the top bar's search)
+  is the command menu (`components/CommandMenu`): go to a page, find someone on Users, or ask Claude, the Advisor's
+  `POST /api/admin/advisor/ask`, its answer (figures, actions, next questions) shown in place.
   WhatsApp (Meta's Cloud API, Graph `v27.0`; `Application/WhatsApp`, `Infrastructure/WhatsApp`, docs/DEPLOYMENT.md §3.6;
   off unless `WhatsApp__Enabled` and `__PhoneNumberId|AccessToken|AppSecret|VerifyToken`, `WhatsAppSettings.Ready`, else
   the webhook is a 404 and nothing is sent): `WhatsAppWebhookController` (`/api/whatsapp/webhook`: GET answers Meta's
