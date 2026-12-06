@@ -4315,6 +4315,7 @@
     renderDohAsk(result);
     renderSolfa(result);
     renderChords(result);
+    renderTabs(result);
     renderSongWords(result);
     if (window.NfSongWords) current.lyrics = window.NfSongWords.startingLyrics(current.lyrics, result.words);
     $("lyrics").value = current.lyrics || "";
@@ -4639,7 +4640,24 @@
     if (!N.has(result.chords)) { hide($("chords-card")); return; }
     N.renderList($("chord-list"), result.chords, result.tempo);
     result.chordsSource === "heard" ? show($("chords-heard")) : hide($("chords-heard"));
+    if (window.NfTabs) window.NfTabs.renderDiagrams($("chord-diagrams"), result.chords);
     show($("chords-card"));
+  }
+
+  /**
+   * The tab under the staff: the tune on guitar strings, and the bass line on bass strings
+   * where the sheet has one (assets/tabs.js). Drawn from the notes each time the sheet is
+   * shown, so a correction, a re-key or a transpose redraws the tab with it.
+   */
+  function renderTabs(result) {
+    var T = window.NfTabs, box = $("r-tabs");
+    if (!box) return;
+    box.innerHTML = "";
+    if (!T) return;
+    T.renderTab(box, result.notes || [], result.timeSignature, T.GUITAR_TUNING, "Guitar tab", "Standard tuning · E A D G B E");
+    if (result.parts && result.parts.bass && result.parts.bass.notes && result.parts.bass.notes.length) {
+      T.renderTab(box, result.parts.bass.notes, result.timeSignature, T.BASS_TUNING, "Bass tab", "Standard tuning · E A D G");
+    }
   }
 
   $("lyrics").addEventListener("input", function () {

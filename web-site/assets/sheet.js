@@ -102,6 +102,7 @@
 
     renderSolfa();
     if (N.has(sheet.chords)) { N.renderList($("chord-list"), sheet.chords, sheet.tempoBpm); show($("chords-card")); }
+    renderTabs();
     if (parts) {
       show($("tab-parts"));
       var holder = $("parts-solfa"); holder.innerHTML = "";
@@ -150,6 +151,24 @@
         table.appendChild(tr); hymn.appendChild(table);
       });
     }
+  }
+
+  /**
+   * The tab under the staff: the tune on guitar strings, and the bass line on bass strings
+   * where the sheet has one, plus the chord diagrams on the chord row (assets/tabs.js).
+   */
+  function renderTabs() {
+    var T = window.NfTabs;
+    if (!T) return;
+    var tabs = $("s-tabs");
+    if (tabs) {
+      tabs.innerHTML = "";
+      T.renderTab(tabs, sheet.notes || [], sheet.timeSignature, T.GUITAR_TUNING, "Guitar tab", "Standard tuning · E A D G B E");
+      if (sheet.parts && sheet.parts.bass && sheet.parts.bass.notes && sheet.parts.bass.notes.length) {
+        T.renderTab(tabs, sheet.parts.bass.notes, sheet.timeSignature, T.BASS_TUNING, "Bass tab", "Standard tuning · E A D G");
+      }
+    }
+    if (N.has(sheet.chords)) T.renderDiagrams($("chord-diagrams"), sheet.chords);
   }
 
   function setupPlayer() {

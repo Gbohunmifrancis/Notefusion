@@ -18,7 +18,7 @@
 <link rel="icon" href="/assets/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=48">
+<link rel="stylesheet" href="/assets/app.css?v=49">
 <link rel="stylesheet" href="/assets/night.css?v=19">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 <!-- The theme before the first paint: blocking on purpose (no async/defer). -->
@@ -81,7 +81,7 @@
           <div id="hymn"></div>
           <p class="lyrics" id="lyrics"></p>
         </div>
-        <div id="v-staff" class="hidden"><div class="sheet-wrap" id="staff"></div></div>
+        <div id="v-staff" class="hidden"><div class="sheet-wrap" id="staff"></div><!-- Guitar and bass tab, under the staff (assets/tabs.js). --><div id="s-tabs"></div></div>
         <div id="v-parts" class="hidden">
           <div class="sheet-wrap" id="staff-parts" style="margin-bottom:12px"></div>
           <div id="parts-solfa"></div>
@@ -98,6 +98,8 @@
       <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg>Chords</h2>
       <p class="card-lead">Each chord by its letter name, with its root in Tonic Solfa beneath. The Tonic Solfa tab shows them bar by bar over the tune, and the staff shows them above the notes.</p>
       <div class="chord-list" id="chord-list"></div>
+      <!-- Chord diagrams for the progression above, guitar, piano or ukulele (assets/tabs.js). -->
+      <div class="chord-diagrams" id="chord-diagrams"></div>
     </div>
 
     <!-- Learn your part (assets/sheet.js setupLearn): on a sheet with parts, each singer picks theirs and hears it loud;
@@ -146,10 +148,11 @@
 </div>
 <script src="/assets/choir.js?v=9"></script>
 <script src="/assets/chords.js?v=2"></script>
+<script src="/assets/tabs.js?v=1"></script>
 <script src="/assets/carol-tracks.js?v=1"></script>
 <script src="/assets/part-audio.js?v=1"></script>
 <script src="/assets/kit-rules.js?v=1"></script>
-<script src="/assets/sheet.js?v=12"></script>
+<script src="/assets/sheet.js?v=13"></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>
 </body>
