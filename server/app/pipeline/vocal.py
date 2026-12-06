@@ -110,6 +110,7 @@ MIN_NOTE_SEC = 0.10  # Tony and SiPTH both prune at 100 ms
 # unnoticed; it is finite so that a long note that drifts is still followed.
 CENTRE_FRAMES = 60
 SLIVER_NEIGHBOUR_FRAC = 0.6  # a transition sliver is at most this fraction of its shorter neighbour
+SLIVER_MAX_FRAC = 2.0  # ...and at most this many MIN_NOTE_SEC long; a vibrato peak fragment runs 0.16 s
 FRAGMENT_SEMITONES = 1.5  # a short segment this close to a neighbour is a piece of it
 FRAGMENT_EDGE_SEMITONES = 2.5  # ...and at the edge of a phrase (an attack or a release), this close
 # pyin is a harmonic-pattern matcher and, on a tone whose fundamental is weak, locks an
@@ -936,6 +937,33 @@ def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tu
     return kept if len(kept) > 1 else [(a, b)]
 
 
+def _join_same_pitch(c: Contour, notes: list[tuple[int, int, float, int]]) -> list[tuple[int, int, float, int]]:
+    """Merge adjacent segments that notate to the same pitch, unless re-struck.
+
+    The test is on the ROUNDED pitch as well as the sung distance: two segments
+    whose medians round to the same semitone will be written as the same note,
+    so a sung distance over half a semitone between them is a glide or a note
+    settling, not a step.  A genuine semitone step rounds to two different
+    integers unless the singer missed by half a semitone on both notes, which
+    the re-articulation guard also has to miss.  This mirrors the contour
+    path's ``_fuse_same_pitch``, which is an exact-integer test.
+    """
+    hop = _hop_sec(c)
+    joined: list[tuple[int, int, float, int]] = []
+    for a, b, m, n_stable in notes:
+        if joined:
+            pa, pb, pm, _ = joined[-1]
+            if (
+                (round(pm) == round(m) or abs(pm - m) <= DELTA_SEMITONES)
+                and (a - pb) * hop <= JOIN_GAP_SEC
+                and not _has_rearticulation(c, pa, pb, a, b)
+            ):
+                joined[-1] = (pa, b, *_span_pitch(c, pa, b))
+                continue
+        joined.append((a, b, m, n_stable))
+    return joined
+
+
 def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[tuple[int, int, float]]:
     """Resolve transitions and fragments; returns ``(start, end, midi)`` per note.  ``song``: a
     song's separated vocal, whose re-struck notes are also cut at their attacks (``ATTACK_RISE``)."""
@@ -954,7 +982,7 @@ def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[
             na, nb, nm, _ = notes[i + 1]
             # A glide is far shorter than the notes it joins; a passing note in a run of
             # equal short notes is as long as its neighbours and is music.
-            short = (b - a) * hop < 1.5 * MIN_NOTE_SEC and (b - a) < SLIVER_NEIGHBOUR_FRAC * min(pb - pa, nb - na)
+            short = (b - a) * hop < SLIVER_MAX_FRAC * MIN_NOTE_SEC and (b - a) < SLIVER_NEIGHBOUR_FRAC * min(pb - pa, nb - na)
             adjacent = (a - pb) * hop <= JOIN_GAP_SEC and (na - b) * hop <= JOIN_GAP_SEC
             # Strictly interior: a sliver AT a neighbour's pitch is a fragment of that
             # neighbour (5b), not a glide, and treating it as one cascades along a run.
@@ -998,18 +1026,7 @@ def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[
                 break
 
     # 5c. Same notated pitch, no re-articulation between them: one note.
-    joined: list[tuple[int, int, float, int]] = []
-    for a, b, m, n_stable in notes:
-        if joined:
-            pa, pb, pm, _ = joined[-1]
-            if (
-                abs(pm - m) <= DELTA_SEMITONES
-                and (a - pb) * hop <= JOIN_GAP_SEC
-                and not _has_rearticulation(c, pa, pb, a, b)
-            ):
-                joined[-1] = (pa, b, *_span_pitch(c, pa, b))
-                continue
-        joined.append((a, b, m, n_stable))
+    joined = _join_same_pitch(c, notes)
 
     # 5d. One span, one pitch, several strikes: split at the amplitude valleys.
     out: list[tuple[int, int, float]] = []
@@ -1019,7 +1036,12 @@ def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[
             out.append((a, b, m))
         else:
             out.extend((lo, hi, _span_pitch(c, lo, hi)[0]) for lo, hi in parts)
-    return [(a, b, m) for a, b, m in out if (b - a) * hop >= MIN_NOTE_SEC * 0.75]
+    # 5e. A valley split can strand the attack glide of the next note as its own
+    # short span, and a fragment can survive 5b by a frame; re-join what notates
+    # to the same pitch, under the same guard as 5c.  A genuine repeated note is
+    # still protected: the valley it was split at carries a re-articulation cue.
+    rejoined = _join_same_pitch(c, [(a, b, m, 0) for a, b, m in out])
+    return [(a, b, m) for a, b, m, _ in rejoined if (b - a) * hop >= MIN_NOTE_SEC * 0.75]
 
 
 def drop_ghosts(spans: list[tuple[int, int, float]]) -> list[tuple[int, int, float]]:
