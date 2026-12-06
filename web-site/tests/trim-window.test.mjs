@@ -15,25 +15,27 @@ test("clock and lengths read as a player's do", () => {
   assert.equal(T.label({ start: 12, end: 48 }), "0:12 – 0:48 · 36 s");
 });
 
-test("the whole recording, up to six minutes, is where the handles start", () => {
+test("the whole recording, up to fifteen minutes, is where the handles start", () => {
   assert.deepEqual(T.wholeWindow(42.34), { start: 0, end: 42.3 });
-  assert.deepEqual(T.wholeWindow(500), { start: 0, end: 360 });
+  assert.deepEqual(T.wholeWindow(500), { start: 0, end: 500 });
+  assert.deepEqual(T.wholeWindow(1000), { start: 0, end: 900 });
   assert.deepEqual(T.wholeWindow(Number.NaN), { start: 0, end: 0 });
   assert.equal(T.isWhole({ start: 0, end: 42.3 }, 42.34), true);
   assert.equal(T.isWhole({ start: 1, end: 42.3 }, 42.34), false);
-  assert.equal(T.isWhole({ start: 0, end: 360 }, 500), true);
+  assert.equal(T.isWhole({ start: 0, end: 500 }, 500), true);
+  assert.equal(T.isWhole({ start: 0, end: 900 }, 1000), true);
 });
 
-test("the handles stay on the recording, three seconds apart, at most six minutes apart", () => {
+test("the handles stay on the recording, three seconds apart, at most fifteen minutes apart", () => {
   const win = { start: 0, end: 40 };
   assert.deepEqual(T.moveStart(win, 12.34, 40), { start: 12.3, end: 40 });
   assert.deepEqual(T.moveStart(win, 39, 40), { start: 37, end: 40 });
   assert.deepEqual(T.moveStart(win, -5, 40), { start: 0, end: 40 });
   assert.deepEqual(T.moveEnd({ start: 10, end: 40 }, 11, 40), { start: 10, end: 13 });
   assert.deepEqual(T.moveEnd({ start: 10, end: 30 }, 99, 40), { start: 10, end: 40 });
-  // A recording longer than six minutes: the other handle follows.
-  assert.deepEqual(T.moveEnd({ start: 0, end: 360 }, 400, 500), { start: 40, end: 400 });
-  assert.deepEqual(T.moveStart({ start: 100, end: 460 }, 50, 500), { start: 50, end: 410 });
+  // A recording longer than fifteen minutes: the other handle follows.
+  assert.deepEqual(T.moveEnd({ start: 0, end: 900 }, 950, 1000), { start: 50, end: 950 });
+  assert.deepEqual(T.moveStart({ start: 100, end: 1000 }, 50, 1000), { start: 50, end: 950 });
   // A take shorter than the gap keeps all of it.
   assert.deepEqual(T.moveEnd({ start: 0, end: 2 }, 0.5, 2), { start: 0, end: 2 });
 });
@@ -41,7 +43,7 @@ test("the handles stay on the recording, three seconds apart, at most six minute
 test("a part the server would refuse is said in words first", () => {
   assert.equal(T.problem({ start: 2, end: 9 }, 40), null);
   assert.equal(T.problem({ start: 5, end: 7 }, 40), "Pick a part longer than two seconds.");
-  assert.equal(T.problem({ start: 0, end: 400 }, 500), "Pick up to 6:00 of the recording.");
+  assert.equal(T.problem({ start: 0, end: 950 }, 1000), "Pick up to 15:00 of the recording.");
   assert.equal(T.problem({ start: 30, end: 45 }, 40), "The part runs past the end of the recording.");
   assert.equal(T.problem({ start: -1, end: 9 }, 40), "Pick a part of the recording.");
   assert.equal(T.problem(null, 40), "Pick a part of the recording.");

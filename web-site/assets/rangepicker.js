@@ -14,7 +14,7 @@
     var ms = (h ? String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
     return h ? h + ":" + ms : ms;
   }
-  /** An allowance said in words: "30 seconds", "1 minute", "6 minutes", else m:ss. */
+  /** An allowance said in words: "30 seconds", "1 minute", "15 minutes", else m:ss. */
   function sayLength(sec) {
     if (sec < 60) return sec + " seconds";
     if (sec % 60 === 0) return (sec / 60) + (sec === 60 ? " minute" : " minutes");
@@ -171,7 +171,7 @@
    * picker with what is selected against the allowance, and shortcuts ("From the start", "Whole
    * song" when it fits). ``info`` is the API's link info (title, artist, thumbnailUrl,
    * durationSeconds, maxSeconds); ``opts.allowance`` is the plain line about the limit (e.g.
-   * "up to 6:00 on Pro"). With no known length the picker is skipped and the card says what will
+   * "up to 15:00 on Pro"). With no known length the picker is skipped and the card says what will
    * be transcribed. Returns { el, selection() → {startSeconds, endSeconds} or null, destroy() }.
    */
   function card(host, info, opts) {
