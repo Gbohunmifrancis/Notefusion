@@ -28,7 +28,7 @@
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
 <link rel="stylesheet" href="/assets/app.css?v=55">
-<link rel="stylesheet" href="/assets/night.css?v=19">
+<link rel="stylesheet" href="/assets/night.css?v=20">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 </head>
 <body class="guest">
@@ -713,6 +713,8 @@
               <span class="part-mix-label">Hear</span>
               <div class="part-mix-voices" id="part-mix-voices"></div>
             </div>
+            <!-- Which instrument plays each part, and the ensembles (assets/instruments.js); its twin is in Rehearse. -->
+            <div class="inst-pick hidden" id="parts-instruments" role="group" aria-label="Instruments the parts play on"></div>
             <div class="sheet-wrap" style="margin-bottom:12px"><div id="sheet-parts"></div></div>
             <div id="r-parts-solfa"></div>
           </div>
@@ -788,6 +790,8 @@
             <label>from bar <input type="number" id="loop-from" min="1" value="1"></label>
             <label>to bar <input type="number" id="loop-to" min="1" value="4"></label></span>
           <span class="group hidden" id="voices"><label>Voices</label></span>
+          <!-- The instruments, the same setting as on the four-parts view: the piano is everyone's, the rest Pro's. -->
+          <div class="group inst-pick hidden" id="rh-instruments" role="group" aria-label="Instruments the sheet plays on"></div>
           <!-- The song's backing, the same setting as the strip above Play (board o-backing O4a). -->
           <div class="group bk-group hidden" id="backing-group" role="group" aria-labelledby="bk-name2">
             <div class="bk-top">
@@ -1363,7 +1367,7 @@
 <!-- The engraver (once the app is open) and the PDF library (on the first PDF) are loaded by app.js from pinned,
      integrity-checked CDN URLs. -->
 <script src="/assets/backing-clock.js?v=3" defer></script>
-<script src="/assets/choir.js?v=10" defer></script>
+<script src="/assets/choir.js?v=11" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
 <script src="/assets/songlink.js?v=10" defer></script>
 <script src="/assets/rangepicker.js?v=1" defer></script>
@@ -1376,6 +1380,7 @@
 <script src="/assets/song-words.js?v=3" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
+<script src="/assets/instruments.js?v=1" defer></script>
 <script src="/assets/practice.js?v=2" defer></script>
 <script src="/assets/notify.js?v=2" defer></script>
 <script src="/assets/freeweek.js?v=3" defer></script>
@@ -1387,7 +1392,7 @@
 <script src="/assets/musicxml.js?v=1" defer></script>
 <script src="/assets/pdf-credit.js?v=1" defer></script>
 <script src="/assets/pro-first.js?v=1" defer></script>
-<script src="/assets/app.js?v=141" defer></script>
+<script src="/assets/app.js?v=142" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>

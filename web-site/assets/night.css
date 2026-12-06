@@ -586,6 +586,21 @@ body.has-free-harmony .act[data-tool="harmony"] .act-lock { display: none; }
   .part-mix-voices { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
 }
 
+/* The instruments: an ensemble in one tap, then any part on its own instrument (assets/instruments.js). The
+   piano is everyone's; a Pro instrument wears the lock for a free account and opens the plans. */
+.inst-pick { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; }
+.inst-pick .inst-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.inst-pick .inst-preset { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--wash); color: var(--ink); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.inst-pick .inst-preset[aria-pressed=true] { background: var(--blue-fill); border-color: var(--blue-fill); color: #fff; }
+.inst-pick .inst-preset .ic { width: 14px; height: 14px; flex: none; }
+.inst-pick .inst-preset:focus-visible, .inst-pick select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.inst-pick .inst-parts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inst-pick .inst-part { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.inst-pick select { min-height: 44px; width: 100%; font-size: 16px; }
+.inst-pick .inst-note { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+.player .group.inst-pick { display: flex; flex-direction: column; align-items: stretch; width: 100%; padding: 10px 14px; }
+@media (min-width: 641px) { .inst-pick .inst-parts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
 /* Learn my part: pick the part, how loud the others are and the speed, tap two bars to loop them, then
    sing them back. The strip is the part itself, bar by bar; a marked take colours its notes in place. */
 .pr-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 12px; }
