@@ -104,7 +104,8 @@ import { withBusy } from "../lib/busy";
 import { transposeLocally } from "../lib/localTranspose";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { rating } from "../lib/rating";
-import { exportBacking, exportMidi, exportMusicXml, exportPdf, exportSolfa } from "../lib/export";
+import { exportBacking, exportLeadSheet, exportMidi, exportMusicXml, exportPdf, exportSolfa } from "../lib/export";
+import { leadSheetLines } from "../lib/leadSheet";
 import type { HeldChange } from "../lib/heldChange";
 import { holdWithUndo, type Held } from "../lib/heldChangeRuntime";
 import { dohNowLine, HYMNBOOK_IN_LINE, PUBLISHED_IN_LINE, movedLine } from "../lib/undoWords";
@@ -470,7 +471,7 @@ export function ResultScreen({ route, navigation }: Props) {
   /** The player dock's height, so Save to Library floats 12 px over it. */
   const [dockHeight, setDockHeight] = useState(DOCK_HEIGHT_GUESS);
   const [renaming, setRenaming] = useState(false);
-  const [exportingType, setExportingType] = useState<"musicxml" | "solfa" | "midi" | "pdf" | "backing" | null>(null);
+  const [exportingType, setExportingType] = useState<"musicxml" | "solfa" | "leadsheet" | "midi" | "pdf" | "backing" | null>(null);
   const scoreRef = useRef<ScoreViewHandle>(null);
   /** The acknowledgement for a linked song; null for a recording. */
   const provider = result.source ? (PROVIDERS[result.source.provider] ?? result.source.provider) : null;
@@ -1997,9 +1998,35 @@ export function ResultScreen({ route, navigation }: Props) {
     }
   }
 
+  // The lead sheet as text (lib/leadSheet): chords over the solfa, the words under it, a line a syllable, from
+  // the notes on screen, so a key change or a fixed note is in it. Free like the solfa share: text a choir
+  // leader pastes into WhatsApp.
+  async function handleExportLeadSheet() {
+    setExportingType("leadsheet");
+    try {
+      const lines = leadSheetLines({ notes: view.notes, lyrics, chords: chordView, timeSignature, key });
+      const outcome = await exportLeadSheet(lines, title, {
+        key,
+        tempo,
+        timeSignature,
+      });
+      if (outcome.ok) void logExport("leadsheet");
+      else {
+        showDialog({
+          title: "Could not share lead sheet",
+          message: outcome.message,
+          icon: "problem",
+          tone: "danger",
+        });
+      }
+    } finally {
+      setExportingType(null);
+    }
+  }
+
   /**
-   * MusicXML and MIDI are Pro. The solfa share stays free — it is text a choir leader pastes
-   * into WhatsApp — and so does the PDF, with a NoteFusion mark (`handleExportPdf`); the other two
+   * MusicXML and MIDI are Pro. The solfa and lead sheet shares stay free, they are text a choir leader pastes
+   * into WhatsApp, and so does the PDF, with a NoteFusion mark (`handleExportPdf`); the other two
    * files open the upgrade sheet.
    */
   function requirePro(what: "files" | "backing" = "files"): boolean {
@@ -3389,12 +3416,12 @@ export function ResultScreen({ route, navigation }: Props) {
             <View style={styles.panel}>
               <Text style={styles.panelHint}>
                 {isPro
-                  ? "Share the solfa to your choir group, or download the sheet as PDF, MusicXML or MIDI."
+                  ? "Share the solfa or the lead sheet to your choir group, or download the sheet as PDF, MusicXML or MIDI."
                   : (
                     <>
                       {pdfAd
-                        ? "The solfa as text is free, and the PDF after a short ad; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF with no ad come with Pro"
-                        : "The solfa as text and the PDF are free; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF come with Pro"}
+                        ? "The solfa and the lead sheet as text are free, and the PDF after a short ad; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF with no ad come with Pro"
+                        : "The solfa and the lead sheet as text and the PDF are free; the PDF carries a NoteFusion mark. MusicXML, MIDI and an unmarked PDF come with Pro"}
                       {/* The price said once, here; the rows keep their short PRO tag. */}
                       {proPrice ? (
                         <>
@@ -3410,6 +3437,12 @@ export function ResultScreen({ route, navigation }: Props) {
                 label="Share Tonic Solfa text"
                 onPress={() => void handleExportSolfa()}
                 busy={exportingType === "solfa"}
+              />
+              <ExportRow
+                icon="solfa"
+                label="Share lead sheet text"
+                onPress={() => void handleExportLeadSheet()}
+                busy={exportingType === "leadsheet"}
               />
               <ExportRow
                 icon="pdf"

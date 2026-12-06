@@ -1791,7 +1791,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
 - The rehearsal kit (Pro, web `/app`: the sheet's "Rehearsal kit" action, `kit-section` in `TOOL_LOCKS`; `assets/rehearsal-kit.js`
   + `.css`, pure `kit-rules.js` with `tests/kit-rules.test.mjs`, loaded on first open): from any sheet, the four parts (written
   by `harmoniseCurrent`, the "Four parts" harmoniser, when it has none), a practice track per voice (that voice loud, the others
-  0.3, a bar of count-in, the choir's key −5…+6, SATB or SAT, slower) played or sent/saved one by one or all at once, the parts
+  0.3, a bar of count-in, the choir's key −5…+6, SATB or SAT, slower) played or sent/saved one by one or all at once, the lead
+  sheet (`assets/lead-sheet.js` with `tests/lead-sheet.test.mjs`: chords over the solfa, the words under it, a line a syllable,
+  in the key as written, sent with the staff score and the rehearsal track in one message to the choir group), the parts
   PDF (`renderPartsPdf`: the four voices in solfa stacked a system at a time, each bar padded to its widest voice,
   `kit-rules.js` `stackedLines`, named from the soprano's doh) and one choir link (the sheet's share link with `&learn=1`,
   `choirLink`). The shared sheet (`app/sheet`, `assets/sheet.js` `setupLearn`) has "Learn your part" on any sheet with parts:
