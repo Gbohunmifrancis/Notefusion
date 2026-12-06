@@ -5,9 +5,9 @@ from dataclasses import dataclass
 
 
 class Settings:
-    # The most of an upload a job reads: six minutes, a Pro account's whole song (as for a linked
-    # one).  The API passes a free account's three minutes (``max_seconds``) below this.
-    max_clip_seconds: float = float(os.getenv("NF_MAX_CLIP_SECONDS", "360"))
+    # The most of an upload a job reads: fifteen minutes, a Pro account's whole song (as for a linked
+    # one).  The API passes a free account's minute (``max_seconds``) below this.
+    max_clip_seconds: float = float(os.getenv("NF_MAX_CLIP_SECONDS", "900"))
     # Compressed uploads are ~1 MB/30 s; 20 MB allows a 3-min WAV during the beta
     # 25 MB, the same ceiling the C# API enforces (TranscriptionsController.MaxAudioBytes). It
     # was 20 MB here, so a 22 MB file passed the API, spent a minute uploading, and was then
@@ -25,8 +25,8 @@ class Settings:
     #: before the first user's job (see ``app.main._warmup_pipeline``). Off in tests.
     pipeline_warmup: bool = os.getenv("NF_PIPELINE_WARMUP", "1").strip().lower() not in ("0", "false", "no")
     # Linked songs (YouTube etc.): the most audio a link job will transcribe.  The API
-    # passes a per-plan cap below this (a short free preview, six minutes for Pro).
-    link_max_seconds: float = float(os.getenv("NF_LINK_MAX_SECONDS", "360"))
+    # passes a per-plan cap below this (a short free preview, fifteen minutes for Pro).
+    link_max_seconds: float = float(os.getenv("NF_LINK_MAX_SECONDS", "900"))
     #: A linked video longer than this is refused the moment the link is looked at: a ten-hour
     #: loop is not a song, and the section picker is unusable on one. 0 disables the cap.
     link_max_video_seconds: float = float(os.getenv("NF_LINK_MAX_VIDEO_SECONDS", "7200"))
@@ -148,8 +148,8 @@ class Settings:
     def pyin_max_seconds(self) -> float:
         """Longest clip that gets pyin refinement; longer ones keep Basic Pitch's pitches.
 
-        **Equal to a free account's three minutes, so nothing a free upload sends is skipped.**
-        A Pro file runs to ``max_clip_seconds`` (six minutes); past three its Basic Pitch notes
+        **Longer than a free account's minute, so nothing a free upload sends is skipped.**
+        A Pro file runs to ``max_clip_seconds`` (fifteen minutes); past three its Basic Pitch notes
         keep their own pitches, but a sung or hummed line is read by the voice engine, which this
         does not cap.  This was 60 s, and the paragraphs below are kept because they are the
         measurement that justified paying to raise it — not history for its own sake.

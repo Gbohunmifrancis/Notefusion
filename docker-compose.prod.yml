@@ -56,7 +56,7 @@ services:
     restart: always
     logging: *default-logging
     environment:
-      NF_MAX_CLIP_SECONDS: ${NF_MAX_CLIP_SECONDS:-360}
+      NF_MAX_CLIP_SECONDS: ${NF_MAX_CLIP_SECONDS:-900}
       NF_MAX_UPLOAD_BYTES: ${NF_MAX_UPLOAD_BYTES:-26214400}
       NF_JOB_TTL_SECONDS: ${NF_JOB_TTL_SECONDS:-900}
       NF_API_KEY: ${TRANSCRIPTION_API_KEY}
@@ -98,7 +98,7 @@ services:
     stop_grace_period: 5m
     # A real PID 1 reaps the yt-dlp, ffmpeg and separation children a timeout kills. /tmp is
     # deliberately not a tmpfs: a linked song's working files reach ~250 MB per job (the
-    # download, 44.1 kHz stereo WAVs of up to six minutes, the stems), tmpfs pages count
+    # download, 44.1 kHz stereo WAVs of up to fifteen minutes, the stems), tmpfs pages count
     # against mem_limit, and separation already peaks near 1.6 GB of it. The worker sweeps
     # its own leftovers from /tmp at startup instead (app.main._sweep_stale_temp_files).
     init: true

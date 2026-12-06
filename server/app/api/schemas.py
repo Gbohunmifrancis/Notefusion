@@ -197,17 +197,17 @@ class ResultDto(ApiModel):
     # Empty string when synthesis produced no output (e.g. no notes survived the pipeline).
     # The camelCase alias "audioPreviewBase64" is emitted automatically by to_camel.
     audio_preview_base64: str = ""
-    # False when pyin refinement contributed nothing to this clip: a failed decode, or no
-    # voiced frame at all. The duration cause is unreachable now that NF_PYIN_MAX_SECONDS
-    # equals NF_MAX_CLIP_SECONDS. Clients should caveat the notation rather than
-    # hide it: the notes are still the best available reading, they just carry roughly
+    # False when pyin refinement contributed nothing to this clip: a failed decode, no
+    # voiced frame at all, or a clip longer than the pyin stage covers (NF_PYIN_MAX_SECONDS,
+    # 180 s). Longer clips keep Basic Pitch's pitches and report this false instead of
+    # being refused. Clients should caveat the notation rather than hide it: the notes are
     # twice the spurious accidentals. Defaults True so an older worker cannot make a
     # good transcription look degraded.
     pitch_refined: bool = True
     # ``direction`` preserves the historical rising/sharpened, falling/flattened rule.
     chromatic_spelling: str = "direction"
     # Linked-song jobs only.  ``truncated`` means the song outlasted the caller's cap
-    # (a free preview, or the Pro six minutes) and only the first part was transcribed;
+    # (a free preview, or the Pro fifteen minutes) and only the first part was transcribed;
     # ``separated`` means the vocals were isolated before transcription.
     source: SourceDto | None = None
     song_duration_sec: float = 0.0
