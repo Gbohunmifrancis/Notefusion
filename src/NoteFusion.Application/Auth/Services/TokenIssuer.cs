@@ -17,6 +17,7 @@ public sealed class TokenIssuer : ITokenIssuer
     private readonly AuthSettings _settings;
     private readonly IClientApp? _clientApp;
     private readonly IClientIpAddress? _ip;
+    private readonly IDeviceFingerprint? _device;
 
     public TokenIssuer(
         IJwtTokenService jwt,
@@ -25,7 +26,8 @@ public sealed class TokenIssuer : ITokenIssuer
         IDateTimeProvider clock,
         AuthSettings settings,
         IClientApp? clientApp = null,
-        IClientIpAddress? ip = null)
+        IClientIpAddress? ip = null,
+        IDeviceFingerprint? device = null)
     {
         _jwt = jwt;
         _tokenGenerator = tokenGenerator;
@@ -34,6 +36,7 @@ public sealed class TokenIssuer : ITokenIssuer
         _settings = settings;
         _clientApp = clientApp;
         _ip = ip;
+        _device = device;
     }
 
     public TokenPairResponse Issue(User user, string? client = null, Guid? sessionId = null, DateTime? signedInAtUtc = null)
@@ -70,6 +73,8 @@ public sealed class TokenIssuer : ITokenIssuer
         if (newAccount)
             _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignUp, detail, client, _clock.UtcNow));
         _db.UserActivities.Add(UserActivity.Record(user.Id, UserActivity.SignIn, detail, client, _clock.UtcNow));
+        // The phone or browser it signed in on, so a second account made on it is seen at once (SharedDevices).
+        Admin.SharedDevices.AccountDeviceLog.Note(_db, user.Id, _device?.Current, _clock.UtcNow);
         // An admin's sign-in is kept to tell their own devices from an intruder's (AdminSignIns).
         var signIn = Admin.Security.AdminSignInRecorder.Record(_db, user, method, client, _clientApp, _ip, _clock.UtcNow);
         if (sessionId is { } id)

@@ -24,5 +24,7 @@ public sealed class AppEventConfiguration : IEntityTypeConfiguration<AppEvent>
         builder.HasIndex(e => e.OccurredAtUtc);
         builder.Property(e => e.ClientId).HasMaxLength(ClientEventIds.MaxLength);
         builder.HasIndex(e => new { e.UserId, e.ClientId });
+        // Every account a phone was used by (SharedDevices).
+        builder.HasIndex(e => e.DeviceHash);
     }
 }

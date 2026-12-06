@@ -139,6 +139,7 @@ export function AdminUsersScreen() {
                     {!u.isActive ? <Badge label="Suspended" tone="bad" /> : null}
                     <Badge label={u.hasProAccess || u.inChoir ? "Pro" : "Free"} tone={u.hasProAccess || u.inChoir ? "prem" : "neutral"} />
                     {u.inChoir ? <Badge label="Choir" tone="choir" /> : null}
+                    {u.sameDevice ? <Badge label="Same device" tone="warn" /> : null}
                   </View>
                 }
                 line={[u.email, u.country].filter(Boolean).join(" · ")}

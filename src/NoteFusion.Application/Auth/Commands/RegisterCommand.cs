@@ -59,12 +59,15 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
     private readonly IEmailSender _email;
     private readonly ICountryResolver _country;
     private readonly IEmailQuota? _quota;
+    private readonly IDeviceFingerprint? _device;
 
     public RegisterCommandHandler(
         IApplicationDbContext db, IPasswordHasher hasher, ISecureTokenGenerator tokenGen,
-        IDateTimeProvider clock, IEmailSender email, ICountryResolver country, IEmailQuota? quota = null)
+        IDateTimeProvider clock, IEmailSender email, ICountryResolver country, IEmailQuota? quota = null,
+        IDeviceFingerprint? device = null)
     {
         _quota = quota;
+        _device = device;
         _db = db;
         _hasher = hasher;
         _tokenGen = tokenGen;
@@ -134,6 +137,8 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
         _db.UserActivities.Add(UserActivity.Record(
             user.Id, UserActivity.SignUp, "method=password",
             request.Source switch { "mobile" => "phone", "web" => "web", _ => null }, _clock.UtcNow));
+        // The phone or browser it was made on, so another account on the same one is flagged to the admins at once.
+        Admin.SharedDevices.AccountDeviceLog.Note(_db, user.Id, _device?.Current, _clock.UtcNow);
         await _db.SaveChangesAsync(cancellationToken);
 
         // The code, after the commit and best-effort by contract. The welcome email waits for

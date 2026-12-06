@@ -38,6 +38,12 @@ public enum Work
 
     /// <summary>Someone messaged the WhatsApp number (<see cref="WhatsAppMessage"/>, incoming): <c>WhatsAppWorker</c> answers at once.</summary>
     WhatsApp,
+
+    /// <summary>
+    /// An account signed up or signed in on a device (<see cref="AccountDevice"/>): <c>SharedDeviceWorker</c> looks at once
+    /// for another account on it.
+    /// </summary>
+    SharedDevices,
 }
 
 /// <summary>

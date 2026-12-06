@@ -22,6 +22,33 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.AccountDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeviceHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("FirstSeenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceHash");
+
+                    b.HasIndex("FirstSeenAtUtc");
+
+                    b.HasIndex("UserId", "DeviceHash");
+
+                    b.ToTable("account_devices", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.Achievement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -508,6 +535,8 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DeviceHash");
 
                     b.HasIndex("OccurredAtUtc");
 
@@ -2820,6 +2849,41 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("rewarded_ad_grants", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.SharedDeviceFlag", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("DetectedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("NotifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OtherUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Quiet")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("SameName")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NotifiedAtUtc");
+
+                    b.HasIndex("OtherUserId");
+
+                    b.HasIndex("UserId", "OtherUserId")
+                        .IsUnique();
+
+                    b.ToTable("shared_device_flags", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.SocialConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4469,6 +4533,15 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("whatsapp_messages", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.AccountDevice", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.Achievement", b =>
                 {
                     b.HasOne("NoteFusion.Core.Entities.User", null)
@@ -4785,6 +4858,21 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NoteFusion.Core.Entities.RewardedAdGrant", b =>
                 {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.SharedDeviceFlag", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OtherUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

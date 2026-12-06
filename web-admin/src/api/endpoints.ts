@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  AdminSameDeviceAccount,
   AdminSecurity,
   ClosedAccount,
   EngineFeedback,
@@ -272,6 +273,10 @@ export const getWaitlist = (
 
 export const getUserAccount = (id: string, signal?: AbortSignal) =>
   request<AdminUserDetail>(`/api/admin/users/${id}`, signal ? { signal } : {});
+
+/** The other accounts flagged on this account's phone or browser. */
+export const getSameDeviceAccounts = (id: string, signal?: AbortSignal) =>
+  request<AdminSameDeviceAccount[]>(`/api/admin/users/${id}/same-device`, signal ? { signal } : {});
 
 export const getAuditLog = (
   page: number,

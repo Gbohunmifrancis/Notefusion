@@ -222,6 +222,11 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> LegalHold(Guid id, LegalHoldBody body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new SetLegalHoldCommand(id, body.Hold, body.Reason), ct));
 
+    /// <summary>The other accounts flagged on this account's phone or browser (SharedDevices), newest first.</summary>
+    [HttpGet("users/{id:guid}/same-device")]
+    public async Task<IActionResult> SameDevice(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new NoteFusion.Application.Admin.SharedDevices.GetSameDeviceAccountsQuery(id), ct));
+
     /// <summary>Lets a suspended account sign in again. Their old refresh tokens stay revoked.</summary>
     [HttpPost("users/{id:guid}/reactivate")]
     public async Task<IActionResult> Reactivate(Guid id, NoteBody? body, CancellationToken ct)

@@ -450,7 +450,7 @@ export function UsersView() {
                             {user.email}
                           </td>
                           <td className="px-4 py-3">
-                            <span className="inline-flex items-center gap-1.5"><PlanBadge user={user} />{user.isInternal && <Badge title="Admin or team/test account: left out of analytics">Team</Badge>}</span>
+                            <span className="inline-flex items-center gap-1.5"><PlanBadge user={user} />{user.isInternal && <Badge title="Admin or team/test account: left out of analytics">Team</Badge>}{user.sameDevice && <Badge tone="warning" title="Uses a phone or browser another account used">Same device</Badge>}</span>
                           </td>
                           <td className="px-4 py-3">
                             <StatusBadge user={user} online={online} />

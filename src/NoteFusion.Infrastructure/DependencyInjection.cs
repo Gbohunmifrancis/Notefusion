@@ -59,6 +59,13 @@ public static class DependencyInjection
         Push.TipPushDependencyInjection.AddTipPushes(services, configuration);
         // Closed accounts: erased 30 days after their owners close them, unless a legal hold keeps them.
         services.AddHostedService<Accounts.ClosedAccountWorker>();
+        // Accounts on a phone or browser another account used: flagged, and the admins told at once.
+        // SharedDeviceAlerts__Enabled=false is off.
+        var sharedDevices = configuration.GetSection("SharedDeviceAlerts").Get<NoteFusion.Application.Admin.SharedDevices.SharedDeviceSettings>()
+            ?? new NoteFusion.Application.Admin.SharedDevices.SharedDeviceSettings();
+        services.AddSingleton(sharedDevices);
+        if (sharedDevices.Enabled)
+            services.AddHostedService<Accounts.SharedDeviceWorker>();
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);
