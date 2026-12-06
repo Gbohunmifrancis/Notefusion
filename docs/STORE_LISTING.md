@@ -82,7 +82,7 @@ Questions or ideas? Write to us from Profile › Send feedback in the app. We re
 - **Promo video:** the 9:16 promo (the Afrobeat track transcribed live) on YouTube, unlisted is enough; its link goes in
   the listing's video field. Listings with a video show it above the screenshots.
 - **Screenshots:** the approved panorama set (board 49). Search results show only the first two or three, so those
-  should carry the solfa from a tune and the three free a week.
+  should carry the solfa from a tune and the one free a week.
 - **Contact email and website:** notefusion.studio, so Play links the site and the site's App structured data points back.
 - **Translations:** French and Portuguese (Brazil), in [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md).
 - **Custom store listings:** the Christmas set in [STORE_LISTING_CHRISTMAS.md](STORE_LISTING_CHRISTMAS.md) (its listing 1

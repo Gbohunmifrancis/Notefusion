@@ -161,10 +161,11 @@
   }
 
   /**
-   * The free plan: hums and recordings every week (back every Friday 17:00 UTC, shown in the visitor's time), one
-   * short song-link preview, and songs for Pro or one at a time at the region's one-song price when the API sent it.
+   * The free plan: the first transcription with everything Pro has, then 1 hum or recording a week (back every
+   * Friday 17:00 UTC, shown in the visitor's time), one short song-link preview, and songs for Pro or one at a time
+   * at the region's one-song price when the API sent it. The count is the API's FreeTier (1 a week), never more.
    */
-  function freeCard(trialCount, single) {
+  function freeCard(single) {
     var card = document.createElement("div");
     card.className = "plan";
 
@@ -179,18 +180,18 @@
 
     var blurb = document.createElement("p");
     blurb.className = "blurb";
-    blurb.textContent = trialCount + " hummed or recorded transcriptions every week. No card needed.";
+    blurb.textContent = "Your first transcription is free with everything Pro has. After that, one free transcription every week. Everyone else gives you 30 seconds.";
     card.appendChild(blurb);
 
     card.appendChild(
       featureList([
-        trialCount + " hums or recordings a week, back every " + freeBack(),
+        "1 hum or recording a week, back every " + freeBack(),
         "One free preview of a song link: a minute you choose",
         single
           ? "Song links and whole songs: Pro, or " + formatPrice(single) + " a song"
           : "Song links and whole songs: Pro, or buy just one song",
         "Tonic Solfa and staff notation, all 24 keys",
-        "Rehearsal playback, lyrics, transpose and a share link",
+        "Rehearsal playback on your first transcription, lyrics, transpose and a share link",
       ]),
     );
     card.appendChild(action("Create a free account", false, "pricing_free", "/app?signup=1"));
@@ -451,7 +452,7 @@
     choirLine((Array.isArray(payload.choir) ? payload.choir : []).filter(function (plan) {
       return plan && plan.interval === "monthly" && plan.currency === expectedCurrency && Number.isFinite(plan.amountMinor) && plan.amountMinor > 0;
     })[0]);
-    container.appendChild(freeCard(3, single));
+    container.appendChild(freeCard(single));
     if (monthly) container.appendChild(paidCard(monthly, !yearly, saving, live, monthlyOffer));
     if (yearly) container.appendChild(paidCard(yearly, true, saving, live, yearlyOffer));
     if (live) {
