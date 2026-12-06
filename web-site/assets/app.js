@@ -5602,7 +5602,7 @@
     // Only a fresh job of a signed-in account: a guest cannot send it, and a saved sheet was judged already.
     if (guest || !current || !current.jobId || current.kind === "library") { hide(box); return; }
     verdictPick = null; issuePick = null;
-    $("verdict-more").hidden = true; $("verdict-note").value = "";
+    $("verdict-more").hidden = true; $("verdict-note").value = ""; hide($("verdict-testimonial"));
     hide($("verdict-thanks"));
     box.querySelectorAll(".verdict, .issue").forEach(function (b) { b.setAttribute("aria-pressed", "false"); b.disabled = false; });
     var given = verdictsGiven()[current.jobId];
@@ -5618,6 +5618,7 @@
       ? "Thank you — glad it came out right."
       : "Thank you. We use every one of these to make the next transcription better.";
     show($("verdict-thanks"));
+    if (String(v) === "5") askTestimonial();
   }
   function sendVerdict() {
     if (!current || !current.jobId || !verdictPick) return;
@@ -5650,6 +5651,43 @@
     });
   });
   $("verdict-send").addEventListener("click", sendVerdict);
+
+  // ── May we quote you? After a "Spot on", one line for the wall ──────────
+  // A "Spot on" is a yes; the quote is the testimonial, sent as a feedback message only when the person says so.
+  // Asked once per job on this browser, never again once answered either way.
+  var TESTIMONIAL_KEY = "nf.web.testimonials";
+  function testimonialsGiven() { try { return JSON.parse(localStorage.getItem(TESTIMONIAL_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function rememberTestimonial(jobId) {
+    var all = testimonialsGiven(); all[jobId] = 1;
+    var ids = Object.keys(all); if (ids.length > 200) delete all[ids[0]];
+    try { localStorage.setItem(TESTIMONIAL_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+  }
+  function askTestimonial() {
+    if (!current || !current.jobId || testimonialsGiven()[current.jobId]) return;
+    $("verdict-quote").value = "";
+    show($("verdict-testimonial"));
+  }
+  function sendTestimonial() {
+    if (!current || !current.jobId) return;
+    var jobId = current.jobId, quote = $("verdict-quote").value.trim();
+    $("verdict-quote-yes").disabled = true;
+    request("/api/feedback", { method: "POST", body: {
+      kind: "feedback", category: "other",
+      message: quote ? "Testimonial (may quote): " + quote : "Testimonial (may quote): spot on, no words added.",
+      jobId: jobId, client: "web", screen: "Result"
+    } }).then(function () {
+      rememberTestimonial(jobId);
+      track("Testimonial offered", "yes");
+      if (current && current.jobId === jobId) { hide($("verdict-testimonial")); $("verdict-thanks").textContent = "Thank you. We may quote you."; show($("verdict-thanks")); }
+    }).catch(function () {
+      alertIn($("app-alert"), "danger", "Couldn't send that just now. Please try again in a moment.");
+    }).finally(function () { $("verdict-quote-yes").disabled = false; });
+  }
+  $("verdict-quote-yes").addEventListener("click", sendTestimonial);
+  $("verdict-quote-no").addEventListener("click", function () {
+    if (current && current.jobId) rememberTestimonial(current.jobId);
+    hide($("verdict-testimonial"));
+  });
 
   // ── Save & share ─────────────────────────────────────────────────────────
   function renderSave() {
