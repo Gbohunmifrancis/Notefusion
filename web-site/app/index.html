@@ -673,6 +673,17 @@
         </div>
         <ul class="weak-tips hidden" id="weak-tips"></ul>
       </div>
+      <!-- The notes the engine is least sure about (assets/review-unsure.js), one at a time, each played on the piano. -->
+      <div id="r-review" class="weak-card hidden" role="group" aria-labelledby="review-title">
+        <p class="weak-title" id="review-title"></p>
+        <p class="weak-why" id="review-why"></p>
+        <div class="weak-acts">
+          <button class="btn btn-primary btn-sm" id="review-play" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg><span>Play this note</span></button>
+          <button class="btn btn-secondary btn-sm" id="review-fix" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-swap"/></svg><span>Fix this note</span></button>
+          <button class="btn btn-ghost btn-sm" id="review-ok" type="button">Sounds right</button>
+          <button class="btn btn-ghost btn-sm" id="review-skip" type="button">Skip the rest</button>
+        </div>
+      </div>
       <div id="r-singing" class="alert alert-info hidden"></div>
       <div id="r-hymnbook" class="alert alert-info doh-ask hidden" role="group" aria-label="Is this a hymn?"></div>
       <div id="r-doh" class="alert alert-info doh-ask hidden" role="group" aria-label="Which doh is it?"></div>
@@ -1412,7 +1423,8 @@
 <script src="/assets/sample-hymn.js?v=1" defer></script>
 <script src="/assets/first-run.js?v=1" defer></script>
 <script src="/assets/note-fixes.js?v=1" defer></script>
-<script src="/assets/app.js?v=144" defer></script>
+<script src="/assets/review-unsure.js?v=1" defer></script>
+<script src="/assets/app.js?v=145" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=9" defer></script>

@@ -4227,6 +4227,7 @@
     var confNote = window.NfConfidence ? window.NfConfidence.note(result.overallConfidence, false) : null;
     if (confNote) alertIn($("r-confidence"), "info", confNote); else hide($("r-confidence"));
     renderWeak(result);
+    renderReview(result);
     var trunc = $("r-truncated");
     if (result.source && result.source.preview && result.source.notice) {
       alertIn(trunc, "info", result.source.notice);
@@ -5441,6 +5442,65 @@
     track("Fixed a note");
     firstRunStep("corrected a note");
   }
+  // ── Review the unsure notes ──────────────────────────────────────────────
+  // After a transcription, the flagged notes one at a time, each played on the piano (assets/review-unsure.js):
+  // listen, say it sounds right, or fix it there and then. The memory is per sheet, so a note fixed between
+  // steps drops out and is never offered again, and a note already passed is not offered again.
+  var reviewState = null, reviewFor = null, reviewCtx = null;
+  function playReviewNote(note, tempo) {
+    if (!note) return;
+    try {
+      reviewCtx = reviewCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (reviewCtx.state === "suspended") reviewCtx.resume().catch(function () {});
+      var out = C.createPianoOutput(reviewCtx), beat = 60 / (tempo || 100);
+      var dur = Math.max(0.4, (note.durBeats || 1) * beat);
+      C.loadPiano(reviewCtx).then(function () {
+        C.pianoNote(reviewCtx, out, note.pitchMidi, dur, reviewCtx.currentTime + 0.05, 0.9);
+      }, function () { /* no piano: the Play button stays */ });
+    } catch (e) { /* this browser cannot play audio */ }
+  }
+  function renderReview(result) {
+    var box = $("r-review");
+    if (!box || !window.NfReviewUnsure) return;
+    var id = (current && (current.jobId || current.savedId)) || (result.hymn && result.hymn.slug) || "sheet";
+    if (reviewFor !== id) { reviewFor = id; reviewState = null; }
+    if (!reviewState) reviewState = window.NfReviewUnsure.create();
+    var i = window.NfReviewUnsure.next(reviewState, result.notes || []);
+    if (i < 0) { hide(box); return; }
+    var notes = result.notes || [], n = notes[i], lab = window.NfReviewUnsure.label(notes, i, result.key, result.timeSignature);
+    var total = window.NfReviewUnsure.flagged(notes).length, left = window.NfReviewUnsure.left(reviewState, notes);
+    reviewState.current = i;
+    $("review-title").textContent = "Check the notes we are least sure about";
+    $("review-why").textContent = lab.text + " is one of " + total + " notes we are least sure about" + (left > 1 ? " (" + left + " left)" : "") + ". Listen to it on the piano, then say if it sounds right or fix it.";
+    show(box);
+    if (!reviewState.shown) { reviewState.shown = true; track("Review unsure: shown", total + " notes"); }
+    // The note plays itself as each step opens, unless a tool is open on top of it.
+    if (!openToolId) playReviewNote(n, result.tempo);
+  }
+  $("review-play").addEventListener("click", function () {
+    if (!current || !current.result || !reviewState || reviewState.current < 0) return;
+    playReviewNote(current.result.notes[reviewState.current], current.result.tempo);
+    track("Review unsure: replayed");
+  });
+  $("review-ok").addEventListener("click", function () {
+    if (!current || !current.result || !reviewState || reviewState.current < 0) return;
+    window.NfReviewUnsure.pass(reviewState, current.result.notes[reviewState.current]);
+    track("Review unsure: sounds right");
+    renderReview(current.result);
+  });
+  $("review-fix").addEventListener("click", function () {
+    if (!current || !current.result || !reviewState || reviewState.current < 0) return;
+    track("Review unsure: fix");
+    selectFixNote(reviewState.current);
+    if (isPro()) openTool("fix-section");
+  });
+  $("review-skip").addEventListener("click", function () {
+    if (!current || !current.result || !reviewState) return;
+    window.NfReviewUnsure.flagged(current.result.notes || []).forEach(function (i) { window.NfReviewUnsure.pass(reviewState, current.result.notes[i]); });
+    track("Review unsure: skipped");
+    hide($("r-review"));
+  });
+
   function fixNote(text) {
     if (!current || !current.result || fixing) return;
     if (!isPro()) { openTool("fix-section"); return; } // the lock: fixing notes is Pro's
