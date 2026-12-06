@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  AdminReferrals,
   AdminSecurity,
   ClosedAccount,
   EngineFeedback,
@@ -430,6 +431,14 @@ export const restoreAccount = (id: string, note?: string) => act(id, "restore", 
 
 /** Places a legal hold (a reason is required) or lifts it: a held account is never erased. */
 export const setLegalHold = (id: string, hold: boolean, reason?: string) => act(id, "legal-hold", { hold, reason });
+
+/** The account's invites and the checks each invited account is waiting on. */
+export const getUserReferrals = (id: string, signal?: AbortSignal) =>
+  request<AdminReferrals>(`/api/admin/users/${id}/referrals`, signal ? { signal } : {});
+
+/** Freeze (a reason is required) or unfreeze the account's invite code: frozen, none of its invites counts. */
+export const setReferralFreeze = (id: string, freeze: boolean, reason?: string) =>
+  act(id, "referrals/freeze", { freeze, reason });
 
 /** Accounts their owners closed and accounts under a legal hold, newest first. */
 export const getClosedAccounts = (signal?: AbortSignal) =>

@@ -174,5 +174,11 @@ public enum AdminAuditAction
     UnblockWhatsAppNumber = 58,
 
     /// <summary>An admin changed the WhatsApp bot's switches (answers, AI chat replies, reminders).</summary>
-    SetWhatsAppControls = 59
+    SetWhatsAppControls = 59,
+
+    /// <summary>An admin froze an account's invite code: no new invites, none counted and no weeks paid (reason in the note).</summary>
+    FreezeReferrals = 60,
+
+    /// <summary>An admin unfroze an account's invite code.</summary>
+    UnfreezeReferrals = 61
 }

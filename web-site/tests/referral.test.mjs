@@ -70,3 +70,31 @@ test("storing and clearing round-trips through storage", () => {
   clearStored(storage);
   assert.equal(storage.getItem(KEY), null);
 });
+
+const { statusLines } = window.NfReferral;
+const base = { invitedCount: 0, rewardedCount: 0, choirReferredMembers: 0, choirRewardThreshold: 5, choirRewardGrantedAtUtc: null };
+
+test("the status says what ten people earn before anyone joins", () => {
+  assert.deepEqual([...statusLines({ ...base, peoplePerWeek: 10 })], [
+    "No one has joined with your code yet. Every 10 people who join and use NoteFusion earn you a free week of Pro.",
+    "0 of 5 invited singers in your choir for a free month.",
+  ]);
+});
+
+test("the status counts down to the next free week and names the weeks earned and those still waiting", () => {
+  assert.deepEqual([...statusLines({ ...base, invitedCount: 14, countedCount: 12, waitingCount: 1, rewardedCount: 1, peoplePerWeek: 10, choirReferredMembers: 3 })], [
+    "14 people joined, 12 counted. 8 more people for your next free week of Pro.",
+    "1 person is still in their first week: people count once they've used NoteFusion for a week.",
+    "1 free week earned.",
+    "3 of 5 invited singers in your choir for a free month.",
+  ]);
+  assert.equal(statusLines({ ...base, invitedCount: 1, countedCount: 9, peoplePerWeek: 10 })[0], "1 person joined, 9 counted. 1 more person for your next free week of Pro.");
+});
+
+test("a paused code says so and nothing else", () => {
+  assert.deepEqual([...statusLines({ ...base, invitedCount: 30, paused: true })], ["Your invite rewards are paused. Chat with us if you think that's a mistake."]);
+});
+
+test("an older server's answer, without counts, still reads", () => {
+  assert.equal(statusLines({ ...base, invitedCount: 2, choirRewardGrantedAtUtc: "2026-12-01T00:00:00Z" })[0], "2 people joined, 0 counted. 10 more people for your next free week of Pro.");
+});

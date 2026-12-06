@@ -22,9 +22,9 @@ public static class JobCharge
     /// its inbox and its device have a low-accuracy pass left. Idempotent, as both finish paths may see the same job.
     /// </summary>
     /// <returns>
-    /// Whether this finish is one a referrer may be paid for: the first look at a counted finish (not a stand-in
-    /// preview, not a low-accuracy pass). The caller pays it with <see cref="ReferralRewards.ApplyForCompletedJobAsync"/>
-    /// after its own save, so the reward never commits the job's charge early or rolls it back.
+    /// Whether this finish counts for a referral: the first look at a counted finish (not a stand-in preview, not a
+    /// low-accuracy pass). The caller notes it with <see cref="ReferralRewards.NoteTranscriptionAsync"/> after its own
+    /// save, so the referral never commits the job's charge early or rolls it back.
     /// </returns>
     public static async Task<bool> ApplyAsync(
         IApplicationDbContext db, TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow,

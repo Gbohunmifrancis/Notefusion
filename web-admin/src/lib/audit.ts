@@ -62,6 +62,9 @@ export const AUDIT_ACTIONS: readonly { value: AuditAction; label: string; tone: 
   // Mail › Send to everyone: a template from the email library queued for every account, or stopped.
   { value: "SendBroadcast", label: "Send an email to everyone", tone: "warning" },
   { value: "StopBroadcast", label: "Stop an email to everyone", tone: "neutral" },
+  // An account's invite code frozen (its invites stop counting) or let go again.
+  { value: "FreezeReferrals", label: "Freeze invite code", tone: "danger" },
+  { value: "UnfreezeReferrals", label: "Unfreeze invite code", tone: "blue" },
   // Money › Choir leads: a lead's status or notes changed (nothing is sent from there).
   { value: "UpdateChoirLead", label: "Choir lead", tone: "neutral" },
   // Payments: a checkout still waiting closed as unpaid, on the provider's word.

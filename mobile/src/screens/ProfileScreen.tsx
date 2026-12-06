@@ -13,7 +13,7 @@ import { rating } from "../lib/rating";
 import { useSubscription } from "../lib/subscription";
 import { meApi, referralApi } from "../api/endpoints";
 import type { ReferralStatus } from "../api/types";
-import { referralShareMessage } from "../lib/referralCode";
+import { referralShareMessage, referralStatusLines } from "../lib/referralCode";
 import { logAppEvent } from "../lib/appEvents";
 import { toApiError } from "../api/client";
 import { pickProfileImage } from "../lib/imagePicker";
@@ -176,7 +176,7 @@ export function ProfileScreen() {
     });
   }
 
-  /** Shares the singer's invite link: a free week of Pro for every invited singer whose first transcription finishes. */
+  /** Shares the singer's invite link: a free week of Pro for every 10 invited people who become real users. */
   async function shareReferral() {
     if (!referral || !user) return;
     await Share.share({
@@ -186,17 +186,8 @@ export function ProfileScreen() {
     logAppEvent("referral_shared");
   }
 
-  /** The referral row's second line: singers joined, free weeks earned, and the choir's progress to its free month. */
-  const referralHint = referral
-    ? [
-        referral.invitedCount === 0
-          ? "No one has joined with your code yet"
-          : `${referral.invitedCount} singer${referral.invitedCount === 1 ? "" : "s"} joined, ${referral.rewardedCount} free week${referral.rewardedCount === 1 ? "" : "s"} earned`,
-        referral.choirRewardGrantedAtUtc
-          ? "Your choir earned a free month"
-          : `${referral.choirReferredMembers} of ${referral.choirRewardThreshold} invited singers in your choir for a free month`,
-      ].join(" · ")
-    : undefined;
+  /** The referral row's second line: who joined and counted, the next free week, and the choir's month. */
+  const referralHint = referral ? referralStatusLines(referral).join(" ") : undefined;
 
   return (
     <Screen

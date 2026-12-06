@@ -181,7 +181,7 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         // throw, so pushing first would risk notifying twice about a job we then failed to close.
         await _db.SaveChangesAsync(ct);
         if (referralDue)
-            await ReferralRewards.ApplyForCompletedJobAsync(_db, job, now, ct);
+            await ReferralRewards.NoteTranscriptionAsync(_db, job, now, ct);
 
         // Filed in the owner's library now, before anyone is told: the push opens a sheet that is already theirs.
         // An upload's backing is kept with the sheet here, while the worker's answer still carries it.

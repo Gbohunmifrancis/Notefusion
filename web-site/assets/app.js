@@ -2704,8 +2704,129 @@
   });
 
   // ── Invite singers (Account & settings) ─────────────────────────────────
-  // A singer who invites a choir member gets a free week of Pro when that member signs up and
-  // transcribes; a director who brings a whole choir gets a free month of the Choir plan.
+  // Every 10 invited people who sign up and use NoteFusion as real users for a week earn a free week of
+  // Pro; a director whose choir holds 5 of them gets a free month of the Choir plan (the server counts).
+  /** The referral status, as GET /api/referrals/me answers it; null while it has not loaded. */
+  var referral = null;
+  function renderReferralPanel() {
+    return request("/api/referrals/me").then(function (s) {
+      referral = s;
+      hide($("referral-wait")); show($("referral-card"));
+      $("referral-invite-url").value = s.inviteUrl;
+      // Read out or copied by hand in fours ("ABCD 2345"); the API takes it with or without the space.
+      $("referral-invite-code").textContent = s.code.replace(/(.{4})(?=.)/g, "$1 ");
+      $("referral-note").textContent = window.NfReferral ? window.NfReferral.statusLines(s).join(" ") : "";
+    }).catch(function () {
+      // The panel keeps what it showed; the next visit asks again. Never answered yet, it says so rather than wait.
+      if ($("choir-wait").classList.contains("hidden")) return;
+      hide($("choir-wait-skel"));
+      $("choir-wait-text").textContent = "Your choir didn't load. Check your connection, then open Account again.";
+      show($("choir-wait-text"));
+    });
+  }
+  /** A choir action that failed, said in the choir's own card on Account (the studio's alert is in another view). */
+  function choirProblem(text) {
+    trackShown("choir-msg");
+    $("choir-msg").textContent = text;
+    show($("choir-msg-row"));
+    $("choir-msg").scrollIntoView({ block: "nearest", behavior: glide() });
+  }
+  function loadChoirMembers() {
+    request("/api/choirs/mine/members").then(function (list) {
+      var ul = $("choir-members"); ul.textContent = "";
+      (list || []).forEach(function (m) {
+        var li = document.createElement("li");
+        var name = document.createElement("span"); name.textContent = m.name || "A singer";
+        var rm = document.createElement("button"); rm.type = "button"; rm.className = "btn btn-ghost btn-sm btn-danger"; rm.textContent = "Remove";
+        rm.setAttribute("aria-label", "Remove " + (m.name || "this singer") + " from the choir");
+        rm.addEventListener("click", function () {
+          confirmDialog("Remove " + (m.name || "this singer") + " from the choir?", "They lose Pro through it, and the sheets they shared leave the choir library.", "Remove from the choir", function () {
+            rm.disabled = true;
+            request("/api/choirs/mine/members/" + encodeURIComponent(m.userId), { method: "DELETE" })
+              .then(function () { track("Removed choir singer"); renderChoirPanel(); })
+              .catch(function (err) { choirProblem("Could not remove the singer: " + (err.message || err)); rm.disabled = false; });
+          });
+        });
+        li.appendChild(name); li.appendChild(rm); ul.appendChild(li);
+      });
+      if (!list || !list.length) {
+        var none = document.createElement("li"); none.className = "muted"; none.textContent = "No one has joined yet. Send your singers the invite link.";
+        ul.appendChild(none);
+      }
+      show($("choir-members-row"));
+    }).catch(function () { hide($("choir-members-row")); });
+  }
+  /** Joins with a code; once in, the account is Pro, so everything that shows the plan is read again. */
+  function joinChoir(code) {
+    $("choir-join-status").textContent = "";
+    return request("/api/choirs/join", { method: "POST", body: { code: code } }).then(function (c) {
+      choir = c;
+      track("Joined choir");
+      $("choir-join-code").value = "";
+      return loadAccount().then(function () {
+        // Said over Account, where the choir now shows (the studio's alert is in another view).
+        setView("account");
+        showToast("You've joined " + c.name + ".");
+        sfx.play("saved");
+      });
+    }).catch(function (err) {
+      var text = (err && err.message) || "We couldn't join that choir just now.";
+      $("choir-join-status").textContent = text;
+      choirCodeOpen(true); // the reason shows under the field, which is open to try again
+      // From an invite link the studio is showing, not the join form: the alert there says it.
+      if (viewNow !== "account") alertIn($("app-alert"), "danger", "Could not join the choir: " + text);
+    });
+  }
+  /** After signing in from an invite link: asked once, because an account sings in one choir. */
+  function maybeJoinFromInvite() {
+    var code = pendingJoin();
+    dropParam("join");
+    if (!code) return;
+    clearJoin();
+    confirmDialog("Join the choir with code " + code + "?", "You'll have Pro while its plan runs. An account can be in one choir at a time.", "Join the choir", function () { joinChoir(code); }, true);
+  }
+  $("choir-join-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var code = $("choir-join-code").value.trim();
+    // A pasted invite link works as well as the bare code.
+    var fromLink = /[?&]join=([^&#\s]+)/.exec(code);
+    if (fromLink) code = decodeURIComponent(fromLink[1]);
+    if (!code) { $("choir-join-status").textContent = "Enter the code your choir director gave you."; return; }
+    var btn = $("choir-join-btn"); btn.disabled = true;
+    joinChoir(code).finally(function () { btn.disabled = false; });
+  });
+  $("choir-rename-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("choir-name").value.trim();
+    if (!name || (choir && name === choir.name)) return;
+    var btn = $("choir-name-save"); btn.disabled = true;
+    request("/api/choirs/mine", { method: "PUT", body: { name: name } })
+      .then(function (c) { choir = c; track("Renamed choir"); showToast("Choir renamed"); return loadAccount().then(renderChoirPanel); })
+      .catch(function (err) { choirProblem("Could not rename the choir: " + (err.message || err)); })
+      .finally(function () { btn.disabled = false; });
+  });
+  $("choir-invite-copy").addEventListener("click", function () {
+    var url = $("choir-invite-url").value, btn = $("choir-invite-copy");
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      track("Copied choir invite"); btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy link"; }, 1500);
+    }, function () { $("choir-invite-url").select(); });
+  });
+  // One request per press: the button rests while it is out, so a second tap on a slow line sends nothing twice.
+  $("choir-invite-new").addEventListener("click", function () {
+    var btn = $("choir-invite-new");
+    if (btn.disabled) return;
+    confirmDialog("Make a new invite code?", "The old code and link stop working at once. Singers already in the choir stay in.", "Make a new code", function () {
+      btn.disabled = true;
+      request("/api/choirs/mine/invite", { method: "POST" })
+        .then(function (c) { choir = c; track("New choir invite code"); renderChoirPanel(); })
+        .catch(function (err) { choirProblem("Could not make a new code: " + (err.message || err)); })
+        .finally(function () { btn.disabled = false; });
+    });
+  });
+
+  // ── Invite singers (Account & settings) ─────────────────────────────────
+  // Every 10 invited people who sign up and use NoteFusion as real users for a week earn a free week of
+  // Pro; a director whose choir holds 5 of them gets a free month of the Choir plan (the server counts).
   /** The referral status, as GET /api/referrals/me answers it; null while it has not loaded. */
   var referral = null;
   function renderReferralPanel() {

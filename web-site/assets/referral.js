@@ -1,7 +1,8 @@
 /* Referral codes: a singer's own code, and the code a link brought.
  *
- * A singer who invites a choir member gets a free week of Pro when that member signs up and
- * transcribes; a director who brings a whole choir gets a free month of the Choir plan. The code
+ * A singer earns a free week of Pro for every 10 invited people who sign up and use NoteFusion as real
+ * users for a week (the server counts them, ReferralChecks); a director whose choir holds 5 of them gets a
+ * free month of the Choir plan. The code
  * is eight letters and digits, the same no-look-alike alphabet the server mints with
  * (ReferralRewards). The mobile app keeps its own copy in src/lib/referralCode.ts.
  */
@@ -48,12 +49,39 @@
   /**
    * The message a singer shares, WhatsApp-friendly: what NoteFusion does, the link, and the code
    * itself for a singer who would rather type it than tap. No claim about accuracy or free
-   * transcriptions beyond the free week the programme itself pays.
+   * transcriptions.
    */
   function shareMessage(name, code) {
     var first = String(name || "").trim().split(/\s+/)[0] || "A singer";
     return first + " invited you to NoteFusion — hum or sing a tune and get the Tonic Solfa and the sheet music.\n" +
       inviteUrl(code) + "\nReferral code: " + code;
+  }
+
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+  /**
+   * What the invites have earned, as sentences, from GET /api/referrals/me: who joined and counted, how many more make
+   * the next free week, the weeks earned, the choir's month. Mirrored by mobile lib/referralCode.ts referralStatusLines.
+   */
+  function statusLines(s) {
+    var perWeek = s.peoplePerWeek || 10;
+    var counted = s.countedCount || 0;
+    var waiting = s.waitingCount || 0;
+    var weeks = s.rewardedCount || 0;
+    if (s.paused) return ["Your invite rewards are paused. Chat with us if you think that's a mistake."];
+    var lines = [];
+    if (!s.invitedCount) {
+      lines.push("No one has joined with your code yet. Every " + perWeek + " people who join and use NoteFusion earn you a free week of Pro.");
+    } else {
+      lines.push(plural(s.invitedCount, "person", "people") + " joined, " + counted + " counted. " +
+        plural(perWeek - (counted % perWeek), "more person", "more people") + " for your next free week of Pro.");
+      if (waiting > 0) lines.push(plural(waiting, "person is", "people are") + " still in their first week: people count once they've used NoteFusion for a week.");
+      if (weeks > 0) lines.push(plural(weeks, "free week", "free weeks") + " earned.");
+    }
+    lines.push(s.choirRewardGrantedAtUtc
+      ? "Your choir earned a free month."
+      : (s.choirReferredMembers || 0) + " of " + s.choirRewardThreshold + " invited singers in your choir for a free month.");
+    return lines;
   }
 
   /** The remembered code: { code, savedAt }, or null when none was kept or it has run out. */
@@ -82,6 +110,6 @@
   window.NfReferral = {
     LENGTH: LENGTH, KEY: KEY, TTL_MS: TTL_MS,
     normalise: normalise, inviteUrl: inviteUrl, fromUrl: fromUrl, fromText: fromText,
-    shareMessage: shareMessage, readStored: readStored, store: store, clearStored: clearStored,
+    shareMessage: shareMessage, statusLines: statusLines, readStored: readStored, store: store, clearStored: clearStored,
   };
 })();
