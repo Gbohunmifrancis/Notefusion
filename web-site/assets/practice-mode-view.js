@@ -693,7 +693,7 @@
     if (m.grade && m.grade.rhythm) {
       var rg = m.grade.rhythm, advice = M().rhythmAdvice(rg);
       out.push(resultCard({
-        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art, tip: m.grade.marks.tip,
+        score: m.grade.score, summary: m.grade.summary, reward: m.grade.reward, art: ctx.art, tip: m.grade.marks ? m.grade.marks.tip : null,
         marks: marks.map(function (k, i) { return { text: String(k.index + 1), sub: k.tone === "missed" ? "—" : M().centsText(rg.claps[i] && rg.claps[i].errorMs), tone: k.tone }; }),
         legend: playful() ? "✓ in time · ~ close · struck through: off" : "✓ in time · ~ close · struck through: off. Numbers are ms early (−) or late (+).",
         extra: [advice ? el("p", "pm-advice-line", advice) : null]
