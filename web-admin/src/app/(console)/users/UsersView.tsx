@@ -25,7 +25,7 @@ import { followLiveFeed } from "@/lib/liveFeed";
 import { getReportingOffset } from "@/lib/reporting";
 import { useClampPage } from "@/lib/useClampPage";
 import { useDebounced } from "@/lib/useDebounced";
-import { withFlag } from "@/lib/countryFlag";
+import { CountryCode } from "@/components/CountryFlag";
 
 const PAGE_SIZE = 10;
 
@@ -137,7 +137,7 @@ export function UsersView() {
 
   const [status, setStatus] = useState<StatusFilter>("all");
   const [lastSeen, setLastSeen] = useState<LastSeenFilter>("all");
-  const [sort, setSort] = useState<"newest" | "lastSeen">("newest");
+  const [sort, setSort] = useState<"newest" | "lastSeen">("lastSeen");
   // Customers only by default: admins and team/test accounts are the team, not users to count.
   const [showTeam, setShowTeam] = useState(false);
   const [planFilter, setPlanFilter] = useState("all");
@@ -351,8 +351,8 @@ export function UsersView() {
             aria-label="Sort users"
             className="h-9 rounded-lg border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs outline-none dark:border-zinc-800 dark:bg-input dark:text-zinc-200"
           >
+            <option value="lastSeen">Last seen, online first</option>
             <option value="newest">Newest accounts</option>
-            <option value="lastSeen">Recently seen</option>
           </select>
 
           <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-200/90 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs dark:border-zinc-800 dark:bg-input dark:text-zinc-200">
@@ -441,7 +441,7 @@ export function UsersView() {
                                 </Link>
                                 {user.country && (
                                   <span className="text-xs text-muted-foreground" title={user.country}>
-                                    {withFlag(user.country)}
+                                    <CountryCode code={user.country} />
                                   </span>
                                 )}
                               </div>

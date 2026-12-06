@@ -28,7 +28,7 @@ namespace NoteFusion.Application.Analytics.Queries;
 /// never). Null or anything else returns all. "Seen" is the last signed-in request, falling back to the
 /// last sign-in for accounts not seen since presence was recorded.
 /// </param>
-/// <param name="Sort">"lastSeen" lists the most recently seen first; anything else is newest account first.</param>
+/// <param name="Sort">"lastSeen" lists whoever is online now first, then the most recently seen; anything else is newest account first.</param>
 /// <param name="IncludeInternal">
 /// The list is customers only by default: admins and internal accounts are the team (AnalyticsScope).
 /// True lists everyone, for finding a team account to manage.
@@ -128,8 +128,10 @@ public sealed class GetAdminUsersQueryHandler
 
         // The per-row transcription count is a correlated subquery in one round trip rather than a
         // count per row, which would be an N+1 across the whole page.
+        // "lastSeen": whoever is online now first, then the most recently seen.
         var ordered = request.Sort == "lastSeen"
-            ? query.OrderByDescending(u => (u.LastSeenAtUtc ?? u.LastLoginAt) ?? u.CreatedAt)
+            ? query.OrderByDescending(u => (u.LastSeenAtUtc ?? u.LastLoginAt) >= onlineSince)
+                .ThenByDescending(u => (u.LastSeenAtUtc ?? u.LastLoginAt) ?? u.CreatedAt)
             : query.OrderByDescending(u => u.CreatedAt);
         var items = await ordered
             .ThenBy(u => u.Id)
