@@ -37,11 +37,24 @@ test("a dismissal hides the nudge for 30 days, then it may show again", () => {
   assert.equal(P.dismissed(storage, 1000 + 31 * 24 * 60 * 60 * 1000), false);
 });
 
-test("the nudge shows iOS steps on iPhone, the install button on Android, nothing when installed or dismissed", () => {
-  const base = { ua: ANDROID_UA, platform: "Linux armv8l", maxTouchPoints: 5, standalone: false, dismissed: false, deferredPrompt: false };
-  assert.equal(P.mode({ ...base, deferredPrompt: true }), "android");
+test("Android is told by its user agent; iPhone and desktop are not Android", () => {
+  assert.equal(P.isAndroid(ANDROID_UA), true);
+  assert.equal(P.isAndroid(IOS_UA), false);
+  assert.equal(P.isAndroid("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0"), false);
+});
+
+test("Android is sent to the Play Store, iPhone to Add to Home Screen, nothing when installed, dismissed or on a computer", () => {
+  const base = { ua: ANDROID_UA, platform: "Linux armv8l", maxTouchPoints: 5, standalone: false, dismissed: false };
+  assert.equal(P.mode(base), "android");
   assert.equal(P.mode({ ...base, ua: IOS_UA, platform: "iPhone" }), "ios");
-  assert.equal(P.mode({ ...base, standalone: true, deferredPrompt: true }), null);
-  assert.equal(P.mode({ ...base, dismissed: true, deferredPrompt: true }), null);
-  assert.equal(P.mode(base), null);
+  assert.equal(P.mode({ ...base, ua: "Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)", platform: "iPad" }), "ios");
+  assert.equal(P.mode({ ...base, standalone: true }), null);
+  assert.equal(P.mode({ ...base, dismissed: true }), null);
+  assert.equal(P.mode({ ...base, ua: IOS_UA, platform: "iPhone", standalone: true }), null);
+  assert.equal(P.mode({ ...base, ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0", platform: "Win32", maxTouchPoints: 0 }), null);
+});
+
+test("the Play link names the app and where the visit came from", () => {
+  assert.match(P.PLAY_URL, /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.notefusion\.com&/);
+  assert.match(P.PLAY_URL, /utm_medium=install-nudge/);
 });
