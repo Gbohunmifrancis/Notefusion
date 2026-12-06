@@ -3,11 +3,12 @@
  *   - a practice track for every voice, that voice loud and the others soft, with a count-in, in the choir's key and at
  *     either speed, played here or sent to WhatsApp (assets/part-audio.js; the carol pack's own tracks);
  *   - the parts PDF: all four voices in solfa, stacked bar by bar as a hymn book prints them (assets/kit-rules.js);
+ *   - the choir pack: every track plus the parts PDF in one message to the choir's WhatsApp group (assets/choir-pack.js);
  *   - one choir link: the shared sheet opened on "Learn your part", where each singer picks theirs (assets/sheet.js).
  * Loaded the first time it opens. The rules are assets/kit-rules.js and assets/carol-tracks.js.
  *
  * ctx: { result, title, savedId, choir, track(name, detail), writeParts() → Promise<bool>, partsPdf(lines, subtitle),
- *        choirLink() → Promise<url> }
+ *        partsPdfFile(lines, subtitle) → Promise<File>, choirLink() → Promise<url> }
  */
 (function () {
   "use strict";
@@ -79,7 +80,7 @@
 
   // ── Practice tracks ──────────────────────────────────────────────────────
   function renderTracks(sets) {
-    var s = step("Practice tracks", "Each voice loud with the others soft, after a bar of count-in. Send them to the choir's WhatsApp, or save them.");
+    var s = step("Practice tracks", "Each voice loud with the others soft, after a bar of count-in. Send the whole choir pack to the choir's WhatsApp group, tracks and parts PDF in one message, or save them.");
     var controls = el("div", "kit-controls");
     var keyWrap = el("label", "kit-field"), sel = el("select");
     keyWrap.appendChild(el("span", null, "Choir's key"));
@@ -94,7 +95,7 @@
     s.appendChild(controls);
     var list = el("ul", "kit-tracks"); list.id = "kit-tracks";
     s.appendChild(list);
-    var all = button("btn btn-primary kit-all", "share", "Send all tracks", function () { sendAll(all, s); });
+    var all = button("btn btn-primary kit-all", "share", "Send the choir pack", function () { sendAll(all, s); });
     s.appendChild(all);
     function drawList() {
       list.innerHTML = "";
@@ -165,6 +166,10 @@
     }).catch(function () { say(where, "That track couldn't be made on this browser. Try again, or use Chrome."); })
       .then(function () { btn.disabled = false; btn.innerHTML = was; });
   }
+  function pdfSubtitle() {
+    var r = ctx.result;
+    return T.dohOf(r.key) + " · " + (r.timeSignature || "4/4") + " · " + Math.round(r.tempo || 0) + " BPM";
+  }
   function sendAll(btn, where) {
     stop();
     var at = epoch, was = btn.innerHTML, tracks = T.tracksFor(choice.set), files = [], k = key();
@@ -176,8 +181,16 @@
       return A.makeFile(song, choice, tracks[i]).then(function (f) { files.push(f); return next(i + 1); });
     };
     next(0).then(function () {
-      ctx.track("Kit: sent all tracks", choice.set + " · " + files.length);
-      return A.deliver(files, song.title + " · rehearsal tracks", song.title + " · " + T.dohOf(k) + " — rehearsal tracks from NoteFusion", true);
+      // The parts PDF rides with the tracks: one message to the choir group holds the whole pack.
+      btn.textContent = "Making the parts PDF…";
+      return ctx.partsPdfFile(K.stackedLines(ctx.result, ctx.choir), pdfSubtitle()).then(function (pdf) { return pdf; },
+        function () { say(where, "The parts PDF could not be made, so the tracks go on their own."); return null; });
+    }).then(function (pdf) {
+      var P = window.NfChoirPack;
+      var pack = P ? P.pack(files, pdf) : files.concat(pdf ? [pdf] : []);
+      ctx.track("Kit: sent choir pack", choice.set + " · " + pack.length);
+      return A.deliver(pack, P ? P.packTitle(song.title) : song.title + " · choir pack",
+        P ? P.packText(song.title, T.dohOf(k), tracks.length) : song.title + " · " + T.dohOf(k) + " — choir pack from NoteFusion", true);
     }).catch(function (e) { if (!e || e.message !== "closed") say(where, "The tracks couldn't be made on this browser. Try again, or use Chrome."); })
       .then(function () { btn.disabled = false; btn.innerHTML = was; });
   }
@@ -191,7 +204,7 @@
       ctx.track("Kit: parts PDF");
       var r = ctx.result;
       Promise.resolve().then(function () {
-        return ctx.partsPdf(K.stackedLines(r, ctx.choir), T.dohOf(r.key) + " · " + (r.timeSignature || "4/4") + " · " + Math.round(r.tempo || 0) + " BPM");
+        return ctx.partsPdf(K.stackedLines(r, ctx.choir), pdfSubtitle());
       }).catch(function (err) { say(s, "The PDF couldn't be made: " + ((err && err.message) || "try again.")); })
         .then(function () { b.disabled = false; b.innerHTML = was; });
     });

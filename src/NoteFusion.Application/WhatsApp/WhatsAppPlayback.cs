@@ -239,6 +239,10 @@ public sealed class WhatsAppPlayback
     public const string NoSheetKind = "playback_none";
     public const string DayUsedKind = "playback_day_used";
 
+    /// <summary>The outgoing rows a sheet went as: its text and its PDF (a reply to either names its sheet).</summary>
+    public const string SheetKind = "sheet";
+    public const string SheetPdfKind = "sheet_pdf";
+
     /// <summary>How far back "play" looks for the number's last sheet.</summary>
     public static readonly TimeSpan LastSheetWithin = TimeSpan.FromDays(7);
 
@@ -261,6 +265,31 @@ public sealed class WhatsAppPlayback
         _clock = clock;
         _settings = settings;
         _logger = logger;
+    }
+
+    /// <summary>The sheet of the message this one replies to (a singer's "alto" to a sheet message): the quoted
+    /// message's job, read again. Null when it quotes nothing, or nothing we sent about a sheet.</summary>
+    public async Task<WhatsAppSheet?> SheetForReplyAsync(WhatsAppContact contact, string? repliedToWaMessageId, ISender sender, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(repliedToWaMessageId))
+            return null;
+        var quoted = await _db.WhatsAppMessages.AsNoTracking()
+            .Where(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.Out && m.WaMessageId == repliedToWaMessageId
+                        && m.JobId != null && (m.Type == SheetKind || m.Type == SheetPdfKind))
+            .Select(m => m.JobId!)
+            .FirstOrDefaultAsync(ct);
+        if (quoted is null)
+            return null;
+        var job = await _db.WhatsAppMessages.AsNoTracking()
+            .Where(m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.In && m.JobId == quoted)
+            .Select(m => new { m.JobId, m.IsPreview })
+            .FirstOrDefaultAsync(ct);
+        if (job is null)
+            return null;
+        var read = job.IsPreview
+            ? await WhatsAppSheetReader.PreviewAsync(_db, sender, job.JobId!, ct)
+            : await WhatsAppSheetReader.AccountAsync(_db, _clock, job.JobId!, ct);
+        return read is WhatsAppSheetRead.Done done ? done.Sheet : null;
     }
 
     /// <summary>The number's most recent sheet sent back within <see cref="LastSheetWithin"/>, read again; null for none (or one gone).</summary>

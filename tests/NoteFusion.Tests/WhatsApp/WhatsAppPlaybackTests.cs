@@ -271,6 +271,38 @@ public class WhatsAppPlaybackTests
     }
 
     [Fact]
+    public async Task A_reply_to_a_sheet_message_plays_that_sheets_part_not_the_last()
+    {
+        using var w = new WhatsAppWorld();
+        var user = await ProAsync(w);
+        var contact = w.Contact(linkedTo: user.Id);
+        Waiting(w, contact, "job-20");
+        Settle(w, user, "job-20", Sheet(tempo: 60, beats: 3, parts: true));
+        Waiting(w, contact, "job-21");
+        Settle(w, user, "job-21", Sheet(tempo: 120, beats: 3, parts: true));
+        await w.FollowAsync();
+        // Two sheets went; the last is job-21 at 120. The reply quotes job-20's sheet message.
+        var sheet20 = await w.H.Db.WhatsAppMessages
+            .Where(m => m.Direction == WhatsAppDirection.Out && m.Type == WhatsAppPlayback.SheetKind && m.JobId == "job-20")
+            .Select(m => m.WaMessageId!)
+            .FirstAsync();
+        var renders = w.Worker.Renders.Count;
+
+        await w.IngestAsync(Payloads.TextReply("wamid.R20", "alto", sheet20));
+        await w.ProcessAsync();
+
+        Assert.Equal(renders + 1, w.Worker.Renders.Count);
+        Assert.Equal(60, w.Worker.Renders[^1].Tempo);
+        Assert.Equal(1.0, w.Worker.Renders[^1].Gains["alto"]);
+        Assert.StartsWith("▶ *Your tune* · Alto loud", w.Client.Texts[^1].Body);
+
+        // A reply to nothing we sent falls back to the last sheet.
+        await w.IngestAsync(Payloads.TextReply("wamid.R21", "alto", "wamid.nope"));
+        await w.ProcessAsync();
+        Assert.Equal(120, w.Worker.Renders[^1].Tempo);
+    }
+
+    [Fact]
     public async Task A_part_of_a_sheet_without_parts_and_a_locked_sheet_are_said_in_a_line()
     {
         using var w = new WhatsAppWorld();

@@ -25,16 +25,17 @@ public sealed class WhatsAppReplier
 
     public static WhatsAppRecipient To(WhatsAppContact contact) => new(contact.WaId, contact.UserKey);
 
-    public async Task<Result> TextAsync(WhatsAppContact contact, string body, string kind, CancellationToken ct)
-        => Log(contact, kind, await _client.SendTextAsync(To(contact), body, ct));
+    public async Task<Result> TextAsync(WhatsAppContact contact, string body, string kind, CancellationToken ct, string? jobId = null)
+        => Log(contact, kind, await _client.SendTextAsync(To(contact), body, ct), jobId);
 
     public async Task<Result> ButtonsAsync(
         WhatsAppContact contact, string body, IReadOnlyList<WhatsAppButton> buttons, string kind, CancellationToken ct)
         => Log(contact, kind, await _client.SendButtonsAsync(To(contact), body, buttons, ct));
 
     public async Task<Result> DocumentAsync(
-        WhatsAppContact contact, WhatsAppDocument document, string fileName, string? caption, string kind, CancellationToken ct)
-        => Log(contact, kind, await _client.SendDocumentAsync(To(contact), document, fileName, caption, ct));
+        WhatsAppContact contact, WhatsAppDocument document, string fileName, string? caption, string kind, CancellationToken ct,
+        string? jobId = null)
+        => Log(contact, kind, await _client.SendDocumentAsync(To(contact), document, fileName, caption, ct), jobId);
 
     public async Task<Result> AudioAsync(
         WhatsAppContact contact, byte[] bytes, string mimeType, bool voice, string kind, CancellationToken ct)
@@ -59,11 +60,11 @@ public sealed class WhatsAppReplier
         return one.Length <= 60 ? one : one[..59] + "…";
     }
 
-    private Result Log(WhatsAppContact contact, string kind, Result<string> sent)
+    private Result Log(WhatsAppContact contact, string kind, Result<string> sent, string? jobId = null)
     {
         if (sent.IsFailure)
             return Result.Failure(sent.Error);
-        _db.WhatsAppMessages.Add(WhatsAppMessage.Outbound(contact.Id, kind, sent.Value, _clock.UtcNow));
+        _db.WhatsAppMessages.Add(WhatsAppMessage.Outbound(contact.Id, kind, sent.Value, _clock.UtcNow, jobId));
         return Result.Success();
     }
 

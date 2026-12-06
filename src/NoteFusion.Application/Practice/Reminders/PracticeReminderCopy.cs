@@ -211,6 +211,55 @@ public static class PracticeReminderCopy
     public static readonly ReminderText HalloweenLastNight =
         new("Last night of the Midnight path 🕯️", "It closes at midnight. {left} left for the Night Singer sticker.");
 
+    /// <summary>
+    /// The lines that name the singer's part, joining <see cref="Playful"/>'s rotation while the reminder knows it:
+    /// the part they last practised, on the piece it was on (<c>{part}</c> is "alto" and <c>{song}</c> that piece, at
+    /// most 31 characters). They join only where the day's practice is the point, so a lapse and the goodbye keep
+    /// their usual words.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<PracticeReminderKind, IReadOnlyList<ReminderText>> PartPlayful =
+        new Dictionary<PracticeReminderKind, IReadOnlyList<ReminderText>>
+        {
+            [PracticeReminderKind.Ordinary] =
+            [
+                new("Your {part} line is waiting 🎵", "Doh has {song} ready, your {part} part loud. Two minutes of singing."),
+            ],
+            [PracticeReminderKind.LearningWaiting] =
+            [
+                new("Doh misses your {part} line 🎵", "{song} is waiting: your {part} part, loud and slow. Two minutes is all it takes."),
+            ],
+            [PracticeReminderKind.FreezeReady] =
+            [
+                new("Sing your {part} line, keep the freeze 🧊", "{song} is ready: your {part} part loud. Sing it and your {n}-day streak grows to {next}."),
+            ],
+            [PracticeReminderKind.StreakAtRisk] =
+            [
+                new("Keep the 🔥 going: your {part} line", "Your {n}-day streak ends at midnight. {song}, your {part} part, two minutes keeps it."),
+            ],
+        };
+
+    /// <summary>The Focused track's part lines, plainly, joining <see cref="Plain"/>'s rotation as the Playful ones do.</summary>
+    public static readonly IReadOnlyDictionary<PracticeReminderKind, IReadOnlyList<ReminderText>> PartPlain =
+        new Dictionary<PracticeReminderKind, IReadOnlyList<ReminderText>>
+        {
+            [PracticeReminderKind.Ordinary] =
+            [
+                new("Practise your {part} line today", "{song}: your {part} part loud, the rest soft. About two minutes."),
+            ],
+            [PracticeReminderKind.LearningWaiting] =
+            [
+                new("Your {part} line is ready", "{song} is waiting. Hear your {part} part, sing it back. About two minutes."),
+            ],
+            [PracticeReminderKind.FreezeReady] =
+            [
+                new("Sing your {part} line today", "{song}: your {part} part loud. Practise and the streak grows; the freeze stays ready."),
+            ],
+            [PracticeReminderKind.StreakAtRisk] =
+            [
+                new("Your {part} line keeps the streak", "{song}: your {part} part loud. One short drill before midnight keeps your {n}-day streak."),
+            ],
+        };
+
     /// <summary>The variants for a situation in the track's voice: Focused plain, everyone else Doh's.</summary>
     public static IReadOnlyList<ReminderText> VariantsFor(PracticeReminderKind kind, PracticeTrack? track)
         => (track == PracticeTrack.Focused ? Plain : Playful)[kind];
@@ -218,9 +267,10 @@ public static class PracticeReminderCopy
     /// <summary>
     /// The variants for a situation in the track's voice, with the season's lines joining them while
     /// <paramref name="season"/> ("christmas", "halloween") is on. A line naming the next song (<c>{carol}</c>,
-    /// <c>{song}</c>) joins only when there is one to name (<paramref name="song"/>; none once all six are sung).
+    /// <c>{song}</c>) joins only when there is one to name (<paramref name="song"/>; none once all six are sung), and
+    /// a line naming the singer's part (<c>{part}</c>) joins only when both the part and its piece are known.
     /// </summary>
-    public static IReadOnlyList<ReminderText> VariantsFor(PracticeReminderKind kind, PracticeTrack? track, string? season, string? song)
+    public static IReadOnlyList<ReminderText> VariantsFor(PracticeReminderKind kind, PracticeTrack? track, string? season, string? song, string? part = null)
     {
         var usual = VariantsFor(kind, track);
         var lines = (season, track == PracticeTrack.Focused) switch
@@ -231,9 +281,12 @@ public static class PracticeReminderCopy
             (FeatureFlag.Halloween, false) => HalloweenPlayful,
             _ => null,
         };
-        if (lines is null || !lines.TryGetValue(kind, out var festive))
-            return usual;
-        return [.. usual, .. festive.Where(v => song is not null || !NamesSong(v))];
+        var all = usual;
+        if (lines is not null && lines.TryGetValue(kind, out var festive))
+            all = [.. all, .. festive.Where(v => song is not null || !NamesSong(v))];
+        if (part is not null && song is not null && (track == PracticeTrack.Focused ? PartPlain : PartPlayful).TryGetValue(kind, out var partLines))
+            all = [.. all, .. partLines];
+        return all;
     }
 
     /// <summary>
@@ -248,10 +301,11 @@ public static class PracticeReminderCopy
     /// season's lines have joined while <paramref name="season"/> is on (for everyone); <c>{carol}</c> and <c>{song}</c>
     /// are <paramref name="song"/>, the singer's next song on the season's path. On the Midnight path's last day,
     /// <paramref name="lastNightLeft"/> (its drills the singer has left, having started it) makes an ordinary or "learning
-    /// waiting" reminder <see cref="HalloweenLastNight"/>.
+    /// waiting" reminder <see cref="HalloweenLastNight"/>. <paramref name="part"/> is the singer's part ("alto") on the
+    /// piece <paramref name="song"/> names, when both are known; its lines join the rotation then.
     /// </summary>
     public static ReminderText For(
-        PracticeReminderKind kind, PracticeTrack? track, int streak, int rotation, string? season, string? song, int? lastNightLeft = null)
+        PracticeReminderKind kind, PracticeTrack? track, int streak, int rotation, string? season, string? song, int? lastNightLeft = null, string? part = null)
     {
         if (season == FeatureFlag.Halloween && lastNightLeft is > 0
             && kind is PracticeReminderKind.Ordinary or PracticeReminderKind.LearningWaiting)
@@ -259,9 +313,9 @@ public static class PracticeReminderCopy
             var left = lastNightLeft == 1 ? "1 drill" : $"{lastNightLeft} drills";
             return new ReminderText(HalloweenLastNight.Title, HalloweenLastNight.Body.Replace("{left}", left, StringComparison.Ordinal));
         }
-        var variants = VariantsFor(kind, track, season, song);
+        var variants = VariantsFor(kind, track, season, song, part);
         var pick = variants[((rotation % variants.Count) + variants.Count) % variants.Count];
-        return new ReminderText(Fill(pick.Title, streak, song), Fill(pick.Body, streak, song));
+        return new ReminderText(Fill(pick.Title, streak, song, part), Fill(pick.Body, streak, song, part));
     }
 
     /// <summary>A rotation for the account on the day: the day number, offset by the account so a cohort does not all read the same line.</summary>
@@ -272,10 +326,11 @@ public static class PracticeReminderCopy
         => $"{text.Title} {text.Body}" is var words
            && (words.Contains("{carol}", StringComparison.Ordinal) || words.Contains("{song}", StringComparison.Ordinal));
 
-    private static string Fill(string template, int streak, string? song = null)
+    private static string Fill(string template, int streak, string? song = null, string? part = null)
         => template
             .Replace("{next}", (streak + 1).ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{n}", streak.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
             .Replace("{carol}", song ?? string.Empty, StringComparison.Ordinal)
-            .Replace("{song}", song ?? string.Empty, StringComparison.Ordinal);
+            .Replace("{song}", song ?? string.Empty, StringComparison.Ordinal)
+            .Replace("{part}", part ?? string.Empty, StringComparison.Ordinal);
 }

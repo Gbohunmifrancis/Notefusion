@@ -534,6 +534,43 @@ public class PracticeReminderTests
         Assert.Contains(PracticeReminderCopy.Playful.Values.SelectMany(v => v), t => t.Title.Contains("Doh"));
     }
 
+    [Fact]
+    public void A_part_and_its_piece_are_named_when_the_singer_has_one_and_never_otherwise()
+    {
+        const string song = "Hark the herald angels sing now"; // 31 characters, the longest a line names
+        Assert.Equal(31, song.Length);
+        foreach (var kind in new[] { PracticeReminderKind.Ordinary, PracticeReminderKind.LearningWaiting,
+                     PracticeReminderKind.FreezeReady, PracticeReminderKind.StreakAtRisk })
+        {
+            foreach (var track in new PracticeTrack?[] { PracticeTrack.Playful, PracticeTrack.Focused, null })
+            {
+                // Every rotation that can pick the part line fits a phone notification and leaves no placeholder.
+                var variants = PracticeReminderCopy.VariantsFor(kind, track, null, song, "soprano");
+                Assert.Contains(variants, v => v.Title.Contains("{part}") || v.Body.Contains("{part}"));
+                for (var i = 0; i < variants.Count; i++)
+                {
+                    foreach (var streak in new[] { 0, 1, 6, 9999 })
+                    {
+                        var text = PracticeReminderCopy.For(kind, track, streak, i, null, song, part: "soprano");
+                        Assert.True(text.Title.Length <= PracticeReminderCopy.MaxTitleLength, $"{kind} title too long: {text.Title}");
+                        Assert.True(text.Body.Length <= PracticeReminderCopy.MaxBodyLength, $"{kind} body too long: {text.Body}");
+                        Assert.DoesNotContain("{", text.Title + text.Body);
+                    }
+                }
+
+                // Without a part, no line names one.
+                Assert.DoesNotContain(PracticeReminderCopy.VariantsFor(kind, track, null, song),
+                    v => v.Title.Contains("{part}") || v.Body.Contains("{part}"));
+                Assert.DoesNotContain("soprano", PracticeReminderCopy.For(kind, track, 6, 0, null, song).Title
+                    + PracticeReminderCopy.For(kind, track, 6, 0, null, song).Body);
+            }
+        }
+
+        var words = PracticeReminderCopy.For(PracticeReminderKind.Ordinary, PracticeTrack.Playful, 3, 3, null, "Amazing Grace", part: "alto");
+        Assert.Contains("alto", words.Title + words.Body);
+        Assert.Contains("Amazing Grace", words.Title + words.Body);
+    }
+
     // ── GET/PUT /api/practice/reminders ──────────────────────────────────────
 
     [Fact]

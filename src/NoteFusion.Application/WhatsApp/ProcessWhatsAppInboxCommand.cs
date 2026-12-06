@@ -542,7 +542,10 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     /// </summary>
     private async Task PlaybackAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppIntent intent, CancellationToken ct)
     {
-        if (await _playback.LastSheetAsync(contact, _sender, ct) is not { } sheet)
+        // A reply to a sheet message plays that sheet's part; anything else plays the last sheet, as before.
+        var sheet = await _playback.SheetForReplyAsync(contact, row.RepliedToWaMessageId, _sender, ct)
+            ?? await _playback.LastSheetAsync(contact, _sender, ct);
+        if (sheet is null)
         {
             Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackNoSheet, WhatsAppPlayback.NoSheetKind, ct));
             return;

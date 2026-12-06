@@ -19,6 +19,7 @@ public sealed class WhatsAppMessageConfiguration : IEntityTypeConfiguration<What
         builder.Property(m => m.Direction).HasConversion<string>().HasMaxLength(8).IsRequired();
         builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(m => m.WaMessageId).HasMaxLength(WhatsAppMessage.WaMessageIdMaxLength);
+        builder.Property(m => m.RepliedToWaMessageId).HasMaxLength(WhatsAppMessage.RepliedToWaMessageIdMaxLength);
         builder.Property(m => m.Type).IsRequired().HasMaxLength(WhatsAppMessage.TypeMaxLength);
         builder.Property(m => m.Text).HasMaxLength(WhatsAppMessage.TextMaxLength);
         builder.Property(m => m.MediaId).HasMaxLength(WhatsAppMessage.MediaIdMaxLength);

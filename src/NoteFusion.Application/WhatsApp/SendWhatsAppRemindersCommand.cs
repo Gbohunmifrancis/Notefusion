@@ -31,6 +31,19 @@ public static class WhatsAppReminderRules
             : streak.Current < 2 ? PracticeReminderKind.Ordinary
             : streak.FreezeAvailable ? PracticeReminderKind.FreezeReady
             : PracticeReminderKind.StreakAtRisk;
+
+    /// <summary>A practice session's part letter ("S", "A", "T" or "B") as the voice's name, else null.</summary>
+    public static string? PartName(string? part) => part?.Trim().ToUpperInvariant() switch
+    {
+        "S" => "soprano",
+        "A" => "alto",
+        "T" => "tenor",
+        "B" => "bass",
+        _ => null,
+    };
+
+    /// <summary>The longest piece a reminder names, as the carols' lines already cap theirs.</summary>
+    public const int PieceMaxLength = 31;
 }
 
 /// <summary>
@@ -116,11 +129,14 @@ public sealed class SendWhatsAppRemindersCommandHandler : IRequestHandler<SendWh
                 continue;
 
             var streak = PracticeMath.Streak(days, today);
+            // The part to practise today: the part they last sang, on the piece it was on. None when they never
+            // sang a part, so the reminder falls back to its usual words.
+            var (part, piece) = await PartToPractiseAsync(userId, ct);
             Shared.Results.Result result;
             if (contact.InWindow(now))
             {
                 var words = PracticeReminderCopy.For(WhatsAppReminderRules.Kind(streak), user.PracticeTrack, streak.Current,
-                    PracticeReminderCopy.Rotation(userId, today, PracticeReminderSlot.Daily));
+                    PracticeReminderCopy.Rotation(userId, today, PracticeReminderSlot.Daily), season: null, song: piece, part: part);
                 result = await _reply.TextAsync(contact, WhatsAppReplies.Reminder(words.Title, words.Body, _settings.Site), ReminderKind, ct);
             }
             else if (_settings.ReminderTemplate.Length > 0)
@@ -144,6 +160,28 @@ public sealed class SendWhatsAppRemindersCommandHandler : IRequestHandler<SendWh
             sent++;
         }
         return sent;
+    }
+
+    /// <summary>The singer's part and its piece: their latest part take's voice, and the sheet it was on.</summary>
+    private async Task<(string? Part, string? Piece)> PartToPractiseAsync(Guid userId, CancellationToken ct)
+    {
+        var last = await _db.PracticeSessions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.Kind == PracticeKind.Part && s.Part != null)
+            .OrderByDescending(s => s.CreatedAtUtc)
+            .Select(s => new { s.Part, s.TranscriptionId })
+            .FirstOrDefaultAsync(ct);
+        if (last is null || WhatsAppReminderRules.PartName(last.Part) is not { } part)
+            return (null, null);
+        if (last.TranscriptionId is not { } transcriptionId)
+            return (part, null);
+        var title = await _db.Transcriptions.AsNoTracking()
+            .Where(t => t.Id == transcriptionId)
+            .Select(t => t.Title)
+            .FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(title))
+            return (part, null);
+        var piece = title.Trim();
+        return (part, piece.Length <= WhatsAppReminderRules.PieceMaxLength ? piece : piece[..WhatsAppReminderRules.PieceMaxLength]);
     }
 
     public static string FirstName(string fullName)

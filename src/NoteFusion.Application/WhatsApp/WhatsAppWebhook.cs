@@ -45,7 +45,8 @@ public sealed record WhatsAppInbound(
     string? MimeType,
     string? FileName,
     bool IsVoice,
-    string? PhoneNumberId);
+    string? PhoneNumberId,
+    string? RepliedToWaMessageId);
 
 /// <summary>A delivery report Meta sent about one of our messages.</summary>
 public sealed record WhatsAppStatusReport(string MessageId, string Status, string? ErrorCode, string? ErrorTitle);
@@ -113,6 +114,10 @@ public static class WhatsAppWebhookReader
                         continue;
 
                     var type = Str(m, "type") ?? "unknown";
+                    // A reply quotes the message it answers (context.id): a singer's "alto" to a sheet message.
+                    var repliedTo = m.TryGetProperty("context", out var context) && context.ValueKind == JsonValueKind.Object
+                        ? Str(context, "id")
+                        : null;
                     string? text = null, mediaId = null, mime = null, fileName = null;
                     var voice = false;
                     switch (type)
@@ -147,7 +152,7 @@ public static class WhatsAppWebhookReader
 
                     messages.Add(new WhatsAppInbound(
                         userKey.Trim(), contact.WaId ?? from, contact.Name, id.Trim(), SentAt(Str(m, "timestamp"), utcNow), type,
-                        text, mediaId, mime, fileName, voice, phoneNumberId));
+                        text, mediaId, mime, fileName, voice, phoneNumberId, repliedTo));
                 }
 
                 foreach (var s in Array(value, "statuses"))

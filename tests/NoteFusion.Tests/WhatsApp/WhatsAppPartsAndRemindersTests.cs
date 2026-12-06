@@ -11,6 +11,7 @@ using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
+using NoteFusion.Core.Solfa;
 using NoteFusion.Infrastructure.Billing;
 using NoteFusion.Shared.Results;
 
@@ -346,6 +347,37 @@ public class WhatsAppPartsAndRemindersTests
         var text = Assert.Single(w.Client.Texts).Body;
         Assert.Contains("https://notefusion.studio/app?view=practice", text);
         Assert.Empty(w.Client.Templates);
+    }
+
+    [Fact]
+    public async Task A_due_reminder_names_the_singers_part_and_its_piece()
+    {
+        using var w = new WhatsAppWorld();
+        var user = w.Account();
+        var sheet = new Transcription(user.Id, "Amazing Grace", new MusicalKey(0, KeyMode.Major), 92, "3/4", "<score/>", [], 0.9);
+        w.H.Db.Transcriptions.Add(sheet);
+        await w.H.Db.SaveChangesAsync();
+        // The part line is the last of the four Ordinary variants, so the day is picked so the rotation lands on it.
+        var day = new DateOnly(2026, 11, 20);
+        while ((day.DayNumber + user.Id.ToByteArray()[0]) % 4 != 3)
+            day = day.AddDays(1);
+        var yesterday = day.AddDays(-1);
+        w.H.Db.PracticeSessions.Add(PracticeSession.Record(user.Id, PracticeKind.Part, 85, 4, 0, 0, 0, 10,
+            new DateTime(yesterday.Year, yesterday.Month, yesterday.Day, 18, 0, 0, DateTimeKind.Utc), yesterday,
+            transcriptionId: sheet.Id, part: "A"));
+        await w.H.Db.SaveChangesAsync();
+        var at = new DateTime(day.Year, day.Month, day.Day, 18, 5, 0, DateTimeKind.Utc);
+        var contact = w.Contact(linkedTo: user.Id, lastSeen: at);
+        contact.RemindersOn(at);
+        await w.H.Db.SaveChangesAsync();
+        w.H.Clock.UtcNow = at;
+
+        Assert.Equal(1, await w.RemindAsync());
+
+        var text = Assert.Single(w.Client.Texts).Body;
+        Assert.Contains("alto", text);
+        Assert.Contains("Amazing Grace", text);
+        Assert.Contains("https://notefusion.studio/app?view=practice", text);
     }
 
     [Fact]

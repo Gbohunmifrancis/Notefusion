@@ -62,7 +62,8 @@ public sealed class IngestWhatsAppWebhookCommandHandler : IRequestHandler<Ingest
         foreach (var m in messages.OrderBy(m => m.SentAtUtc))
         {
             var row = WhatsAppMessage.Inbound(
-                contacts[m.UserKey].Id, m.WaMessageId, m.Type, m.Text, m.MediaId, m.MimeType, m.FileName, m.IsVoice, now);
+                contacts[m.UserKey].Id, m.WaMessageId, m.Type, m.Text, m.MediaId, m.MimeType, m.FileName, m.IsVoice, now,
+                m.RepliedToWaMessageId);
             _db.WhatsAppMessages.Add(row);
             try
             {

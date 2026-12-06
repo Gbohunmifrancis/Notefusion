@@ -43,6 +43,7 @@ public class WhatsAppMessage : BaseEntity
     private WhatsAppMessage() { } // EF Core
 
     public const int WaMessageIdMaxLength = 128;
+    public const int RepliedToWaMessageIdMaxLength = 128;
     public const int TypeMaxLength = 20;
     public const int TextMaxLength = 2000;
     public const int MediaIdMaxLength = 128;
@@ -59,6 +60,9 @@ public class WhatsAppMessage : BaseEntity
 
     /// <summary>Meta's message id ("wamid…"): unique, so a redelivered message is stored once.</summary>
     public string? WaMessageId { get; private set; }
+
+    /// <summary>Meta's id of the message this one replies to, when it quotes one (a singer's "alto" to a sheet message).</summary>
+    public string? RepliedToWaMessageId { get; private set; }
 
     /// <summary>Meta's message type (text, audio, image, document, interactive…) or, for an outgoing row, what we sent.</summary>
     public string Type { get; private set; } = string.Empty;
@@ -91,12 +95,13 @@ public class WhatsAppMessage : BaseEntity
 
     public static WhatsAppMessage Inbound(
         Guid contactId, string waMessageId, string type, string? text, string? mediaId, string? mimeType, string? fileName,
-        bool isVoice, DateTime utcNow)
+        bool isVoice, DateTime utcNow, string? repliedToWaMessageId = null)
         => new()
         {
             ContactId = Guard.AgainstEmpty(contactId),
             Direction = WhatsAppDirection.In,
             WaMessageId = Clip(Guard.NotNullOrWhiteSpace(waMessageId), WaMessageIdMaxLength),
+            RepliedToWaMessageId = Clip(repliedToWaMessageId, RepliedToWaMessageIdMaxLength),
             Type = Clip(string.IsNullOrWhiteSpace(type) ? "unknown" : type.Trim(), TypeMaxLength)!,
             Text = Clip(text, TextMaxLength),
             MediaId = Clip(mediaId, MediaIdMaxLength),
@@ -107,13 +112,15 @@ public class WhatsAppMessage : BaseEntity
             CreatedAtUtc = utcNow,
         };
 
-    /// <summary>A reply that went out: its kind and Meta's id for it, nothing of what it said.</summary>
-    public static WhatsAppMessage Outbound(Guid contactId, string type, string? waMessageId, DateTime utcNow)
+    /// <summary>A reply that went out: its kind and Meta's id for it, nothing of what it said. <paramref name="jobId"/>:
+    /// the job the message is about, when it is one (a sheet), so a reply to it finds its sheet.</summary>
+    public static WhatsAppMessage Outbound(Guid contactId, string type, string? waMessageId, DateTime utcNow, string? jobId = null)
         => new()
         {
             ContactId = Guard.AgainstEmpty(contactId),
             Direction = WhatsAppDirection.Out,
             WaMessageId = Clip(string.IsNullOrWhiteSpace(waMessageId) ? null : waMessageId, WaMessageIdMaxLength),
+            JobId = Clip(jobId, JobIdMaxLength),
             Type = Clip(Guard.NotNullOrWhiteSpace(type), TypeMaxLength)!,
             Status = WhatsAppMessageStatus.Replied,
             CreatedAtUtc = utcNow,

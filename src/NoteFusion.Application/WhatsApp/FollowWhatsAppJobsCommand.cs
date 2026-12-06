@@ -145,7 +145,8 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         var linkLine = row.IsPreview
             ? WhatsAppReplies.PreviewLinkLine(_settings.Site)
             : WhatsAppReplies.AccountLinkLine(_settings.Site, row.JobId!);
-        var sent = await _reply.TextAsync(contact, WhatsAppReplies.Sheet(done.Title, subtitle, lines, linkLine), "sheet", ct);
+        var sent = await _reply.TextAsync(contact, WhatsAppReplies.Sheet(done.Title, subtitle, lines, linkLine),
+            WhatsAppPlayback.SheetKind, ct, row.JobId);
         if (sent.IsFailure)
         {
             // Nothing went: the whole answer is tried again on the next run, three times in all.
@@ -166,7 +167,7 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         }
         if (pdf is not null)
             Log(row, await _reply.DocumentAsync(contact, WhatsAppDocument.FromBytes(pdf, "application/pdf"),
-                WhatsAppReplies.PdfFileName(done.Title), PdfCaption, "sheet_pdf", ct), "PDF");
+                WhatsAppReplies.PdfFileName(done.Title), PdfCaption, WhatsAppPlayback.SheetPdfKind, ct, row.JobId), "PDF");
 
         if (result.HymnMatch is { } hymn && !string.IsNullOrWhiteSpace(hymn.Url))
         {

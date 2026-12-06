@@ -66,6 +66,17 @@ public class WhatsAppWebhookTests
     }
 
     [Fact]
+    public async Task A_reply_keeps_which_message_it_answers()
+    {
+        using var w = new WhatsAppWorld();
+
+        Assert.Equal(1, await w.IngestAsync(Payloads.TextReply("wamid.R", "alto", "wamid.sheet.1")));
+
+        var row = await w.H.Db.WhatsAppMessages.SingleAsync(m => m.WaMessageId == "wamid.R");
+        Assert.Equal("wamid.sheet.1", row.RepliedToWaMessageId);
+    }
+
+    [Fact]
     public async Task A_redelivered_message_is_stored_once_and_a_status_report_stores_nothing()
     {
         using var w = new WhatsAppWorld();
@@ -227,6 +238,14 @@ internal static class Payloads
         => Envelope($$$"""
             "id":"{{{id}}}","timestamp":"{{{Stamp(WhatsAppWorld.Now)}}}","type":"text","text":{"body":{{{System.Text.Json.JsonSerializer.Serialize(body)}}} }
             """, phone, phoneNumberId);
+
+    /// <summary>A text message replying to another message, as Meta sends a quoted reply (context.id).</summary>
+    public static string TextReply(string id, string body, string repliedTo)
+        => Envelope($$$"""
+            "id":"{{{id}}}","timestamp":"{{{Stamp(WhatsAppWorld.Now)}}}","type":"text",
+            "context":{"from":"15550009999","id":"{{{repliedTo}}}"},
+            "text":{"body":{{{System.Text.Json.JsonSerializer.Serialize(body)}}} }
+            """);
 
     public static string Voice(string id)
         => Envelope($$$"""

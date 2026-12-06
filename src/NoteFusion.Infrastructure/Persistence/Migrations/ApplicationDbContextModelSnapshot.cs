@@ -4371,6 +4371,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("RepliedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("RepliedToWaMessageId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)

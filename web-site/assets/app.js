@@ -6319,7 +6319,7 @@
   }
 
   // ── The rehearsal kit (assets/rehearsal-kit.js): parts, a track for every voice, the parts PDF, one choir link ──
-  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/rehearsal-kit.js?v=1"];
+  var KIT_ASSETS = ["/assets/rehearsal-kit.css?v=1", "/assets/carol-tracks.js?v=1", "/assets/part-audio.js?v=1", "/assets/kit-rules.js?v=2", "/assets/choir-pack.js?v=1", "/assets/rehearsal-kit.js?v=1"];
   function openKit() {
     if (guest) { closeTool(); openAuth("register"); return; }
     if (!current || !current.result) return;
@@ -6335,6 +6335,7 @@
         track: track,
         writeParts: function () { return harmoniseCurrent().then(function (w) { return !!w; }); },
         partsPdf: renderPartsPdf,
+        partsPdfFile: partsPdfFile,
         choirLink: choirLink
       });
     };
@@ -6442,6 +6443,19 @@
     if (fonts === undefined || !window.jspdf) {
       return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return renderPartsPdf(lines, subtitle, a[0]); });
     }
+    buildPartsPdfDoc(lines, subtitle, fonts).save(baseName() + "-parts.pdf");
+  }
+
+  /** The parts PDF as a file, for the choir pack (assets/choir-pack.js): the same sheet, shared, not saved. */
+  function partsPdfFile(lines, subtitle, fonts) {
+    if (fonts === undefined || !window.jspdf) {
+      return Promise.all([pdfFonts(), ensureJsPdf()]).then(function (a) { return partsPdfFile(lines, subtitle, a[0]); });
+    }
+    var doc = buildPartsPdfDoc(lines, subtitle, fonts);
+    return Promise.resolve(new File([doc.output("blob")], baseName() + "-parts.pdf", { type: "application/pdf" }));
+  }
+
+  function buildPartsPdfDoc(lines, subtitle, fonts) {
     var src = current.result.source || current.source;
     var doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
     var F = pdfType(doc, fonts);
@@ -6472,7 +6486,7 @@
       doc.text(F.t("Rehearsal kit from NoteFusion · notefusion.studio"), margin, H - margin + 4);
       doc.text(p + " / " + pages, W - margin, H - margin + 4, { align: "right" });
     }
-    doc.save(baseName() + "-parts.pdf");
+    return doc;
   }
 
   /**
