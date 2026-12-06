@@ -9,11 +9,11 @@
 export type ListenKind = "melody" | "poly" | "chords";
 
 /**
- * The week's free take is cut at a minute (`FreeTier.UploadSeconds`, all the API reads of it), Pro's at six, the API's Pro
- * cap. A trial transcription has everything Pro has, its six minutes included, and so does a bought one.
+ * The week's free take is cut at a minute (`FreeTier.UploadSeconds`, all the API reads of it), Pro's at fifteen, the API's Pro
+ * cap. A trial transcription has everything Pro has, its fifteen minutes included, and so does a bought one.
  */
 export const FREE_TAKE_SECONDS = 60;
-export const PRO_TAKE_SECONDS = 360;
+export const PRO_TAKE_SECONDS = 900;
 
 /** What the overlay needs of the subscription (lib/subscription's state, or the same read off the DTO). */
 export interface AllowanceSource {
@@ -35,7 +35,7 @@ export interface ListenAllowance {
   freeLeft: number;
   freePerWeek: number;
   boughtLeft: number;
-  /** The trial left and its size (a take spends the trial first, with Pro's six minutes). */
+  /** The trial left and its size (a take spends the trial first, with Pro's fifteen minutes). */
   trialLeft: number;
   trialTotal: number;
   capSeconds: number;
@@ -60,8 +60,8 @@ export function listenAllowance(s: AllowanceSource): ListenAllowance {
 }
 
 /**
- * What the next take is cut at: Pro, a trial one or a bought one six minutes; the week's free one (spent before a bought
- * one) its first minute. The server not heard from yet: six, so no take is cut short on a guess (it reads what it allows).
+ * What the next take is cut at: Pro, a trial one or a bought one fifteen minutes; the week's free one (spent before a bought
+ * one) its first minute. The server not heard from yet: fifteen, so no take is cut short on a guess (it reads what it allows).
  */
 function takeCap(s: AllowanceSource, trialLeft: number): number {
   if (!s.known || s.isPro || trialLeft > 0) return PRO_TAKE_SECONDS;
@@ -87,7 +87,7 @@ export function nativeAllowance(a: ListenAllowance): ListenAllowance {
   return { ...a, freeLeft: a.trialLeft, freePerWeek: a.trialTotal };
 }
 
-/** "3:00", "6:00". */
+/** "3:00", "15:00". */
 export function formatTakeCap(seconds: number): string {
   const s = Math.max(0, Math.round(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

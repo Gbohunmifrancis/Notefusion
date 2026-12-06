@@ -116,7 +116,7 @@ const PRO_BENEFITS: {
   {
     icon: "song",
     title: "Whole songs",
-    desc: "Songs from a link or a recording, up to six minutes each, twenty a month. Hummed tunes are never counted.",
+    desc: "Songs from a link or a recording, up to fifteen minutes each, twenty a month. Hummed tunes are never counted.",
   },
   {
     icon: "parts",

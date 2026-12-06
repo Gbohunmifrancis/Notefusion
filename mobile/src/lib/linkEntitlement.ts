@@ -38,11 +38,11 @@ export function linkEntitlement(account: {
       kind: "send",
       line:
         trial === 1
-          ? "Uses the last of your trial: the whole song, up to six minutes."
-          : `Uses 1 of the ${trial} left in your trial: the whole song, up to six minutes.`,
+          ? "Uses the last of your trial: the whole song, up to fifteen minutes."
+          : `Uses 1 of the ${trial} left in your trial: the whole song, up to fifteen minutes.`,
     };
   }
-  if (boughtRemaining > 0) return { kind: "send", line: "Uses the song you bought: the whole song, up to six minutes." };
+  if (boughtRemaining > 0) return { kind: "send", line: "Uses the song you bought: the whole song, up to fifteen minutes." };
   if (credits === 0) return { kind: "buy", reason: "Your free preview is used." };
   return { kind: "send", line: "Free preview: the first 60 seconds of one song. Buy the whole song, or go Pro." };
 }

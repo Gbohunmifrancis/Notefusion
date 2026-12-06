@@ -18,7 +18,7 @@ export const MIN_SECONDS = 2;
 /** The handles never come closer than this, so a part they leave always passes. */
 export const MIN_GAP = 3;
 /** The longest part: what Pro reads of any recording. */
-export const MAX_SECONDS = 360;
+export const MAX_SECONDS = 900;
 /** How long a finished take's audio is kept on the device for Trim. */
 export const KEEP_MS = 24 * 60 * 60 * 1000;
 

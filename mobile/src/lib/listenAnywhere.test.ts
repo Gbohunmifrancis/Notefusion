@@ -55,26 +55,26 @@ test("the allowance the overlay reads: free, bought, Pro and not yet known", () 
 
   const bought = listenAllowance({ ...FREE, freeRemaining: 0, boughtRemaining: 1 });
   assert.equal(canStartTake(bought), true);
-  assert.equal(pillLine(bought), "1 bought left · up to 6:00", "a bought one is spent only when the free ones are gone, and reads six minutes");
+  assert.equal(pillLine(bought), "1 bought left · up to 15:00", "a bought one is spent only when the free ones are gone, and reads fifteen minutes");
 
   const pro = listenAllowance({ ...FREE, isPro: true, boughtRemaining: 4 });
   assert.equal(pro.capSeconds, PRO_TAKE_SECONDS);
   assert.equal(pro.boughtLeft, 0, "Pro spends no bought ones");
-  assert.equal(pillLine(pro), "Up to 6:00 · sends when you stop");
+  assert.equal(pillLine(pro), "Up to 15:00 · sends when you stop");
 
   const pro2 = listenAllowance({ ...FREE, isPro: true, freeTrialRemaining: 2 });
   assert.equal(pro2.trialLeft, 0, "Pro has no trial to spend");
 
   const unknown = listenAllowance({ ...FREE, known: false, freeRemaining: 0 });
   assert.equal(canStartTake(unknown), true, "the server not heard from: nothing is refused on a guess (the gates fail open too)");
-  assert.equal(pillLine(unknown), "Up to 6:00 · sends when you stop", "nor is a take cut short on a guess");
+  assert.equal(pillLine(unknown), "Up to 15:00 · sends when you stop", "nor is a take cut short on a guess");
 });
 
-test("the trial is spent first, with Pro's six minutes, and the shipped native side counts it as free", () => {
+test("the trial is spent first, with Pro's fifteen minutes, and the shipped native side counts it as free", () => {
   const trial = listenAllowance({ ...FREE, freeTrialRemaining: 2, freeRemaining: 0 });
   assert.equal(trial.capSeconds, PRO_TAKE_SECONDS);
   assert.equal(canStartTake(trial), true, "the trial left: the take starts though the week's free one is gone");
-  assert.equal(pillLine(trial), "Trial: 2 of 2 left · up to 6:00");
+  assert.equal(pillLine(trial), "Trial: 2 of 2 left · up to 15:00");
   const native = nativeAllowance(trial);
   assert.equal(native.freeLeft, 2);
   assert.equal(native.freePerWeek, 2);
@@ -85,13 +85,14 @@ test("the trial is spent first, with Pro's six minutes, and the shipped native s
 test("the caps and the Settings note", () => {
   assert.equal(formatTakeCap(180), "3:00");
   assert.equal(formatTakeCap(360), "6:00");
+  assert.equal(formatTakeCap(900), "15:00");
   assert.equal(formatTakeCap(65), "1:05");
   assert.equal(groupNote(listenAllowance(FREE)), "Each take is a transcription, like one from the Record screen. Free: 1 a week, up to 1:00 each, from the tile. The floating button and the notification are part of Pro.");
   assert.equal(
     groupNote(listenAllowance({ ...FREE, freeTrialRemaining: 2 })),
-    "Each take is a transcription, like one from the Record screen. Trial: 2 of 2 left, up to 6:00 each; then free: 1 a week, up to 1:00 each, from the tile. The floating button and the notification are part of Pro.",
+    "Each take is a transcription, like one from the Record screen. Trial: 2 of 2 left, up to 15:00 each; then free: 1 a week, up to 1:00 each, from the tile. The floating button and the notification are part of Pro.",
   );
-  assert.equal(groupNote(listenAllowance({ ...FREE, isPro: true })), "Each take is a transcription, like one from the Record screen. Pro: up to 6:00 each, no weekly limit. It stops by itself when the music does.");
+  assert.equal(groupNote(listenAllowance({ ...FREE, isPro: true })), "Each take is a transcription, like one from the Record screen. Pro: up to 15:00 each, no weekly limit. It stops by itself when the music does.");
 });
 
 test("setup goes microphone, notifications, display over other apps, and the button names the next one", () => {
