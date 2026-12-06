@@ -6,8 +6,9 @@ using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
-using NoteFusion.Core.Billing;
+using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Entities.Billing;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Support;
@@ -87,6 +88,7 @@ public sealed class ReferralTests
 
     private static async Task NotifyDone(TestHarness h, TranscriptionJob job, bool standIn = false)
     {
+        await h.Db.SaveChangesAsync();
         var done = await new NotifyTranscriptionReadyCommandHandler(
                 h.Db, Worker(job, Result(standIn)), h.Clock, h.Push,
                 Substitute.For<ITranscriptionNotifier>(), h.WebPush, h.QuotaGate, h.Backing)
@@ -270,7 +272,7 @@ public sealed class ReferralTests
         h.Db.Plans.Add(Plan.Create(
             planId, "choir_monthly_ngn", "NoteFusion Choir (Monthly)", 2_500_000, "NGN",
             BillingInterval.Monthly, 25));
-        var choir = Choir.Start(
+        var choir = NoteFusion.Core.Entities.Choir.Start(
             director.Id, "Lagos Choir", ChoirAccess.NewInviteCode(), planId,
             25, PaymentProvider.Paystack, Now, Now.AddMonths(1), Now);
         h.Db.Choirs.Add(choir);

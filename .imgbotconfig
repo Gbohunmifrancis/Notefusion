@@ -1,6 +1,8 @@
 {
   "ignoredFiles": [
     "web-site/assets/icons.svg",
-    "web-site/assets/practice-art/*"
+    "web-site/assets/practice-art/*",
+    "web-site/assets/sample-staff-*.svg",
+    "mobile/assets/icons-src/*"
   ]
 }
