@@ -2223,6 +2223,8 @@ export interface AdminUserRow {
   country: string | null;
   /** Leads or sings in a choir whose plan is running. */
   inChoir: boolean;
+  /** Flagged on a phone or browser another account used (SharedDeviceFlag, either side). */
+  sameDevice?: boolean;
 }
 
 export interface AdminSubscription {

@@ -156,7 +156,8 @@ public sealed class GetAdminUsersQueryHandler
                 u.Role == UserRole.Admin || u.IsInternal,
                 u.Country,
                 _db.Choirs.Any(c => c.CurrentPeriodEndUtc > now
-                    && (c.OwnerId == u.Id || _db.ChoirMembers.Any(m => m.ChoirId == c.Id && m.UserId == u.Id)))))
+                    && (c.OwnerId == u.Id || _db.ChoirMembers.Any(m => m.ChoirId == c.Id && m.UserId == u.Id))),
+                _db.SharedDeviceFlags.Any(f => f.UserId == u.Id || f.OtherUserId == u.Id)))
             .ToListAsync(cancellationToken);
 
         var counts = await TranscriptionCounts.ForUsersAsync(_db, items.Select(i => i.Id).ToList(), cancellationToken);

@@ -113,6 +113,9 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case WhatsAppMessage { Direction: WhatsAppDirection.In }: // someone messaged the WhatsApp number
                     staged.Work.Add(Work.WhatsApp);
                     break;
+                case AccountDevice: // an account on a phone or browser: is another account on it?
+                    staged.Work.Add(Work.SharedDevices);
+                    break;
                 case User or TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;

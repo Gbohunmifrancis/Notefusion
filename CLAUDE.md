@@ -1762,6 +1762,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
   (web `renderReferralPanel`, phone `ProfileScreen` "Invite singers") and carry a pending code through sign-up by email
   or Google (web `nf.web.ref`, 30 days; phone `pendingReferralStore`).
+- Same device (`Application/Admin/SharedDevices/SharedDevices.cs`, migration `SharedDeviceFlags`): every sign-up and
+  sign-in writes the request's device hash (`X-Device-Id`, hashed as everywhere: `AccountDevice`, `account_devices`;
+  `AccountDeviceLog.Note` from `RegisterCommand` and `TokenIssuer.IssueForSignIn`), which rings `SharedDeviceWorker`
+  (`Work.SharedDevices`, else every 2 min; its first look after a start reads `SharedDeviceAlerts__LookBackDays` 90 back).
+  `CheckSharedDevicesCommand` matches each device seen since the last look (sign-ins, jobs' `DeviceFingerprint`, app and
+  signed-in website events) against every account that ever used it, from all four; each pair is a `SharedDeviceFlag`
+  (unique newer + older account, at most 10 older a newer one, `SameName` when the names have the same words, accents and
+  case aside), admins and team accounts left out on both sides. A newer account made within `__AlertWithinHours` (24) is
+  told at once to every admin's console (web push) and phone ("Same name, same device: new account" / "New account on a
+  used device", the account's page; a phone that hides names gets none; more than 3 in one look are one summary), claimed
+  before it is sent; an older pair is flagged quietly. The console: a "Same device" badge in Users (`AdminUserRowDto.
+  SameDevice`, the phone admin's too) and the account page's Same device card (`GET /api/admin/users/{id}/same-device`).
+  `SharedDeviceAlerts__Enabled=false` stops it. The privacy policy says so.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in

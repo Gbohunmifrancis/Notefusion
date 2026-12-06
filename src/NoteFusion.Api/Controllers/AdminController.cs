@@ -223,6 +223,11 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> LegalHold(Guid id, LegalHoldBody body, CancellationToken ct)
         => HandleNoContent(await _sender.Send(new SetLegalHoldCommand(id, body.Hold, body.Reason), ct));
 
+    /// <summary>The other accounts flagged on this account's phone or browser (SharedDevices), newest first.</summary>
+    [HttpGet("users/{id:guid}/same-device")]
+    public async Task<IActionResult> SameDevice(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new NoteFusion.Application.Admin.SharedDevices.GetSameDeviceAccountsQuery(id), ct));
+
     /// <summary>An account's referrals: its code and whether it is frozen, who invited it, and the people it invited with their checks.</summary>
     [HttpGet("users/{id:guid}/referrals")]
     public async Task<IActionResult> Referrals(Guid id, CancellationToken ct)

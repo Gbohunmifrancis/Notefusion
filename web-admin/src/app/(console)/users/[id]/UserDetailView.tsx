@@ -37,6 +37,7 @@ import {
   extendSubscription,
   getJourney,
   getNotesFlags,
+  getSameDeviceAccounts,
   getUserReferrals,
   getTranscriptionLog,
   getUserAccount,
@@ -967,6 +968,44 @@ function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
   );
 }
 
+/**
+ * Other accounts seen on this account's phone or browser (`SharedDeviceFlag`): at sign-up, a sign-in, a transcription or
+ * the app's and website's events. Shown only when there are some, as one person making accounts for more free use is
+ * the commonest reason; a family sharing a phone is the other.
+ */
+function SameDeviceCard({ userId }: { userId: string }) {
+  const offset = getReportingOffset();
+  const state = useQuery({ queryKey: ["user-same-device", userId], queryFn: ({ signal }) => getSameDeviceAccounts(userId, signal) });
+  const others = state.data ?? [];
+  if (others.length === 0) return null;
+
+  return (
+    <Card
+      title="Same device"
+      hint="Accounts seen on this account's phone or browser. Often one person making more accounts for more free transcriptions; sometimes a family sharing a phone."
+    >
+      <ul className="divide-y divide-border rounded-md border border-warning/40 text-[13px]">
+        {others.map((o) => (
+          <li key={o.userId} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <Link href={`/users/${o.userId}`} className="font-medium text-foreground hover:underline">
+                {o.fullName || o.email}
+              </Link>
+              <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                {o.email} · joined {formatInstantDateTime(o.joinedAtUtc, offset)}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+              {o.sameName && <Badge tone="warning">Same name</Badge>}
+              <Badge>{o.newer ? "Made after this one" : "Made before this one"}</Badge>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** What an invited account's freeze reason may run to (`User.ReferralFrozenReasonMaxLength`). */
 const REFERRAL_REASON_MAX = 300;
 
@@ -1511,6 +1550,7 @@ export function UserDetailView({ id }: { id: string }) {
               />
             </div>
 
+            <SameDeviceCard userId={loaded.id} />
             <NotesCard user={loaded} ask={setConfirm} perform={perform} />
             <ReferralsCard user={loaded} ask={setConfirm} perform={perform} />
             <PaymentsCard user={loaded} offset={offset} />

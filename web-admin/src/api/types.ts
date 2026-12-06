@@ -379,6 +379,8 @@ export interface AdminUserRow {
   isGiftedPro: boolean;
   /** Leads or sings in a choir whose plan is running. */
   inChoir?: boolean;
+  /** Flagged on a phone or browser another account used (either the newer or the older of the pair). */
+  sameDevice?: boolean;
 }
 
 export interface PagedResult<T> {
@@ -2498,6 +2500,18 @@ export interface ActivityFeedFilters {
   from?: string;
   to?: string;
   client?: "phone" | "web";
+}
+
+/** `GET /api/admin/users/{id}/same-device`: another account flagged on this account's phone or browser. */
+export interface AdminSameDeviceAccount {
+  userId: string;
+  fullName: string;
+  email: string;
+  joinedAtUtc: string;
+  sameName: boolean;
+  /** That account was made after this one. */
+  newer: boolean;
+  detectedAtUtc: string;
 }
 
 /** One reason an invited account does not count (yet) towards its referrer (`ReferralChecks`). */

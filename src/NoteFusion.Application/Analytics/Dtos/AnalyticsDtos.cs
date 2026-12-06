@@ -352,7 +352,9 @@ public sealed record AdminUserRowDto(
     /// <summary>The account's stored ISO country code, when known.</summary>
     string? Country = null,
     /// <summary>Leads or sings in a choir whose plan is running (the phone admin's violet Choir badge).</summary>
-    bool InChoir = false);
+    bool InChoir = false,
+    /// <summary>Flagged on a phone or browser another account used (<c>SharedDeviceFlag</c>, either side).</summary>
+    bool SameDevice = false);
 
 /// <summary>A page of results plus the total, so the client can render "showing 1-25 of 340".</summary>
 public sealed record PagedResultDto<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount)

@@ -48,6 +48,8 @@ public interface IApplicationDbContext
     DbSet<WebEvent> WebEvents { get; }
     DbSet<AppEvent> AppEvents { get; }
     DbSet<UserActivity> UserActivities { get; }
+    DbSet<AccountDevice> AccountDevices { get; }
+    DbSet<SharedDeviceFlag> SharedDeviceFlags { get; }
 
     /// <summary>Every transcription asked for, saved or not: what was sent and how it ended; the activity log.</summary>
     DbSet<TranscriptionLog> TranscriptionLogs { get; }
