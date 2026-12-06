@@ -16,7 +16,7 @@ import { StateView } from "@/components/StateView";
 import { useChartPalette } from "@/lib/chart";
 import { addDays, formatRelative, reportingToday } from "@/lib/format";
 import { getReportingOffset } from "@/lib/reporting";
-import { withFlag } from "@/lib/countryFlag";
+import { CountryCode } from "@/components/CountryFlag";
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -81,7 +81,7 @@ function Leaderboard({ users, compact = false }: { users: EngagedUser[]; compact
                     {u.fullName || u.email}
                   </Link>
                   {u.isPro && <Badge tone="premium">Pro</Badge>}
-                  {u.country && <span className="text-[11px] text-muted-foreground">{withFlag(u.country)}</span>}
+                  {u.country && <span className="text-[11px] text-muted-foreground"><CountryCode code={u.country} /></span>}
                 </div>
                 {!compact && <div className="truncate text-[11px] text-muted-foreground">{u.email}</div>}
               </td>

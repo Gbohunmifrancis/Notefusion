@@ -2512,6 +2512,7 @@ export interface AdminSameDeviceAccount {
   /** That account was made after this one. */
   newer: boolean;
   detectedAtUtc: string;
+  status: "active" | "suspended" | "closed";
 }
 
 /** One reason an invited account does not count (yet) towards its referrer (`ReferralChecks`). */

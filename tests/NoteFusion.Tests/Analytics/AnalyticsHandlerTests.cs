@@ -341,6 +341,25 @@ public class AnalyticsHandlerTests
     }
 
     [Fact]
+    public async Task Sorted_by_last_seen_whoever_is_online_comes_first()
+    {
+        using var h = new TestHarness(Now);
+        await SeedUser(h, "online@example.com", Now.AddDays(-40));
+        await SeedUser(h, "brand-new@example.com", Now.AddMinutes(-1)); // never seen: falls back to when it was made
+        await SeedUser(h, "earlier@example.com", Now.AddDays(-10));
+        var users = h.Db.Users.ToDictionary(u => u.Email);
+        users["online@example.com"].MarkSeen(Now.AddMinutes(-4));
+        users["earlier@example.com"].MarkSeen(Now.AddHours(-1));
+        await h.Db.SaveChangesAsync();
+
+        var emails = (await new GetAdminUsersQueryHandler(h.Db, h.Clock)
+                .Handle(new GetAdminUsersQuery(Sort: "lastSeen"), default))
+            .Value.Items.Select(i => i.Email).ToList();
+
+        Assert.Equal(["online@example.com", "brand-new@example.com", "earlier@example.com"], emails);
+    }
+
+    [Fact]
     public async Task The_user_list_reports_each_users_transcription_count()
     {
         using var h = new TestHarness(Now);

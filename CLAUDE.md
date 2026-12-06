@@ -275,7 +275,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `AdminPaymentAlert` (`PaymentAlertWorker`, 60 s) or a `BlogGenerationRun` (`BlogDraftWorker`, 60 s), and tells the
   console's live notices (`AdminLiveFeed`, stream `GET /api/admin/analytics/live/events`; web-admin `lib/liveFeed`) of a new
   account, job, preview or payment and of someone coming online (`LastSeenMiddleware`): the console fetches `live` then,
-  hidden tabs included, instead of every 15 s. One stream per tab: the Users page follows the same `changed` (and looks every 2 min for
+  hidden tabs included, instead of every 15 s. One stream per tab: the Users page (sorted by last seen, whoever is online first, unless Newest accounts is picked;
+  a country is its flag picture, `components/CountryFlag`, `public/flags` from country-flag-icons, MIT, as Windows draws no flag
+  emoji) follows the same `changed` (and looks every 2 min for
   those who left), and a drafting batch's every move is its `blog` event (Recent drafting, a batch's progress).
   Every console page stays current without a reload: `lib/liveRefresh` (mounted once in the shell) has the queries that
   show what `changed` or `attention` can move read again (only those on screen fetch; a burst is one round per 4 s). The console's look follows the app's (Dec 2026): shadcn Buttons are the phone's
@@ -1773,7 +1775,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   told at once to every admin's console (web push) and phone ("Same name, same device: new account" / "New account on a
   used device", the account's page; a phone that hides names gets none; more than 3 in one look are one summary), claimed
   before it is sent; an older pair is flagged quietly. The console: a "Same device" badge in Users (`AdminUserRowDto.
-  SameDevice`, the phone admin's too) and the account page's Same device card (`GET /api/admin/users/{id}/same-device`).
+  SameDevice`, the phone admin's too) and the account page's Same device card first on the page (`GET /api/admin/users/{id}/same-device`, each
+  account's `status`), with Suspend on each linked account and Suspend all (them and this one, one confirmation, the fresh
+  unlock's minute) beside them.
   `SharedDeviceAlerts__Enabled=false` stops it. The privacy policy says so.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five

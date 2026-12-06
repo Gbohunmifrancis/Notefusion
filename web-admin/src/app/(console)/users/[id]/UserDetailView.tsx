@@ -100,7 +100,7 @@ import {
 import { PAYMENT_TONES } from "@/lib/payments";
 import { getReportingOffset } from "@/lib/reporting";
 import { TBODY, TD, TH } from "@/lib/tableClasses";
-import { withFlag } from "@/lib/countryFlag";
+import { CountryCode } from "@/components/CountryFlag";
 
 /**
  * How long an access token that was already handed out stays valid. It mirrors
@@ -268,7 +268,7 @@ function IdentityCard({ user, offset }: { user: AdminUserDetail; offset: number 
           </span>
         </Field>
         <Field label="Phone">{user.phoneNumber ?? UNKNOWN}</Field>
-        <Field label="Country">{user.country ? withFlag(user.country) : UNKNOWN}</Field>
+        <Field label="Country">{user.country ? <CountryCode code={user.country} /> : UNKNOWN}</Field>
         <Field label="Inbox">
           <span
             className="break-all"
@@ -971,13 +971,62 @@ function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
 /**
  * Other accounts seen on this account's phone or browser (`SharedDeviceFlag`): at sign-up, a sign-in, a transcription or
  * the app's and website's events. Shown only when there are some, as one person making accounts for more free use is
- * the commonest reason; a family sharing a phone is the other.
+ * the commonest reason; a family sharing a phone is the other. Each can be suspended here, or all of them with this
+ * one in a single confirmation: the alert for a new account on a used device opens this page.
  */
-function SameDeviceCard({ userId }: { userId: string }) {
+function SameDeviceCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
   const offset = getReportingOffset();
-  const state = useQuery({ queryKey: ["user-same-device", userId], queryFn: ({ signal }) => getSameDeviceAccounts(userId, signal) });
+  const state = useQuery({ queryKey: ["user-same-device", user.id], queryFn: ({ signal }) => getSameDeviceAccounts(user.id, signal) });
   const others = state.data ?? [];
   if (others.length === 0) return null;
+
+  const thisActive = user.isActive && !user.closedAtUtc;
+  const toSuspend = [
+    ...(thisActive ? [{ id: user.id, name: user.fullName || user.email }] : []),
+    ...others.filter((o) => o.status === "active").map((o) => ({ id: o.userId, name: o.fullName || o.email })),
+  ];
+
+  const suspendOne = (id: string, name: string, email: string) =>
+    ask({
+      title: `Suspend ${name}`,
+      body: (
+        <p>
+          <span className="font-semibold text-foreground">{email}</span> will not be able to sign in, and every session it
+          has open is ended. Nothing is deleted; Reactivate on its page lets it back in.
+        </p>
+      ),
+      confirmLabel: "Suspend account",
+      confirmIdentity: true,
+      tone: "danger",
+      noteLabel: "Why (optional)",
+      onConfirm: perform("Account suspended.", (note) => suspendUser(id, note ?? "Same device")),
+    });
+
+  const suspendAll = () =>
+    ask({
+      title: `Suspend all ${toSuspend.length} accounts`,
+      body: (
+        <>
+          <p>These accounts will not be able to sign in, and every session they have open is ended:</p>
+          <ul className="list-disc pl-5">
+            {toSuspend.map((a) => (
+              <li key={a.id} className="font-semibold text-foreground">
+                {a.name}
+              </li>
+            ))}
+          </ul>
+          <p>Nothing is deleted; Reactivate on each account's page lets it back in.</p>
+        </>
+      ),
+      confirmLabel: `Suspend ${toSuspend.length} accounts`,
+      confirmIdentity: true,
+      tone: "danger",
+      noteLabel: "Why (optional)",
+      onConfirm: perform(`${toSuspend.length} accounts suspended.`, async (note) => {
+        // One after another inside the minute the confirmation is fresh for; a refusal stops here and the dialog says why.
+        for (const a of toSuspend) await suspendUser(a.id, note ?? "Same device");
+      }),
+    });
 
   return (
     <Card
@@ -986,7 +1035,7 @@ function SameDeviceCard({ userId }: { userId: string }) {
     >
       <ul className="divide-y divide-border rounded-md border border-warning/40 text-[13px]">
         {others.map((o) => (
-          <li key={o.userId} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+          <li key={o.userId} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <Link href={`/users/${o.userId}`} className="font-medium text-foreground hover:underline">
                 {o.fullName || o.email}
@@ -998,10 +1047,32 @@ function SameDeviceCard({ userId }: { userId: string }) {
             <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
               {o.sameName && <Badge tone="warning">Same name</Badge>}
               <Badge>{o.newer ? "Made after this one" : "Made before this one"}</Badge>
+              {o.status === "active" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={`${ACTION} ${TONES.danger.className}`}
+                  onClick={() => suspendOne(o.userId, o.fullName || o.email, o.email)}
+                >
+                  <UserX className="size-3.5" aria-hidden="true" />
+                  Suspend
+                </Button>
+              ) : (
+                <Badge tone="danger">{o.status === "closed" ? "Closed" : "Suspended"}</Badge>
+              )}
             </div>
           </li>
         ))}
       </ul>
+      {toSuspend.length > 1 && (
+        <div className="mt-3 flex justify-end">
+          <Button type="button" variant="outline" className={`${ACTION} ${TONES.danger.className}`} onClick={suspendAll}>
+            <UserX className="size-3.5" aria-hidden="true" />
+            Suspend all {toSuspend.length}
+            {thisActive ? ", this one included" : ""}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -1531,6 +1602,7 @@ export function UserDetailView({ id }: { id: string }) {
               </p>
             )}
 
+            <SameDeviceCard user={loaded} ask={setConfirm} perform={perform} />
             <IdentityCard user={loaded} offset={offset} />
 
             <div className="grid gap-5 xl:grid-cols-2">
@@ -1550,7 +1622,6 @@ export function UserDetailView({ id }: { id: string }) {
               />
             </div>
 
-            <SameDeviceCard userId={loaded.id} />
             <NotesCard user={loaded} ask={setConfirm} perform={perform} />
             <ReferralsCard user={loaded} ask={setConfirm} perform={perform} />
             <PaymentsCard user={loaded} offset={offset} />

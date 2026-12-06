@@ -213,8 +213,15 @@ public class SharedDeviceTests
         Assert.Equal(second.Id, other.UserId);
         Assert.True(other.Newer);
         Assert.True(other.SameName);
+        Assert.Equal("active", other.Status);
         var forSecond = (await new GetSameDeviceAccountsQueryHandler(h.Db).Handle(new GetSameDeviceAccountsQuery(second.Id), default)).Value;
         Assert.False(Assert.Single(forSecond).Newer);
+
+        // A suspended account says so, so the console offers Suspend only where it would do something.
+        second.Suspend();
+        await h.Db.SaveChangesAsync();
+        var afterSuspend = (await new GetSameDeviceAccountsQueryHandler(h.Db).Handle(new GetSameDeviceAccountsQuery(first.Id), default)).Value;
+        Assert.Equal("suspended", Assert.Single(afterSuspend).Status);
 
         var rows = (await new GetAdminUsersQueryHandler(h.Db, h.Clock)
             .Handle(new GetAdminUsersQuery(Page: 1, PageSize: 20), default)).Value.Items;

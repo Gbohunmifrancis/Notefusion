@@ -17,7 +17,7 @@ import { StatStrip, StatTile } from "@/components/StatStrip";
 import { StateView } from "@/components/StateView";
 import { addDays, changeAgainst, formatCount, formatRelative, reportingToday } from "@/lib/format";
 import { getReportingOffset } from "@/lib/reporting";
-import { withFlag } from "@/lib/countryFlag";
+import { CountryCode } from "@/components/CountryFlag";
 
 /* What customers did in a window, against the one before: how many actions and people, phone against web, a day at a
  * time, the hours they are about (West Africa Time), what they do most, the phone screens they open and who is most
@@ -105,7 +105,7 @@ function TopPeople({ d }: { d: ActivityInsights }) {
               {p.name || p.email || "Account"}
             </Link>
             <p className="truncate text-[11.5px] text-faint">
-              {p.country ? `${withFlag(p.country)} · ` : ""}mostly {p.topAction ?? "—"} · last {formatRelative(p.lastAtUtc, now)}
+              {p.country && <><CountryCode code={p.country} /> · </>}mostly {p.topAction ?? "—"} · last {formatRelative(p.lastAtUtc, now)}
             </p>
           </div>
           <div className="shrink-0 text-right">

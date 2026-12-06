@@ -336,8 +336,10 @@ public static class SharedDeviceAlertCopy
 }
 
 /// <summary>Another account on this account's phone or browser, for the console's account page.</summary>
+/// <param name="Status">"active", "suspended" or "closed", so the console offers Suspend only where it would do something.</param>
 public sealed record AdminSameDeviceAccountDto(
-    Guid UserId, string FullName, string Email, DateTime JoinedAtUtc, bool SameName, bool Newer, DateTime DetectedAtUtc);
+    Guid UserId, string FullName, string Email, DateTime JoinedAtUtc, bool SameName, bool Newer, DateTime DetectedAtUtc,
+    string Status);
 
 /// <summary>The accounts flagged on the same device as <paramref name="UserId"/>, either side of the pair.</summary>
 public sealed record GetSameDeviceAccountsQuery(Guid UserId) : IRequest<Result<IReadOnlyList<AdminSameDeviceAccountDto>>>;
@@ -358,7 +360,7 @@ public sealed class GetSameDeviceAccountsQueryHandler
             .ToListAsync(ct);
         var others = flags.Select(f => f.UserId == request.UserId ? f.OtherUserId : f.UserId).Distinct().ToList();
         var users = await _db.Users.AsNoTracking().Where(u => others.Contains(u.Id))
-            .Select(u => new { u.Id, u.FullName, u.Email, u.CreatedAt })
+            .Select(u => new { u.Id, u.FullName, u.Email, u.CreatedAt, u.IsActive, u.ClosedAtUtc })
             .ToDictionaryAsync(u => u.Id, ct);
 
         IReadOnlyList<AdminSameDeviceAccountDto> list = flags
@@ -368,7 +370,8 @@ public sealed class GetSameDeviceAccountsQueryHandler
             .Select(g => g.First())
             .Select(x => new AdminSameDeviceAccountDto(
                 x.Other, users[x.Other].FullName, users[x.Other].Email, users[x.Other].CreatedAt,
-                x.Flag.SameName, x.Flag.OtherUserId == request.UserId, x.Flag.DetectedAtUtc))
+                x.Flag.SameName, x.Flag.OtherUserId == request.UserId, x.Flag.DetectedAtUtc,
+                users[x.Other].ClosedAtUtc is not null ? "closed" : users[x.Other].IsActive ? "active" : "suspended"))
             .OrderByDescending(d => d.JoinedAtUtc)
             .ToList();
         return Result.Success(list);
