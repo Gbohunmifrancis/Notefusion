@@ -23,6 +23,8 @@ public sealed class ChoirConfiguration : IEntityTypeConfiguration<Choir>
         builder.Property(c => c.CurrentPeriodEndUtc).IsRequired();
         builder.Property(c => c.CreatedAtUtc).IsRequired();
         builder.Property(c => c.UpdatedAtUtc).IsRequired();
+        // When the choir's free month for bringing a whole choir was granted; null while unearned.
+        builder.Property(c => c.ReferralRewardGrantedAtUtc);
 
         // Two payments for one choir fulfilled at once must both stack (see PaymentFulfillment).
         builder.Property(c => c.Version).IsRequired().IsConcurrencyToken();

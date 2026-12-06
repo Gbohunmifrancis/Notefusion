@@ -8,6 +8,7 @@ import { useReminderSync } from '../lib/practiceReminder';
 import { navigationRef, useNotificationDeepLink } from '../lib/notificationLink';
 import { useListenDeepLink } from '../lib/listenLink';
 import { useChoirDeepLink } from '../lib/choirLink';
+import { useReferralDeepLink } from '../lib/referralLink';
 import { logScreenView } from '../lib/analytics';
 import * as Sentry from '@sentry/react-native';
 import { SplashScreen } from '../screens/SplashScreen';
@@ -90,6 +91,11 @@ export function RootNavigator() {
 
   // A choir invite, notefusion://join/CODE: same hold, to the My choir screen with the code filled in.
   useChoirDeepLink(Boolean(user) && !initializing && !themeLoading);
+
+  // A referral invite, notefusion://invite/CODE: same hold, to Register with the code filled in.
+  // Signed in, the code is not kept: attribution happens at sign-up, and an account that already
+  // exists has nothing to attribute.
+  useReferralDeepLink(!initializing && !themeLoading, Boolean(user));
 
   // "There's a newer version in the store" — checked here rather than on a screen because it has
   // to reach whichever screen the user happens to be on, and because the blocking case must not

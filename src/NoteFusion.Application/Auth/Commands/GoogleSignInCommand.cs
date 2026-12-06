@@ -5,6 +5,7 @@ using NoteFusion.Application.Auth.Dtos;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -15,13 +16,20 @@ namespace NoteFusion.Application.Auth.Commands;
 /// one endpoint because the client cannot know which it is: Google returns the same token either
 /// way, and asking the user to pick would be a question only the server can answer.
 /// </summary>
-public sealed record GoogleSignInCommand(string IdToken) : IRequest<Result<LoginResponse>>;
+public sealed record GoogleSignInCommand(
+    string IdToken,
+    /// <summary>
+    /// An invite code from a singer who shared theirs (see <c>ReferralRewards</c>). Only read when the
+    /// token creates a new account; an unknown code signs up exactly as if none had been given.
+    /// </summary>
+    string? ReferralCode = null) : IRequest<Result<LoginResponse>>;
 
 public sealed class GoogleSignInCommandValidator : AbstractValidator<GoogleSignInCommand>
 {
     public GoogleSignInCommandValidator()
     {
         RuleFor(x => x.IdToken).NotEmpty();
+        RuleFor(x => x.ReferralCode).MaximumLength(40).When(x => x.ReferralCode is not null);
     }
 }
 
@@ -90,6 +98,10 @@ public sealed class GoogleSignInCommandHandler : IRequestHandler<GoogleSignInCom
             // user agent, the phone app does not. Google sign-ups left this empty, so the console's
             // "signed up from" could not place them.
             user.RecordSignupSource(_clientApp?.Current switch { "web" => "web", "app" => "mobile", _ => null });
+            // Whose invite code this account came on, when it names someone (unknown codes, the account's
+            // own and the same inbox all leave it unattributed, silently). Only a new account: a returning
+            // user signing in with Google gains no referrer.
+            await ReferralRewards.AttributeAsync(_db, user, request.ReferralCode, cancellationToken);
             _db.Users.Add(user);
         }
         else

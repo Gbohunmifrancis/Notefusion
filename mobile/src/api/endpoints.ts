@@ -63,6 +63,8 @@ import type {
   PracticeProgress,
   PracticeReminders,
   PracticeTrack,
+  ReferralStatus,
+  ReferralValidation,
   RegistrationResponse,
   SavedTranscription,
   ShareLink,
@@ -90,14 +92,16 @@ export const authApi = {
   /**
    * Creates the account and mails a six-digit code. Returns no session — the caller
    * must send the returned email to `verifyEmail` with the code before there are tokens.
+   * `referralCode` is the singer whose invite brought this account, when one did.
    */
-  register: (fullName: string, email: string, password: string) =>
+  register: (fullName: string, email: string, password: string, referralCode?: string) =>
     api
       .post<RegistrationResponse>("/api/auth/register", {
         fullName,
         email,
         password,
         source: "mobile",
+        ...(referralCode ? { referralCode } : {}),
       })
       .then((r) => r.data),
 
@@ -124,11 +128,15 @@ export const authApi = {
 
   /**
    * Signs in with a Google ID token. Serves sign-up and sign-in alike — the server
-   * creates the account the first time it sees the Google subject.
+   * creates the account the first time it sees the Google subject. `referralCode` is
+   * the singer whose invite brought this account, when one did and the account is new.
    */
-  google: (idToken: string) =>
+  google: (idToken: string, referralCode?: string) =>
     api
-      .post<LoginResponse>("/api/auth/google", { idToken })
+      .post<LoginResponse>("/api/auth/google", {
+        idToken,
+        ...(referralCode ? { referralCode } : {}),
+      })
       .then((r) => r.data),
 
   logout: (refreshToken: string) =>
@@ -961,6 +969,20 @@ export const choirApi = {
 
   /** Takes a sheet out of the choir's library. */
   unshare: (id: string) => api.delete(`/api/choirs/mine/sheets/${id}`).then(() => libraryChanged()),
+};
+
+/**
+ * The referral programme. `mine` is the caller's code, invite link and rewards so far;
+ * `validate` names only the first name behind a code, so a sign-up link can say who invited
+ * this singer without giving anything else away.
+ */
+export const referralApi = {
+  mine: () => api.get<ReferralStatus>("/api/referrals/me").then((r) => r.data),
+
+  validate: (code: string) =>
+    api
+      .get<ReferralValidation>("/api/referrals/validate", { params: { code } })
+      .then((r) => r.data),
 };
 
 /**

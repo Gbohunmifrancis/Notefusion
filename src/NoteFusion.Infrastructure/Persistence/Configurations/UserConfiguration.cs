@@ -52,6 +52,17 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.CanonicalEmail).HasMaxLength(254);
         builder.HasIndex(u => u.CanonicalEmail);
 
+        // An invite code is eight letters and numbers; unique, so a code names one account. Null for
+        // accounts that never opened their referrals (the status query mints one then), and a unique index
+        // still allows any number of nulls.
+        builder.Property(u => u.ReferralCode).HasMaxLength(User.ReferralCodeLength);
+        builder.HasIndex(u => u.ReferralCode).IsUnique();
+
+        // Who invited this account, for the referral reward. Set once at sign-up; erasing the referrer
+        // leaves the account standing (the attribution is lost, the account is not).
+        builder.HasOne<User>().WithMany().HasForeignKey(u => u.ReferredByUserId).OnDelete(DeleteBehavior.SetNull);
+        builder.HasIndex(u => u.ReferredByUserId);
+
         // Filtered unique index: one account per Google subject, while the many
         // password-only users (all null) stay exempt from the uniqueness rule.
         builder.HasIndex(u => u.GoogleId)

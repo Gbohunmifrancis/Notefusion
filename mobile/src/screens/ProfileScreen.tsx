@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Platform, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { Platform, RefreshControl, Share, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Screen } from "../components/Screen";
@@ -11,7 +11,10 @@ import { useAuth } from "../lib/auth";
 import { showDialog } from "../lib/dialog";
 import { rating } from "../lib/rating";
 import { useSubscription } from "../lib/subscription";
-import { meApi } from "../api/endpoints";
+import { meApi, referralApi } from "../api/endpoints";
+import type { ReferralStatus } from "../api/types";
+import { referralShareMessage } from "../lib/referralCode";
+import { logAppEvent } from "../lib/appEvents";
 import { toApiError } from "../api/client";
 import { pickProfileImage } from "../lib/imagePicker";
 import { refreshProfilePicture, setProfilePicture, useProfilePicture } from "../lib/profilePicture";
@@ -54,6 +57,8 @@ export function ProfileScreen() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [notifications, setNotifications] = useState<"On" | "Off" | null>(null);
+  /** The referral status: the code, the invite link and the rewards so far. Null while it has not loaded. */
+  const [referral, setReferral] = useState<ReferralStatus | null>(null);
 
   // Re-read on focus: the push switch and the phone's permission change on Notifications and in the phone's settings.
   useFocusEffect(
@@ -63,6 +68,14 @@ export function ProfileScreen() {
       void Promise.all([loadNotificationPrefs(), getPushPermission()]).then(([, perm]) => {
         if (live) setNotifications(notificationsValue(perm, pushEnabled()));
       });
+      void referralApi.mine().then(
+        (s) => {
+          if (live) setReferral(s);
+        },
+        () => {
+          if (live) setReferral(null);
+        },
+      );
       return () => {
         live = false;
       };
@@ -163,6 +176,28 @@ export function ProfileScreen() {
     });
   }
 
+  /** Shares the singer's invite link: a free week of Pro for every invited singer whose first transcription finishes. */
+  async function shareReferral() {
+    if (!referral || !user) return;
+    await Share.share({
+      message: referralShareMessage(user.fullName, referral.code),
+      url: referral.inviteUrl,
+    }).catch(() => undefined);
+    logAppEvent("referral_shared");
+  }
+
+  /** The referral row's second line: singers joined, free weeks earned, and the choir's progress to its free month. */
+  const referralHint = referral
+    ? [
+        referral.invitedCount === 0
+          ? "No one has joined with your code yet"
+          : `${referral.invitedCount} singer${referral.invitedCount === 1 ? "" : "s"} joined, ${referral.rewardedCount} free week${referral.rewardedCount === 1 ? "" : "s"} earned`,
+        referral.choirRewardGrantedAtUtc
+          ? "Your choir earned a free month"
+          : `${referral.choirReferredMembers} of ${referral.choirRewardThreshold} invited singers in your choir for a free month`,
+      ].join(" · ")
+    : undefined;
+
   return (
     <Screen
       scroll
@@ -219,6 +254,23 @@ export function ProfileScreen() {
           onPress={() => nav.navigate("Choir")}
         />
       </Group>
+
+      {/* ── Referrals: the code, the rewards so far, and the share sheet. A singer who invites a
+          choir member gets a free week of Pro when that member signs up and transcribes; a director
+          who brings a whole choir gets a free month of the Choir plan. Hidden while the status
+          has not loaded, so a failed read leaves no row that says nothing. */}
+      {referral ? (
+        <Group style={styles.gap}>
+          <Row
+            icon="share"
+            label="Invite singers"
+            value={referral.code}
+            hint={referralHint}
+            chevron
+            onPress={() => void shareReferral()}
+          />
+        </Group>
+      ) : null}
 
       {/* Notes, the music assistant: only while the API lets this account in (lib/assistantAvailable). */}
       {notesOn ? (

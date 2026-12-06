@@ -17,6 +17,7 @@ import type { AuthUser } from '../api/types';
 import { bindOfflineLibrary, clearOfflineLibrary } from '../lib/offlineLibrary';
 import { bindOutbox, clearOutbox } from '../lib/outbox';
 import { clearHearts } from '../lib/heartsState';
+import { pendingReferralStore } from '../lib/pendingReferralStore';
 import { drainPendingTakes, microphoneOnly } from '../lib/listenAnywhereBridge';
 
 interface AuthState {
@@ -39,8 +40,9 @@ interface AuthState {
    * Registers the account and returns the server's normalised email. Deliberately
    * does NOT sign anyone in: there is no session until verifyEmail runs, so the
    * caller's job is to route to the code screen with the email this resolves to.
+   * `referralCode` is the singer whose invite brought this account, when one did.
    */
-  signUp: (fullName: string, email: string, password: string) => Promise<string>;
+  signUp: (fullName: string, email: string, password: string, referralCode?: string) => Promise<string>;
   /** Exchanges a sign-up code for the session, and signs in on success. */
   verifyEmail: (email: string, code: string) => Promise<void>;
   /** Signs in with Google. Serves both first-time and returning users. */
@@ -181,12 +183,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         void logLogin('email');
         logAppEvent('sign_in', { method: 'password' });
       },
-      async signUp(fullName, email, password) {
-        const res = await authApi.register(fullName, email, password);
+      async signUp(fullName, email, password, referralCode) {
+        const res = await authApi.register(fullName, email, password, referralCode);
         // Remembered here rather than after verification: if the app dies on the code
         // screen, the next launch should still offer the email button they last used.
         await tokenStore.saveLastAuthMethod('email');
         await tokenStore.saveLastEmail(res.email).catch(() => undefined);
+        // The code has been sent with the sign-up: a second account must not be
+        // attributed to the same invite.
+        if (referralCode) pendingReferralStore.clear();
         void logSignUp('email');
         // Logged signed out: it waits on the phone and goes with the account once its code is entered.
         logAppEvent('sign_up', { method: 'password' });
@@ -211,7 +216,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const idToken = await promptGoogleIdToken();
         if (!idToken) return;
 
-        const session = await authApi.google(idToken);
+        // A referral link opened before sign-up: the code waits in the pending store, and is
+        // sent only now, when the account is created. A returning Google account is not
+        // attributed: the server only takes a code for a brand-new account.
+        const pending = await pendingReferralStore.read();
+        const session = await authApi.google(idToken, pending?.code);
+        if (pending) pendingReferralStore.clear();
         await tokenStore.saveLastAuthMethod('google');
         await persistSession(
           session.accessToken,
