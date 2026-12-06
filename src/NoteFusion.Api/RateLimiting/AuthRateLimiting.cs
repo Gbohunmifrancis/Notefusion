@@ -62,6 +62,12 @@ public static class AuthRateLimiting
     /// <summary>Opening, confirming and leaving a checkout: each one asks the payment provider.</summary>
     public const string Billing = "billing";
 
+    /// <summary>
+    /// Checking an invite code on the sign-up form (one cheap read, asked as the form opens and as a code is typed),
+    /// kept apart from <see cref="Registration"/> so a choir's shared address does not spend its sign-ups on it.
+    /// </summary>
+    public const string ReferralCheck = "referral-check";
+
     /// <summary>Live support: a customer's messages (open to website visitors, so per address).</summary>
     public const string Support = "support";
 
@@ -120,6 +126,9 @@ public static class AuthRateLimiting
 
             options.AddPolicy(LinkInfo, context => SlidingWindow(
                 context, settings, settings.LinkInfoPermits, settings.LinkInfoWindowSeconds));
+
+            options.AddPolicy(ReferralCheck, context => SlidingWindow(
+                context, settings, settings.ReferralCheckPermits, settings.ReferralCheckWindowSeconds));
 
             options.AddPolicy(Billing, context => SlidingWindow(
                 context, settings, settings.BillingPermits, settings.BillingWindowSeconds));
@@ -307,6 +316,14 @@ public sealed class RateLimitSettings
     public int RegistrationPermits { get; set; } = 10;
 
     public int RegistrationWindowSeconds { get; set; } = 3600;
+
+    /// <summary>
+    /// Invite-code checks. A code is about 40 bits and a check names only a first name, so sixty a minute is room for
+    /// a rehearsal room behind one address and still far too slow to walk the code space.
+    /// </summary>
+    public int ReferralCheckPermits { get; set; } = 60;
+
+    public int ReferralCheckWindowSeconds { get; set; } = 60;
 
     /// <summary>
     /// Token refresh. A client refreshes about once an access-token lifetime and again on a 401, but a mobile

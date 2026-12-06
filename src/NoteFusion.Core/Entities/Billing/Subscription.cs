@@ -46,6 +46,14 @@ public class Subscription : BaseEntity
     public DateTime? ExpiryNoticeSentForPeriodEndUtc { get; private set; }
 
     /// <summary>
+    /// Days given free (a referral week) on top of what Google Play says while Google Play bills this row. Google's
+    /// expiry is the period end the store sync follows (<see cref="FollowStore"/>), so a gift that only moved the
+    /// end would be undone at the next sync; the sync adds these instead. Zero for every row another provider (or
+    /// nobody) bills, whose gifts simply move the end; cleared when the row leaves Google Play.
+    /// </summary>
+    public int StoreGiftDays { get; private set; }
+
+    /// <summary>
     /// Bumped by every change to this row, and checked by the database on every save (a concurrency
     /// token). Two payments for one member fulfilled at once both read the same period end; without this
     /// the second save would silently overwrite the first and a paid period would vanish. With it the
@@ -129,6 +137,7 @@ public class Subscription : BaseEntity
         PlanId = Guard.AgainstEmpty(planId);
         Provider = null;
         ProviderSubscriptionRef = null;
+        StoreGiftDays = 0;
         Status = SubscriptionStatus.Active;
         CurrentPeriodStartUtc = periodStartUtc;
         CurrentPeriodEndUtc = RequireAfter(periodEndUtc, periodStartUtc);
@@ -165,6 +174,8 @@ public class Subscription : BaseEntity
     /// </remarks>
     public void AttachPayment(PaymentProvider provider, string? providerSubscriptionRef, DateTime utcNow)
     {
+        if (provider != Provider)
+            StoreGiftDays = 0;
         Provider = provider;
         if (!string.IsNullOrWhiteSpace(providerSubscriptionRef))
             ProviderSubscriptionRef = providerSubscriptionRef;
@@ -203,6 +214,18 @@ public class Subscription : BaseEntity
     /// one deliberately stays cancelled: the customer said they do not want it to continue past the period,
     /// and quietly re-arming that on their behalf is not ours to do — the period simply runs longer.
     /// </remarks>
+    /// <summary>
+    /// Gives <paramref name="days"/> free: the end moves on now, and on a row Google Play bills the days are kept as
+    /// <see cref="StoreGiftDays"/> too, so the store sync lays them on Google's own expiry rather than undoing them.
+    /// </summary>
+    public void GiftDays(int days, DateTime utcNow)
+    {
+        Guard.InRange(days, 1, 366);
+        ExtendTo(CurrentPeriodEndUtc.AddDays(days), utcNow);
+        if (Provider == PaymentProvider.GooglePlay)
+            StoreGiftDays += days;
+    }
+
     public void ExtendTo(DateTime newEndUtc, DateTime utcNow)
     {
         if (newEndUtc <= CurrentPeriodEndUtc)

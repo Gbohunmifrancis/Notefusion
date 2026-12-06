@@ -53,6 +53,7 @@ public class EdgeProtectionTests
     [InlineData(typeof(BillingController), nameof(BillingController.Checkout), AuthRateLimiting.Billing)]
     [InlineData(typeof(BillingController), nameof(BillingController.Confirm), AuthRateLimiting.Billing)]
     [InlineData(typeof(BillingController), nameof(BillingController.CheckoutExit), AuthRateLimiting.Billing)]
+    [InlineData(typeof(ReferralsController), nameof(ReferralsController.Validate), AuthRateLimiting.ReferralCheck)]
     public void Anonymous_write_routes_carry_their_rate_limit(Type controller, string action, string policy)
     {
         var attribute = controller.GetMethod(action, BindingFlags.Public | BindingFlags.Instance)!

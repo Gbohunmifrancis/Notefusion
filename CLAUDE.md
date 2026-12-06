@@ -1732,13 +1732,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `lib/referralCode.ts`, same tests). Attribution is stored at sign-up (`RegisterCommand`/`GoogleSignInCommand`
   `referralCode`, `ReferralRewards.AttributeAsync`): first wins, an account cannot be its own referrer (same id or same
   `Mailbox.Canonical` inbox), an unknown code signs up exactly as if none had been given, and the register form names
-  only the referrer's first name (`GET /api/referrals/validate`). A singer who invites a choir member gets a free week
-  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` → `ReferralRewards`, claim
-  `users.ReferralRewardedAtUtc`, one reward per invited account; a stand-in preview pays nothing; granted as a gift
-  `Subscription` on `pro_monthly_ngn`, stacking 7 days onto a paying referrer's row, no ledger entry, never breaking the
-  transcription result). A director gets a free month of the Choir plan when 5 singers they invited are in their choir
-  (`JoinChoirCommandHandler` → `ReferralRewards`, `choirs.ReferralRewardGrantedAtUtc`, once only; the threshold is a
-  product call, the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
+  only the referrer's first name (`GET /api/referrals/validate`, its own rate limit `referral-check` 60 a minute, never
+  the sign-ups'; web `app.js` forgets a `?ref=` no one owns, and a page view's invite code counts as the source "invite",
+  `WebCampaign.InviteRef`). A singer who invites a choir member gets a free week
+  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` says a finish is due one, and
+  both finish paths pay it after their own save, `ReferralRewards.ApplyForCompletedJobAsync`, never throwing; claim
+  `users.ReferralRewardedAtUtc`; one week per person: never for an inbox another referred account already earned on, a job
+  from the referrer's own device or one a rewarded account used, a stand-in preview or a waived low-accuracy one; at most
+  `MaxProWeeksPerYear` 12 a referrer in 365 days; granted as a gift `Subscription` on `pro_monthly_ngn`, stacking 7 days
+  onto a paying referrer's row, kept on a Google Play row as `StoreGiftDays` on top of Google's expiry, no ledger entry).
+  A director gets a free month of the Choir plan when 5 singers they invited, each with their week earned, are in their
+  choir (checked on a join and on each singer's week, `ReferralRewards.ApplyForChoirJoinAsync`,
+  `choirs.ReferralRewardGrantedAtUtc`, once only, `Choir.StoreGiftDays` on Google Play; the threshold is a product call,
+  the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
   (web `renderReferralPanel`, phone `ProfileScreen` "Invite singers") and carry a pending code through sign-up by email
   or Google (web `nf.web.ref`, 30 days; phone `pendingReferralStore`).
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research

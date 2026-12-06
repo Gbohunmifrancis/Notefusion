@@ -4,6 +4,7 @@ using NoteFusion.Application.Activity;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Library;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -169,11 +170,13 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         // for it does spend a trial — one credit, in the minutes a transcription takes, so not worth a
         // column to avoid.
         var isPro = await IsProAsync(job.UserId, cancellationToken);
-        await JobCharge.ApplyAsync(_db, job, result.Value.Result, isPro, _clock.UtcNow, cancellationToken);
+        var referralDue = await JobCharge.ApplyAsync(_db, job, result.Value.Result, isPro, _clock.UtcNow, cancellationToken);
 
         // No-ops when neither method changed anything, which is the common case for a client that
         // polls a finished job more than once.
         await _db.SaveChangesAsync(cancellationToken);
+        if (referralDue)
+            await ReferralRewards.ApplyForCompletedJobAsync(_db, job, _clock.UtcNow, cancellationToken);
 
         // Downloads are Pro: the MIDI is the one export the client cannot rebuild from the notes, so a
         // free account does not receive it. The notes, the staff and the solfa text are theirs to read.

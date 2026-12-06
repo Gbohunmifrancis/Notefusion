@@ -1166,6 +1166,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int>("StoreGiftDays")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1606,6 +1609,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Seats")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("StoreGiftDays")
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("UpdatedAtUtc")

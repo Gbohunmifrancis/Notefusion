@@ -30,7 +30,7 @@ public sealed class ReferralsController : ApiControllerBase
     /// registration: a code is random, and a first name is all it names.
     /// </summary>
     [AllowAnonymous]
-    [EnableRateLimiting(AuthRateLimiting.Registration)]
+    [EnableRateLimiting(AuthRateLimiting.ReferralCheck)]
     [HttpGet("validate")]
     public async Task<IActionResult> Validate([FromQuery] string? code, CancellationToken ct)
         => HandleResult(await _sender.Send(new ValidateReferralCodeQuery(code), ct));

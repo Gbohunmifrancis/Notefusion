@@ -122,6 +122,27 @@ public class GooglePlaySyncTests
     }
 
     [Fact]
+    public async Task A_referral_week_given_between_syncs_survives_googles_next_date()
+    {
+        using var h = new TestHarness(Now);
+        var (user, _, _) = Seed(h);
+        var play = new FakePlay();
+        play.Subscriptions[Token] = Sub(user, GooglePlaySync.StateActive, Now.AddDays(30), Order);
+        await Register(h, play, user, GooglePlaySync.ProProduct, Token);
+
+        // A referred singer's first transcription gave a free week (ReferralRewards).
+        h.Db.Subscriptions.Single().GiftDays(7, Now);
+        await h.Db.SaveChangesAsync();
+
+        h.Clock.UtcNow = Now.AddDays(30);
+        play.Subscriptions[Token] = Sub(user, GooglePlaySync.StateActive, Now.AddDays(60), Order + "..0");
+        play.Orders[Order + "..0"] = new PlayOrder(750_000, "NGN", "PROCESSED");
+        await Notify(h, play, Token);
+
+        Assert.Equal(Now.AddDays(67), h.Db.Subscriptions.Single().CurrentPeriodEndUtc);
+    }
+
+    [Fact]
     public async Task Cancelled_in_play_keeps_pro_to_the_paid_date_and_stops_saying_it_renews()
     {
         using var h = new TestHarness(Now);

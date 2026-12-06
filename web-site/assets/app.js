@@ -479,6 +479,12 @@
     if (!code) return;
     REF.store(localStorage, code, Date.now());
     dropParam("ref");
+    // ?ref= is a campaign tag too (?ref=whatsapp): a value that is no one's code is forgotten, so it is never kept a
+    // month or filled in on the sign-up form. Asked once the script has loaded (request's settings are below).
+    setTimeout(function () {
+      request("/api/referrals/validate?code=" + encodeURIComponent(code), { anonymous: true })
+        .then(function (v) { if (v && v.valid === false && pendingReferral() === code) clearReferral(); }, function () { /* kept; the server checks it at sign-up */ });
+    }, 0);
   })();
   function pendingReferral() {
     if (!REF) return null;

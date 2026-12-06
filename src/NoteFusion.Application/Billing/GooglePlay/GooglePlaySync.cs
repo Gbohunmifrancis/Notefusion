@@ -423,7 +423,8 @@ public sealed class GooglePlaySync
 
         if (plan is not null && sub.PlanId != plan.Id)
             sub.SwitchPlan(plan.Id, now);
-        sub.FollowStore(end, canceled, now);
+        // A referral week given while Google Play bills the row rides on Google's expiry, which alone would undo it.
+        sub.FollowStore(end.AddDays(sub.StoreGiftDays), canceled, now);
     }
 
     private async Task FollowChoirAsync(Guid userId, GooglePlayPurchase? governing, Plan? plan, DateTime now, CancellationToken ct)
@@ -462,8 +463,10 @@ public sealed class GooglePlaySync
             return;
         }
 
-        if (choir.CurrentPeriodEndUtc != end)
-            choir.FollowStore(end, now);
+        // The referral month given while Google Play bills the choir rides on Google's expiry, as a Pro week does.
+        var withGift = end.AddDays(choir.StoreGiftDays);
+        if (choir.CurrentPeriodEndUtc != withGift)
+            choir.FollowStore(withGift, now);
     }
 
     private static DateTime Earlier(DateTime a, DateTime b) => a < b ? a : b;

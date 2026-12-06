@@ -161,6 +161,15 @@ public class WebTrafficTests
     }
 
     [Fact]
+    public void An_invite_code_counts_as_one_source_while_a_campaign_ref_is_kept()
+    {
+        Assert.Equal(WebCampaign.InviteRef, WebCampaign.From(null, null, null, null, null, "K7PQ2MZD")!.Ref);
+        Assert.Equal(WebCampaign.InviteRef, WebCampaign.From(null, null, null, null, null, "WHATSAPP")!.Ref);
+        Assert.Equal("whatsapp", WebCampaign.From(null, null, null, null, null, "whatsapp")!.Ref);
+        Assert.Equal("newsletter", WebCampaign.From(null, null, null, null, null, "newsletter")!.Ref);
+    }
+
+    [Fact]
     public async Task The_overview_reads_the_events_back_as_web_traffic()
     {
         using var h = new TestHarness(Now);

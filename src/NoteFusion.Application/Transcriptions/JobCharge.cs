@@ -21,12 +21,17 @@ public static class JobCharge
     /// one that finished too unsure of itself (<see cref="FreeTrial.TooUnsure"/>) is handed over free while the account,
     /// its inbox and its device have a low-accuracy pass left. Idempotent, as both finish paths may see the same job.
     /// </summary>
-    public static async Task ApplyAsync(
+    /// <returns>
+    /// Whether this finish is one a referrer may be paid for: the first look at a counted finish (not a stand-in
+    /// preview, not a low-accuracy pass). The caller pays it with <see cref="ReferralRewards.ApplyForCompletedJobAsync"/>
+    /// after its own save, so the reward never commits the job's charge early or rolls it back.
+    /// </returns>
+    public static async Task<bool> ApplyAsync(
         IApplicationDbContext db, TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow,
         CancellationToken ct = default)
     {
         if (result is not null && StoodIn(result))
-            return;
+            return false;
 
         // Whether this call is the one that first settles the job: a repeat look (the other finish path a
         // moment later) must not pay the referral reward twice, and a job settled before referrals existed
@@ -53,10 +58,9 @@ public static class JobCharge
             }
         }
 
-        // A genuine finish, whichever allowance it spent (a waived low-accuracy one included: the member
-        // did transcribe): the referrer's free week is earned here, not at sign-up, and only once.
-        if (fresh)
-            await ReferralRewards.ApplyForCompletedJobAsync(db, job, utcNow, ct);
+        // A genuine finish: the referrer's free week is earned here, not at sign-up, and only once. A waived
+        // low-accuracy pass is not one (it is how junk takes on throwaway accounts would earn it).
+        return fresh && job.LowAccuracyWaivedAtUtc is null;
     }
 
     public static void Apply(TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow)

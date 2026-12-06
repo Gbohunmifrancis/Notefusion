@@ -171,10 +171,20 @@ public class WebEvent : BaseEntity
 /// <summary>The campaign tags of the link a visit came in on (utm_source … utm_content) and its ?ref= or ?via= tag.</summary>
 public sealed record WebCampaign(string? Source, string? Medium, string? Campaign, string? Term, string? Content, string? Ref)
 {
+    /// <summary>What a singer's invite link (<c>/app?ref=CODE</c>) counts as, rather than a source per invite code.</summary>
+    public const string InviteRef = "invite";
+
     /// <summary>Null when the link carried none of them.</summary>
     public static WebCampaign? From(string? source, string? medium, string? campaign, string? term, string? content, string? @ref)
     {
+        // ?ref= is a campaign tag and the referral programme's invite code at once: an invite code (eight capitals and
+        // digits from ReferralRewards' alphabet, as invite links carry it) is counted as one source, "invite".
+        if (@ref is not null && IsInviteCode(@ref.Trim()))
+            @ref = InviteRef;
         var c = new WebCampaign(source, medium, campaign, term, content, @ref);
         return new[] { source, medium, campaign, term, content, @ref }.All(string.IsNullOrWhiteSpace) ? null : c;
     }
+
+    private static bool IsInviteCode(string value)
+        => value.Length == 8 && value.All(ch => "ABCDEFGHJKMNPQRSTUVWXYZ23456789".Contains(ch));
 }
