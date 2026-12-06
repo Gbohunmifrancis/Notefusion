@@ -523,9 +523,12 @@ def attach_to_musicxml(musicxml: str, underlay: str) -> str:
             word_open = False
         if not text:
             continue
-        lyric = ET.SubElement(note, "lyric", {"number": "1"})
+        lyric = ET.Element("lyric", {"number": "1"})
         ET.SubElement(lyric, "syllabic").text = syllabic
         ET.SubElement(lyric, "text").text = text
+        # MusicXML's order inside a note: the lyrics after the notations, before <play> and <listen>.
+        after = next((i for i, child in enumerate(note) if child.tag in ("play", "listen")), len(note))
+        note.insert(after, lyric)
     return head + ET.tostring(root, encoding="unicode")
 
 
