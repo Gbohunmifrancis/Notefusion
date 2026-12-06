@@ -368,6 +368,65 @@
     src.connect(g); g.connect(dest); src.start(when); src.stop(off + RELEASE_SEC);
     return src;
   }
+  // ── Other instruments (Pro's on the result's player: assets/instruments.js) ──
+  // Saxophone, trumpet, violin, cello and guitar, rendered from the MIT MuseScore General soundfont by
+  // tools/build-instrument-samples.py at the piano's 17 notes, so a note is played as the piano's is: the nearest
+  // sample at the rate that puts it on pitch. A held instrument's sample carries a seamless loop (tuning.json `loop`,
+  // seconds from the onset this player trims to), repeated for as long as the note is held, then let go.
+  var INSTRUMENT_URL = "/assets/instruments/";
+  /** Bump when the packs are rebuilt, as PIANO_VERSION. */
+  var INSTRUMENT_VERSION = "?v=1";
+  var HELD_RELEASE_TAU_SEC = 0.06, HELD_RELEASE_SEC = 0.4;
+  var instrumentBytes = {}; // id -> Promise of [tuning, ...bytes]
+  var instrumentDecoded = {}; // id + "@" + sampleRate -> Promise of samples, with .samples once resolved
+  function fetchInstrument(id) {
+    if (!instrumentBytes[id]) {
+      var base = INSTRUMENT_URL + id + "/";
+      instrumentBytes[id] = Promise.all([fetch(base + "tuning.json" + INSTRUMENT_VERSION).then(function (r) { if (!r.ok) throw new Error("tuning"); return r.json(); })].concat(
+        SAMPLE_NAMES.map(function (name) { return fetch(base + name + ".mp3" + INSTRUMENT_VERSION).then(function (r) { if (!r.ok) throw new Error(name); return r.arrayBuffer(); }); })
+      )).catch(function (err) { delete instrumentBytes[id]; throw err; });
+    }
+    return instrumentBytes[id];
+  }
+  /** Loads instrument `id` for `ctx` (the piano for "piano" or none): resolves once every note can be played. */
+  function loadInstrument(ctx, id) {
+    if (!id || id === "piano") return loadPiano(ctx);
+    var key = id + "@" + ctx.sampleRate;
+    if (!instrumentDecoded[key]) {
+      var p = fetchInstrument(id).then(function (parts) {
+        var tuning = parts[0].centsSharp || {}, loops = parts[0].loop || {};
+        return Promise.all(SAMPLE_NAMES.map(function (name, i) {
+          return ctx.decodeAudioData(parts[i + 1].slice(0)).then(function (buf) {
+            var b = trimOnset(ctx, buf), lp = loops[name];
+            var loop = Array.isArray(lp) && lp[1] > lp[0] && lp[1] <= b.duration ? lp : null;
+            return { midi: SAMPLE_MIDI_LOW + i * SAMPLE_STEP, cents: Number(tuning[name]) || 0, buffer: b, loop: loop };
+          });
+        }));
+      });
+      p.then(function (samples) { p.samples = samples; }, function () { delete instrumentDecoded[key]; });
+      instrumentDecoded[key] = p;
+    }
+    return instrumentDecoded[key];
+  }
+  /**
+   * One note on instrument `id`, as pianoNote. Until that instrument has loaded (or if it cannot), the piano plays it,
+   * so a part never goes silent.
+   */
+  function instrumentNote(ctx, dest, id, midi, durSec, when, gain) {
+    if (!id || id === "piano") return pianoNote(ctx, dest, midi, durSec, when, gain);
+    var p = instrumentDecoded[id + "@" + ctx.sampleRate], samples = p && p.samples;
+    if (!samples) return pianoNote(ctx, dest, midi, durSec, when, gain);
+    var best = samples[0];
+    for (var i = 1; i < samples.length; i++) if (Math.abs(samples[i].midi - midi) < Math.abs(best.midi - midi)) best = samples[i];
+    var src = ctx.createBufferSource(); src.buffer = best.buffer;
+    src.playbackRate.value = Math.pow(2, (midi - best.midi) / 12 - best.cents / 1200);
+    if (best.loop) { src.loop = true; src.loopStart = best.loop[0]; src.loopEnd = best.loop[1]; }
+    var g = ctx.createGain(), off = when + Math.max(durSec, MIN_NOTE_SEC);
+    g.gain.setValueAtTime(gain == null ? 1 : gain, when);
+    g.gain.setTargetAtTime(0, off, best.loop ? HELD_RELEASE_TAU_SEC : DAMPER_TAU_SEC);
+    src.connect(g); g.connect(dest); src.start(when); src.stop(off + (best.loop ? HELD_RELEASE_SEC : RELEASE_SEC));
+    return src;
+  }
   /** Velocity from confidence, as on the server: 0.55 + 0.35·conf. */
   function velocity(conf) { var c = typeof conf === "number" && isFinite(conf) ? Math.min(Math.max(conf, 0), 1) : 1; return 0.55 + 0.35 * c; }
 
@@ -519,7 +578,7 @@
     function strike(ev, when) {
       var M = clockMaths();
       var durSec = (M.audioTimeOfBeat(ev.beat + ev.dur, clock) - M.audioTimeOfBeat(ev.beat, clock)) / transport.rateAt(when);
-      pianoNote(ctx, voices[ev.voice].gainNode, ev.midi, durSec, when, ev.vel);
+      instrumentNote(ctx, voices[ev.voice].gainNode, voices[ev.voice].instrument, ev.midi, durSec, when, ev.vel);
     }
     function schedule() {
       if (!playing) return;
@@ -541,6 +600,12 @@
       if (tickCb) tickCb({ beat: 0, playing: false });
     }
     function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+    /** Resolves once the piano and every voice's instrument can play; an instrument that will not load is played by the piano. */
+    function soundsReady() {
+      return loadPiano(ctx).then(function () {
+        return Promise.all(voices.map(function (v) { return loadInstrument(ctx, v.instrument).catch(function () { return null; }); }));
+      });
+    }
 
     // ── The backing ──
     function backingElement() {
@@ -634,7 +699,7 @@
 
     return {
       /**
-       * voicesIn: [{name, notes, gain, on}] in the tune's beats. `beatOriginSec` / `beatTimesSec` place the beats in the
+       * voicesIn: [{name, notes, gain, on, instrument}] in the tune's beats (instrument: the piano when none). `beatOriginSec` / `beatTimesSec` place the beats in the
        * song's recording (assets/backing-clock.js); without them the tempo is the clock.
        */
       load: function (opts) {
@@ -647,8 +712,9 @@
         clock.beatTimesSec = Array.isArray(opts.beatTimesSec) && opts.beatTimesSec.length ? opts.beatTimesSec : null;
         voices = (opts.voices || []).map(function (v) {
           var g = ctx.createGain(); g.gain.value = v.gain == null ? 1 : v.gain; g.connect(master);
-          return { name: v.name, notes: v.notes || [], on: v.on !== false, gainNode: g, full: g.gain.value, level: 1 };
+          return { name: v.name, notes: v.notes || [], on: v.on !== false, gainNode: g, full: g.gain.value, level: 1, instrument: v.instrument || "piano" };
         });
+        voices.forEach(function (v) { loadInstrument(ctx, v.instrument).catch(function () { /* the piano stands in */ }); });
         this.stop();
         rebuild();
       },
@@ -661,7 +727,7 @@
         backing.blocked = false;
         unlockBacking();
         var mine = pendingPlay = {};
-        loadPiano(ctx).then(function () {
+        soundsReady().then(function () {
           if (pendingPlay !== mine) return;
           pendingPlay = null;
           clearBackingTimers();
@@ -733,6 +799,10 @@
       setVoiceOn: function (name, on) { voices.forEach(function (v) { if (v.name === name) { v.on = on; v.gainNode.gain.setTargetAtTime(on ? v.full * v.level : 0, ctx.currentTime, 0.02); } }); },
       /** A voice's loudness against its own (1 = as loaded, 0.25 = soft under another part), mid-note. */
       setVoiceLevel: function (name, level) { voices.forEach(function (v) { if (v.name === name) { v.level = level; v.gainNode.gain.setTargetAtTime(v.on ? v.full * level : 0, ctx.currentTime, 0.02); } }); },
+      /** The instrument a voice plays ("piano", "sax", "trumpet", "violin", "cello", "guitar"), from its next note on. */
+      setVoiceInstrument: function (name, id) {
+        voices.forEach(function (v) { if (v.name === name) { v.instrument = id || "piano"; if (ctx) loadInstrument(ctx, v.instrument).catch(function () { /* the piano stands in */ }); } });
+      },
       barCount: function () { return bars; },
       onTick: function (cb) { tickCb = cb; },
       beat: function () { return nowBeat(); }
@@ -743,6 +813,6 @@
     parseKey: parseKey, label: label, partReference: partReference, keyHeader: keyHeader, renderLines: renderLines, hymnRows: hymnRows, divisionsFor: divisionsFor,
     syllabify: syllabify, lyricsUnderNotes: lyricsUnderNotes, barCount: barCount, beatsPerBar: beatsPerBar,
     VOICES: VOICES, rangeReport: rangeReport, pitchName: pitchName, shiftKeyName: shiftKeyName,
-    createPlayer: createPlayer, createTransport: createTransport, createPianoOutput: createPianoOutput, loadPiano: loadPiano, pianoNote: pianoNote
+    createPlayer: createPlayer, createTransport: createTransport, createPianoOutput: createPianoOutput, loadPiano: loadPiano, pianoNote: pianoNote, loadInstrument: loadInstrument, instrumentNote: instrumentNote
   };
 })();

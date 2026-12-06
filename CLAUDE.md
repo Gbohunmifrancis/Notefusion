@@ -1773,6 +1773,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the singer picks a voice (kept as `nf.shared.part`), hears it loud, and saves their own track; no account. Tracks are made on
   the device by `assets/part-audio.js` (the rehearsal piano, live or rendered, Ogg Opus by WebCodecs else WAV), which the carol
   pack plays through too. Phone: not yet.
+- Instruments (web `/app` only; phone not yet): the rehearsal player sounds each part on its own instrument, the piano
+  everyone's and saxophone, trumpet, violin, cello and guitar Pro's (pure `assets/instruments.js`, `tests/instruments.test.mjs`:
+  presets Piano, Orchestra (violin, trumpet, sax, cello), Strings, Horns, Band, then any part on its own; a member's choice kept
+  in `nf.web.instruments` and played only while Pro, the piano standing in otherwise; a locked chip or option opens the plans,
+  counted "Tapped locked instrument"). Drawn twice from one state, in Rehearse (`#rh-instruments`) and on the four-parts view
+  (`#parts-instruments`); app.js `renderInstruments`/`applyInstruments`, re-applied when the plan changes. The samples are
+  rendered by `tools/build-instrument-samples.py` from MuseScore_General.sf3 (MIT, its notice in
+  `web-site/assets/instruments/LICENSE.txt`) at the piano's 17 notes, mono 22 050 Hz MP3s; a held instrument's notes carry a
+  seamless loop (`tuning.json` `loop`) that choir.js `instrumentNote` repeats while the note is held, then lets go; an
+  instrument is fetched only when a part is set to it, and the piano plays a part until it has loaded or if it cannot
+  (`loadInstrument`, `setVoiceInstrument`; bump `INSTRUMENT_VERSION` when the packs are rebuilt). The rehearsal kit, the
+  carol pack, Practice and the piano roll's keys stay on the piano.
 - Live Tonic Solfa is Pro's (web `/app?view=live`, `assets/live-solfa-view.js` + `live-solfa.css`, loaded on first open; the
   pure `assets/live-solfa.js`, `tests/live-solfa.test.mjs`): the microphone read in the browser (`pitch-track.js`'s YIN, nothing
   recorded or sent), a note held 110 ms within 0.6 st becomes a note, the doh is chosen or sung (the first note held 500 ms,

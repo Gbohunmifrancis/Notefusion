@@ -4553,6 +4553,9 @@
       });
     }
     var voices = rehearsalVoices(result);
+    instVoices = voices.map(function (v) { return v.name; });
+    var heard = instrumentsHeard();
+    voices.forEach(function (v) { v.instrument = heard[v.name]; });
     // The beats placed in the song's recording, so its backing and the notes keep one clock (assets/backing-clock.js).
     player.load({ voices: voices, tempoBpm: result.tempo, timeSignature: result.timeSignature, beatOriginSec: result.beatOriginSec, beatTimesSec: result.beatTimesSec });
     loadBacking(result);
@@ -4585,6 +4588,83 @@
       });
       applyMix();
     } else { hide(box); hide($("part-mix")); }
+    renderInstruments();
+  }
+
+  // ── Instruments: which instrument sounds each part (assets/instruments.js) ──
+  // The piano is everyone's; saxophone, trumpet, violin, cello and guitar are Pro's. A member's choice is kept in this
+  // browser and played while the account is Pro (the piano stands in otherwise, the choice kept). One state, drawn twice:
+  // in Rehearse and on the four-parts view.
+  var IN = window.NfInstruments, INSTRUMENTS_KEY = "nf.web.instruments", instVoices = [];
+  var instChoice = (function () { try { return IN ? IN.read(JSON.parse(lsGet(INSTRUMENTS_KEY) || "null")) : null; } catch (e) { return IN ? IN.read(null) : null; } })();
+  function instrumentsHeard() {
+    var out = {};
+    var eff = IN ? IN.effective(instChoice, isPro()) : null;
+    instVoices.forEach(function (n) { out[n] = eff && eff[n] ? eff[n] : "piano"; });
+    return out;
+  }
+  function applyInstruments() {
+    if (!player) return;
+    var heard = instrumentsHeard();
+    instVoices.forEach(function (n) { player.setVoiceInstrument(n, heard[n]); });
+  }
+  function instrumentsLocked() {
+    closeTool(); closeFull();
+    track("Tapped locked instrument");
+    openUpgrade("locked", "Saxophone, trumpet, violin, cello and guitar are Pro: hear your parts as an orchestra, strings, horns or a band.");
+  }
+  function pickInstruments(next, what) {
+    instChoice = next;
+    lsSet(INSTRUMENTS_KEY, JSON.stringify(instChoice));
+    applyInstruments(); renderInstruments();
+    track("Instruments: " + what);
+  }
+  function renderInstruments() {
+    var boxes = [$("rh-instruments"), $("parts-instruments")];
+    if (!IN || guest || !instVoices.length) { boxes.forEach(function (b) { if (b) hide(b); }); return; }
+    var pro = isPro(), heard = instrumentsHeard(), preset = IN.presetOf(heard, instVoices);
+    boxes.forEach(function (box) {
+      if (!box) return;
+      box.innerHTML = "";
+      var head = document.createElement("label"); head.textContent = "Instruments"; box.appendChild(head);
+      var row = document.createElement("div"); row.className = "inst-presets";
+      IN.PRESETS.forEach(function (p) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "inst-preset";
+        var locked = IN.presetIsPro(p.id) && !pro;
+        b.setAttribute("aria-pressed", String(preset === p.id));
+        b.textContent = p.label;
+        if (locked) { b.insertAdjacentHTML("beforeend", '<svg class="ic" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg>'); }
+        b.addEventListener("click", function () { if (locked) { instrumentsLocked(); return; } pickInstruments(IN.applyPreset(instChoice, p.id), p.id); });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
+      var parts = document.createElement("div"); parts.className = "inst-parts";
+      instVoices.forEach(function (n) {
+        var item = document.createElement("label"); item.className = "inst-part";
+        var name = instVoices.length === 1 ? "Tune" : n.charAt(0).toUpperCase() + n.slice(1);
+        item.appendChild(document.createTextNode(name));
+        var sel = document.createElement("select"); sel.setAttribute("aria-label", name + " plays on");
+        IN.INSTRUMENTS.forEach(function (inst) {
+          var o = document.createElement("option"); o.value = inst.id;
+          o.textContent = inst.label + (IN.isLocked(inst.id, pro) ? " · Pro" : "");
+          sel.appendChild(o);
+        });
+        sel.value = heard[n];
+        sel.addEventListener("change", function () {
+          if (IN.isLocked(sel.value, pro)) { sel.value = heard[n]; instrumentsLocked(); return; }
+          pickInstruments(IN.setPart(instChoice, n, sel.value), "part");
+        });
+        item.appendChild(sel);
+        parts.appendChild(item);
+      });
+      box.appendChild(parts);
+      if (!pro) {
+        var note = document.createElement("p"); note.className = "inst-note";
+        note.textContent = "The piano is free. Saxophone, trumpet, violin, cello and guitar come with Pro.";
+        box.appendChild(note);
+      }
+      show(box);
+    });
   }
   /**
    * Which voices play (assets/parts.js): one state, drawn twice — the Hear row on the four-parts view
@@ -6681,6 +6761,7 @@
   function proFree() { return !guest && !!tokens() && !!sub && !isPro(); }
   function proCardHiddenUntil() { try { return Number(localStorage.getItem(PRO_CARD_KEY)) || 0; } catch (e) { return 0; } }
   function renderProNudges() {
+    if (instVoices && instVoices.length) { applyInstruments(); renderInstruments(); }
     var free = proFree();
     ["topbar-go-pro", "head-go-pro", "side-go-pro"].forEach(function (id) { free ? show($(id)) : hide($(id)); });
     // One offer on Home at a time: a seasonal offer's strip, while it shows, has the card's place.
