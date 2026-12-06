@@ -91,6 +91,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AssistantRestriction> AssistantRestrictions => Set<AssistantRestriction>();
     public DbSet<WhatsAppContact> WhatsAppContacts => Set<WhatsAppContact>();
     public DbSet<WhatsAppMessage> WhatsAppMessages => Set<WhatsAppMessage>();
+    public DbSet<WhatsAppControl> WhatsAppControls => Set<WhatsAppControl>();
     public DbSet<WhatsAppLinkChange> WhatsAppLinkChanges => Set<WhatsAppLinkChange>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

@@ -99,14 +99,14 @@ public sealed record AnalyticsRange
         }
     }
 
-    private static DateTime StartOfLocalDayUtc(DateTime value)
+    public static DateTime StartOfLocalDayUtc(DateTime value)
     {
         var utc = ToUtcInstant(value);
         var local = utc + ReportingOffset;
         return local.Date - ReportingOffset;
     }
 
-    private static DateTime EndOfLocalDayUtc(DateTime value)
+    public static DateTime EndOfLocalDayUtc(DateTime value)
     {
         var utc = ToUtcInstant(value);
         var local = utc + ReportingOffset;

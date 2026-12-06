@@ -161,9 +161,20 @@
   --s-lift: 0 8px 24px rgba(15, 23, 42, 0.08);
   --s-glow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 
-  /* The one panel shadow: barely there in Day, none in Night (a hairline does the work). */
-  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px -10px rgba(15, 23, 42, 0.12);
-  --panel-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.06), 0 14px 28px -14px rgba(15, 23, 42, 0.22);
+  /* The panel's weight: a contact shadow at its foot, a soft one under it, and a lit top edge, so a card sits on the
+     page like the app's raised cards rather than floating or lying flat. The face is lighter at its top. */
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 1px rgba(15, 23, 42, 0.04),
+    0 2px 4px -1px rgba(15, 23, 42, 0.05),
+    0 12px 24px -14px rgba(15, 23, 42, 0.16);
+  --panel-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 1px rgba(15, 23, 42, 0.05),
+    0 4px 8px -2px rgba(15, 23, 42, 0.07),
+    0 22px 36px -18px rgba(15, 23, 42, 0.26);
+  --panel-face: linear-gradient(180deg, #ffffff 0%, color-mix(in srgb, var(--card) 97%, #e8eef8) 100%);
+  --panel-edge: color-mix(in srgb, var(--border) 85%, #94a3b8);
 
   /* The keys: the phone's NightButton colours (mobile src/components/night/NightButton.tsx, web-site/assets/keys.css). */
   --key-blue-face: #1d4ed8;
@@ -265,8 +276,18 @@
   --s-lift: 0 14px 32px rgba(0, 0, 0, 0.55);
   --s-glow: 0 8px 20px rgba(47, 123, 255, 0.3);
 
-  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 24px -16px rgba(0, 0, 0, 0.8);
-  --panel-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 34px -16px rgba(0, 0, 0, 0.9);
+  --panel-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(0, 0, 0, 0.5),
+    0 2px 6px -2px rgba(0, 0, 0, 0.55),
+    0 16px 32px -18px rgba(0, 0, 0, 0.9);
+  --panel-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 rgba(0, 0, 0, 0.5),
+    0 6px 12px -4px rgba(0, 0, 0, 0.6),
+    0 26px 44px -20px rgba(0, 0, 0, 0.95);
+  --panel-face: linear-gradient(180deg, color-mix(in srgb, var(--card) 94%, #ffffff) 0%, var(--card) 140px);
+  --panel-edge: color-mix(in srgb, var(--border) 80%, #ffffff 4%);
 
   --key-blue-face: #1b5fe0;
   --key-blue-lip: #1538a0;
@@ -476,14 +497,20 @@
    A plain class in the components layer, so a utility at the call site (`rounded-none`, `p-0`)
    still wins over it. */
 @layer components {
-  /* The one surface: card fill, a 1px hairline, a 10px corner and at most one quiet shadow. */
+  /* The one surface: a face a shade lighter at its top, a 1px edge, a 14px corner (the app's cards) and the panel's
+     layered shadow. No colour, glow or glass: the weight is all in light and shadow. */
   .nf-panel {
     position: relative;
     min-width: 0;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--panel-edge);
+    border-radius: 14px;
     background: var(--card);
+    background-image: var(--panel-face);
     box-shadow: var(--panel-shadow);
+  }
+  /* A folded card's last rows fade into its face (Card's `fold`). */
+  .nf-fold-fade {
+    background: linear-gradient(180deg, transparent, var(--card) 85%);
   }
 }
 
@@ -643,7 +670,19 @@ svg.lucide {
   }
 }
 
-/* Lines waiting for Claude's words. */
+/* A menu opens from where it was pressed: a short fade and settle. */
+.nf-menu[data-state="open"] {
+  animation: nf-menu-in 160ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+@keyframes nf-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+/* Lines waiting for Claude's words, and every skeleton while a page loads. */
 .nf-shimmer {
   background: linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--muted) 50%, var(--card)) 50%, var(--muted) 100%);
   background-size: 200% 100%;
@@ -665,6 +704,7 @@ svg.lucide {
   .nf-pop,
   .nf-meter,
   .nf-nav-bar,
+  .nf-menu,
   .nf-shimmer {
     animation: none !important;
   }

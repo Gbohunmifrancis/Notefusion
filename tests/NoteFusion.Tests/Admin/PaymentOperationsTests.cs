@@ -442,6 +442,97 @@ public class PaymentOperationsTests
         Assert.Equal(PaymentStatus.Processing, h.Db.PaymentTransactions.AsNoTracking().Single().Status);
     }
 
+    // ------------------------------------------------------------------ marking a checkout incomplete
+
+    [Fact]
+    public async Task A_pending_checkout_marked_incomplete_is_closed_stamped_and_audited_with_the_reason()
+    {
+        using var h = new TestHarness(Now);
+        var (admin, payer, plan) = Seed(h);
+        var tx = Payment(h, payer, plan, "NF_wait", PaymentStatus.Pending, Now.AddDays(-2), Now.AddDays(-2));
+
+        var result = await MarkIncomplete(h, admin, tx.Id, Answer(succeeded: true), "Bachs shows the session expired unpaid.");
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Failed", result.Value.Status);
+        var row = h.Db.PaymentTransactions.AsNoTracking().Single();
+        Assert.Equal(PaymentStatus.Failed, row.Status);
+        Assert.Equal(Now, row.ClosedByAdminAtUtc);
+        Assert.Contains("Marked incomplete by", row.FailureReason);
+        Assert.Empty(h.Db.LedgerEntries.AsNoTracking().ToList());
+
+        var entry = Assert.Single(h.Db.AdminAuditLogs);
+        Assert.Equal(AdminAuditAction.MarkPaymentIncomplete, entry.Action);
+        Assert.Equal(payer.Id, entry.TargetUserId);
+        Assert.Equal("Bachs shows the session expired unpaid.", entry.Note);
+
+        // The table shows it as closed by an admin.
+        Assert.NotNull(Row(await Payments(h, new GetPaymentsQuery()), "NF_wait").ClosedByAdminAtUtc);
+    }
+
+    [Fact]
+    public async Task A_processing_checkout_the_provider_says_was_paid_is_credited_not_closed()
+    {
+        using var h = new TestHarness(Now);
+        var (admin, payer, plan) = Seed(h);
+        var tx = Payment(h, payer, plan, "NF_paid", PaymentStatus.Processing, Now.AddHours(-3), Now.AddMinutes(-45));
+
+        var result = await MarkIncomplete(h, admin, tx.Id, Answer(succeeded: true));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Completed", result.Value.Status);
+        Assert.Contains("paid after all", result.Value.Outcome);
+        var row = h.Db.PaymentTransactions.AsNoTracking().Single();
+        Assert.Equal(PaymentStatus.Completed, row.Status);
+        Assert.Null(row.ClosedByAdminAtUtc);
+        Assert.Single(h.Db.LedgerEntries.AsNoTracking().ToList());
+        Assert.DoesNotContain(h.Db.AdminAuditLogs.AsNoTracking(), a => a.Action == AdminAuditAction.MarkPaymentIncomplete);
+    }
+
+    [Fact]
+    public async Task A_processing_checkout_the_provider_has_not_settled_is_closed_on_the_admins_word()
+    {
+        using var h = new TestHarness(Now);
+        var (admin, payer, plan) = Seed(h);
+        var tx = Payment(h, payer, plan, "NF_open", PaymentStatus.Processing, Now.AddHours(-3), Now.AddMinutes(-45));
+
+        var result = await MarkIncomplete(h, admin, tx.Id, Answer(succeeded: false, terminal: false));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Failed", result.Value.Status);
+        Assert.Equal(Now, h.Db.PaymentTransactions.AsNoTracking().Single().ClosedByAdminAtUtc);
+        Assert.Contains(h.Db.AdminAuditLogs.AsNoTracking(), a => a.Action == AdminAuditAction.MarkPaymentIncomplete);
+    }
+
+    [Fact]
+    public async Task Only_a_checkout_still_waiting_can_be_marked_incomplete()
+    {
+        using var h = new TestHarness(Now);
+        var (admin, payer, plan) = Seed(h);
+        var tx = Payment(h, payer, plan, "NF_done", PaymentStatus.Completed, Now.AddDays(-2), Now.AddDays(-2));
+
+        var result = await MarkIncomplete(h, admin, tx.Id, Answer(succeeded: true));
+
+        Assert.Equal("PAYMENT_NOT_OPEN", result.Error.Code);
+        Assert.Equal(PaymentStatus.Completed, h.Db.PaymentTransactions.AsNoTracking().Single().Status);
+        Assert.Empty(h.Db.AdminAuditLogs.AsNoTracking().ToList());
+    }
+
+    [Fact]
+    public void A_checkout_closed_by_an_admin_that_is_paid_later_reopens_without_the_stamp()
+    {
+        var tx = PaymentTransaction.Create(
+            Guid.NewGuid(), Guid.NewGuid(), PaymentProvider.Bachs, "key-late", "NF_late", 499, "USD", Now.AddDays(-1));
+        tx.CloseByAdmin("Marked incomplete by admin.", Now);
+        Assert.Equal(PaymentStatus.Failed, tx.Status);
+        Assert.Equal(Now, tx.ClosedByAdminAtUtc);
+
+        tx.Reopen(Now.AddHours(1));
+
+        Assert.Null(tx.ClosedByAdminAtUtc);
+        Assert.NotEqual(PaymentStatus.Failed, tx.Status);
+    }
+
     // ---------------------------------------------------------------- fixtures
 
     private static (User Admin, User Payer, Plan Plan) Seed(TestHarness h)
@@ -596,6 +687,16 @@ public class PaymentOperationsTests
                 new StubCurrentUser(actor.Id, actor.Role, actor.Email, actor.FullName),
                 h.AuditAs(actor))
             .Handle(new ReconcilePaymentAdminCommand(paymentId, note), CancellationToken.None);
+
+    private static Task<Result<AdminReconcileResultDto>> MarkIncomplete(
+        TestHarness h, User actor, Guid paymentId, GatewayVerification answer, string? note = null)
+        => new MarkPaymentIncompleteCommandHandler(
+                h.Db,
+                new HarnessSender(h, new FakeFactory(answer)),
+                new StubCurrentUser(actor.Id, actor.Role, actor.Email, actor.FullName),
+                h.AuditAs(actor),
+                h.Clock)
+            .Handle(new MarkPaymentIncompleteCommand(paymentId, note), CancellationToken.None);
 
     /// <summary>Answers verification however the test asks. Opening a checkout is not part of this path.</summary>
     private sealed class FakeFactory : IPaymentGatewayFactory, IPaymentGateway

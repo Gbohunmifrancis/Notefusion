@@ -12,6 +12,7 @@ using NoteFusion.Api.Controllers;
 using NoteFusion.Application.Activity;
 using NoteFusion.Application.Activity.Commands;
 using NoteFusion.Application.Activity.Queries;
+using NoteFusion.Application.Analytics.Dtos;
 using NoteFusion.Application.Analytics.Queries;
 using NoteFusion.Application.AppEvents.Commands;
 using NoteFusion.Application.Auth.Commands;
@@ -214,6 +215,62 @@ public class UserActivityTests
         Assert.Contains(recent, a => a.Kind == "login" && a.Detail == "signed in · with a password · on the web");
         Assert.Contains(recent, a => a.Kind == "activity" && a.Detail == "deleted a sheet · on the web");
         Assert.Contains(recent, a => a.Kind == "app");
+    }
+
+    [Fact]
+    public async Task The_feed_filters_by_person_window_and_client()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var other = User.Create("Bola Ade", "bola@example.com", h.Hasher.Hash("password123"), Now.AddDays(-10));
+        h.Db.Users.Add(other);
+        h.Db.UserActivities.AddRange(
+            UserActivity.Record(user.Id, "library.delete", "id=abc", "web", Now.AddHours(-2)),
+            UserActivity.Record(user.Id, "library.rename", "id=abc", "phone", Now.AddDays(-20)),
+            UserActivity.Record(other.Id, "library.delete", "id=def", "web", Now.AddHours(-1)));
+        await h.Db.SaveChangesAsync();
+        var handler = new GetActivityFeedQueryHandler(h.Db);
+
+        var mine = (await handler.Handle(new GetActivityFeedQuery(Kind: "activity", Search: "ada@"), default)).Value;
+        Assert.Equal(2, mine.TotalCount);
+        Assert.All(mine.Items, i => Assert.Equal(user.Id, i.UserId));
+
+        var recent = (await handler.Handle(
+            new GetActivityFeedQuery(Kind: "activity", UserId: user.Id, FromUtc: Now.AddDays(-7), ToUtc: Now.AddDays(1)), default)).Value;
+        Assert.Equal("Deleted a sheet", Assert.Single(recent.Items).Title);
+
+        var phone = (await handler.Handle(new GetActivityFeedQuery(Kind: "activity", Client: "phone"), default)).Value;
+        Assert.Equal(user.Id, Assert.Single(phone.Items).UserId);
+    }
+
+    [Fact]
+    public async Task Insights_count_actions_people_and_hours_against_the_window_before()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        h.Db.UserActivities.AddRange(
+            UserActivity.Record(user.Id, "library.delete", "id=abc", "web", Now.AddHours(-2)),
+            UserActivity.Record(user.Id, "library.delete", "id=def", "web", Now.AddHours(-3)),
+            UserActivity.Record(user.Id, "library.rename", "id=abc", "web", Now.AddDays(-10)));
+        h.Db.AppEvents.AddRange(
+            AppEvent.TryCreate(user.Id, "export", "format=pdf", Now.AddHours(-1), null, 65, Now)!,
+            AppEvent.TryCreate(user.Id, "screen_view", "screen=Result", Now.AddHours(-1), null, 65, Now)!);
+        await h.Db.SaveChangesAsync();
+
+        var result = await new GetActivityInsightsQueryHandler(h.Db, h.Clock)
+            .Handle(new GetActivityInsightsQuery(), default);
+
+        Assert.True(result.IsSuccess);
+        var d = result.Value;
+        Assert.Equal((3, 1, 1, 2), (d.Actions, d.People, d.PhoneActions, d.WebActions));
+        Assert.Equal((1, 1), (d.PreviousActions, d.PreviousPeople));
+        Assert.Equal(3, d.ByHour.Sum());
+        Assert.Equal(24, d.ByHour.Count);
+        var top = d.TopActions[0];
+        Assert.Equal(("library.delete", 2, 1, "web"), (top.Name, top.Count, top.People, top.Where));
+        Assert.Equal(new CategoryCountDto("Result", 1), Assert.Single(d.Screens));
+        var person = Assert.Single(d.TopPeople);
+        Assert.Equal((user.Id, 3, 1), (person.UserId, person.Actions, person.ActiveDays));
     }
 
     // ---------------------------------------------------------------- helpers

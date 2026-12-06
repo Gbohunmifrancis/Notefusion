@@ -10,13 +10,13 @@ import type { ReactNode } from "react";
 import { AdvisorBriefCard } from "@/components/AdvisorBriefCard";
 import { CommandMenu, type CommandPage } from "@/components/CommandMenu";
 import { Icon8, PAGE_ICONS } from "@/components/Icon8";
-import { Avatar } from "@/components/Avatar";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getAdminAttention, getSupportUnread, markAdminSeen } from "@/api/endpoints";
 import { ConsoleLock } from "@/components/ConsoleLock";
 import { LiveNotices } from "@/components/LiveNotices";
 import { NotificationBell } from "@/components/NotificationBell";
+import { ProfileMenu } from "@/components/ProfileMenu";
 import { Button } from "@/components/ui/button";
 import {
   Sidebar,
@@ -251,7 +251,7 @@ function userInitials(name: string): string {
  * Night both follow.
  */
 export function ConsoleShell({ children }: { children: ReactNode }) {
-  const { user, avatarUrl } = useAuth();
+  const { user } = useAuth();
 
   const pathname = usePathname();
   useLiveRefresh();
@@ -323,20 +323,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
               <div className="h-6 w-px bg-border" />
 
-              <div className="flex items-center gap-2.5">
-                {avatarUrl ? (
-                  <Avatar name={user?.fullName || user?.email || "Admin"} src={avatarUrl} size={32} />
-                ) : (
-                  <div className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground ring-1 ring-inset ring-border">
-                    {userInitials(user?.fullName || user?.email || "Admin")}
-                  </div>
-                )}
-
-                <div className="hidden sm:flex items-center gap-1.5 cursor-pointer">
-                  <span className="text-[13px] font-medium text-foreground">{firstName}</span>
-                  <ChevronDown size={14} aria-hidden="true" className="text-faint" />
-                </div>
-              </div>
+              <ProfileMenu />
             </div>
           </div>
         </header>

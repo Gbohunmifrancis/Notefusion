@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingView } from "@/components/StateView";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, Sparkles, TriangleAlert, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -99,7 +100,7 @@ export function RunProgress({ runId }: { runId: string }) {
     }
   }, [finished, queryClient]);
 
-  if (!run.data) return <p className="text-xs text-muted-foreground">Loading…</p>;
+  if (!run.data) return <LoadingView label="Reading the run" shape="text" rows={3} className="py-1" />;
   const r = run.data;
   return (
     <div className="space-y-3">

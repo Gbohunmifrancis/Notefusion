@@ -77,9 +77,22 @@ public class WhatsAppContact : BaseEntity
     /// </summary>
     public DateTime? SecurityCodesFromUtc { get; private set; }
 
+    /// <summary>
+    /// When an admin blocked this number from the console: nothing it sends is answered (STOP and START included) and
+    /// nothing is sent to it, sheets, reminders and codes alike, until unblocked. Null when not blocked.
+    /// </summary>
+    public DateTime? BlockedAtUtc { get; private set; }
+
+    /// <summary>Why the admin blocked it (1–300 characters), shown beside the number in the console.</summary>
+    public string? BlockedReason { get; private set; }
+
+    public const int BlockedReasonMaxLength = 300;
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public bool OptedOut => OptedOutAtUtc is not null;
+
+    public bool Blocked => BlockedAtUtc is not null;
 
     public bool WantsReminders => RemindersFromUtc is not null;
 
@@ -172,6 +185,20 @@ public class WhatsAppContact : BaseEntity
     public void OptOut(DateTime utcNow) => OptedOutAtUtc ??= utcNow;
 
     public void OptIn() => OptedOutAtUtc = null;
+
+    /// <summary>An admin's block, with their reason; blocking again keeps the first time and takes the new reason.</summary>
+    public void Block(string reason, DateTime utcNow)
+    {
+        var text = Guard.NotNullOrWhiteSpace(reason).Trim();
+        BlockedReason = Clip(text, BlockedReasonMaxLength);
+        BlockedAtUtc ??= utcNow;
+    }
+
+    public void Unblock()
+    {
+        BlockedAtUtc = null;
+        BlockedReason = null;
+    }
 
     /// <summary>Practice reminders on from now (kept from the first time when asked again).</summary>
     public void RemindersOn(DateTime utcNow) => RemindersFromUtc ??= utcNow;

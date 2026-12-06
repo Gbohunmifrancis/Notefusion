@@ -64,7 +64,7 @@ public sealed class WhatsAppSecurityCodes
         if (!Configured)
             return null;
         return await _db.WhatsAppContacts
-            .Where(c => c.UserId == userId && c.WaId != null && c.OptedOutAtUtc == null)
+            .Where(c => c.UserId == userId && c.WaId != null && c.OptedOutAtUtc == null && c.BlockedAtUtc == null)
             .OrderByDescending(c => c.LinkedAtUtc)
             .FirstOrDefaultAsync(ct);
     }

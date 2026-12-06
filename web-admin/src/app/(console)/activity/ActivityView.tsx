@@ -8,8 +8,9 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { getActivityFeed, getCheckoutFunnel, getTranscriptionLog } from "@/api/endpoints";
-import type { CategoryCount, FeedItem, FeedKind, TranscriptionLogFilters } from "@/api/types";
+import type { ActivityFeedFilters, CategoryCount, FeedItem, FeedKind, TranscriptionLogFilters } from "@/api/types";
 import { EngagementTab, MostActiveTab } from "@/components/activity/Engagement";
+import { InsightsTab } from "@/components/activity/Insights";
 import { TranscriptionLogTable } from "@/components/activity/TranscriptionLogTable";
 import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
@@ -29,12 +30,12 @@ const PAGE_SIZE = 20;
 const SELECT =
   "h-9 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs outline-none";
 
-type Tab = "feed" | "engagement" | "most-active" | "transcriptions" | "checkout";
-const TABS: readonly Tab[] = ["feed", "engagement", "most-active", "transcriptions", "checkout"];
+type Tab = "insights" | "feed" | "engagement" | "most-active" | "transcriptions" | "checkout";
+const TABS: readonly Tab[] = ["insights", "feed", "engagement", "most-active", "transcriptions", "checkout"];
 
 export function ActivityView() {
   const requested = useSearchParams().get("tab");
-  const [tab, setTabState] = useState<Tab>(TABS.includes(requested as Tab) ? (requested as Tab) : "feed");
+  const [tab, setTabState] = useState<Tab>(TABS.includes(requested as Tab) ? (requested as Tab) : "insights");
   // Kept in the address so a link (the overview's "View all") and a reload land on the same tab.
   const setTab = (next: Tab) => {
     setTabState(next);
@@ -55,6 +56,7 @@ export function ActivityView() {
           <Segmented
             label="Activity view"
             options={[
+              { value: "insights", label: "Insights" },
               { value: "feed", label: "Feed" },
               { value: "engagement", label: "Engagement" },
               { value: "most-active", label: "Most active" },
@@ -66,7 +68,9 @@ export function ActivityView() {
           />
         }
       />
-      {tab === "feed" ? (
+      {tab === "insights" ? (
+        <InsightsTab />
+      ) : tab === "feed" ? (
         <FeedTab />
       ) : tab === "engagement" ? (
         <EngagementTab />
@@ -100,18 +104,36 @@ const FEED_TONE: Record<FeedItem["tone"], string> = {
   error: "bg-danger/15 text-danger-deep",
 };
 
+type Period = "" | "1" | "7" | "30" | "90";
+
 function FeedTab() {
+  const params = useSearchParams();
+  const offset = getReportingOffset();
   const [kind, setKind] = useState<FeedKind | "">("");
+  const [search, setSearch] = useState("");
+  const [client, setClient] = useState<"" | "phone" | "web">("");
+  const [period, setPeriod] = useState<Period>("");
+  // One account's feed, from Insights' "Their feed" or an account's page.
+  const [userId, setUserId] = useState<string | null>(params.get("userId"));
   const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [kind]);
+  const term = useDebounced(search).trim();
+  useEffect(() => setPage(1), [kind, term, client, period, userId]);
+
+  const today = reportingToday(offset);
+  const filters: ActivityFeedFilters = {
+    ...(term ? { search: term } : {}),
+    ...(userId ? { userId } : {}),
+    ...(client ? { client } : {}),
+    ...(period ? { from: addDays(today, -(Number(period) - 1)), to: today } : {}),
+  };
+  const filtered = Boolean(kind || term || client || period || userId);
 
   const state = useQuery({
-    queryKey: ["activity-feed", page, kind],
-    queryFn: ({ signal }) => getActivityFeed(page, 30, kind || undefined, signal),
+    queryKey: ["activity-feed", page, kind, filters],
+    queryFn: ({ signal }) => getActivityFeed(page, 30, kind || undefined, signal, filters),
     placeholderData: keepPreviousData,
   });
   useClampPage(page, state.data?.totalPages, setPage);
-  const offset = getReportingOffset();
   const now = Date.now();
 
   return (
@@ -122,6 +144,35 @@ function FeedTab() {
           saved sheets, payments, what the server recorded them doing (renames, deletes, folders, choirs, checkouts,
           practice, settings), what they did in the phone app, and the actions signed-in web users take.
         </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" aria-hidden="true" />
+          <span className="sr-only">Search by name or email</span>
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Name or email"
+            className="h-9 pl-9 text-[16px] sm:text-xs"
+          />
+        </label>
+        <select aria-label="When" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className={SELECT}>
+          <option value="">Any time</option>
+          <option value="1">Today</option>
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+        <select
+          aria-label="Where"
+          value={client}
+          onChange={(e) => setClient(e.target.value as "" | "phone" | "web")}
+          className={SELECT}
+        >
+          <option value="">Phone and web</option>
+          <option value="phone">Phone app</option>
+          <option value="web">Website</option>
+        </select>
         <select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as FeedKind | "")} className={SELECT}>
           <option value="">Everything</option>
           <option value="signup">Sign-ups</option>
@@ -133,13 +184,22 @@ function FeedTab() {
           <option value="app">Phone app actions</option>
           <option value="action">Web app actions</option>
         </select>
+        {userId && (
+          <button
+            type="button"
+            onClick={() => setUserId(null)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground shadow-xs hover:bg-accent"
+          >
+            One account · show everyone ×
+          </button>
+        )}
       </div>
 
       <Card bleed>
         <StateView
           state={state}
           isEmpty={(d) => d.items.length === 0}
-          emptyMessage="No activity recorded yet"
+          emptyMessage={filtered ? "Nothing matches those filters" : "No activity recorded yet"}
           loadingLabel="Loading activity"
         >
           {(d) => (

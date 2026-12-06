@@ -38,6 +38,8 @@ const KEYS_FOR: Partial<Record<LiveEvent, readonly string[]>> = {
     "practice-analytics",
     "notes-flags",
     "whatsapp-analytics",
+    "whatsapp-contacts",
+    "activity-feed",
   ],
   // Feedback that wants an answer, a payment to look at, a webhook that failed, a video ready to post.
   attention: ["feedback-list", "feedback-summary", "payments", "payments-summary", "webhooks", "webhook", "health", "social"],

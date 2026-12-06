@@ -17,7 +17,8 @@ namespace NoteFusion.Application.WhatsApp;
 /// </summary>
 public static class WhatsAppReminderRules
 {
-    public static bool Wanted(WhatsAppContact contact) => contact.WantsReminders && !contact.OptedOut && contact.UserId is not null;
+    public static bool Wanted(WhatsAppContact contact)
+        => contact.WantsReminders && !contact.OptedOut && !contact.Blocked && contact.UserId is not null;
 
     public static bool Due(DateTime localNow, int? hour, bool practisedToday, bool sentToday)
         => !PracticeReminderRules.IsQuiet(TimeOnly.FromDateTime(localNow))
@@ -83,8 +84,11 @@ public sealed class SendWhatsAppRemindersCommandHandler : IRequestHandler<SendWh
     public async Task<int> Handle(SendWhatsAppRemindersCommand request, CancellationToken ct)
     {
         var now = _clock.UtcNow;
+        // Reminders switched off from the console: none go, and none is owed later (each is for its own day).
+        if (!(await WhatsAppControls.ReadAsync(_db, ct)).Reminders)
+            return 0;
         var contacts = await _db.WhatsAppContacts
-            .Where(c => c.RemindersFromUtc != null && c.OptedOutAtUtc == null && c.UserId != null)
+            .Where(c => c.RemindersFromUtc != null && c.OptedOutAtUtc == null && c.BlockedAtUtc == null && c.UserId != null)
             .OrderBy(c => c.CreatedAtUtc)
             .Take(Batch)
             .ToListAsync(ct);

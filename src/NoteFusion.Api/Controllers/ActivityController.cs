@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using NoteFusion.Api.Auth;
 using NoteFusion.Api.Common;
 using NoteFusion.Application.Activity.Queries;
+using NoteFusion.Application.Common.Errors;
 
 namespace NoteFusion.Api.Controllers;
 
@@ -47,10 +48,26 @@ public sealed class ActivityController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetJourneyQuery(userId, device, visitor, days), ct));
 
     /// <summary>The full user activity feed behind the overview's "Recent activity" panel.</summary>
+    /// <param name="search">Only accounts whose name or email holds it.</param>
+    /// <param name="from">First day (West Africa Time), inclusive.</param>
+    /// <param name="to">Last day (West Africa Time), inclusive.</param>
+    /// <param name="client">"phone" or "web": only what was done there.</param>
     [HttpGet("feed")]
     public async Task<IActionResult> Feed(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 30, [FromQuery] string? kind = null, CancellationToken ct = default)
-        => HandleResult(await _sender.Send(new GetActivityFeedQuery(page, pageSize, kind), ct));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 30, [FromQuery] string? kind = null,
+        [FromQuery] string? search = null, [FromQuery] Guid? userId = null, [FromQuery] DateTime? from = null,
+        [FromQuery] DateTime? to = null, [FromQuery] string? client = null, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new GetActivityFeedQuery(
+            page, pageSize, kind, search, userId,
+            from is { } f ? AnalyticsRange.StartOfLocalDayUtc(f) : null,
+            to is { } t ? AnalyticsRange.EndOfLocalDayUtc(t) : null,
+            client), ct));
+
+    /// <summary>The Insights tab: what accounts did in the window, by action, hour, day, screen and person.</summary>
+    [HttpGet("insights")]
+    public async Task<IActionResult> Insights(
+        [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] string? client, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetActivityInsightsQuery(from, to, client), ct));
 
     [HttpGet("checkout")]
     public async Task<IActionResult> Checkout([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)

@@ -59,6 +59,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private readonly WhatsAppReplier _reply;
     private readonly WhatsAppChatWriter _chat;
     private readonly WhatsAppPlayback _playback;
+    private WhatsAppSwitches _switches = WhatsAppControls.AllOn;
 
     /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
     public const string PartTrackKind = "part_track";
@@ -91,6 +92,8 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             .ToListAsync(ct);
 
         int handled = 0, jobs = 0, failed = 0;
+        if (due.Count > 0)
+            _switches = await WhatsAppControls.ReadAsync(_db, ct);
         foreach (var row in due)
         {
             // The number's minute of sends is full: the rest wait, as received, for the next run.
@@ -124,10 +127,22 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private async Task HandleAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
     {
         var now = _clock.UtcNow;
+        // Blocked by an admin: nothing it sends is answered, not even STOP (it is sent nothing to stop).
+        if (contact.Blocked)
+        {
+            row.Skip(now, WhatsAppControls.BlockedReason);
+            return;
+        }
         var intent = WhatsAppRouter.Route(row, contact.OptedOut);
         if (intent.Kind == WhatsAppIntentKind.Ignore)
         {
             row.Skip(now, "opted out");
+            return;
+        }
+        // Answers paused from the console: the message is kept, and only STOP and START are still honoured.
+        if (!_switches.AnswerMessages && intent.Kind is not (WhatsAppIntentKind.Stop or WhatsAppIntentKind.Start))
+        {
+            row.Skip(now, WhatsAppControls.PausedReason);
             return;
         }
         if (!contact.InWindow(now))
@@ -362,6 +377,12 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             text, await ChatHistoryAsync(row, contact, ct), contact.UserId is not null, firstName, pro,
             WhatsAppHymnTitles.ForTopic(text));
 
+        // AI replies switched off from the console: the fixed replies in code answer instead.
+        if (!_switches.ChatReplies)
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppChatRules.Reply(ask), WhatsAppChatKinds.Rules, ct));
+            return;
+        }
         if (_chat.UsesModel && row.WaMessageId is { } wamid)
             await _client.MarkReadAsync(wamid, typing: true, ct);
         var answer = await _chat.WriteAsync(ask, ct);

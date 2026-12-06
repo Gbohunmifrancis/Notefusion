@@ -44,7 +44,7 @@ import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { PageHeader } from "@/components/PageHeader";
-import { StateView } from "@/components/StateView";
+import { LoadingView, StateView } from "@/components/StateView";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -1019,10 +1019,7 @@ function NewOfferDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
         </AlertDialogDescription>
         <form onSubmit={create} className="space-y-4">
           {templates.isPending ? (
-            <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
-              <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-              Reading the templates…
-            </p>
+            <LoadingView label="Reading the templates" rows={3} />
           ) : templates.error ? (
             <p className="text-[13px] text-danger-deep" role="alert">
               {offerError(templates.error, "The templates couldn't be read. Try again.").message}

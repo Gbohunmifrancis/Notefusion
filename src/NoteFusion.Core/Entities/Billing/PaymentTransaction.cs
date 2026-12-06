@@ -81,6 +81,13 @@ public class PaymentTransaction : BaseEntity
     /// </summary>
     public bool AutoRenew { get; private set; }
 
+    /// <summary>
+    /// When an admin closed this checkout by hand as incomplete (the console's "Mark incomplete"), having confirmed with the
+    /// provider that it will not be paid. Such a row is <see cref="PaymentStatus.Failed"/> like any closed checkout, so a
+    /// later payment still reopens and credits it (<see cref="Reopen"/> clears this). Null for every other row.
+    /// </summary>
+    public DateTime? ClosedByAdminAtUtc { get; private set; }
+
     public bool IsTerminal => Status is PaymentStatus.Completed or PaymentStatus.Failed;
 
     /// <summary>Monetary representation as a strongly typed domain Value Object.</summary>
@@ -216,6 +223,18 @@ public class PaymentTransaction : BaseEntity
     }
 
     /// <summary>
+    /// Closes a checkout an admin has confirmed with the provider will not be paid: <see cref="MarkFailed"/> with the
+    /// admin's reason, stamped as theirs. Legal from Pending or Processing only; money already taken is never closed.
+    /// </summary>
+    public void CloseByAdmin(string reason, DateTime utcNow)
+    {
+        RequireStatus(nameof(CloseByAdmin), PaymentStatus.Pending, PaymentStatus.Processing);
+        var text = Guard.NotNullOrWhiteSpace(reason);
+        MarkFailed(text.Length <= MaxFailureReasonLength ? text : text[..MaxFailureReasonLength], utcNow);
+        ClosedByAdminAtUtc = utcNow;
+    }
+
+    /// <summary>
     /// Failed → Processing, for the one case that overrules a failure: the provider now confirms the money
     /// moved. A checkout can be closed on our side (a sweep, a definite answer that later proved wrong)
     /// and still be paid, and the provider's word on settlement is authoritative — refusing it would leave
@@ -229,6 +248,7 @@ public class PaymentTransaction : BaseEntity
         RequireStatus(nameof(Reopen), PaymentStatus.Failed);
         var note = $"Reopened {utcNow:u}: the provider confirmed payment after this checkout was closed. Earlier failure: {FailureReason}";
         FailureReason = note.Length <= MaxFailureReasonLength ? note : note[..MaxFailureReasonLength];
+        ClosedByAdminAtUtc = null;
         Status = PaymentStatus.Processing;
         Touch(utcNow);
     }

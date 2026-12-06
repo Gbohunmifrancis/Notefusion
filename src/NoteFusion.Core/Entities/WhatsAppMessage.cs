@@ -112,6 +112,26 @@ public class WhatsAppMessage : BaseEntity
             CreatedAtUtc = utcNow,
         };
 
+    /// <summary>The kind of a message an admin wrote from the console: the one outgoing row that keeps its words.</summary>
+    public const string AdminKind = "admin";
+
+    /// <summary>
+    /// A message an admin wrote to the person from the console's WhatsApp page. Unlike the bot's replies its words are
+    /// kept, so the conversation reads as it was had (the privacy policy says so).
+    /// </summary>
+    public static WhatsAppMessage ByAdmin(Guid contactId, string text, string? waMessageId, DateTime utcNow)
+        => new()
+        {
+            ContactId = Guard.AgainstEmpty(contactId),
+            Direction = WhatsAppDirection.Out,
+            WaMessageId = Clip(string.IsNullOrWhiteSpace(waMessageId) ? null : waMessageId, WaMessageIdMaxLength),
+            Type = AdminKind,
+            Text = Clip(Guard.NotNullOrWhiteSpace(text), TextMaxLength),
+            Status = WhatsAppMessageStatus.Replied,
+            CreatedAtUtc = utcNow,
+            RepliedAtUtc = utcNow,
+        };
+
     /// <summary>A reply that went out: its kind and Meta's id for it, nothing of what it said. <paramref name="jobId"/>:
     /// the job the message is about, when it is one (a sheet), so a reply to it finds its sheet.</summary>
     public static WhatsAppMessage Outbound(Guid contactId, string type, string? waMessageId, DateTime utcNow, string? jobId = null)

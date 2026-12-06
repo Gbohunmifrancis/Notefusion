@@ -10,6 +10,7 @@ import type { AdminPaymentDetail } from "@/api/types";
 import { Badge } from "@/components/Badge";
 import { Card } from "@/components/Card";
 import { PageHeader } from "@/components/PageHeader";
+import { MarkIncompleteButton, paymentStatusLabel } from "@/components/MarkIncompleteButton";
 import { ReconcileButton } from "@/components/ReconcileButton";
 import { StateView } from "@/components/StateView";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export function PaymentDetailView({ id }: { id: string }) {
         actions={
           <>
             {payment && <ReconcileButton payment={payment} />}
+            {payment && <MarkIncompleteButton payment={payment} />}
             <Button asChild variant="outline" className={ACTION}>
               <Link href="/payments">
                 <ArrowLeft className="size-3.5" aria-hidden="true" />
@@ -146,8 +148,11 @@ function AttemptCard({ detail, offset }: { detail: AdminPaymentDetail; offset: n
     <Card title="Attempt">
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Status">
-          <Badge tone={PAYMENT_TONES[payment.status]} title={PAYMENT_STATUS_TITLES[payment.status]}>
-            {payment.status}
+          <Badge
+            tone={payment.closedByAdminAtUtc ? "neutral" : PAYMENT_TONES[payment.status]}
+            title={payment.closedByAdminAtUtc ? "Closed as unpaid by an admin, on the provider's word." : PAYMENT_STATUS_TITLES[payment.status]}
+          >
+            {paymentStatusLabel(payment)}
           </Badge>
         </Field>
         <Field label="Amount">

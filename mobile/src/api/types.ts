@@ -1565,6 +1565,8 @@ export interface AdminPaymentRow {
   isStuck: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
+  /** Set when an admin closed the checkout as unpaid ("Incomplete" on the console). */
+  closedByAdminAtUtc?: string | null;
 }
 
 /**

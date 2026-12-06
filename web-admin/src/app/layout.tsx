@@ -32,9 +32,16 @@ export const metadata: Metadata = {
   // Internal tool: keep it out of search results entirely. public/_headers sends the matching
   // X-Robots-Tag header, because a meta tag only helps for crawlers that render the page.
   robots: { index: false, follow: false },
-  // The app's launcher icon (web-site/assets/icon-192.png) — the white mark on the brand-blue
-  // tile — so the tab reads as NoteFusion on a light or a dark tab strip.
-  icons: { icon: "/brand/app-icon-192.png", apple: "/brand/app-icon-192.png" },
+  // The app's launcher icon, the white mark on the brand-blue tile, so the tab reads as NoteFusion on a light or a
+  // dark tab strip: favicon.ico (16, 32 and 48 px, the website's own) for tabs, bookmarks and every browser that asks
+  // for /favicon.ico (it was a 404), the 192 px tile for a screen that wants it larger.
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/brand/app-icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    apple: "/brand/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {

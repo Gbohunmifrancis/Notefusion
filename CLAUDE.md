@@ -316,7 +316,15 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `WhatsApp__ReminderTemplate` with the first name and streak, else none; the template names and their bodies are
   docs/DEPLOYMENT.md §3.6). The console's WhatsApp page (`/whatsapp`, `GET /api/admin/whatsapp`,
   `GetWhatsAppAnalyticsQuery`): set up or not (never a secret), contacts, 14 days in/out, jobs, templates, tracks,
-  hymn lookups, reminders, failure codes and the latest 20 conversations with masked numbers, never a word written. A
+  hymn lookups, reminders, failure codes and the latest 20 conversations with masked numbers; and the console's hand on
+  the bot (`WhatsApp/WhatsAppAdmin.cs`, `AdminWhatsAppController`, web-admin `whatsapp/WhatsAppControls.tsx`): three
+  switches (`WhatsAppControl` row, `PUT …/controls`, all on with none: answer messages, paused leaving only STOP/START
+  answered and the rest skipped "paused"; AI chat replies, off = the fixed rules; WhatsApp reminders), every contact
+  (`GET …/contacts`, search and filters), a conversation (`GET …/contacts/{id}/messages`: their words and an admin's, the
+  bot's replies as kinds only), a message written by an admin inside the 24-hour window (`POST`, kept with its words as
+  kind `admin`) and Block/Unblock with a reason (`WhatsAppContact.BlockedAtUtc`: every send path skips it, its messages
+  skipped "blocked"); all but the list behind a fresh unlock and audited (`ReadWhatsAppMessages` on every read), as the
+  privacy policy's "WhatsApp" says. A
   transcription is sent with the same commands as a client's, acting for the contact through the scoped
   `IActingIdentity`, which `CurrentUser` and `RequestDeviceFingerprint` read only with no request in flight (device
   "whatsapp:" + BSUID): a linked account's `SubmitTranscriptionCommand`/`SubmitLinkTranscriptionCommand`
@@ -1706,7 +1714,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   provider's fresh word; every verification keeps the page's strongest signal (`PaymentTransaction.ProviderAttempt`, never
   read by fulfilment) for Growth's "Why checkouts end unpaid" (anonymous counts) and the console's Unpaid checkouts page
   (`/checkouts`, `GET /api/admin/analytics/unpaid-checkouts`, `GetUnpaidCheckoutsQuery`: every checkout opened and not paid, one
-  row each with the account, what the page saw, the answer and whether they paid later). A same-currency Bachs charge above
+  row each with the account, what the page saw, the answer and whether they paid later). An admin marks a checkout still waiting
+  incomplete once the provider has shown it will not be paid (`POST /api/admin/payments/{id}/mark-incomplete`, fresh
+  unlock, audit `MarkPaymentIncomplete` with the reason; `MarkPaymentIncompleteCommand`): a Processing one is reconciled
+  first, so money that moved is credited instead; otherwise it is Failed with `ClosedByAdminAtUtc` (the console's
+  "Incomplete", left out of the failed-payment alerts), and a later payment still reopens and credits it. A same-currency Bachs charge above
   the session's price (the processing fee passed to the payer) verifies at the session's price; one below it is escalated.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
@@ -1932,7 +1944,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `AppEvent`/`WebEvent.ClientId` make a resent event count once; web `ageMs` is believed up to a week; the web-events
   limit is 300 a minute per address. The Activity feed (`GetActivityFeedQuery`: kinds signup, login = every sign-in,
   transcription, saved, payment, activity, app, action), the overview's Recent activity and an account's journey read it
-  all (phone events the server also records, `ActivityNames.ServerTwinAppEvents`, are left out of the feeds). Kept
+  all (phone events the server also records, `ActivityNames.ServerTwinAppEvents`, are left out of the feeds). The feed
+  filters by name or email, account (`?userId=`), days and phone/web; the console's Activity opens on Insights
+  (`GET /api/admin/activity/insights`, `GetActivityInsightsQuery`, ≤ 92 days, customers only, background app events left
+  out): actions and people against the window before, phone against web, a day at a time, the hours (WAT), the commonest
+  actions with how many people and where, the phone screens opened and the most active people. Kept
   `UserActivity.RetentionDays` (730); deleting an account deletes its rows and leaves one nameless `account_deleted`.
   The migration backfilled past sign-ins from refresh tokens that replaced none.
 - Cookie consent, for everyone, on every page of the site and the web app (`web-site/assets/consent.js`, loaded first in

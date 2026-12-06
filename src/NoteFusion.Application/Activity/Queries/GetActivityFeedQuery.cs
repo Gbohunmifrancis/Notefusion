@@ -15,14 +15,18 @@ namespace NoteFusion.Application.Activity.Queries;
 /// The full user activity feed behind the overview's "Recent activity" panel, newest first and paged:
 /// sign-ups, every sign-in, every transcription asked for, saved sheets, payments, what accounts did as the server saw
 /// it (<see cref="UserActivity"/>: renames, deletes, folders, choirs, checkouts, practice, settings), what they did in
-/// the phone app (<see cref="AppEvent"/>) and on the website. <paramref name="Kind"/> narrows it to one of <see cref="Kinds"/>.
+/// the phone app (<see cref="AppEvent"/>) and on the website. <paramref name="Kind"/> narrows it to one of <see cref="Kinds"/>;
+/// <paramref name="Search"/> to accounts whose name or email holds it (or <paramref name="UserId"/> to one), the window to
+/// <paramref name="FromUtc"/>..<paramref name="ToUtc"/>, and <paramref name="Client"/> ("phone" or "web") to what was done there.
 /// </summary>
 /// <remarks>
 /// The sources are separate tables, so each is read newest-first up to the end of the requested page
 /// and the merge is paged in memory. That is exact for the order and bounded by <see cref="MaxDepth"/>
 /// rows per source, far past how deep anyone pages a feed.
 /// </remarks>
-public sealed record GetActivityFeedQuery(int Page = 1, int PageSize = 30, string? Kind = null)
+public sealed record GetActivityFeedQuery(
+    int Page = 1, int PageSize = 30, string? Kind = null, string? Search = null, Guid? UserId = null,
+    DateTime? FromUtc = null, DateTime? ToUtc = null, string? Client = null)
     : IRequest<Result<PagedResultDto<FeedItemDto>>>
 {
     public const int MaxPageSize = 100;
@@ -43,13 +47,28 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
         var depth = page * pageSize;
         bool Wants(string kind) => string.IsNullOrWhiteSpace(request.Kind) || request.Kind == kind;
 
+        // Filters, each applied to every source that knows it. `who`: the accounts searched for; null, everyone.
+        IQueryable<Guid>? who = null;
+        if (request.UserId is { } oneUser)
+            who = _db.RealUsers().Where(u => u.Id == oneUser).Select(u => u.Id);
+        else if (request.Search?.Trim().ToLowerInvariant() is { Length: > 0 } search)
+            who = _db.RealUsers()
+                .Where(u => u.Email.ToLower().Contains(search) || u.FullName.ToLower().Contains(search))
+                .Select(u => u.Id);
+        var from = request.FromUtc ?? DateTime.MinValue;
+        var to = request.ToUtc ?? DateTime.MaxValue;
+        var client = request.Client?.Trim().ToLowerInvariant() switch { "phone" => "phone", "web" => "web", _ => null };
+
         var rows = new List<(DateTime At, string Kind, Guid? UserId, string Title, string? Detail, string Tone)>();
         var total = 0;
 
         if (Wants("signup"))
         {
-            total += await _db.RealUsers().CountAsync(ct);
-            rows.AddRange((await _db.RealUsers().AsNoTracking().OrderByDescending(u => u.CreatedAt).Take(depth)
+            var signups = _db.RealUsers().Where(u => u.CreatedAt >= from && u.CreatedAt < to);
+            if (who is not null) signups = signups.Where(u => who.Contains(u.Id));
+            if (client is not null) signups = signups.Where(u => u.SignupSource == (client == "phone" ? "mobile" : "web"));
+            total += await signups.CountAsync(ct);
+            rows.AddRange((await signups.AsNoTracking().OrderByDescending(u => u.CreatedAt).Take(depth)
                     .Select(u => new { u.CreatedAt, u.Id, u.SignupSource }).ToListAsync(ct))
                 .Select(u => (u.CreatedAt, "signup", (Guid?)u.Id, "Signed up",
                     u.SignupSource == null ? null : $"from the {u.SignupSource}", "ok")));
@@ -58,7 +77,7 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
         if (Wants("login"))
         {
             // Every sign-in, as the server recorded it (a token refresh is not one).
-            var signIns = _db.RealActivities().Where(a => a.Name == UserActivity.SignIn);
+            var signIns = Filter(_db.RealActivities().Where(a => a.Name == UserActivity.SignIn));
             total += await signIns.CountAsync(ct);
             rows.AddRange((await signIns.AsNoTracking().OrderByDescending(a => a.OccurredAtUtc).Take(depth)
                     .Select(a => new { a.OccurredAtUtc, a.UserId, a.Detail, a.Client }).ToListAsync(ct))
@@ -67,8 +86,11 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
 
         if (Wants("transcription"))
         {
-            total += await _db.RealLogs().CountAsync(ct);
-            rows.AddRange((await _db.RealLogs().AsNoTracking().OrderByDescending(l => l.CreatedAtUtc).Take(depth).ToListAsync(ct))
+            var logs = _db.RealLogs().Where(l => l.CreatedAtUtc >= from && l.CreatedAtUtc < to);
+            if (who is not null) logs = logs.Where(l => l.UserId != null && who.Contains(l.UserId.Value));
+            if (client is not null) logs = logs.Where(l => l.Client == (client == "phone" ? "app" : "web"));
+            total += await logs.CountAsync(ct);
+            rows.AddRange((await logs.AsNoTracking().OrderByDescending(l => l.CreatedAtUtc).Take(depth).ToListAsync(ct))
                 .Select(l => (l.CreatedAtUtc, "transcription", l.UserId,
                     (l.Origin == TranscriptionLog.PreviewOrigin ? "Free preview: " : "Transcribed ")
                         + (l.Kind == "link" ? l.SongTitle ?? l.LinkUrl ?? "a song link" : l.FileName ?? "a recording"),
@@ -82,17 +104,23 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
                     l.Status is TranscriptionLog.Failed or TranscriptionLog.Refused ? "error" : l.UsedStorePreview ? "warn" : "ok")));
         }
 
-        if (Wants("saved"))
+        // A saved sheet does not say where it was saved, so a client filter leaves sheets out.
+        if (Wants("saved") && client is null)
         {
-            total += await _db.RealSheets().CountAsync(ct);
-            rows.AddRange((await _db.RealSheets().AsNoTracking().OrderByDescending(t => t.CreatedAtUtc).Take(depth)
+            var sheets = _db.RealSheets().Where(t => t.CreatedAtUtc >= from && t.CreatedAtUtc < to);
+            if (who is not null) sheets = sheets.Where(t => who.Contains(t.UserId));
+            total += await sheets.CountAsync(ct);
+            rows.AddRange((await sheets.AsNoTracking().OrderByDescending(t => t.CreatedAtUtc).Take(depth)
                     .Select(t => new { t.CreatedAtUtc, t.UserId, t.Title }).ToListAsync(ct))
                 .Select(t => (t.CreatedAtUtc, "saved", (Guid?)t.UserId, $"Saved “{t.Title}”", (string?)null, "ok")));
         }
 
         if (Wants("payment"))
         {
-            var payments = _db.RealPayments().Where(p => p.Status == PaymentStatus.Completed || p.Status == PaymentStatus.Failed);
+            var payments = _db.RealPayments().Where(p => (p.Status == PaymentStatus.Completed || p.Status == PaymentStatus.Failed)
+                                                        && p.UpdatedAtUtc >= from && p.UpdatedAtUtc < to);
+            if (who is not null) payments = payments.Where(p => who.Contains(p.UserId));
+            if (client is not null) payments = payments.Where(p => p.Client == (client == "phone" ? CheckoutClient.Phone : CheckoutClient.Web));
             total += await payments.CountAsync(ct);
             rows.AddRange((await payments.AsNoTracking().OrderByDescending(p => p.UpdatedAtUtc).Take(depth)
                     .Select(p => new { p.UpdatedAtUtc, p.UserId, p.Status, p.AmountMinor, p.Currency, p.Provider, p.FailureReason }).ToListAsync(ct))
@@ -106,7 +134,7 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
         if (Wants("activity"))
         {
             // What accounts did as the server saw it, sign-ups and sign-ins aside (their own kinds above).
-            var done = _db.RealActivities().Where(a => a.Name != UserActivity.SignIn && a.Name != UserActivity.SignUp);
+            var done = Filter(_db.RealActivities().Where(a => a.Name != UserActivity.SignIn && a.Name != UserActivity.SignUp));
             total += await done.CountAsync(ct);
             rows.AddRange((await done.AsNoTracking().OrderByDescending(a => a.OccurredAtUtc).Take(depth)
                     .Select(a => new { a.OccurredAtUtc, a.UserId, a.Name, a.Detail, a.Client }).ToListAsync(ct))
@@ -114,12 +142,13 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
                     ActivityNames.DetailLine(a.Detail, a.Client), ActivityTone(a.Name))));
         }
 
-        if (Wants("app"))
+        if (Wants("app") && client != "web")
         {
             // What they did in the phone app, from its own events (every screen, take, play, save, share, export…).
             // The server's own row stands for an action it records too, so it is not listed twice.
             var twins = ActivityNames.ServerTwinAppEvents;
-            var events = _db.RealAppEvents().Where(e => !twins.Contains(e.Name));
+            var events = _db.RealAppEvents().Where(e => !twins.Contains(e.Name) && e.OccurredAtUtc >= from && e.OccurredAtUtc < to);
+            if (who is not null) events = events.Where(e => who.Contains(e.UserId));
             total += await events.CountAsync(ct);
             rows.AddRange((await events.AsNoTracking().OrderByDescending(e => e.OccurredAtUtc).Take(depth)
                     .Select(e => new { e.OccurredAtUtc, e.UserId, e.Name, e.Detail }).ToListAsync(ct))
@@ -127,9 +156,11 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
                     ActivityNames.DetailLine(e.Detail, "phone"), JourneyTone(e.Name))));
         }
 
-        if (Wants("action"))
+        if (Wants("action") && client != "phone")
         {
-            var actions = _db.RealWebEvents().Where(e => e.Kind == WebEvent.Action && e.UserId != null);
+            var actions = _db.RealWebEvents().Where(e => e.Kind == WebEvent.Action && e.UserId != null
+                                                         && e.OccurredAtUtc >= from && e.OccurredAtUtc < to);
+            if (who is not null) actions = actions.Where(e => who.Contains(e.UserId!.Value));
             total += await actions.CountAsync(ct);
             rows.AddRange((await actions.AsNoTracking().OrderByDescending(e => e.OccurredAtUtc).Take(depth)
                     .Select(e => new { e.OccurredAtUtc, e.UserId, e.Name, e.Detail, e.Path }).ToListAsync(ct))
@@ -150,6 +181,14 @@ public sealed class GetActivityFeedQueryHandler : IRequestHandler<GetActivityFee
         }).ToList();
 
         return new PagedResultDto<FeedItemDto>(items, page, pageSize, Math.Min(total, GetActivityFeedQuery.MaxDepth));
+
+        IQueryable<UserActivity> Filter(IQueryable<UserActivity> source)
+        {
+            source = source.Where(a => a.OccurredAtUtc >= from && a.OccurredAtUtc < to);
+            if (who is not null) source = source.Where(a => who.Contains(a.UserId));
+            if (client is not null) source = source.Where(a => a.Client == client);
+            return source;
+        }
     }
 
     private static string JourneyTone(string? name) => GetJourneyQueryHandler.ToneOf(name?.Replace('_', ' '));
