@@ -25,6 +25,7 @@ import { followLiveFeed } from "@/lib/liveFeed";
 import { getReportingOffset } from "@/lib/reporting";
 import { useClampPage } from "@/lib/useClampPage";
 import { useDebounced } from "@/lib/useDebounced";
+import { withFlag } from "@/lib/countryFlag";
 
 const PAGE_SIZE = 10;
 
@@ -440,7 +441,7 @@ export function UsersView() {
                                 </Link>
                                 {user.country && (
                                   <span className="text-xs text-muted-foreground" title={user.country}>
-                                    {user.country.toUpperCase()}
+                                    {withFlag(user.country)}
                                   </span>
                                 )}
                               </div>

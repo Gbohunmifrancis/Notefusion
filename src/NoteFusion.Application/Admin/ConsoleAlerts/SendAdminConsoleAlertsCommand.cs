@@ -35,6 +35,18 @@ public sealed class AdminConsoleAlertSettings
 
     /// <summary>The same alert (the same account, phone, inbox or wave) at most this often.</summary>
     public int CooldownMinutes { get; init; } = 60;
+
+    /// <summary>Sign-ups on one invite code within an hour that look like a script or a farm.</summary>
+    public int ReferralBurst { get; init; } = 5;
+
+    /// <summary>One code's invites of the last 7 days whose transcriptions came from a phone or browser another account used.</summary>
+    public int ReferralSharedDevices { get; init; } = 3;
+
+    /// <summary>
+    /// One code's invites, 7 to 60 days old, that have not counted as real users (when at most one in five did): accounts
+    /// made for the code that never behave like people.
+    /// </summary>
+    public int ReferralUncounted { get; init; } = 8;
 }
 
 /// <summary>What one run told the console: the keys it alerted on (the worker keeps them for the cooldown).</summary>
@@ -73,6 +85,9 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
     public static readonly TimeSpan NotesPausedCooldown = TimeSpan.FromHours(24);
 
     public static string NotesPausedKey(Guid userId) => $"notes-paused:{userId}";
+
+    /// <summary>The shared-phones and not-real referral alerts ring again for the same code at most this often.</summary>
+    public static readonly TimeSpan ReferralCooldown = TimeSpan.FromHours(24);
 
     private readonly IApplicationDbContext _db;
     private readonly IWebPushSender _push;
@@ -190,6 +205,78 @@ public sealed class SendAdminConsoleAlertsCommandHandler : IRequestHandler<SendA
         var forPhones = new List<(WebPushNotification Push, string Kind)>();
         // Accounts Notes paused, for the phones as the activity alerts go: each phone's names, quiet hours and mute.
         var notesForPhones = new List<(string? Name, int Declined, Guid UserId)>();
+
+        // Referral farming: one invite code taking a burst of sign-ups, its invites sharing phones, or most of them never
+        // becoming real users (Referrals/ReferralChecks). Each opens the inviter's account, where the console shows every
+        // invite's checks and can freeze the code. On the admins' phones too. A frozen code is left alone.
+        bool QuietFor(string key, TimeSpan span) => request.LastAlerted.TryGetValue(key, out var at) && until - at < span;
+        async Task<string?> NameOf(Guid id) => await _db.Users.Where(u => u.Id == id).Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        var unfrozen = _db.Users.Where(r => r.ReferralFrozenAtUtc == null);
+
+        var referralBursts = await real
+            .Where(u => u.ReferredByUserId != null && u.CreatedAt > hourAgo && u.CreatedAt <= until)
+            .GroupBy(u => u.ReferredByUserId!.Value)
+            .Select(g => new { ReferrerId = g.Key, Count = g.Count() })
+            .Where(g => g.Count >= _settings.ReferralBurst)
+            .ToListAsync(ct);
+        foreach (var burst in referralBursts.Where(b => !Quiet($"referral-burst:{b.ReferrerId}")))
+        {
+            var push = AdminConsoleAlertCopy.ReferralBurst(await NameOf(burst.ReferrerId), burst.Count, burst.ReferrerId);
+            alerts.Add(($"referral-burst:{burst.ReferrerId}", push));
+            forPhones.Add((push, "signups"));
+        }
+
+        var weekAgo = until.AddDays(-7);
+        var inviteDevices = await (
+                from j in _db.TranscriptionJobs.AsNoTracking()
+                join u in real on j.UserId equals u.Id
+                where u.ReferredByUserId != null && u.CreatedAt > weekAgo && u.CreatedAt <= until && j.DeviceFingerprint != null
+                      && unfrozen.Any(r => r.Id == u.ReferredByUserId)
+                select new { ReferrerId = u.ReferredByUserId!.Value, UserId = u.Id, Device = j.DeviceFingerprint! })
+            .Distinct()
+            .Take(2000)
+            .ToListAsync(ct);
+        if (inviteDevices.Count > 0)
+        {
+            var devices = inviteDevices.Select(d => d.Device).Distinct().ToList();
+            var sharedDevices = (await _db.TranscriptionJobs.AsNoTracking()
+                    .Where(j => j.DeviceFingerprint != null && devices.Contains(j.DeviceFingerprint))
+                    .Select(j => new { Device = j.DeviceFingerprint!, j.UserId })
+                    .Distinct()
+                    .ToListAsync(ct))
+                .GroupBy(d => d.Device)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.Key)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var code in inviteDevices.Where(d => sharedDevices.Contains(d.Device)).GroupBy(d => d.ReferrerId))
+            {
+                var accounts = code.Select(d => d.UserId).Distinct().Count();
+                var key = $"referral-devices:{code.Key}";
+                if (accounts < _settings.ReferralSharedDevices || QuietFor(key, ReferralCooldown))
+                    continue;
+                var push = AdminConsoleAlertCopy.ReferralSharedDevices(await NameOf(code.Key), accounts, code.Key);
+                alerts.Add((key, push));
+                forPhones.Add((push, "signups"));
+            }
+        }
+
+        var giveUpBefore = until.AddDays(-Referrals.ReferralChecks.GiveUpAfterDays);
+        var notReal = await real
+            .Where(u => u.ReferredByUserId != null && u.CreatedAt <= weekAgo && u.CreatedAt > giveUpBefore
+                        && unfrozen.Any(r => r.Id == u.ReferredByUserId))
+            .GroupBy(u => u.ReferredByUserId!.Value)
+            .Select(g => new { ReferrerId = g.Key, Total = g.Count(), Counted = g.Count(u => u.ReferralCountedAtUtc != null) })
+            .Where(g => g.Total - g.Counted >= _settings.ReferralUncounted && g.Counted * 5 <= g.Total)
+            .ToListAsync(ct);
+        foreach (var code in notReal)
+        {
+            var key = $"referral-not-real:{code.ReferrerId}";
+            if (QuietFor(key, ReferralCooldown))
+                continue;
+            var push = AdminConsoleAlertCopy.ReferralNotReal(await NameOf(code.ReferrerId), code.Total - code.Counted, code.Total, code.ReferrerId);
+            alerts.Add((key, push));
+            forPhones.Add((push, "signups"));
+        }
 
         // YouTube turned the worker's sign-in cookies down: linked songs are failing until fresh ones are in.
         var rangCookiesAt = request.LastAlerted.TryGetValue(CookiesKey, out var rang) ? rang : (DateTime?)null;
@@ -377,6 +464,29 @@ public static class AdminConsoleAlertCopy
     public static WebPushNotification SameInbox(int count, string inbox)
         => new($"{count} accounts on one inbox in an hour",
             $"All on {Mask(inbox)}. Someone may be making accounts for more free transcriptions.", $"nf-inbox-{inbox}", "/users", "signups");
+
+    /// <summary>"6 sign-ups on one invite code" / "All in an hour, with Ada's code. Check they're real, and freeze it if not."</summary>
+    public static WebPushNotification ReferralBurst(string? name, int count, Guid referrerId)
+        => new($"{count} sign-ups on one invite code",
+            $"All in an hour, with {Whose(name)} code. Check they’re real people, and freeze the code if not.",
+            $"nf-referral-burst-{referrerId}", $"/users/{referrerId}", "signups");
+
+    /// <summary>"3 invites on shared phones" / "Ada's invites use phones other accounts use. They won't count. Freeze the code if it's farming."</summary>
+    public static WebPushNotification ReferralSharedDevices(string? name, int count, Guid referrerId)
+        => new($"{count} invites on shared phones",
+            $"{Capital(Whose(name))} invites from this week use phones other accounts use. They won’t count. Freeze the code if it’s farming.",
+            $"nf-referral-devices-{referrerId}", $"/users/{referrerId}", "signups");
+
+    /// <summary>"9 invites never became real users" / "9 of Ada's 10 invites haven't counted. It may be farming."</summary>
+    public static WebPushNotification ReferralNotReal(string? name, int uncounted, int total, Guid referrerId)
+        => new($"{uncounted} invites never became real users",
+            $"{uncounted} of {Whose(name)} {total} invites from the last two months haven’t counted. It may be farming.",
+            $"nf-referral-not-real-{referrerId}", $"/users/{referrerId}", "signups");
+
+    private static string Whose(string? name)
+        => string.IsNullOrWhiteSpace(name) ? "one account’s" : $"{name!.Trim().Split(' ')[0]}’s";
+
+    private static string Capital(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     public static WebPushNotification AccountFlood(string? name, int count, int minutes, Guid userId)
         => new($"{count} transcriptions in {minutes} minutes",

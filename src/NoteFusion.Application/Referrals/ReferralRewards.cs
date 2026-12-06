@@ -11,9 +11,10 @@ using NoteFusion.Shared.Results;
 namespace NoteFusion.Application.Referrals;
 
 /// <summary>
-/// The referral programme (fix plan item 15): a singer who invites a choir member gets a free week of
-/// Pro when that member signs up and transcribes; a director who brings a whole choir gets a free month
-/// of the Choir plan. One reward per invited account, paid automatically, never by hand.
+/// The referral programme: a singer earns a free week of Pro for every <see cref="PeoplePerWeek"/> invited people who
+/// turn out to be real users (<see cref="ReferralChecks"/>, counted by <see cref="CountDueAsync"/> once each has waited
+/// out <see cref="ReferralChecks.WaitDays"/>); a director whose choir holds <see cref="ChoirRewardMemberThreshold"/> such
+/// singers gets a free month of the Choir plan. Paid automatically, never by hand; an admin can freeze a code.
 /// </summary>
 /// <remarks>
 /// Both rewards are grants, not payments: they attach a real plan and move a period end, and write no
@@ -27,8 +28,11 @@ public static class ReferralRewards
     /// <summary>An invite code is eight letters and numbers, like a choir invite code.</summary>
     public const int CodeLength = 8;
 
-    /// <summary>A free week of Pro per invited singer who transcribes.</summary>
+    /// <summary>The length of each reward: a free week of Pro.</summary>
     public const int ProWeekDays = 7;
+
+    /// <summary>Invited people counted as real users that earn their referrer one free week of Pro.</summary>
+    public const int PeoplePerWeek = 10;
 
     /// <summary>
     /// Referred singers in the director's choir that earn the free month. Five: a choir that can sing in
@@ -39,8 +43,8 @@ public static class ReferralRewards
     public const int ChoirRewardMemberThreshold = 5;
 
     /// <summary>
-    /// Free Pro weeks one referrer can earn in any 365 days. A choir's worth and then some: a singer who brings a
-    /// dozen people is a champion, while one inbox minting accounts for free Pro is stopped at a quarter of a year.
+    /// Free Pro weeks one referrer can be paid in any 365 days: 120 real people, a champion's year. A week past it waits
+    /// until the window frees one.
     /// </summary>
     public const int MaxProWeeksPerYear = 12;
 
@@ -126,9 +130,9 @@ public static class ReferralRewards
     /// <summary>
     /// Attributes a new account to the owner of <paramref name="code"/>, or leaves it unattributed.
     /// Silent on every refusal, so sign-up never leaks whether a code is real: an unknown code, the
-    /// account's own code, and a code from the same inbox (one person, two addresses, inviting
-    /// themselves) all sign up exactly as if no code had been given. The referrer must be an account in
-    /// good standing: a suspended account earns no rewards.
+    /// account's own code, a code from the same inbox (one person, two addresses, inviting
+    /// themselves) and a frozen code all sign up exactly as if no code had been given. The referrer must be an
+    /// account in good standing: a suspended account earns no rewards.
     /// </summary>
     public static async Task<bool> AttributeAsync(
         IApplicationDbContext db, User user, string? code, CancellationToken ct = default)
@@ -138,9 +142,9 @@ public static class ReferralRewards
 
         var referrer = await db.Users.AsNoTracking()
             .Where(u => u.ReferralCode == clean)
-            .Select(u => new { u.Id, u.IsActive, u.CanonicalEmail })
+            .Select(u => new { u.Id, u.IsActive, u.CanonicalEmail, u.ReferralFrozenAtUtc })
             .FirstOrDefaultAsync(ct);
-        if (referrer is null || !referrer.IsActive || referrer.Id == user.Id)
+        if (referrer is null || !referrer.IsActive || referrer.ReferralFrozenAtUtc is not null || referrer.Id == user.Id)
             return false;
 
         // The inbox is the person: aliases share one (<see cref="User.CanonicalEmail"/>), so a code used
@@ -155,32 +159,19 @@ public static class ReferralRewards
     }
 
     /// <summary>
-    /// The singer's reward, paid when a referred account's transcription genuinely finishes: a free week of Pro for
-    /// the referrer. <see cref="Transcriptions.JobCharge.ApplyAsync"/> says when a finish is due one (a first finish,
-    /// counted, not a stand-in preview or a low-accuracy pass), and both finish paths (the client's poll and the
-    /// completion push) call this after their own save, so whichever observes the finish first pays it and the
-    /// second finds it already claimed. Never throws: a reward must not be what breaks a transcription's result.
+    /// Notes an invited account's first transcription that counted (<see cref="Transcriptions.JobCharge.ApplyAsync"/> says
+    /// which: a first finish, charged, not a stand-in preview or a low-accuracy pass), one of the checks before it counts
+    /// towards its referrer. Both finish paths call it after their own save; one conditional UPDATE, so either may.
+    /// Never throws: a referral must not be what breaks a transcription's result.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// One week per person, not per account: nothing is paid when another account on the same inbox
-    /// (<see cref="User.CanonicalEmail"/>) already earned its referrer a week, or when the job came from the
-    /// referrer's own phone or browser, or from one another referred account already earned a week on (its
-    /// <see cref="TranscriptionJob.DeviceFingerprint"/>). And at most <see cref="MaxProWeeksPerYear"/> a referrer in
-    /// any 365 days. A refusal claims nothing.
-    /// </para>
-    /// <para>
-    /// The claim is one conditional UPDATE (<c>ReferralRewardedAtUtc IS NULL</c>), so two finish paths arriving at
-    /// once cannot both win it. When the plan the week attaches to is missing, nothing is claimed, so a later
-    /// transcription retries rather than the reward being silently lost.
-    /// </para>
-    /// </remarks>
-    public static async Task<bool> ApplyForCompletedJobAsync(
+    public static async Task<bool> NoteTranscriptionAsync(
         IApplicationDbContext db, TranscriptionJob job, DateTime utcNow, CancellationToken ct = default)
     {
         try
         {
-            return await PayForCompletedJobAsync(db, job, utcNow, ct);
+            return await db.Users
+                .Where(u => u.Id == job.UserId && u.ReferredByUserId != null && u.ReferralTranscribedAtUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.ReferralTranscribedAtUtc, utcNow), ct) == 1;
         }
         catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException or System.Data.Common.DbException)
         {
@@ -188,59 +179,104 @@ public static class ReferralRewards
         }
     }
 
-    private static async Task<bool> PayForCompletedJobAsync(
-        IApplicationDbContext db, TranscriptionJob job, DateTime utcNow, CancellationToken ct)
+    /// <summary>
+    /// Counts every invited account due a look (past its <see cref="ReferralChecks.WaitDays"/>, inside its
+    /// <see cref="ReferralChecks.GiveUpAfterDays"/>, its inviter's code not frozen) that passes every
+    /// <see cref="ReferralChecks"/>, then pays its inviter any week now owed and its choir's month. At most
+    /// <paramref name="batch"/> accounts a run, oldest first. Returns how many were counted.
+    /// </summary>
+    public static async Task<int> CountDueAsync(
+        IApplicationDbContext db, DateTime utcNow, int batch = 500, CancellationToken ct = default)
     {
-        var referred = await db.Users.AsNoTracking()
-            .Where(u => u.Id == job.UserId)
-            .Select(u => new { u.Id, u.ReferredByUserId, u.ReferralRewardedAtUtc, u.CanonicalEmail })
-            .FirstOrDefaultAsync(ct);
-        if (referred is null
-            || referred.ReferredByUserId is not { } referrerId
-            || referred.ReferralRewardedAtUtc is not null)
-            return false;
+        var waitedSince = utcNow.AddDays(-ReferralChecks.WaitDays);
+        var giveUpBefore = utcNow.AddDays(-ReferralChecks.GiveUpAfterDays);
+        var due = await (
+                from u in db.Users.AsNoTracking()
+                join r in db.Users.AsNoTracking() on u.ReferredByUserId equals r.Id
+                where u.ReferralCountedAtUtc == null && u.ReferralTranscribedAtUtc != null
+                      && u.CreatedAt <= waitedSince && u.CreatedAt > giveUpBefore
+                      && r.ReferralFrozenAtUtc == null && r.IsActive
+                orderby u.CreatedAt
+                select new { u.Id, ReferrerId = r.Id })
+            .Take(batch)
+            .ToListAsync(ct);
 
+        var counted = 0;
+        foreach (var invited in due)
+        {
+            var reasons = await ReferralChecks.EvaluateAsync(db, invited.Id, utcNow, ct);
+            if (reasons is not { Count: 0 })
+                continue;
+
+            var claimed = await db.Users
+                .Where(u => u.Id == invited.Id && u.ReferralCountedAtUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(u => u.ReferralCountedAtUtc, utcNow), ct);
+            if (claimed != 1)
+                continue;
+            counted++;
+
+            await PayWeeksOwedAsync(db, invited.ReferrerId, utcNow, ct);
+
+            // The singer now counts towards their director's free month too.
+            var choir = await (
+                    from m in db.ChoirMembers
+                    join c in db.Choirs on m.ChoirId equals c.Id
+                    where m.UserId == invited.Id && c.OwnerId == invited.ReferrerId
+                    select c)
+                .FirstOrDefaultAsync(ct);
+            if (choir is not null)
+                await ApplyForChoirJoinAsync(db, choir, utcNow, ct);
+        }
+
+        return counted;
+    }
+
+    /// <summary>
+    /// Pays <paramref name="referrerId"/> every week now owed: one for each <see cref="PeoplePerWeek"/> invited people
+    /// counted (those already paid a week each under the old rule left out), less the weeks already paid, at most
+    /// <see cref="MaxProWeeksPerYear"/> in any 365 days. Each week is a <see cref="ReferralWeek"/> row, unique on its
+    /// number, so two runs cannot both pay it: the loser's save fails and nothing more is paid this time. Nothing for a
+    /// frozen or suspended referrer. Returns the weeks paid now.
+    /// </summary>
+    public static async Task<int> PayWeeksOwedAsync(
+        IApplicationDbContext db, Guid referrerId, DateTime utcNow, CancellationToken ct = default)
+    {
         var referrer = await db.Users.AsNoTracking()
             .Where(u => u.Id == referrerId)
-            .Select(u => new { u.Id, u.IsActive, u.CanonicalEmail })
+            .Select(u => new { u.IsActive, u.ReferralFrozenAtUtc })
             .FirstOrDefaultAsync(ct);
-        if (referrer is null || !referrer.IsActive || referrer.Id == referred.Id)
-            return false;
+        if (referrer is null || !referrer.IsActive || referrer.ReferralFrozenAtUtc is not null)
+            return 0;
 
-        if (!await IsNewPersonAsync(db, job, referred.Id, referred.CanonicalEmail, referrerId, referrer.CanonicalEmail, ct))
-            return false;
-
-        var yearAgo = utcNow.AddDays(-365);
-        var earnedThisYear = await db.Users.CountAsync(
-            u => u.ReferredByUserId == referrerId && u.ReferralRewardedAtUtc != null && u.ReferralRewardedAtUtc > yearAgo, ct);
-        if (earnedThisYear >= MaxProWeeksPerYear)
-            return false;
+        var people = await db.Users.CountAsync(
+            u => u.ReferredByUserId == referrerId && u.ReferralCountedAtUtc != null && !u.ReferralPaidOnOldRule, ct);
+        var owed = people / PeoplePerWeek;
+        var paid = await db.ReferralWeeks.CountAsync(w => w.ReferrerId == referrerId, ct);
+        if (paid >= owed)
+            return 0;
 
         var plan = await db.Plans.FirstOrDefaultAsync(p => p.Code == ProGiftPlanCode, ct);
         if (plan is null)
-            return false;
+            return 0;
 
-        var claimed = await db.Users
-            .Where(u => u.Id == referred.Id && u.ReferralRewardedAtUtc == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(u => u.ReferralRewardedAtUtc, utcNow), ct);
-        if (claimed != 1)
-            return false;
-
-        // Two invited singers finishing together can both win their claims and land on the one subscription row at
-        // once: the loser's save loses the race on its concurrency token (or, when the referrer had no row at all,
-        // on the unique index, both having added one). It is tried once more from the fresh row rather than dropping
-        // that singer's week. This runs after the caller's own save, so only this grant's entries are pending here.
-        var granted = false;
-        for (var attempt = 1; attempt <= 2 && !granted; attempt++)
+        var yearAgo = utcNow.AddDays(-365);
+        var paidNow = 0;
+        while (paid < owed)
         {
+            var thisYear = await db.ReferralWeeks.CountAsync(w => w.ReferrerId == referrerId && w.GrantedAtUtc > yearAgo, ct);
+            if (thisYear >= MaxProWeeksPerYear)
+                break;
+
+            db.ReferralWeeks.Add(ReferralWeek.Pay(referrerId, paid + 1, utcNow));
+            await GrantProWeekAsync(db, referrerId, plan.Id, utcNow, ct);
             try
             {
-                await GrantProWeekAsync(db, referrerId, plan.Id, utcNow, ct);
                 await db.SaveChangesAsync(ct);
-                granted = true;
             }
             catch (DbUpdateException ex)
             {
+                // Another run paid this week a moment ago (the unique number), or a payment landed on the referrer's
+                // subscription row at once: what this run added is let go, and the next run pays what is still owed.
                 foreach (var entry in ex.Entries)
                 {
                     if (entry.State == EntityState.Added)
@@ -248,55 +284,13 @@ public static class ReferralRewards
                     else
                         await entry.ReloadAsync(ct);
                 }
+                break;
             }
+            paid++;
+            paidNow++;
         }
 
-        // The singer now counts towards their director's free month too: a member who joined the choir before
-        // their first transcription is only a qualified referral from this moment, not from the join.
-        var choir = await (
-                from m in db.ChoirMembers
-                join c in db.Choirs on m.ChoirId equals c.Id
-                where m.UserId == referred.Id && c.OwnerId == referrerId
-                select c)
-            .FirstOrDefaultAsync(ct);
-        if (choir is not null)
-            await ApplyForChoirJoinAsync(db, choir, utcNow, ct);
-
-        return granted;
-    }
-
-    /// <summary>
-    /// Whether the referred account is a person the referrer has not already been paid for: not the referrer's own
-    /// inbox, not an inbox another referred account already earned a week on, and not a phone or browser the
-    /// referrer transcribes on or another rewarded account did.
-    /// </summary>
-    private static async Task<bool> IsNewPersonAsync(
-        IApplicationDbContext db, TranscriptionJob job, Guid referredId, string? referredInbox,
-        Guid referrerId, string? referrerInbox, CancellationToken ct)
-    {
-        if (referredInbox is not null)
-        {
-            if (string.Equals(referredInbox, referrerInbox, StringComparison.Ordinal))
-                return false;
-            if (await db.Users.AnyAsync(
-                    u => u.Id != referredId && u.CanonicalEmail == referredInbox && u.ReferralRewardedAtUtc != null, ct))
-                return false;
-        }
-
-        if (job.DeviceFingerprint is { } device)
-        {
-            var seenOnDevice = await (
-                    from j in db.TranscriptionJobs
-                    join u in db.Users on j.UserId equals u.Id
-                    where j.DeviceFingerprint == device && j.UserId != referredId
-                          && (u.Id == referrerId || u.ReferralRewardedAtUtc != null)
-                    select j.Id)
-                .AnyAsync(ct);
-            if (seenOnDevice)
-                return false;
-        }
-
-        return true;
+        return paidNow;
     }
 
     /// <summary>
@@ -330,10 +324,9 @@ public static class ReferralRewards
     }
 
     /// <summary>
-    /// The director's reward, checked whenever a singer joins a choir and whenever a singer in it earns their
-    /// referrer's week: once <see cref="ChoirRewardMemberThreshold"/> singers who signed up with the director's code
-    /// and have each made a transcription that counted (their week earned, <see cref="User.ReferralRewardedAtUtc"/>,
-    /// so each a separate person by the same rules) are in the choir, the choir's plan runs a month longer, free. Called from the join handler, inside its
+    /// The director's reward, checked whenever a singer joins a choir and whenever a singer in it is counted: once
+    /// <see cref="ChoirRewardMemberThreshold"/> singers who signed up with the director's code and have each been counted
+    /// as a real user (<see cref="User.ReferralCountedAtUtc"/>, so each a separate person by the same checks) are in the choir, the choir's plan runs a month longer, free. Called from the join handler, inside its
     /// seat lease, so two singers taking the last places towards the threshold cannot both pay it; the
     /// choir's flag and its concurrency token hold the same rule across processes. A lapsed choir cannot
     /// be joined, so the month always extends a running plan.
@@ -347,7 +340,7 @@ public static class ReferralRewards
         var referredMembers = await (
                 from m in db.ChoirMembers
                 join u in db.Users on m.UserId equals u.Id
-                where m.ChoirId == choir.Id && u.ReferredByUserId == choir.OwnerId && u.ReferralRewardedAtUtc != null
+                where m.ChoirId == choir.Id && u.ReferredByUserId == choir.OwnerId && u.ReferralCountedAtUtc != null
                 select m.UserId)
             .CountAsync(ct);
         if (referredMembers < ChoirRewardMemberThreshold)
@@ -373,7 +366,12 @@ public static class ReferralRewards
     }
 }
 
-/// <summary>The caller's invite code, link and rewards so far, for the referrals screen.</summary>
+/// <summary>
+/// The caller's invite code, link and rewards so far, for the referrals screen. <c>RewardedCount</c> is the free weeks
+/// earned (its name from when each invite paid one; older apps print it as weeks). <c>CountedCount</c> are the invited
+/// people counted as real users, <c>WaitingCount</c> those still inside their first weeks, <c>PeoplePerWeek</c> how many
+/// make a week, and <c>Paused</c> says an admin froze the code.
+/// </summary>
 public sealed record ReferralStatusDto(
     string Code,
     string InviteUrl,
@@ -381,13 +379,17 @@ public sealed record ReferralStatusDto(
     int RewardedCount,
     int ChoirReferredMembers,
     int ChoirRewardThreshold,
-    DateTime? ChoirRewardGrantedAtUtc);
+    DateTime? ChoirRewardGrantedAtUtc,
+    int CountedCount = 0,
+    int WaitingCount = 0,
+    int PeoplePerWeek = ReferralRewards.PeoplePerWeek,
+    bool Paused = false);
 
 /// <summary>The caller's referral status. Minting the code is the one write: accounts made before referrals existed have none until they first ask.</summary>
 public sealed record GetMyReferralStatusQuery : IRequest<Result<ReferralStatusDto>>;
 
 public sealed class GetMyReferralStatusQueryHandler(
-    IApplicationDbContext db, ICurrentUser currentUser)
+    IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock)
     : IRequestHandler<GetMyReferralStatusQuery, Result<ReferralStatusDto>>
 {
     public async Task<Result<ReferralStatusDto>> Handle(GetMyReferralStatusQuery request, CancellationToken ct)
@@ -403,8 +405,13 @@ public sealed class GetMyReferralStatusQueryHandler(
         await db.SaveChangesAsync(ct);
 
         var invited = await db.Users.CountAsync(u => u.ReferredByUserId == userId, ct);
-        var rewarded = await db.Users.CountAsync(
-            u => u.ReferredByUserId == userId && u.ReferralRewardedAtUtc != null, ct);
+        var counted = await db.Users.CountAsync(
+            u => u.ReferredByUserId == userId && u.ReferralCountedAtUtc != null && !u.ReferralPaidOnOldRule, ct);
+        var giveUpBefore = clock.UtcNow.AddDays(-ReferralChecks.GiveUpAfterDays);
+        var waiting = await db.Users.CountAsync(
+            u => u.ReferredByUserId == userId && u.ReferralCountedAtUtc == null && u.CreatedAt > giveUpBefore, ct);
+        var weeks = await db.ReferralWeeks.CountAsync(w => w.ReferrerId == userId, ct)
+                    + await db.Users.CountAsync(u => u.ReferredByUserId == userId && u.ReferralPaidOnOldRule, ct);
 
         var choir = await db.Choirs.FirstOrDefaultAsync(c => c.OwnerId == userId, ct);
         var choirReferred = choir is null
@@ -412,7 +419,7 @@ public sealed class GetMyReferralStatusQueryHandler(
             : await (
                     from m in db.ChoirMembers
                     join u in db.Users on m.UserId equals u.Id
-                    where m.ChoirId == choir.Id && u.ReferredByUserId == userId && u.ReferralRewardedAtUtc != null
+                    where m.ChoirId == choir.Id && u.ReferredByUserId == userId && u.ReferralCountedAtUtc != null
                     select m.UserId)
                 .CountAsync(ct);
 
@@ -420,10 +427,14 @@ public sealed class GetMyReferralStatusQueryHandler(
             code,
             ReferralRewards.InviteUrl(code),
             invited,
-            rewarded,
+            weeks,
             choirReferred,
             ReferralRewards.ChoirRewardMemberThreshold,
-            choir?.ReferralRewardGrantedAtUtc);
+            choir?.ReferralRewardGrantedAtUtc,
+            counted,
+            waiting,
+            ReferralRewards.PeoplePerWeek,
+            user.ReferralFrozenAtUtc is not null);
     }
 }
 

@@ -27,6 +27,7 @@ import { lastSeen, linkParts } from "@/lib/chatText";
 import { followLiveFeed, followSupportTyping } from "@/lib/liveFeed";
 import { getReportingOffset } from "@/lib/reporting";
 import { cn } from "@/lib/utils";
+import { withFlag } from "@/lib/countryFlag";
 
 const SOURCES: Record<string, string> = { site: "Website", web: "Web app", app: "Phone" };
 
@@ -291,7 +292,7 @@ function Thread({ thread, customerTyping, onBack }: { thread: SupportThread; cus
             {thread.source === "app" ? <Smartphone className="size-3.5" aria-hidden /> : <Globe className="size-3.5" aria-hidden />}
             {SOURCES[thread.source] ?? thread.source}
             {thread.path && <span className="truncate">· {thread.path}</span>}
-            {thread.country && <span>· {thread.country}</span>}
+            {thread.country && <span>· {withFlag(thread.country)}</span>}
             {thread.email && <a className="underline" href={`mailto:${thread.email}`}>{thread.email}</a>}
           </p>
           <Presence thread={thread} typing={customerTyping} />

@@ -9,6 +9,7 @@ using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Inbox.Commands;
 using NoteFusion.Application.Inbox.Queries;
 using NoteFusion.Application.Inbox.Sent;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Api.Controllers;
@@ -226,6 +227,17 @@ public sealed class AdminController : ApiControllerBase
     [HttpGet("users/{id:guid}/same-device")]
     public async Task<IActionResult> SameDevice(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new NoteFusion.Application.Admin.SharedDevices.GetSameDeviceAccountsQuery(id), ct));
+
+    /// <summary>An account's referrals: its code and whether it is frozen, who invited it, and the people it invited with their checks.</summary>
+    [HttpGet("users/{id:guid}/referrals")]
+    public async Task<IActionResult> Referrals(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new AdminReferralsQuery(id), ct));
+
+    /// <summary>Freezes an account's invite code (a reason is required) or unfreezes it.</summary>
+    [HttpPost("users/{id:guid}/referrals/freeze")]
+    [FreshPhoneUnlock]
+    public async Task<IActionResult> FreezeReferrals(Guid id, ReferralFreezeBody body, CancellationToken ct)
+        => HandleNoContent(await _sender.Send(new SetReferralFreezeCommand(id, body.Freeze, body.Reason), ct));
 
     /// <summary>Lets a suspended account sign in again. Their old refresh tokens stay revoked.</summary>
     [HttpPost("users/{id:guid}/reactivate")]
@@ -490,6 +502,8 @@ public sealed class AdminController : ApiControllerBase
     public sealed record InternalBody(bool IsInternal, string? Note);
 
     public sealed record LegalHoldBody(bool Hold, string? Reason);
+
+    public sealed record ReferralFreezeBody(bool Freeze, string? Reason);
 
     /// <summary>Details for a custom email message drafted by an administrator.</summary>
     public sealed record SendEmailBody(

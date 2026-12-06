@@ -34,6 +34,7 @@ import { formatCount } from "@/lib/format";
 import { formatOfferDay, weekdayOf, zoneWall } from "@/lib/offers";
 
 import { OFFERS_KEY, lookOf, offerError, offerKeys, people, toastOfferError } from "./offerLook";
+import { withFlag } from "@/lib/countryFlag";
 
 const LIMITS: Record<keyof OfferWords, number> = { subject: 120, preheader: 200, headline: 120, body: 1200 };
 
@@ -462,7 +463,7 @@ export function OfferRecipientsCard({ offer }: { offer: AdminOffer }) {
                     </Link>
                     <span className="block text-xs text-muted-foreground">
                       {r.email}
-                      {r.country ? ` · ${r.country}` : ""}
+                      {r.country ? ` · ${withFlag(r.country)}` : ""}
                     </span>
                   </td>
                   <td className="px-2 py-2 text-muted-foreground">{r.group === "ProNow" ? "Pro now" : r.group}</td>

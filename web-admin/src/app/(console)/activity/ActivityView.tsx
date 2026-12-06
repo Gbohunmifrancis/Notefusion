@@ -25,6 +25,7 @@ import { addDays, formatBytes, formatInstantDateTime, formatRelative, reportingT
 import { getReportingOffset } from "@/lib/reporting";
 import { useClampPage } from "@/lib/useClampPage";
 import { useDebounced } from "@/lib/useDebounced";
+import { withFlag } from "@/lib/countryFlag";
 
 const PAGE_SIZE = 20;
 const SELECT =
@@ -222,7 +223,7 @@ function FeedTab() {
                           ) : (
                             "Anonymous visitor"
                           )}
-                          {item.country && ` · ${item.country}`}
+                          {item.country && ` · ${withFlag(item.country)}`}
                           {item.detail && (
                             <span className={item.tone === "error" ? "text-danger-deep" : undefined}> · {item.detail}</span>
                           )}

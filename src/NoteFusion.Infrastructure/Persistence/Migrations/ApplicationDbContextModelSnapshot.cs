@@ -2762,6 +2762,31 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("preview_jobs", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.ReferralWeek", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("GrantedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReferrerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferrerId", "GrantedAtUtc");
+
+                    b.HasIndex("ReferrerId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("referral_weeks", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3926,7 +3951,20 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
-                    b.Property<DateTime?>("ReferralRewardedAtUtc")
+                    b.Property<DateTime?>("ReferralCountedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReferralFrozenAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReferralFrozenReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("ReferralPaidOnOldRule")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ReferralTranscribedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ReferredByUserId")
@@ -4843,6 +4881,15 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.ReferralWeek", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReferrerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -80,6 +80,7 @@ import {
 import { rememberReportingOffset } from "@/lib/reporting";
 import { TBODY, TD, TH } from "@/lib/tableClasses";
 import { cn } from "@/lib/utils";
+import { countryFlag } from "@/lib/countryFlag";
 
 function seedRange(overview: AnalyticsOverview): Range | null {
   const first = overview.signupsPerDay.at(0);
@@ -640,6 +641,7 @@ function RecentActivityPanel({ items }: { items: AnalyticsOverview["recentActivi
                       <span className="text-muted-foreground">{item.detail ?? item.kind}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      {item.country && countryFlag(item.country) ? `${countryFlag(item.country)} ` : ""}
                       {regionName(item.country)}
                       {item.country ? " · " : ""}
                       <time dateTime={at} title={exact}>{formatRelative(at, now)}</time>

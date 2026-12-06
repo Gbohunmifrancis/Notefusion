@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddSingleton(sharedDevices);
         if (sharedDevices.Enabled)
             services.AddHostedService<Accounts.SharedDeviceWorker>();
+        services.AddHostedService<Accounts.ReferralCountWorker>();
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);

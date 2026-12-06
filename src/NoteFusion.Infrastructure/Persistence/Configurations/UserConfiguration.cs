@@ -62,6 +62,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         // leaves the account standing (the attribution is lost, the account is not).
         builder.HasOne<User>().WithMany().HasForeignKey(u => u.ReferredByUserId).OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(u => u.ReferredByUserId);
+        builder.Property(u => u.ReferralFrozenReason).HasMaxLength(User.ReferralFrozenReasonMaxLength);
 
         // Filtered unique index: one account per Google subject, while the many
         // password-only users (all null) stay exempt from the uniqueness rule.

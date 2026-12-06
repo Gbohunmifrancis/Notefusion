@@ -334,6 +334,7 @@ public class AdminPhoneLockTests
             ["AdminAssistantController.Block", "AdminAssistantController.ClearPause", "AdminAssistantController.Declined",
              "AdminAssistantController.Unblock",
              "AdminController.ClearStalePayments", "AdminController.Compose", "AdminController.EndSubscription", "AdminController.ExtendSubscription",
+             "AdminController.FreezeReferrals",
              "AdminController.GiftPro", "AdminController.LegalHold", "AdminController.MarkPaymentIncomplete", "AdminController.ReconcilePayment", "AdminController.ResetTrialQuota",
              "AdminController.Restore", "AdminController.RevokePro", "AdminController.Role", "AdminController.Suspend", "AdminFeaturesController.Set", "AdminMailController.Send", "AdminMailController.Stop", "AdminOffersController.LastCall", "AdminOffersController.Push", "AdminOffersController.Send",
              "AdminOffersController.SetEnabled", "AdminPhonesController.Codes",

@@ -1205,13 +1205,21 @@ export interface ReferralStatus {
   inviteUrl: string;
   /** Singers who signed up with this account's code. */
   invitedCount: number;
-  /** Of those, the ones whose first transcription paid a free week of Pro. */
+  /** Free weeks of Pro earned (one for every `peoplePerWeek` invited people counted as real users). */
   rewardedCount: number;
   /** Invited singers currently in the caller's choir. */
   choirReferredMembers: number;
   /** Invited singers in the choir that earn the director a free month of the Choir plan. */
   choirRewardThreshold: number;
   choirRewardGrantedAtUtc: string | null;
+  /** Invited people counted as real users towards the next free week (older servers: absent). */
+  countedCount?: number;
+  /** Invited people still inside their first weeks, not counted yet. */
+  waitingCount?: number;
+  /** Counted people that earn one free week of Pro (10). */
+  peoplePerWeek?: number;
+  /** An admin froze the code: no invite counts while it is. */
+  paused?: boolean;
 }
 
 /** The answer to `GET /api/referrals/validate?code=` (C# `ReferralValidationDto`). */

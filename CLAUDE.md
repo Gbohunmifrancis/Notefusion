@@ -1734,15 +1734,30 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Mailbox.Canonical` inbox), an unknown code signs up exactly as if none had been given, and the register form names
   only the referrer's first name (`GET /api/referrals/validate`, its own rate limit `referral-check` 60 a minute, never
   the sign-ups'; web `app.js` forgets a `?ref=` no one owns, and a page view's invite code counts as the source "invite",
-  `WebCampaign.InviteRef`). A singer who invites a choir member gets a free week
-  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` says a finish is due one, and
-  both finish paths pay it after their own save, `ReferralRewards.ApplyForCompletedJobAsync`, never throwing; claim
-  `users.ReferralRewardedAtUtc`; one week per person: never for an inbox another referred account already earned on, a job
-  from the referrer's own device or one a rewarded account used, a stand-in preview or a waived low-accuracy one; at most
-  `MaxProWeeksPerYear` 12 a referrer in 365 days; granted as a gift `Subscription` on `pro_monthly_ngn`, stacking 7 days
-  onto a paying referrer's row, kept on a Google Play row as `StoreGiftDays` on top of Google's expiry, no ledger entry).
-  A director gets a free month of the Choir plan when 5 singers they invited, each with their week earned, are in their
-  choir (checked on a join and on each singer's week, `ReferralRewards.ApplyForChoirJoinAsync`,
+  `WebCampaign.InviteRef`; a frozen referrer's code attributes nobody). Every 10 invited people who count
+  (`ReferralRewards.PeoplePerWeek`) earn the inviter one free week of Pro (`ReferralWeek` rows, unique referrer + number,
+  `referral_weeks`; at most `MaxProWeeksPerYear` 12 in 365 days; granted as a gift `Subscription` on `pro_monthly_ngn`,
+  stacking 7 days onto a paying referrer's row, kept on a Google Play row as `StoreGiftDays` on top of Google's expiry, no
+  ledger entry). An invited account counts (`users.ReferralCountedAtUtc`, claimed by a conditional update) only when every
+  check in `ReferralChecks` passes, read off the server's own rows, never a client's word: 7 days after sign-up and within
+  60, a finished, charge-worthy transcription (`ReferralTranscribedAtUtc`, stamped by `ReferralRewards.NoteTranscriptionAsync`
+  from both finish paths when `JobCharge.ApplyAsync` says it counts: never a stand-in preview or a waived low-accuracy job),
+  a verified email, no throwaway domain, an inbox neither the inviter's nor another counted account's, seen on 2 days and 5
+  things done in its first 14 (activity log, app and website events, jobs), no phone or browser another account used
+  (`SharesADeviceAsync`, the same device hash on jobs, app and website events), not suspended, closed, an admin or team,
+  and the inviter not frozen. `ReferralCountWorker` (hourly, `CountReferralsCommand`) counts them and pays the weeks owed;
+  accounts that earned a week under the old one-for-one rule (`ReferralPaidOnOldRule`, set by migration
+  `ReferralRuleOfTen`) stay counted for the choir month and are left out of the tens. `ReferralStatusDto` carries
+  `countedCount`, `waitingCount`, `peoplePerWeek` and `paused`; `rewardedCount` is the weeks earned (web `referral.js` /
+  phone `lib/referralCode.ts` `statusLines`, same tests). Admins: `SendAdminConsoleAlertsCommand` tells the consoles and
+  phones (once a day a code) of 5 sign-ups in an hour on one code, 3 invited accounts sharing devices in 7 days, and 8
+  invites 7 to 60 days old of which at most 1 in 5 counted; an account's Invites card (`GET
+  /api/admin/users/{id}/referrals`, each invited account with its reasons in `ReferralChecks.Words`) has Freeze code / Unfreeze
+  (`POST …/referrals/freeze {freeze, reason}`, fresh unlock, a reason required, audit `FreezeReferrals`/`UnfreezeReferrals`;
+  `users.ReferralFrozenAtUtc`/`ReferralFrozenReason`): frozen, none of its invites counts and its owner is told the rewards
+  are paused. The privacy policy says what the checks read.
+  A director gets a free month of the Choir plan when 5 singers they invited, each counted, are in their
+  choir (checked on a join and as each singer counts, `ReferralRewards.ApplyForChoirJoinAsync`,
   `choirs.ReferralRewardGrantedAtUtc`, once only, `Choir.StoreGiftDays` on Google Play; the threshold is a product call,
   the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
   (web `renderReferralPanel`, phone `ProfileScreen` "Invite singers") and carry a pending code through sign-up by email

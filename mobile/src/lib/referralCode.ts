@@ -47,7 +47,7 @@ export function referralCodeFromText(text: string | null | undefined): string | 
 /**
  * The message a singer shares, WhatsApp-friendly: what NoteFusion does, the link, and the code
  * itself for a singer who would rather type it than tap. No claim about accuracy or free
- * transcriptions beyond the free week the programme itself pays.
+ * transcriptions.
  */
 export function referralShareMessage(name: string, code: string): string {
   const first = name.trim().split(/\s+/)[0] ?? "A singer";
@@ -56,4 +56,51 @@ export function referralShareMessage(name: string, code: string): string {
     `${referralInviteUrl(code)}\n` +
     `Referral code: ${code}`
   );
+}
+
+/** The parts of `GET /api/referrals/me` the status line reads (older servers send no counts: they read as none). */
+export interface ReferralStatusCounts {
+  invitedCount: number;
+  rewardedCount: number;
+  choirReferredMembers: number;
+  choirRewardThreshold: number;
+  choirRewardGrantedAtUtc: string | null;
+  countedCount?: number;
+  waitingCount?: number;
+  peoplePerWeek?: number;
+  paused?: boolean;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/**
+ * What the invites have earned, as sentences: who joined and counted, how many more make the next free week, the weeks
+ * earned, the choir's month. A mirror of web-site/assets/referral.js `statusLines` (same tests).
+ */
+export function referralStatusLines(s: ReferralStatusCounts): string[] {
+  const perWeek = s.peoplePerWeek || 10;
+  const counted = s.countedCount ?? 0;
+  const waiting = s.waitingCount ?? 0;
+  const weeks = s.rewardedCount ?? 0;
+  if (s.paused) return ["Your invite rewards are paused. Chat with us if you think that's a mistake."];
+  const lines: string[] = [];
+  if (!s.invitedCount) {
+    lines.push(`No one has joined with your code yet. Every ${perWeek} people who join and use NoteFusion earn you a free week of Pro.`);
+  } else {
+    lines.push(
+      `${plural(s.invitedCount, "person", "people")} joined, ${counted} counted. ` +
+        `${plural(perWeek - (counted % perWeek), "more person", "more people")} for your next free week of Pro.`,
+    );
+    if (waiting > 0)
+      lines.push(`${plural(waiting, "person is", "people are")} still in their first week: people count once they've used NoteFusion for a week.`);
+    if (weeks > 0) lines.push(`${plural(weeks, "free week", "free weeks")} earned.`);
+  }
+  lines.push(
+    s.choirRewardGrantedAtUtc
+      ? "Your choir earned a free month."
+      : `${s.choirReferredMembers ?? 0} of ${s.choirRewardThreshold} invited singers in your choir for a free month.`,
+  );
+  return lines;
 }
