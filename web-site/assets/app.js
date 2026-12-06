@@ -445,6 +445,7 @@
   var hymnCells = [];     // solfa cells of the hymn layout, for the playback cursor
   var epoch = 0;          // bumped when the work on screen is dropped, so late replies are ignored
   var submitting = false; // an upload is on its way: a second drop or take waits for it
+  var checkingLong = false; // a long recording's length is being read: a second drop or take waits for it
   var transposing = false;
   var choir = null;       // ChoirDto: the choir this account directs or sings in, once asked for
 
@@ -3381,9 +3382,55 @@
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && !$("cost-pop").hidden) { setCostInfo(false); $("cost-info").focus(); }
   });
-  function submitAudio(file, name, fromMic, again, meter, costChecked, sheet) {
+  /** A file or take's length in seconds, from its metadata only; NaN when the browser cannot read it. */
+  function audioDuration(file) {
+    return new Promise(function (res) {
+      try {
+        var url = URL.createObjectURL(file), a = new Audio();
+        a.preload = "metadata";
+        var done = function (d) { URL.revokeObjectURL(url); res(d); };
+        a.onloadedmetadata = function () { done(a.duration); };
+        a.onerror = function () { done(NaN); };
+        a.src = url;
+      } catch (e) { res(NaN); }
+    });
+  }
+  /** The long-song choice (assets/long-song.js): the honesty line, a slider over the minutes, and the send. */
+  function showLongSong(file, name, fromMic, again, meter, sheet, dur, limit) {
+    var L = window.NfLongSong, box = $("long-song");
+    $("long-song-title").textContent = L.message(dur, limit);
+    var start = $("long-song-start"), go = $("long-song-go"), first = $("long-song-first");
+    var canChoose = !guest; // a guest's preview reads the first 30 seconds, window or not
+    start.disabled = !canChoose;
+    start.max = Math.max(0, Math.floor(dur - limit));
+    start.value = 0;
+    first.hidden = !canChoose;
+    var render = function () {
+      var win = L.windowFor(dur, limit, parseFloat(start.value) || 0);
+      $("long-song-window").textContent = canChoose
+        ? "Sending " + L.fmt(win.start) + " to " + L.fmt(win.end) + " of " + L.fmt(dur) + "."
+        : "The preview reads the first 30 seconds.";
+      go.textContent = canChoose ? "Transcribe this part" : "Transcribe the first 30 seconds";
+    };
+    start.oninput = render;
+    render();
+    show(box);
+    track("Long song: shown", L.fmt(dur));
+    go.onclick = function () {
+      hide(box);
+      var win = canChoose ? L.windowFor(dur, limit, parseFloat(start.value) || 0) : null;
+      track("Long song: sent", canChoose ? L.fmt(win.start) + "-" + L.fmt(win.end) : "first 30 seconds");
+      submitAudio(file, name, fromMic, again, meter, true, sheet, win, true);
+    };
+    first.onclick = function () {
+      hide(box);
+      track("Long song: sent", "from the start");
+      submitAudio(file, name, fromMic, again, meter, true, sheet, { start: 0, end: limit }, true);
+    };
+  }
+  function submitAudio(file, name, fromMic, again, meter, costChecked, sheet, win, longChecked) {
     // One recording goes up at a time: a second drop or take while the first is uploading is ignored.
-    if (submitting) return Promise.resolve();
+    if (submitting || checkingLong) return Promise.resolve();
     firstRunBegin();
     // Told by the picker, or read off the file (a kept take sent again, Try again).
     if (sheet === undefined) sheet = !fromMic && isSheet({ type: file.type, name: name });
@@ -3398,11 +3445,24 @@
       if (cost && cost.out) {
         return refreshUsage().then(function () {
           var still = studioCost();
-          if (!still || !still.out || isPro()) return submitAudio(file, name, fromMic, false, undefined, true, sheet);
-          keepTake(file, name, fromMic, chosenMeter());
+          if (!still || !still.out || isPro()) return submitAudio(file, name, fromMic, false, undefined, true, sheet, win);
+          keepTake(file, name, fromMic, chosenMeter(), win);
           openUpgrade("limit", still.text + ". Your recording is kept, and goes once it's paid for.");
         });
       }
+    }
+    // A long recording is read for only its first minutes: say so before it goes up, and let the singer
+    // choose which minutes (assets/long-song.js). A sheet is a page, not a recording; a take with its window
+    // already chosen is not asked again.
+    if (!win && !sheet && !longChecked && window.NfLongSong) {
+      var limit = window.NfLongSong.limitFor({ guest: guest, isPro: isPro(), trialLeft: trialLeft(), boughtLeft: boughtLeft() });
+      checkingLong = true;
+      return audioDuration(file).then(function (dur) {
+        checkingLong = false;
+        if (!window.NfLongSong.needsChoice(dur, limit)) return submitAudio(file, name, fromMic, again, meter, true, sheet, win, true);
+        showLongSong(file, name, fromMic, again, meter, sheet, dur, limit);
+        return undefined;
+      });
     }
     // Read once: "Try again" sends the meter this recording went with, not what the box says now.
     // A sheet's meter is the page's own, so none is sent with it.
@@ -3425,6 +3485,8 @@
     // The browser renders its own playback from the notes: the server's piano WAV (about
     // 10 MB and nine seconds of synthesis for a three-minute song) is not wanted here.
     form.append("audioPreview", "false");
+    // A long recording's chosen minutes (assets/long-song.js; Trim sends the same two fields).
+    if (win) { form.append("startSeconds", String(win.start)); form.append("endSeconds", String(win.end)); }
     hide($("app-alert"));
     track(guest ? "Preview started (audio)" : sheet ? "Sheet music uploaded" : kind === "instruments" ? "Instruments uploaded" : song ? "Song uploaded" : kind === "choir" ? "Choir uploaded" : kind === "chords" ? "Chords uploaded" : "Tune uploaded");
     if (!again && window.NfMeter) track(window.NfMeter.eventName(meter));
@@ -3451,7 +3513,7 @@
         if (!guest && !sheet) keepForTrim(job.jobId, { blob: file, name: name, fromMic: !!fromMic, song: song, form: form });
         startJob(Object.assign({}, job, { stage: job.stage || "queued", fileName: fromMic ? null : name, separates: song, page: sheet,
           input: sheet ? "page" : fromMic ? "mic" : "upload", mode: kind === "choir" ? "choir" : kind === "chords" ? "chords" : "melody" }),
-          guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter); });
+          guest ? "preview" : "upload", "upload", function () { submitAudio(file, name, fromMic, true, meter, undefined, undefined, win); });
       })
       .catch(function (err) {
         if (at !== epoch) return;
@@ -3459,7 +3521,7 @@
         track("Upload failed", (guest ? "preview · " : "") + failCode(err));
         if (following) resetRetry();
         else { hide($("progress")); if (current && current.result) show($("result")); }
-        keepTake(file, name, fromMic, meter);
+        keepTake(file, name, fromMic, meter, win);
         // A failure on the way (no connection, a server fault, too many at once) can simply go again; a refusal
         // (the week's free ones, a song not paid for) waits for the purchase, which sends it on (songBought).
         if (!following && (!err.status || err.status === 408 || err.status === 429 || err.status >= 500)) {
@@ -3492,15 +3554,15 @@
       } catch (e) { resolve(null); }
     });
   }
-  function keepTake(file, name, fromMic, meter) {
-    keptStore("readwrite", function (st) { return st.put({ blob: file, name: name, fromMic: !!fromMic, meter: meter || null, at: Date.now() }, "last"); });
+  function keepTake(file, name, fromMic, meter, win) {
+    keptStore("readwrite", function (st) { return st.put({ blob: file, name: name, fromMic: !!fromMic, meter: meter || null, win: win || null, at: Date.now() }, "last"); });
   }
   function forgetTake() { keptStore("readwrite", function (st) { return st.delete("last"); }); }
   function readKeptTake() {
     return keptStore("readonly", function (st) { return st.get("last"); })
       .then(function (k) { return k && k.blob && Date.now() - k.at < KEPT_FOR_MS ? k : null; });
   }
-  function sendKept(k) { forgetTake(); setView("transcribe"); submitAudio(k.blob, k.name, k.fromMic, true, k.meter); }
+  function sendKept(k) { forgetTake(); setView("transcribe"); submitAudio(k.blob, k.name, k.fromMic, true, k.meter, undefined, undefined, k.win || null); }
   /** "Send it again" under a note in the studio's alert. */
   function offerResend(k, note, kind) {
     alertIn($("app-alert"), kind || "danger", note);
