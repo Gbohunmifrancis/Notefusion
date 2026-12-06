@@ -43,6 +43,17 @@
     try { if (window.nfTrackNow) return window.nfTrackNow(name, detail); } catch (e) { /* never in the way */ }
     return Promise.resolve();
   }
+  /** The first run's funnel (assets/first-run.js): each step counted once per browser, read where every
+   * other web event is read. `firstRunBegin` runs when the first take goes up; `firstRunStep` only
+   * counts when a run began, so a veteran on a fresh browser is never counted as new. */
+  function firstRunBegin() {
+    var F = window.NfFirstRun; if (!F) return;
+    F.begin(); if (F.once("started")) track("First run: started");
+  }
+  function firstRunStep(name, detail) {
+    var F = window.NfFirstRun; if (!F || F.startedAt() == null) return;
+    if (F.once(name)) track("First run: " + name, detail);
+  }
   function clearTokens() { try { localStorage.removeItem(TOKENS_KEY); } catch (e) { /* ignore */ } dropAccount(); }
 
   // ── The account as last seen ─────────────────────────────────────────────
@@ -429,6 +440,7 @@
   var NF = window.NfNotify;
   var guest = false;      // a visitor with a preview and no account
   var previewId = new URLSearchParams(location.search).get("preview");
+  var sampleAsked = new URLSearchParams(location.search).get("sample") === "amazing-grace";
   var player = null;      // the rehearsal player, made once the first result shows
   var hymnCells = [];     // solfa cells of the hymn layout, for the playback cursor
   var epoch = 0;          // bumped when the work on screen is dropped, so late replies are ignored
@@ -662,6 +674,33 @@
     $("try-free").scrollIntoView({ behavior: glide(), block: "start" });
   }
   $("try-open").addEventListener("click", openTry);
+  /** "See an example sheet": Amazing Grace from the hymn pack, opened as a sheet that is not in the Library
+   * (assets/sample-hymn.js, the phone's bundled example). Nothing is sent, spent or filed: the notes are
+   * labelled and engraved here, and the sheet plays back from them. */
+  function openSample() {
+    var S = window.NfSampleHymn;
+    if (!S) return;
+    track("Sample hymn: tapped");
+    var labelled = C.label(S.notes(), S.EXAMPLE.key);
+    var words = S.EXAMPLE.words;
+    var under = C.lyricsUnderNotes(labelled, words);
+    var lyricXml = under.map(function (s) {
+      return s ? "<lyric><text>" + s.replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</text></lyric>" : "";
+    });
+    var result = {
+      key: S.EXAMPLE.key, tempo: S.EXAMPLE.tempo, timeSignature: S.EXAMPLE.time,
+      musicXml: window.NfMusicXml ? window.NfMusicXml.build(labelled, S.EXAMPLE.key, S.EXAMPLE.time, S.EXAMPLE.tempo, lyricXml) : "",
+      midiBase64: "", notes: labelled,
+      solfaLines: C.renderLines(labelled, C.keyHeader(S.EXAMPLE.key), S.EXAMPLE.time),
+      overallConfidence: 1, lyrics: words, hymn: null, parts: null, partsMusicXml: "", chords: null, source: null
+    };
+    current = { result: result, kind: "example", title: "Amazing Grace", source: null, savedId: null, lyrics: words };
+    showResult(result);
+    $("r-credit").textContent = S.EXAMPLE_SUBTITLE + ". " + S.EXAMPLE_NOTICE;
+    track("Sample hymn: ready");
+  }
+  var trySampleBtn = $("try-sample");
+  if (trySampleBtn) trySampleBtn.addEventListener("click", openSample);
   function selectAuthTab(name) { showAuthForm(name); }
 
   // ── Onboarding: three cards on the first visit, and from "How it works" ──
@@ -2943,6 +2982,7 @@
   function boot() {
     if (!tokens()) {
       if (previewId) { startGuest(); return Promise.resolve(); }
+      if (sampleAsked) { dropParam("sample"); startGuest(); openSample(); return Promise.resolve(); }
       showAuth(); return Promise.resolve();
     }
     clearVerify(); // signed in: a sign-up's code step left waiting is done with
@@ -3025,6 +3065,8 @@
       if (jobToOpen) { dropParam("job"); openJob(jobToOpen); }
       // A link to a view (/app?view=practice, or a reload on the Library): that view, once signed in.
       openAskedView();
+      // A link to the sample sheet (/app?sample=amazing-grace, from the home page's try box): open it once.
+      if (sampleAsked) { dropParam("sample"); openSample(); }
       if (!assistantCheck) checkAssistant();
       loadPracticeChip();
       loadTip();
@@ -3050,7 +3092,7 @@
     document.body.classList.add("guest"); show($("topbar-signin"));
     $("greeting").textContent = greeting(""); $("home-sub").textContent = "Your free preview is on its way. Create a free account to keep transcribing.";
     $("home-sub").classList.add("home-sub-long"); // two lines: read from the left (app.css)
-    startJob({ jobId: previewId, stage: "transcribing" }, "preview");
+    if (previewId) startJob({ jobId: previewId, stage: "transcribing" }, "preview");
   }
 
   // ── Submitting ───────────────────────────────────────────────────────────
@@ -3179,6 +3221,7 @@
   /** The link as it was sent, kept so "Try again" on a job that never finishes can send the same again (`again`). */
   function sendLink(body, again) {
     sfx.prime(); // from the click that sent it: the chime for a job that finishes out of sight can play
+    if (!again) firstRunBegin();
     linkInfo.sending = true; syncLinkSubmit(); hide($("app-alert"));
     track(guest ? "Preview started (link)" : "Song link submitted");
     if (!again && window.NfMeter) track(window.NfMeter.eventName(body.timeSignature));
@@ -3338,6 +3381,7 @@
   function submitAudio(file, name, fromMic, again, meter, costChecked, sheet) {
     // One recording goes up at a time: a second drop or take while the first is uploading is ignored.
     if (submitting) return Promise.resolve();
+    firstRunBegin();
     // Told by the picker, or read off the file (a kept take sent again, Try again).
     if (sheet === undefined) sheet = !fromMic && isSheet({ type: file.type, name: name });
     sfx.prime(); // from the click that sent it: the chime for a job that finishes out of sight can play
@@ -4079,6 +4123,8 @@
         hide($("progress"));
         announce("ready");
         track(current && current.kind === "preview" ? "Preview ready" : "Sheet ready");
+        var firstSecs = window.NfFirstRun ? window.NfFirstRun.secondsSinceStart(Date.now()) : null;
+        if (firstSecs != null) firstRunStep("sheet ready", firstSecs + "s");
         if (current.from === "link" && !current.preview) track("Song link transcribed");
         // One preview a device: the try box says so next time, before anything is recorded (assets/preview.js).
         if (current.preview && guest) { try { localStorage.setItem("nf.web.previewUsed", "1"); } catch (e) { /* private mode */ } }
@@ -4224,7 +4270,10 @@
     });
 
     // A guest reads and rehearses; saving, sharing, transposing, singing and downloads are the account's.
-    [$("save-section"), $("sing")].forEach(function (el) { guest ? hide(el) : show(el); });
+    // An example sheet is not in the Library: nothing to save, and nothing to sing back against.
+    var isExample = current && current.kind === "example";
+    [$("save-section"), $("sing")].forEach(function (el) { guest || isExample ? hide(el) : show(el); });
+    if (isExample) { hide($("r-upgrade")); hide($("r-watermark")); }
     guest ? hide(document.getElementById("tr-apply").closest(".section")) : show(document.getElementById("tr-apply").closest(".section"));
     guest ? show($("guest-cta")) : hide($("guest-cta"));
     if (guest) { hide($("r-upgrade")); show($("r-watermark")); }
@@ -5365,6 +5414,7 @@
       $("fix-text").value = "";
     });
     track("Fixed a note");
+    firstRunStep("corrected a note");
   }
   function keepFix(next, said, done) {
     var owner = current, at = epoch;
@@ -5412,6 +5462,7 @@
   /** Back to the studio for another one. The sheet is kept in the library (or is the guest's preview). */
   function newTranscription() {
     if (follow) return; // a job still running keeps its card
+    if (current && current.kind === "example") track("Sample hymn: transcribe own");
     resultReturnView = null; rememberJob(null);
     closeTool(); closeFull();
     hide($("result")); hide($("progress"));
@@ -5712,7 +5763,7 @@
    * fifty-two previews was ever saved).
    */
   function saveCurrent(auto) {
-    if (!current || !current.result || current.savedId) return;
+    if (!current || !current.result || current.savedId || current.kind === "example") return;
     var r = current.result, btn = $("save"), was = btn.innerHTML;
     btn.disabled = true; btn.textContent = "Saving…";
     request("/api/library", { method: "POST", body: {
@@ -5725,6 +5776,7 @@
     } }).then(function (saved) {
       sfx.play("saved");
       track("Saved sheet", auto ? "preview kept at sign-up" : null);
+      firstRunStep("saved a sheet");
       if (auto) alertIn($("app-alert"), "success", "Your preview is saved to your library.");
       current.savedId = saved.id; current.title = saved.title; current.shareToken = saved.shareToken || null;
       // An artist typed for the PDF goes with the copy just saved.
