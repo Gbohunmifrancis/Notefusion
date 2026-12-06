@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Linking } from 'react-native';
+import { CommonActions } from '@react-navigation/native';
 import { navigationRef } from './notificationLink';
 import { referralCodeFromUrl } from './referralCode';
 import { pendingReferralStore } from './pendingReferralStore';
@@ -37,6 +38,10 @@ export function useReferralDeepLink(ready: boolean, signedIn: boolean): void {
     setPending(null);
     if (signedIn) return;
     pendingReferralStore.save(code);
-    navigationRef.navigate('Register', { ref: code });
+    // Signed out, the root's only screen is `Tabs` = AuthNavigator, so Register is reached through it
+    // (React Navigation 7 never navigates into a child navigator by a bare screen name).
+    navigationRef.dispatch(
+      CommonActions.navigate({ name: 'Tabs', params: { screen: 'Register', params: { ref: code } } }),
+    );
   }, [ready, pending, signedIn]);
 }
