@@ -22,7 +22,7 @@ public static class TrimWindow
     public static bool Asked(double? start, double? end) => start is not null || end is not null;
 
     /// <summary>Why a part cannot be read, or null when it can: it starts at 0:00 or later and ends more than two
-    /// seconds after, at most six minutes later.</summary>
+    /// seconds after, at most fifteen minutes later.</summary>
     public static Error? Problem(double? start, double? end)
     {
         if (!Asked(start, end))

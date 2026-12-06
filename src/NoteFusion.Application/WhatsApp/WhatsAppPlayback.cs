@@ -110,7 +110,7 @@ public static class WhatsAppPlaybackRules
     public const string MelodyPart = "melody";
 
     /// <summary>The renderer's own caps (<c>part_audio.MAX_SECONDS</c>, <c>MAX_NOTES</c>, <c>RING_OUT_SEC</c>).</summary>
-    public const double MaxSeconds = 360;
+    public const double MaxSeconds = 900;
     public const int MaxNotes = 4000;
     public const double RingOutSeconds = 1.6;
 
@@ -176,7 +176,7 @@ public static class WhatsAppPlaybackRules
         return (end - start) * secPerBeat + RingOutSeconds;
     }
 
-    /// <summary>Longer than the renderer makes (six minutes), or more notes than it plays.</summary>
+    /// <summary>Longer than the renderer makes (fifteen minutes), or more notes than it plays.</summary>
     public static bool TooLong(PartRenderRequest request)
         => Seconds(request) > MaxSeconds
            || request.Parts.Where(p => request.Gains.TryGetValue(p.Key, out var g) && g > 0).Sum(p => p.Value.Length) > MaxNotes;

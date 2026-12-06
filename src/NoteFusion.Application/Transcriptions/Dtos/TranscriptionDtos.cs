@@ -182,7 +182,7 @@ public sealed record SourceDto(
 /// <summary>
 /// What a pasted link points at, before anything is transcribed: the song and its length, so the client
 /// can offer a section of it, and <c>MaxSeconds</c>, the most of it this caller may have in one go — an
-/// anonymous preview's half minute, a free account's minute, Pro's six.
+/// anonymous preview's half minute, a free account's minute, Pro's fifteen.
 /// </summary>
 public sealed record LinkInfoDto(
     string Provider,
@@ -235,10 +235,10 @@ public sealed record NoteEventDto(
 /// </para>
 ///
 /// <para>
-/// <c>PitchRefined</c> is false when the worker skipped its pyin refinement stage — now
-/// only a decode failure or a wholly unvoiced clip, since NF_PYIN_MAX_SECONDS was raised
-/// to match NF_MAX_CLIP_SECONDS (180 s) and a longer clip is refused rather than
-/// under-refined.  Clients should present the notation with a caveat rather than
+/// <c>PitchRefined</c> is false when the worker skipped its pyin refinement stage: a
+/// decode failure, a wholly unvoiced clip, or a clip longer than the pyin stage covers
+/// (NF_PYIN_MAX_SECONDS, 180 s). Longer clips keep Basic Pitch's pitches and report
+/// PitchRefined false instead of being refused.  Clients should present the notation with a caveat rather than
 /// suppress it — the notes are still the best available reading, but they carry roughly
 /// twice the spurious accidentals.
 /// </para>
