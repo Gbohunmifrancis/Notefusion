@@ -142,6 +142,67 @@ export async function exportSolfa(
 }
 
 /**
+ * Shares a Solfa lead sheet (lib/leadSheet: chords above, solfa in the middle, lyric below, a syllable a line)
+ * as a plain text (.txt) file. The same one-tap share as the solfa text, and free for the same reason: text a
+ * choir leader pastes into WhatsApp.
+ */
+export async function exportLeadSheet(
+  leadSheetLines: string[],
+  title: string,
+  meta?: { key?: string; tempo?: number; timeSignature?: string },
+): Promise<ExportOutcome> {
+  if (!leadSheetLines || leadSheetLines.length === 0) {
+    return {
+      ok: false,
+      reason: "empty",
+      message: "This transcription has no lead sheet to export.",
+    };
+  }
+
+  if (!(await Sharing.isAvailableAsync())) {
+    return {
+      ok: false,
+      reason: "unavailable",
+      message: "Sharing isn't available on this device.",
+    };
+  }
+
+  try {
+    const file = new File(Paths.cache, `${safeFileName(title)}-lead-sheet.txt`);
+    if (file.exists) file.delete();
+
+    const header = [
+      `=== ${title.toUpperCase()} ===`,
+      meta?.key ? `Key: ${meta.key}` : null,
+      meta?.timeSignature ? `Time: ${meta.timeSignature}` : null,
+      meta?.tempo ? `Tempo: ${meta.tempo} BPM` : null,
+      "Transcribed with NoteFusion",
+      "----------------------------------------",
+      "",
+    ]
+      .filter((line): line is string => line !== null)
+      .join("\n");
+
+    const content = `${header}${leadSheetLines.join("\n")}\n`;
+    file.write(content);
+
+    await Sharing.shareAsync(file.uri, {
+      mimeType: "text/plain",
+      dialogTitle: `Share lead sheet: ${title}`,
+      UTI: "public.plain-text",
+    });
+
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      reason: "failed",
+      message: e instanceof Error ? e.message : "Could not export the lead sheet.",
+    };
+  }
+}
+
+/**
  * Shares base64 MIDI payload as a standard .mid file.
  * Lets users open the transcription in DAWs, MIDI players, or notation software.
  */
