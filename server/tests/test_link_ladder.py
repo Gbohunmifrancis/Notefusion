@@ -106,6 +106,9 @@ def _fetch(source: Source, tmp_path: Path):
      "The current session has been rate-limited by YouTube for up to an hour.", "blocked"),
     (FORBIDDEN, "blocked"),
     ("ERROR: [youtube] x: Requested format is not available", "blocked"),
+    # TikTok turns a datacenter address away in its own words; the ladder must read it as a
+    # refusal worth another rung, not as a video that is gone.
+    ("ERROR: [TikTok] 6748451240264420610: Your IP address is blocked from accessing this post", "blocked"),
     ("ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate for some users.",
      "age_restricted"),
     ("ERROR: [youtube] x: Private video. Sign in if you've been granted access to this video", "unavailable"),
@@ -150,6 +153,63 @@ def test_the_proxy_is_the_last_rung_and_the_download_goes_through_it_too(monkeyp
     _fetch(_video(), tmp_path)
     assert [_rung(c) for c in _ytdlp(calls)] == ["direct", "clients", "proxy", "proxy"]
     proxied = _ytdlp(calls)[-1]
+    assert proxied[proxied.index("--proxy") + 1] == PROXY
+
+
+def test_tiktok_asks_as_a_browser_and_youtube_does_not():
+    with links._ytdlp_args("tiktok") as args:
+        assert args[args.index("--impersonate") + 1] == "chrome"
+    with links._ytdlp_args("youtube") as args:
+        assert "--impersonate" not in args
+    with links._ytdlp_args() as args:
+        assert "--impersonate" not in args
+
+
+def test_tiktok_and_instagram_have_a_proxy_rung_only_when_one_is_set(monkeypatch):
+    monkeypatch.setattr(settings, "ytdlp_proxy", "")
+    assert [r.name for r in links._routes("tiktok")] == ["direct"]
+    assert [r.name for r in links._routes("instagram")] == ["direct"]
+    monkeypatch.setattr(settings, "ytdlp_proxy", PROXY)
+    assert [r.name for r in links._routes("tiktok")] == ["direct", "proxy"]
+    assert [r.name for r in links._routes("instagram")] == ["direct", "proxy"]
+    assert [r.name for r in links._routes("youtube")] == ["direct", "clients", "proxy"]
+
+
+TIKTOK = "https://www.tiktok.com/@choirdaily/video/7312345678901234567"
+IP_BLOCKED = "ERROR: [TikTok] 7312345678901234567: Your IP address is blocked from accessing this post"
+TIKTOK_DETAILS = {"id": "7312345678901234567", "duration": 31, "title": "Way Maker", "track": "Way Maker",
+                  "artist": "Sinach", "uploader": "choirdaily"}
+
+
+def _tiktok(calls, *, refuse_reads=()):
+    """subprocess.run as yt-dlp, ffmpeg and ffprobe for a TikTok video."""
+    def run(args, **kwargs):
+        calls.append(list(args))
+        if args[0] == "ffmpeg":
+            Path(args[-1]).write_bytes(b"RIFF")
+            return _Completed()
+        if args[0] == "ffprobe":
+            return _Completed(0, "22.0\n")
+        if "-J" in args:
+            if _rung(args) in refuse_reads:
+                return _Completed(1, "", IP_BLOCKED)
+            return _Completed(0, json.dumps(TIKTOK_DETAILS))
+        Path(args[args.index("-o") + 1].replace("%(ext)s", "mp4")).write_bytes(b"mp4")
+        return _Completed()
+    return run
+
+
+def test_a_tiktok_ip_block_climbs_to_the_proxy(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(settings, "ytdlp_proxy", PROXY)
+    monkeypatch.setattr(links.subprocess, "run", _tiktok(calls, refuse_reads=("direct",)))
+    source = Source("tiktok", TIKTOK, "Way Maker", "Sinach", audio_url=TIKTOK)
+    fetched = links.fetch_audio(source, 60, work_dir=tmp_path)
+    assert fetched.path.is_file() and fetched.song_seconds == 31
+    ytdlp = _ytdlp(calls)
+    assert [_rung(c) for c in ytdlp] == ["direct", "proxy", "proxy"]
+    assert all("--impersonate" in c and c[c.index("--impersonate") + 1] == "chrome" for c in ytdlp)
+    proxied = ytdlp[-1]
     assert proxied[proxied.index("--proxy") + 1] == PROXY
 
 

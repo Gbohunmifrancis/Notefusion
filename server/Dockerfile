@@ -90,7 +90,7 @@ RUN python -m venv /opt/homr \
 # layers above stay cached.  At run time the worker also updates itself (below).
 ARG YTDLP_REFRESH=manual
 RUN echo "yt-dlp refresh ${YTDLP_REFRESH}" \
-    && pip install --upgrade "yt-dlp[default]" \
+    && pip install --upgrade "yt-dlp[default,curl-cffi]" \
     && yt-dlp --version
 
 # The worker installs the newest nightly yt-dlp beside the image's at startup and once a day

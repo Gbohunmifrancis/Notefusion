@@ -507,10 +507,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   and highlife styles — syncopated sixteenth-note lines, chants, runs, call and response, ad-libs, auto-tune — over the
   style's band, log drum and talking drum included; simulated stems; its own `afro_baseline.json`). Linked songs
   (`POST /v1/transcribe/link`: YouTube, Spotify, Apple Music; Instagram and TikTok are off
-  (`NF_INSTAGRAM_LINKS`: signed out, Instagram serves a reel's video without its audio; `NF_TIKTOK_LINKS`: its extractor wants
-  browser impersonation the image does not have): such a link is refused at parse, `not_supported` →
-  `TRANS_LINK_NOT_SUPPORTED`, and no client names either; switched on, they are fetched themselves on the first rung only with
-  no store preview, a sign-in wall answered `post_refused` → `TRANS_LINK_POST_REFUSED`) are fetched by `app/ingest/links.py`
+  (`NF_INSTAGRAM_LINKS`: signed out, Instagram serves a reel's video without its audio, checked 2026-12-06;
+  `NF_TIKTOK_LINKS`: TikTok refuses a datacenter address outright, checked 2026-12-06, even with the browser
+  impersonation the image now has, so it needs a residential proxy behind `NF_YTDLP_PROXY`): such a link is refused
+  at parse, `not_supported` → `TRANS_LINK_NOT_SUPPORTED`, and no client names either; switched on, they are fetched
+  themselves on the first rung and the proxy rung with no store preview, a sign-in wall answered `post_refused` →
+  `TRANS_LINK_POST_REFUSED`) are fetched by `app/ingest/links.py`
   (oEmbed metadata + yt-dlp; which links are songs is its `provider_of` alone: the C# `SongLinks`, web `songlink.js` and
   phone `lib/songLink` only find the link in pasted text and send any link, and one that is not a song comes back
   `not_a_song_link` → `TRANS_INVALID_LINK`; the lookup never holds a submit: one refused only for now (`TRANS_LINK_REFUSED`,

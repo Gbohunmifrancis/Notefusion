@@ -40,19 +40,27 @@ class Settings:
     #: which the bgutil yt-dlp plugin in the image asks for the tokens YouTube wants from
     #: datacenter addresses. Empty: no tokens (yt-dlp then gets fewer formats, or a refusal).
     ytdlp_pot_url: str = os.getenv("NF_YTDLP_POT_URL", "").strip()
-    #: A proxy (``http://user:pass@host:port``, ``socks5://…``) for YouTube alone: yt-dlp is
-    #: sent through it only after YouTube refused this server directly and with the fallback
-    #: clients. A residential or ISP address is what gets past a datacenter block. Empty: off.
+    #: A proxy (``http://user:pass@host:port``, ``socks5://…``) for the links yt-dlp fetches:
+    #: yt-dlp is sent through it only after YouTube refused this server directly and with the
+    #: fallback clients, or after TikTok or Instagram refused the direct try (the fallback
+    #: clients are YouTube's). A residential or ISP address is what gets past a datacenter
+    #: block. Empty: off.
     ytdlp_proxy: str = os.getenv("NF_YTDLP_PROXY", "").strip()
     #: yt-dlp leaves over IPv4 only (``--force-ipv4``). YouTube judges a server's IPv6 range as one unit
     #: and more harshly than its IPv4 address. "0": whichever the system picks.
     ytdlp_force_ipv4: bool = os.getenv("NF_YTDLP_FORCE_IPV4", "1").strip() != "0"
     #: TikTok links: off until they pass the link test matrix in production (``app.ingest.probe --links``).
-    #: yt-dlp's TikTok extractor wants browser impersonation, which the image does not install; while
-    #: off, a TikTok link is refused at once with ``not_supported`` rather than failing as "unavailable".
+    #: yt-dlp asks as a browser (``--impersonate chrome``; curl-cffi is in the image) and climbs to the
+    #: proxy rung when ``NF_YTDLP_PROXY`` is set, but TikTok still refuses a datacenter address outright
+    #: (checked 2026-12-06, with and without impersonation: "Your IP address is blocked from accessing
+    #: this post"), so switching this on needs a residential proxy behind that setting. While off, a
+    #: TikTok link is refused at once with ``not_supported`` rather than failing as "unavailable".
     tiktok_links: bool = os.getenv("NF_TIKTOK_LINKS", "0").strip() == "1"
-    #: Instagram links: off for the same reason. Signed out, Instagram serves a reel's video without its audio
-    #: track (the matrix's reels end ``decode_failed``); cookies of a signed-in account would be needed.
+    #: Instagram links: off until they pass the link test matrix in production (``app.ingest.probe --links``).
+    #: Signed out, Instagram serves a reel's video without its audio track (checked 2026-12-06: every format
+    #: yt-dlp lists has no audio, and the downloaded file decodes to nothing, so the matrix's reels end
+    #: ``decode_failed``); switching this on needs the cookies of a signed-in account, which nobody has
+    #: tried yet. While off, an Instagram link is refused at once with ``not_supported``.
     instagram_links: bool = os.getenv("NF_INSTAGRAM_LINKS", "0").strip() == "1"
     #: Where the worker keeps the yt-dlp it updates itself to (``app.ingest.ytdlp_update``).
     #: Empty (the default, and tests): the yt-dlp the image was built with, never updated.

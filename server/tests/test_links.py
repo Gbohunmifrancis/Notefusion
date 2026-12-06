@@ -1,5 +1,6 @@
 """Linked-song ingest: URL parsing, metadata shaping, the link job and its route."""
 
+import json
 import shutil
 import time
 from pathlib import Path
@@ -1364,7 +1365,8 @@ def test_a_tiktok_video_is_named_by_its_sound_and_fetched_itself(monkeypatch, tm
     fetched = links.fetch_audio(source, 180, work_dir=tmp_path)
     assert fetched.preview is False and fetched.song_seconds == 31
     ytdlp = [c for c in calls if c[0] == "yt-dlp"]
-    # The details read at resolve are reused; YouTube's proxy is never asked for TikTok.
+    # The details read at resolve are reused; the proxy is only climbed after a refusal, so a
+    # direct success never asks it.
     assert len(ytdlp) == 2 and "--load-info-json" in ytdlp[1]
     assert not any("--proxy" in c for c in ytdlp)
 
@@ -1390,13 +1392,35 @@ def test_a_sign_in_wall_is_a_plain_refusal_with_no_preview(monkeypatch, tmp_path
     with pytest.raises(LinkError) as caught:
         links.resolve_link("https://www.instagram.com/reel/C9xYz12AbCd/")
     assert caught.value.code == "post_refused" and "Instagram" in str(caught.value) and "upload" in str(caught.value)
-    assert len(calls) == 1  # one rung only: the others are YouTube's
+    assert len(calls) == 1  # one rung only without a proxy: the fallback clients are YouTube's
     # A fetch refused the same way never stands a store preview in for the post.
     source = Source("tiktok", "https://www.tiktok.com/@a/video/7312345678901234567", "T", "A",
                     audio_url="https://www.tiktok.com/@a/video/7312345678901234567")
     with pytest.raises(LinkError) as fetch_refused:
         links.fetch_audio(source, 60, work_dir=tmp_path)
     assert "TikTok" in str(fetch_refused.value)
+
+
+def test_a_video_with_no_audio_stream_fails_decoding(monkeypatch, tmp_path):
+    """Instagram signed out serves a reel's video without its audio: the download is a video-only
+    file, and ffmpeg has no stream to decode, so the job fails as decode_failed instead of
+    transcribing silence."""
+    def run(args, **kwargs):
+        if args[0] == "ffmpeg":
+            return _Completed(1, "", "Output file does not contain any stream")
+        if args[0] == "ffprobe":
+            return _Completed(0, "20\n")
+        if "-J" in args:
+            return _Completed(0, json.dumps({"id": "C9xYz12AbCd", "duration": 45, "title": "reel",
+                                             "uploader": "stpaulschoir"}))
+        Path(args[args.index("-o") + 1].replace("%(ext)s", "mp4")).write_bytes(b"mp4")
+        return _Completed()
+    monkeypatch.setattr(links.subprocess, "run", run)
+    source = Source("instagram", "https://www.instagram.com/reel/C9xYz12AbCd/", "reel", "stpaulschoir",
+                    audio_url="https://www.instagram.com/reel/C9xYz12AbCd/")
+    with pytest.raises(LinkError) as caught:
+        links.fetch_audio(source, 60, work_dir=tmp_path)
+    assert caught.value.code == "decode_failed"
 
 
 def test_a_missing_tiktok_video_is_unavailable(monkeypatch):
