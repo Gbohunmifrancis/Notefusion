@@ -35,9 +35,12 @@
    5.2:1; white on #2F7BFF is only 3.9:1, which is why #2F7BFF is used for marks and links but
    never under text.
 
-   The look is deliberately quiet (Linear / Vercel / Stripe): flat surfaces, 1px hairlines, one
-   accent. Brand blue marks what is primary, selected or a link; green, red and amber mark
-   meaning (up/down, status, Pro). Nothing glows, nothing is a gradient, nothing moves on its own. */
+   The look follows the app's (Dec 2026): calm surfaces with 1px hairlines and one accent, but every
+   button is the phone's NightButton (a face on a darker lip, a top gloss; pressed it sinks and springs
+   back; the blue primary glows), cards sit a little raised, colour icons from Icons8 (src/components/
+   Icon8.tsx) mark the pages, and things arrive with short motion (a page's rise, a count-up, a badge's
+   pop). Brand blue marks what is primary, selected or a link; green, red and amber mark meaning
+   (up/down, status, Pro). Nothing moves on its own, and reduced motion turns all of it off. */
 :root {
   /* Brand */
   --nf-primary: #2563eb;
@@ -159,7 +162,16 @@
   --s-glow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 
   /* The one panel shadow: barely there in Day, none in Night (a hairline does the work). */
-  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --panel-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px -10px rgba(15, 23, 42, 0.12);
+  --panel-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.06), 0 14px 28px -14px rgba(15, 23, 42, 0.22);
+
+  /* The keys: the phone's NightButton colours (mobile src/components/night/NightButton.tsx, web-site/assets/keys.css). */
+  --key-blue-face: #1d4ed8;
+  --key-blue-lip: #1e3a8a;
+  --key-blue-glow: rgba(47, 123, 255, 0.3);
+  --key-red-face: #dc2626;
+  --key-red-lip: #991b1b;
+  --key-quiet-lip: #c3ccd9;
 }
 
 .dark {
@@ -253,7 +265,15 @@
   --s-lift: 0 14px 32px rgba(0, 0, 0, 0.55);
   --s-glow: 0 8px 20px rgba(47, 123, 255, 0.3);
 
-  --panel-shadow: none;
+  --panel-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 10px 24px -16px rgba(0, 0, 0, 0.8);
+  --panel-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 34px -16px rgba(0, 0, 0, 0.9);
+
+  --key-blue-face: #1b5fe0;
+  --key-blue-lip: #1538a0;
+  --key-blue-glow: rgba(47, 123, 255, 0.5);
+  --key-red-face: #e5484d;
+  --key-red-lip: #8f1d22;
+  --key-quiet-lip: #0a0d14;
 }
 
 /* ── The neutral ramp in Night ─────────────────────────────────────────────
@@ -472,4 +492,185 @@
    plain svgs or images and are not touched. */
 svg.lucide {
   stroke-width: 1.75;
+}
+
+/* ── The keys ────────────────────────────────────────────────────────────────
+   Every shadcn Button (`data-slot="button"`) is drawn as the app's NightButton, by its variant: the blue
+   primary and the red destructive are faced keys (face, gloss, lip; the blue one glows), outline and
+   secondary are quiet keys (their own face, a lip under their edge), ghost and link only press. Pressed, a
+   key sinks onto its lip in 70 ms and springs back with a small overshoot. Disabled, it lies flat. */
+[data-slot="button"] {
+  --key-lip-h: 3px;
+  transform: translateY(0);
+  transition:
+    transform 260ms cubic-bezier(0.3, 1.7, 0.5, 1),
+    box-shadow 260ms cubic-bezier(0.3, 1.7, 0.5, 1),
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out,
+    filter 150ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+[data-slot="button"]:is([data-size="xs"], [data-size="sm"], [data-size="icon"], [data-size="icon-xs"], [data-size="icon-sm"]) {
+  --key-lip-h: 2px;
+}
+[data-slot="button"][data-variant="default"] {
+  --key-face: var(--key-blue-face);
+  --key-lip: var(--key-blue-lip);
+  --key-glow: var(--key-blue-glow);
+  background-color: var(--key-face);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.28) 0%, rgb(255 255 255 / 0) 52%);
+  box-shadow: 0 var(--key-lip-h) 0 var(--key-lip), 0 calc(var(--key-lip-h) + 6px) 20px -6px var(--key-glow);
+}
+[data-slot="button"][data-variant="destructive"] {
+  --key-face: var(--key-red-face);
+  --key-lip: var(--key-red-lip);
+  --key-glow: transparent;
+  background-color: var(--key-face);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.22) 0%, rgb(255 255 255 / 0) 52%);
+  box-shadow: 0 var(--key-lip-h) 0 var(--key-lip);
+}
+[data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]) {
+  --key-lip: color-mix(in srgb, var(--border) 55%, var(--key-quiet-lip));
+  --key-glow: transparent;
+  box-shadow: 0 var(--key-lip-h) 0 var(--key-lip);
+}
+@media (hover: hover) {
+  [data-slot="button"]:is([data-variant="default"], [data-variant="destructive"]):hover:not(:disabled) {
+    background-color: var(--key-face);
+    filter: brightness(1.08);
+  }
+}
+[data-slot="button"]:is([data-variant="default"], [data-variant="destructive"], [data-variant="outline"], [data-variant="secondary"]):active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(calc(var(--key-lip-h) - 1px));
+  box-shadow: 0 1px 0 var(--key-lip), 0 2px 10px -6px var(--key-glow);
+  transition-duration: 70ms;
+  transition-timing-function: ease-out;
+}
+[data-slot="button"]:disabled {
+  transform: translateY(calc(var(--key-lip-h) - 1px));
+  box-shadow: none;
+  filter: none;
+}
+
+/* Anything else that should feel pressed: rows, chips, small icon buttons. */
+.nf-press,
+[data-slot="button"]:is([data-variant="ghost"], [data-variant="link"]) {
+  transition:
+    transform 220ms cubic-bezier(0.3, 1.7, 0.5, 1),
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.nf-press:active,
+[data-slot="button"]:is([data-variant="ghost"], [data-variant="link"]):active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 70ms;
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────────
+   Short, once, never looping (but the shimmer while Claude writes). All of it off with reduced motion. */
+.nf-panel {
+  transition: box-shadow 200ms ease-out, transform 200ms ease-out, border-color 200ms ease-out;
+}
+@media (hover: hover) {
+  .nf-tile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--panel-shadow-hover);
+  }
+}
+
+/* A page arrives: a short rise, and its cards one after another. */
+.nf-page {
+  animation: nf-rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.nf-page > * {
+  animation: nf-rise 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.nf-page > :nth-child(2) { animation-delay: 40ms; }
+.nf-page > :nth-child(3) { animation-delay: 80ms; }
+.nf-page > :nth-child(4) { animation-delay: 120ms; }
+.nf-page > :nth-child(n + 5) { animation-delay: 160ms; }
+.nf-rise {
+  animation: nf-rise 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes nf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A count or a menu appearing: a pop with a little overshoot. */
+.nf-pop {
+  animation: nf-pop 320ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transform-origin: top right;
+}
+@keyframes nf-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A meter fills from the left. */
+.nf-meter {
+  animation: nf-meter 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: left center;
+}
+@keyframes nf-meter {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* The nav's marker for the open page slides in. */
+.nf-nav-bar {
+  animation: nf-bar 260ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes nf-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* Lines waiting for Claude's words. */
+.nf-shimmer {
+  background: linear-gradient(90deg, var(--muted) 0%, color-mix(in srgb, var(--muted) 50%, var(--card)) 50%, var(--muted) 100%);
+  background-size: 200% 100%;
+  animation: nf-shimmer 1.2s linear infinite;
+}
+@keyframes nf-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nf-page,
+  .nf-page > *,
+  .nf-rise,
+  .nf-pop,
+  .nf-meter,
+  .nf-nav-bar,
+  .nf-shimmer {
+    animation: none !important;
+  }
+  .nf-tile:hover,
+  .nf-press:active,
+  [data-slot="button"]:active {
+    transform: none !important;
+  }
 }

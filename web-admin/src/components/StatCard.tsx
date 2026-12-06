@@ -1,3 +1,4 @@
+import { CountUp } from "@/components/CountUp";
 import { InfoHint } from "@/components/InfoHint";
 import { cn } from "@/lib/utils";
 
@@ -48,7 +49,7 @@ export function StatCard({
   const { dot, fill } = TONES[tone];
 
   return (
-    <div className="nf-panel p-4">
+    <div className="nf-panel nf-tile p-4">
       <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", dot)} />
         <span className="truncate">{label}</span>
@@ -61,7 +62,7 @@ export function StatCard({
           unknown ? "text-faint" : "text-foreground",
         )}
       >
-        {value}
+        <CountUp value={value} />
       </p>
 
       {sub && <p className="mt-2 truncate text-xs text-muted-foreground">{sub}</p>}
@@ -70,7 +71,7 @@ export function StatCard({
         <div className="mt-2.5 flex items-center gap-2">
           <div className="h-1.5 flex-1 overflow-hidden rounded-pill bg-muted">
             <div
-              className={cn("h-full rounded-pill", fill)}
+              className={cn("nf-meter h-full rounded-pill", fill)}
               style={{ width: `${Math.min(Math.max(share, 0), 1) * 100}%` }}
             />
           </div>

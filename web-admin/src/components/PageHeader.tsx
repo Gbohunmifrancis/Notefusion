@@ -1,4 +1,9 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
+
+import { Icon8, iconForPath } from "@/components/Icon8";
 
 import {
   Breadcrumb,
@@ -25,6 +30,8 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, breadcrumb, actions }: PageHeaderProps) {
   const last = breadcrumb.length - 1;
+  // The page's own colour icon, the one its nav row wears.
+  const icon = iconForPath(usePathname() ?? "");
 
   return (
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
@@ -53,8 +60,13 @@ export function PageHeader({ title, subtitle, breadcrumb, actions }: PageHeaderP
             ))}
           </BreadcrumbList>
         </Breadcrumb>
-        <h1 className="mt-1 text-2xl font-semibold leading-tight tracking-[-0.02em] text-foreground">
-          {title}
+        <h1 className="mt-1 flex items-center gap-2.5 text-2xl font-semibold leading-tight tracking-[-0.02em] text-foreground">
+          {icon && (
+            <span className="nf-pop flex size-10 shrink-0 items-center justify-center rounded-[12px] border border-border bg-card shadow-[0_2px_0_var(--border)]">
+              <Icon8 name={icon} size={26} />
+            </span>
+          )}
+          <span className="min-w-0">{title}</span>
         </h1>
         {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{subtitle}</p>}
       </div>
