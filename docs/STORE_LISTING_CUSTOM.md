@@ -72,7 +72,7 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
@@ -136,7 +136,7 @@ Made for singers, songwriters, choir directors and music teachers who want a tun
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
@@ -201,7 +201,7 @@ Made for choir directors, choristers, worship teams and music teachers.
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
@@ -236,7 +236,7 @@ Made for worship teams, church choirs, keyboardists and every singer who reads s
 • Hum or sing it after service and get its solfa (links and band recordings are Pro, or a song you buy)
 • Alto, tenor and bass under the tune for the choir (Pro; one free to try)
 • Transpose to your singers' key: the solfa stays the same, the staff moves
-• Over 350 hymns with their words in the Hymns tab, on your phone
+• Over 380 hymns with their words in the Hymns tab, on your phone
 
 <b>Try it properly, for free</b>
 • Your first transcription has everything Pro has, up to six minutes, no card needed
@@ -266,7 +266,7 @@ Made for worship teams, church choirs, keyboardists and every singer who reads s
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
@@ -476,7 +476,7 @@ Made for church choirs, choir directors, worship teams and music teachers, and e
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>

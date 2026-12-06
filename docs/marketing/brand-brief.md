@@ -8,14 +8,16 @@ static-ads, carousels, ad-creative, the kinetic film…). Facts here are checked
 **What we sell (one line):** Hum, sing, record or paste a song link and get it written out in tonic solfa and staff notation.
 
 **Hero products + prices**
-| Plan | Nigeria | Most of Africa and South/South-East Asia | Everywhere else |
-|---|---|---|---|
-| Free | the first transcription with everything Pro has, then 1 a week (the sheet alone), no card | same | same |
-| One song (no subscription) | ₦3,000 | $1.99 | $1.99 |
-| Pro, monthly | ₦7,500 | $4.99 | $9.99 |
-| Pro, yearly | ₦60,000 | $39.99 | $79 |
-| Choir (director + up to 25 singers), monthly | ₦25,000 | — | $19.99 |
-| Choir, yearly | ₦250,000 | — | $199 |
+| Plan | Nigeria | Everywhere else |
+|---|---|---|
+| Free | the first transcription with everything Pro has, then 1 a week (the sheet alone), no card | same |
+| One song (no subscription) | ₦3,000 | $1.99 |
+| Pro, monthly | ₦7,500 | $9.99 |
+| Pro, yearly | ₦60,000 | $79 |
+| Choir (director + up to 25 singers), monthly | ₦25,000 | $19.99 |
+| Choir, yearly | ₦250,000 | $199 |
+
+The regional dollar tier ($4.99 Pro for most of Africa and South/South-East Asia) was retired on 5 December 2026; everyone outside Nigeria now pays the standard dollar prices above.
 
 On Android, Pro and one song are bought through Google Play at Play's price. A Pro member gets 20 songs a month from
 links and band recordings, up to six minutes each, and goes first in the queue.
@@ -37,8 +39,7 @@ links and band recordings, up to six minutes each, and goes first in the queue.
 ## Proof we can use
 - **Reviews (count + average):** [PROOF] (read them off the Play Console before quoting).
 - **Best 3 quotes (exact words):** [PROOF]
-- **Numbers we can prove:** the first transcription with everything Pro has, then 1 free every week; a recording read for three minutes free, six on Pro; 250
-  hymns with words and over 500 more hymn tunes in the app; Practice in ten grades; a choir plan for up to 25 singers;
+- **Numbers we can prove:** the first transcription with everything Pro has, then 1 free every week; a take of up to three minutes, read for its first minute free, six minutes on Pro; 382 hymns with words and 551 hymn tunes in the app (the website holds 2,598 hymns with words); Practice in ten grades; a choir plan for up to 25 singers;
   a photographed hymn page read note for note 99% of the time in our tests (engraved hymn pages; say "in our tests").
 
 ## Offer

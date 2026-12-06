@@ -56,7 +56,7 @@ Made for choir directors, church musicians, worship teams, music teachers and ev
 • The choir plan: one plan for a director and up to 25 singers, with sheets shared to the whole choir
 
 <b>Hymns</b>
-• Over 350 hymns with their words and over 500 more hymn tunes in tonic solfa and staff notation, on your phone
+• Over 380 hymns with their words and over 550 hymn tunes in tonic solfa and staff notation, on your phone
 • Sing a hymn we hold and NoteFusion recognises it and offers you the hymnbook's version
 
 <b>Practice</b>
