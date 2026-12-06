@@ -79,6 +79,11 @@ interface Props {
   onRendered?: () => void;
   /** Print each note's solfa syllable under its head. On by default. */
   showSolfa?: boolean;
+  /**
+   * The sheet's lyrics (choir `syllabify`'s format, as the Lyrics box holds them): its words printed under the heads,
+   * one syllable a note as the solfa grid lays them (lib/musicxml `lyricWords`). Blank or absent prints none.
+   */
+  words?: string | null;
   /** How many bars the tune spans: the card opens at the height they will need (board n-ux-low Q1f). */
   bars?: number;
   /**
@@ -104,6 +109,7 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
   onSelectNote,
   onRendered,
   showSolfa = true,
+  words = null,
   colorByConfidence = true,
   bars = 0,
   accessibilityLabel,
@@ -167,9 +173,10 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
     () =>
       buildMusicXml(notes, resolveKeySignature(musicalKey), timeSignature, {
         lyrics: showSolfa,
+        words,
         colorFor: colorByConfidence ? (conf) => (isDoubtfulNote(conf) ? palette.warning : null) : undefined,
       }),
-    [notes, musicalKey, timeSignature, showSolfa, colorByConfidence, palette],
+    [notes, musicalKey, timeSignature, showSolfa, words, colorByConfidence, palette],
   );
 
   const options = useMemo(
@@ -177,14 +184,15 @@ const ScoreView = forwardRef<ScoreViewHandle, Props>(function ScoreView({
       ink: palette.text,
       pageBackground: palette.surface,
       cursorColor: palette.accent,
-      lyrics: showSolfa,
+      // The engraver draws lyric lines only when told: the solfa's, the words', or both.
+      lyrics: showSolfa || !!words?.trim(),
       showCursor: false,
       measureNumberInterval: 1,
       // The page rings these heads once it has laid the bars out (scripts/engraver/page.js `ringDoubts`).
       doubtBeats: colorByConfidence ? doubtfulBeats(notes) : [],
       ringColor: palette.warning,
     }),
-    [palette, showSolfa, colorByConfidence, notes],
+    [palette, showSolfa, words, colorByConfidence, notes],
   );
 
   const send = useCallback((js: string) => {

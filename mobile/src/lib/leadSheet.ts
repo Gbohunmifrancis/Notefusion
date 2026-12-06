@@ -54,6 +54,13 @@ export function leadSheetLines(args: {
   const words = lyrics.trim();
   const rows = hymnRows(notes, words, timeSignature, 4, divisions);
   const bars: HymnCell[][] = rows.flat();
+  // Bars run on past the tune, blank, while the chords do, as the web's chord grid lays them (assets/chords.js
+  // `grid`): a chord after the last note gets a bar of its own, never piled onto the tune's last cell.
+  let chordsEnd = 0;
+  for (const ch of chords ?? []) chordsEnd = Math.max(chordsEnd, ch.startBeat + Math.max(0, ch.durBeats));
+  while (bars.length < Math.ceil(chordsEnd / barBeats - 1e-9)) {
+    bars.push(Array.from({ length: cellsPerBar }, () => ({ solfa: "_", lyric: "" })));
+  }
   const totalCells = bars.length * cellsPerBar;
   if (totalCells === 0) return [];
 
@@ -124,5 +131,6 @@ export function leadSheetLines(args: {
   const widest = (lines: string[]): number => lines.reduce((m, l) => Math.max(m, l.length), 0);
   if (widest(made) > LEAD_SHEET_MAX_CHARS) made = build(2);
   if (widest(made) > LEAD_SHEET_MAX_CHARS) made = build(1);
-  return [header, ...made];
+  // A key that cannot be read names no doh: no header line rather than an empty one.
+  return header ? [header, ...made] : made;
 }

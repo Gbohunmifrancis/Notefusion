@@ -31,12 +31,14 @@ def test_each_rung_fetches_a_few_seconds_on_its_own(monkeypatch, capsys):
     monkeypatch.setattr(settings, "ytdlp_proxy", "http://user:secret@proxy.example:8080")
     monkeypatch.setattr(settings, "ytdlp_pot_url", "")
     monkeypatch.setattr(links, "_run_group", _fake_run({"direct", "clients"}))
+    monkeypatch.setattr(probe.ytdlp_update, "impersonation_available", lambda target=None: False)
 
     assert probe.main(["dQw4w9WgXcQ"]) == 0
     lines = _json_lines(capsys.readouterr().out)
 
     assert lines[0]["ladder"]["rungs"] == ["direct", "clients", "proxy"]
     assert lines[0]["ladder"]["proxy"] is True and lines[0]["ladder"]["pot_sidecar_answers"] is None
+    assert lines[0]["ladder"]["impersonate_chrome"] is False  # TikTok's browser, lost to a yt-dlp ahead of curl-cffi
     assert [(l["rung"], l["fetched"]) for l in lines[1:]] == [("direct", False), ("clients", False), ("proxy", True)]
     assert lines[1]["why"] == "blocked" and lines[3]["bytes"] == 2048
     # The proxy's credentials are never printed, even when yt-dlp's own words carry them.

@@ -546,6 +546,12 @@ export function ResultScreen({ route, navigation }: Props) {
   // A song's heard words (the worker's Whisper, `result.words`) start the lyrics when none were typed (lib/songWords).
   const startLyrics = useMemo(() => startingLyrics(result.lyrics, result.words), [result.lyrics, result.words]);
   const [lyrics, setLyrics] = useState(startLyrics);
+  /** The words the stave prints: the Lyrics box's once typing pauses, so the engraver is not asked to redraw on every key. */
+  const [staveWords, setStaveWords] = useState(startLyrics);
+  useEffect(() => {
+    const t = setTimeout(() => setStaveWords(lyrics), 600);
+    return () => clearTimeout(t);
+  }, [lyrics]);
   /** "Fix a note" (lib/sheetEdit): the words typed, what the last one did (or why not), and each change to undo. */
   const [fixText, setFixText] = useState("");
   const [fixSaid, setFixSaid] = useState<string | null>(null);
@@ -994,7 +1000,9 @@ export function ResultScreen({ route, navigation }: Props) {
    * The score as it stands now, for export. `result.musicXml` is the worker's
    * engraving of the *original* transcription, so it knows nothing about a
    * correction or a key override — this is generated from the same note list the
-   * stave draws, which is what lets the export claim to match the screen.
+   * stave draws, which is what lets the export claim to match the screen. The
+   * words are the Lyrics box's, laid one syllable a note as the solfa grid lays
+   * them, so a corrected word is the one printed under the staff.
    */
   const scoreXml = useMemo(
     () =>
@@ -1002,9 +1010,9 @@ export function ResultScreen({ route, navigation }: Props) {
         view.notes,
         resolveKeySignature(key),
         timeSignature,
-        { title: committedTitle || title, lyrics: true },
+        { title: committedTitle || title, lyrics: true, words: lyrics },
       ) ?? "",
-    [view.notes, key, timeSignature, committedTitle, title],
+    [view.notes, key, timeSignature, committedTitle, title, lyrics],
   );
 
   // A corrected note is the user's, not the model's, so the headline figure has
@@ -1350,6 +1358,7 @@ export function ResultScreen({ route, navigation }: Props) {
 
   async function saveHymnbook(sheet: HymnbookSheet, notes: NoteEvent[]) {
     const name = committedTitle || title;
+    const words = (lyrics.trim() || sheet.lyrics || "").trim();
     try {
       const saved = await libraryApi.save({
         title: name.trim() || `${sheet.key} transcription`,
@@ -1357,13 +1366,13 @@ export function ResultScreen({ route, navigation }: Props) {
         tempoBpm: sheet.tempo,
         timeSignature: sheet.timeSignature,
         musicXml:
-          buildMusicXml(notes, resolveKeySignature(sheet.key), sheet.timeSignature, { title: name, lyrics: true }) ??
+          buildMusicXml(notes, resolveKeySignature(sheet.key), sheet.timeSignature, { title: name, lyrics: true, words }) ??
           result.hymnMatch?.musicXml ??
           result.musicXml,
         notes,
         overallConfidence: 1,
         sourceJobId,
-        lyrics: (lyrics.trim() || sheet.lyrics || "").trim(),
+        lyrics: words,
         hymnSlug: sheet.hymn.slug,
       });
       committedLyrics.current = saved.lyrics ?? "";
@@ -3580,6 +3589,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 <ScoreView
                   ref={scoreRef}
                   notes={view.notes}
+                  words={staveWords}
                   timeSignature={timeSignature}
                   musicalKey={key}
                   bars={barCount}

@@ -640,7 +640,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   blocked/unavailable/age_restricted/other, and only "blocked" climbs): yt-dlp's default clients with
   proof-of-origin tokens from the `bgutil-provider` sidecar (`NF_YTDLP_POT_URL`; plugin pin = sidecar tag),
   then `NF_YTDLP_FALLBACK_CLIENTS` (`mweb,android_vr,web_embedded`; `tv_embedded` is gone from yt-dlp), then
-  `NF_YTDLP_PROXY` — optional and off, YouTube only, from the `YTDLP_PROXY` secret; a download keeps the rung
+  `NF_YTDLP_PROXY` — optional and off, for YouTube and for TikTok and Instagram when they are switched on (their only rung past the first; an Instagram sign-in wall never climbs to it, `post_refused`), from the `YTDLP_PROXY` secret; a download keeps the rung
   its details were read on. A store link tries up to three search matches, each one that names the song, is no other version
   of it (a remix, cover, live take, slowed, 432 Hz… unless the store's own version says so; a store's "(Live)" takes a live
   upload first, and a named show's, "Live in London" or "Spotify Live", only one that says live, `_NAMED_SHOW`, never the
@@ -1732,13 +1732,19 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `lib/referralCode.ts`, same tests). Attribution is stored at sign-up (`RegisterCommand`/`GoogleSignInCommand`
   `referralCode`, `ReferralRewards.AttributeAsync`): first wins, an account cannot be its own referrer (same id or same
   `Mailbox.Canonical` inbox), an unknown code signs up exactly as if none had been given, and the register form names
-  only the referrer's first name (`GET /api/referrals/validate`). A singer who invites a choir member gets a free week
-  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` → `ReferralRewards`, claim
-  `users.ReferralRewardedAtUtc`, one reward per invited account; a stand-in preview pays nothing; granted as a gift
-  `Subscription` on `pro_monthly_ngn`, stacking 7 days onto a paying referrer's row, no ledger entry, never breaking the
-  transcription result). A director gets a free month of the Choir plan when 5 singers they invited are in their choir
-  (`JoinChoirCommandHandler` → `ReferralRewards`, `choirs.ReferralRewardGrantedAtUtc`, once only; the threshold is a
-  product call, the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
+  only the referrer's first name (`GET /api/referrals/validate`, its own rate limit `referral-check` 60 a minute, never
+  the sign-ups'; web `app.js` forgets a `?ref=` no one owns, and a page view's invite code counts as the source "invite",
+  `WebCampaign.InviteRef`). A singer who invites a choir member gets a free week
+  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` says a finish is due one, and
+  both finish paths pay it after their own save, `ReferralRewards.ApplyForCompletedJobAsync`, never throwing; claim
+  `users.ReferralRewardedAtUtc`; one week per person: never for an inbox another referred account already earned on, a job
+  from the referrer's own device or one a rewarded account used, a stand-in preview or a waived low-accuracy one; at most
+  `MaxProWeeksPerYear` 12 a referrer in 365 days; granted as a gift `Subscription` on `pro_monthly_ngn`, stacking 7 days
+  onto a paying referrer's row, kept on a Google Play row as `StoreGiftDays` on top of Google's expiry, no ledger entry).
+  A director gets a free month of the Choir plan when 5 singers they invited, each with their week earned, are in their
+  choir (checked on a join and on each singer's week, `ReferralRewards.ApplyForChoirJoinAsync`,
+  `choirs.ReferralRewardGrantedAtUtc`, once only, `Choir.StoreGiftDays` on Google Play; the threshold is a product call,
+  the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
   (web `renderReferralPanel`, phone `ProfileScreen` "Invite singers") and carry a pending code through sign-up by email
   or Google (web `nf.web.ref`, 30 days; phone `pendingReferralStore`).
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research

@@ -1275,9 +1275,14 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=Non
             if result.words and result.words.get("underlay"):
                 underlay = result.words["underlay"]
                 before = result.musicxml
-                result.musicxml = lyrics.attach_to_musicxml(before, underlay)
-                for alt in result.key_alternatives or []:
-                    alt.musicxml = lyrics.attach_to_musicxml(alt.musicxml, underlay)
+                # All or nothing: every engraving is written before any is kept, so a failure leaves the sheet and
+                # its alternatives alike, and choosing another doh never drops the words.
+                laid = lyrics.attach_to_musicxml(before, underlay)
+                alternatives = result.key_alternatives or []
+                laid_alternatives = [lyrics.attach_to_musicxml(alt.musicxml, underlay) for alt in alternatives]
+                result.musicxml = laid
+                for alt, musicxml in zip(alternatives, laid_alternatives):
+                    alt.musicxml = musicxml
                 if result.musicxml != before:
                     laid = sum(1 for s in lyrics.per_note_syllables(underlay) if s and s != "_")
                     logger.info("Job %s: %d syllables under the staff", job.id[:8], laid)

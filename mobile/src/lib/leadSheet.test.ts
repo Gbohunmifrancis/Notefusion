@@ -99,6 +99,39 @@ test("no tune, no lead sheet", () => {
   assert.deepEqual(leadSheetLines({ ...args, notes: [] }), []);
 });
 
+// The same case, line for line, is in web-site/tests/lead-sheet.test.mjs.
+const PAST_THE_TUNE = [
+  "Doh is C",
+  "  C                         G",
+  "  d                         s",
+  "| d  -  r  -  m  -  f  -  | _  _  _  _  _  _  _  _  |",
+  "",
+  "  Am                        F",
+  "  l                         f",
+  "| _  _  _  _  _  _  _  _  | _  _  _  _  _  _  _  _  |",
+  "",
+];
+const pastTheTune = {
+  ...args,
+  notes: notes.slice(0, 4),
+  lyrics: "",
+  chords: (["C", "G", "Am", "F"] as const).map((symbol, b) => ({
+    startBeat: b * 4, durBeats: 4, root: 0, quality: "maj" as const, bass: null,
+    symbol, solfa: ["d", "s", "l", "f"][b]!,
+  })),
+};
+
+test("chords past the last note get blank bars of their own, one chord a bar", () => {
+  assert.deepEqual(leadSheetLines(pastTheTune), PAST_THE_TUNE);
+});
+
+test("a key that cannot be read leaves the header out, never an empty first line", () => {
+  const lines = leadSheetLines({ ...pastTheTune, key: "not a key" });
+  assert.deepEqual(lines, PAST_THE_TUNE.slice(1));
+  assert.notEqual(lines[0], "");
+  assert.equal(leadSheetLines({ ...args, key: "" })[0]!.trim().split(/\s+/)[0], "C");
+});
+
 test("a chord held over the bar line is repeated in brackets", () => {
   // One C chord for eight beats: the second bar opens on it still sounding.
   const lines = leadSheetLines({ ...args, chords: [{ ...chords[0]!, durBeats: 8 }] });

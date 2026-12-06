@@ -92,6 +92,33 @@ public class ChoirSheetTests
     }
 
     [Fact]
+    public async Task Corrected_words_are_laid_under_the_saved_staff_in_place_of_the_heard_ones()
+    {
+        using var h = new TestHarness();
+        var userId = await SeedUser(h);
+        const string heard = """
+            <score-partwise version="4.0"><part id="P1"><measure number="1">
+            <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><lyric number="1"><syllabic>single</syllabic><text>Mazing</text></lyric></note>
+            <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><lyric number="1"><syllabic>single</syllabic><text>race</text></lyric></note>
+            <note><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration></note>
+            </measure></part></score-partwise>
+            """;
+        var filed = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(userId), h.QuotaGate, h.Clock)
+            .Handle(new SaveTranscriptionCommand("My Song", "C", 120, "4/4", heard, Tune, 0.95, SourceJobId: null, "Mazing race"), default);
+        Assert.True(filed.IsSuccess, filed.IsFailure ? filed.Error.Message : "");
+
+        var result = await new UpdateTranscriptionLyricsCommandHandler(h.Db, new StubCurrentUser(userId))
+            .Handle(new UpdateTranscriptionLyricsCommand(filed.Value.Id, "A-ma-zing"), default);
+
+        Assert.True(result.IsSuccess);
+        var lyrics = System.Xml.Linq.XDocument.Parse(result.Value.MusicXml!).Descendants("lyric")
+            .Select(l => l.Element("syllabic")!.Value + ":" + l.Element("text")!.Value);
+        Assert.Equal(["begin:A", "middle:ma", "end:zing"], lyrics);
+        var stored = await h.Db.Transcriptions.FindAsync(filed.Value.Id);
+        Assert.Equal(result.Value.MusicXml, stored!.MusicXml);
+    }
+
+    [Fact]
     public async Task Parts_written_after_saving_are_kept_on_the_sheet_and_can_be_removed()
     {
         using var h = new TestHarness();

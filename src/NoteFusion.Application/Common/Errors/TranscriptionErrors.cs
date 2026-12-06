@@ -70,6 +70,8 @@ public static class TranscriptionErrors
         "live" => LinkLive,
         "refused" => LinkRefused,
         "post_refused" => LinkPostRefused,
+        // The worker could not ask TikTok as a browser (its yt-dlp outran the image's curl-cffi): a refusal for now.
+        "impersonate_unavailable" => LinkPostRefused,
         "not_supported" => LinkNotSupported,
         "too_long" => LinkTooLong(limitSeconds),
         _ => null,

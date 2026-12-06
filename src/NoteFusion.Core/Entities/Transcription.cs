@@ -237,6 +237,17 @@ public class Transcription : BaseEntity
 
     public void SetLyrics(string lyrics) => Lyrics = Guard.NotNull(lyrics).Trim();
 
+    /// <summary>
+    /// The owner's corrected words: kept as typed, and laid under the staff in place of the ones it carried
+    /// (<see cref="MusicXmlLyrics.Lay"/>), so the staff, the PDF and the downloaded MusicXML say what the solfa says.
+    /// A staff whose heads do not number the notes keeps its words.
+    /// </summary>
+    public void CorrectLyrics(string lyrics)
+    {
+        SetLyrics(lyrics);
+        MusicXml = MusicXmlLyrics.Lay(MusicXml, Lyrics, _notes.Count);
+    }
+
     public void SetParts(Dictionary<string, List<NoteEvent>>? parts, string? partsMusicXml)
     {
         Parts = parts is { Count: > 0 } ? parts : null;

@@ -8,7 +8,7 @@ using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Library.Commands;
 
-/// <summary>The words under the solfa, stored as typed; the clients syllabify them per note.</summary>
+/// <summary>The words under the solfa, stored as typed (the clients syllabify them per note) and laid under the staff.</summary>
 public sealed record UpdateTranscriptionLyricsCommand(Guid Id, string Lyrics) : IRequest<Result<SavedTranscriptionDto>>;
 
 public sealed class UpdateTranscriptionLyricsCommandValidator : AbstractValidator<UpdateTranscriptionLyricsCommand>
@@ -42,7 +42,7 @@ public sealed class UpdateTranscriptionLyricsCommandHandler : IRequestHandler<Up
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
 
-        item.SetLyrics(request.Lyrics);
+        item.CorrectLyrics(request.Lyrics);
         await _db.SaveChangesAsync(cancellationToken);
         return SavedTranscriptionMapper.ToDto(item, includeNotes: true);
     }

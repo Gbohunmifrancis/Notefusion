@@ -62,9 +62,10 @@ public sealed class ReferralTests
         return new Guid(md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes($"plan:{code}")));
     }
 
-    private static TranscriptionJob TrialJob(TestHarness h, Guid userId, string jobId)
+    // Each account on its own phone unless a test says otherwise: one phone is one person to the reward.
+    private static TranscriptionJob TrialJob(TestHarness h, Guid userId, string jobId, string? device = null)
     {
-        var job = TranscriptionJob.Record(jobId, userId, Now, "phone-a");
+        var job = TranscriptionJob.Record(jobId, userId, Now, device ?? $"phone-{userId:N}");
         job.StartTrial("addr-hash");
         h.Db.TranscriptionJobs.Add(job);
         return job;
@@ -264,6 +265,153 @@ public sealed class ReferralTests
         Assert.Empty(h.Db.Subscriptions);
     }
 
+    [Fact]
+    public async Task A_second_account_on_the_same_inbox_earns_no_second_week()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        var first = Singer(h, "Ben Singer", "ben@gmail.com", referrer.Id);
+        var alias = Singer(h, "Ben Again", "b.e.n+2@gmail.com", referrer.Id);
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, first.Id, "job-1"));
+        await NotifyDone(h, TrialJob(h, alias.Id, "job-2"));
+
+        Assert.Equal(Now.AddDays(7), Assert.Single(h.Db.Subscriptions).CurrentPeriodEndUtc);
+        Assert.Null(Fresh(h, alias.Id).ReferralRewardedAtUtc);
+    }
+
+    [Fact]
+    public async Task A_transcription_from_the_referrers_own_phone_earns_nothing()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        var singer = Singer(h, "Ben Singer", "ben@example.com", referrer.Id);
+        await h.Db.SaveChangesAsync();
+        h.Db.TranscriptionJobs.Add(TranscriptionJob.Record("own-job", referrer.Id, Now.AddDays(-2), "ada-phone"));
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, singer.Id, "job-1", device: "ada-phone"));
+
+        Assert.Empty(h.Db.Subscriptions);
+        Assert.Null(Fresh(h, singer.Id).ReferralRewardedAtUtc);
+    }
+
+    [Fact]
+    public async Task Fresh_accounts_on_a_phone_that_already_earned_a_week_earn_no_more()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        var first = Singer(h, "Ben Singer", "ben@example.com", referrer.Id);
+        var second = Singer(h, "Cal Singer", "cal@example.com", referrer.Id);
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, first.Id, "job-1", device: "shared-phone"));
+        await NotifyDone(h, TrialJob(h, second.Id, "job-2", device: "shared-phone"));
+
+        Assert.Equal(Now.AddDays(7), Assert.Single(h.Db.Subscriptions).CurrentPeriodEndUtc);
+        Assert.Null(Fresh(h, second.Id).ReferralRewardedAtUtc);
+    }
+
+    [Fact]
+    public async Task A_referrer_earns_at_most_a_dozen_weeks_a_year()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        for (var i = 0; i < ReferralRewards.MaxProWeeksPerYear; i++)
+            Singer(h, $"Old {i}", $"old{i}@example.com", referrer.Id).MarkReferralRewarded(Now.AddDays(-30));
+        var next = Singer(h, "Ben Singer", "ben@example.com", referrer.Id);
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, next.Id, "job-1"));
+
+        Assert.Empty(h.Db.Subscriptions);
+        Assert.Null(Fresh(h, next.Id).ReferralRewardedAtUtc);
+    }
+
+    [Fact]
+    public async Task Weeks_earned_over_a_year_ago_leave_room_for_new_ones()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        for (var i = 0; i < ReferralRewards.MaxProWeeksPerYear; i++)
+            Singer(h, $"Old {i}", $"old{i}@example.com", referrer.Id).MarkReferralRewarded(Now.AddDays(-400));
+        var next = Singer(h, "Ben Singer", "ben@example.com", referrer.Id);
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, next.Id, "job-1"));
+
+        Assert.Equal(Now.AddDays(7), Assert.Single(h.Db.Subscriptions).CurrentPeriodEndUtc);
+    }
+
+    [Fact]
+    public async Task A_week_given_to_a_Google_Play_member_is_kept_on_top_of_Googles_expiry()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var referrer = Referrer(h);
+        var singer = Singer(h, "Ben Singer", "ben@example.com", referrer.Id);
+        var play = Subscription.Start(
+            referrer.Id, PlanId("pro_monthly_ngn"), PaymentProvider.GooglePlay,
+            Now.AddDays(-10), Now.AddDays(20), "pro", Now.AddDays(-10));
+        h.Db.Subscriptions.Add(play);
+        await h.Db.SaveChangesAsync();
+
+        await NotifyDone(h, TrialJob(h, singer.Id, "job-1"));
+
+        var row = Assert.Single(h.Db.Subscriptions.AsNoTracking());
+        Assert.Equal(Now.AddDays(27), row.CurrentPeriodEndUtc);
+        Assert.Equal(7, row.StoreGiftDays);
+    }
+
+    [Fact]
+    public void A_gift_on_a_row_another_provider_bills_only_moves_the_end()
+    {
+        var sub = Subscription.Start(
+            Guid.NewGuid(), PlanId("pro_monthly_ngn"), PaymentProvider.Paystack, Now, Now.AddDays(30), "ref", Now);
+        sub.GiftDays(7, Now);
+        Assert.Equal(Now.AddDays(37), sub.CurrentPeriodEndUtc);
+        Assert.Equal(0, sub.StoreGiftDays);
+
+        var play = Subscription.Start(
+            Guid.NewGuid(), PlanId("pro_monthly_ngn"), PaymentProvider.GooglePlay, Now, Now.AddDays(30), "pro", Now);
+        play.GiftDays(7, Now);
+        Assert.Equal(7, play.StoreGiftDays);
+        play.AttachPayment(PaymentProvider.Bachs, "web", Now);
+        Assert.Equal(0, play.StoreGiftDays);
+    }
+
+    [Fact]
+    public void A_choirs_free_month_on_Google_Play_is_kept_as_gift_days()
+    {
+        var choir = NoteFusion.Core.Entities.Choir.Start(
+            Guid.NewGuid(), "Lagos Choir", "ABCDEFGH", Guid.NewGuid(), 25, PaymentProvider.GooglePlay,
+            Now, Now.AddDays(31), Now);
+        Assert.True(choir.GrantReferralFreeMonth(Now));
+        Assert.Equal(31, choir.StoreGiftDays);
+    }
+
+    [Fact]
+    public async Task A_code_minted_meanwhile_by_another_request_is_the_one_returned()
+    {
+        using var h = new TestHarness(Now);
+        var user = User.Create("Ada Referrer", "ada@example.com", "hash", Now);
+        h.Db.Users.Add(user);
+        await h.Db.SaveChangesAsync();
+
+        // Another first visit wrote a code after this request loaded the account.
+        await h.Db.Users.Where(u => u.Id == user.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.ReferralCode, "WINNER22"));
+
+        Assert.Equal("WINNER22", await ReferralRewards.EnsureCodeAsync(h.Db, user));
+        Assert.Equal("WINNER22", user.ReferralCode);
+    }
+
     // -- The choir reward ------------------------------------------------------------
 
     private static Choir Choir(TestHarness h, User director)
@@ -291,6 +439,7 @@ public sealed class ReferralTests
     public async Task Five_referred_singers_in_the_choir_earn_the_director_a_free_month()
     {
         using var h = new TestHarness(Now);
+        SeedProPlan(h);
         var director = Referrer(h);
         var choir = Choir(h, director);
         await h.Db.SaveChangesAsync();
@@ -300,6 +449,7 @@ public sealed class ReferralTests
             var singer = Singer(h, $"Singer {i}", $"singer{i}@example.com", director.Id);
             await h.Db.SaveChangesAsync();
             await Join(h, singer.Id, choir.InviteCode);
+            await NotifyDone(h, TrialJob(h, singer.Id, $"job-{i}"));
         }
 
         var after = h.Db.Choirs.AsNoTracking().Single();
@@ -311,6 +461,7 @@ public sealed class ReferralTests
     public async Task The_choir_month_is_granted_once_no_matter_how_many_more_join()
     {
         using var h = new TestHarness(Now);
+        SeedProPlan(h);
         var director = Referrer(h);
         var choir = Choir(h, director);
         await h.Db.SaveChangesAsync();
@@ -320,6 +471,7 @@ public sealed class ReferralTests
             var singer = Singer(h, $"Singer {i}", $"singer{i}@example.com", director.Id);
             await h.Db.SaveChangesAsync();
             await Join(h, singer.Id, choir.InviteCode);
+            await NotifyDone(h, TrialJob(h, singer.Id, $"job-{i}"));
         }
 
         var after = h.Db.Choirs.AsNoTracking().Single();
@@ -368,6 +520,47 @@ public sealed class ReferralTests
         Assert.Null(after.ReferralRewardGrantedAtUtc);
     }
 
+    [Fact]
+    public async Task Singers_in_the_choir_who_never_transcribed_earn_the_director_nothing()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var director = Referrer(h);
+        var choir = Choir(h, director);
+        await h.Db.SaveChangesAsync();
+
+        for (var i = 1; i <= 6; i++)
+        {
+            var singer = Singer(h, $"Singer {i}", $"singer{i}@example.com", director.Id);
+            await h.Db.SaveChangesAsync();
+            await Join(h, singer.Id, choir.InviteCode);
+        }
+
+        var after = h.Db.Choirs.AsNoTracking().Single();
+        Assert.Equal(Now.AddMonths(1), after.CurrentPeriodEndUtc);
+        Assert.Null(after.ReferralRewardGrantedAtUtc);
+    }
+
+    [Fact]
+    public async Task Five_singers_on_one_phone_earn_the_director_no_month()
+    {
+        using var h = new TestHarness(Now);
+        SeedProPlan(h);
+        var director = Referrer(h);
+        var choir = Choir(h, director);
+        await h.Db.SaveChangesAsync();
+
+        for (var i = 1; i <= 5; i++)
+        {
+            var singer = Singer(h, $"Singer {i}", $"singer{i}@example.com", director.Id);
+            await h.Db.SaveChangesAsync();
+            await Join(h, singer.Id, choir.InviteCode);
+            await NotifyDone(h, TrialJob(h, singer.Id, $"job-{i}", device: "one-phone"));
+        }
+
+        Assert.Null(h.Db.Choirs.AsNoTracking().Single().ReferralRewardGrantedAtUtc);
+    }
+
     // -- Status and validation -------------------------------------------------------
 
     [Fact]
@@ -381,9 +574,12 @@ public sealed class ReferralTests
         var choir = Choir(h, referrer);
         await h.Db.SaveChangesAsync();
 
+        // Three in the choir, two of whom have transcribed: only those two count towards the free month.
         for (var i = 1; i <= 3; i++)
         {
             var singer = Singer(h, $"Choir {i}", $"choir{i}@example.com", referrer.Id);
+            if (i <= 2)
+                singer.MarkReferralRewarded(Now);
             await h.Db.SaveChangesAsync();
             await Join(h, singer.Id, choir.InviteCode);
         }
@@ -394,8 +590,8 @@ public sealed class ReferralTests
         Assert.Equal(Code, status.Code);
         Assert.Equal($"https://notefusion.studio/app?ref={Code}", status.InviteUrl);
         Assert.Equal(5, status.InvitedCount);
-        Assert.Equal(1, status.RewardedCount);
-        Assert.Equal(3, status.ChoirReferredMembers);
+        Assert.Equal(3, status.RewardedCount);
+        Assert.Equal(2, status.ChoirReferredMembers);
         Assert.Equal(ReferralRewards.ChoirRewardMemberThreshold, status.ChoirRewardThreshold);
         Assert.Null(status.ChoirRewardGrantedAtUtc);
     }

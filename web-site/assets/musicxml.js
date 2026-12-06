@@ -9,7 +9,11 @@
  * Every duration is a whole number of divisions (96 to the crotchet), so every bar sums to exactly one bar and
  * no note is lengthened or shortened except where the next onset cuts it (a staff is one voice).
  *
- * Plain script, no build step. Reads keys with window.NfChoir.parseKey (choir.js). Exposes window.NfMusicXml.
+ * The words under it are the sheet's own lyrics when it has them (lyricWords, laid as the solfa grid lays them),
+ * else the old staff's words kept with their notes (wordsFor).
+ *
+ * Plain script, no build step. Reads keys with window.NfChoir.parseKey and lays lyrics with
+ * window.NfChoir.lyricsUnderNotes (choir.js). Exposes window.NfMusicXml.
  */
 (function () {
   "use strict";
@@ -177,6 +181,35 @@
     return out;
   }
 
+  function esc(text) { return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+
+  /**
+   * The sheet's own lyrics as the words under a staff written here, for build's `words`: by the notes' index, a
+   * <lyric> (verse `verse`, 1 by default) for each note that sings a syllable, "" for one that sings none; null when
+   * there are no lyrics. The syllables are paired with the notes exactly as the solfa grid pairs them (choir.js
+   * `lyricsUnderNotes`: syllabify's syllables, one a note in time order), so the staff and the grid agree; a word
+   * the staff cannot show (a second note on one onset) goes with its note and no other word moves. A syllable is
+   * begin, middle or end of its word ("-" joins them), or single; a held one ("_") and a note past the last
+   * syllable get none, so the word is sung once and held, as a hymn book prints a melisma.
+   */
+  function lyricWords(notes, lyrics, verse) {
+    var C = window.NfChoir;
+    if (!notes || !notes.length || !C || !String(lyrics || "").trim()) return null;
+    var under = C.lyricsUnderNotes(notes, lyrics), out = notes.map(function () { return ""; });
+    var order = notes.map(function (_, i) { return i; }).sort(function (a, b) { return notes[a].startBeat - notes[b].startBeat; });
+    var open = false;
+    order.forEach(function (i) {
+      var entry = under[i];
+      if (!entry) { open = false; return; }
+      if (entry === "_") return; // held over this note: the word goes on
+      var text = entry, syllabic;
+      if (entry.charAt(entry.length - 1) === "-") { text = entry.slice(0, -1); syllabic = open ? "middle" : "begin"; open = true; }
+      else { syllabic = open ? "end" : "single"; open = false; }
+      if (text) out[i] = '<lyric number="' + (verse || 1) + '"><syllabic>' + syllabic + "</syllabic><text>" + esc(text) + "</text></lyric>";
+    });
+    return out;
+  }
+
   /**
    * A score-partwise document of `notes` ({pitchMidi, startBeat, durBeats}, beats in crotchets) in `keyText`
    * and `timeSignature`, with the tempo marked when given and `words` (wordsFor's, by the notes' index) under
@@ -239,5 +272,5 @@
       '  <part id="P1">\n' + body.join("\n") + "\n  </part>\n</score-partwise>\n";
   }
 
-  window.NfMusicXml = { build: build, wordsFor: wordsFor, spell: spell, keySignatureFor: keySignatureFor, DIVISIONS: DIVISIONS };
+  window.NfMusicXml = { build: build, wordsFor: wordsFor, lyricWords: lyricWords, spell: spell, keySignatureFor: keySignatureFor, DIVISIONS: DIVISIONS };
 })();

@@ -55,6 +55,13 @@ public class Choir : BaseEntity
     /// </summary>
     public DateTime? ReferralRewardGrantedAtUtc { get; private set; }
 
+    /// <summary>
+    /// Days given free (the referral month) on top of Google Play's expiry while Google Play bills this choir, which
+    /// the store sync adds to the end it follows (<see cref="FollowStore"/>) so the month is not undone. Zero for a
+    /// choir another provider bills, whose free month simply moved the end; cleared when the choir leaves Google Play.
+    /// </summary>
+    public int StoreGiftDays { get; private set; }
+
     public static Choir Start(
         Guid ownerId, string name, string inviteCode, Guid planId, int seats, PaymentProvider? provider,
         DateTime periodStartUtc, DateTime periodEndUtc, DateTime utcNow)
@@ -86,6 +93,8 @@ public class Choir : BaseEntity
         CurrentPeriodEndUtc = periodEndUtc;
         PlanId = Guard.AgainstEmpty(planId);
         Seats = Guard.InRange(seats, 1, 1000);
+        if (provider != Provider)
+            StoreGiftDays = 0;
         Provider = provider;
         Touch(utcNow);
     }
@@ -123,6 +132,8 @@ public class Choir : BaseEntity
         if (ReferralRewardGrantedAtUtc is not null) return false;
         var from = CurrentPeriodEndUtc > utcNow ? CurrentPeriodEndUtc : utcNow;
         CurrentPeriodEndUtc = from.AddMonths(1);
+        if (Provider == PaymentProvider.GooglePlay)
+            StoreGiftDays += (int)Math.Round((CurrentPeriodEndUtc - from).TotalDays);
         ReferralRewardGrantedAtUtc = utcNow;
         Touch(utcNow);
         return true;

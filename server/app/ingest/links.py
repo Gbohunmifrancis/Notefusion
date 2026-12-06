@@ -518,6 +518,10 @@ def _read_youtube_details(canonical: str) -> "_Cached":
     return _Cached(source, info_json, route=route)
 
 
+#: What a person is told of an Instagram post behind a sign-in (``_SIGN_IN_WALL``).
+POST_SIGN_IN = ("Instagram keeps that post to signed-in viewers, so we couldn't fetch it. Save it to your phone "
+                "and upload the file instead.")
+
 #: An Instagram or TikTok title is the post's caption: its first line, at most this long.
 _CAPTION_MAX = 80
 
@@ -538,9 +542,14 @@ def _resolve_video_post(url: str, provider: str) -> "_Cached":
         try:
             info_json, route = _extract_info(canonical, _INFO_TIMEOUT * 2, provider)
         except _YtdlpFailed as failure:
+            if failure.kind == "post_refused":
+                raise LinkError(POST_SIGN_IN, "post_refused") from failure
             if failure.kind == "blocked":
                 raise LinkError(f"{name} wouldn't share that video with us. Save it to your phone and upload the "
                                 "file instead.", "post_refused") from failure
+            if failure.kind == "impersonate_unavailable":
+                raise LinkError(f"{name} videos can't be fetched right now. Save it to your phone and upload the "
+                                "file instead.", "impersonate_unavailable") from failure
             raise LinkError(f"That {name} video is private or unavailable, so it can't be fetched.",
                             "unavailable") from failure
         except OSError as exc:  # no yt-dlp on this machine
@@ -773,6 +782,12 @@ _BOT_CHECK = re.compile(
 _GONE = re.compile(
     r"private|unavailable|removed|no longer available|terminated|does not exist|members|copyright"
     r"|available in your country", re.I)
+#: yt-dlp cannot ask as the browser it was told to (``--impersonate chrome``): a yt-dlp that wants a newer
+#: curl-cffi than the image has. Not TikTok's refusal, so it climbs nothing, and it is named, not "other".
+_NO_IMPERSONATION = re.compile(r"impersonate target\W+\w+\W+is not available", re.I)
+#: Instagram keeping a post to signed-in viewers: no proxy makes a signed-out request signed in, so it is not
+#: climbed for and the person is told the post is behind a sign-in (``post_refused``).
+_SIGN_IN_WALL = re.compile(r"login required|log in to", re.I)
 _TURNED_AWAY = re.compile(
     r"http error 403|http error 429|too many requests|po token|sabr|requested format is not available"
     r"|only images are available|unable to download (?:webpage|api)|unable to extract|unable to connect to proxy"
@@ -782,13 +797,16 @@ _TURNED_AWAY = re.compile(
 def classify(stderr: str) -> str:
     """What yt-dlp's stderr says went wrong: "blocked" (YouTube, or the way to it, turned this
     server away: worth another client, the proxy or a later try), "unavailable" (the video
-    is private, removed, members-only or region-locked), "age_restricted", or "other".
+    is private, removed, members-only or region-locked), "age_restricted",
+    "impersonate_unavailable" (this yt-dlp cannot ask as a browser: ``_NO_IMPERSONATION``), or "other".
 
     Only the ERROR lines are read when there are any: yt-dlp's warnings come first and must
     not decide it.
     """
     lines = [line for line in (stderr or "").splitlines() if line.lstrip().startswith("ERROR")]
     text = "\n".join(lines) if lines else (stderr or "")
+    if _NO_IMPERSONATION.search(text):
+        return "impersonate_unavailable"
     if _AGE_GATE.search(text):
         return "age_restricted"
     if _BOT_CHECK.search(text):
@@ -803,11 +821,14 @@ def classify(stderr: str) -> str:
 class _YtdlpFailed(LinkError):
     """yt-dlp could not deliver; the message is the plain reason, ``stderr`` the evidence."""
 
-    def __init__(self, message: str, stderr: str = "", timed_out: bool = False):
+    def __init__(self, message: str, stderr: str = "", timed_out: bool = False, provider: str | None = None):
         super().__init__(message)
         self.stderr = stderr
         self.timed_out = timed_out
         self.kind = "timeout" if timed_out else classify(stderr)
+        if provider == "instagram" and self.kind == "blocked" and _sign_in_wall(stderr):
+            # Instagram's sign-in wall: the post is kept to signed-in viewers, which no other rung changes.
+            self.kind = self.code = "post_refused"
         #: The rung of ``_routes()`` that failed last.
         self.route = 0
 
@@ -817,10 +838,18 @@ def _refused(stderr: str) -> bool:
     return classify(stderr) == "blocked"
 
 
+def _sign_in_wall(stderr: str) -> bool:
+    """yt-dlp's ERROR lines (else all it said) ask for a sign-in (``_SIGN_IN_WALL``)."""
+    lines = [line for line in (stderr or "").splitlines() if line.lstrip().startswith("ERROR")]
+    return bool(_SIGN_IN_WALL.search("\n".join(lines) if lines else (stderr or "")))
+
+
 def _explain(stderr: str, provider: str = "youtube") -> str:
     kind = classify(stderr)
     if provider in ("instagram", "tiktok"):
         name = _NAMES[provider]
+        if provider == "instagram" and kind == "blocked" and _sign_in_wall(stderr):
+            return POST_SIGN_IN
         if kind == "blocked":
             return f"{name} wouldn't share that video with us. Save it to your phone and upload the file instead."
         if kind in ("unavailable", "age_restricted"):
@@ -957,7 +986,7 @@ def _run_ytdlp(args: list[str], timeout: float, provider: str) -> subprocess.Com
         # of YouTube's refusals it was (bot check, 403, missing PO token) or that the video is gone.
         logger.warning("yt-dlp failed (%s, exit %d, %s): %s", provider, result.returncode, classify(result.stderr),
                        _log_tail(result.stderr))
-        raise _YtdlpFailed(_explain(result.stderr, provider), result.stderr)
+        raise _YtdlpFailed(_explain(result.stderr, provider), result.stderr, provider=provider)
     if "--cookies" in args and not turned_down:
         cookies.accepted()
     return result
@@ -1024,8 +1053,7 @@ def _extract(base: list[str], args: list[str], timeout: float, provider: str,
         except _YtdlpFailed as failure:
             failure.route = index
             left = timeout - (time.monotonic() - started)
-            if (index + 1 >= len(routes) or failure.timed_out or not _refused(failure.stderr)
-                    or left < _FALLBACK_MIN_SECONDS):
+            if index + 1 >= len(routes) or failure.kind != "blocked" or left < _FALLBACK_MIN_SECONDS:
                 raise
             index += 1
             logger.info("yt-dlp was refused (%s); trying again %s", provider, _describe(routes[index]))
@@ -1223,10 +1251,10 @@ def _note_route(name: str) -> None:
 
 def _outcome_of(failure: BaseException) -> str:
     if isinstance(failure, _YtdlpFailed):
-        return {"blocked": "blocked", "unavailable": "unavailable", "age_restricted": "unavailable"}.get(
-            failure.kind, "other")
+        return {"blocked": "blocked", "post_refused": "blocked", "unavailable": "unavailable",
+                "age_restricted": "unavailable"}.get(failure.kind, "other")
     if isinstance(failure, LinkError):
-        return {"refused": "blocked", "unavailable": "unavailable", "not_found": "unavailable",
+        return {"refused": "blocked", "post_refused": "blocked", "unavailable": "unavailable", "not_found": "unavailable",
                 "live": "unavailable", "too_long": "unavailable"}.get(failure.code or "", "other")
     return "other"
 
@@ -1411,7 +1439,7 @@ def _download(base: list[str], args: list[str], info_path: Path, info_json: str,
     except _YtdlpFailed as failure:
         failure.route, last = route, failure
     for index in range(route + 1, len(routes)):
-        if last.timed_out or not _refused(last.stderr):
+        if last.kind != "blocked":
             break
         logger.info("yt-dlp was refused the media (%s); reading the details again %s", provider, _describe(routes[index]))
         _note_route(routes[index].name)

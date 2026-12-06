@@ -221,6 +221,19 @@ def test_staff_with_words_already_keeps_them():
     assert lyrics.attach_to_musicxml(xml, "new words") == xml
 
 
+def test_a_lyric_goes_where_musicxml_orders_it_after_notations_before_play_and_listen():
+    import xml.etree.ElementTree as ET
+
+    xml = _score(_NOTE.format(step="C", extra='<notations><fermata/></notations><play><mute>off</mute></play>'),
+                 _NOTE.format(step="D", extra='<listen><assess type="no"/></listen>'),
+                 _NOTE.format(step="E", extra=""))
+    out = lyrics.attach_to_musicxml(xml, "one two three")
+    notes = list(ET.fromstring("<score-partwise" + out.partition("<score-partwise")[2]).iter("note"))
+    assert [c.tag for c in notes[0]][-3:] == ["notations", "lyric", "play"]
+    assert [c.tag for c in notes[1]][-2:] == ["lyric", "listen"]
+    assert [c.tag for c in notes[2]][-1] == "lyric"
+
+
 def test_lyric_text_is_escaped():
     xml = _score(_NOTE.format(step="C", extra=""), _NOTE.format(step="D", extra=""),
                  _NOTE.format(step="E", extra=""))

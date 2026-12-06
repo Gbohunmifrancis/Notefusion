@@ -3,7 +3,7 @@
  *
  * A tab is the melody's own notes on the strings: standard tuning, the lowest sensible position
  * (the smallest fret that sounds the note), bars lined up with the solfa grid's bars, four bars
- * to a line. A bass tab is the same rendering on the bass line, where the sheet has one.
+ * to a line (fewer on a phone, so the fret numbers stay readable: barsPerLine). A bass tab is the same rendering on the bass line, where the sheet has one.
  *
  * A chord diagram is drawn from the chord symbol the worker already spelled: the common open
  * shapes first, then a movable barre shape for the rest. A symbol the parser does not know
@@ -69,11 +69,32 @@
     return { bars: barList, cellsPerBar: perBar, divisions: 1 / cellBeats };
   }
 
-  /** Four bars to a line, as the solfa grid prints them. */
-  function tabRows(grid) {
+  /** `perLine` bars to a line (four, as the solfa grid prints them, unless the screen is narrow). */
+  function tabRows(grid, perLine) {
+    var n = perLine > 0 ? Math.floor(perLine) : 4;
     var rows = [];
-    for (var r = 0; r < grid.bars.length; r += 4) rows.push(grid.bars.slice(r, r + 4));
+    for (var r = 0; r < grid.bars.length; r += n) rows.push(grid.bars.slice(r, r + n));
     return rows;
+  }
+
+  // The drawing's measures, in viewBox units: the fret numbers are TAB_NUM_FONT high (app.css
+  // .tab-num), and a line is scaled to the width of its box, so the more bars a line holds the
+  // smaller they print.
+  var TAB_NUM_FONT = 11, TAB_MIN_FONT_PX = 10, TAB_MAX_BARS = 4, TAB_WIDE_PX = 641;
+  function tabCellWidth(perBar) { return perBar > 8 ? 16 : 26; }
+  /** A line's viewBox width for `bars` bars of `perBar` cells: an 8-unit margin either side. */
+  function tabLineWidth(bars, perBar) { return 16 + bars * perBar * tabCellWidth(perBar); }
+
+  /**
+   * How many bars a line holds in a box `widthPx` wide: four on a wide screen (as it always was),
+   * and on a phone the most, up to four, whose fret numbers still print at least TAB_MIN_FONT_PX
+   * high once the line is scaled to the box; never fewer than one. An unknown width keeps four.
+   */
+  function barsPerLine(perBar, widthPx) {
+    if (!(widthPx > 0) || widthPx >= TAB_WIDE_PX) return TAB_MAX_BARS;
+    var most = widthPx * TAB_NUM_FONT / TAB_MIN_FONT_PX; // the widest line that keeps the numbers readable
+    for (var n = TAB_MAX_BARS; n > 1; n--) if (tabLineWidth(n, perBar) <= most) return n;
+    return 1;
   }
 
   function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -86,9 +107,9 @@
   function tabSvg(rowBars, tuning, startBar, maxFret) {
     var nStrings = tuning.length;
     var perBar = rowBars.length && rowBars[0].length ? rowBars[0].length : 0;
-    var cellW = perBar > 8 ? 16 : 26;
+    var cellW = tabCellWidth(perBar);
     var gutter = 8, padTop = 16, padBottom = 8, stringGap = 13;
-    var width = gutter + rowBars.length * perBar * cellW + 8;
+    var width = tabLineWidth(rowBars.length, perBar);
     var height = padTop + (nStrings - 1) * stringGap + padBottom;
     var s = [];
     s.push('<svg class="tab-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Tablature">');
@@ -122,7 +143,35 @@
     return s.join('');
   }
 
-  /** The tab block in `container`: a heading, the tuning, one SVG line per four bars. */
+  /**
+   * The width a box will have: its own, or, while it is hidden (the staff view not yet open),
+   * the screen's less a card's padding, until it is shown and measured.
+   */
+  function boxWidth(el) {
+    var w = el && el.clientWidth;
+    if (w > 0) return w;
+    var vw = document.documentElement && document.documentElement.clientWidth;
+    return vw > 0 ? Math.max(1, vw - 60) : 0;
+  }
+
+  /** The lines of tab, `perLine` bars each; a shorter last line keeps the others' scale. */
+  function drawTabRows(box, grid, tuning, maxFret, perLine) {
+    box.innerHTML = "";
+    var full = tabLineWidth(perLine, grid.cellsPerBar);
+    tabRows(grid, perLine).forEach(function (rowBars, r) {
+      var wrap = document.createElement("div");
+      wrap.innerHTML = tabSvg(rowBars, tuning, r * perLine, maxFret);
+      var svg = wrap.firstChild;
+      if (rowBars.length < perLine) svg.style.width = (100 * tabLineWidth(rowBars.length, grid.cellsPerBar) / full).toFixed(2) + "%";
+      box.appendChild(svg);
+    });
+  }
+
+  /**
+   * The tab block in `container`: a heading, the tuning, one SVG line per few bars (barsPerLine
+   * for the box's width), drawn again when the box's width changes that number: a phone turned
+   * on its side, or a hidden view opened.
+   */
   function renderTab(container, notes, timeSignature, tuning, title, tuningLabel, maxFret) {
     if (!container) return;
     var grid = tabGrid(notes || [], timeSignature);
@@ -130,12 +179,27 @@
     var block = document.createElement("div"); block.className = "tab-block";
     var h = document.createElement("h3"); h.textContent = title; block.appendChild(h);
     var p = document.createElement("p"); p.className = "tab-tuning"; p.textContent = tuningLabel; block.appendChild(p);
-    tabRows(grid).forEach(function (rowBars, r) {
-      var wrap = document.createElement("div");
-      wrap.innerHTML = tabSvg(rowBars, tuning, r * 4, maxFret);
-      block.appendChild(wrap.firstChild);
-    });
+    var rows = document.createElement("div"); rows.className = "tab-rows"; block.appendChild(rows);
+    var perLine = barsPerLine(grid.cellsPerBar, boxWidth(container));
+    drawTabRows(rows, grid, tuning, maxFret, perLine);
     container.appendChild(block);
+    if (typeof ResizeObserver !== "function") return;
+    var queued = false;
+    var watch = new ResizeObserver(function () {
+      if (!block.isConnected) { watch.disconnect(); return; }
+      if (queued) return;
+      queued = true;
+      // Drawn on the next frame, not inside the observer: a redraw changes the block's height, which
+      // inside the callback would be reported as a resize loop.
+      requestAnimationFrame(function () {
+        queued = false;
+        var w = block.clientWidth;
+        if (!(w > 0)) return; // hidden: keep what is drawn
+        var n = barsPerLine(grid.cellsPerBar, w);
+        if (n !== perLine) { perLine = n; drawTabRows(rows, grid, tuning, maxFret, perLine); }
+      });
+    });
+    watch.observe(block);
   }
 
   // ── Chord symbols ────────────────────────────────────────────────────────
@@ -197,6 +261,8 @@
     Am7: [-1, 0, 2, 0, 1, 0], Dm7: [-1, -1, 0, 2, 1, 1], Em7: [0, 2, 0, 0, 0, 0],
     Dsus4: [-1, -1, 0, 2, 3, 3], Asus4: [-1, 0, 2, 2, 3, 0], Esus4: [0, 2, 2, 2, 0, 0], Gsus4: [3, 3, 0, 0, 1, 3]
   };
+  // The shapes in that list that are played with a barre: F across fret 1, Bm across fret 2.
+  var GUITAR_OPEN_BARRE = { F: true, Bm: true };
   // A movable shape is the semitones above the root each string plays, -1 muted: the E shape
   // roots on the low E string, the A shape on the A string. A diminished chord has no E shape
   // that fits in four frets, so it only lists the A shape.
@@ -218,6 +284,8 @@
     Am7: [0, 0, 0, 0], Dm7: [2, 2, 1, 3], Cmaj7: [0, 0, 0, 2], Gmaj7: [0, 2, 2, 2],
     Dsus4: [2, 2, 3, 0], Asus4: [2, 2, 0, 0]
   };
+  // The ukulele's barred ones: Bm across fret 2, Bb across fret 1.
+  var UKE_OPEN_BARRE = { Bm: true, Bb: true };
   // The ukulele's movable shapes: the C shape roots on the C string, the G shape on the G
   // string. The C shape has no minor, major seventh, minor seventh or diminished that fits in
   // four frets, so those only list the G shape.
@@ -276,7 +344,7 @@
     if (parsed.bass != null) return null;
     if (instrument === "guitar") {
       var open = GUITAR_OPEN[parsed.symbol];
-      if (open) return { symbol: parsed.symbol, instrument: "guitar", frets: open.slice(), rootFret: minFretted(open), barre: false };
+      if (open) return { symbol: parsed.symbol, instrument: "guitar", frets: open.slice(), rootFret: minFretted(open), barre: !!GUITAR_OPEN_BARRE[parsed.symbol] };
       var shape = solveShape(parsed.root, [
         { rootString: 0, intervals: GUITAR_E_FORM[parsed.quality] },
         { rootString: 1, intervals: GUITAR_A_FORM[parsed.quality] }
@@ -286,7 +354,7 @@
     }
     if (instrument === "ukulele") {
       var uopen = UKE_OPEN[parsed.symbol];
-      if (uopen) return { symbol: parsed.symbol, instrument: "ukulele", frets: uopen.slice(), rootFret: minFretted(uopen), barre: false };
+      if (uopen) return { symbol: parsed.symbol, instrument: "ukulele", frets: uopen.slice(), rootFret: minFretted(uopen), barre: !!UKE_OPEN_BARRE[parsed.symbol] };
       var ushape = solveShape(parsed.root, [
         { rootString: 1, intervals: UKE_C_FORM[parsed.quality] },
         { rootString: 0, intervals: UKE_G_FORM[parsed.quality] }
@@ -328,8 +396,9 @@
     if (baseFret > 1) {
       s.push('<text class="dg-fret-no" x="' + (padLeft - 4) + '" y="' + (padTop + fretGap / 2) + '" text-anchor="end" dominant-baseline="central">' + baseFret + '</text>');
     }
-    // The barre: the lowest fretted fret of a movable shape, when it holds two or more strings.
-    // Open shapes are fingered one finger per string, so they never draw one.
+    // The barre: the lowest fretted fret of a movable shape (or of an open shape played barred,
+    // F and Bm), when it holds two or more strings. The other open shapes are fingered one
+    // finger per string, so they never draw one.
     var atMin = [];
     frets.forEach(function (f, i) { if (f === minFret && minFret > 0) atMin.push(i); });
     var barre = d.barre && atMin.length >= 2 ? { from: atMin[0], to: atMin[atMin.length - 1], fret: minFret } : null;
@@ -444,6 +513,7 @@
   window.NfTabs = {
     GUITAR_TUNING: GUITAR_TUNING, BASS_TUNING: BASS_TUNING, UKE_TUNING: UKE_TUNING,
     noteToTab: noteToTab, tabGrid: tabGrid, tabRows: tabRows, tabSvg: tabSvg, renderTab: renderTab,
+    barsPerLine: barsPerLine,
     parseChord: parseChord, chordTones: chordTones, diagramFor: diagramFor, diagramSvg: diagramSvg,
     uniqueChords: uniqueChords, renderDiagrams: renderDiagrams
   };

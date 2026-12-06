@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
@@ -174,11 +175,13 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         // Same rule and the same idempotent methods the client's GET uses, because either path may be the
         // one that first observes success and the allowance must be spent exactly once regardless.
         var isPro = await IsProAsync(job.UserId, ct);
-        await JobCharge.ApplyAsync(_db, job, result, isPro, now, ct);
+        var referralDue = await JobCharge.ApplyAsync(_db, job, result, isPro, now, ct);
 
         // Committed before the push, matching the billing notices: delivery is best-effort and cannot
         // throw, so pushing first would risk notifying twice about a job we then failed to close.
         await _db.SaveChangesAsync(ct);
+        if (referralDue)
+            await ReferralRewards.ApplyForCompletedJobAsync(_db, job, now, ct);
 
         // Filed in the owner's library now, before anyone is told: the push opens a sheet that is already theirs.
         // An upload's backing is kept with the sheet here, while the worker's answer still carries it.

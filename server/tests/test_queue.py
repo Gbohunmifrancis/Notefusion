@@ -539,6 +539,78 @@ def test_a_tagged_song_upload_looks_its_published_words_up_by_its_tags(monkeypat
         queue.shutdown(wait=True)
 
 
+_STAFF = ('<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0"><part id="P1"><measure number="1">'
+          + "".join(f"<note><pitch><step>{s}</step><octave>4</octave></pitch><duration>1</duration></note>" for s in "CDE")
+          + "</measure></part></score-partwise>")
+
+
+def _words_heard(monkeypatch, underlay: str):
+    """``_hear_words`` with Whisper, the lookup and the words' laying faked: the underlay is ``underlay``."""
+    from app.jobs import queue as queue_module
+    from app.pipeline import lyrics
+
+    heard = [lyrics.Line(0.0, 3.0, (lyrics.Word(0.0, 3.0, "hallelujah", 0.9),))]
+    monkeypatch.setattr(lyrics, "available", lambda: True)
+    monkeypatch.setattr(lyrics, "hear", lambda path, **kw: heard)
+    monkeypatch.setattr(lyrics, "published_or_heard", lambda lines, song, clip, log=None: (lines, "heard"))
+    monkeypatch.setattr(lyrics, "build", lambda lines, result, sections, source="heard": {
+        "underlay": underlay, "lines": [{"start": 0.0, "end": 3.0, "kind": "sung", "text": "hallelujah"}],
+        "unheard": [], "source": source})
+    monkeypatch.setattr(queue_module, "_seconds_of", lambda path: 3.0)
+
+
+def _sheet_with_alternatives():
+    from app.pipeline.transcriber import KeyAlternative
+
+    result = _result(3)
+    result.musicxml = _STAFF
+    result.key_alternatives = [KeyAlternative("F", [60, 62, 64], _STAFF.replace("<step>C", "<step>F")),
+                               KeyAlternative("G", [60, 62, 64], _STAFF.replace("<step>C", "<step>G"))]
+    return result
+
+
+def _staff_words(xml: str) -> list[str]:
+    import xml.etree.ElementTree as ET
+
+    root = ET.fromstring("<score-partwise" + xml.partition("<score-partwise")[2])
+    return [lyric.findtext("text") for lyric in root.iter("lyric")]
+
+
+def test_heard_words_go_under_the_staff_and_every_other_doh_s_staff(monkeypatch, tmp_path):
+    from app.jobs.queue import Job, _hear_words
+
+    _words_heard(monkeypatch, "hal-le-lu")
+    result = _sheet_with_alternatives()
+    _hear_words(Job(id="words"), tmp_path / "vocals.wav", result)
+
+    assert result.words["underlay"] == "hal-le-lu"
+    assert _staff_words(result.musicxml) == ["hal", "le", "lu"]
+    assert [_staff_words(alt.musicxml) for alt in result.key_alternatives] == [["hal", "le", "lu"]] * 2
+    assert "<step>F" in result.key_alternatives[0].musicxml  # each keeps its own engraving
+
+
+def test_words_that_fail_on_one_staff_go_under_none_of_them(monkeypatch, tmp_path):
+    from app.jobs.queue import Job, _hear_words
+    from app.pipeline import lyrics
+
+    _words_heard(monkeypatch, "hal-le-lu")
+    real = lyrics.attach_to_musicxml
+
+    def attach(musicxml, underlay):
+        if "<step>G" in musicxml:
+            raise ValueError("an engraving the words could not be laid in")
+        return real(musicxml, underlay)
+
+    monkeypatch.setattr(lyrics, "attach_to_musicxml", attach)
+    result = _sheet_with_alternatives()
+    alternatives = [alt.musicxml for alt in result.key_alternatives]
+    _hear_words(Job(id="words"), tmp_path / "vocals.wav", result)
+
+    assert result.musicxml == _STAFF
+    assert [alt.musicxml for alt in result.key_alternatives] == alternatives
+    assert result.words["underlay"] == "hal-le-lu"  # the words are still the sheet's, under the solfa
+
+
 def test_a_links_words_are_looked_up_by_its_song_and_a_previews_start_is_not_known():
     from app.jobs.queue import Job, _song_for_words
 
