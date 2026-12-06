@@ -96,6 +96,7 @@ import {
 import { PAYMENT_TONES } from "@/lib/payments";
 import { getReportingOffset } from "@/lib/reporting";
 import { TBODY, TD, TH } from "@/lib/tableClasses";
+import { withFlag } from "@/lib/countryFlag";
 
 /**
  * How long an access token that was already handed out stays valid. It mirrors
@@ -263,7 +264,7 @@ function IdentityCard({ user, offset }: { user: AdminUserDetail; offset: number 
           </span>
         </Field>
         <Field label="Phone">{user.phoneNumber ?? UNKNOWN}</Field>
-        <Field label="Country">{user.country ?? UNKNOWN}</Field>
+        <Field label="Country">{user.country ? withFlag(user.country) : UNKNOWN}</Field>
         <Field label="Inbox">
           <span
             className="break-all"
