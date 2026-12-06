@@ -1,7 +1,7 @@
 /**
  * LinkScreen — paste a song link, get its lead vocal as Tonic Solfa.
  *
- * YouTube, Spotify and Apple Music links are accepted. The worker fetches the audio
+ * YouTube, Spotify and Apple Music links are accepted; TikTok and Instagram links are coming soon. The worker fetches the audio
  * (Spotify and Apple are DRM, so those resolve to the song on YouTube by title and
  * artist), isolates the voice from the mix, and transcribes it — which is why this
  * screen shows three stages and a song card rather than the record screen's single
