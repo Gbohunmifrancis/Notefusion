@@ -937,7 +937,9 @@ def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tu
     return kept if len(kept) > 1 else [(a, b)]
 
 
-def _join_same_pitch(c: Contour, notes: list[tuple[int, int, float, int]]) -> list[tuple[int, int, float, int]]:
+def _join_same_pitch(
+    c: Contour, notes: list[tuple[int, int, float, int]], cuts: frozenset[int] = frozenset()
+) -> list[tuple[int, int, float, int]]:
     """Merge adjacent segments that notate to the same pitch, unless re-struck.
 
     The test is on the ROUNDED pitch as well as the sung distance: two segments
@@ -946,7 +948,8 @@ def _join_same_pitch(c: Contour, notes: list[tuple[int, int, float, int]]) -> li
     settling, not a step.  A genuine semitone step rounds to two different
     integers unless the singer missed by half a semitone on both notes, which
     the re-articulation guard also has to miss.  This mirrors the contour
-    path's ``_fuse_same_pitch``, which is an exact-integer test.
+    path's ``_fuse_same_pitch``, which is an exact-integer test.  ``cuts``: frames where a
+    segment was cut from the one before it on purpose (5d's re-strikes), never joined again.
     """
     hop = _hop_sec(c)
     joined: list[tuple[int, int, float, int]] = []
@@ -954,7 +957,8 @@ def _join_same_pitch(c: Contour, notes: list[tuple[int, int, float, int]]) -> li
         if joined:
             pa, pb, pm, _ = joined[-1]
             if (
-                (round(pm) == round(m) or abs(pm - m) <= DELTA_SEMITONES)
+                not (a == pb and a in cuts)
+                and (round(pm) == round(m) or abs(pm - m) <= DELTA_SEMITONES)
                 and (a - pb) * hop <= JOIN_GAP_SEC
                 and not _has_rearticulation(c, pa, pb, a, b)
             ):
@@ -1030,17 +1034,19 @@ def clean(c: Contour, spans: list[tuple[int, int]], song: bool = False) -> list[
 
     # 5d. One span, one pitch, several strikes: split at the amplitude valleys.
     out: list[tuple[int, int, float]] = []
+    cut_at: set[int] = set()
     for a, b, m, _ in joined:
         parts = _split_on_valleys(c, a, b, song)
         if len(parts) == 1:
             out.append((a, b, m))
         else:
             out.extend((lo, hi, _span_pitch(c, lo, hi)[0]) for lo, hi in parts)
+            cut_at.update(lo for lo, _ in parts[1:])
     # 5e. A valley split can strand the attack glide of the next note as its own
     # short span, and a fragment can survive 5b by a frame; re-join what notates
     # to the same pitch, under the same guard as 5c.  A genuine repeated note is
-    # still protected: the valley it was split at carries a re-articulation cue.
-    rejoined = _join_same_pitch(c, [(a, b, m, 0) for a, b, m in out])
+    # still protected: 5d's own cuts (a valley's or a song's attack) are never re-joined.
+    rejoined = _join_same_pitch(c, [(a, b, m, 0) for a, b, m in out], frozenset(cut_at))
     return [(a, b, m) for a, b, m, _ in rejoined if (b - a) * hop >= MIN_NOTE_SEC * 0.75]
 
 
