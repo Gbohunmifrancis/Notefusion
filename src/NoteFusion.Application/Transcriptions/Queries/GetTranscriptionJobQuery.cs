@@ -176,7 +176,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         // polls a finished job more than once.
         await _db.SaveChangesAsync(cancellationToken);
         if (referralDue)
-            await ReferralRewards.ApplyForCompletedJobAsync(_db, job, _clock.UtcNow, cancellationToken);
+            await ReferralRewards.NoteTranscriptionAsync(_db, job, _clock.UtcNow, cancellationToken);
 
         // Downloads are Pro: the MIDI is the one export the client cannot rebuild from the notes, so a
         // free account does not receive it. The notes, the staff and the solfa text are theirs to read.

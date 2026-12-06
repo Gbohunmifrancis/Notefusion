@@ -404,11 +404,36 @@ public class User : BaseEntity
     public Guid? ReferredByUserId { get; private set; }
 
     /// <summary>
-    /// When the referrer's free week of Pro for this account was granted. Null while unearned: the reward
-    /// is paid once, when this account's first transcription finishes, and this is the claim that stops a
-    /// second finish path paying it again.
+    /// When this invited account was counted as a real person towards its referrer's rewards (every
+    /// <c>ReferralRewards.PeoplePerWeek</c> counted people earn a free week of Pro, and the choir's month counts them too).
+    /// Null while not counted: counting waits <c>ReferralChecks.WaitDays</c> after sign-up and for every check to pass, and
+    /// this is the claim that stops a second run counting it again.
     /// </summary>
-    public DateTime? ReferralRewardedAtUtc { get; private set; }
+    public DateTime? ReferralCountedAtUtc { get; private set; }
+
+    /// <summary>
+    /// When this invited account's first transcription that counted finished (a first finish, charged, not a stand-in
+    /// preview or a low-accuracy pass). One of the checks before the account counts towards its referrer.
+    /// </summary>
+    public DateTime? ReferralTranscribedAtUtc { get; private set; }
+
+    /// <summary>
+    /// True for an invited account counted before the rule of ten: its referrer was already paid a week for it alone, so it
+    /// still counts towards the choir's month but not towards another week.
+    /// </summary>
+    public bool ReferralPaidOnOldRule { get; private set; }
+
+    /// <summary>The longest reason an admin can give for freezing an account's invite code.</summary>
+    public const int ReferralFrozenReasonMaxLength = 300;
+
+    /// <summary>
+    /// When an admin froze this account's invite code. While frozen, no one new is attributed to it, none of its invited
+    /// accounts is counted and no week is paid; unfreezing lets those still inside their window be counted again.
+    /// </summary>
+    public DateTime? ReferralFrozenAtUtc { get; private set; }
+
+    /// <summary>Why the code was frozen, as the admin wrote it.</summary>
+    public string? ReferralFrozenReason { get; private set; }
 
     /// <summary>Takes the invite code minted for this account.</summary>
     public void SetReferralCode(string code) => ReferralCode = Guard.NotNullOrWhiteSpace(code);
@@ -424,11 +449,37 @@ public class User : BaseEntity
         return true;
     }
 
-    /// <summary>Claims the referrer's reward for this account; false when it was already claimed.</summary>
-    public bool MarkReferralRewarded(DateTime utcNow)
+    /// <summary>Counts this invited account towards its referrer; false when it was already counted.</summary>
+    public bool MarkReferralCounted(DateTime utcNow)
     {
-        if (ReferralRewardedAtUtc is not null) return false;
-        ReferralRewardedAtUtc = utcNow;
+        if (ReferralCountedAtUtc is not null) return false;
+        ReferralCountedAtUtc = utcNow;
+        return true;
+    }
+
+    /// <summary>Notes this invited account's first transcription that counted; false when one was already noted.</summary>
+    public bool MarkReferralTranscribed(DateTime utcNow)
+    {
+        if (ReferralTranscribedAtUtc is not null) return false;
+        ReferralTranscribedAtUtc = utcNow;
+        return true;
+    }
+
+    /// <summary>Freezes this account's invite code; false when it was already frozen.</summary>
+    public bool FreezeReferrals(string reason, DateTime utcNow)
+    {
+        if (ReferralFrozenAtUtc is not null) return false;
+        ReferralFrozenAtUtc = utcNow;
+        ReferralFrozenReason = Guard.NotNullOrWhiteSpace(reason);
+        return true;
+    }
+
+    /// <summary>Unfreezes this account's invite code; false when it was not frozen.</summary>
+    public bool UnfreezeReferrals()
+    {
+        if (ReferralFrozenAtUtc is null) return false;
+        ReferralFrozenAtUtc = null;
+        ReferralFrozenReason = null;
         return true;
     }
 

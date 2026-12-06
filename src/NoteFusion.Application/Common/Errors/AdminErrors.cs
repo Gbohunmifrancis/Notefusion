@@ -97,4 +97,7 @@ public static class AdminErrors
 
     public static readonly Error LegalHoldReasonRequired =
         Error.Validation("ADMIN_LEGAL_HOLD_REASON", "Say why the account is held (who asked, and their reference), in 300 characters or fewer.");
+
+    public static readonly Error ReferralFreezeReasonRequired =
+        Error.Validation("ADMIN_REFERRAL_FREEZE_REASON", "Say why the invite code is frozen, in 300 characters or fewer.");
 }

@@ -14,6 +14,7 @@ import {
   MessageSquareOff,
   Route,
   ShieldCheck,
+  Snowflake,
   ShieldOff,
   TimerReset,
   Undo2,
@@ -36,6 +37,7 @@ import {
   extendSubscription,
   getJourney,
   getNotesFlags,
+  getUserReferrals,
   getTranscriptionLog,
   getUserAccount,
   giftPro,
@@ -46,6 +48,7 @@ import {
   sendPasswordReset,
   setInternalAccount,
   setLegalHold,
+  setReferralFreeze,
   setUserRole,
   suspendUser,
   unblockNotes,
@@ -963,6 +966,125 @@ function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
   );
 }
 
+/** What an invited account's freeze reason may run to (`User.ReferralFrozenReasonMaxLength`). */
+const REFERRAL_REASON_MAX = 300;
+
+/**
+ * Invites: the account's code, whether it is frozen and why, who invited it, and the people it invited, each counted or
+ * with the checks it is waiting on (`ReferralChecks`). Freezing the code stops every invite of it counting.
+ */
+function ReferralsCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
+  const offset = getReportingOffset();
+  const state = useQuery({ queryKey: ["user-referrals", user.id], queryFn: ({ signal }) => getUserReferrals(user.id, signal) });
+  const r = state.data;
+
+  return (
+    <Card
+      title="Invites"
+      hint={`Every ${r?.peoplePerWeek ?? 10} invited people who count earn a free week of Pro. An invite counts after 7 days, once the account is real: verified, a finished transcription, seen on two days, a phone or browser of its own.`}
+    >
+      {r === undefined ? (
+        state.isError ? (
+          <p className="text-[13px] text-muted-foreground">Couldn’t read this account’s invites.</p>
+        ) : (
+          <LoadingView label="Reading invites" shape="text" rows={2} className="py-1" />
+        )
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+            {r.frozenAtUtc && <Badge tone="danger">Frozen</Badge>}
+            <span className="text-foreground">
+              Code <span className="font-mono">{r.code ?? "none yet"}</span> · {formatCount(r.invitedCount)} invited,{" "}
+              {formatCount(r.countedCount)} counted, {formatCount(r.waitingCount)} waiting · {formatCount(r.weeksPaid)}{" "}
+              {r.weeksPaid === 1 ? "week" : "weeks"} of Pro earned
+            </span>
+          </div>
+          {r.frozenAtUtc && (
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              Frozen {formatInstantDateTime(r.frozenAtUtc, offset)}: {r.frozenReason}
+            </p>
+          )}
+          {r.invitedById && (
+            <p className="text-xs text-muted-foreground">
+              Invited by{" "}
+              <Link href={`/users/${r.invitedById}`} className="font-medium text-brand hover:underline">
+                {r.invitedByName ?? "another account"}
+              </Link>
+            </p>
+          )}
+          {r.invited.length > 0 && (
+            <ul className="divide-y divide-border rounded-md border border-border text-[13px]">
+              {r.invited.map((p) => (
+                <li key={p.id} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <Link href={`/users/${p.id}`} className="font-medium text-foreground hover:underline">
+                      {p.fullName || p.email}
+                    </Link>
+                    <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                      {p.email} · joined {formatInstantDateTime(p.joinedAtUtc, offset)}
+                    </div>
+                  </div>
+                  <div className="text-xs sm:max-w-[55%] sm:text-right">
+                    {p.countedAtUtc ? (
+                      <Badge tone="success">Counted</Badge>
+                    ) : (
+                      <span className="text-muted-foreground">{p.reasons.map((x) => x.words).join(" · ")}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {r.frozenAtUtc ? (
+              <ActionButton
+                label="Unfreeze code"
+                icon={Snowflake}
+                onClick={() =>
+                  ask({
+                    title: "Unfreeze this invite code",
+                    body: <p>Its invites can count again once each passes the checks. Nothing frozen is paid back.</p>,
+                    confirmLabel: "Unfreeze",
+                    confirmIdentity: true,
+                    onConfirm: perform("Invite code unfrozen.", () => setReferralFreeze(user.id, false)),
+                  })
+                }
+              />
+            ) : (
+              <ActionButton
+                label="Freeze code"
+                icon={Snowflake}
+                tone="danger"
+                onClick={() =>
+                  ask({
+                    title: "Freeze this invite code",
+                    body: (
+                      <>
+                        <p>
+                          Nobody new can sign up with <span className="font-semibold text-foreground">{user.email}</span>’s
+                          code, and none of its invites counts towards a week of Pro or the choir month while it is frozen.
+                        </p>
+                        <p>Weeks already earned are kept. The account is told its invite rewards are paused.</p>
+                      </>
+                    ),
+                    confirmLabel: "Freeze",
+                    tone: "danger",
+                    confirmIdentity: true,
+                    noteLabel: "Why",
+                    noteRequired: true,
+                    noteMaxLength: REFERRAL_REASON_MAX,
+                    onConfirm: perform("Invite code frozen.", (note) => setReferralFreeze(user.id, true, note ?? "")),
+                  })
+                }
+              />
+            )}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 /* ── Histories ────────────────────────────────────────────────────────────── */
 
 function PaymentsCard({ user, offset }: { user: AdminUserDetail; offset: number }) {
@@ -1389,6 +1511,7 @@ export function UserDetailView({ id }: { id: string }) {
             </div>
 
             <NotesCard user={loaded} ask={setConfirm} perform={perform} />
+            <ReferralsCard user={loaded} ask={setConfirm} perform={perform} />
             <PaymentsCard user={loaded} offset={offset} />
             <JourneyCard userId={loaded.id} offset={offset} />
             <ActivityLogCard userId={loaded.id} offset={offset} />

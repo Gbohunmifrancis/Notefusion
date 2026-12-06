@@ -438,6 +438,8 @@ export type AuditAction =
   | "ExportAnalytics"
   | "SendBroadcast"
   | "StopBroadcast"
+  | "FreezeReferrals"
+  | "UnfreezeReferrals"
   | "UpdateChoirLead"
   | "MarkPaymentIncomplete"
   | "ReadWhatsAppMessages"
@@ -2496,4 +2498,35 @@ export interface ActivityFeedFilters {
   from?: string;
   to?: string;
   client?: "phone" | "web";
+}
+
+/** One reason an invited account does not count (yet) towards its referrer (`ReferralChecks`). */
+export interface AdminReferralReason {
+  code: string;
+  words: string;
+}
+
+export interface AdminInvitedAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  joinedAtUtc: string;
+  countedAtUtc: string | null;
+  countsFromUtc: string;
+  reasons: AdminReferralReason[];
+}
+
+/** `GET /api/admin/users/{id}/referrals`: the account's code, its freeze, who invited it and whom it invited. */
+export interface AdminReferrals {
+  code: string | null;
+  frozenAtUtc: string | null;
+  frozenReason: string | null;
+  invitedById: string | null;
+  invitedByName: string | null;
+  invitedCount: number;
+  countedCount: number;
+  waitingCount: number;
+  weeksPaid: number;
+  peoplePerWeek: number;
+  invited: AdminInvitedAccount[];
 }

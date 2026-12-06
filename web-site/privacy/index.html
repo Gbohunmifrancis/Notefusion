@@ -212,8 +212,16 @@
       <li>A device identifier, held as a one-way hash, together with the country it was
       first seen in. It exists so the free allowance (the first transcription, then
       one a week) is counted per device as well as per account, which is what stops one
-      device claiming it over and over with new sign-ins. It is not used for advertising
-      and is not shared.</li>
+      device claiming it over and over with new sign-ins. It is also used to check that
+      an account you invited is a different person on a phone or browser of their own. It
+      is not used for advertising and is not shared.</li>
+      <li>If you join with someone&rsquo;s invite link, which account invited you. An invite
+      counts towards the inviter&rsquo;s free week of Pro only once your account has been
+      real for a week, so we look at what our own records already hold: that your email is
+      verified, that you finished a transcription, that you used NoteFusion on more than one
+      day, and that your phone or browser is not one another account uses. The inviter sees
+      only how many of their invites count, never your details. Our team can see the same
+      checks and may freeze an invite code that is being misused.</li>
       <li>For your first transcription (the free trial), your network address, held
       only as a one-way hash, so many new accounts on one connection cannot each take a
       trial. It is not used for anything else.</li>
