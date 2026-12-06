@@ -232,6 +232,11 @@
             <span class="input-wrap pw-wrap"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-lock"/></svg><input id="reg-password" type="password" placeholder="Choose a password" autocomplete="new-password" minlength="8" required aria-describedby="reg-password-hint"><button class="pw-eye" type="button" data-eye="reg-password" aria-label="Show password"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-eye"/></svg></button></span>
             <p class="pw-hint" id="reg-password-hint"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-minus"/></svg>At least 8 characters</p>
           </div>
+          <div class="field">
+            <label for="reg-referral-code">Referral code (optional)</label>
+            <span class="input-wrap"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-user"/></svg><input id="reg-referral-code" type="text" placeholder="For example: K7PQ2MZD" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9"></span>
+            <p class="pw-hint hidden" id="reg-referral-note" role="status"></p>
+          </div>
           <button class="btn btn-primary btn-block" type="submit">Create account</button>
         </form>
       </div>
@@ -1249,6 +1254,24 @@
             </div>
           </section>
 
+          <section aria-labelledby="acct-referral-title">
+            <h2 class="group-title" id="acct-referral-title">Invite singers</h2>
+            <!-- Until the referral status is known: a quiet line, never a link that says nothing. -->
+            <div class="list-card" id="referral-wait">
+              <div class="lrow lrow-block"><div class="skel skel-line w60" id="referral-wait-skel"></div><p class="lrow-note hidden" id="referral-wait-text" style="margin:0" role="status"></p></div>
+            </div>
+            <div class="list-card hidden" id="referral-card">
+              <div class="lrow lrow-block">
+                <div class="share-row">
+                  <input id="referral-invite-url" type="text" readonly aria-label="Referral invite link">
+                  <button class="btn btn-ghost btn-sm" id="referral-invite-copy" type="button">Copy link</button>
+                </div>
+                <p class="small muted" style="margin:6px 0 0">Your code <strong id="referral-invite-code"></strong> · <button class="btn-link small" id="referral-invite-share" type="button">Share on WhatsApp</button></p>
+                <p class="lrow-note" id="referral-note" style="margin:8px 0 0"></p>
+              </div>
+            </div>
+          </section>
+
           <section aria-labelledby="acct-look-title">
             <h2 class="group-title" id="acct-look-title">Appearance</h2>
             <div class="list-card">
@@ -1412,6 +1435,7 @@
      integrity-checked CDN URLs. -->
 <script src="/assets/backing-clock.js?v=3" defer></script>
 <script src="/assets/choir.js?v=11" defer></script>
+<script src="/assets/referral.js?v=1" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
 <script src="/assets/tabs.js?v=1" defer></script>
 <script src="/assets/songlink.js?v=10" defer></script>

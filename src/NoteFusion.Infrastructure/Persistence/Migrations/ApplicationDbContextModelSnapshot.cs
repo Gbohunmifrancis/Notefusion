@@ -1602,6 +1602,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime?>("ReferralRewardGrantedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Seats")
                         .HasColumnType("integer");
 
@@ -3849,6 +3852,16 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("ReferralCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime?>("ReferralRewardedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReferredByUserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3887,6 +3900,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.HasIndex("GoogleId")
                         .IsUnique()
                         .HasFilter("\"GoogleId\" IS NOT NULL");
+
+                    b.HasIndex("ReferralCode")
+                        .IsUnique();
+
+                    b.HasIndex("ReferredByUserId");
 
                     b.ToTable("users", (string)null);
                 });
@@ -4874,6 +4892,14 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Notes");
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.User", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReferredByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("NoteFusion.Core.Entities.WebPushSubscription", b =>

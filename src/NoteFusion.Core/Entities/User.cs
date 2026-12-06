@@ -385,6 +385,53 @@ public class User : BaseEntity
         return true;
     }
 
+    // ── Referrals (Application/Referrals) ──────────────────────────────
+
+    /// <summary>An invite code is eight letters and numbers (see <c>ReferralRewards</c>).</summary>
+    public const int ReferralCodeLength = 8;
+
+    /// <summary>
+    /// This account's invite code: the eight letters and numbers a singer shares, so a choir member who
+    /// signs up with it is counted as theirs. Null until the account first opens its referrals (the status
+    /// query mints one then), so accounts made before referrals existed get one without a backfill.
+    /// </summary>
+    public string? ReferralCode { get; private set; }
+
+    /// <summary>
+    /// The account whose invite code this account signed up with. Null for everyone who came another way.
+    /// Set once, at sign-up, and never changed: one account can only ever have been invited by one person.
+    /// </summary>
+    public Guid? ReferredByUserId { get; private set; }
+
+    /// <summary>
+    /// When the referrer's free week of Pro for this account was granted. Null while unearned: the reward
+    /// is paid once, when this account's first transcription finishes, and this is the claim that stops a
+    /// second finish path paying it again.
+    /// </summary>
+    public DateTime? ReferralRewardedAtUtc { get; private set; }
+
+    /// <summary>Takes the invite code minted for this account.</summary>
+    public void SetReferralCode(string code) => ReferralCode = Guard.NotNullOrWhiteSpace(code);
+
+    /// <summary>
+    /// Records who invited this account. First wins, and an account cannot be its own referrer: a second
+    /// call, or the account's own id, leaves the first attribution standing. Returns false when nothing changed.
+    /// </summary>
+    public bool AttributeReferral(Guid referrerUserId)
+    {
+        if (ReferredByUserId is not null || referrerUserId == Id) return false;
+        ReferredByUserId = referrerUserId;
+        return true;
+    }
+
+    /// <summary>Claims the referrer's reward for this account; false when it was already claimed.</summary>
+    public bool MarkReferralRewarded(DateTime utcNow)
+    {
+        if (ReferralRewardedAtUtc is not null) return false;
+        ReferralRewardedAtUtc = utcNow;
+        return true;
+    }
+
     public IReadOnlyCollection<RefreshToken> RefreshTokens => _refreshTokens.AsReadOnly();
     public IReadOnlyCollection<DeviceToken> DeviceTokens => _deviceTokens.AsReadOnly();
 

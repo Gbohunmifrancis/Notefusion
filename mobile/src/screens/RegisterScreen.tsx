@@ -7,6 +7,9 @@ import { BackButton, ErrorNote, NightLink, NightScreen, StepBar, useNightStyles,
 import { useNight } from "../lib/useNight";
 import { useAuth } from "../lib/auth";
 import { toApiError } from "../api/client";
+import { referralApi } from "../api/endpoints";
+import { normaliseReferralCode } from "../lib/referralCode";
+import { pendingReferralStore } from "../lib/pendingReferralStore";
 import { NOT_AN_EMAIL, emailFieldError, looksLikeEmail } from "../lib/authErrors";
 import { MIN_PASSWORD, passwordStrength } from "../lib/passwordStrength";
 import { nightFonts, type NightPalette } from "../design/theme";
@@ -31,6 +34,10 @@ export function RegisterScreen({ navigation, route }: Props) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(route.params?.email ?? "");
   const [password, setPassword] = useState("");
+  /** A singer's referral code, from an invite link (`ref` param) or the pending store it was kept in. */
+  const [referralCode, setReferralCode] = useState(route.params?.ref ?? "");
+  /** The first name behind the code, once the server has named them; null while the code is not one. */
+  const [invitedBy, setInvitedBy] = useState<string | null>(null);
   const [nameTouched, setNameTouched] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   /** The button was tapped with something missing: every field says what it needs, touched or not. */
@@ -57,6 +64,43 @@ export function RegisterScreen({ navigation, route }: Props) {
     if (strength.score > 0) AccessibilityInfo.announceForAccessibility(strength.hint);
   }, [strength.score, strength.hint]);
 
+  // A referral link opened before this screen: the code waits in the pending store (the param
+  // covers the link that routed here directly). Either way it is only the field's starting
+  // value — the singer can still clear it.
+  const routeRef = route.params?.ref;
+  useEffect(() => {
+    if (routeRef) return;
+    let live = true;
+    void pendingReferralStore.read().then((pending) => {
+      if (live && pending) setReferralCode(pending.code);
+    });
+    return () => {
+      live = false;
+    };
+  }, [routeRef]);
+
+  // The code, checked against the server as it is typed: a real one says who invited this
+  // singer, so the field is not a leap of faith. A wrong one says nothing at all.
+  useEffect(() => {
+    const code = normaliseReferralCode(referralCode);
+    if (!code) {
+      setInvitedBy(null);
+      return;
+    }
+    let live = true;
+    referralApi.validate(code).then(
+      (v) => {
+        if (live) setInvitedBy(v.valid ? v.referrerFirstName : null);
+      },
+      () => {
+        if (live) setInvitedBy(null);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [referralCode]);
+
   async function submit() {
     if (!canSubmit) {
       // Never a grey button that says nothing: each field with a problem says so, and the first one takes the cursor.
@@ -73,7 +117,14 @@ export function RegisterScreen({ navigation, route }: Props) {
     setBusy(true);
     try {
       // No session yet: registration mails a code, and VerifyEmail is what signs in.
-      const registered = await signUp(fullName.trim(), email.trim(), password);
+      // An unknown code signs up exactly as if none had been given; a real one is what
+      // pays the singer who shared it a free week of Pro.
+      const registered = await signUp(
+        fullName.trim(),
+        email.trim(),
+        password,
+        normaliseReferralCode(referralCode) ?? undefined,
+      );
       navigation.navigate("VerifyEmail", { email: registered, fromSignUp: true, sentAt: Date.now() });
     } catch (e) {
       const err = toApiError(e);
@@ -160,6 +211,25 @@ export function RegisterScreen({ navigation, route }: Props) {
           onSubmitEditing={submit}
           error={tried && !pwOk ? `Use at least ${MIN_PASSWORD} characters.` : undefined}
         />
+        <NightField
+          label="Referral code (optional)"
+          value={referralCode}
+          onChangeText={(t) => {
+            setReferralCode(t);
+            setError(null);
+          }}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          // Nine, not eight: a singer pastes "k7pq-2mzd" with its dash, and the field
+          // normalises it rather than cutting the last letter off.
+          maxLength={9}
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          submitBehavior="submit"
+        />
+        {invitedBy ? (
+          <Text style={styles.hint}>{invitedBy} invited you. They get a free week of Pro once your first transcription is done.</Text>
+        ) : null}
       </View>
 
       <View style={styles.meter} accessible accessibilityLabel={strength.hint}>

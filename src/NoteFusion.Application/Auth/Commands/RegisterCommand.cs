@@ -5,6 +5,7 @@ using NoteFusion.Application.Auth.Dtos;
 using NoteFusion.Application.Auth.Services;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
@@ -31,7 +32,12 @@ public sealed record RegisterCommand(
     string Email,
     string Password,
     /// <summary>Which client is signing up: "web" or "mobile". Optional; the dashboard's funnel reads it.</summary>
-    string? Source = null) : IRequest<Result<RegistrationResponse>>;
+    string? Source = null,
+    /// <summary>
+    /// An invite code from a singer who shared theirs (see <c>ReferralRewards</c>). Optional; an unknown
+    /// code signs up exactly as if none had been given, so the form never says whether a code is real.
+    /// </summary>
+    string? ReferralCode = null) : IRequest<Result<RegistrationResponse>>;
 
 public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand>
 {
@@ -40,6 +46,7 @@ public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand
         RuleFor(x => x.FullName).NotEmpty().MaximumLength(100);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
         RuleFor(x => x.Password).NotEmpty().MinimumLength(8);
+        RuleFor(x => x.ReferralCode).MaximumLength(40).When(x => x.ReferralCode is not null);
     }
 }
 
@@ -116,6 +123,10 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Re
         // the country, not the sign-up.
         user.RecordCountry(await _country.ResolveAsync(cancellationToken));
         user.RecordSignupSource(request.Source);
+
+        // Whose invite code this account came on, when it names someone (unknown codes, the account's own
+        // and the same inbox all leave it unattributed, silently, so the form cannot be used to probe codes).
+        await ReferralRewards.AttributeAsync(_db, user, request.ReferralCode, cancellationToken);
 
         var code = EmailVerificationCodes.Issue(user, _tokenGen, _clock.UtcNow);
 

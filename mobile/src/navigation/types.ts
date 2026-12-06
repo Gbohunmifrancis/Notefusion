@@ -8,9 +8,9 @@ export type AuthStackParams = {
   Onboarding: undefined;
   /** Google, email, sign in or try it first: where the intro ends and where a signed-out return lands. */
   Welcome: undefined;
-  /** Login and Register are each seeded with the email typed on the other, when one was. */
+  /** Login and Register are each seeded with the email typed on the other, when one was. `ref` is a singer's referral code from an invite link, filled in on Register. */
   Login: { email?: string } | undefined;
-  Register: { email?: string } | undefined;
+  Register: { email?: string; ref?: string } | undefined;
   /**
    * The email is a param rather than screen state because two routes arrive here:
    * sign-up, and a login that was refused as unverified. Both know the address the

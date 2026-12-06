@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Choirs.Dtos;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -62,6 +63,10 @@ public sealed class JoinChoirCommandHandler(
 
         db.ChoirMembers.Add(ChoirMember.Create(choir.Id, userId, now));
         await db.SaveChangesAsync(ct);
+
+        // The director's reward is checked on every join, inside the seat lease: once enough singers who
+        // signed up with the director's code are in the choir, its plan runs a month longer, free.
+        await ReferralRewards.ApplyForChoirJoinAsync(db, choir, now, ct);
 
         return await ChoirAccess.ToDtoAsync(db, choir, viewerIsDirector: false, now, ct);
     }

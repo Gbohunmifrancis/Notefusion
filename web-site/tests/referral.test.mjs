@@ -1,0 +1,72 @@
+// node --test web-site/tests/*.test.mjs
+// referral.js is a plain browser script that sets window.NfReferral.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const window = {}; // the vm realm has its own Object, so results are spread back into this one to compare
+vm.runInNewContext(readFileSync(new URL("../assets/referral.js", import.meta.url), "utf8"), { window, Date, String, Math, isNaN, JSON });
+const { normalise, inviteUrl, fromUrl, fromText, shareMessage, readStored, store, clearStored, KEY, TTL_MS } = window.NfReferral;
+
+test("a code normalises like the server: letters and digits only, upper-cased, exactly eight", () => {
+  assert.equal(normalise("k7pq-2mzd"), "K7PQ2MZD");
+  assert.equal(normalise("K7PQ2MZD"), "K7PQ2MZD");
+  assert.equal(normalise(null), null);
+  assert.equal(normalise("short"), null);
+  assert.equal(normalise("toolongcode"), null);
+  assert.equal(normalise("   "), null);
+});
+
+test("the invite link carries the code", () => {
+  assert.equal(inviteUrl("K7PQ2MZD"), "https://notefusion.studio/app?ref=K7PQ2MZD");
+});
+
+test("a code is read out of the website link, and nothing else", () => {
+  assert.equal(fromUrl("https://notefusion.studio/app?ref=K7PQ2MZD"), "K7PQ2MZD");
+  assert.equal(fromUrl("https://www.notefusion.studio/app?ref=k7pq2mzd"), "K7PQ2MZD");
+  assert.equal(fromUrl("https://notefusion.studio/app/invite/K7PQ2MZD"), "K7PQ2MZD");
+  assert.equal(fromUrl("https://notefusion.studio/app?join=K7PQ2MZD"), null);
+  assert.equal(fromUrl("https://notefusion.studio/app"), null);
+  assert.equal(fromUrl(null), null);
+});
+
+test("a pasted message gives up its code, or the bare code itself", () => {
+  assert.equal(
+    fromText("Join me on NoteFusion! https://notefusion.studio/app?ref=K7PQ2MZD"),
+    "K7PQ2MZD",
+  );
+  assert.equal(fromText("k7pq-2mzd"), "K7PQ2MZD");
+  assert.equal(fromText("no code here"), null);
+});
+
+test("the share message names the singer, the link and the code", () => {
+  const message = shareMessage("Ada Referrer", "K7PQ2MZD");
+  assert.match(message, /Ada invited you to NoteFusion/);
+  assert.match(message, /https:\/\/notefusion\.studio\/app\?ref=K7PQ2MZD/);
+  assert.match(message, /Referral code: K7PQ2MZD/);
+});
+
+test("a remembered code is kept for a month and forgotten after", () => {
+  const now = Date.now();
+  const stored = JSON.stringify({ code: "K7PQ2MZD", savedAt: now });
+  assert.deepEqual({ ...readStored(stored, now) }, { code: "K7PQ2MZD", savedAt: now });
+  assert.equal(readStored(stored, now + TTL_MS + 1), null);
+  assert.equal(readStored(JSON.stringify({ code: "short", savedAt: now }), now), null);
+  assert.equal(readStored("not json", now), null);
+  assert.equal(readStored(null, now), null);
+});
+
+test("storing and clearing round-trips through storage", () => {
+  const backing = new Map();
+  const storage = {
+    setItem: (k, v) => backing.set(k, v),
+    getItem: (k) => (backing.has(k) ? backing.get(k) : null),
+    removeItem: (k) => backing.delete(k),
+  };
+  const now = Date.now();
+  store(storage, "K7PQ2MZD", now);
+  assert.equal(readStored(storage.getItem(KEY), now).code, "K7PQ2MZD");
+  clearStored(storage);
+  assert.equal(storage.getItem(KEY), null);
+});

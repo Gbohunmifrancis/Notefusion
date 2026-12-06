@@ -1,5 +1,6 @@
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 
@@ -26,23 +27,36 @@ public static class JobCharge
     {
         if (result is not null && StoodIn(result))
             return;
+
+        // Whether this call is the one that first settles the job: a repeat look (the other finish path a
+        // moment later) must not pay the referral reward twice, and a job settled before referrals existed
+        // is never re-charged, so its referrer earns nothing from history.
+        var fresh = job.TrialConsumedAtUtc is null
+            && job.SongCreditConsumedAtUtc is null
+            && job.LowAccuracyWaivedAtUtc is null;
+
         var free = job.IsTrial || (!isPro && !job.IsSong && !job.PaidByCredit);
         if (!free)
         {
             Apply(job, result, isPro, utcNow);
-            return;
+        }
+        else if (fresh)
+        {
+            if (result is not null && FreeTrial.TooUnsure(job, result)
+                && await FreeTrial.CountPassesUsedAsync(db, job, ct) < FreeTrial.LowAccuracyPasses)
+            {
+                job.WaiveLowAccuracy(utcNow);
+            }
+            else
+            {
+                job.ConsumeTrial(utcNow);
+            }
         }
 
-        // Already settled one way or the other on an earlier look.
-        if (job.LowAccuracyWaivedAtUtc is not null || job.TrialConsumedAtUtc is not null)
-            return;
-        if (result is not null && FreeTrial.TooUnsure(job, result)
-            && await FreeTrial.CountPassesUsedAsync(db, job, ct) < FreeTrial.LowAccuracyPasses)
-        {
-            job.WaiveLowAccuracy(utcNow);
-            return;
-        }
-        job.ConsumeTrial(utcNow);
+        // A genuine finish, whichever allowance it spent (a waived low-accuracy one included: the member
+        // did transcribe): the referrer's free week is earned here, not at sign-up, and only once.
+        if (fresh)
+            await ReferralRewards.ApplyForCompletedJobAsync(db, job, utcNow, ct);
     }
 
     public static void Apply(TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow)

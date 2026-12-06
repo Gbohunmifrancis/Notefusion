@@ -1722,6 +1722,22 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   first, so money that moved is credited instead; otherwise it is Failed with `ClosedByAdminAtUtc` (the console's
   "Incomplete", left out of the failed-payment alerts), and a later payment still reopens and credits it. A same-currency Bachs charge above
   the session's price (the processing fee passed to the payer) verifies at the session's price; one below it is escalated.
+- Referrals (`Application/Referrals`, `Api/Controllers/ReferralsController`, migration `20261206160000_AddReferrals`):
+  every account has an 8-letter-and-digit code (`users.ReferralCode`, unique; minted lazily by `GET /api/referrals/me`,
+  which also returns the invite link, invited/rewarded counts and the choir's progress) and an invite link
+  `https://notefusion.studio/app?ref=CODE` (phone `notefusion://invite/CODE`, web `assets/referral.js` ↔ phone
+  `lib/referralCode.ts`, same tests). Attribution is stored at sign-up (`RegisterCommand`/`GoogleSignInCommand`
+  `referralCode`, `ReferralRewards.AttributeAsync`): first wins, an account cannot be its own referrer (same id or same
+  `Mailbox.Canonical` inbox), an unknown code signs up exactly as if none had been given, and the register form names
+  only the referrer's first name (`GET /api/referrals/validate`). A singer who invites a choir member gets a free week
+  of Pro when that member's first transcription genuinely finishes (`JobCharge.ApplyAsync` → `ReferralRewards`, claim
+  `users.ReferralRewardedAtUtc`, one reward per invited account; a stand-in preview pays nothing; granted as a gift
+  `Subscription` on `pro_monthly_ngn`, stacking 7 days onto a paying referrer's row, no ledger entry, never breaking the
+  transcription result). A director gets a free month of the Choir plan when 5 singers they invited are in their choir
+  (`JoinChoirCommandHandler` → `ReferralRewards`, `choirs.ReferralRewardGrantedAtUtc`, once only; the threshold is a
+  product call, the choir model records no minimum size). The clients show the code, link and rewards on Account/Profile
+  (web `renderReferralPanel`, phone `ProfileScreen` "Invite singers") and carry a pending code through sign-up by email
+  or Google (web `nf.web.ref`, 30 days; phone `pendingReferralStore`).
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in

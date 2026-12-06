@@ -467,6 +467,28 @@
   /** The address a director shares: the web app signs the singer in (or up), then joins them. */
   function inviteUrl(code) { return "https://notefusion.studio/app?join=" + encodeURIComponent(code); }
 
+  // ── A referral invite: /app?ref=CODE ────────────────────────────────────
+  // Kept for a month across the sign-in (or the sign-up and its emailed code) so the singer who
+  // shared it is credited once the new account signs up. The code is public by design; the
+  // server still checks it, and an unknown one signs up exactly as if none had been given.
+  // assets/referral.js (window.NfReferral) holds the rules; this is the remembering.
+  var REF = window.NfReferral;
+  (function rememberReferral() {
+    if (!REF) return;
+    var code = REF.fromUrl(location.href);
+    if (!code) return;
+    REF.store(localStorage, code, Date.now());
+    dropParam("ref");
+  })();
+  function pendingReferral() {
+    if (!REF) return null;
+    try { var p = REF.readStored(localStorage.getItem(REF.KEY), Date.now()); return p ? p.code : null; }
+    catch (e) { return null; }
+  }
+  function clearReferral() { if (REF) REF.clearStored(localStorage); }
+  /** The invite link a singer shares: the website, where a singer without the app lands. */
+  function referralUrl(code) { return REF ? REF.inviteUrl(code) : "https://notefusion.studio/app?ref=" + code; }
+
   // ── A WhatsApp link: /app?wa=TOKEN (sent in the chat when someone types "link") ──
   // Kept for this tab across the sign-in or sign-up, out of the address bar at once, and spent once signed in.
   var WA_KEY = "nf.web.waLink";
@@ -668,7 +690,30 @@
     name === "verify" ? hide($("auth-tabs")) : show($("auth-tabs"));
     document.querySelectorAll("#auth-tabs [data-tab]").forEach(function (t) { t.setAttribute("aria-selected", String(t.dataset.tab === name)); });
     hide($("auth-alert")); clearFieldErrors();
+    if (name === "register") prefillReferral();
   }
+  /** The referral code a link brought, filled in on the register form and checked as it is typed. */
+  function prefillReferral() {
+    var field = $("reg-referral-code");
+    if (!field || field.value) return;
+    var code = pendingReferral();
+    if (code) field.value = code;
+    checkReferral();
+  }
+  /** A real code says who invited this singer, so the field is not a leap of faith. A wrong one says nothing at all. */
+  function checkReferral() {
+    var field = $("reg-referral-code"), note = $("reg-referral-note");
+    if (!field || !note) return;
+    var code = REF ? REF.normalise(field.value) : null;
+    if (!code) { hide(note); note.textContent = ""; return; }
+    request("/api/referrals/validate?code=" + encodeURIComponent(code), { anonymous: true })
+      .then(function (v) {
+        if (!v || !v.valid || !v.referrerFirstName) { hide(note); note.textContent = ""; return; }
+        note.textContent = v.referrerFirstName + " invited you. They get a free week of Pro once your first transcription is done.";
+        show(note);
+      }, function () { hide(note); note.textContent = ""; });
+  }
+  $("reg-referral-code").addEventListener("input", checkReferral);
   /** "Just trying it out?": the 30-second preview, opened under the form. */
   function openTry() {
     show($("try-free")); hide($("try-open")); $("try-open").setAttribute("aria-expanded", "true");
@@ -815,8 +860,14 @@
     if (!res || !res.credential || googleBusy) return;
     googleBusy = true;
     hide($("auth-alert"));
-    request("/api/auth/google", { method: "POST", anonymous: true, body: { idToken: res.credential } })
-      .then(function (out) { saveTokens({ accessToken: out.accessToken, refreshToken: out.refreshToken }); track("Signed in with Google"); return boot().then(welcomeIfNew); })
+    var referralCode = pendingReferral();
+    var googleBody = { idToken: res.credential };
+    // A referral link opened before sign-up: the code is sent only now, when the account is
+    // created. A returning Google account is not attributed: the server only takes a code for
+    // a brand-new account.
+    if (referralCode) googleBody.referralCode = referralCode;
+    request("/api/auth/google", { method: "POST", anonymous: true, body: googleBody })
+      .then(function (out) { saveTokens({ accessToken: out.accessToken, refreshToken: out.refreshToken }); track("Signed in with Google"); if (referralCode) clearReferral(); return boot().then(welcomeIfNew); })
       .catch(function (err) {
         track("Sign-in failed", "google · " + failCode(err));
         // The server's "token is invalid or has expired" is plumbing; the person only needs to try again.
@@ -1021,9 +1072,15 @@
     // One password field: the eye shows what was typed, so a second copy only slowed sign-up down.
     if ($("reg-password").value.length < 8) { stopForm("Use at least 8 characters for the password.", "reg-password"); btn.disabled = false; return; }
     var restore = waitLabel(btn, "Creating your account…");
-    request("/api/auth/register", { method: "POST", anonymous: true, body: { fullName: $("reg-name").value.trim(), email: $("reg-email").value.trim(), password: $("reg-password").value, source: "web" } })
+    var regBody = { fullName: $("reg-name").value.trim(), email: $("reg-email").value.trim(), password: $("reg-password").value, source: "web" };
+    // An unknown code signs up exactly as if none had been given; a real one is what pays the
+    // singer who shared it a free week of Pro once this account's first transcription is done.
+    var regReferral = REF ? REF.normalise($("reg-referral-code").value) : null;
+    if (regReferral) regBody.referralCode = regReferral;
+    request("/api/auth/register", { method: "POST", anonymous: true, body: regBody })
       .then(function (res) {
         track("Created account");
+        if (regReferral) clearReferral();
         openVerify((res && res.email) || $("reg-email").value.trim(), "register");
       })
       .catch(function (err) {
@@ -2161,6 +2218,7 @@
     $("acct-since").textContent = since ? new Date(since).toLocaleDateString(undefined, { year: "numeric", month: "long" }) : "—";
     fetchLibrary().then(function (items) { $("acct-saved").textContent = String(items.length); }, function () { $("acct-saved").textContent = "—"; });
     renderChoirPanel();
+    renderReferralPanel();
     // The Account group (board m-ux-medium W3d): an account that signs in with Google has no password to change.
     $("acct-name-val").textContent = me ? (me.fullName || "—") : "—";
     $("acct-email-val").textContent = me ? (me.email || "—") : "—";
@@ -2637,6 +2695,47 @@
         .catch(function (err) { choirProblem("Could not make a new code: " + (err.message || err)); })
         .finally(function () { btn.disabled = false; });
     });
+  });
+
+  // ── Invite singers (Account & settings) ─────────────────────────────────
+  // A singer who invites a choir member gets a free week of Pro when that member signs up and
+  // transcribes; a director who brings a whole choir gets a free month of the Choir plan.
+  /** The referral status, as GET /api/referrals/me answers it; null while it has not loaded. */
+  var referral = null;
+  function renderReferralPanel() {
+    return request("/api/referrals/me").then(function (s) {
+      referral = s;
+      hide($("referral-wait")); show($("referral-card"));
+      $("referral-invite-url").value = s.inviteUrl;
+      // Read out or copied by hand in fours ("ABCD 2345"); the API takes it with or without the space.
+      $("referral-invite-code").textContent = s.code.replace(/(.{4})(?=.)/g, "$1 ");
+      $("referral-note").textContent =
+        (s.invitedCount === 0
+          ? "No one has joined with your code yet."
+          : s.invitedCount + " singer" + (s.invitedCount === 1 ? "" : "s") + " joined, " + s.rewardedCount + " free week" + (s.rewardedCount === 1 ? "" : "s") + " earned.") +
+        " " +
+        (s.choirRewardGrantedAtUtc
+          ? "Your choir earned a free month."
+          : s.choirReferredMembers + " of " + s.choirRewardThreshold + " invited singers in your choir for a free month.");
+    }).catch(function () {
+      // The panel keeps what it showed; the next visit asks again. Never answered yet, it says so rather than wait.
+      if ($("referral-wait").classList.contains("hidden")) return;
+      hide($("referral-wait-skel"));
+      $("referral-wait-text").textContent = "Your invite link didn't load. Check your connection, then open Account again.";
+      show($("referral-wait-text"));
+    });
+  }
+  $("referral-invite-copy").addEventListener("click", function () {
+    var url = $("referral-invite-url").value, btn = $("referral-invite-copy");
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+      track("Copied referral invite"); btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy link"; }, 1500);
+    }, function () { $("referral-invite-url").select(); });
+  });
+  $("referral-invite-share").addEventListener("click", function () {
+    if (!referral || !me) return;
+    var message = REF ? REF.shareMessage(me.fullName || "A singer", referral.code) : referral.inviteUrl;
+    track("Shared referral invite");
+    window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener");
   });
   $("choir-leave").addEventListener("click", function () {
     var btn = $("choir-leave");

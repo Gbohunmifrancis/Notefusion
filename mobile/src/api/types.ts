@@ -1196,6 +1196,30 @@ export interface ChoirMember {
   joinedAtUtc: string;
 }
 
+// --- Referrals ------------------------------------------------------------
+// Mirrors src/NoteFusion.Application/Referrals/ReferralRewards.cs (`ReferralStatusDto`).
+
+/** The caller's referral status (`GET /api/referrals/me`). */
+export interface ReferralStatus {
+  code: string;
+  inviteUrl: string;
+  /** Singers who signed up with this account's code. */
+  invitedCount: number;
+  /** Of those, the ones whose first transcription paid a free week of Pro. */
+  rewardedCount: number;
+  /** Invited singers currently in the caller's choir. */
+  choirReferredMembers: number;
+  /** Invited singers in the choir that earn the director a free month of the Choir plan. */
+  choirRewardThreshold: number;
+  choirRewardGrantedAtUtc: string | null;
+}
+
+/** The answer to `GET /api/referrals/validate?code=` (C# `ReferralValidationDto`). */
+export interface ReferralValidation {
+  valid: boolean;
+  referrerFirstName: string | null;
+}
+
 /** GET /api/choirs/mine/league (C# `ChoirLeagueDto`): the choir's practice league this week. */
 export interface ChoirLeague {
   choirName: string;

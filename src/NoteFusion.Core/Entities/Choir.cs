@@ -49,6 +49,12 @@ public class Choir : BaseEntity
     /// <summary>Members are Pro, and the shared library open, while the paid period runs.</summary>
     public bool IsActiveAt(DateTime utcNow) => utcNow < CurrentPeriodEndUtc;
 
+    /// <summary>
+    /// When this choir's free month for bringing a whole choir was granted (see
+    /// <c>ReferralRewards</c>). Null while unearned: the month is paid once per choir.
+    /// </summary>
+    public DateTime? ReferralRewardGrantedAtUtc { get; private set; }
+
     public static Choir Start(
         Guid ownerId, string name, string inviteCode, Guid planId, int seats, PaymentProvider? provider,
         DateTime periodStartUtc, DateTime periodEndUtc, DateTime utcNow)
@@ -100,6 +106,26 @@ public class Choir : BaseEntity
     {
         Name = CleanName(name);
         Touch(utcNow);
+    }
+
+    /// <summary>
+    /// The referral reward: one free month of the Choir plan, from the later of now and the time the choir
+    /// already has left, so a month already paid for is kept and the free one stacks after it. The plan, the
+    /// seats and the gateway that took the last payment are untouched: no money moved, so none of them changes.
+    /// False when the choir already had its free month.
+    /// </summary>
+    /// <remarks>
+    /// One calendar month, as <c>BillingPeriod</c> advances a paid monthly period (<c>AddMonths(1)</c>);
+    /// the billing helper lives in the Application layer, which this entity cannot see.
+    /// </remarks>
+    public bool GrantReferralFreeMonth(DateTime utcNow)
+    {
+        if (ReferralRewardGrantedAtUtc is not null) return false;
+        var from = CurrentPeriodEndUtc > utcNow ? CurrentPeriodEndUtc : utcNow;
+        CurrentPeriodEndUtc = from.AddMonths(1);
+        ReferralRewardGrantedAtUtc = utcNow;
+        Touch(utcNow);
+        return true;
     }
 
     public void ReplaceInviteCode(string inviteCode, DateTime utcNow)
