@@ -9,7 +9,9 @@ image's.
 
 Each update goes into a fresh directory under ``settings.ytdlp_update_dir`` (``pip install
 --target``: yt-dlp and the yt-dlp-ejs release it pins; their other dependencies are the
-image's), must import and report a version newer than the one in use, and only then becomes
+image's), must import and report a version newer than the one in use, load the proof-of-origin plugin
+(``pot_plugin_loads``) and, while TikTok links are on, still ask as a browser
+(``impersonation_available``), and only then becomes
 ``current``, a symlink replaced in one step.  A yt-dlp already running keeps the copy it
 started with: the previous copy is kept, older ones are removed.  Any failure (no network,
 PyPI down, a release that does not import) leaves the copy in use alone and says so in the log.
@@ -125,6 +127,11 @@ def _smoke(target: Path, version: str) -> None:
         raise UpdateFailed(f"the new yt-dlp did not start (exit {result.returncode})")
     if settings.ytdlp_pot_url and not pot_plugin_loads(target):
         raise UpdateFailed("the proof-of-origin plugin does not load on it (no tokens would be sent)")
+    # TikTok asks as a browser (``--impersonate chrome``, links._ytdlp_args); a nightly that wants a newer curl-cffi
+    # than the image has loses that, and every TikTok link would fail on it.  Only a copy that can is replaced.
+    if settings.tiktok_links and impersonation_available() and not impersonation_available(target):
+        raise UpdateFailed(f"browser impersonation ({IMPERSONATE_TARGET}) is not available on it "
+                           "(TikTok links would fail)")
 
 
 #: The bgutil plugin's module the jobs use (``youtubepot-bgutilhttp``). It is pinned with the sidecar while yt-dlp
@@ -144,6 +151,31 @@ def pot_plugin_loads(target: Path | None = None) -> bool:
     except (OSError, subprocess.SubprocessError):
         return False
     return result.returncode == 0
+
+
+#: The browser a TikTok call asks as (``links._ytdlp_args``).
+IMPERSONATE_TARGET = "chrome"
+
+
+def impersonation_available(target: Path | None = None) -> bool:
+    """Whether the yt-dlp in ``target`` (the one in use when None) can ask as ``IMPERSONATE_TARGET``: its
+    ``--list-impersonate-targets`` names one with no "(unavailable)" beside it (curl-cffi missing or too old)."""
+    directory = target if target is not None else active_dir()
+    env = dict(os.environ)
+    if directory is not None:
+        env["PYTHONPATH"] = str(directory)
+    try:
+        result = subprocess.run([sys.executable, "-m", "yt_dlp", "--list-impersonate-targets"], capture_output=True,
+                                text=True, timeout=60, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if result.returncode != 0:
+        return False
+    for line in f"{result.stdout}\n{result.stderr}".splitlines():
+        words = line.split()
+        if words and words[0].lower().split("-")[0] == IMPERSONATE_TARGET and "unavailable" not in line.lower():
+            return True
+    return False
 
 
 def _swap(root: Path, fresh: Path) -> Path | None:

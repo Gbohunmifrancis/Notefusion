@@ -115,6 +115,9 @@ def _fetch(source: Source, tmp_path: Path):
     ("ERROR: [youtube] x: Video unavailable. This video has been removed by the uploader", "unavailable"),
     ("ERROR: [youtube] x: The uploader has not made this video available in your country", "unavailable"),
     ("ERROR: something nobody has seen before", "other"),
+    # A yt-dlp that outran the image's curl-cffi cannot ask as a browser: named, never "other", never a refusal.
+    ('ERROR: Impersonate target "chrome" is not available. Use --list-impersonate-targets to see available '
+     "targets. You may be missing dependencies required to support this target.", "impersonate_unavailable"),
     # A warning does not decide it: the ERROR line does.
     ("WARNING: [youtube] x: Some formats are unavailable\nERROR: [youtube] x: Sign in to confirm you’re not a bot",
      "blocked"),
@@ -211,6 +214,72 @@ def test_a_tiktok_ip_block_climbs_to_the_proxy(monkeypatch, tmp_path):
     assert all("--impersonate" in c and c[c.index("--impersonate") + 1] == "chrome" for c in ytdlp)
     proxied = ytdlp[-1]
     assert proxied[proxied.index("--proxy") + 1] == PROXY
+
+
+NO_IMPERSONATION = ('ERROR: Impersonate target "chrome" is not available. Use --list-impersonate-targets to see '
+                    "available targets. You may be missing dependencies required to support this target.")
+
+
+def test_a_tiktok_call_that_cannot_ask_as_a_browser_climbs_nothing_and_says_so(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(settings, "ytdlp_proxy", PROXY)
+    monkeypatch.setattr(settings, "tiktok_links", True)
+
+    def run(args, **kwargs):
+        calls.append(list(args))
+        return _Completed(1, "", NO_IMPERSONATION)
+
+    monkeypatch.setattr(links.subprocess, "run", run)
+    source = Source("tiktok", TIKTOK, "Way Maker", "Sinach", audio_url=TIKTOK)
+    with pytest.raises(LinkError) as fetched:
+        links.fetch_audio(source, 60, work_dir=tmp_path)
+    assert links.failure_code(fetched.value) == "impersonate_unavailable"
+    with pytest.raises(LinkError) as resolved:
+        links.resolve_link(TIKTOK)
+    assert links.failure_code(resolved.value) == "impersonate_unavailable" and "TikTok" in str(resolved.value)
+    assert [_rung(c) for c in _ytdlp(calls)] == ["direct", "direct"]  # the proxy is no cure for it
+
+
+INSTAGRAM = "https://www.instagram.com/reel/C9xYz12AbCd/"
+SIGN_IN_WALL = ("ERROR: [Instagram] C9xYz12AbCd: Requested content is not available, rate-limit reached or login "
+                "required. Use --cookies, --cookies-from-browser, --username and --password")
+
+
+def test_an_instagram_sign_in_wall_is_post_refused_and_never_climbs_to_the_proxy(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(settings, "ytdlp_proxy", PROXY)
+    monkeypatch.setattr(settings, "instagram_links", True)
+
+    def run(args, **kwargs):
+        calls.append(list(args))
+        return _Completed(1, "", SIGN_IN_WALL)
+
+    monkeypatch.setattr(links.subprocess, "run", run)
+    with pytest.raises(LinkError) as resolved:
+        links.resolve_link(INSTAGRAM)
+    assert links.failure_code(resolved.value) == "post_refused" and "signed-in" in str(resolved.value)
+    source = Source("instagram", INSTAGRAM, "reel", "stpaulschoir", audio_url=INSTAGRAM)
+    with pytest.raises(LinkError) as fetched:
+        links.fetch_audio(source, 60, work_dir=tmp_path)
+    assert links.failure_code(fetched.value) == "post_refused" and "signed-in" in str(fetched.value)
+    assert not any("--proxy" in c for c in _ytdlp(calls))
+    assert len(_ytdlp(calls)) == 2
+
+
+def test_an_instagram_address_block_still_climbs_to_the_proxy(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(settings, "ytdlp_proxy", PROXY)
+
+    def run(args, **kwargs):
+        calls.append(list(args))
+        return _Completed(1, "", "ERROR: [Instagram] C9xYz12AbCd: HTTP Error 429: Too Many Requests")
+
+    monkeypatch.setattr(links.subprocess, "run", run)
+    source = Source("instagram", INSTAGRAM, "reel", "stpaulschoir", audio_url=INSTAGRAM)
+    with pytest.raises(LinkError) as fetched:
+        links.fetch_audio(source, 60, work_dir=tmp_path)
+    assert links.failure_code(fetched.value) == "blocked"
+    assert [_rung(c) for c in _ytdlp(calls)] == ["direct", "proxy"]
 
 
 def test_without_a_proxy_the_ladder_has_two_rungs(monkeypatch, tmp_path):

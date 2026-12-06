@@ -153,3 +153,58 @@ def test_an_update_the_token_plugin_loads_on_lands(root, monkeypatch):
     calls = []
     monkeypatch.setattr(ytdlp_update.subprocess, "run", _with_plugin(_fake_pip(calls), loads=True))
     assert ytdlp_update.update() == "2026.09.27.232945"
+
+
+def _with_impersonation(run, root: Path, *, in_use: bool, fresh: bool):
+    """``run`` plus ``--list-impersonate-targets``, answered as yt-dlp does: Chrome through curl_cffi, or the
+    target marked unavailable.  ``in_use`` for the copy in use (no PYTHONPATH into ``root``), ``fresh`` for the
+    one just installed there."""
+
+    def wrapped(args, **kwargs):
+        if "--list-impersonate-targets" in args:
+            path = (kwargs.get("env") or {}).get("PYTHONPATH", "")
+            ok = fresh if str(root) in path else in_use
+            table = ("[info] Available impersonate targets\nClient  OS  Source\n---------------\n"
+                     + ("Chrome-131  Macos-14  curl_cffi\nChrome  -  curl_cffi\n" if ok
+                        else "Chrome  -  curl_cffi (unavailable)\nSafari  -  curl_cffi (unavailable)\n"))
+            return subprocess.CompletedProcess(args, 0, table, "")
+        return run(args, **kwargs)
+
+    return wrapped
+
+
+def test_an_update_that_cannot_ask_as_a_browser_is_refused_while_tiktok_is_on(root, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "tiktok_links", True)
+    monkeypatch.setattr(ytdlp_update.subprocess, "run",
+                        _with_impersonation(_fake_pip([]), root, in_use=True, fresh=False))
+    with caplog.at_level(logging.WARNING):
+        assert ytdlp_update.update() is None
+    assert ytdlp_update.active_version() == "2026.8.19"
+    assert "impersonation (chrome) is not available" in caplog.text
+
+
+def test_an_update_that_keeps_the_browser_lands(root, monkeypatch):
+    monkeypatch.setattr(settings, "tiktok_links", True)
+    monkeypatch.setattr(ytdlp_update.subprocess, "run",
+                        _with_impersonation(_fake_pip([]), root, in_use=True, fresh=True))
+    assert ytdlp_update.update() == "2026.09.27.232945"
+
+
+@pytest.mark.parametrize(("tiktok", "in_use"), [(False, True), (True, False)])
+def test_the_browser_is_asked_after_only_while_tiktok_is_on_and_the_copy_in_use_has_it(root, monkeypatch, tiktok,
+                                                                                         in_use):
+    monkeypatch.setattr(settings, "tiktok_links", tiktok)
+    monkeypatch.setattr(ytdlp_update.subprocess, "run",
+                        _with_impersonation(_fake_pip([]), root, in_use=in_use, fresh=False))
+    assert ytdlp_update.update() == "2026.09.27.232945"
+
+
+@pytest.mark.parametrize(("answer", "available"), [
+    (subprocess.CompletedProcess([], 0, "Chrome-124  Macos-14  curl_cffi\n", ""), True),
+    (subprocess.CompletedProcess([], 0, "Chrome  -  curl_cffi (unavailable)\n", ""), False),
+    (subprocess.CompletedProcess([], 2, "", "no such option: --list-impersonate-targets"), False),
+])
+def test_impersonation_is_read_off_the_target_list(monkeypatch, answer, available):
+    monkeypatch.setattr(settings, "ytdlp_update_dir", "")
+    monkeypatch.setattr(ytdlp_update.subprocess, "run", lambda args, **kwargs: answer)
+    assert ytdlp_update.impersonation_available() is available

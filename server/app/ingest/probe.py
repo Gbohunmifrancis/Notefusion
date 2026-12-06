@@ -66,6 +66,8 @@ def ladder() -> dict:
         "pot_sidecar_answers": _sidecar_answers(),
         # The sidecar answering is not enough: the plugin must also load on the yt-dlp in use.
         "pot_plugin_loads": ytdlp_update.pot_plugin_loads() if settings.ytdlp_pot_url else None,
+        # TikTok's calls ask as a browser (``--impersonate chrome``), which a yt-dlp ahead of the image's curl-cffi loses.
+        "impersonate_chrome": ytdlp_update.impersonation_available(),
         "force_ipv4": settings.ytdlp_force_ipv4,
         "cookie_rows": _cookie_rows(),
         "ytdlp": ytdlp_update.active_version(),

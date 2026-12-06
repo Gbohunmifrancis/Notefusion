@@ -640,7 +640,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   blocked/unavailable/age_restricted/other, and only "blocked" climbs): yt-dlp's default clients with
   proof-of-origin tokens from the `bgutil-provider` sidecar (`NF_YTDLP_POT_URL`; plugin pin = sidecar tag),
   then `NF_YTDLP_FALLBACK_CLIENTS` (`mweb,android_vr,web_embedded`; `tv_embedded` is gone from yt-dlp), then
-  `NF_YTDLP_PROXY` — optional and off, YouTube only, from the `YTDLP_PROXY` secret; a download keeps the rung
+  `NF_YTDLP_PROXY` — optional and off, for YouTube and for TikTok and Instagram when they are switched on (their only rung past the first; an Instagram sign-in wall never climbs to it, `post_refused`), from the `YTDLP_PROXY` secret; a download keeps the rung
   its details were read on. A store link tries up to three search matches, each one that names the song, is no other version
   of it (a remix, cover, live take, slowed, 432 Hz… unless the store's own version says so; a store's "(Live)" takes a live
   upload first, and a named show's, "Live in London" or "Spotify Live", only one that says live, `_NAMED_SHOW`, never the
