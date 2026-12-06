@@ -79,6 +79,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         var choirActive = choir is not null && choir.Choir.IsActiveAt(now);
         var isPro = ownPro || choirActive;
 
+        // One free Learn my part session a week, on the weekly free sheet (FreeLearnMyPart): Pro never needs it.
+        var freeLearnMyPartAvailable = !isPro && await FreeLearnMyPart.AvailableAsync(_db, userId, now, ct);
+
         // The song allowance, by the same counts the link submit gate enforces — songs still running
         // included, as the trial pill includes running transcriptions, so the count never shows a song
         // left that the gate would refuse. Every pool the account may draw on: its own, then its choir's.
@@ -117,6 +120,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 remaining, total, IsLifetime: false, IsGift: false,
                 songsRemaining, songsTotal, choirPlan?.Name,
                 FreeHarmonyAvailable: false,
+                FreeLearnMyPartAvailable: false,
                 BoughtTranscriptionsRemaining: allowance.BoughtRemaining,
                 BoughtTranscriptionsTotal: allowance.Bought,
                 ChoirName: choirName,
@@ -158,6 +162,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
                 IsLifetime: false, IsGift: false,
                 SongCreditsRemaining: songsRemaining, SongCreditsTotal: songsTotal,
                 FreeHarmonyAvailable: account is { FreeHarmonyUsedAtUtc: null },
+                FreeLearnMyPartAvailable: freeLearnMyPartAvailable,
                 BoughtTranscriptionsRemaining: allowance.BoughtRemaining,
                 BoughtTranscriptionsTotal: allowance.Bought,
                 ChoirPeriodEndUtc: choir?.Choir.CurrentPeriodEndUtc,
@@ -194,6 +199,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
             remaining, total, sub.IsLifetime, sub.IsGift,
             songsRemaining, songsTotal, plan?.Name,
             FreeHarmonyAvailable: !isPro && account is { FreeHarmonyUsedAtUtc: null },
+            FreeLearnMyPartAvailable: freeLearnMyPartAvailable,
             BoughtTranscriptionsRemaining: allowance.BoughtRemaining,
             BoughtTranscriptionsTotal: allowance.Bought,
             ChoirName: choirName,

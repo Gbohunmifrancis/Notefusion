@@ -86,6 +86,8 @@ public sealed record SubscriptionDto(
     string? PlanName = null,
     /// <summary>A free account that has not yet used its one four-part harmony. Always false on Pro.</summary>
     bool FreeHarmonyAvailable = false,
+    /// <summary>A free account that has not yet used its one Learn my part session this week, on the weekly free sheet. Always false on Pro.</summary>
+    bool FreeLearnMyPartAvailable = false,
     /// <summary>
     /// Bought transcriptions not yet spent (one-song purchases; they never expire). Already counted in
     /// <c>TrialGenerationsRemaining</c>; reported on its own so the app can say "1 bought song left" and so a

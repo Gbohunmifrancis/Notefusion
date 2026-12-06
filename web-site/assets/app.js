@@ -2888,6 +2888,9 @@
   function trialTotal() { return sub && sub.freeTrialTotal ? sub.freeTrialTotal : 1; }
   /** A free account's one four-part harmony, until it is used. The API decides; this mirrors it. */
   function freeHarmonyLeft() { return !isPro() && !!(sub && sub.freeHarmonyAvailable); }
+  /** A free account's one Learn my part session this week, on the weekly free sheet (assets/learn-my-part.js). */
+  function freeLearnMyPartLeft() { return window.NfLearnMyPart ? window.NfLearnMyPart.freeLeft(sub, isPro()) : !isPro() && !!(sub && sub.freeLearnMyPartAvailable); }
+  function learnMyPartTaste() { return window.NfLearnMyPart ? window.NfLearnMyPart.taste(guest, isPro(), current && current.proFeatures, sub) : false; }
 
   /**
    * What this month (Pro) or this week (free) has left, as numbers for the meters. A free account's meter is
@@ -4962,7 +4965,7 @@
   }
   $("sing-start").addEventListener("click", function () {
     if (!current || !current.result) return;
-    if (!isPro()) { pitchPro(); return; }
+    if (!isPro() && !learnMyPartTaste()) { pitchPro(); return; } // the marking is Pro's, except the week's free session
     if (!navigator.mediaDevices || !window.MediaRecorder) { $("sing-status").textContent = "This browser cannot record audio."; return; }
     var r = current.result, notes = singNotes();
     if (!notes.length) return;
@@ -5037,9 +5040,14 @@
     var form = new FormData();
     form.append("audio", blob, name);
     form.append("target", JSON.stringify({ notes: notes.map(function (n) { return { pitchMidi: n.pitchMidi, startBeat: n.startBeat, durBeats: n.durBeats }; }), tempoBpm: tempo, leadInSec: leadIn }));
+    // The sheet and part sung, so the server can spend the week's free Learn my part session on the right sheet.
+    var sheetId = resultSheetId();
+    if (sheetId) form.append("transcriptionId", sheetId);
+    form.append("part", (typeof sing !== "undefined" && sing.voice) || "soprano");
     track("Sang along");
     request("/api/transcriptions/grade", { method: "POST", form: form }).then(function (g) {
       if (at !== epoch) return;
+      loadAccount(); // a free session spent here shows as spent everywhere at once
       $("sing-status").textContent = "";
       $("sing-score").textContent = g.score; $("sing-score").style.color = g.score >= 80 ? "var(--success-text)" : g.score >= 50 ? "var(--ink)" : "var(--danger-text)";
       $("sing-summary").textContent = g.summary + (g.octaveShift ? " Sung " + (g.octaveShift > 0 ? "an octave up" : "an octave down") + " — that's fine." : "");
@@ -5092,12 +5100,17 @@
       seg.appendChild(b);
     });
     hide($("pr-result")); hide($("pr-live")); $("pr-status").textContent = "";
-    isPro() ? hide($("pr-sing-lock")) : show($("pr-sing-lock")); // marking a take is Pro, as Sing it is
+    isPro() || learnMyPartTaste() ? hide($("pr-sing-lock")) : show($("pr-sing-lock")); // marking a take is Pro, as Sing it is, except the week's free session
     renderPractice();
     syncActions();
   }
   function renderPractice() {
     if (!current || !current.result) return;
+    var freeNote = $("pr-free-note");
+    if (freeNote) {
+      if (learnMyPartTaste()) { freeNote.textContent = "Your free Learn my part session this week: your part loud, the rest soft, looped, half speed. Sing it back and it is marked."; show(freeNote); }
+      else hide(freeNote);
+    }
     $("pr-parts").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-part") === practice.part)); });
     $("pr-balance").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-balance") === practice.balance)); });
     $("pr-speed").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(parseFloat(b.getAttribute("data-speed")) === practice.speed)); });
@@ -5191,7 +5204,7 @@
     if (practice.open) player.setLoopBars(1, practice.bars);
     renderPractice();
   });
-  $("pr-play").addEventListener("click", function () { if (playLocked()) { pitchLocked(); return; } if (player && !prTake.recorder) player.toggle(); });
+  $("pr-play").addEventListener("click", function () { if (playLocked() && !learnMyPartTaste()) { pitchLocked(); return; } if (player && !prTake.recorder) player.toggle(); });
 
   /**
    * Sing it back: the starting note and a bar of clicks, then the singer alone while the bars go by.
@@ -5200,7 +5213,7 @@
    */
   $("pr-sing").addEventListener("click", function () {
     if (!current || !current.result || prTake.recorder) return;
-    if (!isPro()) { track("Practice sing (locked)"); pitchPro(); return; }
+    if (!isPro() && !learnMyPartTaste()) { track("Practice sing (locked)"); pitchPro(); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) { $("pr-status").textContent = "This browser cannot record audio."; return; }
     var r = current.result, speed = practice.speed, rg = practice.range;
     var slice = PR.sliceBars(practiceNotes(practice.part), rg.from, rg.to, r.timeSignature);
@@ -5277,8 +5290,13 @@
     var form = new FormData();
     form.append("audio", blob, name);
     form.append("target", JSON.stringify(target));
+    // The sheet and part sung, so the server can spend the week's free Learn my part session on the right sheet.
+    var sheetId = resultSheetId();
+    if (sheetId) form.append("transcriptionId", sheetId);
+    form.append("part", part);
     request("/api/transcriptions/grade", { method: "POST", form: form }).then(function (g) {
       if (at !== epoch) return;
+      loadAccount(); // a free session spent here shows as spent everywhere at once
       $("pr-status").textContent = "";
       track("Practice take marked", String(g.score));
       // Marks belong to the part and bars they were sung against; a change meanwhile drops them.
@@ -5645,7 +5663,7 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft());
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft()) && !(id === "sing" && learnMyPartTaste());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -5676,7 +5694,14 @@
       var id = b.getAttribute("data-tool");
       // "Four parts" on a sheet that has them goes to the parts; the pop-up is only for writing them.
       if (id === "harmony" && current && P.action(current.result) === "show") { revealParts(); return; }
-      if ((id === "practice" || id === "rehearse") && playLocked()) { pitchLocked(); return; }
+      if ((id === "practice" || id === "rehearse") && playLocked() && !learnMyPartTaste()) {
+        // The week's free session is spent on this sheet: say when it comes back, not just that it is Pro's.
+        if (!isPro() && current && current.proFeatures === false && sub && !sub.freeLearnMyPartAvailable) {
+          closeTool(); closeFull(); track("Tapped locked practice");
+          openUpgrade("locked", "Your free Learn my part session this week is used. It comes back " + (window.NfFreeWeek ? window.NfFreeWeek.free(sub).back : "Friday 17:00 UTC") + ", or go Pro to practise every sheet.");
+        } else pitchLocked();
+        return;
+      }
       openTool(id, b);
     });
   });
@@ -5735,9 +5760,16 @@
       b.hidden = !showsParts && (!panel || panel.classList.contains("hidden"));
       // Named by what it does: it writes the parts, or opens the ones the sheet has.
       if (id === "harmony") b.querySelector("span").textContent = showsParts ? "See parts" : "Add parts";
-      // Learn my part and Slow & loop play the sheet: locked with it (playLocked).
+      // Learn my part and Slow & loop play the sheet: locked with it (playLocked), except the week's free session.
       if (id === "practice" || id === "rehearse") {
-        var locked = playLocked();
+        var locked = playLocked() && !learnMyPartTaste();
+        b.classList.toggle("act-pro", locked);
+        var lock = b.querySelector(".act-lock");
+        if (lock) lock.classList.toggle("hidden", !locked);
+      }
+      // Mark my singing is Pro's, except the week's free session on the weekly free sheet.
+      if (id === "sing") {
+        var locked = !isPro() && !learnMyPartTaste();
         b.classList.toggle("act-pro", locked);
         var lock = b.querySelector(".act-lock");
         if (lock) lock.classList.toggle("hidden", !locked);

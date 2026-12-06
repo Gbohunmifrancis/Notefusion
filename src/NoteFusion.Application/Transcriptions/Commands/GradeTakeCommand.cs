@@ -71,7 +71,9 @@ public sealed class GradeTakeCommandHandler : IRequestHandler<GradeTakeCommand, 
     {
         if (_currentUser.UserId is not { } userId)
             return UserErrors.NotFound;
-        if (!await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken))
+        // Pro, or one free Learn my part session a week on the weekly free sheet (FreeLearnMyPart).
+        if (!await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken)
+            && !await FreeLearnMyPart.AllowedAsync(_db, userId, request.TranscriptionId, _clock.UtcNow, cancellationToken))
             return TranscriptionErrors.ProRequired;
         if (request.Target.Notes.Count == 0)
             return TranscriptionErrors.InvalidAudio;
