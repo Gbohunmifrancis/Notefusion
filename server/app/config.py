@@ -926,6 +926,48 @@ class Settings:
         return os.getenv("NF_NEURAL_KEY", "0").strip().lower() not in ("0", "false", "no")
 
     @property
+    def sheetsage(self) -> bool:
+        """Read a song's mix with SheetSage2 beside our own reading, and make the sheet of the two
+        (``app.pipeline.sheetsage``).  Off unless ``NF_SHEETSAGE=1``, and then only where its program and
+        models are installed (the image built with the same variable)."""
+        return os.getenv("NF_SHEETSAGE", "0").strip().lower() in ("1", "true", "yes")
+
+    @property
+    def sheetsage_python(self) -> str:
+        """The Python of SheetSage2's own virtual environment (torch and transformers live only there)."""
+        return os.getenv("NF_SHEETSAGE_PYTHON", "/opt/sheetsage/bin/python").strip()
+
+    @property
+    def sheetsage_model(self) -> str:
+        """The folder holding ``m-a-p/SheetSage2`` (its code and ``model.safetensors``)."""
+        return os.getenv("NF_SHEETSAGE_MODEL", "/app/models/sheetsage2").strip()
+
+    @property
+    def sheetsage_base(self) -> str:
+        """The folder holding its encoder, ``m-a-p/MERT-v2-FullSong``."""
+        return os.getenv("NF_SHEETSAGE_BASE", "/app/models/mert-v2-fullsong").strip()
+
+    @property
+    def sheetsage_threads(self) -> int:
+        """SheetSage2's CPU threads (``NF_SHEETSAGE_THREADS``): by default the container's CPUs, at most four,
+        which is where its speed was measured."""
+        from app import cpus
+
+        return max(1, int(os.getenv("NF_SHEETSAGE_THREADS", str(min(4, cpus.available())))))
+
+    @property
+    def sheetsage_wait_seconds(self) -> float:
+        """How long a song's finished sheet is held for its second reading (``NF_SHEETSAGE_WAIT_SECONDS``):
+        past it the sheet is our own, as before."""
+        return float(max(0, int(os.getenv("NF_SHEETSAGE_WAIT_SECONDS", "120"))))
+
+    @property
+    def sheetsage_max_seconds(self) -> float:
+        """A song longer than this is not given to SheetSage2 (``NF_SHEETSAGE_MAX_SECONDS``): it hears five
+        minutes at a time, and every further window is another minute of four cores."""
+        return float(max(30, int(os.getenv("NF_SHEETSAGE_MAX_SECONDS", "420"))))
+
+    @property
     def beat_this(self) -> bool:
         """Use the neural beat/downbeat tracker (``CPJKU/beat_this`` when installed) for
         syncopated, ternary, and pickup-bar beat & downbeat tracking."""
@@ -937,4 +979,4 @@ settings = Settings()
 #: The prefixes of every temporary file and directory this app makes in the system temp
 #: directory, so the startup sweep (``app.main``) can remove what a killed process left there.
 TEMP_PREFIX = "nf-tmp-"
-TEMP_PREFIXES = (TEMP_PREFIX, "nf_link_", "nf-upload-", "nf_cookies_")
+TEMP_PREFIXES = (TEMP_PREFIX, "nf_link_", "nf-upload-", "nf_cookies_", "nf-sheetsage-")

@@ -107,6 +107,28 @@ After changing a secret or variable in GitHub: Actions › Deploy to Railway ›
 copies the settings and restarts what changed, with no new build. A new setting the code reads is a new line in the map
 (and its secret or variable in GitHub). Another host later needs only its own writer for `sync.plan`'s result.
 
+## A song's second reading (SheetSage2)
+
+Off by default. The worker can read a song a second time with SheetSage2 and make the sheet of both readings
+(`server/app/pipeline/sheetsage.py`, CLAUDE.md "A song's second reading"). Its weights are CC BY-NC 4.0: it may be
+switched on only while the owner holds its authors' written permission for NoteFusion's use
+(`server/THIRD_PARTY.md`).
+
+To switch it on, set the repository variable `SHEETSAGE` to `1` (it reaches the worker as `NF_SHEETSAGE`) and
+deploy the worker with a build (`railway-deploy.yml`, services `worker`): the same variable is the image's build
+argument, and a restart alone leaves it off, as the image then holds neither its environment nor its weights. The
+build adds about 4 GB to the image (1.1 GB of its own Python environment, 2.8 GB of weights, fetched at pinned
+revisions and checked against `server/sheetsage/files.sha256`).
+
+What it costs while a song is read, measured on 4 cores: about 4 GB of memory for the minute or two it listens
+(60 to 130 s for a song of two to four minutes, on `NF_SHEETSAGE_THREADS` cores, 4 at most), beside the worker's
+own reading and Whisper. The separation (1.6 GB) is finished before it starts, but another job's can run beside
+it, so the worker wants about 8 GB and 8 vCPU with it on. Out of memory, the kernel takes its process first and
+the sheet is our own reading's, as with it off. One song is heard at a time; a finished sheet waits for it
+`NF_SHEETSAGE_WAIT_SECONDS` (120) at most and not at all for one still waiting its turn; songs over
+`NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. A job's last log line says how long its sheet waited
+(`second_wait`). To switch it off, set `SHEETSAGE` to `0` and deploy the worker.
+
 ## After the move
 
 - Delete the `tmp-echo` service (it only shows what the edge forwards) and the `scratch` database on Railway's

@@ -723,6 +723,21 @@ class JobQueue:
                                  harmony: bool = False, keyboard_transpose: int = 0,
                                  song_start: bool = True, no_voice_as_chords: bool = False,
                                  band_unsure: bool = False) -> TranscriptionResult | None:
+        """A song read (``_separate_and_read``) with its second reading (``_SecondReading``), which is stopped
+        however the read ends."""
+        second = _SecondReading(job, wav)
+        try:
+            return self._separate_and_read(job, wav, work_dir, mode, key, tempo, time_signature, progress_from,
+                                           audio_preview, harmony, keyboard_transpose, song_start,
+                                           no_voice_as_chords, band_unsure, second)
+        finally:
+            second.stop()
+
+    def _separate_and_read(self, job: Job, wav: Path, work_dir: Path, mode: str,
+                           key: str | None, tempo: int | None, time_signature: str | None,
+                           progress_from: float, audio_preview: bool, harmony: bool, keyboard_transpose: int,
+                           song_start: bool, no_voice_as_chords: bool, band_unsure: bool,
+                           second: "_SecondReading") -> TranscriptionResult | None:
         """Isolate the vocal, transcribe it with the beat read from the mix, keep the backing.
 
         ``band_unsure`` (an upload the band check could not call, ``BAND_UNSURE``): once separated,
@@ -802,11 +817,15 @@ class JobQueue:
         backing = work_dir / "backing.wav"
         # The words need only the stem: Whisper listens while the notes are read (``NF_LYRICS_OVERLAP``), and is
         # stopped unheard if the stem is then given up for the mixture, as the old order never started it.
-        hearing = _start_hearing(job, vocals) if separated and not job.instruments else None
+        # The second reading hears the mix from here, beside our own reading of the stem: a voice was found over
+        # a band, which is what it is for, and the separation is done (the two at once starve each other).
+        if separated and _wants_second_sheet(job, mode, tempo, harmony, keyboard_transpose):
+            second.start()
+        hearing = _start_hearing(job, vocals, beside=second.threads) if separated and not job.instruments else None
         try:
             return self._read_separated(job, wav, vocals, separated, backing, mode, mixture_mode, key, tempo,
                                         time_signature, audio_preview, harmony, keyboard_transpose, song_start,
-                                        hearing)
+                                        hearing, second)
         finally:
             if hearing is not None:
                 hearing.stop()  # nothing when its words were taken; else the child is killed and its words dropped
@@ -814,7 +833,7 @@ class JobQueue:
     def _read_separated(self, job: Job, wav: Path, vocals: Path, separated: bool, backing: Path, mode: str,
                         mixture_mode: str, key: str | None, tempo: int | None, time_signature: str | None,
                         audio_preview: bool, harmony: bool, keyboard_transpose: int, song_start: bool,
-                        hearing) -> TranscriptionResult:
+                        hearing, second: "_SecondReading") -> TranscriptionResult:
         """The notes of a separated song's stem (or of its mixture), its backing and its words:
         ``_separate_and_transcribe``'s second half."""
 
@@ -836,9 +855,10 @@ class JobQueue:
             result.read_as_chords = read_mode == "chords" and mode != "chords"
             return result
 
-        if not separated:
-            result = read(wav, False)
-        else:
+        def read_song() -> TranscriptionResult:
+            nonlocal separated
+            if not separated:
+                return read(wav, False)
             # A stem can pass the voice check on a burst the model took for a voice (a
             # strummed chord) and still hold no tune: one or two notes, which is the sheet
             # an instrument recording used to get. Then the mixture is read as well, and the
@@ -858,6 +878,19 @@ class JobQueue:
                     mixture = None
                 if mixture is not None and (result is None or len(mixture.notes) > found):
                     result, separated = mixture, False
+            return result
+
+        try:
+            result = read_song()
+        except LowConfidenceError:
+            # Our own reading made no sheet of the song; the second reading's line stands in when it has one.
+            result = _second_sheet(job, second, None, audio_preview, key, time_signature)
+            if result is None:
+                raise
+        else:
+            # The stem's sheet only: a song given up for its mixture is not the voice the second line is checked on.
+            if separated and not result.read_as_chords:
+                result = _second_sheet(job, second, result, audio_preview, key, time_signature) or result
         result.separated = separated
         if separated:
             result.backing_audio_base64 = _encode_backing(backing)
@@ -1230,10 +1263,97 @@ def _clocked(job: Job, name: str):
         job.timings[name] = job.timings.get(name, 0.0) + time.monotonic() - started
 
 
-def _start_hearing(job: Job, vocals: Path):
+def _wants_second_sheet(job: Job, mode: str, tempo: int | None, harmony: bool, keyboard_transpose: int) -> bool:
+    """Whether a song's sheet may be made with its second reading (``_second_sheet``): a voice's tune written as it
+    was heard.  Not the chords and every-note modes (they read the mixture their own way), an instrument's line, a
+    sheet with parts or for a transposed keyboard, a tempo that was given (only our own reading writes to one), or
+    a visitor's preview (its minute of four cores is an account's)."""
+    return (mode == "melody" and not job.instruments and not harmony and keyboard_transpose == 0 and tempo is None
+            and job.priority != PRIORITY_PREVIEW)
+
+
+class _SecondReading:
+    """A song job's second reading (``app.pipeline.sheetsage``): SheetSage2 hearing the mix in its child from
+    ``start()`` until the sheet is made (``reading()``, waited for at most ``NF_SHEETSAGE_WAIT_SECONDS`` and then
+    in hand) or the job ends (``stop()``).  Nothing at all unless it is switched on and installed
+    (``sheetsage.available``)."""
+
+    def __init__(self, job: Job, mix: Path) -> None:
+        self._job, self._mix = job, mix
+        self._listening = None
+        self._asked = False
+        self._reading = None
+
+    def start(self) -> None:
+        from app.pipeline import sheetsage
+
+        if self._listening is not None or not sheetsage.available():
+            return
+        try:
+            self._listening = sheetsage.Listening(self._mix)
+        except Exception as exc:  # noqa: BLE001 - the song is read without it, as before
+            logger.warning("Job %s: the second reading could not start: %r", self._job.id[:8], exc)
+
+    @property
+    def threads(self) -> int:
+        """The CPUs it is working on, which the words' Whisper then leaves alone; none when it is not listening."""
+        return settings.sheetsage_threads if self._listening is not None else 0
+
+    def reading(self):
+        if self._listening is None:
+            return None
+        if not self._asked:
+            self._asked = True
+            with _clocked(self._job, "second_wait"):
+                self._reading = self._listening.reading(settings.sheetsage_wait_seconds)
+            if self._reading is None:
+                logger.info("Job %s: no second reading; the sheet is our own", self._job.id[:8])
+            else:
+                logger.info("Job %s: second reading in %.1fs: key %s, %d beats in %s, %d sung notes",
+                            self._job.id[:8], self._listening.seconds, self._reading.key, len(self._reading.beats),
+                            self._reading.meter, len(self._reading.vocal))
+        return self._reading
+
+    def stop(self) -> None:
+        if self._listening is not None:
+            self._listening.stop()
+
+
+def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | None, audio_preview: bool,
+                  key: str | None, time_signature: str | None) -> TranscriptionResult | None:
+    """The song's sheet made of its second reading's line (``app.pipeline.sheetsage_sheet``): their notes and
+    bars with our octave, tempo level, key and chords, when their line is the singer our own reading (``ours``)
+    heard; their line alone when ours made no sheet (``ours`` None).  None, and the sheet stays ours (or the job
+    fails as it would have): no second reading, no sung line in it, a line that does not agree with ours, bars
+    other than the time signature that was asked for, or anything going wrong in the making."""
+    from app.pipeline import sheetsage_sheet
+
+    try:
+        reading = second.reading()
+        if reading is None or (time_signature and time_signature != reading.meter):
+            return None
+        their = sheetsage_sheet.fuse(reading, ours) if ours is not None else sheetsage_sheet.alone(reading)
+        if their is None:
+            if ours is not None:
+                logger.info("Job %s: the second reading's line is not used; the sheet is our own", job.id[:8])
+            return None
+        if key and ours is None:
+            return None  # a key was given, and only our own reading writes notes in a given key
+        result = sheetsage_sheet.sheet(their, ours, audio_preview=audio_preview, keep_key=bool(key))
+    except Exception as exc:  # noqa: BLE001 - the sheet stays our own
+        logger.warning("Job %s: the second reading's sheet failed: %r", job.id[:8], exc)
+        return None
+    logger.info("Job %s: the sheet is the second reading's line (%d notes, ours had %d; %s)", job.id[:8],
+                len(result.notes), len(ours.notes) if ours is not None else 0,
+                "checked against ours" if their.checked else "ours too thin to check it")
+    return result
+
+
+def _start_hearing(job: Job, vocals: Path, beside: int = 0):
     """Whisper started on a separated song's stem while its notes are read (``lyrics.Hearing``), or None: the
     overlap off, Whisper off or missing, or one CPU (the reading would only wait on it).  Whisper gets the CPUs the
-    reading leaves, one, at most ``NF_WHISPER_THREADS``, so the two never ask for more than the container has."""
+    reading leaves, one, at most ``NF_WHISPER_THREADS``, so the two never ask for more than the container has;
+    ``beside`` more are left to the song's second reading when that is listening (never fewer than one for Whisper)."""
     from app import cpus
     from app.pipeline import lyrics
 
@@ -1241,7 +1361,7 @@ def _start_hearing(job: Job, vocals: Path):
     if not settings.lyrics_overlap or available < 2 or not lyrics.available():
         return None
     try:
-        return lyrics.Hearing(vocals, threads=min(settings.whisper_threads, available - 1))
+        return lyrics.Hearing(vocals, threads=max(1, min(settings.whisper_threads, available - 1 - beside)))
     except Exception as exc:  # noqa: BLE001 - the words are heard afterwards, as before
         logger.warning("Job %s: lyrics could not start beside the notes: %r", job.id[:8], exc)
         return None

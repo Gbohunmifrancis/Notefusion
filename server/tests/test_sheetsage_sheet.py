@@ -1,0 +1,248 @@
+"""A song's sheet from its second reading (``app.pipeline.sheetsage_sheet``): their notes and bars, our octave,
+our tempo level, and the check that the line is the singer we heard.  No model is opened here."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from app.pipeline import sheetsage_sheet as fused
+from app.pipeline.sheetsage import Reading
+from app.pipeline.transcriber import TranscribedNote
+
+# "Twinkle, twinkle" in C at 120: a note a beat, half a second each, the song starting two seconds in.
+TUNE = (60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60)
+
+
+def _reading(pitches=TUNE, first=2.0, period=0.5, octave=12, meter="4/4", downbeat_every=4, beats=40,
+             key=(0, "major")) -> Reading:
+    """Their reading of the tune: a note every half second from ``first`` seconds, an octave up as they write
+    it, over beats ``period`` apart."""
+    times = tuple(round(i * period, 3) for i in range(beats))
+    vocal = tuple((round(first + i * 0.5, 3), round(first + (i + 1) * 0.5, 3), p + octave)
+                  for i, p in enumerate(pitches))
+    return Reading(seconds=beats * period, key=key, key_share=1.0, beats=times,
+                   downbeats=times[::downbeat_every], meter=meter, vocal=vocal, instrumental=(), chords=())
+
+
+def _ours(pitches=TUNE, first=2.0, tempo=120, skip=(), **extra):
+    """Our own sheet of the same tune: beat 0 at ``first`` seconds, the notes in ``skip`` missed."""
+    spb = 60.0 / tempo
+    notes = [TranscribedNote(pitch_midi=p, start_beat=i * 0.5 / spb, dur_beats=0.5 / spb, degree=0, solfa="",
+                             octave_mark="", conf=0.9) for i, p in enumerate(pitches) if i not in skip]
+    fields = dict(notes=notes, tempo=tempo, beat_origin_sec=first, beat_times_sec=None, key="C major",
+                  key_confidence=0.8, overall_confidence=0.72, time_signature="4/4", chords=None,
+                  key_alternatives=None, singing=None, pitch_refined=True)
+    return SimpleNamespace(**{**fields, **extra})
+
+
+class TestLevel:
+    @pytest.mark.parametrize(("theirs", "ours", "expected"), [
+        (100.0, 100.0, 1.0), (103.0, 100.0, 1.0), (143.0, 70.0, 2.0), (60.0, 121.0, 0.5),
+        (150.0, 100.0, None), (0.0, 100.0, None), (100.0, 0.0, None)])
+    def test_same_double_half_or_no_ratio(self, theirs, ours, expected):
+        assert fused.level(theirs, ours) == expected
+
+    def test_their_tempo_is_in_quarter_beats(self):
+        assert fused.their_bpm(_reading()) == pytest.approx(120.0)
+        # A beat of 6/8 is an eighth: eighths every quarter second are 120 quarter beats a minute.
+        assert fused.their_bpm(_reading(period=0.25, meter="6/8")) == pytest.approx(120.0)
+
+
+class TestAgreement:
+    def test_the_same_tune_an_octave_apart_agrees_and_says_the_octave(self):
+        found = fused.agreement(_reading().vocal, fused.our_spans(_ours()))
+        assert found.share == pytest.approx(1.0)
+        assert found.octaves == -1
+        assert set(found.marks) == {fused.CONFIRMED}
+
+    def test_notes_ours_missed_are_unconfirmed_not_disagreement(self):
+        found = fused.agreement(_reading().vocal, fused.our_spans(_ours(skip=(3, 4, 5))))
+        assert found.share == pytest.approx(1.0)
+        assert found.marks[3:6] == (fused.UNCONFIRMED,) * 3 and found.marks[0] == fused.CONFIRMED
+
+    def test_a_different_tune_disagrees(self):
+        other = tuple(p + 1 if i % 2 else p + 6 for i, p in enumerate(TUNE))
+        found = fused.agreement(_reading(pitches=other).vocal, fused.our_spans(_ours()))
+        assert found.share < 0.2
+        assert fused.DISPUTED in found.marks
+
+    def test_our_notes_are_placed_through_the_beat_map_when_there_is_one(self):
+        # A band that runs slow: beat i is at 2 + 0.55 i, not 2 + 0.5 i.
+        slow = [2.0 + 0.55 * i for i in range(20)]
+        spans = fused.our_spans(_ours(beat_times_sec=slow))
+        assert spans[4][0] == pytest.approx(2.0 + 0.55 * 4)
+
+    def test_nothing_to_compare_is_no_agreement(self):
+        found = fused.agreement(_reading().vocal, [])
+        assert found.share == 0.0 and found.seconds == 0.0 and found.octaves == 0
+
+
+class TestAccepted:
+    def test_taken_when_the_two_agree(self):
+        assert fused.accepted(fused.Agreement(0.9, 30.0, -1, ()), 80, 70)
+
+    def test_refused_when_they_name_different_notes(self):
+        assert not fused.accepted(fused.Agreement(0.3, 30.0, 0, ()), 80, 70)
+
+    def test_with_little_to_compare_taken_only_when_ours_is_thin(self):
+        # Ours found 3 notes of a song they wrote 80 for: the sheet ours fails on.
+        assert fused.accepted(fused.Agreement(0.0, 1.0, 0, ()), 80, 3)
+        # Ours found 60 notes elsewhere in the song and none where theirs are: not the same line.
+        assert not fused.accepted(fused.Agreement(0.0, 1.0, 0, ()), 80, 60)
+
+
+class TestLine:
+    def test_their_notes_on_quarter_beats_from_the_bar_of_the_first_note(self):
+        their = fused.fuse(_reading(), _ours())
+        assert their is not None
+        # The first note is on their beat 4, a bar line: beat 0 of bar 0, no pickup.
+        assert [n[0] for n in their.notes[:4]] == [0.0, 1.0, 2.0, 3.0]
+        assert all(n[1] == 1.0 for n in their.notes)
+        assert their.pickup == 0.0 and their.meter == "4/4" and their.bpm == pytest.approx(120.0)
+
+    def test_the_octave_is_ours(self):
+        their = fused.fuse(_reading(octave=12), _ours())
+        assert [n[2] for n in their.notes] == list(TUNE)
+
+    def test_a_tune_that_starts_on_an_upbeat_keeps_its_pickup(self):
+        # First note on their beat 7, the last of a bar: three beats into bar 0.
+        their = fused.fuse(_reading(first=3.5), _ours(first=3.5))
+        assert their.pickup == 3.0
+        assert their.notes[1][0] == 4.0
+
+    def test_the_beat_map_says_when_each_quarter_beat_sounds(self):
+        their = fused.fuse(_reading(), _ours())
+        assert their.beat_times[0] == pytest.approx(2.0) and their.beat_times[4] == pytest.approx(4.0)
+        assert their.beat_times[-1] >= 2.0 + len(TUNE) * 0.5
+
+    def test_a_slow_song_they_read_at_double_time_is_written_at_ours(self):
+        # They hear beats every quarter second (240) and bars of four of them; ours says 120.
+        reading = _reading(period=0.25, beats=80)
+        their = fused.fuse(reading, _ours())
+        assert their.bpm == pytest.approx(120.0)
+        assert [n[0] for n in their.notes[:3]] == [0.0, 1.0, 2.0] and their.notes[0][1] == 1.0
+        assert their.beat_times[1] - their.beat_times[0] == pytest.approx(0.5)
+
+    def test_two_of_their_bars_to_one_of_ours_are_paired_on_our_bar_lines(self):
+        # Their bars are half of ours; their bar line under the first note (2.0 s) is mid-bar by our reckoning,
+        # whose bar starts at 1.5 s: the first note is two beats in.
+        reading = _reading(period=0.25, beats=80, downbeat_every=4)  # their bar lines every second from 0
+        their = fused.line(reading, 2.0, -1, (1.0,) * len(TUNE), our_bar_at=1.0)
+        assert their.pickup == 2.0
+
+    def test_a_song_they_read_at_half_time_is_written_at_ours(self):
+        their = fused.fuse(_reading(period=1.0, beats=20), _ours())
+        assert their.bpm == pytest.approx(120.0)
+        assert [n[0] for n in their.notes[:3]] == [0.0, 1.0, 2.0]
+
+    def test_notes_in_a_rapped_stretch_are_left_out(self):
+        ours = _ours(singing={"sections": [{"start": 4.9, "end": 5.9, "kind": "rapped"}]})
+        their = fused.fuse(_reading(), ours)
+        assert len(their.notes) == len(TUNE) - 2  # the notes starting at 5.0 and 5.5 s
+
+    def test_two_notes_on_one_sixteenth_keep_the_first_and_none_overlap(self):
+        vocal = list(_reading().vocal)
+        vocal.insert(1, (2.01, 2.3, 74))  # a grace beside the first note
+        vocal[2] = (vocal[2][0], vocal[2][1] + 0.4, vocal[2][2])  # a note held into the next
+        reading = Reading(**{**_reading().__dict__, "vocal": tuple(vocal)})
+        their = fused.line(reading, 1.0, -1, (1.0,) * len(vocal))
+        starts = [n[0] for n in their.notes]
+        assert starts == sorted(set(starts))
+        assert all(a[0] + a[1] <= b[0] + 1e-9 for a, b in zip(their.notes, their.notes[1:]))
+
+
+class TestFuse:
+    def test_no_reading_or_no_line_keeps_ours(self):
+        assert fused.fuse(None, _ours()) is None
+        assert fused.fuse(_reading(pitches=TUNE[:3]), _ours()) is None
+
+    def test_a_tempo_the_two_do_not_share_keeps_ours(self):
+        assert fused.fuse(_reading(period=0.5), _ours(tempo=80, first=2.0)) is None
+
+    def test_a_line_that_is_not_the_one_we_heard_keeps_ours(self):
+        other = tuple(p + 1 if i % 2 else p + 6 for i, p in enumerate(TUNE))
+        assert fused.fuse(_reading(pitches=other), _ours()) is None
+
+
+class TestSheet:
+    def test_their_notes_in_our_key_labelled_and_engraved(self):
+        ours = _ours()
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
+        assert [n.pitch_midi for n in result.notes] == list(TUNE)
+        assert [n.solfa for n in result.notes[:6]] == ["d", "d", "s", "s", "l", "l"]
+        assert result.key == "C major" and result.tempo == 120 and result.time_signature == "4/4"
+        assert result.solfa_lines and "<score-partwise" in result.musicxml and result.midi_base64
+        assert result.beat_origin_sec == pytest.approx(2.0) and result.beat_times_sec[1] == pytest.approx(2.5)
+        assert result.audio_preview_base64 == ""
+
+    def test_the_confidence_is_how_far_the_two_agree_weighed_as_ours_weighs_the_doh(self):
+        ours = _ours(skip=(3, 4, 5))
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
+        assert result.notes[0].conf == fused.CONFIRMED and result.notes[3].conf == fused.UNCONFIRMED
+        mean = (11 * fused.CONFIRMED + 3 * fused.UNCONFIRMED) / 14
+        assert result.overall_confidence == pytest.approx(mean * (0.72 / 0.9), abs=0.002)
+
+    def test_a_pickup_is_kept_on_the_sheet(self):
+        ours = _ours(first=3.5)
+        result = fused.sheet(fused.fuse(_reading(first=3.5), ours), ours, audio_preview=False)
+        assert result.pickup_beats == 3.0 and result.notes[0].start_beat == 3.0
+
+    def test_the_question_ours_asked_about_the_doh_is_still_asked(self):
+        from app.pipeline.transcriber import KeyAlternative
+
+        ours = _ours(key_confidence=0.3, key_alternatives=[KeyAlternative(key="G major", pitches=[])])
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
+        assert [a.key for a in result.key_alternatives] == ["G major"]
+        assert result.key_alternatives[0].pitches == list(TUNE)
+        assert "<score-partwise" in result.key_alternatives[0].musicxml
+        assert result.key_confidence == 0.3
+
+    def test_our_chords_move_onto_their_beats(self):
+        from app.pipeline.chords import Chord
+
+        # Ours has beat 0 at the first note (2.0 s); theirs has it there too, so a chord on our beat 4 stays.
+        ours = _ours(chords=[Chord(0.0, 4.0, 0, "maj", None, "C", "d"), Chord(4.0, 4.0, 5, "maj", None, "F", "f")])
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
+        assert [(c.start_beat, c.dur_beats, c.symbol) for c in result.chords] == [(0.0, 4.0, "C"), (4.0, 4.0, "F")]
+        assert result.chords_source == "heard"
+
+
+class TestUnchecked:
+    def test_a_line_ours_was_too_thin_to_check_is_written_in_their_key(self):
+        # Ours caught three notes of the fourteen, in the wrong key; theirs says C major.
+        ours = _ours(skip=tuple(range(3, 14)), key="F major")
+        their = fused.fuse(_reading(), ours)
+        assert their is not None and their.checked is False and their.key == "C major"
+        result = fused.sheet(their, ours, audio_preview=False)
+        assert result.key == "C major" and result.key_alternatives is None
+        assert [n.solfa for n in result.notes[:4]] == ["d", "d", "s", "s"]
+
+    def test_a_key_that_was_given_is_kept_all_the_same(self):
+        ours = _ours(skip=tuple(range(3, 14)), key="F major")
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False, keep_key=True)
+        assert result.key == "F major"
+
+    def test_their_keys_are_named_as_ours_are(self):
+        assert fused.key_name((10, "major")) == "Bb major" and fused.key_name((6, "minor")) == "F# minor"
+        assert fused.key_name(None) is None
+
+
+class TestAlone:
+    def test_their_line_makes_a_sheet_when_ours_made_none(self):
+        their = fused.alone(_reading(octave=0))
+        result = fused.sheet(their, None, audio_preview=False)
+        assert [n.pitch_midi for n in result.notes] == list(TUNE) and result.key == "C major"
+        assert {n.conf for n in result.notes} == {fused.UNCONFIRMED}
+        assert result.overall_confidence == pytest.approx(fused.UNCONFIRMED)
+        assert result.chords is None and result.singing is None
+
+    def test_a_line_in_a_lead_sheets_register_is_brought_down_an_octave(self):
+        high = fused.alone(_reading(octave=12))  # middle note 77
+        assert [n[2] for n in high.notes] == list(TUNE)
+
+    def test_no_key_or_no_line_is_no_sheet(self):
+        assert fused.alone(_reading(key=None)) is None
+        assert fused.alone(_reading(pitches=TUNE[:3])) is None
+        assert fused.alone(None) is None
