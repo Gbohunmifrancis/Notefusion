@@ -906,6 +906,15 @@ class Settings:
         return value if value in {"hybrid", "pyin", "swiftf0", "auto"} else "pyin"
 
     @property
+    def song_f0_backend(self) -> str:
+        """The tracker for a song's separated vocal (``NF_SONG_F0_BACKEND``, default ``hybrid``): SwiftF0's
+        register and octave oracle halve the octave leaps pyin writes on a real song's stem (Davido's
+        "Unavailable": 11 against 24) and read the simulated-stem song set better, while a voice alone keeps
+        ``f0_backend``."""
+        value = os.getenv("NF_SONG_F0_BACKEND", "hybrid").strip().lower()
+        return value if value in {"hybrid", "pyin", "swiftf0", "auto"} else "hybrid"
+
+    @property
     def swiftf0_model_path(self) -> str:
         """Optional path to a SwiftF0 ONNX model file for ``NF_F0_BACKEND=swiftf0|auto``."""
         return os.getenv("NF_SWIFTF0_MODEL_PATH", "").strip()
