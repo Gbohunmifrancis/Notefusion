@@ -8,6 +8,7 @@ using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Practice;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Ads;
@@ -403,7 +404,10 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
         return !await _db.RewardedAdGrants.AnyAsync(g => g.UserId == userId && g.Granted && g.Target == stored, ct);
     }
 
-    /// <summary>Unlocks the account's own sheet and the job it came from (either one named); false when neither is theirs.</summary>
+    /// <summary>
+    /// Unlocks the account's own sheet and the job it came from (either one named); false when neither is theirs. On a pay-per-song
+    /// job it only opens playback of the free part (<see cref="TranscriptionJob.RewardUnlockedAtUtc"/>), never the sheet.
+    /// </summary>
     private async Task<bool> UnlockAsync(Guid userId, (string Kind, string Id)? target, DateTime now, CancellationToken ct)
     {
         if (target is not { } t)
@@ -424,6 +428,17 @@ public sealed class GrantRewardedAdCommandHandler : IRequestHandler<GrantRewarde
         }
         if (job is null && sheet is null)
             return false;
+        // Pay per song: the ad plays the free part, it never opens the rest (a song credit does, UnlockSongCommand).
+        var access = job?.Access ?? sheet!.Access;
+        if (access != SongAccess.Legacy)
+        {
+            // A free part, or a locked take that came out rough, may be played for an ad; a locked one, a whole one or one a
+            // credit already opened gets nothing (the row is kept ungranted, so the day's five are not spent on it).
+            if (job is null || job.PlaybackOpen || !(access == SongAccess.FreePart || (access == SongAccess.Locked && job.Rough)))
+                return false;
+            job.UnlockByReward(now);
+            return true;
+        }
         job?.UnlockByReward(now);
         sheet?.Unlock();
         return true;

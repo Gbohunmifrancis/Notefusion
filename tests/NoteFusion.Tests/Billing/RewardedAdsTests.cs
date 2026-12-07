@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Ads;
 using NoteFusion.Application.Billing.Queries;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Core.Solfa;
 using NoteFusion.Tests.Support;
 
@@ -143,6 +144,92 @@ public class RewardedAdsTests : IDisposable
             Enabled = false, AndroidBannerUnitId = "x", AndroidPracticeRewardedUnitId = practice,
         })).AdPracticeUnitId);
         Assert.Null((await Read(user, new AdsSettings { Enabled = true, AndroidBannerUnitId = "x" })).AdPracticeUnitId);
+    }
+
+    [Fact]
+    public async Task Ad_on_legacy_job_unlocks_as_before()
+    {
+        var user = Seed();
+        var job = TranscriptionJob.Record("leg", user.Id, Now.AddMinutes(-5));
+        _h.Db.TranscriptionJobs.Add(job);
+        var sheet = Sheet(user.Id, "leg");
+        _h.Db.SaveChanges();
+
+        Assert.Equal(RewardOutcome.Granted, await Grant(Callback(user.Id, "job:leg", "tl")));
+        Assert.True(job.Unlocked);
+        Assert.True(sheet.Unlocked);
+    }
+
+    [Fact]
+    public async Task Ad_on_free_part_opens_playback_not_the_sheet()
+    {
+        var user = Seed();
+        var job = TranscriptionJob.Record("fp", user.Id, Now.AddMinutes(-5));
+        job.StampAccess(SongAccess.FreePart);
+        _h.Db.TranscriptionJobs.Add(job);
+        var sheet = Sheet(user.Id, "fp");
+        sheet.StampFreePart(SongAccess.FreePart, null);
+        _h.Db.SaveChanges();
+        Assert.False(job.PlaybackOpen);
+
+        Assert.Equal(RewardOutcome.Granted, await Grant(Callback(user.Id, "job:fp", "tf")));
+        Assert.True(job.PlaybackOpen);
+        Assert.False(job.Unlocked);
+        Assert.NotNull(job.RewardUnlockedAtUtc);
+        Assert.False(sheet.Unlocked);
+        Assert.Equal(SongAccess.FreePart, sheet.Access);
+
+        // Named by the saved copy, the same.
+        var job2 = TranscriptionJob.Record("fp2", user.Id, Now.AddMinutes(-5));
+        job2.StampAccess(SongAccess.FreePart);
+        _h.Db.TranscriptionJobs.Add(job2);
+        var sheet2 = Sheet(user.Id, "fp2");
+        sheet2.StampFreePart(SongAccess.FreePart, null);
+        _h.Db.SaveChanges();
+        Assert.Equal(RewardOutcome.Granted, await Grant(Callback(user.Id, $"sheet:{sheet2.Id}", "tf2")));
+        Assert.True(job2.PlaybackOpen);
+        Assert.False(job2.Unlocked);
+        Assert.Equal(SongAccess.FreePart, sheet2.Access);
+    }
+
+    [Fact]
+    public async Task Ad_on_rough_locked_job_opens_playback_only()
+    {
+        var user = Seed();
+        var job = TranscriptionJob.Record("rough", user.Id, Now.AddMinutes(-5));
+        job.StampAccess(SongAccess.Locked);
+        job.WaiveLowAccuracy(Now.AddMinutes(-4));
+        _h.Db.TranscriptionJobs.Add(job);
+        _h.Db.SaveChanges();
+
+        Assert.Equal(RewardOutcome.Granted, await Grant(Callback(user.Id, "job:rough", "tr")));
+        Assert.True(job.PlaybackOpen);
+        Assert.False(job.Unlocked);
+    }
+
+    [Fact]
+    public async Task Ad_on_locked_job_grants_nothing_and_spends_no_cap()
+    {
+        var user = Seed();
+        var locked = TranscriptionJob.Record("locked", user.Id, Now.AddMinutes(-5));
+        locked.StampAccess(SongAccess.Locked);
+        var whole = TranscriptionJob.Record("whole", user.Id, Now.AddMinutes(-5));
+        whole.StampAccess(SongAccess.Whole);
+        _h.Db.TranscriptionJobs.AddRange(locked, whole);
+        for (var i = 0; i < RewardedAds.PerDay; i++)
+            _h.Db.TranscriptionJobs.Add(TranscriptionJob.Record($"k{i}", user.Id, Now.AddMinutes(-5)));
+        _h.Db.SaveChanges();
+
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(Callback(user.Id, "job:locked", "tk1")));
+        Assert.Equal(RewardOutcome.NotGranted, await Grant(Callback(user.Id, "job:whole", "tk2")));
+        Assert.False(locked.PlaybackOpen);
+        Assert.Null(locked.RewardUnlockedAtUtc);
+        Assert.Null(whole.RewardUnlockedAtUtc);
+        Assert.Equal(2, _h.Db.RewardedAdGrants.Count(g => !g.Granted));
+
+        // The refused ads left the day's five untouched.
+        for (var i = 0; i < RewardedAds.PerDay; i++)
+            Assert.Equal(RewardOutcome.Granted, await Grant(Callback(user.Id, $"job:k{i}", $"tg{i}")));
     }
 
     private User Seed(string email = "free@example.com")
