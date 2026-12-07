@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from app.config import TEMP_PREFIX, settings
-from app.pipeline.sheetsage import Reading
+from app.pipeline.sheetsage import Reading, chord_of
 
 #: The grid: sixteenths of a quarter beat, which is SheetSage2's own.
 STEP = 0.25
@@ -96,6 +96,9 @@ class Line:
     beat_times: tuple[float, ...]
     #: The key they heard, named as ours are ("Bb major"); None when they named none.
     key: str | None = None
+    #: Their chords on the same beats: (start beat, length in beats, root, quality, bass or None), to the half
+    #: beat, from bar 0 to the end of the last note.
+    chords: tuple[tuple[float, float, int, str, int | None], ...] = ()
     #: Beat 0 on a clock that keeps ``bpm`` throughout (what a sheet's ``beat_origin_sec`` is); None when it is
     #: simply the first of ``beat_times``.
     origin: float | None = None
@@ -283,8 +286,10 @@ def on_our_clock(reading: Reading, ours_spans: Sequence[tuple[float, float, int]
     starts = moved([n[0] for n in reading.vocal])
     ends = np.asarray([n[1] for n in reading.vocal]) + np.interp([n[1] for n in reading.vocal], at, smooth)
     vocal = tuple((float(a), float(max(b, a + 0.02)), p) for a, b, (_s, _e, p) in zip(starts, ends, reading.vocal))
+    chords = tuple((float(a), float(b), label) for a, b, (_s, _e, label) in zip(
+        moved([c[0] for c in reading.chords]), moved([c[1] for c in reading.chords]), reading.chords))
     return replace(reading, vocal=vocal, beats=tuple(float(t) for t in moved(reading.beats)),
-                   downbeats=tuple(float(t) for t in moved(reading.downbeats)))
+                   downbeats=tuple(float(t) for t in moved(reading.downbeats)), chords=chords)
 
 
 def accepted(found: Agreement, their_notes: int, our_notes: int) -> bool:
@@ -352,7 +357,26 @@ def line(reading: Reading, octaves: int, marks: Sequence[float], rapped: Sequenc
     last = int(np.ceil(notes[-1][0] + notes[-1][1])) + 1
     times = _time_of((anchor + np.arange(last + 1)) / unit, beats)
     return Line(notes=tuple(notes), bpm=their_bpm(reading), meter=reading.meter or "4/4",
-                beat_times=tuple(round(float(t), 3) for t in times), key=key_name(reading.key), checked=checked)
+                beat_times=tuple(round(float(t), 3) for t in times), key=key_name(reading.key), checked=checked,
+                chords=_chords_of(reading, beats, unit, anchor, float(last - 1)))
+
+
+def _chords_of(reading: Reading, beats: np.ndarray, unit: float, anchor: float, end: float):
+    """Their chords on the line's beats, to the half beat, from bar 0 to ``end``; a chord repeated is one."""
+    out: list[tuple[float, float, int, str, int | None]] = []
+    for start, stop, label in reading.chords:
+        chord = chord_of(label)
+        if chord is None:
+            continue
+        a, b = (round(float(x) * unit * 2.0 - anchor * 2.0) / 2.0 for x in _index_of([start, stop], beats))
+        a, b = max(a, 0.0), min(b, end)
+        if b <= a:
+            continue
+        if out and out[-1][2:] == chord and out[-1][0] + out[-1][1] >= a - 1e-6:
+            out[-1] = (out[-1][0], b - out[-1][0], *chord)
+        elif not out or a >= out[-1][0] + out[-1][1] - 1e-6:
+            out.append((a, b - a, *chord))
+    return tuple(out)
 
 
 def _our_quarters(ours, until: float) -> np.ndarray:
@@ -403,7 +427,8 @@ def _on_our_beats(reading: Reading, grid: np.ndarray, meter: str, phase: float, 
 def fuse(reading: Reading | None, ours) -> Line | None:
     """Their line as the sheet's, or None to keep our own: no reading, no sung line, a tempo the two do not
     share, or a line that is not the one we heard (``accepted``).  Their notes, set on our clock, are laid on
-    our beats; the bars are theirs where their bar lines agree on a place in ours (``bar_phase``)."""
+    our beats in our meter; where the bar starts is theirs when their bar lines agree on a place in ours
+    (``bar_phase``)."""
     if reading is None or len(reading.beats) < 4 or len(reading.vocal) < MIN_NOTES or not ours.notes:
         return None
     spans = our_spans(ours)
@@ -415,12 +440,14 @@ def fuse(reading: Reading | None, ours) -> Line | None:
     if not accepted(found, len(reading.vocal), len(ours.notes)):
         return None
     grid = _our_quarters(ours, reading.vocal[-1][1])
-    # At our tempo the meter is theirs with the bars; at double or half it is ours.
-    meter = reading.meter if factor == 1.0 and reading.meter else (ours.time_signature or "4/4")
+    # The meter is ours (theirs wrote a 3/4 song in 2/4; ours had every one of those songs right), and where
+    # their bar lines fall is taken only when their bars are ours, or half or twice as long.
+    meter = ours.time_signature or "4/4"
     our_bar = _numerator(meter) * 4.0 / _denominator(meter)
     their_bar = _numerator(reading.meter) * 4.0 / _denominator(reading.meter) / factor
     step = 60.0 / float(ours.tempo)
-    phase = bar_phase(reading.downbeats, grid, their_bar, our_bar, step)
+    same_bars = any(abs(their_bar / our_bar - ratio) < 0.01 for ratio in (0.5, 1.0, 2.0))
+    phase = bar_phase(reading.downbeats, grid, their_bar, our_bar, step) if same_bars else 0.0
     sections = (getattr(ours, "singing", None) or {}).get("sections")
     made = line(_on_our_beats(reading, grid, meter, phase, step), found.octaves, found.marks,
                 rapped=_rapped(sections), checked=found.seconds >= MIN_COMPARED_SECONDS)
@@ -506,7 +533,13 @@ def sheet(their: Line, ours=None, audio_preview: bool = True, keep_key: bool = F
         raise ValueError("a line with no key and no reading of ours to take one from")
     key = ours.key if our_key else _normalise_key_name(_parse_key_override(their.key).name)
     notes, lines, score = _engraved(their, key)
-    chord_list = _chords_on(their, ours) if ours is not None else None
+    # Their chords where they wrote any (on the band of the song bench theirs were right on 93% of the beats,
+    # ours on 88%), spelled in the sheet's key as ours are; else ours.
+    if their.chords:
+        in_key = _parse_key_override(key)
+        chord_list = chords.label([chords.ChordSpan(*c) for c in their.chords], in_key.tonic.name, in_key.mode)
+    else:
+        chord_list = _chords_on(their, ours) if ours is not None else None
     musicxml = chords.add_harmony(export_musicxml(_tied_over_bar_lines(score)), chord_list or [])
     with tempfile.NamedTemporaryFile(prefix=TEMP_PREFIX, suffix=".mid", delete=False) as tmp:
         midi_path = Path(tmp.name)

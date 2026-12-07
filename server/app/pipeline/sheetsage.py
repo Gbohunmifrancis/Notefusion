@@ -94,6 +94,34 @@ def _doh(key: tuple[int, str]) -> int:
     return key[0] if key[1] == "major" else (key[0] + 3) % 12
 
 
+#: The bass of a slash chord, as they write it (a degree of the chord's own scale), in semitones over the root.
+_BASS = {"b2": 1, "2": 2, "b3": 3, "3": 4, "4": 5, "#4": 6, "b5": 6, "5": 7, "#5": 8, "b6": 8, "6": 9, "b7": 10,
+         "7": 11}
+
+
+def chord_of(label: str) -> tuple[int, str, int | None] | None:
+    """One of their chord labels ("Bb:maj", "G:7/b7", "F:min7") as (root pitch class, the quality as our chords
+    name it, bass pitch class of a slash chord or None); None for no chord ("N") and for a label that is none."""
+    root, _, rest = label.partition(":")
+    if root not in _PC or not rest:
+        return None
+    body, _, over = rest.partition("/")
+    if body.startswith("min"):
+        quality = "min7" if any(d in body for d in ("7", "9", "11", "13")) else "min"
+    elif body.startswith(("dim", "hdim")):
+        quality = "dim"
+    elif body.startswith("sus4"):
+        quality = "sus4"
+    elif body.startswith("maj"):
+        quality = "maj7" if any(d in body for d in ("7", "9", "11", "13")) else "maj"
+    elif body[:1].isdigit():
+        quality = "7"
+    else:
+        quality = "maj"
+    bass = (_PC[root] + _BASS[over]) % 12 if over in _BASS else None
+    return _PC[root], quality, bass
+
+
 def _spans(path: Path) -> list[tuple[float, float, str]]:
     out = []
     for row in _rows(path):

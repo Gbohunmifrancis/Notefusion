@@ -80,6 +80,23 @@ class TestParse:
         assert sheetsage.parse(tmp_path / "nothing", seconds=10.0) is None
 
 
+class TestChordOf:
+    @pytest.mark.parametrize("label, expected", [
+        ("Bb:maj", (10, "maj", None)), ("A:min", (9, "min", None)), ("G:7", (7, "7", None)),
+        ("C:maj7", (0, "maj7", None)), ("D:min7", (2, "min7", None)), ("E:maj6", (4, "maj", None)),
+        ("B:dim", (11, "dim", None)), ("B:hdim7", (11, "dim", None)), ("D:sus4", (2, "sus4", None)),
+        ("A:9", (9, "7", None)),
+        # A slash chord's bass is a degree over the root: C over its fifth is C/G, G7 over its seventh G7/F.
+        ("C:maj/5", (0, "maj", 7)), ("G:7/b7", (7, "7", 5)), ("F:maj/3", (5, "maj", 9)),
+    ])
+    def test_their_labels_as_our_chords(self, label, expected):
+        assert sheetsage.chord_of(label) == expected
+
+    @pytest.mark.parametrize("label", ["N", "X", "", "H:maj", "C"])
+    def test_no_chord_and_nonsense_are_none(self, label):
+        assert sheetsage.chord_of(label) is None
+
+
 class TestTokenCap:
     def test_grows_with_the_clip_and_has_a_floor(self):
         assert sheetsage.token_cap(0.0) == sheetsage.TOKEN_FLOOR

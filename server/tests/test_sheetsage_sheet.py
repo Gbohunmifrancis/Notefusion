@@ -6,8 +6,10 @@ from __future__ import annotations
 from dataclasses import replace
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
+from app.pipeline import chords
 from app.pipeline import sheetsage_sheet as fused
 from app.pipeline.sheetsage import Reading
 from app.pipeline.transcriber import TranscribedNote
@@ -169,6 +171,94 @@ class TestLine:
         assert all(a[0] + a[1] <= b[0] + 1e-9 for a, b in zip(their.notes, their.notes[1:]))
 
 
+def _wandering(late=0.4, after=6, **kw) -> Reading:
+    """Their reading with its clock ``late`` seconds slow from its note ``after`` on: notes, beats and bar
+    lines alike, as SheetSage2's are on a long song."""
+    true = _reading(**kw)
+    turn = true.vocal[after][0] - 0.01
+    slow = lambda t: t + late if t >= turn else t  # noqa: E731
+    return replace(true, vocal=tuple((slow(a), slow(b), p) for a, b, p in true.vocal),
+                   beats=tuple(slow(t) for t in true.beats), downbeats=tuple(slow(t) for t in true.downbeats))
+
+
+class TestClock:
+    def test_their_notes_are_paired_with_ours_in_order_though_they_run_late(self):
+        pairs = fused.matched(_wandering().vocal, fused.our_spans(_ours()))
+        assert pairs == [(i, i) for i in range(len(TUNE))]
+
+    def test_a_note_ours_missed_is_no_pair_and_the_rest_still_are(self):
+        pairs = fused.matched(_reading().vocal, fused.our_spans(_ours(skip=(4,))))
+        assert [i for i, _j in pairs] == [i for i in range(len(TUNE)) if i != 4]
+
+    def test_their_clock_is_set_right_by_ours(self):
+        ours = fused.our_spans(_ours())
+        right = fused.on_our_clock(_wandering(), ours)
+        assert [a for a, _b, _p in right.vocal] == pytest.approx([a for a, _b, _p in ours], abs=0.03)
+        # Their beats went with their notes: the ones after the turn are back on the half seconds.
+        late = [t for t in right.beats if t > 6.0]
+        assert all(abs(t * 2 - round(t * 2)) < 0.07 for t in late)
+        assert list(right.beats) == sorted(right.beats)
+
+    def test_a_reading_already_on_the_clock_is_not_moved(self):
+        reading = _reading()
+        moved = fused.on_our_clock(reading, fused.our_spans(_ours()))
+        assert [a for a, _b, _p in moved.vocal] == pytest.approx([a for a, _b, _p in reading.vocal])
+        assert list(moved.beats) == pytest.approx(list(reading.beats))
+
+    def test_too_few_notes_of_ours_in_theirs_to_say_and_nothing_moves(self):
+        other = tuple(p + 1 if i % 2 else p + 6 for i, p in enumerate(TUNE))
+        reading = _wandering(pitches=other)
+        assert fused.on_our_clock(reading, fused.our_spans(_ours())) is reading
+
+    def test_a_wandering_reading_makes_the_sheet_a_steady_one_does(self):
+        steady, wandering = fused.fuse(_reading(), _ours()), fused.fuse(_wandering(), _ours())
+        assert [n[:3] for n in wandering.notes] == [n[:3] for n in steady.notes]
+        assert {n[3] for n in wandering.notes} == {fused.CONFIRMED}
+
+
+class TestBars:
+    GRID = 2.0 + 0.5 * np.arange(40)  # our quarter beats: beat 0 at two seconds, 120 a minute
+
+    def test_their_bar_lines_say_where_in_our_bar_the_bar_starts(self):
+        # Their bar lines fall on our beats 3, 7, 11...: our own are a beat late.
+        lines = [2.0 + 0.5 * (3 + 4 * k) for k in range(6)]
+        assert fused.bar_phase(lines, self.GRID, 4.0, 4.0) == 3.0
+
+    def test_bar_lines_that_agree_on_no_place_leave_the_bars_ours(self):
+        lines = [2.0 + 0.5 * x for x in (0, 5, 10, 15, 21, 26)]
+        assert fused.bar_phase(lines, self.GRID, 4.0, 4.0) == 0.0
+
+    def test_too_few_bar_lines_leave_the_bars_ours(self):
+        assert fused.bar_phase([3.5, 5.5], self.GRID, 4.0, 4.0) == 0.0
+
+    def test_at_double_time_of_their_two_lines_in_our_bar_the_nearer_ours_is_taken(self):
+        # Their bars are two of our beats long and start on our beats 1, 3, 5...: 1 or 3 in our bar; 1 is
+        # as near our line as 3, and the first is kept; on beats 0, 2, 4... it is our own line.
+        assert fused.bar_phase([2.0 + 0.5 * (1 + 2 * k) for k in range(8)], self.GRID, 2.0, 4.0) == 1.0
+        assert fused.bar_phase([2.0 + 0.5 * (2 * k) for k in range(8)], self.GRID, 2.0, 4.0) == 0.0
+
+    def test_a_pickup_ours_missed_is_theirs(self):
+        # The tune starts on the last beat of their bar; ours put its bar line under the first note.
+        their = fused.fuse(_reading(first=3.5), _ours(first=3.5))
+        assert their.pickup == 3.0 and their.origin == pytest.approx(2.0)
+
+    def test_a_pickup_bar_before_a_beat_map_is_counted_at_the_tempo(self):
+        # Our beat map's first beat is long (a band settling in); the bar three beats before it is still
+        # three beats at 120 before our beat 0, not three of that long beat.
+        beat_map = [3.5, 4.1, 4.5] + [5.0 + 0.5 * i for i in range(20)]
+        their = fused.fuse(_reading(first=3.5), _ours(first=3.5, beat_times_sec=beat_map))
+        assert their.origin == pytest.approx(2.0) and their.beat_times[0] == pytest.approx(2.0)
+        result = fused.sheet(their, _ours(first=3.5, beat_times_sec=beat_map), audio_preview=False)
+        assert result.beat_origin_sec == pytest.approx(2.0) and result.pickup_beats == 3.0
+
+    def test_the_meter_is_ours_and_bars_of_another_length_are_not_taken(self):
+        # They hear the song in three; ours has it in four, and their bar lines (every three beats, from a
+        # beat before ours) say nothing about bars of four.
+        waltz = _reading(meter="3/4", downbeat_every=3, beats=42)
+        their = fused.fuse(waltz, _ours())
+        assert their.meter == "4/4" and their.pickup == 0.0
+
+
 class TestFuse:
     def test_no_reading_or_no_line_keeps_ours(self):
         assert fused.fuse(None, _ours()) is None
@@ -223,6 +313,42 @@ class TestSheet:
         result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
         assert [(c.start_beat, c.dur_beats, c.symbol) for c in result.chords] == [(0.0, 4.0, "C"), (4.0, 4.0, "F")]
         assert result.chords_source == "heard"
+
+
+class TestTheirChords:
+    # C for the first bar, F over C for half the second, G7 to its end; then nothing they call a chord.
+    CHORDS = ((2.0, 4.0, "C:maj"), (4.0, 5.0, "F:maj/5"), (5.0, 6.0, "G:7"), (6.0, 8.0, "N"))
+
+    def _with_chords(self, **kw):
+        return replace(_reading(**kw), chords=self.CHORDS)
+
+    def test_their_chords_are_laid_on_the_sheets_beats(self):
+        their = fused.fuse(self._with_chords(), _ours())
+        assert their.chords == ((0.0, 4.0, 0, "maj", None), (4.0, 2.0, 5, "maj", 0), (6.0, 2.0, 7, "7", None))
+
+    def test_the_sheet_carries_them_spelled_in_its_key(self):
+        result = fused.sheet(fused.fuse(self._with_chords(), _ours()), _ours(), audio_preview=False)
+        assert [(c.symbol, c.solfa, c.start_beat, c.dur_beats) for c in result.chords] == [
+            ("C", "d", 0.0, 4.0), ("F/C", "f", 4.0, 2.0), ("G7", "s", 6.0, 2.0)]
+        assert result.chords_source == "heard" and "<harmony" in result.musicxml
+
+    def test_a_chord_they_repeat_bar_after_bar_is_one_chord(self):
+        again = replace(_reading(), chords=((2.0, 4.0, "C:maj"), (4.0, 6.0, "C:maj"), (6.0, 8.0, "G:maj")))
+        assert [c[:3] for c in fused.fuse(again, _ours()).chords] == [(0.0, 8.0, 0), (8.0, 4.0, 7)]
+
+    def test_chords_before_the_first_bar_are_not_the_sheets(self):
+        intro = replace(_reading(), chords=((0.0, 2.0, "A:min"), (2.0, 9.0, "C:maj")))
+        assert [c[2] for c in fused.fuse(intro, _ours()).chords] == [0]
+
+    def test_their_chords_go_with_their_notes_when_their_clock_is_set_right(self):
+        # The change at five seconds is at 5.4 by their clock, as their notes from there are.
+        late = replace(_wandering(), chords=((2.0, 5.4, "C:maj"), (5.4, 9.4, "G:maj")))
+        assert [c[:3] for c in fused.fuse(late, _ours()).chords] == [(0.0, 6.0, 0), (6.0, 8.0, 7)]
+
+    def test_with_none_of_theirs_the_chords_are_ours(self):
+        ours = _ours(chords=chords.label([chords.ChordSpan(0.0, 4.0, 0, "maj")], "C", "major"))
+        result = fused.sheet(fused.fuse(_reading(), ours), ours, audio_preview=False)
+        assert [c.symbol for c in result.chords] == ["C"]
 
 
 class TestUnchecked:
