@@ -192,7 +192,7 @@ body.guest .topbar { display: flex; }
 .practice-slot { display: inline-flex; width: 156px; height: 44px; margin-top: 14px; border-radius: 999px; border: 1px solid var(--line); background: linear-gradient(90deg, var(--wash), var(--surface), var(--wash)); }
 /* "Tips for you": Home's one suggestion, under the studio. It leaves with the studio (a job at work, a sheet open). */
 .home-tip { display: flex; align-items: flex-start; gap: 12px; margin: -8px 0 24px; padding: 14px 12px 14px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
-.studio.hidden + .home-tip { display: none; }
+.studio.hidden ~ .home-tip, .studio.hidden ~ .home-recent { display: none; }
 .home-tip-mark { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--blue); }
 .home-tip-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .home-tip-text strong { font-size: 0.98rem; line-height: 1.3; }

@@ -823,3 +823,83 @@ body:not(.is-pro) .act-fix .act-lock { display: inline-block; }
 .weak-tips li + li { margin-top: 4px; }
 @media (max-width: 400px) { .weak-acts .btn { flex: 1 1 100%; justify-content: center; } }
 .weak-trim[hidden] { display: none; }
+
+/* ── Home, as the phone's (owner's call, 7 Dec 2026): the day and a greeting, one big record button, the other ways in
+   as three chips, the newest sheets; what is in a recording is asked after, in a sheet (#ask-dialog). ── */
+.home { text-align: left; padding-bottom: 6px; }
+.home .home-mark { display: none; }
+.home-date { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; font-weight: 500; }
+.home .greeting { margin: 0; }
+body:not(.guest) .home .home-sub:not(.home-sub-long) { display: none; }
+.studio { background: none; border: 0; padding: 0; }
+:root[data-theme="dark"] .studio { background: none; border: 0; }
+.studio .source-tabs { display: none; }
+#src-record .studio-rec-stage { padding: 30px 0 6px; gap: 6px; }
+.studio-rec {
+  width: 112px; height: 112px; min-height: 112px; margin: 0 0 16px;
+  box-shadow: 0 0 0 14px var(--blue-soft), 0 12px 28px -8px rgba(29, 78, 216, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.16);
+}
+.studio-rec::before { display: none; }
+.btn.studio-rec { outline: 14px solid rgba(59, 110, 240, 0.12); outline-offset: 0; }
+:root[data-theme="dark"] .btn.studio-rec { outline-color: rgba(126, 162, 255, 0.14); }
+.btn.studio-rec:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+.studio-rec .ic { width: 36px; height: 36px; }
+#src-record #rec-status:empty { display: none; }
+.studio-rec-label { font-size: 1.08rem; }
+.studio-rec-hint { font-size: 0.92rem; }
+.home-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 18px 0 4px; }
+.home-ways[hidden] { display: none; }
+.home-way { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; font-size: 0.98rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:root[data-theme="dark"] .home-way { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.10); }
+.home-way .ic { width: 20px; height: 20px; color: var(--blue-dark); }
+@media (hover: hover) { .home-way:hover { border-color: var(--blue); } }
+@media (prefers-reduced-motion: no-preference) { .home-way:active { transform: scale(0.97); } }
+.src-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 12px; min-height: 44px; font-weight: 600; }
+.src-back[hidden] { display: none; }
+.src-back .ic { width: 18px; height: 18px; }
+.studio { display: flex; flex-direction: column; }
+.studio > .src-back { order: -1; align-self: flex-start; }
+
+.home-recent { margin: 18px 0 22px; }
+.home-recent-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 10px; }
+.home-recent-head h2 { margin: 0; font-size: 1.15rem; letter-spacing: -0.01em; }
+.home-recent-head .btn-link { font-weight: 600; }
+.home-recent-list { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+:root[data-theme="dark"] .home-recent-list { background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
+.home-recent-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 0; border-top: 1px solid var(--line);
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.home-recent-row:first-child { border-top: 0; }
+:root[data-theme="dark"] .home-recent-row { border-top-color: rgba(255, 255, 255, 0.07); }
+@media (hover: hover) { .home-recent-row:hover { background: var(--wash); } }
+.home-recent-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--blue-soft); color: var(--blue-dark); }
+.home-recent-ic .ic { width: 20px; height: 20px; }
+.home-recent-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.home-recent-text b { font-size: 0.98rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-recent-solfa { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-recent-when { flex: none; color: var(--muted); font-size: 0.8rem; }
+
+/* What's in it: the kinds as rows, the rare ones behind "More"; the beats; Transcribe across the sheet. */
+.ask-card .studio-kind { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 0; }
+.ask-card .studio-kind label { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; }
+:root[data-theme="dark"] .ask-card .studio-kind label { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.10); }
+.ask-card .studio-kind label .ic { width: 20px; height: 20px; color: var(--blue-dark); }
+.ask-card .studio-kind label input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ask-card .studio-kind label::after { content: ""; margin-left: auto; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); box-sizing: border-box; }
+.ask-card .studio-kind label:has(input:checked) { border-color: var(--blue); background: var(--blue-soft); }
+.ask-card .studio-kind label:has(input:checked)::after { border: 6px solid var(--blue); }
+.ask-card .studio-kind label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ask-few .studio-kind label:has(input[value="instruments"]),
+.ask-few .studio-kind label:has(input[value="choir"]),
+.ask-few .studio-kind label:has(input[value="chords"]) { display: none; }
+.ask-more { display: block; margin: 10px 0 0; min-height: 40px; font-weight: 600; text-align: left; }
+.ask-more[hidden], .ask-card #kind-block[hidden] { display: none; }
+.ask-card .studio-opt { color: var(--ink); font-size: 0.95rem; }
+.ask-card .studio-meter { justify-content: space-between; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.ask-card .studio-meter .studio-opt { width: 100%; justify-content: space-between; }
+.ask-card .studio-meter select { min-height: 44px; font-size: 1rem; }
+.ask-card .studio-hint { text-align: left; }
+.ask-card .studio-cost { margin-top: 12px; }
+.ask-card .dialog-actions { margin-top: 18px; }
+.ask-card .ask-go { width: 100%; min-height: 52px; font-size: 1.05rem; }

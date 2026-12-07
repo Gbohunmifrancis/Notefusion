@@ -1669,7 +1669,27 @@
       list.appendChild(b);
     });
     (items && items.length) ? show($("recents")) : hide($("recents"));
+    renderHomeRecent(items);
   }
+  /** Home's Recent, as the phone's: the newest three, each with its opening solfa, key and day; a tap opens it. */
+  function renderHomeRecent(items) {
+    var list = $("home-recent-list"); list.innerHTML = "";
+    var rows = (items || []).slice(0, 3);
+    rows.forEach(function (it) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "home-recent-row"; b.setAttribute("data-track", "Home recent sheet");
+      var ic = document.createElement("span"); ic.className = "home-recent-ic"; ic.innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>';
+      var text = document.createElement("span"); text.className = "home-recent-text";
+      var t = document.createElement("b"); t.textContent = it.title || "Untitled";
+      var sol = document.createElement("span"); sol.className = "home-recent-solfa"; sol.textContent = openingSolfa(it);
+      text.appendChild(t); if (sol.textContent) text.appendChild(sol);
+      var when = document.createElement("span"); when.className = "home-recent-when"; when.textContent = shortDate(it.createdAtUtc);
+      b.appendChild(ic); b.appendChild(text); b.appendChild(when);
+      b.addEventListener("click", function () { openSaved(it.id); });
+      list.appendChild(b);
+    });
+    rows.length && !guest ? show($("home-recent")) : hide($("home-recent"));
+  }
+  $("home-recent-all").addEventListener("click", function () { track("Home recent: see all"); setView("library"); });
 
   var libraryCache = null;
   var libFolder = null; // the folder chip selected; null is "All"
@@ -2287,14 +2307,14 @@
     openDialog("confirm-dialog", action ? "confirm-yes" : "confirm-cancel", function () { confirmGo = null; confirmKind = null; });
   }
   $("confirm-yes").addEventListener("click", function () { var go = confirmGo; closeDialog(); if (go) go(); });
-  ["name-dialog", "password-dialog", "codes-dialog", "folder-dialog", "artist-dialog", "confirm-dialog"].forEach(function (id) {
+  ["name-dialog", "password-dialog", "codes-dialog", "folder-dialog", "artist-dialog", "confirm-dialog", "ask-dialog"].forEach(function (id) {
     var el = $(id);
     el.addEventListener("click", function (e) { if (e.target === el || e.target.closest("[data-close]")) closeDialog(); });
     el.addEventListener("keydown", function (e) {
       // Stopped here: Escape closes this dialog, not also the tool it was opened over.
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeDialog(); return; }
       if (e.key !== "Tab") return;
-      var items = Array.prototype.filter.call(el.querySelectorAll("button, input"), function (x) { return !x.disabled && x.offsetParent !== null; });
+      var items = Array.prototype.filter.call(el.querySelectorAll("button, input, select"), function (x) { return !x.disabled && x.offsetParent !== null; });
       var at = items.indexOf(document.activeElement), next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : (at === items.length - 1 ? 0 : at + 1);
       e.preventDefault(); items[next].focus();
     });
@@ -3155,6 +3175,7 @@
     ["topbar-avatar-img", "chip-avatar", "menu-avatar"].forEach(function (id) { setAvatar($(id), me); });
     $("chip-name").textContent = me ? ((me.fullName || "").trim().split(/\s+/)[0] || me.email || "") : "";
     $("greeting").textContent = greeting(me && me.fullName);
+    $("home-date").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
     $("home-sub").textContent = homeQuestion(); $("home-sub").classList.remove("home-sub-long");
     document.body.classList.toggle("is-pro", isPro());
     isPro() ? show($("greeting-pro")) : hide($("greeting-pro"));
@@ -3429,7 +3450,8 @@
     if (linkInfo.pending) clearLinkCard();
     submitLink(found.url);
   });
-  function submitLink(url) {
+  function submitLink(url) { askBeforeSending("link", function () { sendLinkNow(url); }); }
+  function sendLinkNow(url) {
     var body = { url: url, mode: "melody", audioPreview: false };
     // The instruments, not the singer (a sax intro, a guitar solo); a visitor's preview is the singer's.
     if (!guest && linkReadsInstruments()) body.instruments = true;
@@ -3475,6 +3497,45 @@
       })
       .finally(function () { linkInfo.sending = false; syncLinkSubmit(); });
   }
+
+  // ── What's in it: asked after a take, a file or a link, before anything is sent (as the phone asks) ──
+  // The kinds (a recording's only) and the beats in a bar, the last kind already picked; the cost of this one under them.
+  // Closing it sends nothing: a take is kept on the page with "Send it again", a file or a link is simply not sent.
+  var ask = { source: null, go: null, sent: false };
+  var FEW_KINDS = ["hum", "song"];
+  function askBeforeSending(source, go, take) {
+    if (submitting || checkingLong) return;
+    var recording = source !== "link";
+    ask.source = source; ask.go = go; ask.sent = false;
+    if (recording) uploadKind(source === "record");
+    $("kind-block").hidden = $("ask-more").hidden = !recording;
+    $("meter-block").hidden = $("meter-hint").hidden = false;
+    // The rarer kinds wait behind "More", unless one of them is the choice.
+    var few = FEW_KINDS.indexOf(checkedKind()) >= 0;
+    $("ask-dialog").querySelector(".ask-card").classList.toggle("ask-few", few);
+    $("ask-more").hidden = !recording || !few;
+    $("ask-title").textContent = recording ? "What\u2019s in it?" : "Beats in a bar";
+    $("ask-lead").textContent = recording ? "So we read it the right way. We keep your last choice." : "Leave it on Not sure and we\u2019ll count them.";
+    renderKindOptions(); renderStudioCredits();
+    track("Asked what's in it", source);
+    openDialog("ask-dialog", "ask-go", function () {
+      var sent = ask.sent; ask.source = null; ask.go = null; ask.sent = false; renderStudioCredits();
+      if (sent) return;
+      track("Closed what's in it", source);
+      if (take) offerResend({ blob: take.blob, name: take.name, fromMic: take.fromMic }, "Not sent yet. Your take is still here.", "info");
+    });
+  }
+  $("ask-go").addEventListener("click", function () {
+    var go = ask.go;
+    ask.sent = true;
+    closeDialog();
+    if (go) go();
+  });
+  $("ask-more").addEventListener("click", function () {
+    $("ask-dialog").querySelector(".ask-card").classList.remove("ask-few");
+    $("ask-more").hidden = true;
+    track("Asked what's in it: more");
+  });
 
   // ── What is in the recording ─────────────────────────────────────────────
   // Until the picker is touched, a file is taken for a song with instruments (the voice is isolated,
@@ -3559,7 +3620,7 @@
    */
   function studioCost() {
     if (!sub || guest) return null;
-    var tab = document.querySelector(".source-tab[aria-selected=true]"), source = tab && tab.getAttribute("data-source");
+    var tab = document.querySelector(".source-tab[aria-selected=true]"), source = (ask && ask.source) || (tab && tab.getAttribute("data-source"));
     // A sheet is one tune whatever the picker says (submitAudio): it costs what a hum does.
     var link = source === "link", kind = source === "sheet" ? "hum" : checkedKind();
     var kept = ", and deleting its sheet doesn't give it back.";
@@ -3820,7 +3881,8 @@
   function submitFile(file) {
     var problem = fileProblem(file);
     if (problem) { alertIn($("app-alert"), "info", problem); return; }
-    submitAudio(file, file.name, false, false, undefined, false, isSheet(file));
+    if (isSheet(file)) { submitAudio(file, file.name, false, false, undefined, false, true); return; }
+    askBeforeSending("upload", function () { submitAudio(file, file.name, false, false, undefined, false, false); });
   }
   ["file-input", "sheet-input"].forEach(function (id) {
     $(id).addEventListener("change", function (e) {
@@ -3844,10 +3906,10 @@
       tab.tabIndex = on ? 0 : -1;
       $("src-" + s).hidden = !on;
     });
-    // What is in the recording matters for a recording or a file, not for a link or a page; Transcribe is the link's
-    // own action; a page says its own beats in a bar.
-    $("kind-block").hidden = name === "link" || name === "sheet";
-    $("meter-block").hidden = $("meter-hint").hidden = name === "sheet";
+    // Record shows the other ways in under it; Upload's drop zone, a link or a page shows a way back. What is in the
+    // recording and its beats are asked after, in the sheet (askBeforeSending). Transcribe is the link's own action.
+    $("home-ways").hidden = name !== "record";
+    $("src-back").hidden = name === "record";
     $("link-submit").hidden = name !== "link";
     // Until someone picks, the picker shows what this tab sends (defaultKind).
     if (!chosenKind() && name !== "link" && name !== "sheet") selectKind(defaultKind(name));
@@ -3867,8 +3929,18 @@
   });
   // ?source=sheet (the home page's, the tools' and the blog's links) opens that tab, and is kept like a tap on it, so a
   // visitor who signs up first lands on it.
-  selectSource(new URLSearchParams(location.search).get("source")
-    || (function () { try { return localStorage.getItem(SOURCE_KEY); } catch (e) { return null; } })() || "record");
+  // Home opens on Record, as the phone's does; ?source= still opens a panel.
+  selectSource(new URLSearchParams(location.search).get("source") || "record");
+  document.querySelectorAll(".home-way").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var way = b.getAttribute("data-way");
+      track("Home way: " + way);
+      if (way === "upload") { $("file-input").click(); return; }
+      selectSource(way);
+      if (way === "link") $("link-url").focus();
+    });
+  });
+  $("src-back").addEventListener("click", function () { selectSource("record"); $("rec-btn").focus(); });
   // A file dragged over the studio is an upload, whichever tab is showing; a picture or a PDF is sheet music.
   $("studio").addEventListener("dragenter", function (e) {
     var dt = e.dataTransfer;
@@ -3899,7 +3971,7 @@
       track: track,
       sounds: function (name) { sfx.play(name); },
       onError: function (text, kind) { track("Recording problem", kind || null); $("rec-status").textContent = kind === "short" ? text : text + " Upload a file instead."; },
-      onTake: function (blob, name) { submitAudio(blob, name, true); }
+      onTake: function (blob, name) { askBeforeSending("record", function () { submitAudio(blob, name, true); }, { blob: blob, name: name, fromMic: true }); }
     });
   }
   $("rec-btn").addEventListener("click", openRecorder);

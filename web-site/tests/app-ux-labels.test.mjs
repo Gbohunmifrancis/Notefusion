@@ -15,11 +15,14 @@ const between = (s, from, to) => s.slice(s.indexOf(from), s.indexOf(to, s.indexO
 
 test("the studio's help is a visible line under its control, never a title tooltip", () => {
   const studio = between(html, '<div class="studio" id="studio">', "<!-- ── Working on it");
-  assert.doesNotMatch(studio, /\stitle="/);
-  for (const id of ["kind-hint", "kb-hint", "meter-hint", "drop-types"]) {
-    assert.match(studio, new RegExp(`<p class="studio-hint[^"]*" id="${id}"`), id);
-    assert.match(studio, new RegExp(`aria-describedby="${id}"`), id + " describes its control");
+  // What is in a recording and its beats are asked after it, in the sheet (app.js askBeforeSending), as the phone asks.
+  const ask = between(html, '<div class="modal hidden" id="ask-dialog"', '<div class="modal hidden" id="confirm-dialog"');
+  for (const part of [studio, ask]) assert.doesNotMatch(part, /\stitle="/);
+  for (const [id, where] of [["kind-hint", ask], ["kb-hint", ask], ["meter-hint", ask], ["drop-types", studio]]) {
+    assert.match(where, new RegExp(`<p class="studio-hint[^"]*" id="${id}"`), id);
+    assert.match(where, new RegExp(`aria-describedby="${id}"`), id + " describes its control");
   }
+  assert.match(studio, /<div class="home-ways" id="home-ways">/);
   assert.match(app, /choir: "Soprano, alto, tenor and bass come back as they were sung\."/);
   assert.match(app, /chords: "Piano or guitar: the chords as they were played, with the top line as the tune\."/);
 });
