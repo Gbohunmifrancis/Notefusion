@@ -40,7 +40,7 @@ Pure numpy/scipy/librosa; no model download, nothing new in the image.  Stateles
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -256,6 +256,16 @@ SCALE_KEEP_OFFSET_SLACK = 0.02
 SCALE_KEEP_IN_TUNE = 0.08
 # Each note's squared distance to the scale is capped here (semitones), so one real
 # accidental costs a bounded amount and cannot drag the offset or the scale with it.
+# An accidental a voice alone sings once in a take is the scale tone it is nearer, unless it is
+# sung this long, this near the semitone and this steadily (``settle_lone``); a take of fewer
+# notes than LONE_MIN_NOTES is left as heard, since once in a phrase says nothing.  On Vocadito's
+# real singers the accidentals the engine wrote on the 14 tunes that have none were sung once in
+# their take 12 times in 19, and the genuine ones of the 3 chromatic tunes twice 8 times in 9;
+# their lengths, tuning and steadiness do not tell the two apart.
+LONE_MIN_NOTES = 12
+LONE_KEEP_SEC = 0.4
+LONE_KEEP_IN_TUNE = 0.10
+LONE_KEEP_STABILITY = 0.9
 SCALE_FIT_CAP = 0.5
 SCALE_FIT_STEP = 0.01  # offset grid, semitones (1 cent)
 SCALE_FIT_MIN_NOTES = 5
@@ -354,6 +364,9 @@ class ScaleFit:
     # twin of the winner does not (it is the same doh written a semitone over).  Of a pair
     # of twins the simpler key signature is offered.
     alternatives: tuple[int, ...] = ()
+    # The notes were written with a lone accidental settled (``settle_lone``): a voice alone.
+    # Carried here so the same notes written again in another root are written the same way.
+    lone: bool = False
 
     @property
     def confidence(self) -> float:
@@ -1400,6 +1413,40 @@ def snap_to_scale(
     return out
 
 
+def settle_lone(
+    pitches: Sequence[int],
+    tuned: Sequence[float],
+    root: int,
+    durations: Sequence[float],
+    stabilities: Sequence[float] | None = None,
+    minor: bool = False,
+) -> list[int]:
+    """``pitches`` with each accidental the take sings only once written as the scale tone it is
+    nearer (``tuned`` is each note's sung pitch at the fit's offset).
+
+    A singer who means an accidental sings it again when the phrase comes round; one that
+    appears once among a dozen notes or more is a note sung off.  It stays when it was plainly
+    meant: held ``LONE_KEEP_SEC``, within ``LONE_KEEP_IN_TUNE`` of its semitone and steady
+    (``LONE_KEEP_STABILITY``), a minor tune's se (``minor``), which is expected, or a passing
+    or neighbour tone (``_chromatic_step``), which as a scale tone would only repeat the note
+    beside it.  Takes under ``LONE_MIN_NOTES`` are returned as they are.
+    """
+    out = list(pitches)
+    if len(out) < LONE_MIN_NOTES:
+        return out
+    steps = [(p - root) % 12 for p in out]
+    once = {step for step in set(steps) if not _SCALE_MEMBER[root, (root + step) % 12] and steps.count(step) == 1}
+    for i, step in enumerate(steps):
+        n = out[i]
+        if step not in once or (minor and step == 8) or _chromatic_step(tuned, i, n):
+            continue
+        meant = (durations[i] >= LONE_KEEP_SEC and abs(tuned[i] - n) <= LONE_KEEP_IN_TUNE
+                 and (stabilities is None or stabilities[i] >= LONE_KEEP_STABILITY))
+        if not meant:
+            out[i] = min((n - 1, n + 1), key=lambda q: abs(tuned[i] - q))
+    return out
+
+
 def _chromatic_step(midis: Sequence[float], i: int, n: int) -> bool:
     """Is note ``i`` (heard as semitone ``n``) a passing tone — a semitone from each neighbour,
     moving the same way — or a neighbour tone that leaves a note by a semitone and returns?"""
@@ -1499,16 +1546,19 @@ def _write(
     offset: float,
     stabilities: Sequence[float] | None,
     minor: bool | None,
+    lone: bool = False,
 ) -> list[int]:
     """``snap_to_scale`` with the evidence for each accidental: the note's duration (its
     weight) and stability, how far the offset can move at almost no cost, and the tune's mode
-    — read off its profile when the caller does not know it."""
+    — read off its profile when the caller does not know it.  ``lone`` then settles an
+    accidental the take sings only once (``settle_lone``)."""
     tuned = midis - offset
-    return snap_to_scale(
+    minor = _minor_mode(tuned, weights, root) if minor is None else minor
+    pitches = snap_to_scale(
         tuned.tolist(), root, durations=weights.tolist(), stabilities=stabilities,
-        slack=_offset_slack(midis, weights, root, offset),
-        minor=_minor_mode(tuned, weights, root) if minor is None else minor,
+        slack=_offset_slack(midis, weights, root, offset), minor=minor,
     )
+    return settle_lone(pitches, tuned.tolist(), root, weights.tolist(), stabilities, minor) if lone else pitches
 
 
 def write_in_scale(
@@ -1516,13 +1566,15 @@ def write_in_scale(
     durations: Sequence[float],
     starts: Sequence[float],
     stabilities: Sequence[float] | None = None,
+    lone: bool = False,
 ) -> Written | None:
     """Fit the scale to sung, untuned note pitches and write every note in it.
 
     The offset and the scale come from ``fit_scale_detail``, on the notes with any steady
     drift taken out first (see DRIFT_MIN_NOTES); each note is then written by
     ``snap_to_scale`` with the evidence for its accidentals — its duration, its stability
-    where the caller measured it, the offset's slack and the tune's mode.  ``Written.midis``
+    where the caller measured it, the offset's slack and the tune's mode — and, with ``lone``
+    (a voice alone), how often the take sings it (``settle_lone``).  ``Written.midis``
     plus ``fit.offset`` is each note's sung pitch with the drift removed.  None when there are
     too few notes for a fit.  The pitches are medians of voiced frames, so never NaN.
     """
@@ -1541,8 +1593,8 @@ def write_in_scale(
             refit = fit_scale_detail(level, w)
             if _scale_cost(level, w, refit) < (1.0 - DRIFT_MIN_GAIN) * _scale_cost(m, w, fit):
                 m, fit, drift = level, refit, trend
-    pitches = _write(m, w, fit.root, fit.offset, stabilities, None)
-    return Written(fit=fit, drift=drift, midis=(m - fit.offset).tolist(), pitches=pitches)
+    pitches = _write(m, w, fit.root, fit.offset, stabilities, None, lone)
+    return Written(fit=replace(fit, lone=lone), drift=drift, midis=(m - fit.offset).tolist(), pitches=pitches)
 
 
 
@@ -1552,6 +1604,7 @@ def write_in_root(
     stabilities: Sequence[float] | None,
     root: int,
     minor: bool | None = None,
+    lone: bool = False,
 ) -> tuple[float, list[int]]:
     """(tuning offset, pitches): the notes written in the major scale on ``root``.
 
@@ -1560,13 +1613,14 @@ def write_in_root(
     off fits one scale near +0.5 and its semitone twin near -0.5, and snapping into the twin
     at the first scale's offset would move every note.  Each note is then written on the
     evidence ``write_in_scale`` weighs, with ``minor`` from whatever decided the root (the
-    mode of the user's key, of the chords) when it says one.  The pitches are never NaN.
+    mode of the user's key, of the chords) when it says one, and ``lone`` as the notes were
+    first written (``ScaleFit.lone``).  The pitches are never NaN.
     """
     m = np.asarray(midis_untuned, dtype=float)
     w = np.asarray(durations, dtype=float)
     _costs, offsets = root_costs(m, w)
     offset = float(offsets[root])
-    return offset, _write(m, w, root, offset, stabilities, minor)
+    return offset, _write(m, w, root, offset, stabilities, minor, lone)
 
 
 def notate(midis: Sequence[float], durations: Sequence[float]) -> list[int]:
@@ -1654,7 +1708,10 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     durations = [(b - a) * hop for a, b, _ in spans]
     midis = [m for _, _, m in spans]
 
-    written = write_in_scale(midis, durations, [float(c.times[a]) for a, _, _ in spans], stabilities)
+    from app.config import settings as _settings
+
+    written = write_in_scale(midis, durations, [float(c.times[a]) for a, _, _ in spans], stabilities,
+                             lone=not song and _settings.lone_accidentals)
     if written is not None:
         fit, drift = written.fit, written.drift
         tuned_cents = fit.offset * 100.0
