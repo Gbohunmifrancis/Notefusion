@@ -3433,7 +3433,7 @@ def _rewrite_in_root(
         return None
     stabilities = [e.stability for e in events]
     offset, pitches = vocal.write_in_root(
-        untuned, durations, None if None in stabilities else stabilities, root, minor)
+        untuned, durations, None if None in stabilities else stabilities, root, minor, lone=fit.lone)
     if abs(offset - fit.offset) < 0.5:
         # A note sung within the keep band of the pitch the voice's own scale gave it was
         # heard as that pitch, and no key moves it: a wrong key then only relabels it, as it

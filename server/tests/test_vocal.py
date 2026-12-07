@@ -1011,3 +1011,89 @@ def test_a_tie_with_the_winner_is_offered_and_a_twin_is_not():
     # same doh twice, so D-flat is never offered beside C.
     sharp = vocal.fit_scale_detail([m + 0.48 for m in sung], [2.0, 1, 1, 1, 1, 1, 1, 1, 3.0])
     assert not any((sharp.root - r) % 12 in (1, 11) for r in sharp.alternatives)
+
+
+# ── A lone accidental (settle_lone) ─────────────────────────────────────────────────────────────
+
+_C_TUNE = [60, 62, 64, 65, 67, 69, 67, 65, 64, 62, 60, 62, 64, 62]  # fourteen notes in the scale of C
+
+
+def _lone(pitches, tuned=None, durations=None, stabilities=None, minor=False):
+    tuned = [float(p) for p in pitches] if tuned is None else tuned
+    durations = [0.3] * len(pitches) if durations is None else durations
+    return vocal.settle_lone(pitches, tuned, 0, durations, stabilities, minor)
+
+
+def test_an_accidental_sung_once_in_a_take_is_written_as_the_scale_tone_it_is_nearer():
+    pitches = _C_TUNE[:6] + [66] + _C_TUNE[6:]  # one fe, sung a shade under: nearer fah than soh
+    tuned = [float(p) for p in pitches]
+    tuned[6] = 65.9
+    assert _lone(pitches, tuned) == _C_TUNE[:6] + [65] + _C_TUNE[6:]
+    tuned[6] = 66.1
+    assert _lone(pitches, tuned)[6] == 67
+
+
+def test_an_accidental_the_take_sings_twice_is_kept():
+    pitches = _C_TUNE[:4] + [66] + _C_TUNE[4:10] + [66] + _C_TUNE[10:]
+    assert _lone(pitches) == pitches
+
+
+def test_two_different_accidentals_sung_once_each_are_both_settled():
+    pitches = _C_TUNE[:3] + [66] + _C_TUNE[3:10] + [70] + _C_TUNE[10:]  # a fe and a ta, each reached by a leap
+    settled = _lone(pitches)
+    assert 66 not in settled and 70 not in settled and len(settled) == len(pitches)
+
+
+def test_one_sung_long_steady_and_right_on_it_is_kept():
+    pitches = _C_TUNE[:6] + [66] + _C_TUNE[6:]
+    durations = [0.3] * len(pitches)
+    durations[6] = vocal.LONE_KEEP_SEC
+    steady = [1.0] * len(pitches)
+    assert _lone(pitches, durations=durations, stabilities=steady) == pitches
+    unsteady = list(steady)
+    unsteady[6] = 0.8
+    assert _lone(pitches, durations=durations, stabilities=unsteady)[6] != 66
+    off = [float(p) for p in pitches]
+    off[6] = 66.0 + vocal.LONE_KEEP_IN_TUNE + 0.02
+    assert _lone(pitches, tuned=off, durations=durations, stabilities=steady)[6] != 66
+
+
+def test_a_minor_tunes_one_se_is_kept():
+    pitches = _C_TUNE[:3] + [68] + _C_TUNE[3:]
+    assert _lone(pitches, minor=True) == pitches
+    assert _lone(pitches, minor=False)[3] != 68
+
+
+def test_a_passing_or_neighbour_tone_sung_once_is_kept():
+    passing = _C_TUNE[:5] + [66] + [65] + _C_TUNE[7:]  # s fe f: as a scale tone it would repeat its neighbour
+    assert _lone(passing) == passing
+    neighbour = _C_TUNE[:2] + [61, 62] + _C_TUNE[2:]  # r de r
+    assert _lone(neighbour) == neighbour
+
+
+def test_a_take_too_short_to_say_once_means_anything_is_left_alone():
+    pitches = [60, 62, 66, 67, 64, 62, 60]
+    assert len(pitches) < vocal.LONE_MIN_NOTES and _lone(pitches) == pitches
+
+
+def test_write_in_scale_settles_a_lone_accidental_only_when_asked():
+    # A plain tune in C with one note sung right on F sharp for a quarter of a second.
+    midis = [float(p) for p in _C_TUNE[:6] + [66] + _C_TUNE[6:]] + [60.0, 64.0, 67.0, 72.0]
+    durations = [0.4] * len(midis)
+    durations[6] = 0.25
+    starts = [0.5 * i for i in range(len(midis))]
+    steady = [1.0] * len(midis)
+    plain = vocal.write_in_scale(midis, durations, starts, steady)
+    settled = vocal.write_in_scale(midis, durations, starts, steady, lone=True)
+    assert plain.fit.root == 0 and plain.pitches[6] == 66 and not plain.fit.lone
+    assert settled.pitches[6] in (65, 67) and settled.fit.lone
+    assert [p for i, p in enumerate(settled.pitches) if i != 6] == [p for i, p in enumerate(plain.pitches) if i != 6]
+
+
+def test_write_in_root_settles_them_the_same_way():
+    midis = [float(p) for p in _C_TUNE[:6] + [66] + _C_TUNE[6:]] + [60.0, 64.0, 67.0, 72.0]
+    durations = [0.4] * len(midis)
+    durations[6] = 0.25
+    steady = [1.0] * len(midis)
+    assert vocal.write_in_root(midis, durations, steady, 0)[1][6] == 66
+    assert vocal.write_in_root(midis, durations, steady, 0, lone=True)[1][6] in (65, 67)

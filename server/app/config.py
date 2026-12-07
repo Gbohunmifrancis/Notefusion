@@ -787,6 +787,13 @@ class Settings:
         return os.getenv("NF_HOLD_BREATHS", "1").strip().lower() not in ("0", "false", "no")
 
     @property
+    def lone_accidentals(self) -> bool:
+        """Write an accidental a voice alone sings once in a take as the scale tone it is nearer
+        (``vocal.settle_lone``); never a song's stem or a choir.  ``NF_LONE_ACCIDENTALS=0`` writes
+        it as it was heard."""
+        return os.getenv("NF_LONE_ACCIDENTALS", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def sixteenths(self) -> bool:
         """Write a line on sixteenths when its notes start between the eighths
         (``transcriber._sixteenths``); only over the default eighth grid.  ``NF_SIXTEENTHS=0``

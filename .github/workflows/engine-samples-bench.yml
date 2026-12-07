@@ -6,6 +6,9 @@
 # "profile" reads the same recordings for how they were made and which way the queue would read them, with the separation
 # model as production has it (server/tests/accuracy/take_profile.py): numbers only, in the job's log and artifact.
 #
+# "accidentals" reads them for where a sheet's accidentals came from (server/tests/accuracy/take_accidentals.py): the notes
+# outside the doh's scale then, as kept and now, the scale fit behind them and what the playback has to play; numbers only.
+#
 # Runs by hand (choose the branch to measure a change before merging it).
 #   Secret:   ENGINE_SAMPLES_KEY (the API's EngineSamples__Key, 32+ characters)
 #   Variable: API_URL (default https://api.notefusion.studio)
@@ -19,9 +22,9 @@ on:
         type: string
         default: "200"
       what:
-        description: "scores: today's engine against the kept sheets. profile: how the recordings were made and read"
+        description: "scores: today's engine against the kept sheets. profile: how the recordings were made and read. accidentals: where each sheet's accidentals came from"
         type: choice
-        options: [scores, profile]
+        options: [scores, profile, accidentals]
         default: scores
 
 permissions:
@@ -72,8 +75,19 @@ jobs:
           LIMIT: ${{ inputs.limit || '40' }}
         run: python -m tests.accuracy.take_profile --api "$API_URL" --limit "$LIMIT" --out take-profile.json
 
+      - name: Trace their accidentals
+        if: ${{ inputs.what == 'accidentals' }}
+        env:
+          ENGINE_SAMPLES_KEY: ${{ secrets.ENGINE_SAMPLES_KEY }}
+          API_URL: ${{ vars.API_URL || 'https://api.notefusion.studio' }}
+          NF_ALLOW_NO_AUTH: "1"
+          LIMIT: ${{ inputs.limit || '40' }}
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python -m tests.accuracy.take_accidentals --api "$API_URL" --limit "$LIMIT" --out take-accidentals.json
+
       - name: Run the engine on them
-        if: ${{ inputs.what != 'profile' }}
+        if: ${{ inputs.what != 'profile' && inputs.what != 'accidentals' }}
         env:
           ENGINE_SAMPLES_KEY: ${{ secrets.ENGINE_SAMPLES_KEY }}
           API_URL: ${{ vars.API_URL || 'https://api.notefusion.studio' }}
@@ -89,4 +103,5 @@ jobs:
           path: |
             server/feedback-samples.json
             server/take-profile.json
+            server/take-accidentals.json
           if-no-files-found: ignore
