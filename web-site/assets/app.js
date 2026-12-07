@@ -4592,8 +4592,7 @@
     });
     // No percentage: a plain note, and only when there is something to do (assets/confidence.js).
     // This page does not mark individual notes, so the note never points at highlights.
-    var confNote = window.NfConfidence ? window.NfConfidence.note(result.overallConfidence, false) : null;
-    if (confNote) alertIn($("r-confidence"), "info", confNote); else hide($("r-confidence"));
+    hide($("r-confidence")); // no "hard to hear" line over the sheet (owner's call, 7 Dec 2026)
     renderWeak(result);
     renderReview(result);
     var trunc = $("r-truncated");
@@ -4927,9 +4926,6 @@
           span.appendChild(bEl); span.appendChild(iEl); td.appendChild(span);
           var beat = (r * 4 + b) * bpb + c * cellBeats;
           hymnCells.push({ el: bEl, beat: beat });
-          // Tap the note to fix it: the note is picked and the fix tool opens on it.
-          var idx = (result.notes || []).findIndex(function (n) { return Math.abs(n.startBeat - beat) < 1e-6; });
-          if (idx >= 0) span.addEventListener("click", function () { selectFixNote(idx); if (isPro()) openTool("fix-section"); });
         });
         tr.appendChild(td);
       });
@@ -5747,38 +5743,9 @@
   // it back and how to fix it: Pro's Fix a note and Trim for a free account, a member's own tools, tips for a cleaner one.
   // Signed-in accounts only (never a visitor's preview, a choir's shared sheet or a hymnbook version), once the plan is known.
   var weakNow = null;
-  function weakInput() {
-    if (!current) return null;
-    if (current.input) return current.input;
-    return current.from === "link" ? "link" : null;
-  }
-  function renderWeak(result) {
-    var W = window.NfWeakResult, box = $("r-weak");
-    var c = W && !guest && sub && current && current.kind !== "choir" && !result.hymn
-      ? W.card({
-          confidence: result.overallConfidence, pro: isPro(), input: weakInput(), mode: current.mode,
-          linked: !!(result.source || current.source), preview: !!(result.source && result.source.preview),
-          separated: !!result.separated, instruments: !!result.instruments
-        })
-      : null;
-    weakNow = c;
-    if (!c) { hide(box); return; }
-    hide($("r-confidence")); // the card says it, and what to do
-    $("weak-title").textContent = c.title;
-    $("weak-why").textContent = c.why;
-    $("weak-offer").textContent = c.offer;
-    c.proButton ? ($("weak-pro-label").textContent = c.proButton, show($("weak-pro"))) : hide($("weak-pro"));
-    c.fixButton ? ($("weak-fix-label").textContent = c.fixButton, show($("weak-fix"))) : hide($("weak-fix"));
-    $("weak-trim").hidden = !c.trim || !(window.NfTrim && window.NfTrim.available());
-    $("weak-tips-label").textContent = c.tipsButton;
-    var list = $("weak-tips");
-    list.innerHTML = "";
-    c.tips.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; list.appendChild(li); });
-    hide(list); $("weak-tips-btn").setAttribute("aria-expanded", "false");
-    show(box);
-    var sig = (current.jobId || current.savedId || "") + "|" + c.cause + "|" + (c.proButton ? "free" : "pro");
-    if (current.weakSeen !== sig) { current.weakSeen = sig; track("Weak result: shown", c.cause + (c.proButton ? "" : " · pro")); }
-  }
+
+  /** The weak-result card is not shown: the sheet comes first (owner's call, 7 Dec 2026). */
+  function renderWeak() { weakNow = null; hide($("r-weak")); }
   $("weak-pro").addEventListener("click", function () {
     track("Weak result: Pro tapped", weakNow ? weakNow.cause : null);
     openUpgrade("locked", "Fix every wrong note and trim the recording to the clean part with Pro.");
@@ -5854,24 +5821,8 @@
       }, function () { /* no piano: the Play button stays */ });
     } catch (e) { /* this browser cannot play audio */ }
   }
-  function renderReview(result) {
-    var box = $("r-review");
-    if (!box || !window.NfReviewUnsure) return;
-    var id = (current && (current.jobId || current.savedId)) || (result.hymn && result.hymn.slug) || "sheet";
-    if (reviewFor !== id) { reviewFor = id; reviewState = null; }
-    if (!reviewState) reviewState = window.NfReviewUnsure.create();
-    var i = window.NfReviewUnsure.next(reviewState, result.notes || []);
-    if (i < 0) { hide(box); return; }
-    var notes = result.notes || [], n = notes[i], lab = window.NfReviewUnsure.label(notes, i, result.key, result.timeSignature);
-    var total = window.NfReviewUnsure.flagged(notes).length, left = window.NfReviewUnsure.left(reviewState, notes);
-    reviewState.current = i;
-    $("review-title").textContent = "Check the notes we are least sure about";
-    $("review-why").textContent = lab.text + " is one of " + total + " notes we are least sure about" + (left > 1 ? " (" + left + " left)" : "") + ". Listen to it on the piano, then say if it sounds right or fix it.";
-    show(box);
-    if (!reviewState.shown) { reviewState.shown = true; track("Review unsure: shown", total + " notes"); }
-    // The note plays itself as each step opens, unless a tool is open on top of it.
-    if (!openToolId) playReviewNote(n, result.tempo);
-  }
+  /** Nor the "check the notes we are least sure about" steps (owner's call, 7 Dec 2026). */
+  function renderReview() { hide($("r-review")); }
   $("review-play").addEventListener("click", function () {
     if (!current || !current.result || !reviewState || reviewState.current < 0) return;
     playReviewNote(current.result.notes[reviewState.current], current.result.tempo);

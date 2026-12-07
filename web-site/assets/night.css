@@ -394,7 +394,7 @@ table.hymn, .chord-chip em, .sing-live, .mark { font-family: var(--font-mono); }
  * While a transcription runs and once its sheet is back, the greeting and the studio fold away
  * (body.is-focus): the work is the page. The sheet scrolls inside its own frame, the tools sit in one
  * row and open one at a time in a pop-up, so nothing below the music asks to be scrolled through. */
-body.is-focus #home, body.is-focus #studio { display: none; }
+body.is-focus #home, body.is-focus #studio, body.is-focus #home-recent, body.is-focus #home-tip { display: none; }
 
 /* ── Entrances: rise, once, then stay put ── */
 @keyframes nf-rise { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
@@ -805,7 +805,6 @@ body.has-tabbar .tabbar { view-transition-name: nf-tabbar; }
 
 
 /* Fix a note is Pro's for everyone not on Pro, a visitor's preview included (app.js TOOL_LOCKS). */
-body:not(.is-pro) .act-fix .act-lock { display: inline-block; }
 
 /* The weak-result card (assets/weak-result.js, app.js renderWeak): a coach's note in r-confidence's place, when a sheet
    did not come out clearly. Neutral, one gold button for a free account's Pro, a blue one for a member's own tools. */
@@ -827,7 +826,10 @@ body:not(.is-pro) .act-fix .act-lock { display: inline-block; }
 /* ── Home, as the phone's (owner's call, 7 Dec 2026): the day and a greeting, one big record button, the other ways in
    as three chips, the newest sheets; what is in a recording is asked after, in a sheet (#ask-dialog). ── */
 .home { text-align: left; padding-bottom: 6px; }
-.home .home-mark { display: none; }
+.home .home-mark, .home > .season-capped { display: none; } /* the season's cap wraps the mark: hide the box too */
+/* "Pro member" and the streak chip on one line under the greeting, their centres level and flush with the text. */
+.home .greeting-pro { margin: 14px 8px 0 0; vertical-align: middle; }
+.home .season-carols { margin: 10px 8px 0 0; } /* flush with the greeting, as the chips above */
 .home-date { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; font-weight: 500; }
 .home .greeting { margin: 0; }
 body:not(.guest) .home .home-sub:not(.home-sub-long) { display: none; }
