@@ -77,7 +77,7 @@ public sealed class BillingController : ApiControllerBase
     [HttpPost("checkout")]
     [EnableRateLimiting(AuthRateLimiting.Billing)]
     public async Task<IActionResult> Checkout(CheckoutBody body, CancellationToken ct)
-        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey, body.AutoRenew), ct));
+        => HandleResult(await _sender.Send(new InitiateCheckoutCommand(body.PlanId, body.Client, body.OfferKey, body.AutoRenew, body.UnlockJobId), ct));
 
     /// <summary>
     /// The https landing page hosted checkout returns the browser to, whose only job is to hand off to
@@ -164,9 +164,11 @@ public sealed class BillingController : ApiControllerBase
     /// (optional) asks for a live seasonal offer's price; 409 <c>BILLING_OFFER_ENDED</c> when it no longer applies.
     /// <c>AutoRenew</c> (website only, a plan whose <c>autoRenew</c> is true, never with an offer) opens a card
     /// subscription Bachs charges every cycle: 400 <c>BILLING_AUTO_RENEW_NOT_AVAILABLE</c> where it is not offered, 409
-    /// <c>BILLING_ALREADY_RENEWS</c> beside a plan of the same kind that already renews.
+    /// <c>BILLING_ALREADY_RENEWS</c> beside a plan of the same kind that already renews. <c>UnlockJobId</c> (optional, a song
+    /// purchase bought from a locked take) opens that take with one of its credits as the payment lands.
     /// </summary>
-    public sealed record CheckoutBody(Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false);
+    public sealed record CheckoutBody(
+        Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null);
 
     /// <summary>
     /// Body for a checkout's exit: seconds the payment page was open by the client's clock, and the one-tap reason

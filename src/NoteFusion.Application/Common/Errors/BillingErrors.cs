@@ -122,6 +122,19 @@ public static class BillingErrors
     }
 
     /// <summary>
+    /// Pay per song: an unlock tapped with no song credit left. The clients answer it with the one song and the pack.
+    /// </summary>
+    public static readonly Error NoSongCredits =
+        Error.Forbidden("BILLING_NO_SONG_CREDITS", "Buy this song to unlock it.");
+
+    /// <summary>
+    /// Pay per song: a checkout named a take to unlock that is open already (unlocked, whole or rough) or from before pay
+    /// per song. Refused before any row is written, so nobody pays to open what they can already see.
+    /// </summary>
+    public static readonly Error SongNotLocked =
+        Error.Conflict("SONG_NOT_LOCKED", "This song is already unlocked. There is nothing more to pay for it.");
+
+    /// <summary>
     /// Pay per song: a free account whose month's free part is used has sent its day's <see cref="PayPerSong.LockedPerDay"/>
     /// locked takes. Says when the next may be sent (<paramref name="nextUtc"/>, a day after the oldest of them) in the
     /// account's own <paramref name="timeZone"/>, or in UTC when none is known (<see cref="FreeTier.ResetWhen"/>).

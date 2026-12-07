@@ -85,7 +85,7 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
             .Where(p => (p.Interval == BillingInterval.NotesPack) == notes)
             .Where(p => (p.Interval == BillingInterval.CarolPack) == carols)
             .OrderBy(p => p.AmountMinor)
-            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
+            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats, null, false, p.Songs))
             .ToListAsync(ct);
 
         // Filtered here rather than in the query: the rule is a shared predicate the checkout handler also

@@ -68,11 +68,23 @@ internal static class PaymentFulfillment
         // One transcription bought: the ledger row is the whole effect. It records the money and is the credit
         // the free-tier gate counts (TrialUsage.CountBoughtAsync), so the unique (transaction, reason) index
         // that stops a double credit also stops a double grant. No membership is started or extended.
+        // Pay per song: the same row is plan.Songs song credits (the five-song pack, five), and a checkout that named a take
+        // (UnlockJobId, checked as the caller's own locked take when it opened) opens it with one of them here, in this same
+        // unit of work: one credit per take whatever else opens it (SongUnlock), so a tap racing this spends once.
         if (plan?.Interval == BillingInterval.Single)
         {
             db.LedgerEntries.Add(LedgerEntry.Create(
                 tx.UserId, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase,
                 tx.AmountMinor, tx.Currency, plan.Name, now));
+
+            if (tx.UnlockJobId is { } unlockJobId)
+            {
+                var job = await db.TranscriptionJobs
+                    .FirstOrDefaultAsync(j => j.JobId == unlockJobId && j.UserId == tx.UserId, ct);
+                // Open already (a tap with an earlier credit) or with no sheet: the credit stays on the account to spend.
+                if (job is not null && Transcriptions.SongUnlock.IsLocked(job) && Transcriptions.SongUnlock.HasSheet(job))
+                    await Transcriptions.SongUnlock.ApplyAsync(db, job, now, ct);
+            }
 
             return new Fulfillment(tx, verification, BillingInterval.Single, plan.Name, now)
             {

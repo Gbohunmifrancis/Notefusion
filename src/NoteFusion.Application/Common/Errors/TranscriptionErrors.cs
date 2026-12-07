@@ -22,6 +22,13 @@ public static class TranscriptionErrors
     public static readonly Error JobNotDone =
         Error.Conflict("TRANS_JOB_NOT_DONE", "The transcription job has not completed yet.");
 
+    /// <summary>
+    /// Pay per song: an unlock (tapped, or named at a checkout) of a take that has no finished sheet yet, still running or
+    /// failed. The code is <see cref="JobNotDone"/>'s; nothing is spent.
+    /// </summary>
+    public static readonly Error NothingToUnlockYet =
+        Error.Conflict("TRANS_JOB_NOT_DONE", "This song has no finished sheet to unlock yet. Nothing was spent.");
+
     public static readonly Error ServiceUnavailable =
         Error.Network("TRANS_SERVICE_UNAVAILABLE", "The transcription service is unavailable. Try again shortly.");
 

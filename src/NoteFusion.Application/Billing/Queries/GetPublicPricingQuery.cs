@@ -41,7 +41,7 @@ public sealed class GetPublicPricingQueryHandler : IRequestHandler<GetPublicPric
             .AsNoTracking()
             .Where(p => p.IsActive)
             .OrderBy(p => p.AmountMinor)
-            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
+            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats, null, false, p.Songs))
             .ToListAsync(ct);
         var offered = all.Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, priceAs)).Select(p => p.WithSongs()).ToList();
 

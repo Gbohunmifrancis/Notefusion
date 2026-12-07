@@ -1337,6 +1337,8 @@ export interface Plan {
   songsPerMonth?: number | null;
   /** "Renew automatically" may be ticked at this plan's website checkout (standard dollar Pro and choir). */
   autoRenew?: boolean;
+  /** Song credits a song purchase buys (pay per song): 1 for the one song, 5 for the pack; 1 elsewhere, absent from an older API. */
+  songs?: number;
 }
 
 /** Anonymous, location-resolved pricing used by the public website. */
@@ -1357,6 +1359,8 @@ export interface PublicPricing {
 export interface CheckoutRequest {
   planId: string;
   client?: string;
+  /** Pay per song: a song purchase bought from a locked take's Unlock opens that take (its job id) as the payment lands. */
+  unlockJobId?: string;
 }
 
 /**

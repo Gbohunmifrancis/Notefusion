@@ -14,9 +14,12 @@ namespace NoteFusion.Application.Billing.Dtos;
 /// The website may offer "Renew automatically" for this plan (a card subscription Bachs charges every cycle); false
 /// everywhere else, and always in the public pricing.
 /// </param>
+/// <param name="Songs">
+/// Song credits a song purchase buys (pay per song): 1 for the one song, 5 for the pack; 1 on every other plan.
+/// </param>
 public sealed record PlanDto(
     Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null,
-    int? SongsPerMonth = null, bool AutoRenew = false)
+    int? SongsPerMonth = null, bool AutoRenew = false, int Songs = 1)
 {
     /// <summary>The plan with <see cref="SongsPerMonth"/> filled in for Pro's monthly and yearly plans.</summary>
     public PlanDto WithSongs() =>

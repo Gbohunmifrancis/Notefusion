@@ -81,6 +81,12 @@ public sealed class SubmitTranscriptionRequest
 
     /// <summary>...to here (seconds): more than two seconds after <see cref="StartSeconds"/>, at most six minutes later.</summary>
     public double? EndSeconds { get; init; }
+
+    /// <summary>
+    /// Pay per song: the take a free account is trimming, a song it unlocked with a credit, which gets one Trim. Ignored for
+    /// Pro; else without it, or after that one, <see cref="StartSeconds"/> is refused <c>PRO_REQUIRED_TRIM</c>.
+    /// </summary>
+    public string? TrimOfJobId { get; init; }
 }
 
 /// <summary>JSON body for transcribing a song behind a streaming link.</summary>
@@ -153,7 +159,8 @@ public sealed class TranscriptionsController : ApiControllerBase
             Instruments: request.Instruments,
             SolfaPage: string.Equals(request.Notation, "solfa", StringComparison.OrdinalIgnoreCase),
             StartSeconds: request.StartSeconds,
-            EndSeconds: request.EndSeconds);
+            EndSeconds: request.EndSeconds,
+            TrimOfJobId: request.TrimOfJobId);
         var result = await _sender.Send(command, ct);
 
         if (result.IsFailure)
@@ -255,6 +262,16 @@ public sealed class TranscriptionsController : ApiControllerBase
     [HttpGet("jobs/{jobId}")]
     public async Task<IActionResult> GetJob(string jobId, [FromQuery] bool backing = true, CancellationToken ct = default)
         => HandleResult(await _sender.Send(new GetTranscriptionJobQuery(jobId, backing), ct));
+
+    /// <summary>
+    /// Pay per song: opens the take's whole sheet with one of the account's song credits, answered with the job as its GET
+    /// now reads it (the backing's bytes apart). A take that is not locked is answered as it is and spends nothing. 403
+    /// <c>BILLING_NO_SONG_CREDITS</c> with none left, 409 <c>TRANS_JOB_NOT_DONE</c> before it has a sheet, 404 for another
+    /// account's.
+    /// </summary>
+    [HttpPost("jobs/{jobId}/unlock")]
+    public async Task<IActionResult> UnlockSong(string jobId, CancellationToken ct)
+        => HandleResult(await _sender.Send(new UnlockSongCommand(jobId), ct));
 
     /// <summary>
     /// "Which hymn is it?" answered in the owner's words: the hymn among those the job's tune was offered that a typed
