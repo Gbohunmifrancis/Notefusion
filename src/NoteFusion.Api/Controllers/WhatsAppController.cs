@@ -28,19 +28,6 @@ public sealed class WhatsAppController : ApiControllerBase
     public async Task<IActionResult> Link([FromBody] LinkRequest request, CancellationToken ct)
         => HandleResult(await _sender.Send(new LinkWhatsAppCommand(request.Token ?? string.Empty), ct));
 
-    /// <summary>
-    /// A code to connect WhatsApp from this account (the app's Settings, the web's Account): <c>confirmCode</c>,
-    /// <c>confirmUrl</c> (the chat with "link 123456" typed in), <c>confirmByUtc</c>, <c>replaces</c>; 503
-    /// <c>WHATSAPP_OFF</c>, 422 <c>WHATSAPP_START_TOO_MANY</c>.
-    /// </summary>
-    [HttpPost("link/start")]
-    [EnableRateLimiting(AuthRateLimiting.Credentials)]
-    public async Task<IActionResult> Start(CancellationToken ct)
-    {
-        Response.Headers.CacheControl = "private, no-store";
-        return HandleResult(await _sender.Send(new StartWhatsAppLinkCommand(), ct));
-    }
-
     [HttpGet("me")]
     public async Task<IActionResult> Mine(CancellationToken ct)
     {
