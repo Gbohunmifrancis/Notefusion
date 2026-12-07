@@ -458,6 +458,25 @@ def fuse(reading: Reading | None, ours) -> Line | None:
     return replace(made, bpm=float(ours.tempo), origin=float(ours.beat_origin_sec) + bar_0 * step)
 
 
+def compared(reading: Reading | None, ours) -> str:
+    """How their line stood beside ours, in words for the job's log: the figures ``fuse`` decides on, so a day
+    of real songs shows how often their line is taken and how near the others came."""
+    if reading is None:
+        return "no reading"
+    if len(reading.beats) < 4 or len(reading.vocal) < MIN_NOTES:
+        return f"their line has {len(reading.vocal)} sung notes"
+    if not ours.notes:
+        return "ours wrote no notes"
+    spans = our_spans(ours)
+    reading = on_our_clock(reading, spans)
+    bpm = their_bpm(reading)
+    if level(bpm, float(ours.tempo)) is None:
+        return f"no tempo the two share (theirs {bpm:.0f} BPM, ours {float(ours.tempo):.0f})"
+    found = agreement(reading.vocal, spans)
+    return (f"same pitch class on {found.share:.0%} of {found.seconds:.0f}s both wrote a note; "
+            f"theirs {len(reading.vocal)} notes, ours {len(ours.notes)}")
+
+
 #: With no reading of ours to say the octave, a line whose middle note is this high is a lead sheet's
 #: register (they write a tune an octave up as often as not) and is brought down one.
 ALONE_HIGH_MEDIAN = 74
