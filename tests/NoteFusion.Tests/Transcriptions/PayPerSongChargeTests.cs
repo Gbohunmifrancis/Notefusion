@@ -89,7 +89,7 @@ public class PayPerSongChargeTests
         await JobCharge.ApplyAsync(h.Db, upload, Result(0.9), isPro: false, Now); // the other finish path, a moment later
         h.Db.SaveChanges();
 
-        Assert.True(counts); // a genuine finish
+        Assert.False(counts); // a locked take does not count for a referral (R11)
         foreach (var job in new[] { upload, link })
         {
             Assert.Null(job.TrialConsumedAtUtc);
@@ -115,9 +115,12 @@ public class PayPerSongChargeTests
             h.Db.TranscriptionJobs.Add(job);
             h.Db.SaveChanges();
 
-            await JobCharge.ApplyAsync(h.Db, job, Result(0.9), isPro: false, Now);
+            var counts = await JobCharge.ApplyAsync(h.Db, job, Result(0.9), isPro: false, Now);
+            var again = await JobCharge.ApplyAsync(h.Db, job, Result(0.9), isPro: false, Now); // the other finish path
             h.Db.SaveChanges();
 
+            Assert.True(counts); // the month's free part that came out well counts for a referral, once
+            Assert.False(again);
             Assert.NotNull(job.TrialConsumedAtUtc);
             Assert.Null(job.SongCreditConsumedAtUtc);
             Assert.False((await TrialUsage.ReadFreeTakeAsync(h.Db, user.Id, Phone, Now)).Available);
@@ -229,6 +232,56 @@ public class PayPerSongChargeTests
     }
 
     [Fact]
+    public async Task Refund_of_a_spent_pack_never_takes_a_single_bought_after_it()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var pack = Buy(h, user, songs: 5, Now.AddDays(-10));
+        Unlock(h, user, 5, Now.AddDays(-9));
+        Buy(h, user, songs: 1, Now.AddDays(-3));
+        RefundOf(h, user, pack, Now.AddDays(-1));
+
+        var credits = await TrialUsage.CountSongCreditsAsync(h.Db, user.Id, Now);
+
+        Assert.Equal((6, 5, 1), (credits.Bought, credits.Spent, credits.Remaining));
+    }
+
+    [Fact]
+    public async Task Refund_of_a_spent_pack_never_takes_a_single_bought_before_it()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        Buy(h, user, songs: 1, Now.AddDays(-10));
+        var pack = Buy(h, user, songs: 5, Now.AddDays(-9));
+        Unlock(h, user, 5, Now.AddDays(-8));
+        RefundOf(h, user, pack, Now.AddDays(-1));
+
+        var credits = await TrialUsage.CountSongCreditsAsync(h.Db, user.Id, Now);
+
+        Assert.Equal((6, 5, 1), (credits.Bought, credits.Spent, credits.Remaining));
+    }
+
+    [Fact]
+    public async Task Credit_on_a_job_that_fails_or_is_lost_comes_back()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        Buy(h, user, songs: 5, Now.AddDays(-1));
+        var failing = Job(h, user, SongAccess.Locked, Now.AddMinutes(-10));
+        failing.UnlockWithCredit(Now.AddMinutes(-9)); // unlocked while it runs: held
+        var lost = Job(h, user, SongAccess.Locked, Now - TrialUsage.HeldFor - TimeSpan.FromMinutes(5));
+        lost.UnlockWithCredit(Now - TrialUsage.HeldFor); // never answered, past its hold
+        h.Db.SaveChanges();
+        Assert.Equal(1, (await TrialUsage.CountSongCreditsAsync(h.Db, user.Id, Now)).Spent);
+
+        failing.Settle(null, Now);
+        h.Db.SaveChanges();
+
+        var credits = await TrialUsage.CountSongCreditsAsync(h.Db, user.Id, Now);
+        Assert.Equal((5, 0, 5), (credits.Bought, credits.Spent, credits.Remaining));
+    }
+
+    [Fact]
     public async Task Legacy_bought_transcriptions_carry_over_one_for_one()
     {
         using var h = new TestHarness(Now);
@@ -276,6 +329,25 @@ public class PayPerSongChargeTests
         h.Db.Plans.Add(plan);
         h.Db.Entry(plan).Property(p => p.Songs).CurrentValue = songs;
         return Pay(h, user, plan.Id, at);
+    }
+
+    /// <summary><paramref name="count"/> locked takes, read and unlocked with a credit from <paramref name="at"/>, a minute apart.</summary>
+    private static void Unlock(TestHarness h, User user, int count, DateTime at)
+    {
+        for (var i = 0; i < count; i++)
+        {
+            var job = Job(h, user, SongAccess.Locked, at.AddMinutes(i));
+            job.Settle(Json(0.9), at.AddMinutes(i));
+            job.UnlockWithCredit(at.AddMinutes(i).AddSeconds(30));
+        }
+        h.Db.SaveChanges();
+    }
+
+    private static void RefundOf(TestHarness h, User user, PaymentTransaction tx, DateTime at)
+    {
+        h.Db.LedgerEntries.Add(LedgerEntry.Create(
+            user.Id, tx.Id, LedgerDirection.Debit, LedgerEntryReason.Refund, tx.AmountMinor, tx.Currency, "Refund", at));
+        h.Db.SaveChanges();
     }
 
     private static PaymentTransaction BuyWithoutPlan(TestHarness h, User user, DateTime at) => Pay(h, user, Guid.NewGuid(), at);

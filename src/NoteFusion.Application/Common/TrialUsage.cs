@@ -171,9 +171,9 @@ public static class TrialUsage
     /// transcription from before pay per song is one credit, so those carry over one for one.
     /// </summary>
     /// <remarks>
-    /// A refund (a <see cref="LedgerEntryReason.Refund"/> debit against a purchase) takes back up to that purchase's songs,
-    /// only those still unspent when it came, replayed in order with the spends (<see cref="BoughtSpent"/>): one already spent
-    /// stays spent, and a later purchase is never spent on it. Every refund stays in the ledger as money either way.
+    /// A refund (a <see cref="LedgerEntryReason.Refund"/> debit against a purchase) takes back that purchase's songs still
+    /// unspent when it came, replayed in order with the spends (<see cref="BoughtSpent"/>), which draw on the newest purchase
+    /// with songs left: one already spent stays spent, and another purchase's songs, earlier or later, are never taken. Every refund stays in the ledger as money either way.
     /// </remarks>
     public static async Task<int> CountBoughtAsync(
         IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
@@ -202,25 +202,44 @@ public static class TrialUsage
         if (refunds.Count == 0)
             return bought;
 
+        // Each purchase keeps its own songs left: a spend draws on the newest purchase with one left, and a refund takes back
+        // only what is left of its own purchase, never another purchase's songs. So a pack bought, spent and refunded takes
+        // nothing from a single bought before or after it, and of two singles bought, one spent and one refunded, the spent
+        // one is the earlier. A spend with nothing left to draw on (it should not happen) is owed by the next purchase.
         const int Purchase = 0, Spend = 1, Refund = 2; // the order at one instant
         var spends = await BoughtSpent(db, userId, utcNow).ToListAsync(ct);
-        var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase, Songs: SongsOf(e.PaymentTransactionId)))
-            .Concat(spends.Select(at => (At: at, Kind: Spend, Songs: 1)))
-            .Concat(refunds.Select(e => (At: e.CreatedAtUtc, Kind: Refund, Songs: SongsOf(e.PaymentTransactionId))))
+        var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase, Payment: e.PaymentTransactionId))
+            .Concat(spends.Select(at => (At: at, Kind: Spend, Payment: Guid.Empty)))
+            .Concat(refunds.Select(e => (At: e.CreatedAtUtc, Kind: Refund, Payment: e.PaymentTransactionId)))
             .OrderBy(e => e.At)
             .ThenBy(e => e.Kind);
-        int unspent = 0, takenBack = 0;
-        foreach (var (_, kind, songs) in replay)
+        var left = new List<(Guid Payment, int Songs)>(); // purchases in the order they came, with their songs left
+        int owed = 0, takenBack = 0;
+        foreach (var (_, kind, payment) in replay)
         {
             if (kind == Purchase)
-                unspent += songs;
+            {
+                var songs = SongsOf(payment);
+                var paid = Math.Min(owed, songs);
+                owed -= paid;
+                left.Add((payment, songs - paid));
+            }
             else if (kind == Spend)
-                unspent--;
+            {
+                var i = left.FindLastIndex(p => p.Songs > 0);
+                if (i < 0)
+                    owed++;
+                else
+                    left[i] = (left[i].Payment, left[i].Songs - 1);
+            }
             else
             {
-                var back = Math.Min(songs, Math.Max(0, unspent));
-                unspent -= back;
-                takenBack += back;
+                var i = left.FindIndex(p => p.Payment == payment && p.Songs > 0);
+                if (i >= 0)
+                {
+                    takenBack += left[i].Songs;
+                    left[i] = (payment, 0);
+                }
             }
         }
         return bought - takenBack;
@@ -242,7 +261,8 @@ public static class TrialUsage
     /// Bought transcriptions (song credits) <paramref name="userId"/> has spent or is holding: its own jobs paid for with
     /// one, charged, or still running within <see cref="HeldFor"/> (a failed one settles uncharged and
     /// gives it back), and its pay-per-song jobs unlocked with one (<see cref="Core.Entities.TranscriptionJob.CreditUnlockedAtUtc"/>)
-    /// that did not read rough: a credit spent on a job whose read came back under the floor comes back by itself.
+    /// that have a result and did not read rough, or are still running within <see cref="HeldFor"/>: a credit spent on a job
+    /// whose read came back under the floor, failed or was lost comes back by itself.
     /// Per account only, unlike the free count: a purchase is never used up by another account on the same phone.
     /// </summary>
     public static Task<int> CountBoughtSpentAsync(
@@ -257,7 +277,9 @@ public static class TrialUsage
             .Where(j => j.UserId == userId
                         && ((j.PaidByCredit
                              && (j.TrialConsumedAtUtc != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)))
-                            || (j.CreditUnlockedAtUtc != null && j.LowAccuracyWaivedAtUtc == null)))
+                            || (j.CreditUnlockedAtUtc != null
+                                && j.LowAccuracyWaivedAtUtc == null
+                                && (j.ResultJson != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)))))
             .Select(j => j.CreditUnlockedAtUtc ?? j.CreatedAtUtc);
     }
 

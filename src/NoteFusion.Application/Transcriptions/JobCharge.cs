@@ -59,8 +59,9 @@ public static class JobCharge
                     job.ConsumeTrial(utcNow);
                 }
             }
-            // A locked take stamps nothing, so every look is "fresh": the referral's note is idempotent.
-            return fresh && job.LowAccuracyWaivedAtUtc is null;
+            // The referral counts the month's free part that came out well. A locked take does not count (nothing is paid
+            // or used by it), which also keeps a take that stamps nothing from being noted on every look.
+            return job.Access == SongAccess.FreePart && fresh && job.LowAccuracyWaivedAtUtc is null;
         }
 
         var free = job.IsTrial || (!isPro && !job.IsSong && !job.PaidByCredit);
