@@ -140,10 +140,12 @@ async def submit_transcription(
     instruments: bool = Form(False, description="Read the instruments, not the singer: the voice is taken out and the instrumental transcribed in the mode asked (melody: the band's lead line)"),
     start_seconds: float | None = Form(None, description="Pro's Trim: transcribe the recording from this point (seconds)"),
     end_seconds: float | None = Form(None, description="...up to this point (seconds); more than 2 s after the start, within the cap"),
+    free_part_seconds: float | None = Form(None, description="Also return the sheet cut to the notes that start before this many seconds of the recording (a free account's part)"),
 ) -> SubmitResponse:
     mode = _mode(mode)
     keyboard_transpose = _keyboard_transpose(keyboard_transpose)
     priority = _priority(priority)
+    free_part_seconds = _free_part_seconds(free_part_seconds)
     if max_seconds is not None and not 1.0 <= max_seconds <= settings.max_clip_seconds:
         raise HTTPException(422, f"max_seconds must be between 1 and {settings.max_clip_seconds:.0f}.")
     cap = settings.max_clip_seconds if max_seconds is None else max_seconds
@@ -203,7 +205,8 @@ async def submit_transcription(
                               song_seconds=song_seconds, separate=separate, audio_preview=audio_preview,
                               harmony=harmony, keyboard_transpose=keyboard_transpose,
                               no_voice_as_chords=no_voice_as_chords and mode == "melody",
-                              tuning=engine_tuning.clean(tuning), file_tags=tags, instruments=instruments)
+                              tuning=engine_tuning.clean(tuning), file_tags=tags, instruments=instruments,
+                              free_part_seconds=free_part_seconds)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
@@ -348,9 +351,18 @@ def _keyboard_transpose(value: int) -> int:
 
 def _priority(value: str) -> str:
     value = (value or "normal").strip().lower()
-    if value not in ("normal", "high", "preview", "studio"):
-        raise HTTPException(422, "priority must be 'normal', 'high', 'preview' or 'studio'")
+    if value not in ("normal", "high", "locked", "preview", "studio"):
+        raise HTTPException(422, "priority must be 'normal', 'high', 'locked', 'preview' or 'studio'")
     return value
+
+
+def _free_part_seconds(value: float | None) -> float | None:
+    """The free part's length (the sheet is also returned cut to the notes that start before it), 1 s to the clip cap."""
+    if value is None:
+        return None
+    if not math.isfinite(value) or not 1.0 <= value <= settings.max_clip_seconds:
+        raise HTTPException(422, f"free_part_seconds must be between 1 and {settings.max_clip_seconds:.0f}.")
+    return float(value)
 
 
 def _clean_time_signature(time_signature: str | None) -> str | None:
@@ -399,6 +411,7 @@ async def submit_link_transcription(
     end_seconds: float | None = Form(None, description="...up to this point (seconds); the song's end when absent"),
     tuning: str | None = Form(None, description="The API's tuned settings as JSON (app.pipeline.tuning.LIMITS)"),
     instruments: bool = Form(False, description="Read the instruments, not the singer (a sax intro, a guitar solo)"),
+    free_part_seconds: float | None = Form(None, description="Also return the sheet cut to the notes that start before this many seconds of the recording (a free account's part)"),
 ) -> SubmitResponse:
     """Transcribe the lead vocal of a song behind a YouTube, Spotify or Apple Music link, or with
     ``instruments`` its band with the voice taken out.
@@ -416,6 +429,7 @@ async def submit_link_transcription(
     if tempo is not None and not (20 <= tempo <= 400):
         raise HTTPException(422, "tempo must be between 20 and 400 BPM.")
     priority = _priority(priority)
+    free_part_seconds = _free_part_seconds(free_part_seconds)
     time_signature = _clean_time_signature(time_signature)
     key = _clean_key(key)
     url = (url or "").strip()
@@ -447,7 +461,8 @@ async def submit_link_transcription(
                                    max_seconds=cap, audio_preview=audio_preview, harmony=harmony,
                                    keyboard_transpose=keyboard_transpose,
                                    start_seconds=start_seconds, end_seconds=end_seconds,
-                                   tuning=engine_tuning.clean(tuning), instruments=instruments)
+                                   tuning=engine_tuning.clean(tuning), instruments=instruments,
+                                   free_part_seconds=free_part_seconds)
     except QueueFull:
         raise _queue_full()
     return SubmitResponse(job_id=job_id)
@@ -823,9 +838,11 @@ async def submit_score_transcription(
     from_page: bool = Form(False),
     page_words: str | None = Form(None),
     page_confidence: float | None = Form(None),
+    free_part_seconds: float | None = Form(None, description="Also return the sheet cut to the notes that start before this many seconds of the recording (a free account's part)"),
 ) -> SubmitResponse:
     # Checked before the upload is written, so a bad value cannot leave a temp file behind.
     priority = _priority(priority)
+    free_part_seconds = _free_part_seconds(free_part_seconds)
     if tempo is not None and not (20 <= tempo <= 400):
         raise HTTPException(422, "tempo must be between 20 and 400 BPM.")
     # A score the API read off a page (a photo of tonic solfa): its printed words name which hymn it is.
@@ -883,7 +900,8 @@ async def submit_score_transcription(
                                     correlation_id=_correlation_id(request),
                                     callback_url=callback_url, priority=priority,
                                     from_page=from_page, page_words=page_words or "",
-                                    page_confidence=page_confidence if from_page else None)
+                                    page_confidence=page_confidence if from_page else None,
+                                    free_part_seconds=free_part_seconds)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()

@@ -1092,6 +1092,10 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("UnlockJobId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1150,6 +1154,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Songs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.HasKey("Id");
 
@@ -2717,6 +2726,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ClaimedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClaimedJobId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -2726,6 +2738,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<string>("DeviceFingerprint")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<string>("FreePartJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("Ip")
                         .HasMaxLength(45)
@@ -2740,6 +2755,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("SourceTitle")
                         .HasMaxLength(300)
@@ -3371,6 +3389,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Access")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Artist")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
@@ -3404,6 +3427,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)")
                         .HasColumnName("folder");
+
+                    b.Property<string>("FreePartJson")
+                        .HasColumnType("text");
 
                     b.Property<bool>("FromLink")
                         .ValueGeneratedOnAdd()
@@ -3531,6 +3557,11 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("Access")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("AutoSavedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -3540,6 +3571,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("CreditUnlockedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("DeviceFingerprint")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -3547,6 +3581,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<string>("FailureCode")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<string>("FreePartJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("IdempotencyKey")
                         .HasMaxLength(200)

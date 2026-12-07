@@ -933,7 +933,7 @@ def test_a_visitors_preview_waits_behind_every_accounts_job(monkeypatch):
         queue.shutdown(wait=True)
 
 
-@pytest.mark.parametrize("priority, rank", [(PRIORITY_HIGH, 0), ("normal", 1), ("preview", 2), ("studio", 3)])
+@pytest.mark.parametrize("priority, rank", [(PRIORITY_HIGH, 0), ("normal", 1), ("locked", 2), ("preview", 3), ("studio", 4)])
 def test_a_song_waits_for_the_separation_in_its_own_lane(monkeypatch, priority, rank):
     from app.pipeline import separate
 

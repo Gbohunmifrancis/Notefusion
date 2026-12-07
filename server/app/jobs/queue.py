@@ -65,13 +65,16 @@ STATUS_FAILED = "failed"
 
 PRIORITY_HIGH = "high"
 PRIORITY_NORMAL = "normal"
+#: A free account's read of a whole take that is shown only in part until it is paid for (``free_part``): behind
+#: every job that is paid for or free to read in part, ahead of a visitor's preview.
+PRIORITY_LOCKED = "locked"
 #: A website visitor's preview (no account): behind every account's job, Pro or free, so a wave of
 #: visitors never makes a signed-in user wait.  The API caps how many wait at once.
 PRIORITY_PREVIEW = "preview"
 #: The publishing studio's songs (app/studio, admin only): behind every user's job, and started only
 #: while no other job is waiting or running (``_take``), so a user's transcription never queues behind one.
 PRIORITY_STUDIO = "studio"
-_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1, PRIORITY_PREVIEW: 2, PRIORITY_STUDIO: 3}
+_PRIORITY_RANK = {PRIORITY_HIGH: 0, PRIORITY_NORMAL: 1, PRIORITY_LOCKED: 2, PRIORITY_PREVIEW: 3, PRIORITY_STUDIO: 4}
 
 STAGE_QUEUED = "queued"
 STAGE_FETCHING = "fetching"
@@ -122,6 +125,9 @@ class Job:
     #: taken out) is transcribed in the job's mode — the band's lead line in melody mode, every note in
     #: poly, its chords in chords mode.  Asked for at submit (a sax intro, a guitar solo, a live band).
     instruments: bool = False
+    #: Asked at submit: the sheet also comes back cut to the notes that start before this many seconds of the
+    #: recording (``result.free_part``, ``app.pipeline.free_part``); None for a job that is shown whole.
+    free_part_seconds: float | None = None
     #: An upload's own title and artist tags (``file_tags``) and, when the route kept only its head, the whole
     #: file's length: what its published lyrics are looked up by (``_song_for_words``).
     file_tags: dict | None = None
@@ -261,16 +267,18 @@ class JobQueue:
                no_voice_as_chords: bool = False,
                tuning: dict[str, float] | None = None,
                file_tags: dict | None = None,
-               instruments: bool = False) -> str:
+               instruments: bool = False,
+               free_part_seconds: float | None = None) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
         job.instruments = instruments
+        job.free_part_seconds = free_part_seconds
         if self._journal is not None:
             audio_path = self._journal.keep(job.id, audio_path)
         self._journal_write(job, kind="upload", audio=str(audio_path), mode=mode, key=key, tempo=tempo,
                             time_signature=time_signature, song_seconds=song_seconds, separate=separate,
                             audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
                             no_voice_as_chords=no_voice_as_chords, tuning=tuning or None, file_tags=file_tags,
-                            instruments=instruments)
+                            instruments=instruments, free_part_seconds=free_part_seconds)
         logger.info("Job %s queued: mode=%s key=%s tempo=%s meter=%s priority=%s separate=%s harmony=%s transpose=%d%s%s",
                     job.id[:8], mode, key or "auto", tempo or "auto", time_signature or "auto",
                     job.priority, separate, harmony, keyboard_transpose,
@@ -293,14 +301,16 @@ class JobQueue:
                     start_seconds: float = 0.0,
                     end_seconds: float | None = None,
                     tuning: dict[str, float] | None = None,
-                    instruments: bool = False) -> str:
+                    instruments: bool = False,
+                    free_part_seconds: float | None = None) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
         job.instruments = instruments
+        job.free_part_seconds = free_part_seconds
         cap = float(max_seconds or settings.link_max_seconds)
         self._journal_write(job, kind="link", url=url, mode=mode, key=key, tempo=tempo, time_signature=time_signature,
                             max_seconds=cap, audio_preview=audio_preview, harmony=harmony,
                             keyboard_transpose=keyboard_transpose, start_seconds=start_seconds, end_seconds=end_seconds,
-                            tuning=tuning or None, instruments=instruments)
+                            tuning=tuning or None, instruments=instruments, free_part_seconds=free_part_seconds)
         logger.info("Link job %s queued: mode=%s cap=%.0fs section=%.0f-%s priority=%s harmony=%s%s%s",
                     job.id[:8], mode, cap, start_seconds, "end" if end_seconds is None else f"{end_seconds:.0f}",
                     job.priority, harmony, " instruments" if instruments else "", self._trail(job))
@@ -317,15 +327,18 @@ class JobQueue:
                      priority: str = PRIORITY_NORMAL,
                      from_page: bool = False,
                      page_words: str = "",
-                     page_confidence: float | None = None) -> str:
+                     page_confidence: float | None = None,
+                     free_part_seconds: float | None = None) -> str:
         """``from_page``: the score was read off a page by the API (a photo of tonic solfa), so it is checked and
         offered as a page this worker read is, ``page_words`` (the page's title and verse) naming its hymn and
         ``page_confidence`` how sure the page's reader was of it (0 to 1; None when it did not say)."""
         job = self._new_job(correlation_id, callback_url, priority)
+        job.free_part_seconds = free_part_seconds
         if self._journal is not None:
             score_path = self._journal.keep(job.id, score_path)
         self._journal_write(job, kind="score", score=str(score_path), key=key, tempo=tempo, time_signature=time_signature,
-                            from_page=from_page, page_words=page_words, page_confidence=page_confidence)
+                            from_page=from_page, page_words=page_words, page_confidence=page_confidence,
+                            free_part_seconds=free_part_seconds)
         logger.info("Score job %s queued: key=%s tempo=%s meter=%s%s%s",
                     job.id[:8], key or "auto", tempo or "auto", time_signature or "auto",
                     " from a page" if from_page else "", self._trail(job))
@@ -504,6 +517,7 @@ class JobQueue:
         """The job's body from its journal entry, or None when the entry cannot be run."""
         kind = record.get("kind")
         job.instruments = bool(record.get("instruments", False))
+        job.free_part_seconds = record.get("free_part_seconds")
         if kind == "link":
             return lambda: self._run_link(
                 job, str(record.get("url") or ""), record.get("mode") or "melody", record.get("key"), record.get("tempo"),
@@ -1089,6 +1103,7 @@ class JobQueue:
             self._trigger_webhook(job)
 
     def _done(self, job: Job, label: str) -> None:
+        _attach_free_part(job)
         job.status = STATUS_DONE
         job.progress = 1.0
         job.stage = None
@@ -1418,6 +1433,21 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=Non
             logger.warning("Job %s: lyrics failed: %r", job.id[:8], exc)
     if result.words:
         logger.info("Job %s: words, %d lines (%s)", job.id[:8], len(result.words["lines"]), result.words["source"])
+
+
+def _attach_free_part(job: Job) -> None:
+    """The sheet's free part (``app.pipeline.free_part``) on the result, when the submit asked for one: made once the
+    words are under the staff and the chords are in it, so the cut carries them.  Never a reason to fail the job: a
+    cut that cannot be made leaves the sheet whole, and the API (which holds back the paid part) is then told so by
+    the absence of ``free_part``."""
+    if job.free_part_seconds is None or job.result is None:
+        return
+    from app.pipeline import free_part
+
+    try:
+        job.result.free_part = free_part.cut(job.result, job.free_part_seconds)
+    except Exception as exc:  # noqa: BLE001 - the sheet stands without its cut
+        logger.warning("Job %s: the free part was not cut: %r", job.id[:8], exc)
 
 
 def _song_for_words(job: Job, clip_seconds: float) -> dict | None:

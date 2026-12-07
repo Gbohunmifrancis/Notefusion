@@ -97,9 +97,9 @@ class SeparationFailed(RuntimeError):
 _SESSION = None
 _SESSION_LOCK = threading.Lock()
 
-#: The queue's lanes as this module's waiting order: a Pro job's separation, a free account's, a
-#: visitor's preview, the studio's (``queue._PRIORITY_RANK``).
-RANK_HIGH, RANK_NORMAL, RANK_PREVIEW, RANK_STUDIO = 0, 1, 2, 3
+#: The queue's lanes as this module's waiting order: a Pro job's separation, a free account's, a free
+#: account's locked take's, a visitor's preview, the studio's (``queue._PRIORITY_RANK``).
+RANK_HIGH, RANK_NORMAL, RANK_LOCKED, RANK_PREVIEW, RANK_STUDIO = 0, 1, 2, 3, 4
 _rank: contextvars.ContextVar[int] = contextvars.ContextVar("nf_separate_rank", default=RANK_NORMAL)
 
 

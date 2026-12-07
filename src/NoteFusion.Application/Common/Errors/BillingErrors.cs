@@ -122,6 +122,16 @@ public static class BillingErrors
     }
 
     /// <summary>
+    /// Pay per song: a free account whose month's free part is used has sent its day's <see cref="PayPerSong.LockedPerDay"/>
+    /// locked takes. Says when the next may be sent (<paramref name="nextUtc"/>, a day after the oldest of them) in the
+    /// account's own <paramref name="timeZone"/>, or in UTC when none is known (<see cref="FreeTier.ResetWhen"/>).
+    /// </summary>
+    public static Error LockedTakesLimit(DateTime nextUtc, string? timeZone)
+        => Error.Forbidden("BILLING_LOCKED_TAKES_LIMIT",
+            $"You've sent {PayPerSong.LockedPerDay} songs to unlock today. You can send another on {FreeTier.ResetWhen(nextUtc, timeZone)}. "
+            + "Unlock one of them, or upgrade to Pro for every song in full.");
+
+    /// <summary>
     /// A free account with no bought transcription left asked for a song with the voice isolated. The free
     /// weekly ones cover hums and recordings only; a song takes a bought transcription, a choir seat or Pro.
     /// </summary>

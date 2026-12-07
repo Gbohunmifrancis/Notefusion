@@ -41,6 +41,12 @@ public sealed record TranscribeOptions
     public double? MaxSeconds { get; init; }
 
     /// <summary>
+    /// Pay per song: also return the sheet cut to the notes that start before this many seconds (the worker's
+    /// <c>free_part_seconds</c>), for a free account shown only that part until it spends a credit. Null asks for none.
+    /// </summary>
+    public double? FreePartSeconds { get; init; }
+
+    /// <summary>
     /// Where in the song (a link) or the recording (an upload sent again by Pro's Trim) to start, in seconds. Null (or 0)
     /// is the start. The part transcribed runs from here for <see cref="EndSeconds"/> or <see cref="MaxSeconds"/>,
     /// whichever is less.
@@ -112,7 +118,13 @@ public enum TranscribePriority
     High = 1,
 
     /// <summary>A website visitor's preview: behind every signed-in account's job, Pro or free.</summary>
-    Preview = 2
+    Preview = 2,
+
+    /// <summary>
+    /// A free account's take over its day's quota of free parts (pay per song): read in full, but behind every normal
+    /// job and ahead of a visitor's preview. Wire value "locked".
+    /// </summary>
+    Locked = 3
 }
 
 /// <summary>A note of the part a take is judged against, in beats.</summary>
@@ -332,7 +344,26 @@ public sealed record TranscriptionResultDto(
     /// </summary>
     FileTagsDto? FileTags = null,
     /// <summary>True when the sheet was read from the song's instruments rather than the singing, as the sender asked.</summary>
-    bool Instruments = false);
+    bool Instruments = false,
+    /// <summary>
+    /// Only when the submit asked for it (<see cref="TranscribeOptions.FreePartSeconds"/>) and a note starts inside it: the
+    /// sheet cut to its free part. Banked on the job beside the result (<c>TranscriptionJob.FreePartJson</c>), never kept in
+    /// the cached whole result.
+    /// </summary>
+    FreePartDto? FreePart = null);
+
+/// <summary>
+/// A finished sheet cut to the notes that start before <see cref="Seconds"/> of the recording, in the result's own
+/// shapes (the worker's <c>free_part</c>); <see cref="HiddenSeconds"/> is what of the take the cut leaves out.
+/// </summary>
+public sealed record FreePartDto(
+    double Seconds,
+    IReadOnlyList<NoteEventDto> Notes,
+    IReadOnlyList<string> SolfaLines,
+    string MusicXml,
+    SongLyricsDto? Words,
+    IReadOnlyList<ChordSymbolDto>? Chords,
+    double HiddenSeconds);
 
 /// <summary>An uploaded file's own title and artist tags; either may be absent.</summary>
 public sealed record FileTagsDto(string? Title, string? Artist);

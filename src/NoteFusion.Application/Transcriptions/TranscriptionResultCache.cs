@@ -29,7 +29,14 @@ public static class TranscriptionResultCache
     /// </para>
     /// </remarks>
     public static string Serialize(TranscriptionResultDto result)
-        => JsonSerializer.Serialize(result with { AudioPreviewBase64 = "", BackingAudioBase64 = "", HasBacking = false }, Options);
+        => JsonSerializer.Serialize(result with { AudioPreviewBase64 = "", BackingAudioBase64 = "", HasBacking = false, FreePart = null }, Options);
+
+    /// <summary>
+    /// The result's free part as the JSON banked on the job (<c>TranscriptionJob.FreePartJson</c>); null when the worker
+    /// returned none, which a reader treats as an empty free part, never as the whole sheet.
+    /// </summary>
+    public static string? SerializeFreePart(TranscriptionResultDto result)
+        => result.FreePart is { } part ? JsonSerializer.Serialize(part, Options) : null;
 
     /// <summary>
     /// Reads a cached result back, or null if the stored JSON cannot be understood — a row written by

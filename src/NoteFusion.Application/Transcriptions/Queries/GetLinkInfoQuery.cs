@@ -27,11 +27,16 @@ public sealed class GetLinkInfoQueryHandler : IRequestHandler<GetLinkInfoQuery, 
 
     private readonly IClientIpAddress? _ip;
 
+    /// <summary>Pay per song's switch (<c>Pricing__PayPerSong</c>).</summary>
+    private readonly PricingSettings _pricing;
+
     public GetLinkInfoQueryHandler(
         ITranscriptionApi api, IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock,
-        IDeviceFingerprint device, IClientIpAddress? ip = null)
+        IDeviceFingerprint device, IClientIpAddress? ip = null,
+        PricingSettings? pricing = null)
     {
         _ip = ip;
+        _pricing = pricing ?? new PricingSettings();
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -47,8 +52,8 @@ public sealed class GetLinkInfoQueryHandler : IRequestHandler<GetLinkInfoQuery, 
             return TranscriptionErrors.InvalidLink;
 
         // The whole song for Pro and for a free account with a bought transcription left (which the submit
-        // will spend on it); the preview's minute otherwise.
-        var wholeSong = await ProStatus.IsProAsync(_db, _clock, userId, ct);
+        // will spend on it); the preview's minute otherwise. With pay per song on, every account's take is read whole.
+        var wholeSong = _pricing.PayPerSong || await ProStatus.IsProAsync(_db, _clock, userId, ct);
         if (!wholeSong)
         {
             var country = await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);

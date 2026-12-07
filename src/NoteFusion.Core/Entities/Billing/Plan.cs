@@ -26,6 +26,9 @@ public class Plan : BaseEntity
     /// </summary>
     public int? ChoirSeats { get; private set; }
 
+    /// <summary>Songs a one-song purchase buys (1 for every <see cref="BillingInterval.Single"/> plan); meaningless for the others.</summary>
+    public int Songs { get; private set; } = 1;
+
     /// <summary>True for a choir plan (see <see cref="ChoirSeats"/>).</summary>
     public bool IsChoir => ChoirSeats is not null;
 

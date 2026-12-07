@@ -183,6 +183,18 @@ class LyricsDto(ApiModel):
     source: str = "heard"
 
 
+class FreePartDto(ApiModel):
+    """A finished sheet cut to the notes that start before ``seconds`` of the recording (``app.pipeline.free_part``),
+    in the result's own shapes; ``hidden_seconds`` is what of the take the cut leaves out (0 when it is all there)."""
+    seconds: float
+    notes: list[NoteEventDto]
+    solfa_lines: list[str]
+    musicxml: str
+    words: LyricsDto | None = None
+    chords: list[ChordDto] | None = None
+    hidden_seconds: float = 0.0
+
+
 class ResultDto(ApiModel):
     key: str
     key_confidence: float
@@ -249,6 +261,8 @@ class ResultDto(ApiModel):
     file_tags: FileTagsDto | None = None
     # True when the sheet was read from the song's instruments, the voice taken out, as the sender asked.
     instruments: bool | None = None
+    # Only when the submit asked ``free_part_seconds``: the sheet cut to its first seconds, for a free account.
+    free_part: FreePartDto | None = None
 
 
 class IdentifiedHymnDto(ApiModel):

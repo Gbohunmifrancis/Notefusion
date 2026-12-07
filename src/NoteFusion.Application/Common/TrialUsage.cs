@@ -229,6 +229,54 @@ public static class TrialUsage
     }
 
     /// <summary>
+    /// Pay per song (<see cref="PayPerSong"/>): whether the month's free part is still to be had by <paramref name="userId"/>,
+    /// and how many locked takes it has sent in the last day. Both counted per account, inbox and device, like the week's
+    /// free one: the month's take is a <see cref="SongAccess.FreePart"/> job made since <see cref="FreeTier.MonthStart"/>
+    /// that was charged (<see cref="Core.Entities.TranscriptionJob.TrialConsumedAtUtc"/>, a take that came out well) or is
+    /// still running within <see cref="HeldFor"/>; a failed one, a rough one (waived) or one lost past its hold does not use
+    /// it. A locked take counts for a day after it was sent unless it failed (settled with no result) or was lost.
+    /// </summary>
+    /// <param name="deviceFingerprint">The caller's device; null counts the account and its inbox only.</param>
+    /// <param name="accounts"><see cref="MailboxAccountsAsync"/> when the caller has already read it; null reads it here.</param>
+    public static async Task<FreeTakeAllowance> ReadFreeTakeAsync(
+        IApplicationDbContext db, Guid userId, string? deviceFingerprint, DateTime utcNow, CancellationToken ct = default,
+        IReadOnlyCollection<Guid>? accounts = null)
+    {
+        accounts ??= await MailboxAccountsAsync(db, userId, ct);
+        var mine = deviceFingerprint is null
+            ? db.TranscriptionJobs.Where(j => accounts.Contains(j.UserId))
+            : db.TranscriptionJobs.Where(j => accounts.Contains(j.UserId) || j.DeviceFingerprint == deviceFingerprint);
+
+        var month = FreeTier.MonthStart(utcNow);
+        var held = utcNow - HeldFor;
+        var taken = await mine.AnyAsync(
+            j => j.Access == SongAccess.FreePart
+                 && j.CreatedAtUtc >= month
+                 && (j.TrialConsumedAtUtc != null
+                     || (j.SettledAtUtc == null && j.CreatedAtUtc >= held)),
+            ct);
+
+        var day = utcNow - LockedDay;
+        var locked = await mine
+            .Where(j => j.Access == SongAccess.Locked
+                        && j.CreatedAtUtc >= day
+                        && ((j.SettledAtUtc == null && j.CreatedAtUtc >= held)
+                            || (j.SettledAtUtc != null && j.ResultJson != null)))
+            .OrderBy(j => j.CreatedAtUtc)
+            .Select(j => j.CreatedAtUtc)
+            .ToListAsync(ct);
+
+        // The day is rolling: the cap lifts when enough of the counted ones are a day old.
+        DateTime? next = locked.Count >= PayPerSong.LockedPerDay
+            ? locked[locked.Count - PayPerSong.LockedPerDay] + LockedDay
+            : null;
+        return new FreeTakeAllowance(!taken, FreeTier.NextMonth(utcNow), locked.Count, next);
+    }
+
+    /// <summary>How long a locked take counts against <see cref="PayPerSong.LockedPerDay"/>: a rolling day.</summary>
+    public static readonly TimeSpan LockedDay = TimeSpan.FromDays(1);
+
+    /// <summary>
     /// The whole allowance as one account on one handset sees it: the free ones (per account, inbox and device)
     /// and the bought ones (per account), each with what is spent or held. One read for the submit gates,
     /// the link lookup and the app's count, so none of them can disagree about what is left.
@@ -257,6 +305,15 @@ public static class TrialUsage
         return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow), trial);
     }
 }
+
+/// <summary>
+/// A free account's pay-per-song allowance (<see cref="TrialUsage.ReadFreeTakeAsync"/>).
+/// </summary>
+/// <param name="Available">The month's free part is still to be had: the next take is shown its first seconds.</param>
+/// <param name="ResetsAtUtc">When the month's free part comes back (<see cref="FreeTier.NextMonth"/>).</param>
+/// <param name="LockedToday">Locked takes sent in the last day that still count against <see cref="PayPerSong.LockedPerDay"/>.</param>
+/// <param name="NextLockedAtUtc">With the day's locked takes all used, when the next one may be sent; null otherwise.</param>
+public sealed record FreeTakeAllowance(bool Available, DateTime ResetsAtUtc, int LockedToday, DateTime? NextLockedAtUtc = null);
 
 /// <summary>
 /// One account's free-tier allowance, in two pools: <see cref="Free"/> hummed or recorded transcriptions a

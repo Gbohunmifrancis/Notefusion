@@ -1358,6 +1358,9 @@ class TranscriptionResult:
     file_tags: dict | None = None
     # Read from the song's instruments with the voice taken out, at the sender's asking (``Job.instruments``).
     instruments: bool = False
+    # Only when the submit asked ``free_part_seconds``: the sheet cut to the notes that start before them, with its
+    # own solfa lines, staff, words and chords (``app.pipeline.free_part.cut``); None otherwise.
+    free_part: dict | None = None
 
 
 # ── Key name helpers ──────────────────────────────────────────────────────────

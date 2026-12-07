@@ -65,6 +65,16 @@ public static class FreeTier
     public static DateTime NextReset(DateTime utcNow) => WeekStart(utcNow).AddDays(7);
 
     /// <summary>
+    /// Pay per song (<see cref="PayPerSong"/>): the start of the month <paramref name="utcNow"/> falls in, 00:00 UTC on the
+    /// 1st, for everyone. A free account's first take since then is its free part.
+    /// </summary>
+    public static DateTime MonthStart(DateTime utcNow)
+        => new(utcNow.Year, utcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>When the month <paramref name="utcNow"/> falls in ends and the month's free part comes back, in UTC.</summary>
+    public static DateTime NextMonth(DateTime utcNow) => MonthStart(utcNow).AddMonths(1);
+
+    /// <summary>
     /// When the free ones come back (<paramref name="resetUtc"/>, from <see cref="NextReset"/>), as a sentence says
     /// it after "on": "Friday at 5pm" in a London winter, "Friday at 1pm" in a New York summer, "Saturday at 3am" in a
     /// Sydney winter, in the account's own <paramref name="timeZone"/> (<c>users.TimeZone</c>, an IANA name or offset). With no zone
