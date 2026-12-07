@@ -76,6 +76,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
 
     private readonly IClientIpAddress? _ip;
 
+    /// <summary>Pay per song's switch (<c>Pricing__PayPerSong</c>).</summary>
+    private readonly PricingSettings _pricing;
+
     public SubmitTranscriptionCommandHandler(
         ITranscriptionApi api,
         IApplicationDbContext db,
@@ -88,9 +91,11 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         ISolfaPageReader? solfaPages = null,
         IBackingStorage? samples = null,
         Microsoft.Extensions.Logging.ILogger<SubmitTranscriptionCommandHandler>? logger = null,
-        IClientIpAddress? ip = null)
+        IClientIpAddress? ip = null,
+        PricingSettings? pricing = null)
     {
         _ip = ip;
+        _pricing = pricing ?? new PricingSettings();
         _solfaPages = solfaPages;
         _samples = samples;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SubmitTranscriptionCommandHandler>.Instance;
@@ -214,6 +219,10 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         var trial = false;
         var trialAddress = FreeTrial.HashAddress(_ip?.Current);
         Guid? choirPool = null;
+        // Pay per song (PayPerSong): read once, so the gate and the row agree. Off, nothing below changes.
+        var payPerSong = _pricing.PayPerSong;
+        // What the job's owner may see of its sheet, stamped on the row; null (Legacy) with the switch off.
+        SongAccess? songAccess = null;
 
         // Where this account's Pro comes from, read before the lease because it names the choir whose song
         // pool the lease must also cover.
@@ -258,7 +267,26 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             isPro = access!.IsPro;
             metered = !isPro;
 
-            if (metered)
+            if (metered && payPerSong)
+            {
+                // Pay per song: every take is read whole, a song or not. The month's first is its free part, the rest
+                // locked until a song credit opens them, at most PayPerSong.LockedPerDay of those a day. Counted per
+                // account, inbox and handset under this lease, so two at once cannot both be the month's take; with no
+                // handset named every new account on a phone would be a fresh month, so none is taken.
+                if (fingerprint is null)
+                    return (TranscriptionErrors.DeviceRequired, false);
+                var take = await TrialUsage.ReadFreeTakeAsync(_db, userId, fingerprint, _clock.UtcNow, cancellationToken);
+                if (take.Available)
+                    songAccess = SongAccess.FreePart;
+                else if (take.LockedToday >= PayPerSong.LockedPerDay)
+                {
+                    var zone = await _db.Users.Where(u => u.Id == userId).Select(u => u.TimeZone).FirstOrDefaultAsync(cancellationToken);
+                    return (BillingErrors.LockedTakesLimit(take.NextLockedAtUtc ?? _clock.UtcNow + TrialUsage.LockedDay, zone), false);
+                }
+                else
+                    songAccess = SongAccess.Locked;
+            }
+            else if (metered)
             {
                 // Successful generations, not saved rows. Counting Transcriptions meant deleting one
                 // handed the free slot back, so the limit was avoidable by anyone who noticed. And counted
@@ -328,7 +356,12 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                     return (Result.Failure<string>(pool.Error), false);
                 choirPool = pool.Value.ChoirId;
             }
+
+            // Pro (a choir seat and a gift included) sees every sheet whole, under today's rules otherwise.
+            if (isPro && payPerSong)
+                songAccess = SongAccess.Whole;
         }
+        var partOnly = songAccess is SongAccess.FreePart or SongAccess.Locked;
         // Normalise the optional key override:
         //   • null / whitespace        → treat as "no override"
         //   • "Auto" / "auto" / "none" → treat as "no override" (mobile UI default)
@@ -361,10 +394,15 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             Instruments = request.Instruments && request.Separate && !isScore,
             // Pro reads the whole file up to fifteen minutes, as it does a linked song, and so do a trial transcription and one
             // paid for with a bought transcription; the week's free one reads its first minute.
-            MaxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
+            // Pay per song reads every take whole too: what is shown of it is decided after.
+            MaxSeconds = isPro || trial || paidByCredit || partOnly ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
             // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's, and a free
-            // one a fast-lane ad was watched for.
-            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal,
+            // one a fast-lane ad was watched for. A locked take waits behind every other account's.
+            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High
+                : songAccess == SongAccess.Locked ? TranscribePriority.Locked
+                : TranscribePriority.Normal,
+            // The sheet cut to its free part comes back beside the whole, for a take not shown whole.
+            FreePartSeconds = partOnly ? PayPerSong.FreeSeconds : null,
             StartSeconds = trimmed ? request.StartSeconds ?? 0 : null,
             EndSeconds = trimmed ? request.EndSeconds : null,
         };
@@ -427,11 +465,13 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 await _devices.RecordAsync(fingerprint, owner, cancellationToken);
             }
 
-            var row = (isPro || trial) && request.Separate && !isScore
+            var row = (isPro || trial || partOnly) && request.Separate && !isScore
                 ? TranscriptionJob.RecordSong(submitted.Value, owner, _clock.UtcNow, fingerprint, choirPool, wasPro: isPro)
                 : TranscriptionJob.Record(submitted.Value, owner, _clock.UtcNow, fingerprint, paidByCredit);
             if (trial)
                 row.StartTrial(trialAddress);
+            if (songAccess is { } stamp)
+                row.StampAccess(stamp);
             row.KeyBy(idempotencyKey);
             // A page by its printed title; an uploaded song by its file's name until its tags (read by the worker) say better.
             row.NameFromPage(isScore ? pageTitle : Library.SongNames.FromFileName(request.FileName));

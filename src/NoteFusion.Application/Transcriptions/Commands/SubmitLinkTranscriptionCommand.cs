@@ -54,6 +54,9 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
 
     private readonly IClientIpAddress? _ip;
 
+    /// <summary>Pay per song's switch (<c>Pricing__PayPerSong</c>).</summary>
+    private readonly PricingSettings _pricing;
+
     public SubmitLinkTranscriptionCommandHandler(
         ITranscriptionApi api,
         IApplicationDbContext db,
@@ -62,9 +65,11 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         IDeviceFingerprint device,
         Activity.ActivityRecorder activity,
         IQuotaGate gate,
-        IClientIpAddress? ip = null)
+        IClientIpAddress? ip = null,
+        PricingSettings? pricing = null)
     {
         _ip = ip;
+        _pricing = pricing ?? new PricingSettings();
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -130,12 +135,34 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         var trial = false;
         var trialAddress = FreeTrial.HashAddress(_ip?.Current);
         Guid? choirPool = null;
+        // Pay per song (PayPerSong): read once, so the gate and the row agree. Off, nothing below changes.
+        var payPerSong = _pricing.PayPerSong;
+        SongAccess? songAccess = null;
         if (isPro)
         {
             var pool = await SongGate.CheckAsync(_db, access, userId, _clock.UtcNow, ct);
             if (pool.IsFailure)
                 return Result.Failure<string>(pool.Error);
             choirPool = pool.Value.ChoirId;
+            if (payPerSong)
+                songAccess = SongAccess.Whole;
+        }
+        else if (payPerSong)
+        {
+            // Pay per song: the whole song is read, as any take is; the month's first is its free part, the rest locked
+            // (SubmitTranscriptionCommand reads the same allowance under the same lease). No preview, no bought one spent.
+            if (fingerprint is null)
+                return TranscriptionErrors.DeviceRequired;
+            var take = await TrialUsage.ReadFreeTakeAsync(_db, userId, fingerprint, _clock.UtcNow, ct);
+            if (take.Available)
+                songAccess = SongAccess.FreePart;
+            else if (take.LockedToday >= PayPerSong.LockedPerDay)
+            {
+                var zone = await _db.Users.Where(u => u.Id == userId).Select(u => u.TimeZone).FirstOrDefaultAsync(ct);
+                return BillingErrors.LockedTakesLimit(take.NextLockedAtUtc ?? _clock.UtcNow + TrialUsage.LockedDay, zone);
+            }
+            else
+                songAccess = SongAccess.Locked;
         }
         else
         {
@@ -156,7 +183,8 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             }
         }
 
-        var maxSeconds = isPro || trial || paidByCredit ? SongCredits.ProMaxSeconds : SongCredits.FreePreviewSeconds;
+        var partOnly = songAccess is SongAccess.FreePart or SongAccess.Locked;
+        var maxSeconds = isPro || trial || paidByCredit || partOnly ? SongCredits.ProMaxSeconds : SongCredits.FreePreviewSeconds;
         var section = await SongSections.ChooseAsync(_api, url, request.StartSeconds, request.EndSeconds, maxSeconds, ct);
         if (section.IsFailure)
             return Result.Failure<string>(section.Error);
@@ -170,8 +198,11 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
             Key = key,
             Tempo = request.Tempo,
             TimeSignature = meter,
-            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High : TranscribePriority.Normal,
+            Priority = isPro || trial || fastLane is not null ? TranscribePriority.High
+                : songAccess == SongAccess.Locked ? TranscribePriority.Locked
+                : TranscribePriority.Normal,
             MaxSeconds = maxSeconds,
+            FreePartSeconds = partOnly ? PayPerSong.FreeSeconds : null,
             StartSeconds = section.Value.StartSeconds,
             EndSeconds = section.Value.EndSeconds,
             AudioPreview = request.AudioPreview,
@@ -190,6 +221,8 @@ public sealed class SubmitLinkTranscriptionCommandHandler : IRequestHandler<Subm
         var row = TranscriptionJob.RecordLink(submitted.Value, userId, _clock.UtcNow, fingerprint, isPro, paidByCredit, choirPool);
         if (trial)
             row.StartTrial(trialAddress);
+        if (songAccess is { } stamp)
+            row.StampAccess(stamp);
         _db.TranscriptionJobs.Add(row);
         fastLane?.MarkUsed(_clock.UtcNow);
         await _db.SaveChangesAsync(ct);
