@@ -827,7 +827,10 @@ body:not(.is-pro) .act-fix .act-lock { display: inline-block; }
 /* ── Home, as the phone's (owner's call, 7 Dec 2026): the day and a greeting, one big record button, the other ways in
    as three chips, the newest sheets; what is in a recording is asked after, in a sheet (#ask-dialog). ── */
 .home { text-align: left; padding-bottom: 6px; }
-.home .home-mark { display: none; }
+.home .home-mark, .home > .season-capped { display: none; } /* the season's cap wraps the mark: hide the box too */
+/* "Pro member" and the streak chip on one line under the greeting, their centres level and flush with the text. */
+.home .greeting-pro { margin: 14px 8px 0 0; vertical-align: middle; }
+.home .season-carols { margin: 10px 8px 0 0; } /* flush with the greeting, as the chips above */
 .home-date { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; font-weight: 500; }
 .home .greeting { margin: 0; }
 body:not(.guest) .home .home-sub:not(.home-sub-long) { display: none; }
