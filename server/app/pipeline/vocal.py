@@ -1427,7 +1427,7 @@ def settle_lone(
     A singer who means an accidental sings it again when the phrase comes round; one that
     appears once among a dozen notes or more is a note sung off.  It stays when it was plainly
     meant: held ``LONE_KEEP_SEC``, within ``LONE_KEEP_IN_TUNE`` of its semitone and steady
-    (``LONE_KEEP_STABILITY``), a minor tune's se (``minor``), which is expected, or a passing
+    (``LONE_KEEP_STABILITY``), a minor tune's ba or se (``minor``), which are expected, or a passing
     or neighbour tone (``_chromatic_step``), which as a scale tone would only repeat the note
     beside it, or one reached by a step that leads on a semitone (``_leading_step``: m fe s,
     d' ta l), as hymn tunes write them.  Takes under ``LONE_MIN_NOTES`` are returned as they are.
@@ -1439,7 +1439,7 @@ def settle_lone(
     once = {step for step in set(steps) if not _SCALE_MEMBER[root, (root + step) % 12] and steps.count(step) == 1}
     for i, step in enumerate(steps):
         n = out[i]
-        if step not in once or (minor and step == 8) or _chromatic_step(tuned, i, n) or _leading_step(tuned, i, n):
+        if step not in once or (minor and step in (6, 8)) or _chromatic_step(tuned, i, n) or _leading_step(pitches, i, n):
             continue
         meant = (durations[i] >= LONE_KEEP_SEC and abs(tuned[i] - n) <= LONE_KEEP_IN_TUNE
                  and (stabilities is None or stabilities[i] >= LONE_KEEP_STABILITY))
