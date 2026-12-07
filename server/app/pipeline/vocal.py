@@ -430,9 +430,10 @@ def condition(y: np.ndarray, sr: int = SAMPLE_RATE) -> np.ndarray:
     return y.astype(np.float32)
 
 
-def track(y: np.ndarray, sr: int = SAMPLE_RATE) -> Contour:
+def track(y: np.ndarray, sr: int = SAMPLE_RATE, song: bool = False) -> Contour:
     """f0 contour (SwiftF0 ONNX when enabled/available, else two-pass pyin) with a loudness-gated
-    voicing decision, frame RMS, and vocal-band spectral-flux onset strength."""
+    voicing decision, frame RMS, and vocal-band spectral-flux onset strength.  ``song`` (a song's
+    separated vocal) picks ``settings.song_f0_backend``, a voice alone ``settings.f0_backend``."""
     import librosa
 
     from app.config import settings
@@ -447,7 +448,7 @@ def track(y: np.ndarray, sr: int = SAMPLE_RATE) -> Contour:
     n_base = min(rms.size, rms_fast.size, onset.size)
     target_times = librosa.frames_to_time(np.arange(n_base), sr=sr, hop_length=HOP)
 
-    backend = settings.f0_backend
+    backend = settings.song_f0_backend if song else settings.f0_backend
     neural = neural_f0.track_neural(y, sr, target_times, FMIN_HZ, FMAX_HZ) if backend != "pyin" else None
     if neural is not None and backend in ("swiftf0", "auto"):
         f0, vprob = neural
@@ -1601,7 +1602,7 @@ def analyse(y: np.ndarray, sr: int = SAMPLE_RATE, contour: Contour | None = None
     is run on the conditioned audio.  ``song`` says the voice is a song's, separated from
     its band, whose singer's slides onto notes are folded into them (``absorb_scoops``).
     """
-    raw = contour if contour is not None else track(condition(y, sr), sr)
+    raw = contour if contour is not None else track(condition(y, sr), sr, song=song)
     c = smooth(raw)
     # Segmentation is tuning-free — every band is relative to the note's own pitch — so
     # the offset is read off the notes it finds, which are vibrato-free medians.

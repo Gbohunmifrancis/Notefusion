@@ -130,11 +130,8 @@ def track_neural(
     fmin: float,
     fmax: float,
 ) -> tuple[np.ndarray, np.ndarray] | None:
-    """Return ``(f0_hz, voiced_prob)`` aligned to ``target_times``, or ``None`` to use pYIN."""
-    from app.config import settings
-
-    if settings.f0_backend == "pyin":
-        return None
+    """Return ``(f0_hz, voiced_prob)`` aligned to ``target_times``, or ``None`` to use pYIN.  Whether to ask
+    is the caller's choice (``vocal.track``: a song stem's backend or a voice alone's)."""
     det = _load_swiftf0()
     if det is None or target_times.size == 0:
         return None

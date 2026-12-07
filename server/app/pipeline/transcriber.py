@@ -3344,7 +3344,7 @@ def _segment_vocal(
     track when the caller has it already (the singing assessment's, rapped sections unvoiced).
     """
     try:
-        raw = contour if contour is not None else vocal.track(vocal.condition(y, sr), sr)
+        raw = contour if contour is not None else vocal.track(vocal.condition(y, sr), sr, song=song)
     except Exception as exc:  # noqa: BLE001 - the fallback paths still exist
         print(f"[notefusion] vocal engine: pyin failed ({exc}); falling back", flush=True)
         return [], None, None
@@ -6050,7 +6050,7 @@ def _transcribe_wav(
     song_contour: "vocal.Contour | None" = None
     if voice_steps and settings.song_rap:
         try:
-            song_contour = vocal.track(vocal.condition(y, sr), sr)
+            song_contour = vocal.track(vocal.condition(y, sr), sr, song=True)
             singing_report = singing.assess(song_contour)
             if singing_report.rapped and singing_report.sung_seconds >= singing.MIN_SUNG_SECONDS_TO_MASK:
                 y = singing.mask(y, sr, singing_report.sections)
