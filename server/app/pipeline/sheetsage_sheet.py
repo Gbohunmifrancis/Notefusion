@@ -429,23 +429,15 @@ def fuse(reading: Reading | None, ours) -> Line | None:
     share, or a line that is not the one we heard (``accepted``).  Their notes, set on our clock, are laid on
     our beats in our meter; where the bar starts is theirs when their bar lines agree on a place in ours
     (``bar_phase``)."""
-    if reading is None or len(reading.beats) < 4 or not ours.notes:
+    if reading is None or len(reading.beats) < 4 or len(reading.vocal) < MIN_NOTES or not ours.notes:
         return None
     spans = our_spans(ours)
-    # Their sung line; or the line they wrote as an instrument's, when that is the singer we heard (a voice
-    # they did not take for one: the song bench's synthetic singer is written there, note for note).
-    for candidate in (reading, replace(reading, vocal=reading.instrumental)):
-        if len(candidate.vocal) < MIN_NOTES:
-            continue
-        candidate = on_our_clock(candidate, spans)
-        factor = level(their_bpm(candidate), float(ours.tempo))
-        if factor is None:
-            continue
-        found = agreement(candidate.vocal, spans)
-        if accepted(found, len(candidate.vocal), len(ours.notes)):
-            reading = candidate
-            break
-    else:
+    reading = on_our_clock(reading, spans)
+    factor = level(their_bpm(reading), float(ours.tempo))
+    if factor is None:
+        return None
+    found = agreement(reading.vocal, spans)
+    if not accepted(found, len(reading.vocal), len(ours.notes)):
         return None
     grid = _our_quarters(ours, reading.vocal[-1][1])
     # The meter is ours (theirs wrote a 3/4 song in 2/4; ours had every one of those songs right), and where

@@ -264,15 +264,10 @@ class TestFuse:
         assert fused.fuse(None, _ours()) is None
         assert fused.fuse(_reading(pitches=TUNE[:3]), _ours()) is None
 
-    def test_a_voice_they_wrote_as_an_instrument_is_still_the_line(self):
+    def test_a_line_they_wrote_as_an_instruments_is_not_the_singers(self):
+        # Their second line holds whatever leads the band as well; a song with no sung line of theirs stays ours.
         heard = _reading()
-        as_instrument = replace(heard, vocal=(), instrumental=heard.vocal)
-        their = fused.fuse(as_instrument, _ours())
-        assert [n[2] for n in their.notes] == list(TUNE)
-
-    def test_an_instruments_line_that_is_not_our_singer_is_not_taken_for_one(self):
-        riff = tuple((2.0 + 0.5 * i, 2.5 + 0.5 * i, 50 + (i * 5) % 11) for i in range(14))
-        assert fused.fuse(replace(_reading(), vocal=(), instrumental=riff), _ours()) is None
+        assert fused.fuse(replace(heard, vocal=(), instrumental=heard.vocal), _ours()) is None
 
     def test_a_tempo_the_two_do_not_share_keeps_ours(self):
         assert fused.fuse(_reading(period=0.5), _ours(tempo=80, first=2.0)) is None

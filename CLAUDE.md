@@ -621,8 +621,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   0.910 / 0.785, syllables misread in order 0.029 / 0.234, notes in the right bar 0.919 / 0.734, at the exact place
   0.741 / 0.558, lengths as published 0.585 / 0.431, pickup 0.875 / 0.750, chord right per beat 0.944 / 0.858 (21
   songs), meter, doh and tempo level equal; no song more than 0.04 behind ours on notes.f1. The thresholds were set
-  looking at these same songs. Not measured: real Afrobeats records (the composed set's synthetic singer it does not
-  hear as a voice: no sung line, so those sheets stay ours).
+  looking at these same songs. Not measured: real Afrobeats records. The composed set's synthetic singer it
+  does not hear as a voice (no sung line, so those sheets stay ours); it writes her in its instrument line with
+  whatever else leads the band, and taking that line was tried and dropped (six songs: notes.f1 0.81 / 0.77 but
+  syllables misread 0.41 / 0.38 and both pickups lost). Its key is not used: on those six its doh was right on 3,
+  ours on 5, and it was wrong on one where ours asked the question with its doh on offer.
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
   Asked for the instruments (`instruments=true` on an upload or a link; the API's `TranscribeOptions.Instruments`, an
