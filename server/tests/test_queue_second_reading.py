@@ -155,8 +155,20 @@ def test_its_line_checked_against_ours_is_the_sheet_in_our_octave_and_key(monkey
     assert result.notes[0].conf == 1.0 and result.notes[-1].conf == 0.8  # the one only they wrote
 
 
-def test_a_line_that_is_not_the_singer_we_heard_leaves_the_sheet_ours(monkeypatch, second):
-    second.answer = _their_reading(pitches=tuple(p + (6 if i % 2 else 1) for i, p in enumerate(PITCHES)), extra=())
+OTHER = tuple(p + (6 if i % 2 else 1) for i, p in enumerate(PITCHES))  # a line nothing like ours
+
+
+def test_a_line_that_is_not_the_singer_we_heard_still_leads_the_sheet(monkeypatch, second):
+    # The two disagree: theirs is taken all the same (SheetSage2 reads a real record far better than
+    # separating the voice and reading it), in the singer's octave as ours heard it.
+    second.answer = _their_reading(pitches=OTHER, extra=())
+    _audio, job = _run(monkeypatch)
+    assert [n.pitch_midi for n in job.result.notes] == list(OTHER) and job.result.musicxml != "<score/>"
+
+
+def test_with_the_lead_switched_off_a_line_that_disagrees_leaves_the_sheet_ours(monkeypatch, second):
+    monkeypatch.setenv("NF_SHEETSAGE_LEAD", "0")
+    second.answer = _their_reading(pitches=OTHER, extra=())
     _audio, job = _run(monkeypatch)
     assert [n.pitch_midi for n in job.result.notes] == list(PITCHES) and job.result.musicxml == "<score/>"
 
@@ -169,7 +181,7 @@ def test_the_log_says_how_far_the_two_readings_agreed(monkeypatch, second, caplo
     said = [r.getMessage() for r in caplog.records if "second reading's line" in r.getMessage()]
     assert len(said) == 2
     assert "the sheet is the second reading's line" in said[0] and "same pitch class on 100% of " in said[0]
-    assert "is not used (same pitch class on 0% of " in said[1] and said[1].endswith("the sheet is our own")
+    assert "leads (same pitch class on 0% of " in said[1]
 
 
 def test_no_second_reading_leaves_the_sheet_ours(monkeypatch, second):

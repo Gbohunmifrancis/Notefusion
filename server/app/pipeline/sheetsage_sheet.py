@@ -492,6 +492,26 @@ def alone(reading: Reading | None) -> Line | None:
                 checked=False)
 
 
+def lead(reading: Reading | None, ours) -> Line | None:
+    """Their line as the song's sheet though it is not the one ours heard (``fuse`` refused it): SheetSage2
+    reads a real record far better than separating the voice and reading it (its paper: 83% of the sung notes
+    of RWC-Pop's songs against 26% for Demucs and ROSVOT, our own song path's shape), so where the two
+    disagree theirs is the likelier.  On their own beats, bars and key; in the singer's octave as ours heard
+    it (the middles of the two lines, whole octaves), or a lead sheet's register when ours wrote nothing;
+    our rapped stretches left out; a note both wrote sure (``CONFIRMED``), the rest ``UNCONFIRMED``.  None
+    without a sung line, beats and a key."""
+    if reading is None or reading.key is None or len(reading.beats) < 4 or len(reading.vocal) < MIN_NOTES:
+        return None
+    if not ours.notes:
+        return alone(reading)
+    spans = our_spans(ours)
+    theirs = float(np.median([p for _s, _e, p in reading.vocal]))
+    octaves = int(round((float(np.median([p for _s, _e, p in spans])) - theirs) / 12.0))
+    marks = [CONFIRMED if mark == CONFIRMED else UNCONFIRMED for mark in agreement(reading.vocal, spans).marks]
+    sections = (getattr(ours, "singing", None) or {}).get("sections")
+    return line(reading, octaves, marks, rapped=_rapped(sections), checked=False)
+
+
 # ── The sheet ────────────────────────────────────────────────────────────────────────────────────
 
 

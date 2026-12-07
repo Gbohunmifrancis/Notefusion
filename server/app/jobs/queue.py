@@ -1334,6 +1334,9 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
             return None
         their = sheetsage_sheet.fuse(reading, ours) if ours is not None else sheetsage_sheet.alone(reading)
         how = sheetsage_sheet.compared(reading, ours) if ours is not None else "ours made no sheet"
+        led = False
+        if their is None and ours is not None and settings.sheetsage_lead:
+            their, led = sheetsage_sheet.lead(reading, ours), True
         if their is None:
             if ours is not None:
                 logger.info("Job %s: the second reading's line is not used (%s); the sheet is our own",
@@ -1345,6 +1348,10 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
     except Exception as exc:  # noqa: BLE001 - the sheet stays our own
         logger.warning("Job %s: the second reading's sheet failed: %r", job.id[:8], exc)
         return None
+    if led:
+        logger.info("Job %s: the second reading's line leads (%s); the sheet is theirs (%d notes)", job.id[:8],
+                    how, len(result.notes))
+        return result
     logger.info("Job %s: the sheet is the second reading's line (%d notes; %s; %s)", job.id[:8],
                 len(result.notes), how, "checked against ours" if their.checked else "ours too thin to check it")
     return result
