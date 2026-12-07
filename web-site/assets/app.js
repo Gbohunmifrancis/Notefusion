@@ -376,6 +376,27 @@
   $("menu-sounds").addEventListener("click", toggleSounds);
   $("acct-sounds").addEventListener("click", toggleSounds);
 
+  // ── The chat button (assets/support.js): shown or hidden on this browser ──
+  function renderChatSwitch() {
+    var ic = window.NfIntercom;
+    $("acct-chat").setAttribute("aria-checked", String(!ic || !ic.buttonShown || ic.buttonShown()));
+  }
+  $("acct-chat").addEventListener("click", function () {
+    var ic = window.NfIntercom;
+    if (!ic || !ic.setButton) return;
+    var on = !ic.buttonShown();
+    ic.setButton(on);
+    track(on ? "Chat button: shown" : "Chat button: hidden");
+    renderChatSwitch();
+  });
+
+  /** An iPhone or iPad (iPadOS says it is a Mac, but has a touch screen): the Android app is never offered there. */
+  function appleMobile() {
+    var ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  }
+  if (appleMobile()) hide($("acct-app"));
+
   // ── Theme: Light (the default), Dark, or the same as the device, remembered on this browser ──
   // (the page head applies it before paint)
   var THEME_KEY = "nf.web.theme";
@@ -1461,13 +1482,11 @@
 
   // ── Notes (assets/assistant-view.js): questions about a sheet, a page of music or a hymn ──
   // Only for an account the API lets in: GET /api/assistant answers 200 (in phase 1, the admins), else 404 and nothing
-  // shows. The ways in (the sidebar, the account menu, the result's "Ask Notes about this sheet") show once it has
-  // answered and the view's stylesheet is in (it styles the result's tile too); the view's scripts load on first open.
-  var ASSISTANT_CSS = "/assets/assistant-view.css?v=3";
+  // shows. The ways in (the sidebar, the account menu) show once it has answered and the view's stylesheet is in; the
+  // view's scripts load on first open. The result no longer offers "Ask Notes about this sheet" (owner's call, 7 Dec 2026).
+  var ASSISTANT_CSS = "/assets/assistant-view.css?v=4";
   var ASSISTANT_ASSETS = [ASSISTANT_CSS, "/assets/assistant-answer.js?v=6", "/assets/assistant-view.js?v=11"];
   var assistantOn = false, assistantSoon = false, assistantCheck = null, assistantViewOpen = false;
-  /** The sheet "Ask Notes about this sheet" opens the view on, once. */
-  var assistantAsk = null;
   function checkAssistant() {
     if (guest || !tokens()) return Promise.resolve(false);
     var at = epoch;
@@ -1485,33 +1504,18 @@
   function showAssistant(on) {
     assistantOn = on;
     document.querySelectorAll('[data-view="assistant"]').forEach(function (b) { b.classList.toggle("hidden", !on); });
-    renderAskNotes();
   }
   /** The Library sheet the result shows: a saved one's, or the copy filed when its job finished; none for a guest's preview. */
   function resultSheetId() {
     return !guest && current && current.result ? current.savedId || current.filedId || null : null;
   }
-  /** Notes is open but Claude is not set up (`comingSoon`): the sheet's "Ask Notes" hides, the sidebar entry stays. */
-  function renderAskNotes() { $("r-ask-notes").hidden = !(assistantOn && !assistantSoon && resultSheetId()); }
-  $("r-ask-notes").addEventListener("click", function () {
-    var id = resultSheetId();
-    if (!id || !assistantOn || assistantSoon) return;
-    var r = current.result;
-    assistantAsk = {
-      id: id, title: current.title || current.filedTitle || $("r-title").textContent || "",
-      notes: r.notes || [], key: r.key, timeSignature: r.timeSignature, musicXml: r.musicXml || "", tempo: r.tempo
-    };
-    track("Notes: asked about a sheet");
-    goView("assistant");
-  });
   function openAssistantView() {
     assistantViewOpen = true;
-    var at = epoch, root = $("assistant-root"), ask = assistantAsk;
-    assistantAsk = null;
+    var at = epoch, root = $("assistant-root");
     var go = function () {
       if (at !== epoch || !assistantViewOpen) return;
       window.NfAssistantView.open(root, {
-        request: request, upload: upload, stream: openEventStream, track: track, sheet: ask, comingSoon: assistantSoon,
+        request: request, upload: upload, stream: openEventStream, track: track, sheet: null, comingSoon: assistantSoon,
         onApplied: assistantApplied, onBar: assistantShowBar, liveSheet: assistantLiveSheet, confirm: confirmDialog,
         onOff: function () { showAssistant(false); if (viewNow === "assistant") setView("transcribe"); },
         openUpgrade: function () { openUpgrade(); },
@@ -1528,7 +1532,7 @@
       var card = document.createElement("div"); card.className = "card";
       var p = document.createElement("p"); p.textContent = "Notes didn't load. Check your connection and try again.";
       var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; label(b, "restart", "Try again");
-      b.addEventListener("click", function () { assistantAsk = ask; openAssistantView(); });
+      b.addEventListener("click", function () { openAssistantView(); });
       card.appendChild(p); card.appendChild(b); root.appendChild(card);
     });
   }
@@ -2236,6 +2240,7 @@
     loadSecurityCodes();
     renderWhatsApp(); checkWhatsAppChange(); // the WhatsApp group, read afresh
     if (tipState === null) loadTip(); else renderTipsSwitch();
+    renderChatSwitch();
   }
 
   // ── Account: the name, the password, the founder's notes (board m-ux-medium W3d) ──
@@ -4541,7 +4546,6 @@
     renderDohAsk(result);
     renderSolfa(result);
     renderChords(result);
-    renderTabs(result);
     renderSongWords(result);
     if (window.NfSongWords) current.lyrics = window.NfSongWords.startingLyrics(current.lyrics, result.words);
     $("lyrics").value = current.lyrics || "";
@@ -4866,25 +4870,9 @@
     if (!N.has(result.chords)) { hide($("chords-card")); return; }
     N.renderList($("chord-list"), result.chords, result.tempo);
     result.chordsSource === "heard" ? show($("chords-heard")) : hide($("chords-heard"));
-    if (window.NfTabs) window.NfTabs.renderDiagrams($("chord-diagrams"), result.chords);
     show($("chords-card"));
   }
 
-  /**
-   * The tab under the staff: the tune on guitar strings, and the bass line on bass strings
-   * where the sheet has one (assets/tabs.js). Drawn from the notes each time the sheet is
-   * shown, so a correction, a re-key or a transpose redraws the tab with it.
-   */
-  function renderTabs(result) {
-    var T = window.NfTabs, box = $("r-tabs");
-    if (!box) return;
-    box.innerHTML = "";
-    if (!T) return;
-    T.renderTab(box, result.notes || [], result.timeSignature, T.GUITAR_TUNING, "Guitar tab", "Standard tuning · E A D G B E");
-    if (result.parts && result.parts.bass && result.parts.bass.notes && result.parts.bass.notes.length) {
-      T.renderTab(box, result.parts.bass.notes, result.timeSignature, T.BASS_TUNING, "Bass tab", "Standard tuning · E A D G");
-    }
-  }
 
   $("lyrics").addEventListener("input", function () {
     if (!current || !current.result) return;
@@ -6092,7 +6080,6 @@
         if (lock) lock.classList.toggle("hidden", !locked);
       }
     });
-    renderAskNotes();
     label($("play"), playLocked() ? "lock" : "play", "Play");
     $("play").setAttribute("aria-label", playLocked() ? "Play (Pro)" : "Play");
     playLocked() ? show($("r-play-locked")) : hide($("r-play-locked"));
@@ -6274,7 +6261,7 @@
       hide($("r-doh")); hide($("r-hymnbook")); // asked before saving; an Undo cannot reach the saved copy
       renderSave();
       var dismissed = false; try { dismissed = localStorage.getItem("nf.web.appBanner") === "no"; } catch (e) { /* ignore */ }
-      if (!dismissed) show($("app-banner"));
+      if (!dismissed && !appleMobile()) show($("app-banner"));
     }).catch(function (err) { btn.innerHTML = was; alertIn($("app-alert"), "danger", "Could not save: " + (err.message || err)); })
       .finally(function () { btn.disabled = false; });
   }

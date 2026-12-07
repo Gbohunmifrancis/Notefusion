@@ -30,8 +30,8 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=57">
-<link rel="stylesheet" href="/assets/night.css?v=20">
+<link rel="stylesheet" href="/assets/app.css?v=58">
+<link rel="stylesheet" href="/assets/night.css?v=21">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 </head>
@@ -713,8 +713,6 @@
             <div id="sheet"></div>
             <div class="watermark hidden" id="r-watermark" aria-hidden="true"></div>
           </div>
-          <!-- Guitar and bass tab, under the staff (assets/tabs.js). -->
-          <div id="r-tabs"></div>
         </div>
         <div id="r-solfa" class="hidden"><div class="solfa" id="r-solfa-text"></div><div id="r-hymn"></div></div>
         <!-- The notes falling onto the keys they are played on, in time with Play (assets/piano-roll.js, loaded on first open). -->
@@ -771,8 +769,12 @@
 
       <!-- Everything you can do with the sheet, one row; each opens in a pop-up. Named by what they do (board n-ux-low V1j):
            the parts tile reads "See parts" once the sheet has them (app.js syncActions). -->
-      <div class="result-actions" role="toolbar" aria-label="What to do with this sheet">
+      <!-- Play first and always in sight: it rides at the foot of the screen while the sheet scrolls past (night.css
+           .result-play, sticky), and rests above the tools once they are reached. -->
+      <div class="result-play" role="group" aria-label="Play the sheet">
         <button class="btn btn-primary" id="play" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg>Play</button>
+      </div>
+      <div class="result-actions" role="toolbar" aria-label="What to do with this sheet">
         <button class="act act-pro act-kit" type="button" data-tool="kit-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg><span>Rehearsal kit</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Learn my part</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="rehearse"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-restart"/></svg><span>Slow &amp; loop</span><svg class="ic act-lock hidden" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
@@ -785,8 +787,6 @@
         <button class="act" type="button" data-tool="chords-card"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg><span>See chords</span></button>
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act act-pro" type="button" data-tool="sing" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg><span>Mark my singing</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
-        <!-- Notes about this sheet (assets/assistant-view.js): only for an account Notes is open to, on a sheet in its Library. -->
-        <button class="act act-notes" type="button" id="r-ask-notes" hidden><svg class="ic nt-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M12.6 14.4V7.4c1.3.3 2.8 1.1 3.2 2.7"/><ellipse cx="10.75" cy="14.6" rx="1.9" ry="1.45" transform="rotate(-22 10.75 14.6)" fill="currentColor" stroke="none"/></svg><span>Ask Notes about this sheet</span></button>
       </div>
       <!-- A free account's sheet outside its trial: playback and Learn my part are Pro (app.js playLocked). -->
       <div class="r-play-locked hidden" id="r-play-locked"><span>Hear this sheet played and learn your part with Pro</span><button class="btn btn-primary btn-sm" id="r-play-locked-go" type="button">See Pro</button></div>
@@ -807,8 +807,6 @@
         <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg>Chords <span class="pill pill-free hidden" id="chords-heard">Heard in the recording</span></h2>
         <p class="card-lead">Each chord by its letter name, with its root in Tonic Solfa beneath. The Tonic Solfa tab shows them bar by bar over the tune, and the staff shows them above the notes.</p>
         <div class="chord-list" id="chord-list"></div>
-        <!-- Chord diagrams for the progression above, guitar, piano or ukulele (assets/tabs.js). -->
-        <div class="chord-diagrams" id="chord-diagrams"></div>
       </div>
 
       <div class="section" id="rehearse">
@@ -1336,6 +1334,15 @@
             </div>
           </section>
 
+          <!-- The round chat button (assets/support.js): dragged up and down either edge, hidden with its ×, back from here. -->
+          <section aria-labelledby="acct-chat-title">
+            <h2 class="group-title" id="acct-chat-title">Chat with us</h2>
+            <div class="list-card">
+              <div class="lrow"><span class="k" id="acct-chat-label"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-message"/></svg>Chat button</span><span class="v"><button class="switch" id="acct-chat" type="button" role="switch" aria-checked="true" aria-labelledby="acct-chat-label" aria-describedby="acct-chat-note"></button></span></div>
+              <div class="lrow lrow-block"><p class="lrow-note" id="acct-chat-note">The round button at the edge of the screen. Drag it up, down or to the other side; its &times; hides it on this browser. Hidden, you can still write to hello@notefusion.studio.</p></div>
+            </div>
+          </section>
+
           <!-- "Help improve NoteFusion" (GET/PUT /api/me/help-improve): off unless turned on; off deletes what was kept. -->
           <section aria-labelledby="acct-improve-title">
             <h2 class="group-title" id="acct-improve-title">Your recordings</h2>
@@ -1352,7 +1359,8 @@
             </div>
           </section>
 
-          <section aria-labelledby="acct-app-title">
+          <!-- The Android app only: never offered on an iPhone or iPad (app.js appleMobile). -->
+          <section id="acct-app" aria-labelledby="acct-app-title">
             <h2 class="group-title" id="acct-app-title">Get the app</h2>
             <div class="list-card">
               <div class="lrow"><span class="k"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-phone"/></svg>Record at rehearsal, keep your library offline and get practice reminders. The web and the app share one account.</span></div>
@@ -1437,7 +1445,6 @@
 <script src="/assets/choir.js?v=11" defer></script>
 <script src="/assets/referral.js?v=2" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
-<script src="/assets/tabs.js?v=2" defer></script>
 <script src="/assets/songlink.js?v=10" defer></script>
 <script src="/assets/rangepicker.js?v=1" defer></script>
 <script src="/assets/back.js?v=1" defer></script>
@@ -1467,10 +1474,10 @@
 <script src="/assets/long-song.js?v=1" defer></script>
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
-<script src="/assets/app.js?v=151" defer></script>
+<script src="/assets/app.js?v=153" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
-  <script src="/assets/support.js?v=9" defer></script>
+  <script src="/assets/support.js?v=10" defer></script>
   <script src="/assets/install-prompt.js?v=2" defer></script>
 </body>
 </html>

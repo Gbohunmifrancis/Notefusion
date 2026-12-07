@@ -1,14 +1,7 @@
-/* Notes on the web (/app?view=assistant, assets/assistant-view.js), and its way in from a sheet ("Ask Notes about this
- * sheet"). Loaded once the API says Notes is open to this account, never with the app.
+/* Notes on the web (/app?view=assistant, assets/assistant-view.js). Loaded once the API says Notes is open to this account, never with the app.
  * Phone first: these are the 360–414 px styles, min-width queries go upward; tap targets 44 px, the box's text 16 px.
  * Colours are the app's tokens (app.css, night.css), so Day and Night follow the theme switch: one blue, flat, no
  * gradients or glows; the music and the words are what catch the eye. */
-
-/* ── The way in, on the result: a quiet row across the tools on a phone, a tile beside them above ── */
-.result-actions .act-notes .nt-glyph { color: var(--blue-dark); }
-@media (max-width: 640px) {
-  .result-actions .act-notes { grid-column: 1 / -1; flex-direction: row; gap: 8px; min-height: 48px; padding: 8px 14px; font-size: 14px; }
-}
 
 /* ── The view ────────────────────────────────────────────────────────────── */
 .nt { display: flex; flex-direction: column; gap: 16px; max-width: 760px; min-width: 0; }
