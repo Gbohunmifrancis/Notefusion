@@ -89,53 +89,61 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
         // Each sheet's opening is its first notes in the order they were saved (their own row ids).
         var openings = notes.ToLookup(n => n.SheetId);
 
-        // A sheet that shows only part of itself (pay per song) is made by the mapper itself, as its owner may see it now:
-        // the few such rows are read whole, their free part and their jobs with them (SongView).
-        var cutRows = rows.Where(r => r.Access is SongAccess.FreePart or SongAccess.Locked && !r.Unlocked).ToList();
-        var cut = new Dictionary<Guid, SavedTranscriptionDto>();
-        if (cutRows.Count > 0)
-        {
-            var viewers = await SongView.OwnerAsync(_db, _clock, userId,
-                [.. cutRows.Select(r => (r.Id, r.Access, r.Unlocked, r.SourceJobId))], cancellationToken);
-            var ids = cutRows.Select(r => r.Id).ToList();
-            foreach (var sheet in await _db.Transcriptions.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken))
-                cut[sheet.Id] = SavedTranscriptionMapper.ToDto(sheet, includeNotes: false, viewers.GetValueOrDefault(sheet.Id));
-        }
+        // A sheet that shows only part of itself (pay per song) is cut as its owner may see it now (SongView), from what
+        // the gate reads alone: its banked free part and clock (one query for all such rows), its job's few columns and
+        // the owner's plan (one each, SongView.OwnerAsync), and where its last note ends (the notes read above). The
+        // rows' scores and the jobs' results stay in the database, so the reads do not grow with the rows.
+        var viewers = await SongView.OwnerAsync(_db, _clock, userId,
+            [.. rows.Select(r => (r.Id, r.Access, r.Unlocked, r.SourceJobId))], cancellationToken);
+        var cutIds = rows.Where(r => SongView.MayBeCut(r.Access, r.Unlocked)).Select(r => r.Id).ToList();
+        var cutFacts = cutIds.Count == 0
+            ? []
+            : await _db.Transcriptions
+                .AsNoTracking()
+                .Where(t => cutIds.Contains(t.Id))
+                .Select(t => new { t.Id, t.FreePartJson, t.BeatTimesSec })
+                .ToDictionaryAsync(t => t.Id, cancellationToken);
 
-        // The same row SavedTranscriptionMapper.ToDto(t, includeNotes: false) makes of the whole sheet.
-        return rows.Select(r => cut.TryGetValue(r.Id, out var shown) ? shown : new SavedTranscriptionDto(
-            r.Id,
-            r.Title,
-            r.Key.ToString(),
-            r.TempoBpm,
-            r.TimeSignature,
-            r.OverallConfidence,
-            r.CreatedAtUtc,
-            Notes: null,
-            Lyrics: r.Lyrics,
-            ShareToken: r.ShareToken,
-            Folder: r.Folder,
-            Preview: SolfaLabels.Label(
-                [.. openings[r.Id].OrderBy(n => n.NoteId).Take(SavedTranscriptionMapper.PreviewNotes).Select(n => new NoteEvent
-                {
-                    PitchMidi = n.PitchMidi,
-                    StartBeat = n.StartBeat,
-                    DurationBeats = n.DurationBeats,
-                    Confidence = n.Confidence,
-                })],
-                r.Key),
-            SharedWithChoir: r.InChoir,
-            Hymn: r.HymnSlug is null ? null : new HymnCreditDto(r.HymnSlug, r.HymnTitle ?? "", r.HymnUrl ?? "", r.HymnCredit ?? ""),
-            SavedAutomatically: r.SavedAutomatically,
-            OpenedAtUtc: r.OpenedAtUtc,
-            HasBacking: r.HasBacking,
-            FromLink: r.FromLink,
-            BeatOriginSec: r.BeatOriginSec,
-            TransposedBy: r.TransposedBy,
-            ProFeatures: r.Access == SongAccess.Legacy ? r.Unlocked : true,
-            Artist: r.Artist,
-            Access: r.Access == SongAccess.Legacy
-                ? new SongAccessDto(SongView.Legacy, 0, 0, r.Unlocked)
-                : new SongAccessDto(SongView.Whole, 0, 0, true))).ToList();
+        // The same row SavedTranscriptionMapper.ToDto(t, includeNotes: false) makes of the sheet.
+        return rows.Select(r =>
+        {
+            var banked = cutFacts.GetValueOrDefault(r.Id);
+            var facts = new SheetFacts(r.Access, r.Unlocked, banked?.FreePartJson, banked?.BeatTimesSec, r.BeatOriginSec, r.TempoBpm,
+                banked is null || !openings[r.Id].Any() ? null : openings[r.Id].Max(n => n.StartBeat + n.DurationBeats));
+            var access = SongView.OfSheet(facts, viewers.GetValueOrDefault(r.Id));
+            var row = new SavedTranscriptionDto(
+                r.Id,
+                r.Title,
+                r.Key.ToString(),
+                r.TempoBpm,
+                r.TimeSignature,
+                r.OverallConfidence,
+                r.CreatedAtUtc,
+                Notes: null,
+                Lyrics: r.Lyrics,
+                ShareToken: r.ShareToken,
+                Folder: r.Folder,
+                Preview: SolfaLabels.Label(
+                    [.. openings[r.Id].OrderBy(n => n.NoteId).Take(SavedTranscriptionMapper.PreviewNotes).Select(n => new NoteEvent
+                    {
+                        PitchMidi = n.PitchMidi,
+                        StartBeat = n.StartBeat,
+                        DurationBeats = n.DurationBeats,
+                        Confidence = n.Confidence,
+                    })],
+                    r.Key),
+                SharedWithChoir: r.InChoir,
+                Hymn: r.HymnSlug is null ? null : new HymnCreditDto(r.HymnSlug, r.HymnTitle ?? "", r.HymnUrl ?? "", r.HymnCredit ?? ""),
+                SavedAutomatically: r.SavedAutomatically,
+                OpenedAtUtc: r.OpenedAtUtc,
+                HasBacking: r.HasBacking,
+                FromLink: r.FromLink,
+                BeatOriginSec: r.BeatOriginSec,
+                TransposedBy: r.TransposedBy,
+                ProFeatures: SongView.OldClientsPlay(access),
+                Artist: r.Artist,
+                Access: access);
+            return SavedTranscriptionMapper.Shape(row, facts, includeNotes: false);
+        }).ToList();
     }
 }

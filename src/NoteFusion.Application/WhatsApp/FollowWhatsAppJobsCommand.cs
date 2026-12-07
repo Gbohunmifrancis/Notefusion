@@ -173,10 +173,12 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
         row.MarkReplied(now);
 
         // The rest is extra: one that does not go is logged, never sent twice by trying the whole answer again.
+        // Pay per song: a free part and a rough song are the text alone, with no PDF (the unlock's).
         byte[]? pdf = null;
         try
         {
-            pdf = _pdf.Build(done.Title, subtitle, lines);
+            if (done.State is not (SongView.FreePart or SongView.Rough))
+                pdf = _pdf.Build(done.Title, subtitle, lines);
         }
         catch (Exception ex)
         {

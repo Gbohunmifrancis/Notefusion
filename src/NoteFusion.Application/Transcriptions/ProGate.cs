@@ -24,7 +24,7 @@ public static class ProGate
     {
         var access = SongView.Of(job, isPro, dto.Result);
         var result = dto.Result is null ? null : SongView.Result(dto.Result, job, isPro);
-        return dto with { Result = result, ProFeatures = access.PlaybackOpen, Access = access };
+        return dto with { Result = result, ProFeatures = SongView.OldClientsPlay(access), Access = access };
     }
 
     public static TranscriptionResultDto ForFree(TranscriptionResultDto result)

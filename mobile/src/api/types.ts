@@ -1108,7 +1108,10 @@ export interface SongAccessDto {
   state: "whole" | "freePart" | "locked" | "rough" | "legacy";
   freeSeconds: number;
   hiddenSeconds: number;
-  /** Playback and Learn my part are open (the same as `proFeatures`). */
+  /**
+   * Playback is open for what is shown, but only of the notes that start inside `freeSeconds` on a free part or a
+   * rough song (a rough song shows every note; an ad plays its first 30 s). `proFeatures` stays false for a rough one.
+   */
   playbackOpen: boolean;
 }
 

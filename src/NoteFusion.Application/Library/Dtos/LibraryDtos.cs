@@ -123,7 +123,8 @@ public static class SavedTranscriptionMapper
     /// </summary>
     public static SavedTranscriptionDto ToDto(Transcription t, bool includeNotes, SheetViewer? viewer = null)
     {
-        var access = SongView.OfSheet(t, viewer);
+        var facts = SheetFacts.Of(t);
+        var access = SongView.OfSheet(facts, viewer);
         var dto = new SavedTranscriptionDto(
             t.Id,
             t.Title,
@@ -150,10 +151,19 @@ public static class SavedTranscriptionMapper
             t.BeatOriginSec,
             includeNotes ? t.BeatTimesSec : null,
             t.TransposedBy,
-            access.State == SongView.Legacy ? t.Unlocked : access.PlaybackOpen,
+            SongView.OldClientsPlay(access),
             t.Artist,
             access);
-        return access.State switch
+        return Shape(dto, facts, includeNotes);
+    }
+
+    /// <summary>
+    /// <paramref name="dto"/> (the whole sheet's row, its <see cref="SavedTranscriptionDto.Access"/> set) cut to what that
+    /// says: a rough sheet without parts or backing, a free part's own notes, nothing of a locked one. The library list
+    /// builds its rows without the sheet's scores and cuts them here, from <paramref name="facts"/> alone.
+    /// </summary>
+    public static SavedTranscriptionDto Shape(SavedTranscriptionDto dto, SheetFacts facts, bool includeNotes)
+        => dto.Access?.State switch
         {
             SongView.Rough => dto with
             {
@@ -161,13 +171,12 @@ public static class SavedTranscriptionMapper
                 PartsMusicXml = null,
                 HasBacking = false,
             },
-            SongView.FreePart or SongView.Locked => Cut(dto, t, access.State == SongView.Locked, includeNotes),
+            SongView.FreePart or SongView.Locked => Cut(dto, facts, dto.Access.State == SongView.Locked, includeNotes),
             _ => dto,
         };
-    }
 
     /// <summary>A cut sheet's own row: the free part's notes, staff, words and chords, or none of them for a locked one.</summary>
-    private static SavedTranscriptionDto Cut(SavedTranscriptionDto dto, Transcription t, bool locked, bool includeNotes)
+    private static SavedTranscriptionDto Cut(SavedTranscriptionDto dto, SheetFacts t, bool locked, bool includeNotes)
     {
         var part = locked ? null : SongView.SheetPart(t);
         IReadOnlyList<NoteEventDto> notes = part?.Notes ?? [];

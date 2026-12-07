@@ -132,8 +132,33 @@ public class SongViewTests
         else
         {
             Assert.Contains("part-line", texts);
-            Assert.DoesNotContain(w.Client.Documents, d => d.Document.Link?.Contains("hymns") == true);
+            Assert.Empty(w.Client.Documents); // the text of the free part alone: no PDF, the unlock's
         }
+
+        // The choir: its library row and the sheet, read by a singer. The owner directs the choir, so is Pro by it, and
+        // the choir still sees the cut (only the owner's own view is lifted by their plan).
+        var plan = Plan.Create(Guid.NewGuid(), "choir_monthly_ngn", "NoteFusion Choir (Monthly)", 2_500_000, "NGN", BillingInterval.Monthly, 25);
+        h.Db.Plans.Add(plan);
+        var choir = Choir.Start(user.Id, "St Anne's", "CHOIR123", plan.Id, 25, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), Now);
+        h.Db.Choirs.Add(choir);
+        var singer = User.Create("Bola Singer", "bola@example.com", "hash", Now.AddDays(-30));
+        h.Db.Users.Add(singer);
+        h.Db.ChoirMembers.Add(ChoirMember.Create(choir.Id, singer.Id, Now));
+        h.Db.Transcriptions.Single(t => t.Id == sheet.Id).ShareWithChoir(choir.Id);
+        h.Db.SaveChanges();
+        var reader = new StubCurrentUser(singer.Id);
+        var choirSheet = (await new GetChoirSheetQueryHandler(h.Db, reader, h.Clock).Handle(new GetChoirSheetQuery(sheet.Id), default)).Value;
+        AssertCut(choirSheet, locked, "choir sheet");
+        var choirJson = Json(choirSheet);
+        Assert.DoesNotContain("<whole/>", choirJson);
+        Assert.DoesNotContain("\"freePart\":", choirJson);
+        Assert.DoesNotContain("Amazing", choirJson);
+        Assert.DoesNotContain("\"hymnMatch\":", choirJson);
+        Assert.DoesNotContain("\"keyAlternatives\":", choirJson);
+        var choirRow = (await new GetChoirSheetsQueryHandler(h.Db, reader, h.Clock).Handle(new GetChoirSheetsQuery(), default)).Value.Single();
+        Assert.Equal(locked ? 0 : FreeNotes, choirRow.Preview.Count);
+        Assert.All(choirRow.Preview, n => Assert.True(n.StartBeat < 30, "choir list"));
+        Assert.DoesNotContain("\"freePart\":", Json(choirRow));
         _ = live;
     }
 
@@ -169,6 +194,110 @@ public class SongViewTests
         Assert.Null(saved.Parts);
         Assert.False(saved.HasBacking);
         Assert.False(saved.ProFeatures);
+    }
+
+    [Theory]
+    [InlineData(SongAccess.FreePart)]
+    [InlineData(SongAccess.Locked)]
+    public async Task Rough_with_an_ad_plays_only_its_first_30_seconds_on_every_route(SongAccess access)
+    {
+        using var w = new WhatsAppWorld();
+        var h = w.H;
+        var user = w.Account();
+        var job = AddJob(h, user, "job-rough", access);
+        job.WaiveLowAccuracy(Now);
+        job.UnlockByReward(Now);
+        h.Db.SaveChanges();
+        Assert.True(job.PlaybackOpen);
+        var owner = new StubCurrentUser(user.Id);
+
+        // The job: every note shown, playback open for its first 30 seconds only, and nothing an old phone would play whole.
+        var read = await JobGet(h, Api(), owner, "job-rough");
+        Assert.Equal(new SongAccessDto("rough", 30, 90, true), read.Access);
+        Assert.False(read.ProFeatures);
+        Assert.Equal(WholeNotes, read.Result!.Notes.Count);
+        AssertPlaysOnlyTheFreeSeconds(read.Result.Notes, read.Access!, read.ProFeatures, "job GET");
+
+        // The sheet, alone and in the list.
+        var sheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-rough");
+        var one = (await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(sheet.Id), default)).Value;
+        Assert.Equal(new SongAccessDto("rough", 30, 90, true), one.Access);
+        Assert.Equal(WholeNotes, one.Notes!.Count);
+        AssertPlaysOnlyTheFreeSeconds(one.Notes, one.Access!, one.ProFeatures, "library GET");
+        var row = (await new GetLibraryQueryHandler(h.Db, owner, h.Clock).Handle(new GetLibraryQuery(), default)).Value.Single();
+        Assert.Equal(new SongAccessDto("rough", 30, 90, true), row.Access);
+        Assert.False(row.ProFeatures);
+
+        // WhatsApp: the whole rough text, no PDF of it, and a tune that stops before 30 seconds.
+        var contact = w.Contact(linkedTo: user.Id);
+        var inbound = NoteFusion.Core.Entities.WhatsAppMessage.Inbound(contact.Id, "wamid.job-rough", "audio", null, "media", "audio/ogg", null, true, Now.AddMinutes(-3));
+        inbound.Begin(Now.AddMinutes(-3));
+        inbound.WaitFor("job-rough", false, Now.AddMinutes(-3));
+        h.Db.WhatsAppMessages.Add(inbound);
+        h.Db.SaveChanges();
+        await w.FollowAsync();
+        Assert.Contains("whole-line", string.Join("\n", w.Client.Texts.Select(t => t.Body)));
+        Assert.DoesNotContain(w.Client.Documents, d => d.Document.Link is null); // no solfa PDF of the sheet
+        var render = Assert.Single(w.Worker.Renders);
+        var played = render.Parts.Values.SelectMany(rows => rows).ToList();
+        Assert.Equal(FreeNotes, played.Count);
+        Assert.All(played, r => Assert.True(r[1] < 30, $"WhatsApp played a note at beat {r[1]}"));
+    }
+
+    [Fact]
+    public async Task Library_list_reads_neither_scores_nor_job_results_and_its_reads_do_not_grow_with_the_rows()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        var owner = new StubCurrentUser(user.Id);
+        async Task<List<string>> ListedWith(int sheets)
+        {
+            for (var i = h.Db.Transcriptions.Count(); i < sheets; i++)
+            {
+                AddJob(h, user, $"job-{i}", i % 2 == 0 ? SongAccess.FreePart : SongAccess.Locked);
+                await JobGet(h, Api(), owner, $"job-{i}");
+            }
+            var commands = new CommandLog();
+            using var db = new NoteFusion.Infrastructure.Persistence.ApplicationDbContext(
+                new DbContextOptionsBuilder<NoteFusion.Infrastructure.Persistence.ApplicationDbContext>(h.Options).AddInterceptors(commands).Options);
+            var list = await new GetLibraryQueryHandler(db, owner, h.Clock).Handle(new GetLibraryQuery(), default);
+            Assert.Equal(sheets, list.Value.Count);
+            foreach (var row in list.Value)
+                AssertCut(row, row.Access!.State == "locked", "library list");
+            return commands.Sql;
+        }
+
+        var two = await ListedWith(2);
+        var six = await ListedWith(6);
+
+        Assert.Equal(two.Count, six.Count);
+        Assert.All(six, sql => Assert.DoesNotContain("ResultJson", sql));
+        Assert.All(six, sql => Assert.DoesNotContain("MusicXml", sql));
+    }
+
+    private sealed class CommandLog : Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor
+    {
+        public List<string> Sql { get; } = [];
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader>> ReaderExecutingAsync(
+            System.Data.Common.DbCommand command, Microsoft.EntityFrameworkCore.Diagnostics.CommandEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<System.Data.Common.DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Sql.Add(command.CommandText);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// What a client plays of <paramref name="notes"/>: an old phone every note when <c>proFeatures</c> says so, a new one
+    /// those starting inside the access's free seconds when its playback is open (60 BPM from 0: a beat is a second).
+    /// </summary>
+    private static void AssertPlaysOnlyTheFreeSeconds(IReadOnlyList<NoteEventDto> notes, SongAccessDto access, bool proFeatures, string route)
+    {
+        Assert.False(proFeatures, route);
+        var played = access.PlaybackOpen ? notes.Where(n => n.StartBeat < access.FreeSeconds).ToList() : [];
+        Assert.Equal(FreeNotes, played.Count);
+        Assert.All(played, n => Assert.True(n.StartBeat < 30, route));
     }
 
     [Fact]

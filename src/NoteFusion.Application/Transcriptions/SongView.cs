@@ -13,9 +13,24 @@ namespace NoteFusion.Application.Transcriptions;
 /// now), "freePart" (the month's take: its first <see cref="FreeSeconds"/> of the recording), "locked" (nothing past the
 /// solfa header until unlocked), "rough" (read too unsure to charge: every note, no playback, parts or backing) or
 /// "legacy" (made before pay per song, read by the old rules). <see cref="HiddenSeconds"/> is how much of the recording
-/// the cut leaves out; <see cref="PlaybackOpen"/> is what the clients read as <c>proFeatures</c>.
+/// the cut leaves out. <see cref="PlaybackOpen"/>: the owner may hear what is shown of it (an ad opens a free part's, and
+/// a rough song's first <see cref="FreeSeconds"/> only: a rough song shows every note, and playback stops at
+/// <see cref="FreeSeconds"/>). The old <c>proFeatures</c> is <see cref="SongView.OldClientsPlay"/>.
 /// </summary>
 public sealed record SongAccessDto(string State, double FreeSeconds, double HiddenSeconds, bool PlaybackOpen);
+
+/// <summary>
+/// What a saved sheet's cut reads, without its notes or scores (the library list projects these): its access, unlock,
+/// banked free part and clock, and where its last note ends in beats (null with none).
+/// </summary>
+public sealed record SheetFacts(
+    SongAccess Access, bool Unlocked, string? FreePartJson, IReadOnlyList<double>? BeatTimesSec, double? BeatOriginSec,
+    double TempoBpm, double? LastBeat)
+{
+    public static SheetFacts Of(Transcription sheet) => new(
+        sheet.Access, sheet.Unlocked, sheet.FreePartJson, sheet.BeatTimesSec, sheet.BeatOriginSec, sheet.TempoBpm,
+        sheet.Notes.Count == 0 ? null : sheet.Notes.Max(n => n.StartBeat + n.DurationBeats));
+}
 
 /// <summary>
 /// Who reads a saved sheet, as far as its cut goes: its owner Pro now, its job rough, its job's playback open (an ad
@@ -67,12 +82,13 @@ public static class SongView
                 return new(Legacy, 0, 0, ProGate.Full(job, isPro));
             case Whole:
                 return new(Whole, 0, 0, true);
-            case Rough:
-                return new(Rough, 0, 0, job.PlaybackOpen);
         }
 
         whole ??= job.ResultJson is null ? null : TranscriptionResultCache.Deserialize(job.ResultJson);
         var length = whole is null ? 0 : Length(whole);
+        // Every note is shown, but an ad plays only the free seconds of them.
+        if (state == Rough)
+            return new(Rough, PayPerSong.FreeSeconds, Math.Max(0, length - PayPerSong.FreeSeconds), job.PlaybackOpen);
         if (state == FreePart)
         {
             var part = whole is null ? null : Trusted(PartOf(job.FreePartJson), beat => TimeOfBeat(whole, beat));
@@ -102,78 +118,110 @@ public static class SongView
     /// <summary>The cut states: the free part, a locked take and a rough one show neither backing nor its bytes.</summary>
     public static bool IsCut(string state) => state is FreePart or Locked or Rough;
 
+    /// <summary>
+    /// The old <c>proFeatures</c>: a phone from before pay per song plays every note it was sent when it is true. A rough
+    /// song is sent every note, so it is never true for one, an ad watched or not (the ad plays its free seconds only,
+    /// which only a client that reads <see cref="SongAccessDto"/> can keep to).
+    /// </summary>
+    public static bool OldClientsPlay(SongAccessDto access) => access.PlaybackOpen && access.State != Rough;
+
+    /// <summary>
+    /// What playback may play of <paramref name="shown"/> (the cut result) for <paramref name="access"/>: a rough song's
+    /// notes and chords that start inside its <see cref="SongAccessDto.FreeSeconds"/>, otherwise what is shown.
+    /// </summary>
+    public static TranscriptionResultDto Playable(TranscriptionResultDto shown, SongAccessDto access)
+        => access.State != Rough ? shown : shown with
+        {
+            Notes = [.. shown.Notes.Where(n => TimeOfBeat(shown, n.StartBeat) < access.FreeSeconds)],
+            Chords = shown.Chords is null ? null : [.. shown.Chords.Where(c => TimeOfBeat(shown, c.StartBeat) < access.FreeSeconds)],
+            Parts = null,
+        };
+
     // ---------------------------------------------------------------- sheets
 
     /// <summary>What of a saved sheet its owner may see now, given who reads it (<see cref="SheetViewer.None"/> by default).</summary>
-    public static SongAccessDto OfSheet(Transcription sheet, SheetViewer? viewer = null)
+    public static SongAccessDto OfSheet(Transcription sheet, SheetViewer? viewer = null) => OfSheet(SheetFacts.Of(sheet), viewer);
+
+    /// <summary><see cref="OfSheet(Transcription, SheetViewer?)"/> from the sheet's facts alone (the library list's rows).</summary>
+    public static SongAccessDto OfSheet(SheetFacts sheet, SheetViewer? viewer = null)
     {
-        var state = SheetStateOf(sheet, viewer);
-        return state switch
+        var v = viewer ?? SheetViewer.None;
+        var length = SheetLength(sheet);
+        return SheetStateOf(sheet.Access, sheet.Unlocked, v) switch
         {
             Legacy => new(Legacy, 0, 0, sheet.Unlocked),
             Whole => new(Whole, 0, 0, true),
-            Rough => new(Rough, 0, 0, (viewer ?? SheetViewer.None).PlaybackOpen),
+            Rough => new(Rough, PayPerSong.FreeSeconds, Math.Max(0, length - PayPerSong.FreeSeconds), v.PlaybackOpen),
             FreePart => SheetPart(sheet) is { } part
-                ? new(FreePart, part.Seconds, part.HiddenSeconds, (viewer ?? SheetViewer.None).PlaybackOpen)
-                : new(FreePart, PayPerSong.FreeSeconds, Math.Max(0, SheetLength(sheet) - PayPerSong.FreeSeconds), (viewer ?? SheetViewer.None).PlaybackOpen),
-            _ => new(Locked, 0, SheetLength(sheet), (viewer ?? SheetViewer.None).PlaybackOpen),
+                ? new(FreePart, part.Seconds, part.HiddenSeconds, v.PlaybackOpen)
+                : new(FreePart, PayPerSong.FreeSeconds, Math.Max(0, length - PayPerSong.FreeSeconds), v.PlaybackOpen),
+            _ => new(Locked, 0, length, v.PlaybackOpen),
         };
     }
 
     /// <summary>A sheet's state for <paramref name="viewer"/> (see <see cref="StateOf"/>).</summary>
     public static string SheetStateOf(Transcription sheet, SheetViewer? viewer = null)
+        => SheetStateOf(sheet.Access, sheet.Unlocked, viewer ?? SheetViewer.None);
+
+    private static string SheetStateOf(SongAccess access, bool unlocked, SheetViewer v) => access switch
     {
-        var v = viewer ?? SheetViewer.None;
-        return sheet.Access switch
-        {
-            SongAccess.Legacy => Legacy,
-            SongAccess.Whole => Whole,
-            _ when sheet.Unlocked || v.IsPro => Whole,
-            _ when v.Rough => Rough,
-            SongAccess.FreePart => FreePart,
-            _ => Locked,
-        };
-    }
+        SongAccess.Legacy => Legacy,
+        SongAccess.Whole => Whole,
+        _ when unlocked || v.IsPro => Whole,
+        _ when v.Rough => Rough,
+        SongAccess.FreePart => FreePart,
+        _ => Locked,
+    };
 
     /// <summary>A sheet that shows only part of itself, or is rough: its notes, key, tempo, meter, lyrics and parts stay put.</summary>
     public static bool SheetIsCut(Transcription sheet, SheetViewer? viewer = null) => IsCut(SheetStateOf(sheet, viewer));
 
+    /// <summary>A sheet whose reader needs <see cref="OwnerAsync(IApplicationDbContext, IDateTimeProvider?, Transcription, CancellationToken)"/>: FreePart or Locked and not unlocked.</summary>
+    public static bool MayBeCut(SongAccess access, bool unlocked) => access is SongAccess.FreePart or SongAccess.Locked && !unlocked;
+
     /// <summary>The sheet's free part as banked, its notes checked against the sheet's own clock; null when there is none.</summary>
-    public static FreePartDto? SheetPart(Transcription sheet)
+    public static FreePartDto? SheetPart(Transcription sheet) => SheetPart(SheetFacts.Of(sheet));
+
+    /// <inheritdoc cref="SheetPart(Transcription)"/>
+    public static FreePartDto? SheetPart(SheetFacts sheet)
         => Trusted(PartOf(sheet.FreePartJson), beat => SheetTimeOfBeat(sheet, beat));
 
     /// <summary>
     /// Who reads <paramref name="sheet"/> when its owner does: Pro now, and its job rough or its playback open. Only a
-    /// FreePart or Locked sheet asks anything; with no clock (a handler built without one) the owner is not Pro.
+    /// FreePart or Locked sheet asks anything, and of its job only the columns those read; with no clock (a handler built
+    /// without one) the owner is not Pro.
     /// </summary>
     public static async Task<SheetViewer> OwnerAsync(
         IApplicationDbContext db, IDateTimeProvider? clock, Transcription sheet, CancellationToken ct)
-    {
-        if (sheet.Access is not (SongAccess.FreePart or SongAccess.Locked) || sheet.Unlocked)
-            return SheetViewer.None;
-        var isPro = clock is not null && await ProStatus.IsProAsync(db, clock, sheet.UserId, ct);
-        var job = sheet.SourceJobId is null ? null
-            : await db.TranscriptionJobs.AsNoTracking().FirstOrDefaultAsync(j => j.JobId == sheet.SourceJobId && j.UserId == sheet.UserId, ct);
-        return new SheetViewer(isPro, job?.Rough == true, job?.PlaybackOpen == true);
-    }
+        => (await OwnerAsync(db, clock, sheet.UserId, [(sheet.Id, sheet.Access, sheet.Unlocked, sheet.SourceJobId)], ct))
+            .GetValueOrDefault(sheet.Id) ?? SheetViewer.None;
 
     /// <summary><see cref="OwnerAsync"/> for many of one owner's sheets at once (the library list): one Pro read, one job read.</summary>
     public static async Task<IReadOnlyDictionary<Guid, SheetViewer>> OwnerAsync(
         IApplicationDbContext db, IDateTimeProvider? clock, Guid ownerId,
         IReadOnlyCollection<(Guid Id, SongAccess Access, bool Unlocked, string? SourceJobId)> sheets, CancellationToken ct)
     {
-        var cut = sheets.Where(s => s.Access is SongAccess.FreePart or SongAccess.Locked && !s.Unlocked).ToList();
+        var cut = sheets.Where(s => MayBeCut(s.Access, s.Unlocked)).ToList();
         if (cut.Count == 0)
             return new Dictionary<Guid, SheetViewer>();
         var isPro = clock is not null && await ProStatus.IsProAsync(db, clock, ownerId, ct);
-        var jobIds = cut.Where(s => s.SourceJobId is not null).Select(s => s.SourceJobId!).ToList();
-        var jobs = await db.TranscriptionJobs.AsNoTracking()
+        var jobIds = cut.Where(s => s.SourceJobId is not null).Select(s => s.SourceJobId!).Distinct().ToList();
+        // The columns the two flags read, never the row (its result is a whole transcription).
+        var jobs = jobIds.Count == 0 ? [] : await db.TranscriptionJobs.AsNoTracking()
             .Where(j => j.UserId == ownerId && jobIds.Contains(j.JobId))
-            .ToDictionaryAsync(j => j.JobId, ct);
+            .Select(j => new
+            {
+                j.JobId, j.Access, j.LowAccuracyWaivedAtUtc, j.CreditUnlockedAtUtc, j.IsTrial, j.PaidByCredit, j.RewardUnlockedAtUtc,
+            })
+            .ToListAsync(ct);
+        var flags = jobs.ToDictionary(j => j.JobId, j => (
+            Rough: j.LowAccuracyWaivedAtUtc is not null,
+            Playback: TranscriptionJob.PlaybackOpenOf(j.Access, j.LowAccuracyWaivedAtUtc, j.CreditUnlockedAtUtc, j.IsTrial,
+                j.PaidByCredit, j.RewardUnlockedAtUtc)));
         return cut.ToDictionary(s => s.Id, s =>
         {
-            var job = s.SourceJobId is not null && jobs.TryGetValue(s.SourceJobId, out var j) ? j : null;
-            return new SheetViewer(isPro, job?.Rough == true, job?.PlaybackOpen == true);
+            var f = s.SourceJobId is not null && flags.TryGetValue(s.SourceJobId, out var found) ? found : (Rough: false, Playback: false);
+            return new SheetViewer(isPro, f.Rough, f.Playback);
         });
     }
 
@@ -250,14 +298,14 @@ public static class SongView
         => Math.Max(whole.SongDurationSec,
             whole.Notes.Count == 0 ? 0 : whole.Notes.Max(n => TimeOfBeat(whole, n.StartBeat + n.DurBeats)));
 
-    private static double SheetLength(Transcription sheet)
-        => sheet.Notes.Count == 0 ? 0 : sheet.Notes.Max(n => SheetTimeOfBeat(sheet, n.StartBeat + n.DurationBeats));
+    // The clock only grows with the beat (a usable map is increasing), so the last note's end is the latest time.
+    private static double SheetLength(SheetFacts sheet) => sheet.LastBeat is { } beat ? SheetTimeOfBeat(sheet, beat) : 0;
 
     /// <summary>Where notation beat <paramref name="beat"/> falls in the recording (the worker's <c>time_of_beat</c>).</summary>
     public static double TimeOfBeat(TranscriptionResultDto result, double beat)
         => TimeOfBeat(result.BeatTimesSec, result.BeatOriginSec, result.Tempo, beat);
 
-    private static double SheetTimeOfBeat(Transcription sheet, double beat)
+    private static double SheetTimeOfBeat(SheetFacts sheet, double beat)
         => TimeOfBeat(sheet.BeatTimesSec, sheet.BeatOriginSec ?? 0, sheet.TempoBpm, beat);
 
     private static double TimeOfBeat(IReadOnlyList<double>? times, double origin, double tempo, double beat)

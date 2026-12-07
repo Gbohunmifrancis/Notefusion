@@ -146,19 +146,33 @@ public class TranscriptionJob : BaseEntity
     /// transcription, or one its owner watched a rewarded ad for (<see cref="RewardUnlockedAtUtc"/>). A free week's one
     /// is the sheet alone.
     /// </summary>
-    public bool Unlocked => Access switch
-    {
-        SongAccess.Whole => true,
-        SongAccess.FreePart or SongAccess.Locked => CreditUnlockedAtUtc is not null,
-        _ => IsTrial || PaidByCredit || RewardUnlockedAtUtc is not null
-    };
+    public bool Unlocked => UnlockedOf(Access, CreditUnlockedAtUtc, IsTrial, PaidByCredit, RewardUnlockedAtUtc);
+
+    /// <summary><see cref="Unlocked"/> read off the columns alone, for a query that projects them rather than the row.</summary>
+    public static bool UnlockedOf(
+        SongAccess access, DateTime? creditUnlockedAtUtc, bool isTrial, bool paidByCredit, DateTime? rewardUnlockedAtUtc)
+        => access switch
+        {
+            SongAccess.Whole => true,
+            SongAccess.FreePart or SongAccess.Locked => creditUnlockedAtUtc is not null,
+            _ => isTrial || paidByCredit || rewardUnlockedAtUtc is not null
+        };
 
     /// <summary>
     /// Playback is open: the whole sheet is (<see cref="Unlocked"/>), or a rewarded ad was watched for a free part, or
     /// for a locked take that came out rough. The ad plays the part, never opens the rest.
     /// </summary>
-    public bool PlaybackOpen => Unlocked
-        || (Access is SongAccess.FreePart or SongAccess.Locked && (Rough || Access == SongAccess.FreePart) && RewardUnlockedAtUtc is not null);
+    public bool PlaybackOpen
+        => PlaybackOpenOf(Access, LowAccuracyWaivedAtUtc, CreditUnlockedAtUtc, IsTrial, PaidByCredit, RewardUnlockedAtUtc);
+
+    /// <summary><see cref="PlaybackOpen"/> read off the columns alone, for a query that projects them rather than the row.</summary>
+    public static bool PlaybackOpenOf(
+        SongAccess access, DateTime? lowAccuracyWaivedAtUtc, DateTime? creditUnlockedAtUtc, bool isTrial, bool paidByCredit,
+        DateTime? rewardUnlockedAtUtc)
+        => UnlockedOf(access, creditUnlockedAtUtc, isTrial, paidByCredit, rewardUnlockedAtUtc)
+           || (access is SongAccess.FreePart or SongAccess.Locked
+               && (lowAccuracyWaivedAtUtc is not null || access == SongAccess.FreePart)
+               && rewardUnlockedAtUtc is not null);
 
     /// <summary>
     /// When its owner watched a rewarded ad to its end for this job's sheet (AdMob's signed callback,
