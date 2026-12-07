@@ -3,6 +3,7 @@ our tempo level, and the check that the line is the singer we heard.  No model i
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
@@ -125,12 +126,27 @@ class TestLine:
         assert [n[0] for n in their.notes[:3]] == [0.0, 1.0, 2.0] and their.notes[0][1] == 1.0
         assert their.beat_times[1] - their.beat_times[0] == pytest.approx(0.5)
 
-    def test_two_of_their_bars_to_one_of_ours_are_paired_on_our_bar_lines(self):
-        # Their bars are half of ours; their bar line under the first note (2.0 s) is mid-bar by our reckoning,
-        # whose bar starts at 1.5 s: the first note is two beats in.
-        reading = _reading(period=0.25, beats=80, downbeat_every=4)  # their bar lines every second from 0
-        their = fused.line(reading, 2.0, -1, (1.0,) * len(TUNE), our_bar_at=1.0)
-        assert their.pickup == 2.0
+    def test_at_another_tempo_the_bars_are_ours_too(self):
+        # Ours starts its bar a second before the first note (two beats of pickup); their bar line is under it.
+        ours = _ours()
+        ours.beat_origin_sec = 1.0
+        ours.notes = [replace(n, start_beat=n.start_beat + 2.0) for n in ours.notes]
+        their = fused.fuse(_reading(period=0.25, beats=80), ours)
+        assert their.pickup == 2.0 and their.beat_times[0] == pytest.approx(1.0)
+
+    def test_a_tempo_a_little_off_ours_is_no_grid_to_write_on(self):
+        # Their beats run 3% fast and drift off the song; the notes are still where they were sung.
+        reading = _reading(period=0.485, beats=60)
+        their = fused.fuse(reading, _ours())
+        assert their.bpm == pytest.approx(120.0)
+        assert [n[0] for n in their.notes] == [float(i) for i in range(len(TUNE))]
+
+    def test_our_beat_map_places_them_when_the_band_drifts(self):
+        # Ours has a beat map (a band slowing a little); their notes land on the beats it says.
+        beat_map = [2.0 + 0.5 * i for i in range(20)]
+        their = fused.fuse(_reading(period=0.25, beats=80), _ours(beat_times_sec=beat_map))
+        assert [n[0] for n in their.notes[:3]] == [0.0, 1.0, 2.0]
+        assert their.beat_times[:3] == pytest.approx((2.0, 2.5, 3.0))
 
     def test_a_song_they_read_at_half_time_is_written_at_ours(self):
         their = fused.fuse(_reading(period=1.0, beats=20), _ours())
@@ -147,7 +163,7 @@ class TestLine:
         vocal.insert(1, (2.01, 2.3, 74))  # a grace beside the first note
         vocal[2] = (vocal[2][0], vocal[2][1] + 0.4, vocal[2][2])  # a note held into the next
         reading = Reading(**{**_reading().__dict__, "vocal": tuple(vocal)})
-        their = fused.line(reading, 1.0, -1, (1.0,) * len(vocal))
+        their = fused.line(reading, -1, (1.0,) * len(vocal))
         starts = [n[0] for n in their.notes]
         assert starts == sorted(set(starts))
         assert all(a[0] + a[1] <= b[0] + 1e-9 for a, b in zip(their.notes, their.notes[1:]))
