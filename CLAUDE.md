@@ -405,7 +405,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the simpler key signature and then roots within `SCALE_FIT_TIE_RATIO` of each other on the tonal
   profile; `snap_to_scale` writes each note as its scale tone unless it is heard as an
   accidental — within 25 cents of it at every offset that fits within 2%, held 0.15 s (or within
-  8 cents, or a passing/neighbour tone) and steady; a la-based tune's se is spared the offset test) — with the Basic Pitch
+  8 cents, or a passing/neighbour tone) and steady; a la-based tune's se is spared the offset test; a voice alone of 12+ notes then writes an accidental it sings only once as the scale tone it is nearer, `settle_lone`, `NF_LONE_ACCIDENTALS=0` off, unless held 0.4 s in tune and steady, a passing or neighbour tone, one reached by a step that leads on a semitone (m fe s, d' ta l) or a minor tune's ba or se: Vocadito's real singers 4.1% → 2.8% of notes written with an accidental, syllables 37.3% → 37.6% wrong; hymn corpus dev sung takes exactly right 57.8% both ways, one tune's descending fe lost) — with the Basic Pitch
   paths as fallback, which write their pyin medians the same way (`NF_VOCAL_ENGINE=0` restores
   the old decoder). That scale's root is the doh: `transcriber._detect_key` votes only between
   its major and relative minor, and the key confidence is the fit's `ScaleFit.confidence` (the
