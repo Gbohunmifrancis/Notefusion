@@ -376,6 +376,27 @@
   $("menu-sounds").addEventListener("click", toggleSounds);
   $("acct-sounds").addEventListener("click", toggleSounds);
 
+  // ── The chat button (assets/support.js): shown or hidden on this browser ──
+  function renderChatSwitch() {
+    var ic = window.NfIntercom;
+    $("acct-chat").setAttribute("aria-checked", String(!ic || !ic.buttonShown || ic.buttonShown()));
+  }
+  $("acct-chat").addEventListener("click", function () {
+    var ic = window.NfIntercom;
+    if (!ic || !ic.setButton) return;
+    var on = !ic.buttonShown();
+    ic.setButton(on);
+    track(on ? "Chat button: shown" : "Chat button: hidden");
+    renderChatSwitch();
+  });
+
+  /** An iPhone or iPad (iPadOS says it is a Mac, but has a touch screen): the Android app is never offered there. */
+  function appleMobile() {
+    var ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  }
+  if (appleMobile()) hide($("acct-app"));
+
   // ── Theme: Light (the default), Dark, or the same as the device, remembered on this browser ──
   // (the page head applies it before paint)
   var THEME_KEY = "nf.web.theme";
@@ -2219,6 +2240,7 @@
     loadSecurityCodes();
     renderWhatsApp(); checkWhatsAppChange(); // the WhatsApp group, read afresh
     if (tipState === null) loadTip(); else renderTipsSwitch();
+    renderChatSwitch();
   }
 
   // ── Account: the name, the password, the founder's notes (board m-ux-medium W3d) ──
@@ -6239,7 +6261,7 @@
       hide($("r-doh")); hide($("r-hymnbook")); // asked before saving; an Undo cannot reach the saved copy
       renderSave();
       var dismissed = false; try { dismissed = localStorage.getItem("nf.web.appBanner") === "no"; } catch (e) { /* ignore */ }
-      if (!dismissed) show($("app-banner"));
+      if (!dismissed && !appleMobile()) show($("app-banner"));
     }).catch(function (err) { btn.innerHTML = was; alertIn($("app-alert"), "danger", "Could not save: " + (err.message || err)); })
       .finally(function () { btn.disabled = false; });
   }

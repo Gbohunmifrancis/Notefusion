@@ -41,3 +41,26 @@ test("a token is asked for its signed identity only while it is good for another
   assert.equal(live({ accessToken: token({ exp: NOW / 1000 + 30 }) }, NOW, decode), false);
   assert.equal(live(null, NOW, decode), false);
 });
+
+// The chat button (owner's call, 7 Dec 2026): dragged to either edge, kept as a share of the room above the bars.
+const { snapSpot, spotAt } = createRequire(import.meta.url)("../assets/support.js");
+
+test("a button let go snaps to the nearer edge, its height kept as a share of the room", () => {
+  // 390 x 844 phone, the tab bar lifting it 80 px: room from 72 to 844 - 80 - 56 = 708.
+  assert.deepEqual(snapSpot(20, 72, 390, 844, 80), { side: "left", y: 0 });
+  assert.deepEqual(snapSpot(300, 708, 390, 844, 80), { side: "right", y: 1 });
+  assert.deepEqual(snapSpot(300, 390, 390, 844, 80), { side: "right", y: 0.5 });
+  // Let go over the tab bar or above the top bar, it stays in the room.
+  assert.deepEqual(snapSpot(10, 900, 390, 844, 80), { side: "left", y: 1 });
+  assert.deepEqual(snapSpot(10, -20, 390, 844, 80), { side: "left", y: 0 });
+});
+
+test("a kept spot is placed on the screen as it is now; none is the right edge above the bars", () => {
+  assert.deepEqual(spotAt(null, 390, 844, 80), { left: 322, top: 708 });
+  assert.deepEqual(spotAt({ side: "left", y: 0 }, 390, 844, 80), { left: 12, top: 72 });
+  assert.deepEqual(spotAt({ side: "right", y: 0.5 }, 390, 844, 80), { left: 322, top: 390 });
+  // A turned phone: the same share of a smaller room.
+  assert.deepEqual(spotAt({ side: "right", y: 0.5 }, 844, 390, 20), { left: 776, top: 193 });
+  // Junk kept from elsewhere falls back to the default.
+  assert.deepEqual(spotAt({ side: "up", y: "x" }, 390, 844, 80), { left: 322, top: 708 });
+});

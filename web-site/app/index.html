@@ -1334,6 +1334,15 @@
             </div>
           </section>
 
+          <!-- The round chat button (assets/support.js): dragged up and down either edge, hidden with its ×, back from here. -->
+          <section aria-labelledby="acct-chat-title">
+            <h2 class="group-title" id="acct-chat-title">Chat with us</h2>
+            <div class="list-card">
+              <div class="lrow"><span class="k" id="acct-chat-label"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-message"/></svg>Chat button</span><span class="v"><button class="switch" id="acct-chat" type="button" role="switch" aria-checked="true" aria-labelledby="acct-chat-label" aria-describedby="acct-chat-note"></button></span></div>
+              <div class="lrow lrow-block"><p class="lrow-note" id="acct-chat-note">The round button at the edge of the screen. Drag it up, down or to the other side; its &times; hides it on this browser. Hidden, you can still write to hello@notefusion.studio.</p></div>
+            </div>
+          </section>
+
           <!-- "Help improve NoteFusion" (GET/PUT /api/me/help-improve): off unless turned on; off deletes what was kept. -->
           <section aria-labelledby="acct-improve-title">
             <h2 class="group-title" id="acct-improve-title">Your recordings</h2>
@@ -1350,7 +1359,8 @@
             </div>
           </section>
 
-          <section aria-labelledby="acct-app-title">
+          <!-- The Android app only: never offered on an iPhone or iPad (app.js appleMobile). -->
+          <section id="acct-app" aria-labelledby="acct-app-title">
             <h2 class="group-title" id="acct-app-title">Get the app</h2>
             <div class="list-card">
               <div class="lrow"><span class="k"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-phone"/></svg>Record at rehearsal, keep your library offline and get practice reminders. The web and the app share one account.</span></div>
@@ -1464,10 +1474,10 @@
 <script src="/assets/long-song.js?v=1" defer></script>
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
-<script src="/assets/app.js?v=152" defer></script>
+<script src="/assets/app.js?v=153" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
-  <script src="/assets/support.js?v=9" defer></script>
+  <script src="/assets/support.js?v=10" defer></script>
   <script src="/assets/install-prompt.js?v=2" defer></script>
 </body>
 </html>
