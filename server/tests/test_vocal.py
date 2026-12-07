@@ -1058,10 +1058,11 @@ def test_one_sung_long_steady_and_right_on_it_is_kept():
     assert _lone(pitches, tuned=off, durations=durations, stabilities=steady)[6] != 66
 
 
-def test_a_minor_tunes_one_se_is_kept():
-    pitches = _C_TUNE[:3] + [68] + _C_TUNE[3:]
-    assert _lone(pitches, minor=True) == pitches
-    assert _lone(pitches, minor=False)[3] != 68
+def test_a_minor_tunes_one_se_or_ba_is_kept():
+    for raised in (68, 66):  # se, and the melodic minor's ba (Aberystwyth)
+        pitches = _C_TUNE[:3] + [raised] + _C_TUNE[3:]
+        assert _lone(pitches, minor=True) == pitches
+        assert _lone(pitches, minor=False)[3] != raised
 
 
 def test_a_passing_or_neighbour_tone_sung_once_is_kept():
@@ -1069,6 +1070,19 @@ def test_a_passing_or_neighbour_tone_sung_once_is_kept():
     assert _lone(passing) == passing
     neighbour = _C_TUNE[:2] + [61, 62] + _C_TUNE[2:]  # r de r
     assert _lone(neighbour) == neighbour
+
+
+def test_a_chromatic_reached_by_step_and_leading_a_semitone_on_is_kept():
+    # m fe s and d' ta l, as hymn tunes write them (St Thomas, Eden, Die güldne Sonne): short, and not always steady
+    rising = _C_TUNE[:2] + [64, 66, 67] + _C_TUNE[2:]
+    assert _lone(rising, stabilities=[0.85] * len(rising)) == rising
+    falling = _C_TUNE[:2] + [72, 70, 69] + _C_TUNE[2:]
+    assert _lone(falling) == falling
+    unsure = [float(p) for p in falling]
+    unsure[2] = 72.55  # the d' before it sung sharp: the step is read off the notes as written
+    assert _lone(falling, tuned=unsure) == falling
+    turned_back = _C_TUNE[:2] + [64, 66, 65] + _C_TUNE[2:]  # up a tone to it, then back down: no lead, settled
+    assert _lone(turned_back)[3] != 66
 
 
 def test_a_take_too_short_to_say_once_means_anything_is_left_alone():
