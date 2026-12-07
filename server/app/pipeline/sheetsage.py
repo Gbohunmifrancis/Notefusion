@@ -5,9 +5,9 @@ CC BY-NC 4.0 and used here with the authors' written permission: ``server/THIRD_
 mix at once and writes its key, beats, bar lines, chords and melody as one sequence.  Our own engine reads a
 song's voice note by note off the separated stem.  On real singers over a band the two fail in different
 places (``tests/accuracy/sheetsage_songs.py``), so a song (a link, an upload with a band) is read by both, each
-without the other's help, and the sheet is made of the two (``sheetsage_sheet``): its sung line and bar lines,
-checked against our own reading and given our octave, our tempo's level and our doh, with its key as a second
-witness for that doh.
+without the other's help, and the sheet is made of the two (``sheetsage_sheet``): its sung notes, where its
+bars start and its chords, checked against our own reading and set on our clock, our beats, our octave, our
+tempo and meter, and our doh.
 
 It runs as its own program in its own virtual environment (``NF_SHEETSAGE_PYTHON``, as the page reader does:
 torch and transformers never enter the worker), ``app/pipeline/sheetsage_child.py``, started once the song is
