@@ -315,7 +315,31 @@ public class Transcription : BaseEntity
     /// </summary>
     public bool Unlocked { get; private set; }
 
-    public void Unlock() => Unlocked = true;
+    /// <summary>
+    /// What a free account may see of this sheet (pay per song): its free part, or nothing, until a credit opens it.
+    /// <see cref="SongAccess.Legacy"/> for every sheet made before, which stays so.
+    /// </summary>
+    public SongAccess Access { get; private set; } = SongAccess.Legacy;
+
+    /// <summary>The sheet's free part (<c>FreePartDto</c> as JSON) while <see cref="Access"/> is FreePart or Locked; gone once opened.</summary>
+    public string? FreePartJson { get; private set; }
+
+    /// <summary>Files a sheet made under pay per song as the job was: its access and the free part banked with it.</summary>
+    public void StampFreePart(SongAccess access, string? freePartJson)
+    {
+        Access = access;
+        FreePartJson = access is SongAccess.FreePart or SongAccess.Locked ? freePartJson : null;
+    }
+
+    public void Unlock()
+    {
+        Unlocked = true;
+        if (Access != SongAccess.Legacy)
+        {
+            Access = SongAccess.Whole;
+            FreePartJson = null;
+        }
+    }
 
     public bool SavedAutomatically { get; private set; }
 

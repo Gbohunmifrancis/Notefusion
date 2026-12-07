@@ -82,6 +82,15 @@ public class PaymentTransaction : BaseEntity
     public bool AutoRenew { get; private set; }
 
     /// <summary>
+    /// The job this one-song purchase opens (pay per song): its transcription job id, so fulfilment unlocks that sheet
+    /// and not just a credit. Null for every other payment.
+    /// </summary>
+    public string? UnlockJobId { get; private set; }
+
+    /// <summary>Names the job this purchase opens (see <see cref="UnlockJobId"/>).</summary>
+    public void OpensJob(string jobId) => UnlockJobId = Guard.NotNullOrWhiteSpace(jobId);
+
+    /// <summary>
     /// When an admin closed this checkout by hand as incomplete (the console's "Mark incomplete"), having confirmed with the
     /// provider that it will not be paid. Such a row is <see cref="PaymentStatus.Failed"/> like any closed checkout, so a
     /// later payment still reopens and credits it (<see cref="Reopen"/> clears this). Null for every other row.

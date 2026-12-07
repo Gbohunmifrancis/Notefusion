@@ -169,7 +169,7 @@ public sealed class NotifyTranscriptionReadyCommandHandler
     private async Task<Result> CloseAsDoneAsync(
         TranscriptionJob job, TranscriptionResultDto result, DateTime now, CancellationToken ct)
     {
-        job.Settle(TranscriptionResultCache.Serialize(result), now);
+        job.Settle(TranscriptionResultCache.Serialize(result), now, freePartJson: TranscriptionResultCache.SerializeFreePart(result));
         await Activity.ActivityRecorder.FinishAsync(_db, job.JobId, result, now, ct);
 
         // Same rule and the same idempotent methods the client's GET uses, because either path may be the

@@ -21,6 +21,7 @@ public sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
         builder.Property(p => p.Interval).HasConversion<string>().HasMaxLength(10).IsRequired();
         builder.Property(p => p.IsActive).IsRequired();
         builder.Property(p => p.ChoirSeats); // null for every plan that is not a choir plan
+        builder.Property(p => p.Songs).HasDefaultValue(1); // what a one-song purchase buys
 
         builder.HasIndex(p => p.Code).IsUnique();
     }

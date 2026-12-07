@@ -36,6 +36,28 @@ public class PreviewJob : BaseEntity
     public Guid? ClaimedByUserId { get; private set; }
     public DateTime? ClaimedAtUtc { get; private set; }
 
+    /// <summary>
+    /// The whole result of a finished preview, kept for the account that claims it (pay per song: the claimed sheet is
+    /// its owner's, shown in part until a credit opens it). Null until the preview settles, and cleared with the claim.
+    /// </summary>
+    public string? ResultJson { get; private set; }
+
+    /// <summary>The preview's sheet cut to its free part (<c>FreePartDto</c> as JSON), when the worker returned one.</summary>
+    public string? FreePartJson { get; private set; }
+
+    /// <summary>The job the claimed preview became in its new owner's account; null until claimed.</summary>
+    public Guid? ClaimedJobId { get; private set; }
+
+    /// <summary>Keeps the finished preview's result and its free part, for a claim.</summary>
+    public void KeepResult(string? resultJson, string? freePartJson)
+    {
+        ResultJson = resultJson;
+        FreePartJson = freePartJson;
+    }
+
+    /// <summary>Records the job the claim made.</summary>
+    public void ClaimedAs(Guid jobId) => ClaimedJobId = Guard.AgainstEmpty(jobId);
+
     public static PreviewJob Record(string jobId, string kind, string? deviceFingerprint, string? ip, DateTime utcNow)
         => new()
         {

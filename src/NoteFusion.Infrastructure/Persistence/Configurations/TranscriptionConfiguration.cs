@@ -34,6 +34,7 @@ public sealed class TranscriptionConfiguration : IEntityTypeConfiguration<Transc
         // Filed by the server the moment its job finished; unopened until the person opens or renames it.
         builder.Property(t => t.SavedAutomatically).HasDefaultValue(false);
         builder.Property(t => t.Unlocked).HasDefaultValue(false);
+        builder.Property(t => t.Access).HasDefaultValue(Core.Enums.SongAccess.Legacy);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(t => t.Lyrics).HasColumnName("lyrics").IsRequired().HasDefaultValue(string.Empty);
         builder.Property(t => t.PartsMusicXml).HasColumnName("parts_music_xml");

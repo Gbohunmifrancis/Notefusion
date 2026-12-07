@@ -431,8 +431,11 @@ internal sealed partial class TranscriptionApiClient(
         {
             TranscribePriority.High => "high",
             TranscribePriority.Preview => "preview",
+            TranscribePriority.Locked => "locked",
             _ => "normal",
         }), "priority");
+        if (options.FreePartSeconds is { } freePart)
+            form.Add(new StringContent(freePart.ToString(System.Globalization.CultureInfo.InvariantCulture)), "free_part_seconds");
         if (options.Separate)
             form.Add(new StringContent("true"), "separate");
         if (!options.AudioPreview)
@@ -750,21 +753,32 @@ internal sealed partial class TranscriptionApiClient(
                 ? new SingingDto(sing.Score, sing.Label, sing.SungSeconds, sing.RappedSeconds,
                     (sing.Sections ?? []).Select(x => new SingingSectionDto(x.Start, x.End, x.Kind)).ToList())
                 : null,
-            Words: wire.Result.Words is { } words
-                ? new SongLyricsDto(words.Underlay ?? "",
-                    (words.Lines ?? []).Select(l => new LyricLineDto(l.Start, l.End, l.Text, l.Kind)).ToList(),
-                    (words.Unheard ?? []).Select(u => new UnheardWordsDto(u.Start, u.End)).ToList())
-                : null,
+            Words: MapWords(wire.Result.Words),
             FileTags: wire.Result.FileTags is { } tags && (!string.IsNullOrWhiteSpace(tags.Title) || !string.IsNullOrWhiteSpace(tags.Artist))
                 ? new FileTagsDto(tags.Title, tags.Artist)
                 : null,
-            Instruments: wire.Result.Instruments == true);
+            Instruments: wire.Result.Instruments == true,
+            FreePart: wire.Result.FreePart is { } free
+                ? new FreePartDto(
+                    free.Seconds,
+                    free.Notes.Select(n => new NoteEventDto(n.PitchMidi, n.StartBeat, n.DurBeats, n.Degree, n.Solfa, n.OctaveMark, n.Conf)).ToList(),
+                    free.SolfaLines,
+                    free.MusicXml,
+                    MapWords(free.Words),
+                    free.Chords?.Select(c => new ChordSymbolDto(c.StartBeat, c.DurBeats, c.Root, c.Quality, c.Bass, c.Symbol, c.Solfa)).ToList(),
+                    free.HiddenSeconds)
+                : null);
 
         return new TranscriptionJobDto(jobId, status, wire.Progress ?? 0, result, wire.Error, wire.Stage, MapSource(wire.Source), wire.QueuePosition,
             ErrorCode: status == TranscriptionStatus.Failed ? Application.Transcriptions.JobFailures.CodeFor(wire.Error, wire.FailureCode) : null,
             FailureStage: status == TranscriptionStatus.Failed ? wire.FailureStage : null,
             FailureCode: status == TranscriptionStatus.Failed ? wire.FailureCode : null);
     }
+
+    private static SongLyricsDto? MapWords(WireLyrics? words)
+        => words is null ? null : new SongLyricsDto(words.Underlay ?? "",
+            (words.Lines ?? []).Select(l => new LyricLineDto(l.Start, l.End, l.Text, l.Kind)).ToList(),
+            (words.Unheard ?? []).Select(u => new UnheardWordsDto(u.Start, u.End)).ToList());
 
     private static HymnMatchDto? MapHymnMatch(WireHymnMatch? hymn)
         => hymn is null ? null : new HymnMatchDto(

@@ -153,7 +153,19 @@ internal sealed record JobResultResponse(
     WireSinging? Singing = null,
     WireLyrics? Words = null,
     WireFileTags? FileTags = null,
-    bool? Instruments = null);
+    bool? Instruments = null,
+    // Only when the submit asked ``free_part_seconds`` (app/pipeline/free_part.py): the sheet cut to its first seconds.
+    WireFreePart? FreePart = null);
+
+/// <summary>A sheet cut to the notes that start before <c>Seconds</c> (the worker's <c>free_part</c>), in the result's own shapes.</summary>
+internal sealed record WireFreePart(
+    double Seconds,
+    IReadOnlyList<WireNoteEvent> Notes,
+    IReadOnlyList<string> SolfaLines,
+    [property: JsonPropertyName("musicxml")] string MusicXml,
+    WireLyrics? Words = null,
+    IReadOnlyList<WireChord>? Chords = null,
+    double HiddenSeconds = 0);
 
 /// <summary>An uploaded file's own title and artist tags (the worker's <c>file_tags</c>).</summary>
 internal sealed record WireFileTags(string? Title, string? Artist);

@@ -194,6 +194,9 @@ public static class DependencyInjection
         // The phone's banner ads: off until Ads__Enabled, and only for the accounts AppAds picks.
         services.AddSingleton(configuration.GetSection("Ads").Get<NoteFusion.Application.Ads.AdsSettings>()
                               ?? new NoteFusion.Application.Ads.AdsSettings());
+        // Pay per song (Pricing__PayPerSong): off until the clients can show a free part.
+        services.AddSingleton(configuration.GetSection("Pricing").Get<NoteFusion.Application.Common.PricingSettings>()
+                              ?? new NoteFusion.Application.Common.PricingSettings());
         // The rewarded ad's unlock: AdMob's signed callback, checked against Google's keys.
         Ads.AdMobDependencyInjection.AddAdMobRewards(services);
 

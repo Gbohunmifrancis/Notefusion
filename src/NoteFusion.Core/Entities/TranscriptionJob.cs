@@ -84,7 +84,38 @@ public class TranscriptionJob : BaseEntity
     /// free account ran on a transcription it bought (<see cref="PaidByCredit"/>) is not one: it is charged
     /// on the trial ledger like any other free-tier transcription, against the bought one.
     /// </summary>
-    public bool IsSong => (Kind is TranscriptionJobKind.Link or TranscriptionJobKind.Song) && !PaidByCredit && !IsTrial;
+    public bool IsSong => (Kind is TranscriptionJobKind.Link or TranscriptionJobKind.Song) && !PaidByCredit && !IsTrial
+        && Access is not (SongAccess.FreePart or SongAccess.Locked);
+
+    /// <summary>
+    /// How much of this job's sheet its owner may see (pay per song). Stamped at submit; <see cref="SongAccess.Legacy"/>
+    /// for every job made before it or with the switch off, which is decided by the old rules alone.
+    /// </summary>
+    public SongAccess Access { get; private set; } = SongAccess.Legacy;
+
+    /// <summary>Stamps <see cref="Access"/> at submit.</summary>
+    public void StampAccess(SongAccess access) => Access = access;
+
+    /// <summary>
+    /// The sheet cut to its free part, as the worker returned it beside the whole result (<c>FreePartDto</c> as JSON);
+    /// null when none came back. A <see cref="SongAccess.FreePart"/> or <see cref="SongAccess.Locked"/> job with none
+    /// has an empty free part: it never means "show the whole".
+    /// </summary>
+    public string? FreePartJson { get; private set; }
+
+    /// <summary>When a song credit opened this job's whole sheet; null until then.</summary>
+    public DateTime? CreditUnlockedAtUtc { get; private set; }
+
+    /// <summary>Opens the whole sheet of a free-part or locked job with a song credit. The first time stands.</summary>
+    public void UnlockWithCredit(DateTime utcNow)
+    {
+        if (Access is not (SongAccess.FreePart or SongAccess.Locked))
+            throw new InvalidOperationException($"A {Access} job is not opened with a song credit.");
+        CreditUnlockedAtUtc ??= utcNow;
+    }
+
+    /// <summary>The take was too unsure of itself to cost anything (see <see cref="LowAccuracyWaivedAtUtc"/>).</summary>
+    public bool Rough => LowAccuracyWaivedAtUtc is not null;
 
     /// <summary>
     /// A free account's trial: one of its first transcriptions, run with everything Pro has (a linked song, the voice
@@ -115,7 +146,19 @@ public class TranscriptionJob : BaseEntity
     /// transcription, or one its owner watched a rewarded ad for (<see cref="RewardUnlockedAtUtc"/>). A free week's one
     /// is the sheet alone.
     /// </summary>
-    public bool Unlocked => IsTrial || PaidByCredit || RewardUnlockedAtUtc is not null;
+    public bool Unlocked => Access switch
+    {
+        SongAccess.Whole => true,
+        SongAccess.FreePart or SongAccess.Locked => CreditUnlockedAtUtc is not null,
+        _ => IsTrial || PaidByCredit || RewardUnlockedAtUtc is not null
+    };
+
+    /// <summary>
+    /// Playback is open: the whole sheet is (<see cref="Unlocked"/>), or a rewarded ad was watched for a free part, or
+    /// for a locked take that came out rough. The ad plays the part, never opens the rest.
+    /// </summary>
+    public bool PlaybackOpen => Unlocked
+        || (Access is SongAccess.FreePart or SongAccess.Locked && (Rough || Access == SongAccess.FreePart) && RewardUnlockedAtUtc is not null);
 
     /// <summary>
     /// When its owner watched a rewarded ad to its end for this job's sheet (AdMob's signed callback,
@@ -343,7 +386,8 @@ public class TranscriptionJob : BaseEntity
     /// The serialised result for a finished job; null for one that failed or aged out.
     /// </param>
     /// <param name="failureCode">For a job closed without a result, why (see <see cref="FailureCode"/>).</param>
-    public bool Settle(string? resultJson, DateTime utcNow, string? failureCode = null)
+    /// <param name="freePartJson">The free part the worker returned beside the result; null when none came.</param>
+    public bool Settle(string? resultJson, DateTime utcNow, string? failureCode = null, string? freePartJson = null)
     {
         if (SettledAtUtc is not null)
         {
@@ -351,6 +395,7 @@ public class TranscriptionJob : BaseEntity
         }
 
         ResultJson = resultJson;
+        FreePartJson = freePartJson;
         SettledAtUtc = utcNow;
         FailureCode = resultJson is null ? failureCode : null;
         return true;

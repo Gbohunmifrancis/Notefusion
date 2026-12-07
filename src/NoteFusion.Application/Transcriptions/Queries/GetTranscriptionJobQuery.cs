@@ -149,7 +149,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         // client is being handed in this very response.
         if (result.Value.Result is { } finished)
         {
-            job.Settle(TranscriptionResultCache.Serialize(finished), _clock.UtcNow);
+            job.Settle(TranscriptionResultCache.Serialize(finished), _clock.UtcNow, freePartJson: TranscriptionResultCache.SerializeFreePart(finished));
             await ActivityRecorder.FinishAsync(_db, request.JobId, finished, _clock.UtcNow, cancellationToken);
         }
 
