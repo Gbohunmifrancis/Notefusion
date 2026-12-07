@@ -162,6 +162,10 @@ public static class WhatsAppReplies
     public static string AccountLinkLine(string site, string jobId) =>
         $"Hear it played, see the staff, fix notes and save it:\n{site}/app?job={Uri.EscapeDataString(jobId)}";
 
+    /// <summary>A locked song (pay per song): ready, and where to unlock it; nothing of its notes.</summary>
+    public static string LockedSong(string site, string jobId) =>
+        $"This song is ready. Unlock it in the app: {site}/app?job={Uri.EscapeDataString(jobId)}";
+
     public static string PreviewLinkLine(string site) =>
         $"Create a free account at {site}/app, then send *link* here, and your next ones are kept in your library.";
 

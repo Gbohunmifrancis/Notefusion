@@ -1,4 +1,5 @@
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Solfa;
@@ -30,17 +31,34 @@ public sealed record SheetSummary(
     HymnMatchSummary? Hymnbook,
     int? Syllables = null)
 {
-    /// <summary>A saved sheet: its notes labelled for its key, its lyrics one syllable to a note.</summary>
-    public static SheetSummary FromSheet(Transcription sheet)
+    /// <summary>
+    /// A saved sheet: its notes labelled for its key, its lyrics one syllable to a note, as <paramref name="viewer"/> may see
+    /// it (pay per song, <see cref="SongView"/>): a sheet shown only in part gives its free part alone, a rough one no parts.
+    /// </summary>
+    public static SheetSummary FromSheet(Transcription sheet, SheetViewer? viewer = null)
     {
+        var state = SongView.SheetStateOf(sheet, viewer);
+        if (state is SongView.FreePart or SongView.Locked)
+        {
+            var part = state == SongView.Locked ? null : SongView.SheetPart(sheet);
+            var words = part?.Words?.Underlay;
+            var cut = BarsOf(part?.Notes ?? [], sheet.TimeSignature, words);
+            return new SheetSummary(
+                sheet.Id.ToString(), sheet.Title, sheet.Key.DohHeader(), sheet.Key.ToString(), sheet.TimeSignature, sheet.TempoBpm,
+                cut.Count > 0 && cut[0].Number == 0, cut, [], [], sheet.OverallConfidence, null, SyllableCount(words));
+        }
         var bars = BarsOf(SolfaLabels.Label(sheet.Notes, sheet.Key), sheet.TimeSignature, sheet.Lyrics);
         return new SheetSummary(
             sheet.Id.ToString(), sheet.Title, sheet.Key.DohHeader(), sheet.Key.ToString(), sheet.TimeSignature, sheet.TempoBpm,
             bars.Count > 0 && bars[0].Number == 0, bars,
-            [.. sheet.Parts?.Keys ?? Enumerable.Empty<string>()], [], sheet.OverallConfidence, null, SyllableCount(sheet.Lyrics));
+            state == SongView.Rough ? [] : [.. sheet.Parts?.Keys ?? Enumerable.Empty<string>()], [], sheet.OverallConfidence, null,
+            SyllableCount(sheet.Lyrics));
     }
 
-    /// <summary>A job's result as the worker wrote it, and the hymnbook version it was offered, if any.</summary>
+    /// <summary>
+    /// A job's result, and the hymnbook version it was offered, if any: as its owner may see it, which the callers hand in
+    /// (<see cref="SongView.Result"/>).
+    /// </summary>
     public static SheetSummary FromJob(TranscriptionJob job, TranscriptionResultDto result)
     {
         var key = KeyParser.Parse(result.Key);

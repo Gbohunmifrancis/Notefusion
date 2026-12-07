@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Library.Queries;
@@ -13,7 +14,8 @@ namespace NoteFusion.Application.Library.Queries;
 /// </summary>
 public sealed record GetSheetBackingQuery(Guid Id) : IRequest<Result<byte[]>>;
 
-public sealed class GetSheetBackingQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IBackingStorage backing)
+public sealed class GetSheetBackingQueryHandler(
+    IApplicationDbContext db, ICurrentUser currentUser, IBackingStorage backing, IDateTimeProvider? clock = null)
     : IRequestHandler<GetSheetBackingQuery, Result<byte[]>>
 {
     public async Task<Result<byte[]>> Handle(GetSheetBackingQuery request, CancellationToken ct)
@@ -21,11 +23,14 @@ public sealed class GetSheetBackingQueryHandler(IApplicationDbContext db, ICurre
         if (currentUser.UserId is not { } userId)
             return LibraryErrors.BackingNotFound;
 
-        var key = await db.Transcriptions.AsNoTracking()
-            .Where(t => t.Id == request.Id && t.UserId == userId)
-            .Select(t => t.BackingKey)
-            .FirstOrDefaultAsync(ct);
+        var sheet = await db.Transcriptions.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.Id && t.UserId == userId, ct);
+        if (sheet?.BackingKey is not { } key)
+            return LibraryErrors.BackingNotFound;
+        // Pay per song: the backing is the whole song's, so a sheet shown only in part (or rough) has none to give.
+        if (SongView.SheetIsCut(sheet, await SongView.OwnerAsync(db, clock, sheet, ct)))
+            return LibraryErrors.BackingNotFound;
 
-        return key is null ? LibraryErrors.BackingNotFound : await backing.ReadAsync(key, ct);
+        return await backing.ReadAsync(key, ct);
     }
 }

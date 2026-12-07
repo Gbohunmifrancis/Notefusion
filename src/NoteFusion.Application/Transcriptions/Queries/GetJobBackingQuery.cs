@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Enums;
@@ -24,10 +25,12 @@ public sealed class GetJobBackingQueryHandler(
             return LibraryErrors.BackingNotFound;
 
         var job = await db.TranscriptionJobs.AsNoTracking()
-            .Where(j => j.JobId == request.JobId && j.UserId == userId)
-            .Select(j => new { j.SettledAtUtc })
-            .FirstOrDefaultAsync(ct);
+            .FirstOrDefaultAsync(j => j.JobId == request.JobId && j.UserId == userId, ct);
         if (job is null)
+            return LibraryErrors.BackingNotFound;
+        // Pay per song: the backing is the whole song's, so a job shown only in part (or rough) has none to give.
+        if (job.Access != SongAccess.Legacy
+            && SongView.IsCut(SongView.StateOf(job, await ProStatus.IsProAsync(db, clock, userId, ct))))
             return LibraryErrors.BackingNotFound;
 
         var key = await db.Transcriptions.AsNoTracking()

@@ -236,7 +236,7 @@ public sealed class AssistantTurnRunner(
         if (jobId is null)
             return AssistantErrors.NoPage;
         var read = await AssistantPages.WaitAsync(
-            db, turn.UserId, jobId, TimeSpan.FromSeconds(settings.PageWaitSeconds), stage => StageAsync(turn, stage, ct), ct);
+            db, turn.UserId, jobId, TimeSpan.FromSeconds(settings.PageWaitSeconds), stage => StageAsync(turn, stage, ct), ct, clock);
         if (read.IsFailure && (read.Error.Code == AssistantErrors.NotRead.Code || read.Error.Code == AssistantErrors.StillReading.Code))
             ledger.PageNotRead();
         return read;

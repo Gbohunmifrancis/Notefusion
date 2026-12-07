@@ -11,8 +11,11 @@ using NoteFusion.Core.Entities;
 
 namespace NoteFusion.Application.WhatsApp;
 
-/// <summary>A sheet sent back on WhatsApp: its title, its result, whether its owner may hear it played, and the account job behind it (null for a preview).</summary>
-public sealed record WhatsAppSheet(string Title, TranscriptionResultDto Result, bool Unlocked, string? AccountJobId);
+/// <summary>
+/// A sheet sent back on WhatsApp: its title, its result as its owner may see it, whether they may hear it played, the
+/// account job behind it (null for a preview) and what of it they may see (<see cref="SongView"/>'s state).
+/// </summary>
+public sealed record WhatsAppSheet(string Title, TranscriptionResultDto Result, bool Unlocked, string? AccountJobId, string State = SongView.Legacy);
 
 /// <summary>What a settled WhatsApp job came to, read off our own rows (an account's) or the worker (a preview's).</summary>
 public abstract record WhatsAppSheetRead
@@ -25,8 +28,8 @@ public abstract record WhatsAppSheetRead
 }
 
 /// <summary>
-/// Reads the sheet a WhatsApp job became, and whether its owner may hear it played: the app's own rule for playback
-/// (<see cref="ProGate.Full"/>, which the clients read as <c>proFeatures</c>): Pro or a choir seat now
+/// Reads the sheet a WhatsApp job became, as its owner may see it (<see cref="SongView"/>), and whether they may hear it
+/// played: the app's own rule for playback (<see cref="SongAccessDto.PlaybackOpen"/>, which the clients read as <c>proFeatures</c>): Pro or a choir seat now
 /// (<see cref="ProStatus"/>), or the job unlocked for good (the trial's, a bought one, a rewarded ad's,
 /// <see cref="TranscriptionJob.Unlocked"/>), or the sheet it was filed as unlocked (<see cref="Transcription.Unlocked"/>).
 /// The week's free sheet is locked. A preview (an unlinked number's one try) is the website visitor's preview, which is
@@ -48,8 +51,12 @@ public static class WhatsAppSheetReader
         // The name the library filed it under, unless that is only when it was sent.
         var sheet = await LibraryFiling.FindAsync(db, job.UserId, job.JobId, ct);
         var filed = sheet?.Title is { } t && !t.StartsWith("Recording · ", StringComparison.Ordinal) ? t : null;
-        var unlocked = await UnlockedAsync(db, clock, job, sheet, ct);
-        return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(result) ?? filed ?? "Your tune", result, unlocked, job.JobId));
+        // As its owner may see it (pay per song): a free part, nothing of a locked one, or the whole.
+        var isPro = await ProStatus.IsProAsync(db, clock, job.UserId, ct);
+        var access = SongView.Of(job, isPro, result);
+        var shown = SongView.Result(result, job, isPro);
+        var unlocked = sheet?.Unlocked == true || access.PlaybackOpen;
+        return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(shown) ?? filed ?? "Your tune", shown, unlocked, job.JobId, access.State));
     }
 
     public static async Task<WhatsAppSheetRead> PreviewAsync(IApplicationDbContext db, ISender sender, string jobId, CancellationToken ct)
@@ -70,10 +77,10 @@ public static class WhatsAppSheetReader
         return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(result) ?? preview.SourceTitle ?? "Your tune", result, true, null));
     }
 
-    /// <summary>Whether the job's owner may hear its sheet played: as the app decides <c>proFeatures</c>.</summary>
+    /// <summary>Whether the job's owner may hear its sheet played: as the app decides <c>proFeatures</c> (<see cref="SongView.Of"/>).</summary>
     public static async Task<bool> UnlockedAsync(
         IApplicationDbContext db, IDateTimeProvider clock, TranscriptionJob job, Transcription? sheet, CancellationToken ct)
-        => sheet?.Unlocked == true || ProGate.Full(job, !job.Unlocked && await ProStatus.IsProAsync(db, clock, job.UserId, ct));
+        => sheet?.Unlocked == true || SongView.Of(job, !job.Unlocked && await ProStatus.IsProAsync(db, clock, job.UserId, ct)).PlaybackOpen;
 
     /// <summary>The hymn it was recognised as, else a linked song's title and artist.</summary>
     public static string? Named(TranscriptionResultDto result)

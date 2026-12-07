@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Solfa;
 using NoteFusion.Shared.Results;
 
@@ -28,9 +29,12 @@ public sealed class UpdateTranscriptionKeyCommandHandler : IRequestHandler<Updat
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    // Who reads the sheet (SongView): null in a test that does not care, which reads it as not Pro.
+    private readonly IDateTimeProvider? _clock;
 
-    public UpdateTranscriptionKeyCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public UpdateTranscriptionKeyCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
     }
@@ -49,10 +53,14 @@ public sealed class UpdateTranscriptionKeyCommandHandler : IRequestHandler<Updat
             return LibraryErrors.NotFound;
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
+        // Pay per song: a sheet that shows only part of itself, or is rough, keeps its music until it is unlocked.
+        var viewer = await SongView.OwnerAsync(_db, _clock, item, cancellationToken);
+        if (SongView.SheetIsCut(item, viewer))
+            return LibraryErrors.SongLocked;
 
         item.OverrideKey(keyResult.Value);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: true);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: true, viewer);
     }
 }

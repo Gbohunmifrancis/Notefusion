@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Library.Commands;
@@ -30,10 +31,13 @@ public sealed class UpdateTranscriptionTimeSignatureCommandHandler : IRequestHan
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    // Who reads the sheet (SongView): null in a test that does not care, which reads it as not Pro.
+    private readonly IDateTimeProvider? _clock;
     private static readonly Regex MeterRegex = new(@"^[1-9][0-9]?/(1|2|4|8|16|32)$", RegexOptions.Compiled);
 
-    public UpdateTranscriptionTimeSignatureCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public UpdateTranscriptionTimeSignatureCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
     }
@@ -51,10 +55,14 @@ public sealed class UpdateTranscriptionTimeSignatureCommandHandler : IRequestHan
             return LibraryErrors.NotFound;
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
+        // Pay per song: a sheet that shows only part of itself, or is rough, keeps its music until it is unlocked.
+        var viewer = await SongView.OwnerAsync(_db, _clock, item, cancellationToken);
+        if (SongView.SheetIsCut(item, viewer))
+            return LibraryErrors.SongLocked;
 
         item.SetTimeSignature(request.TimeSignature);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: true);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: true, viewer);
     }
 }

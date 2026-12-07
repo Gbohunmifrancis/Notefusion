@@ -1095,6 +1095,21 @@ export interface TranscriptionJob {
    * one (`ProGate.For`). The clients lock playback and Learn my part when false; absent from an older server.
    */
   proFeatures?: boolean;
+  /** How much of this song its owner may see now (`SongView`); absent from an older server. */
+  access?: SongAccessDto;
+}
+
+/**
+ * How much of a song its owner may see (C# `SongAccessDto`, `Transcriptions/SongView`). `whole`: everything;
+ * `freePart`: the first `freeSeconds` only, `hiddenSeconds` more behind the unlock; `locked`: nothing but the header;
+ * `rough`: every note, no parts or backing; `legacy`: a job from before pay per song, read as it always was.
+ */
+export interface SongAccessDto {
+  state: "whole" | "freePart" | "locked" | "rough" | "legacy";
+  freeSeconds: number;
+  hiddenSeconds: number;
+  /** Playback and Learn my part are open (the same as `proFeatures`). */
+  playbackOpen: boolean;
 }
 
 // --- Library ------------------------------------------------------------
@@ -1160,6 +1175,8 @@ export interface SavedTranscription {
    * owner has them on every sheet; the clients lock them when neither holds. Absent from an older server.
    */
   proFeatures?: boolean;
+  /** How much of this sheet its owner may see now (`SongView.OfSheet`); absent from an older server. */
+  access?: SongAccessDto;
 }
 
 // --- Choirs -------------------------------------------------------------

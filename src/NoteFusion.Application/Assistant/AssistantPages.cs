@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Assistant.Tools;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
@@ -27,7 +28,8 @@ public static class AssistantPages
     /// sheet still reaches the Library as any job's does). <paramref name="stage"/> is told once when the wait runs long.
     /// </summary>
     public static async Task<Result<SheetSummary>> WaitAsync(
-        IApplicationDbContext db, Guid userId, string jobId, TimeSpan wait, Func<string, Task> stage, CancellationToken ct)
+        IApplicationDbContext db, Guid userId, string jobId, TimeSpan wait, Func<string, Task> stage, CancellationToken ct,
+        IDateTimeProvider? clock = null)
     {
         var waited = Stopwatch.StartNew();
         var told = false;
@@ -39,7 +41,11 @@ public static class AssistantPages
             if (job.SettledAtUtc is not null)
             {
                 var result = job.ResultJson is null ? null : TranscriptionResultCache.Deserialize(job.ResultJson);
-                return result is null ? AssistantErrors.NotRead : SheetSummary.FromJob(job, result);
+                if (result is null)
+                    return AssistantErrors.NotRead;
+                // As its owner may see it (pay per song): Notes reads no more of a song than they do.
+                var isPro = clock is not null && await ProStatus.IsProAsync(db, clock, userId, ct);
+                return SheetSummary.FromJob(job, SongView.Result(result, job, isPro));
             }
 
             var left = wait - waited.Elapsed;

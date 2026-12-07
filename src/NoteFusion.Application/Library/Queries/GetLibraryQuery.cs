@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Library.Queries;
@@ -15,9 +17,12 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    // Who reads the sheet (SongView): null in a test that does not care, which reads it as not Pro.
+    private readonly IDateTimeProvider? _clock;
 
-    public GetLibraryQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public GetLibraryQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
     }
@@ -58,6 +63,8 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
                 t.TransposedBy,
                 t.Unlocked,
                 t.Artist,
+                t.Access,
+                t.SourceJobId,
             })
             .ToListAsync(cancellationToken);
 
@@ -82,8 +89,21 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
         // Each sheet's opening is its first notes in the order they were saved (their own row ids).
         var openings = notes.ToLookup(n => n.SheetId);
 
+        // A sheet that shows only part of itself (pay per song) is made by the mapper itself, as its owner may see it now:
+        // the few such rows are read whole, their free part and their jobs with them (SongView).
+        var cutRows = rows.Where(r => r.Access is SongAccess.FreePart or SongAccess.Locked && !r.Unlocked).ToList();
+        var cut = new Dictionary<Guid, SavedTranscriptionDto>();
+        if (cutRows.Count > 0)
+        {
+            var viewers = await SongView.OwnerAsync(_db, _clock, userId,
+                [.. cutRows.Select(r => (r.Id, r.Access, r.Unlocked, r.SourceJobId))], cancellationToken);
+            var ids = cutRows.Select(r => r.Id).ToList();
+            foreach (var sheet in await _db.Transcriptions.AsNoTracking().Where(t => ids.Contains(t.Id)).ToListAsync(cancellationToken))
+                cut[sheet.Id] = SavedTranscriptionMapper.ToDto(sheet, includeNotes: false, viewers.GetValueOrDefault(sheet.Id));
+        }
+
         // The same row SavedTranscriptionMapper.ToDto(t, includeNotes: false) makes of the whole sheet.
-        return rows.Select(r => new SavedTranscriptionDto(
+        return rows.Select(r => cut.TryGetValue(r.Id, out var shown) ? shown : new SavedTranscriptionDto(
             r.Id,
             r.Title,
             r.Key.ToString(),
@@ -112,7 +132,10 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
             FromLink: r.FromLink,
             BeatOriginSec: r.BeatOriginSec,
             TransposedBy: r.TransposedBy,
-            ProFeatures: r.Unlocked,
-            Artist: r.Artist)).ToList();
+            ProFeatures: r.Access == SongAccess.Legacy ? r.Unlocked : true,
+            Artist: r.Artist,
+            Access: r.Access == SongAccess.Legacy
+                ? new SongAccessDto(SongView.Legacy, 0, 0, r.Unlocked)
+                : new SongAccessDto(SongView.Whole, 0, 0, true))).ToList();
     }
 }

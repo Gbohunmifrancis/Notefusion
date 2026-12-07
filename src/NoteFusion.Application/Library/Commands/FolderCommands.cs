@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -29,7 +30,7 @@ public sealed class UpdateTranscriptionFolderCommandValidator : AbstractValidato
     }
 }
 
-public sealed class UpdateTranscriptionFolderCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public sealed class UpdateTranscriptionFolderCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     : IRequestHandler<UpdateTranscriptionFolderCommand, Result<SavedTranscriptionDto>>
 {
     public async Task<Result<SavedTranscriptionDto>> Handle(UpdateTranscriptionFolderCommand request, CancellationToken ct)
@@ -44,7 +45,7 @@ public sealed class UpdateTranscriptionFolderCommandHandler(IApplicationDbContex
 
         item.FileIn(request.Folder);
         await db.SaveChangesAsync(ct);
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: false);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: false, await SongView.OwnerAsync(db, clock, item, ct));
     }
 }
 

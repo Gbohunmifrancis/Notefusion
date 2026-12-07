@@ -4,6 +4,7 @@ using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Library;
 
@@ -12,7 +13,8 @@ namespace NoteFusion.Application.Library;
 /// Pro's. A free account may still write a sheet's notes when they are a version its transcription already offered: the
 /// notes as heard, another doh ("which doh is it?", its <c>keyAlternatives</c>, written in that key's scale), the
 /// hymnbook version (<c>hymnMatch</c>), or any of those moved as a whole by whole semitones (a transposition, which is
-/// free), or the sheet's notes as they already stand (a repeat). Anything else is a hand correction.
+/// free), or the sheet's notes as they already stand (a repeat). Anything else is a hand correction, which a song paid for
+/// with a song credit, or made while Pro, also allows (pay per song).
 /// </summary>
 /// <remarks>
 /// Read off the job's own banked result, never the request. A sheet whose job has no result with notes left to read (an
@@ -33,6 +35,16 @@ public static class NoteFixing
         IReadOnlyList<NoteEventDto> sent, IReadOnlyList<NoteEvent>? current, CancellationToken ct)
     {
         if (await ProStatus.IsProAsync(db, clock, userId, ct))
+            return true;
+
+        // Pay per song: a song paid for (a song credit spent on it) or made while Pro is its owner's to fix, Pro or not.
+        if (!string.IsNullOrWhiteSpace(sourceJobId)
+            && await db.TranscriptionJobs.AsNoTracking()
+                .Where(j => j.JobId == sourceJobId && j.UserId == userId)
+                .Select(j => new { j.Access, j.CreditUnlockedAtUtc })
+                .FirstOrDefaultAsync(ct) is { } song
+            && (song.Access == SongAccess.Whole
+                || (song.Access is SongAccess.FreePart or SongAccess.Locked && song.CreditUnlockedAtUtc != null)))
             return true;
 
         if (current is not null && Matches(sent, current.Select(n => (n.PitchMidi, n.StartBeat, n.DurationBeats)).ToList()))

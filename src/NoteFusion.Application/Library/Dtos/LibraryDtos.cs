@@ -1,4 +1,5 @@
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Solfa;
@@ -68,7 +69,9 @@ public sealed record SavedTranscriptionDto(
     /// </summary>
     bool ProFeatures = false,
     /// <summary>Who sang or wrote the song, as the sheet's PDF credits them; null when it names nobody.</summary>
-    string? Artist = null);
+    string? Artist = null,
+    /// <summary>What of this sheet its owner may see now (pay per song, <c>SongView.OfSheet</c>).</summary>
+    SongAccessDto? Access = null);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows
@@ -113,8 +116,15 @@ public static class SavedTranscriptionMapper
     /// <summary>How many opening notes a list row gets: about two bars of a hymn tune.</summary>
     public const int PreviewNotes = 8;
 
-    public static SavedTranscriptionDto ToDto(Transcription t, bool includeNotes)
-        => new(
+    /// <summary>
+    /// The sheet as <paramref name="viewer"/> may see it (<see cref="SongView"/>): whole, or cut to its free part, or to
+    /// nothing, or rough. A sheet made before pay per song, or opened, reads as it always did. With no viewer named, a
+    /// FreePart or Locked sheet is read by a stranger: cut.
+    /// </summary>
+    public static SavedTranscriptionDto ToDto(Transcription t, bool includeNotes, SheetViewer? viewer = null)
+    {
+        var access = SongView.OfSheet(t, viewer);
+        var dto = new SavedTranscriptionDto(
             t.Id,
             t.Title,
             t.Key.ToString(),
@@ -140,23 +150,60 @@ public static class SavedTranscriptionMapper
             t.BeatOriginSec,
             includeNotes ? t.BeatTimesSec : null,
             t.TransposedBy,
-            t.Unlocked,
-            t.Artist);
+            access.State == SongView.Legacy ? t.Unlocked : access.PlaybackOpen,
+            t.Artist,
+            access);
+        return access.State switch
+        {
+            SongView.Rough => dto with
+            {
+                Parts = null,
+                PartsMusicXml = null,
+                HasBacking = false,
+            },
+            SongView.FreePart or SongView.Locked => Cut(dto, t, access.State == SongView.Locked, includeNotes),
+            _ => dto,
+        };
+    }
 
-    public static SharedSheetDto ToShared(Transcription t, string sharedBy)
-        => new(
+    /// <summary>A cut sheet's own row: the free part's notes, staff, words and chords, or none of them for a locked one.</summary>
+    private static SavedTranscriptionDto Cut(SavedTranscriptionDto dto, Transcription t, bool locked, bool includeNotes)
+    {
+        var part = locked ? null : SongView.SheetPart(t);
+        IReadOnlyList<NoteEventDto> notes = part?.Notes ?? [];
+        var seconds = part?.Seconds ?? 0;
+        return dto with
+        {
+            Notes = includeNotes ? notes : null,
+            MusicXml = includeNotes ? part?.MusicXml ?? "" : null,
+            Lyrics = part?.Words?.Underlay ?? "",
+            Parts = null,
+            PartsMusicXml = null,
+            Chords = includeNotes ? part?.Chords : null,
+            Preview = [.. notes.Take(PreviewNotes)],
+            HasBacking = false,
+            BeatTimesSec = includeNotes && t.BeatTimesSec is { } beats && !locked ? [.. beats.Where(b => b < seconds)] : null,
+        };
+    }
+
+    /// <summary>A sheet behind a public link or in the choir, cut as its owner's own view is for <paramref name="viewer"/>.</summary>
+    public static SharedSheetDto ToShared(Transcription t, string sharedBy, SheetViewer? viewer = null)
+    {
+        var own = ToDto(t, includeNotes: true, viewer);
+        return new(
             t.Title,
             sharedBy,
-            t.Key.ToString(),
-            t.TempoBpm,
-            t.TimeSignature,
-            t.Lyrics,
-            SolfaLabels.Label(t.Notes, t.Key),
-            t.MusicXml,
-            SolfaLabels.LabelParts(t.Parts, t.Key, t.Notes),
-            t.PartsMusicXml,
-            ChordLabels.Label(t.Chords, t.Key),
-            HymnCreditDto.Of(t));
+            own.Key,
+            own.TempoBpm,
+            own.TimeSignature,
+            own.Lyrics,
+            own.Notes ?? [],
+            own.MusicXml ?? "",
+            own.Parts,
+            own.PartsMusicXml,
+            own.Chords,
+            own.Hymn);
+    }
 }
 
 /// <summary>

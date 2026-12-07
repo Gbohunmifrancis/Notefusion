@@ -2,6 +2,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 
 namespace NoteFusion.Application.WhatsApp;
@@ -137,6 +138,17 @@ public sealed class FollowWhatsAppJobsCommandHandler : IRequestHandler<FollowWha
     private async Task SendSheetAsync(WhatsAppMessage row, WhatsAppContact contact, WhatsAppSheet done, CancellationToken ct)
     {
         var now = _clock.UtcNow;
+        // Pay per song: a locked song is told it is ready and where to unlock it, with no solfa and no PDF.
+        if (done.State == SongView.Locked)
+        {
+            var told = await _reply.TextAsync(contact, WhatsAppReplies.LockedSong(_settings.Site, row.JobId!),
+                WhatsAppPlayback.SheetKind, ct, row.JobId);
+            if (told.IsFailure)
+                row.SendFailed(now, told.Error.Code);
+            else
+                row.MarkReplied(now);
+            return;
+        }
         var result = done.Result;
         var lines = WhatsAppReplies.SolfaLines(result);
         if (lines.Count == 0)

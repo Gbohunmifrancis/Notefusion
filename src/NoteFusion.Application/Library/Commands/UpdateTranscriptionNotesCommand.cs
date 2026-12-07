@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
@@ -73,6 +74,10 @@ public sealed class UpdateTranscriptionNotesCommandHandler
             return LibraryErrors.NotFound;
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
+        // Pay per song: a sheet that shows only part of itself, or is rough, keeps its music until it is unlocked.
+        var viewer = await SongView.OwnerAsync(_db, _clock, item, cancellationToken);
+        if (SongView.SheetIsCut(item, viewer))
+            return LibraryErrors.SongLocked;
         // Fixing notes by hand is Pro's; another doh, the hymnbook version or a transposition is not a fix (NoteFixing).
         if (!await NoteFixing.MayWriteAsync(_db, _clock, userId, item.SourceJobId, request.Notes, item.Notes, cancellationToken))
             return LibraryErrors.FixNotesProRequired;
@@ -87,6 +92,6 @@ public sealed class UpdateTranscriptionNotesCommandHandler
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: true);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: true, viewer);
     }
 }
