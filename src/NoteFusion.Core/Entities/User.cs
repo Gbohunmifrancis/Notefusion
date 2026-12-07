@@ -323,6 +323,44 @@ public class User : BaseEntity
 
     public void SetTips(bool on) => TipsOff = !on;
 
+    /// <summary>
+    /// The code this account was shown to connect WhatsApp from the app or the web (sent from the number as
+    /// "link 123456"), kept only as its hash, and until when it works. A new one replaces it; linking spends it.
+    /// </summary>
+    public string? WhatsAppStartCodeHash { get; private set; }
+
+    public DateTime? WhatsAppStartCodeExpiresAtUtc { get; private set; }
+
+    /// <summary>When the current hour of codes began and how many were made in it (a cap on asking).</summary>
+    public DateTime? WhatsAppStartCodesFromUtc { get; private set; }
+
+    public int WhatsAppStartCodesThisHour { get; private set; }
+
+    /// <summary>
+    /// Keeps a fresh WhatsApp code's hash until <paramref name="expiresAtUtc"/>, counting it in the hour; false (nothing
+    /// kept) when <paramref name="perHour"/> codes were already made in the hour.
+    /// </summary>
+    public bool StartWhatsAppLink(string codeHash, DateTime utcNow, DateTime expiresAtUtc, int perHour)
+    {
+        if (WhatsAppStartCodesFromUtc is not { } from || utcNow - from >= TimeSpan.FromHours(1))
+        {
+            WhatsAppStartCodesFromUtc = utcNow;
+            WhatsAppStartCodesThisHour = 0;
+        }
+        if (WhatsAppStartCodesThisHour >= perHour)
+            return false;
+        WhatsAppStartCodesThisHour++;
+        WhatsAppStartCodeHash = Guard.NotNullOrWhiteSpace(codeHash);
+        WhatsAppStartCodeExpiresAtUtc = expiresAtUtc;
+        return true;
+    }
+
+    public void ClearWhatsAppStartCode()
+    {
+        WhatsAppStartCodeHash = null;
+        WhatsAppStartCodeExpiresAtUtc = null;
+    }
+
     /// <summary>The range card's two switches; a null leaves that one as it is.</summary>
     public void SetRangeSettings(bool? practiceInRange, bool? learnPartFromRange)
     {

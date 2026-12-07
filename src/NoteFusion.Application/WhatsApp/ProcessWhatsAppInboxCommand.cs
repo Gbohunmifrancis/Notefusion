@@ -166,7 +166,12 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         // The code that finishes a link the website opened ("link 123456", or the six digits while one waits).
         if (row.Type == "text" && WhatsAppLinkCode.Read(row.Text) is { } code && (code.Named || contact.PendingLinkUserId is not null))
         {
-            await ConfirmLinkAsync(row, contact, code.Code, ct);
+            // The website's link this number opened comes first; with none waiting, "link 123456" is a code an account was
+            // shown in the app or on the web (StartWhatsAppLinkCommand).
+            if (code.Named && !contact.AwaitsLink(now))
+                await ConfirmAccountCodeAsync(row, contact, code.Code, ct);
+            else
+                await ConfirmLinkAsync(row, contact, code.Code, ct);
             return;
         }
 
@@ -303,6 +308,56 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
         }
         // In the place of the account's number, if it has one (one number an account); the change is kept for the notices.
         await WhatsAppLinks.LinkAsync(_db, _settings, contact, userId, WhatsAppLinkChangeBy.App, now, ct);
+        Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct));
+    }
+
+    /// <summary>A "link 123456" that matched no account's live code, or came from a number that kept guessing.</summary>
+    public const string LinkCodeUnknownCode = "WA_LINK_CODE_UNKNOWN";
+
+    /// <summary>
+    /// The number sent "link 123456" with no website link waiting: the account whose live connect code it is gets the number
+    /// (the code spent), on the same terms as the website's link (an active account, the number not another account's,
+    /// <see cref="WhatsAppLimits"/>). A number with <see cref="WhatsAppLinkCode.WrongTriesPerDay"/> unknown codes in a day
+    /// is answered without a look, so six digits cannot be guessed at.
+    /// </summary>
+    private async Task ConfirmAccountCodeAsync(WhatsAppMessage row, WhatsAppContact contact, string code, CancellationToken ct)
+    {
+        var now = _clock.UtcNow;
+        contact.ClearPendingLink(); // a website link that ran out
+        var dayAgo = now.AddDays(-1);
+        var guesses = await _db.WhatsAppMessages.CountAsync(
+            m => m.ContactId == contact.Id && m.Direction == WhatsAppDirection.In && m.Error == LinkCodeUnknownCode
+                 && m.CreatedAtUtc >= dayAgo, ct);
+        var hash = WhatsAppLinkCode.StartHash(code);
+        var user = guesses >= WhatsAppLinkCode.WrongTriesPerDay
+            ? null
+            : await _db.Users.FirstOrDefaultAsync(u => u.WhatsAppStartCodeHash == hash && u.WhatsAppStartCodeExpiresAtUtc > now, ct);
+        if (user is null)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeUnknown, "link_code", ct);
+            row.Fail(now, LinkCodeUnknownCode);
+            return;
+        }
+
+        user.ClearWhatsAppStartCode();
+        if (contact.UserId == user.Id)
+        {
+            Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.AlreadyConnected, "link_code", ct));
+            return;
+        }
+        if (!user.IsActive || contact.UserId is not null)
+        {
+            await _reply.TextAsync(contact, WhatsAppReplies.LinkCodeExpired, "link_code", ct);
+            row.Fail(now, LinkCodeExpiredCode);
+            return;
+        }
+        if (await WhatsAppLimits.LinkRefusalAsync(_db, _settings, contact, user.Id, now, ct) is { } refused)
+        {
+            await _reply.TextAsync(contact, refused.Message, WhatsAppLimits.LinkRefusedKind, ct);
+            row.Fail(now, refused.Code);
+            return;
+        }
+        await WhatsAppLinks.LinkAsync(_db, _settings, contact, user.Id, WhatsAppLinkChangeBy.App, now, ct);
         Answered(row, await _reply.TextAsync(contact, WhatsAppReplies.Linked(), "linked", ct));
     }
 

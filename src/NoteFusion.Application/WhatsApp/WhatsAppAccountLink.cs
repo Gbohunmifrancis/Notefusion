@@ -14,11 +14,12 @@ namespace NoteFusion.Application.WhatsApp;
 /// <see cref="ConfirmUrl"/>, the chat with it typed) before <see cref="ConfirmByUtc"/> to finish, and
 /// <see cref="Replaces"/> is the number it will take the place of (one number an account), masked. <see cref="LastChange"/>
 /// is the account's latest change to its link, which each client shows once; <see cref="ChatUrl"/> opens the chat.
+/// <see cref="Available"/>: WhatsApp is set up, so the app and the web show their WhatsApp row and Connect can work.
 /// </summary>
 public sealed record WhatsAppLinkDto(
     bool Linked, string? Number, DateTime? LinkedAtUtc,
     string? ConfirmCode = null, string? ConfirmUrl = null, DateTime? ConfirmByUtc = null,
-    string? Replaces = null, WhatsAppLinkChangeDto? LastChange = null, string? ChatUrl = null);
+    string? Replaces = null, WhatsAppLinkChangeDto? LastChange = null, string? ChatUrl = null, bool Available = false);
 
 /// <summary>
 /// A change to the account's WhatsApp link: <see cref="Kind"/> "connected", "disconnected" or "replaced";
@@ -130,6 +131,73 @@ public sealed class LinkWhatsAppCommandHandler : IRequestHandler<LinkWhatsAppCom
             _logger.LogWarning("A WhatsApp link's {Kind} line did not go: {Code}.", kind, sent.Error.Code);
         else
             await _db.SaveChangesAsync(ct);
+    }
+}
+
+/// <summary>
+/// Connect WhatsApp from the signed-in account (the app's Settings, the web's Account): a 6-digit code for this account,
+/// live <see cref="WhatsAppContact.PendingLinkLifetime"/>, kept only as its hash (<see cref="WhatsAppLinkCode.StartHash"/>);
+/// the number that sends "link 123456" in that time is linked to the account (<c>ProcessWhatsAppInboxCommand</c>). A new
+/// code replaces the account's last; at most <see cref="WhatsAppLinkCode.StartsPerHour"/> an hour; no two live codes alike.
+/// </summary>
+public sealed record StartWhatsAppLinkCommand : IRequest<Result<WhatsAppLinkDto>>;
+
+public sealed class StartWhatsAppLinkCommandHandler : IRequestHandler<StartWhatsAppLinkCommand, Result<WhatsAppLinkDto>>
+{
+    private readonly IApplicationDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IDateTimeProvider _clock;
+    private readonly ISecureTokenGenerator _tokens;
+    private readonly WhatsAppSettings _settings;
+
+    public StartWhatsAppLinkCommandHandler(
+        IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider clock, ISecureTokenGenerator tokens, WhatsAppSettings settings)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _clock = clock;
+        _tokens = tokens;
+        _settings = settings;
+    }
+
+    public async Task<Result<WhatsAppLinkDto>> Handle(StartWhatsAppLinkCommand request, CancellationToken ct)
+    {
+        if (_currentUser.UserId is not { } userId)
+            return UserErrors.NotFound;
+        if (!_settings.Ready)
+            return WhatsAppErrors.Off;
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
+        if (user is null)
+            return UserErrors.NotFound;
+
+        var now = _clock.UtcNow;
+        string code, hash;
+        var tries = 0;
+        do
+        {
+            code = _tokens.GenerateNumericCode(WhatsAppLinkCode.Digits);
+            hash = WhatsAppLinkCode.StartHash(code);
+            var taken = hash;
+            if (!await _db.Users.AnyAsync(u => u.Id != userId && u.WhatsAppStartCodeHash == taken && u.WhatsAppStartCodeExpiresAtUtc > now, ct))
+                break;
+        }
+        while (++tries < 10);
+        if (tries == 10)
+            return WhatsAppErrors.StartTooMany; // ten clashes in a row cannot happen with a working generator
+
+        var expires = now + WhatsAppContact.PendingLinkLifetime;
+        if (!user.StartWhatsAppLink(hash, now, expires, WhatsAppLinkCode.StartsPerHour))
+            return WhatsAppErrors.StartTooMany;
+        await _db.SaveChangesAsync(ct);
+
+        var dto = await WhatsAppAccount.ReadAsync(_db, _settings, userId, ct);
+        return dto with
+        {
+            ConfirmCode = code,
+            ConfirmUrl = WhatsAppLinkCode.ChatWith(_settings, code),
+            ConfirmByUtc = expires,
+            Replaces = dto.Linked && WhatsAppLinks.Replaces(_settings) ? dto.Number : null,
+        };
     }
 }
 
@@ -263,6 +331,15 @@ public static class WhatsAppLinkCode
 {
     public const int Digits = 6;
 
+    /// <summary>Connect codes an account may ask for in an hour.</summary>
+    public const int StartsPerHour = 10;
+
+    /// <summary>Wrong "link 123456" tries from one number in 24 hours past which its codes are not looked up.</summary>
+    public const int WrongTriesPerDay = 5;
+
+    /// <summary>The stored form of an account's connect code: unsalted, so the number's message can find the account.</summary>
+    public static string StartHash(string code) => WhatsAppReplier.HashToken("start:" + code);
+
     private static readonly System.Text.RegularExpressions.Regex Shape =
         new(@"^\s*(link\s*:?\s*)?(\d{6})\s*[.!]?\s*$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -304,7 +381,10 @@ public static class WhatsAppAccount
             .OrderByDescending(c => c.AtUtc)
             .FirstOrDefaultAsync(ct);
         var dto = contact is null ? new WhatsAppLinkDto(false, null, null) : Describe(contact);
-        return dto with { LastChange = last is null ? null : WhatsAppLinkChangeDto.From(last), ChatUrl = settings.ChatUrl };
+        return dto with
+        {
+            LastChange = last is null ? null : WhatsAppLinkChangeDto.From(last), ChatUrl = settings.ChatUrl, Available = settings.Ready,
+        };
     }
 
     /// <summary>"+234 •••• 1234": the country code and the last four digits; the profile name when Meta gave no number.</summary>

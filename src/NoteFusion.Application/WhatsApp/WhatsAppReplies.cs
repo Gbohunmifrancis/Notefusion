@@ -77,6 +77,13 @@ public static class WhatsAppReplies
     public const string LinkCodeWrong = "That code doesn't match, so nothing was linked. Send *link* for a new link and try again.";
     public const string LinkCodeExpired = "That code has run out, so nothing was linked. Send *link* for a new link.";
 
+    /// <summary>A "link 123456" that is no account's live code (wrong, run out, used, or a number that kept guessing).</summary>
+    public const string LinkCodeUnknown =
+        "That code doesn't match or has run out, so nothing was linked. Tap Connect WhatsApp in the NoteFusion app or on the website for a new one.";
+
+    /// <summary>A code sent from the number already linked to the account that asked for it.</summary>
+    public const string AlreadyConnected = "This number is already connected to your NoteFusion account. Nothing changed.";
+
     public const string Unlinked = "Done: this number is no longer linked to a NoteFusion account. Send *link* any time to link it again.";
     public const string NotLinkedHere = "This number isn't linked to a NoteFusion account. Send *link* to link one.";
 
