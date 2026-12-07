@@ -8,7 +8,8 @@
  * launcher is never shown: ours (.nf-chat) can be dragged up and down either edge and is kept where it was let go
  * (nf.web.chatSpot), and its × hides it on this browser (nf.web.chatHidden) until Account › Chat button brings it back
  * (owner's call, 7 Dec 2026: Intercom's sat on the tab bar's Hymns). It stays above the web app's tab bar and the blog's
- * mini player, and steps aside for the piano keys and a quick game on a phone and while the Messenger is open.
+ * mini player, and steps aside for the piano keys and a quick game on a phone, while a dialog is open and while the
+ * Messenger is open.
  * /app?support=1 (an answer's notification, Notes' "Chat with us") opens the Messenger, button or not.
  * window.NfIntercom: identify() after a sign-in, signedOut() after a sign-out, open(), buttonShown()/setButton(on),
  * and the pure settingsFor(), live(), snapSpot() and spotAt() for the tests (web-site/tests/support.test.mjs).
@@ -225,7 +226,8 @@
       if (r.height > 0 && (pos === "fixed" || pos === "sticky") && r.bottom >= window.innerHeight - 2) lift = Math.max(lift, window.innerHeight - r.top + 12);
     }
     var b = document.body;
-    var stepAside = window.innerWidth <= 640 && !!b && (b.classList.contains("nf-at-keys") || b.classList.contains("nf-in-game"));
+    var stepAside = (window.innerWidth <= 640 && !!b && (b.classList.contains("nf-at-keys") || b.classList.contains("nf-in-game")))
+      || !!document.querySelector(".modal:not(.hidden), .onb:not(.hidden)"); // never over a dialog's own buttons
     launcher.lift = lift;
     launcher.stepAside = stepAside;
     draw();

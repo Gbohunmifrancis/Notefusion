@@ -30,8 +30,8 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=58">
-<link rel="stylesheet" href="/assets/night.css?v=21">
+<link rel="stylesheet" href="/assets/app.css?v=59">
+<link rel="stylesheet" href="/assets/night.css?v=22">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 </head>
@@ -458,6 +458,7 @@
     <div id="view-transcribe">
     <div class="home" id="home" data-season-sky>
       <span class="home-mark" aria-hidden="true"></span>
+      <p class="home-date" id="home-date"></p>
       <h1 class="greeting" id="greeting">Good afternoon</h1><span class="pill pill-pro greeting-pro hidden" id="greeting-pro">Pro member</span>
       <p class="muted home-sub" id="home-sub">What are we writing out today?</p>
       <!-- Practice: the streak and XP, a tap from today's drill (filled by app.js once the numbers come). -->
@@ -522,37 +523,10 @@
       <p class="studio-hint hidden" id="link-read-hint">The lead instrument is lifted out of the band and written: a sax intro, a guitar solo. Pick a part of the song where it plays and no one sings.</p>
       </div>
 
-      <div id="kind-block">
-      <div class="upload-kind studio-kind" role="radiogroup" aria-label="What is in the recording?" aria-describedby="kind-hint">
-        <label><input type="radio" name="upload-kind" value="hum"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-mic"/></svg>Just a voice</label>
-        <label><input type="radio" name="upload-kind" value="song" checked><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Voice with instruments</label>
-        <label><input type="radio" name="upload-kind" value="instruments"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg>An instrument over a band</label>
-        <label><input type="radio" name="upload-kind" value="choir"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg>A choir in parts</label>
-        <label><input type="radio" name="upload-kind" value="chords"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg>Chords (piano, guitar)</label>
-      </div>
-      <!-- The help that lived in title tooltips (no phone shows them), one line under its control (board n-ux-low V1f):
-           the chosen kind's, when it needs one (app.js renderKindOptions), and what the keyboard's number means. -->
-      <p class="studio-hint hidden" id="kind-hint"></p>
-      <div class="studio-opts">
-        <label class="studio-opt hidden" id="choir-band-row"><input type="checkbox" id="choir-band"> Instruments are playing too</label>
-        <label class="studio-opt hidden" id="kb-row">Keyboard transpose
-          <select id="kb-transpose" aria-describedby="kb-hint"></select></label>
-      </div>
-      <p class="studio-hint hidden" id="kb-hint">Your keyboard’s transpose setting: at −4 you press A and hear F. The sheet is written in the keys you press.</p>
-      </div>
 
-      <!-- Beats in a bar, on every tab but Sheet music (a page says its own): the worker cannot hear the meter yet, so a 3/4
-           hymn came back in 4/4. -->
-      <div class="studio-opts studio-meter" id="meter-block">
-        <label class="studio-opt" for="meter">Beats in a bar
-          <select id="meter" data-meter aria-describedby="meter-hint"></select></label>
-      </div>
-      <p class="studio-hint" id="meter-hint">Not sure? Leave it, and we’ll count them.</p>
-      <!-- What the next transcription costs, only when it costs something; the why behind (i). -->
-      <div class="studio-cost hidden" id="studio-cost">
-        <span class="cost-line"><span class="cost-chip" id="cost-chip"></span><button class="cost-info" id="cost-info" type="button" aria-expanded="false" aria-controls="cost-pop" aria-label="How this is counted"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg></button></span>
-        <div class="cost-pop" id="cost-pop" role="note" hidden></div>
-      </div>
+
+
+
 
       <div class="source-panel" id="src-record" role="tabpanel" aria-labelledby="src-tab-record">
         <div class="studio-rec-stage">
@@ -562,6 +536,15 @@
           <p id="rec-status" class="small studio-status" aria-live="polite"></p>
         </div>
       </div>
+
+      <!-- The other ways in, as the phone's Home has them (board: web home like the phone, 7 Dec 2026): Upload opens the
+           file picker at once; Song link and Sheet music open their panel, with a way back to Record. -->
+      <div class="home-ways" id="home-ways">
+        <button class="home-way" type="button" data-way="upload"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-upload"/></svg>Upload</button>
+        <button class="home-way" type="button" data-way="link"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-link"/></svg>Song link</button>
+        <button class="home-way" type="button" data-way="sheet"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-camera"/></svg>Sheet music</button>
+      </div>
+      <button class="btn-link src-back" id="src-back" type="button" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-back"/></svg>Back to Record</button>
 
       <div class="source-panel" id="src-upload" role="tabpanel" aria-labelledby="src-tab-upload" hidden>
       <label class="drop" id="drop">
@@ -592,6 +575,12 @@
       <!-- Out of the form's row and still its submit button: shown on the Song link tab only (app.js selectSource). -->
       <button class="btn btn-primary studio-go" id="link-submit" type="submit" form="form-link" hidden>Transcribe</button>
     </div>
+
+    <!-- The newest three sheets, as the phone's Home lists them (app.js renderHomeRecent); it leaves with the studio. -->
+    <section class="home-recent hidden" id="home-recent" aria-labelledby="home-recent-title">
+      <div class="home-recent-head"><h2 id="home-recent-title">Recent</h2><button class="btn-link" id="home-recent-all" type="button">See all</button></div>
+      <div class="home-recent-list" id="home-recent-list"></div>
+    </section>
 
     <!-- "Tips for you" (GET /api/me/tip, user-tip.js): Home's one suggestion from the account's own activity, under the
          studio so nothing above it moves when it comes. app.js fills it; it leaves with the studio (app.css). -->
@@ -1401,6 +1390,50 @@
 
   <!-- ── A yes-or-no before something that cannot be put back (app.js confirmDialog; never the browser's confirm).
        Last in <main>, so it sits over the tool or page that asked. ── -->
+  <!-- What is in it, asked after the take stops, a file is chosen or a link is sent, as the phone asks (app.js
+       askBeforeSending): the last choice already picked, so most people only tap Transcribe. -->
+  <div class="modal hidden" id="ask-dialog" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+    <div class="modal-card ask-card ask-few">
+      <button class="modal-close btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
+      <h2 id="ask-title">What's in it?</h2>
+      <p class="card-lead" id="ask-lead">So we read it the right way. We keep your last choice.</p>
+      <div id="kind-block">
+      <div class="upload-kind studio-kind" role="radiogroup" aria-label="What is in the recording?" aria-describedby="kind-hint">
+        <label><input type="radio" name="upload-kind" value="hum"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-mic"/></svg>Just a voice</label>
+        <label><input type="radio" name="upload-kind" value="song" checked><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Voice with instruments</label>
+        <label><input type="radio" name="upload-kind" value="instruments"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg>An instrument over a band</label>
+        <label><input type="radio" name="upload-kind" value="choir"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg>A choir in parts</label>
+        <label><input type="radio" name="upload-kind" value="chords"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg>Chords (piano, guitar)</label>
+      </div>
+      <!-- The help that lived in title tooltips (no phone shows them), one line under its control (board n-ux-low V1f):
+           the chosen kind's, when it needs one (app.js renderKindOptions), and what the keyboard's number means. -->
+      <p class="studio-hint hidden" id="kind-hint"></p>
+      <div class="studio-opts">
+        <label class="studio-opt hidden" id="choir-band-row"><input type="checkbox" id="choir-band"> Instruments are playing too</label>
+        <label class="studio-opt hidden" id="kb-row">Keyboard transpose
+          <select id="kb-transpose" aria-describedby="kb-hint"></select></label>
+      </div>
+      <p class="studio-hint hidden" id="kb-hint">Your keyboard’s transpose setting: at −4 you press A and hear F. The sheet is written in the keys you press.</p>
+      </div>
+      <button class="btn-link ask-more" id="ask-more" type="button">More: an instrument, a choir in parts, chords</button>
+      <!-- Beats in a bar, on every tab but Sheet music (a page says its own): the worker cannot hear the meter yet, so a 3/4
+           hymn came back in 4/4. -->
+      <div class="studio-opts studio-meter" id="meter-block">
+        <label class="studio-opt" for="meter">Beats in a bar
+          <select id="meter" data-meter aria-describedby="meter-hint"></select></label>
+      </div>
+      <p class="studio-hint" id="meter-hint">Not sure? Leave it, and we’ll count them.</p>
+      <!-- What the next transcription costs, only when it costs something; the why behind (i). -->
+      <div class="studio-cost hidden" id="studio-cost">
+        <span class="cost-line"><span class="cost-chip" id="cost-chip"></span><button class="cost-info" id="cost-info" type="button" aria-expanded="false" aria-controls="cost-pop" aria-label="How this is counted"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-info"/></svg></button></span>
+        <div class="cost-pop" id="cost-pop" role="note" hidden></div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn btn-primary ask-go" type="button" id="ask-go">Transcribe</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal hidden" id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
     <div class="modal-card acct-dialog">
       <button class="modal-close btn btn-ghost btn-icon" type="button" data-close aria-label="Close"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-x"/></svg></button>
@@ -1474,10 +1507,10 @@
 <script src="/assets/long-song.js?v=1" defer></script>
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
-<script src="/assets/app.js?v=153" defer></script>
+<script src="/assets/app.js?v=154" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
-  <script src="/assets/support.js?v=10" defer></script>
+  <script src="/assets/support.js?v=11" defer></script>
   <script src="/assets/install-prompt.js?v=2" defer></script>
 </body>
 </html>
