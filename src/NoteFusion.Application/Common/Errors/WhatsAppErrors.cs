@@ -24,10 +24,6 @@ public static class WhatsAppErrors
 
     private static string Numbers(int n) => n == 1 ? "a WhatsApp number" : $"{n} WhatsApp numbers";
 
-    /// <summary>More connect codes asked for in an hour than <c>WhatsAppLinkCode.StartsPerHour</c>.</summary>
-    public static readonly Error StartTooMany =
-        Error.Validation("WHATSAPP_START_TOO_MANY", "That's a lot of codes for one hour. Use the last one you were shown, or try again in an hour.");
-
     public static readonly Error NotLinked =
         Error.NotFound("WHATSAPP_NOT_LINKED", "No WhatsApp number is linked to this account.");
 
