@@ -277,6 +277,27 @@ class TestFuse:
         assert fused.fuse(_reading(pitches=other), _ours()) is None
 
 
+class TestCompared:
+    """The words for the job's log on how their line stood beside ours."""
+
+    def test_the_share_the_seconds_and_both_note_counts_are_said(self):
+        assert fused.compared(_reading(), _ours()) == (
+            f"same pitch class on 100% of {fused.agreement(_reading().vocal, fused.our_spans(_ours())).seconds:.0f}s "
+            f"both wrote a note; theirs {len(TUNE)} notes, ours {len(TUNE)}")
+
+    def test_a_line_that_is_not_the_one_we_heard_says_how_little_they_agree(self):
+        other = tuple(p + 1 if i % 2 else p + 6 for i, p in enumerate(TUNE))
+        assert fused.compared(_reading(pitches=other), _ours()).startswith("same pitch class on 0% of ")
+
+    def test_a_tempo_the_two_do_not_share_says_both_tempos(self):
+        assert fused.compared(_reading(period=0.5), _ours(tempo=80, first=2.0)) == \
+            "no tempo the two share (theirs 120 BPM, ours 80)"
+
+    def test_a_line_too_short_to_use_says_so(self):
+        assert fused.compared(_reading(pitches=TUNE[:3]), _ours()) == "their line has 3 sung notes"
+        assert fused.compared(None, _ours()) == "no reading"
+
+
 class TestSheet:
     def test_their_notes_in_our_key_labelled_and_engraved(self):
         ours = _ours()

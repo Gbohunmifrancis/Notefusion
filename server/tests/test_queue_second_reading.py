@@ -161,6 +161,17 @@ def test_a_line_that_is_not_the_singer_we_heard_leaves_the_sheet_ours(monkeypatc
     assert [n.pitch_midi for n in job.result.notes] == list(PITCHES) and job.result.musicxml == "<score/>"
 
 
+def test_the_log_says_how_far_the_two_readings_agreed(monkeypatch, second, caplog):
+    with caplog.at_level("INFO", logger="app.jobs.queue"):
+        _run(monkeypatch)
+        second.answer = _their_reading(pitches=tuple(p + (6 if i % 2 else 1) for i, p in enumerate(PITCHES)), extra=())
+        _run(monkeypatch)
+    said = [r.getMessage() for r in caplog.records if "second reading's line" in r.getMessage()]
+    assert len(said) == 2
+    assert "the sheet is the second reading's line" in said[0] and "same pitch class on 100% of " in said[0]
+    assert "is not used (same pitch class on 0% of " in said[1] and said[1].endswith("the sheet is our own")
+
+
 def test_no_second_reading_leaves_the_sheet_ours(monkeypatch, second):
     second.answer = None
     _audio, job = _run(monkeypatch)

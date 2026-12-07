@@ -1333,9 +1333,11 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
         if reading is None or (time_signature and time_signature != reading.meter):
             return None
         their = sheetsage_sheet.fuse(reading, ours) if ours is not None else sheetsage_sheet.alone(reading)
+        how = sheetsage_sheet.compared(reading, ours) if ours is not None else "ours made no sheet"
         if their is None:
             if ours is not None:
-                logger.info("Job %s: the second reading's line is not used; the sheet is our own", job.id[:8])
+                logger.info("Job %s: the second reading's line is not used (%s); the sheet is our own",
+                            job.id[:8], how)
             return None
         if key and ours is None:
             return None  # a key was given, and only our own reading writes notes in a given key
@@ -1343,9 +1345,8 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
     except Exception as exc:  # noqa: BLE001 - the sheet stays our own
         logger.warning("Job %s: the second reading's sheet failed: %r", job.id[:8], exc)
         return None
-    logger.info("Job %s: the sheet is the second reading's line (%d notes, ours had %d; %s)", job.id[:8],
-                len(result.notes), len(ours.notes) if ours is not None else 0,
-                "checked against ours" if their.checked else "ours too thin to check it")
+    logger.info("Job %s: the sheet is the second reading's line (%d notes; %s; %s)", job.id[:8],
+                len(result.notes), how, "checked against ours" if their.checked else "ours too thin to check it")
     return result
 
 
