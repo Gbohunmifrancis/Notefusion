@@ -62,4 +62,10 @@ public class Plan : BaseEntity
     /// it, since both filter on <see cref="IsActive"/>.
     /// </summary>
     public void Retire() => IsActive = false;
+
+    /// <summary>
+    /// Puts a plan taken off sale back on it: only the song purchases whose sale follows pay per song's switch
+    /// (<c>Pricing__PayPerSong</c>) ever go off and on again, at the seeder's word.
+    /// </summary>
+    public void PutOnSale() => IsActive = true;
 }

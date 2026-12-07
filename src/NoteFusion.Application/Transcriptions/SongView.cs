@@ -34,9 +34,10 @@ public sealed record SheetFacts(
 
 /// <summary>
 /// Who reads a saved sheet, as far as its cut goes: its owner Pro now, its job rough, its job's playback open (an ad
-/// watched for its free part). <see cref="None"/> is a stranger, or a reader nothing is known of: it sees the cut.
+/// watched for its free part), its job opened (a song credit, though the filed row missed it: a payment and the filing
+/// crossing, <see cref="SongUnlock"/>). <see cref="None"/> is a stranger, or a reader nothing is known of: it sees the cut.
 /// </summary>
-public sealed record SheetViewer(bool IsPro, bool Rough, bool PlaybackOpen)
+public sealed record SheetViewer(bool IsPro, bool Rough, bool PlaybackOpen, bool TakeOpened = false)
 {
     public static readonly SheetViewer None = new(false, false, false);
 }
@@ -167,7 +168,7 @@ public static class SongView
     {
         SongAccess.Legacy => Legacy,
         SongAccess.Whole => Whole,
-        _ when unlocked || v.IsPro => Whole,
+        _ when unlocked || v.IsPro || v.TakeOpened => Whole,
         _ when v.Rough => Rough,
         SongAccess.FreePart => FreePart,
         _ => Locked,
@@ -217,11 +218,14 @@ public static class SongView
         var flags = jobs.ToDictionary(j => j.JobId, j => (
             Rough: j.LowAccuracyWaivedAtUtc is not null,
             Playback: TranscriptionJob.PlaybackOpenOf(j.Access, j.LowAccuracyWaivedAtUtc, j.CreditUnlockedAtUtc, j.IsTrial,
-                j.PaidByCredit, j.RewardUnlockedAtUtc)));
+                j.PaidByCredit, j.RewardUnlockedAtUtc),
+            Opened: TranscriptionJob.UnlockedOf(j.Access, j.CreditUnlockedAtUtc, j.IsTrial, j.PaidByCredit, j.RewardUnlockedAtUtc)));
         return cut.ToDictionary(s => s.Id, s =>
         {
-            var f = s.SourceJobId is not null && flags.TryGetValue(s.SourceJobId, out var found) ? found : (Rough: false, Playback: false);
-            return new SheetViewer(isPro, f.Rough, f.Playback);
+            var f = s.SourceJobId is not null && flags.TryGetValue(s.SourceJobId, out var found)
+                ? found
+                : (Rough: false, Playback: false, Opened: false);
+            return new SheetViewer(isPro, f.Rough, f.Playback, f.Opened);
         });
     }
 

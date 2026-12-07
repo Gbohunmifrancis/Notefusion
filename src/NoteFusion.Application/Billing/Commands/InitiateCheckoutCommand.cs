@@ -41,7 +41,8 @@ namespace NoteFusion.Application.Billing.Commands;
 /// <param name="UnlockJobId">
 /// Pay per song: a song purchase (the one song or the pack) bought from a locked take's Unlock opens that take with one of
 /// its credits as the payment lands (<see cref="PaymentFulfillment"/>). Must be the caller's own free part or locked take,
-/// settled with its sheet and not open yet (<c>TRANS_JOB_NOT_FOUND</c>, <c>TRANS_JOB_NOT_DONE</c>, <c>SONG_NOT_LOCKED</c>);
+/// settled with its sheet, not open yet and not the store's preview standing in for the song (<c>TRANS_JOB_NOT_FOUND</c>,
+/// <c>TRANS_JOB_NOT_DONE</c>, <c>SONG_NOT_LOCKED</c>, <c>TRANS_PREVIEW_NOT_UNLOCKABLE</c>);
 /// ignored on any other plan, which opens no take.
 /// </param>
 public sealed record InitiateCheckoutCommand(
@@ -134,6 +135,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                 return BillingErrors.SongNotLocked;
             if (!Transcriptions.SongUnlock.HasSheet(job))
                 return TranscriptionErrors.NothingToUnlockYet;
+            if (Transcriptions.SongUnlock.IsStandIn(job))
+                return TranscriptionErrors.PreviewNotUnlockable;
             unlockJobId = job.JobId;
         }
 

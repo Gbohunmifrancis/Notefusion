@@ -183,6 +183,8 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
 
         _db.Transcriptions.Add(transcription);
         await _db.SaveChangesAsync(cancellationToken);
+        // A payment that opened the take while this was written takes no save lease: look again now it is saved.
+        await Transcriptions.SongUnlock.OpenIfTakeOpenedAsync(_db, transcription, cancellationToken);
 
         return SavedTranscriptionMapper.ToDto(transcription, includeNotes: true,
             await SongView.OwnerAsync(_db, _clock, transcription, cancellationToken));

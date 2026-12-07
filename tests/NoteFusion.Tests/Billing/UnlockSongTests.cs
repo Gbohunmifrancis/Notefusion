@@ -8,6 +8,7 @@ using NoteFusion.Application.Billing.Queries;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
+using NoteFusion.Application.Library;
 using NoteFusion.Application.Library.Queries;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
@@ -157,6 +158,93 @@ public class UnlockSongTests
         Assert.Equal(1, await Remaining(h, user));
     }
 
+    [Fact]
+    public async Task A_store_preview_standing_in_cannot_be_unlocked_by_tap_or_checkout()
+    {
+        // YouTube refused the song and the store's 30-second preview stood in: not the song asked for, never opened.
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        AddJob(h, user, "job-preview", SongAccess.Locked, preview: true);
+        Buy(h, user, songs: 1);
+        var plan = AddPlan(h, "one_song_ngn_v3", 150_000, songs: 1);
+        var payments = h.Db.PaymentTransactions.Count();
+
+        var tapped = await Unlock(h, user, "job-preview");
+        var checkout = await Checkout(h, user, plan, "job-preview");
+
+        Assert.Equal("TRANS_PREVIEW_NOT_UNLOCKABLE", tapped.Error.Code);
+        Assert.Equal(ErrorType.Conflict, tapped.Error.Type);
+        Assert.Contains("Record the song or upload its audio file instead", tapped.Error.Message);
+        Assert.Equal("TRANS_PREVIEW_NOT_UNLOCKABLE", checkout.Error.Code);
+        Assert.Equal(payments, h.Db.PaymentTransactions.Count());
+        Assert.Null(h.Db.TranscriptionJobs.AsNoTracking().Single(j => j.JobId == "job-preview").CreditUnlockedAtUtc);
+        Assert.Equal(1, await Remaining(h, user));
+    }
+
+    // ---------------------------------------------------------------- a payment and a filing crossing
+
+    [Fact]
+    public async Task A_sheet_filed_cut_reads_whole_once_its_take_is_opened()
+    {
+        // The filed row missed the unlock (a payment and the filing crossing): its owner reads it whole all the same.
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        AddJob(h, user, "job-a", SongAccess.Locked);
+        h.Backing.Refuse = false; // the upload's backing is kept with its sheet
+        await JobGet(h, user, "job-a"); // filed cut
+        var sheetId = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-a").Id;
+        h.Db.TranscriptionJobs.Single(j => j.JobId == "job-a").UnlockWithCredit(Now); // the take only
+        h.Db.SaveChanges();
+        Assert.False(h.Db.Transcriptions.AsNoTracking().Single(t => t.Id == sheetId).Unlocked);
+        var owner = new StubCurrentUser(user.Id);
+
+        var one = (await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(sheetId), default)).Value;
+        var row = (await new GetLibraryQueryHandler(h.Db, owner, h.Clock).Handle(new GetLibraryQuery(), default)).Value.Single();
+
+        Assert.Equal("whole", one.Access!.State);
+        Assert.Equal(WholeNotes, one.Notes!.Count);
+        Assert.True(one.ProFeatures);
+        Assert.Equal("whole", row.Access!.State);
+        Assert.True(one.HasBacking);
+        Assert.True((await new GetSheetBackingQueryHandler(h.Db, owner, h.Backing, h.Clock)
+            .Handle(new GetSheetBackingQuery(sheetId), default)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_payment_and_a_filing_that_cross_leave_the_sheet_whole_for_everyone()
+    {
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+
+        // The filing commits second: it read the take before the payment opened it, and looks again after its save.
+        var job = AddJob(h, user, "job-a", SongAccess.Locked);
+        await using (var payment = new ApplicationDbContext(h.Options))
+        {
+            payment.TranscriptionJobs.Single(j => j.JobId == "job-a").UnlockWithCredit(Now);
+            await payment.SaveChangesAsync();
+        }
+        Assert.Null(job.CreditUnlockedAtUtc); // the filing's copy is stale
+        var (filed, _) = await LibraryFiling.FileOnceAsync(h.Db, h.QuotaGate, h.Clock, h.Backing, job, Whole(0.9), default);
+        Assert.True(await SharedWhole(h, filed!.Id, "share-a"));
+
+        // The payment commits second: the sheet was filed cut after the payment looked for it, and the payment looks again.
+        AddJob(h, user, "job-b", SongAccess.Locked);
+        await JobGet(h, user, "job-b"); // filed cut
+        var plan = AddPlan(h, "one_song_ngn_v3", 150_000, songs: 1);
+        var tx = PaymentTransaction.Create(user.Id, plan.Id, PaymentProvider.Paystack, "checkout:NF_b", "NF_b", 150_000, "NGN", Now.AddMinutes(-5));
+        tx.AttachCheckout("ps_b", "https://checkout.paystack.com/b", "{}", Now.AddMinutes(-5));
+        tx.OpensJob("job-b");
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.TranscriptionJobs.Single(j => j.JobId == "job-b").UnlockWithCredit(Now); // opened, its sheet not seen
+        h.Db.SaveChanges();
+        var sheetB = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-b").Id;
+        Assert.False(await SharedWhole(h, sheetB, "share-b"));
+
+        await Fulfil(h, tx);
+
+        Assert.True(await SharedWhole(h, sheetB, "share-b"));
+    }
+
     // ---------------------------------------------------------------- the checkout that names a take
 
     [Fact]
@@ -253,34 +341,68 @@ public class UnlockSongTests
         Assert.Equal(0, gate.ActiveKeys);
     }
 
-    // ---------------------------------------------------------------- the plans
+    // ---------------------------------------------------------------- the plans, by the switch
 
     [Fact]
     public async Task Naira_one_song_is_1500_and_the_old_code_is_retired()
     {
+        // Pay per song on: the ₦1,500 song and the packs; the ₦3,000 code off sale, its row kept for its buyers' receipts.
         using var h = new TestHarness(Now);
-        var old = Plan.Create(SeedId("one_song_ngn_v2"), "one_song_ngn_v2", "One song", 300_000, "NGN", BillingInterval.Single);
-        h.Db.Plans.Add(old);
-        h.Db.SaveChanges();
+        await Seed(h, payPerSong: false); // today's catalogue, as deployed
 
-        await Seed(h);
+        await Seed(h, payPerSong: true);
 
         var plans = await h.Db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code);
         Assert.False(plans["one_song_ngn_v2"].IsActive);
-        Assert.Equal(300_000, plans["one_song_ngn_v2"].AmountMinor); // a past buyer's receipt keeps its price
+        Assert.Equal(300_000, plans["one_song_ngn_v2"].AmountMinor);
         Assert.Equal((150_000L, "NGN", BillingInterval.Single, 1, true),
             (plans["one_song_ngn_v3"].AmountMinor, plans["one_song_ngn_v3"].Currency, plans["one_song_ngn_v3"].Interval,
              plans["one_song_ngn_v3"].Songs, plans["one_song_ngn_v3"].IsActive));
-        Assert.Equal((600_000L, 5), (plans["songs_5_ngn"].AmountMinor, plans["songs_5_ngn"].Songs));
-        Assert.Equal((799L, 5), (plans["songs_5_usd"].AmountMinor, plans["songs_5_usd"].Songs));
-        Assert.Equal((199L, 1), (plans["one_song_usd"].AmountMinor, plans["one_song_usd"].Songs));
+        Assert.Equal((600_000L, 5, true), (plans["songs_5_ngn"].AmountMinor, plans["songs_5_ngn"].Songs, plans["songs_5_ngn"].IsActive));
+        Assert.Equal((799L, 5, true), (plans["songs_5_usd"].AmountMinor, plans["songs_5_usd"].Songs, plans["songs_5_usd"].IsActive));
+        Assert.Equal((199L, 1, true), (plans["one_song_usd"].AmountMinor, plans["one_song_usd"].Songs, plans["one_song_usd"].IsActive));
+
+        // The ₦3,000 code is not sold while the switch is on.
+        var buyer = SeedUser(h);
+        Assert.Equal("BILLING_PLAN_NOT_FOUND", (await Checkout(h, buyer, plans["one_song_ngn_v2"], null)).Error.Code);
+        Assert.True((await Checkout(h, buyer, plans["one_song_ngn_v3"], null)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Price_list_and_checkout_are_todays_while_the_switch_is_off()
+    {
+        using var h = new TestHarness(Now);
+        await Seed(h, payPerSong: false);
+        var naira = SeedUser(h);
+        var dollars = SeedUser(h, "kate@example.com", "GB");
+
+        // Deployed off: no pay-per-song row exists, and the lists are today's.
+        Assert.DoesNotContain(h.Db.Plans.AsNoTracking(), p => p.Code == "one_song_ngn_v3" || p.Code.StartsWith("songs_5"));
+        Assert.Equal([("one_song_ngn_v2", 300_000L)], (await Singles(h, naira)).Select(p => (p.Code, p.AmountMinor)));
+        Assert.Equal([("one_song_usd", 199L)], (await Singles(h, dollars)).Select(p => (p.Code, p.AmountMinor)));
+        var publicSingle = (await new GetPublicPricingQueryHandler(h.Db, new StubCountryResolver()).Handle(new GetPublicPricingQuery(), default))
+            .Value.Single;
+        Assert.Equal("one_song_usd", publicSingle!.Code);
+
+        // Turned on and off again: the ₦3,000 song is back on sale, the ₦1,500 one and the packs off, their rows kept.
+        await Seed(h, payPerSong: true);
+        await Seed(h, payPerSong: false);
+        var plans = await h.Db.Plans.AsNoTracking().ToDictionaryAsync(p => p.Code);
+        Assert.Equal([("one_song_ngn_v2", 300_000L)], (await Singles(h, naira)).Select(p => (p.Code, p.AmountMinor)));
+        Assert.Equal(["one_song_usd"], (await Singles(h, dollars)).Select(p => p.Code));
+        Assert.Equal("BILLING_PLAN_NOT_FOUND", (await Checkout(h, naira, plans["songs_5_ngn"], null)).Error.Code);
+        Assert.Equal("BILLING_PLAN_NOT_FOUND", (await Checkout(h, naira, plans["one_song_ngn_v3"], null)).Error.Code);
+        Assert.Equal("BILLING_PLAN_NOT_FOUND", (await Checkout(h, dollars, plans["songs_5_usd"], null)).Error.Code);
+        Assert.Empty(h.Db.PaymentTransactions);
+        Assert.True((await Checkout(h, naira, plans["one_song_ngn_v2"], null)).IsSuccess);
+        Assert.Equal(300_000, h.Db.PaymentTransactions.Single().AmountMinor);
     }
 
     [Fact]
     public async Task Single_plans_list_one_song_and_the_pack_to_free_accounts_only()
     {
         using var h = new TestHarness(Now);
-        await Seed(h);
+        await Seed(h, payPerSong: true);
         var naira = SeedUser(h);
         var dollars = SeedUser(h, "kate@example.com", "GB");
         var member = SeedUser(h, "pro@example.com");
@@ -288,9 +410,8 @@ public class UnlockSongTests
         h.Db.Subscriptions.Add(Subscription.Start(member.Id, pro.Id, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), null, Now.AddDays(-1)));
         h.Db.SaveChanges();
 
-        var forNaira = await Singles(h, naira);
         Assert.Equal([("one_song_ngn_v3", 150_000L, 1), ("songs_5_ngn", 600_000L, 5)],
-            forNaira.Select(p => (p.Code, p.AmountMinor, p.Songs)));
+            (await Singles(h, naira)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
         Assert.Equal([("one_song_usd", 199L, 1), ("songs_5_usd", 799L, 5)],
             (await Singles(h, dollars)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
         Assert.Empty(await Singles(h, member));
@@ -371,13 +492,16 @@ public class UnlockSongTests
 
     /// <summary>A free account's finished take, settled with its free part banked beside it.</summary>
     private static TranscriptionJob AddJob(
-        TestHarness h, User user, string jobId, SongAccess access, bool settle = true, double confidence = 0.9)
+        TestHarness h, User user, string jobId, SongAccess access, bool settle = true, double confidence = 0.9,
+        bool preview = false)
     {
         var job = TranscriptionJob.Record(jobId, user.Id, Now.AddMinutes(-5), Phone(user));
         job.StampAccess(access);
         if (settle)
         {
             var whole = Whole(confidence);
+            if (preview)
+                whole = whole with { Source = new SourceDto("youtube", "https://youtu.be/x", "Song", "Artist", null, Preview: true) };
             job.Settle(TranscriptionResultCache.Serialize(whole), Now.AddMinutes(-1),
                 freePartJson: TranscriptionResultCache.SerializeFreePart(whole));
         }
@@ -422,7 +546,7 @@ public class UnlockSongTests
         return read.Value;
     }
 
-    private static Task<Result<CheckoutSessionDto>> Checkout(TestHarness h, User user, Plan plan, string unlockJobId)
+    private static Task<Result<CheckoutSessionDto>> Checkout(TestHarness h, User user, Plan plan, string? unlockJobId)
         => new InitiateCheckoutCommandHandler(h.Db, new StubCurrentUser(user.Id), new FakeGateway(), h.Clock, new BillingSettings(), h.Email)
             .Handle(new InitiateCheckoutCommand(plan.Id, UnlockJobId: unlockJobId), default);
 
@@ -450,19 +574,26 @@ public class UnlockSongTests
     private static async Task<IReadOnlyList<PlanDto>> Singles(TestHarness h, User user)
         => (await new GetPlansQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock).Handle(new GetPlansQuery(Single: true), default)).Value;
 
-    private static async Task Seed(TestHarness h)
+    /// <summary>Whether a sheet's share link hands out the whole sheet (its owner shares it under <paramref name="token"/>).</summary>
+    private static async Task<bool> SharedWhole(TestHarness h, Guid sheetId, string token)
+    {
+        var sheet = h.Db.Transcriptions.Single(t => t.Id == sheetId);
+        if (sheet.ShareToken is null)
+        {
+            sheet.Share(token, Now);
+            h.Db.SaveChanges();
+        }
+        var shared = await new GetSharedTranscriptionQueryHandler(h.Db).Handle(new GetSharedTranscriptionQuery(sheet.ShareToken!), default);
+        return shared.Value.Notes.Count == WholeNotes;
+    }
+
+    private static async Task Seed(TestHarness h, bool payPerSong)
     {
         var services = new ServiceCollection();
         services.AddSingleton(h.Db);
         services.AddSingleton<IDateTimeProvider>(h.Clock);
+        services.AddSingleton(new PricingSettings { PayPerSong = payPerSong });
         await new BillingSeeder(services.BuildServiceProvider(), NullLogger<BillingSeeder>.Instance).StartAsync(default);
-    }
-
-    /// <summary>The seeder's own id for a code, so a row made here is the one it finds.</summary>
-    private static Guid SeedId(string code)
-    {
-        using var md5 = System.Security.Cryptography.MD5.Create();
-        return new Guid(md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes($"plan:{code}")));
     }
 
     /// <summary>The worker: every job done with the whole result and its free part.</summary>
@@ -481,6 +612,7 @@ public class UnlockSongTests
         return new TranscriptionResultDto(
             "C major", 0.9, 60, "4/4", "<whole/>", "TUlESQ==", notes, ["Doh is C  4/4", "| whole |"], confidence,
             BeatTimesSec: Enumerable.Range(0, 121).Select(i => (double)i).ToList(),
+            Separated: true,
             BackingAudioBase64: "QkFDSw==",
             HasBacking: true,
             FreePart: part);

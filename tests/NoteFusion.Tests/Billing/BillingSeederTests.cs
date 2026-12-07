@@ -40,10 +40,9 @@ public class BillingSeederTests
              "choir_monthly_ngn", "choir_monthly_usd",
              "choir_yearly_ngn", "choir_yearly_usd",
              "notes_100_ngn", "notes_100_usd",
-             "one_song_ngn_v3", "one_song_usd",
+             "one_song_ngn_v2", "one_song_usd",
              "pro_monthly_ngn", "pro_monthly_usd",
-             "pro_yearly_ngn_v2", "pro_yearly_usd",
-             "songs_5_ngn", "songs_5_usd"],
+             "pro_yearly_ngn_v2", "pro_yearly_usd"],
             plans.Select(p => p.Code));
         Assert.All(plans, p => Assert.True(p.IsActive));
     }
@@ -79,7 +78,7 @@ public class BillingSeederTests
         await Seed(h);
         await Seed(h);
 
-        Assert.Equal(16, await h.Db.Plans.CountAsync());
+        Assert.Equal(14, await h.Db.Plans.CountAsync());
     }
 
     // ---------------------------------------------------------------- what gets retired
@@ -190,19 +189,18 @@ public class BillingSeederTests
         var offered = (await h.Db.Plans.Where(p => p.IsActive).ToListAsync())
             .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, "KE"))
             .ToList();
-        var plan = Assert.Single(offered, p => p.Interval == interval && !p.IsChoir && p.Songs == 1);
+        var plan = Assert.Single(offered, p => p.Interval == interval && !p.IsChoir);
         Assert.Equal(newCode, plan.Code);
         Assert.Equal(newMinor, plan.AmountMinor);
     }
 
     [Theory]
     [InlineData("one_song_usd_regional_v2", 100, "USD", "KE", "one_song_usd", 199)]
-    [InlineData("one_song_ngn", 150_000, "NGN", "NG", "one_song_ngn_v3", 150_000)] // pay per song: ₦1,500 again, a code of its own
+    [InlineData("one_song_ngn", 150_000, "NGN", "NG", "one_song_ngn_v2", 300_000)]
     public async Task A_song_under_1_99_comes_off_sale_at_its_old_price_and_its_new_code_takes_over(
         string oldCode, long oldMinor, string currency, string country, string newCode, long newMinor)
     {
-        // A retired song code comes off sale and keeps the price it was listed at; the current code takes over. (Pay per song
-        // brought the naira song back to ₦1,500, under a code of its own, one_song_ngn_v3.)
+        // No region sells a song for less than $1.99: ₦1,500 was about $1. The old row keeps the price it was listed at.
         using var h = new TestHarness(Now);
         h.Db.Plans.Add(Plan.Create(Guid.NewGuid(), oldCode, "One song", oldMinor, currency, BillingInterval.Single));
         await h.Db.SaveChangesAsync();
@@ -216,7 +214,7 @@ public class BillingSeederTests
         var offered = (await h.Db.Plans.Where(p => p.IsActive).ToListAsync())
             .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
             .ToList();
-        var single = Assert.Single(offered, p => p.Interval == BillingInterval.Single && p.Songs == 1);
+        var single = Assert.Single(offered, p => p.Interval == BillingInterval.Single);
         Assert.Equal(newCode, single.Code);
         Assert.Equal(newMinor, single.AmountMinor);
     }
@@ -254,12 +252,12 @@ public class BillingSeederTests
     // ---------------------------------------------------------------- the seeder against the rule
 
     [Theory]
-    [InlineData("NG", 8)]  // monthly, yearly, one song, five songs, the Notes pack, the carol pack and the two choir plans, in naira
-    [InlineData("GB", 8)]  // the same in dollars
-    [InlineData("US", 8)]
-    [InlineData("KE", 8)]  // once the regional set: the standard dollar set now
-    [InlineData("IN", 8)]
-    [InlineData(null, 8)]  // no country known: the standard dollar set only
+    [InlineData("NG", 7)]  // monthly, yearly, one song, the Notes pack, the carol pack and the two choir plans, in naira
+    [InlineData("GB", 7)]  // the same in dollars
+    [InlineData("US", 7)]
+    [InlineData("KE", 7)]  // once the regional set: the standard dollar set now
+    [InlineData("IN", 7)]
+    [InlineData(null, 7)]  // no country known: the standard dollar set only
     public async Task What_a_region_is_actually_offered_after_seeding(string? country, int expected)
     {
         // The two halves of the feature meet here. PlanEligibilityTests proves the rule against hand-made
@@ -274,8 +272,7 @@ public class BillingSeederTests
         Assert.Equal(expected, offered.Count);
         if (country is not null) // one tier per known country, never two prices for the same thing
         {
-            Assert.Single(offered, p => p.Interval == BillingInterval.Single && p.Songs == 1);
-            Assert.Single(offered, p => p.Interval == BillingInterval.Single && p.Songs == 5);
+            Assert.Single(offered, p => p.Interval == BillingInterval.Single);
             Assert.Single(offered, p => p.Interval == BillingInterval.NotesPack);
             Assert.Single(offered, p => p.Interval == BillingInterval.CarolPack);
             Assert.Single(offered.Select(p => PlanEligibility.TierOf(p.Code, p.Currency)).Distinct());
@@ -295,9 +292,7 @@ public class BillingSeederTests
         var plans = await h.Db.Plans.ToDictionaryAsync(p => p.Code);
         Assert.Equal(999, plans["pro_monthly_usd"].AmountMinor);           // $9.99
         Assert.Equal(7_900, plans["pro_yearly_usd"].AmountMinor);          // $79
-        Assert.Equal(150_000, plans["one_song_ngn_v3"].AmountMinor);       // ₦1,500, in kobo (pay per song)
-        Assert.Equal(600_000, plans["songs_5_ngn"].AmountMinor);           // ₦6,000 for five
-        Assert.Equal(799, plans["songs_5_usd"].AmountMinor);               // $7.99 for five
+        Assert.Equal(300_000, plans["one_song_ngn_v2"].AmountMinor);       // ₦3,000, in kobo: about $1.99
         Assert.Equal(199, plans["one_song_usd"].AmountMinor);              // $1.99
         Assert.All(plans.Values.Where(p => p.Code.StartsWith("one_song")), p => Assert.Equal(BillingInterval.Single, p.Interval));
     }

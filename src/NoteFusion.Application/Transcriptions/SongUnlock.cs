@@ -25,6 +25,14 @@ internal static class SongUnlock
     public static bool HasSheet(TranscriptionJob job) => job.SettledAtUtc is not null && job.ResultJson is not null;
 
     /// <summary>
+    /// The store's 30-second preview stood in for the song (YouTube refused it, <see cref="JobCharge.StoodIn"/>): not the song
+    /// asked for, so a credit never opens it. Read off the banked result, only when it says so.
+    /// </summary>
+    public static bool IsStandIn(TranscriptionJob job)
+        => job.ResultJson is { } json && json.Contains("\"preview\":true")
+           && TranscriptionResultCache.Deserialize(json) is { } result && JobCharge.StoodIn(result);
+
+    /// <summary>
     /// Opens <paramref name="job"/> (<see cref="IsLocked"/> and <see cref="HasSheet"/>, the caller's to check) and every
     /// sheet filed from it; staged, for the caller's save. A whole read under the trial's floor is opened rough
     /// (<see cref="TranscriptionJob.UnlockRough"/>), so the credit comes back by itself.
@@ -42,5 +50,41 @@ internal static class SongUnlock
             .ToListAsync(ct);
         foreach (var sheet in sheets)
             sheet.Unlock();
+    }
+
+    // A payment opens its take without the save lease the filing holds (fulfilment runs on every payment path), so a sheet
+    // filed while the payment lands could be written cut after the payment looked for it. Each side therefore looks again
+    // after its own commit: the payment for sheets of the take still cut (OpenSheetsAsync), the filing for its take opened
+    // (OpenIfTakeOpenedAsync). Whichever commits second sees the other's write. The owner's reads also treat a sheet whose
+    // take is open as whole (SongView.OwnerAsync).
+
+    /// <summary>After a payment that opened <paramref name="jobId"/> committed: open any of its sheets still saved cut.</summary>
+    public static async Task OpenSheetsAsync(IApplicationDbContext db, Guid userId, string jobId, CancellationToken ct)
+    {
+        if (!await db.TranscriptionJobs.AsNoTracking()
+                .AnyAsync(j => j.UserId == userId && j.JobId == jobId && j.CreditUnlockedAtUtc != null, ct))
+            return;
+        var cut = await db.Transcriptions
+            .Where(t => t.UserId == userId && t.SourceJobId == jobId && !t.Unlocked
+                        && (t.Access == SongAccess.FreePart || t.Access == SongAccess.Locked))
+            .ToListAsync(ct);
+        if (cut.Count == 0)
+            return;
+        foreach (var sheet in cut)
+            sheet.Unlock();
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>After <paramref name="sheet"/> was saved cut: open it when its take was opened meanwhile.</summary>
+    public static async Task OpenIfTakeOpenedAsync(IApplicationDbContext db, Transcription sheet, CancellationToken ct)
+    {
+        if (sheet.SourceJobId is not { } jobId || !SongView.MayBeCut(sheet.Access, sheet.Unlocked))
+            return;
+        var opened = await db.TranscriptionJobs.AsNoTracking()
+            .AnyAsync(j => j.UserId == sheet.UserId && j.JobId == jobId && j.CreditUnlockedAtUtc != null, ct);
+        if (!opened)
+            return;
+        sheet.Unlock();
+        await db.SaveChangesAsync(ct);
     }
 }

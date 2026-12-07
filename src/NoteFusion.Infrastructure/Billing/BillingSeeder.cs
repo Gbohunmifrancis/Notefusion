@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Common.Settings;
 using NoteFusion.Core.Entities.Billing;
@@ -50,19 +51,13 @@ public sealed class BillingSeeder : IHostedService
     // The choir plans (Seats set) are bought by a choir director: the payment opens or extends the director's
     // Choir, whose members — up to Seats singers besides the director — are Pro while it runs and share one
     // monthly song pool (SongCredits.ChoirMonthlyPool). Same two tiers.
-    //
-    // Pay per song (Pricing__PayPerSong): a song credit opens one take's whole sheet. One song is $1.99 / ₦1,500 and five
-    // are $7.99 / ₦6,000 (Songs 5): both BillingInterval.Single, a ledger credit of Songs song credits that never expire.
     private static readonly (string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? Seats, int Songs)[] Plans =
     [
         ("pro_monthly_ngn",          "NoteFusion Pro (Monthly)", 750_000,   "NGN", BillingInterval.Monthly, null, 1),
         ("pro_yearly_ngn_v2",        "NoteFusion Pro (Yearly)",  6_000_000, "NGN", BillingInterval.Yearly, null, 1),
         ("pro_monthly_usd",          "NoteFusion Pro (Monthly)", 999,       "USD", BillingInterval.Monthly, null, 1),
         ("pro_yearly_usd",           "NoteFusion Pro (Yearly)",  7_900,     "USD", BillingInterval.Yearly, null, 1),
-        ("one_song_ngn_v3",          "One song",                 150_000,   "NGN", BillingInterval.Single, null, 1),
         ("one_song_usd",             "One song",                 199,       "USD", BillingInterval.Single, null, 1),
-        ("songs_5_ngn",              "5 songs",                  600_000,   "NGN", BillingInterval.Single, null, 5),
-        ("songs_5_usd",              "5 songs",                  799,       "USD", BillingInterval.Single, null, 5),
         ("notes_100_ngn",            "100 Notes credits",        450_000,   "NGN", BillingInterval.NotesPack, null, 1),
         ("notes_100_usd",            "100 Notes credits",        499,       "USD", BillingInterval.NotesPack, null, 1),
         ("carols_2026_ngn",          "Christmas carol pack",     500_000,   "NGN", BillingInterval.CarolPack, null, 1),
@@ -71,6 +66,23 @@ public sealed class BillingSeeder : IHostedService
         ("choir_yearly_ngn",           "NoteFusion Choir (Yearly)",  25_000_000, "NGN", BillingInterval.Yearly,  ChoirSeats, 1),
         ("choir_monthly_usd",          "NoteFusion Choir (Monthly)", 1_999,      "USD", BillingInterval.Monthly, ChoirSeats, 1),
         ("choir_yearly_usd",           "NoteFusion Choir (Yearly)",  19_900,     "USD", BillingInterval.Yearly,  ChoirSeats, 1),
+    ];
+
+    // The song purchases that follow pay per song's switch (Pricing__PayPerSong), read once at startup like every setting:
+    // off, the naira song is ₦3,000 (one_song_ngn_v2) and no pack is sold, exactly as before pay per song; on, a song credit
+    // opens one take's whole sheet, the naira song is ₦1,500 (one_song_ngn_v3) and five are $7.99 / ₦6,000 (Songs 5, a
+    // ledger credit of five song credits that never expire). The set the switch names is seeded and put on sale; the other
+    // set's rows, when they exist, are taken off sale and kept, so a payment made on them still reads its plan.
+    private static readonly (string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? Seats, int Songs)[] BeforePayPerSong =
+    [
+        ("one_song_ngn_v2",          "One song",                 300_000,   "NGN", BillingInterval.Single, null, 1),
+    ];
+
+    private static readonly (string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? Seats, int Songs)[] PayPerSongOnly =
+    [
+        ("one_song_ngn_v3",          "One song",                 150_000,   "NGN", BillingInterval.Single, null, 1),
+        ("songs_5_ngn",              "5 songs",                  600_000,   "NGN", BillingInterval.Single, null, 5),
+        ("songs_5_usd",              "5 songs",                  799,       "USD", BillingInterval.Single, null, 5),
     ];
 
     /// <summary>Singers a choir plan seats besides the director.</summary>
@@ -98,12 +110,9 @@ public sealed class BillingSeeder : IHostedService
     // The whole regional dollar set was retired on 5 December 2026, when every country outside Nigeria was given
     // the standard dollar prices. A member on a regional plan keeps the time paid for; buying again is at the
     // standard price.
-    //
-    // Pay per song brought the naira song back down: one_song_ngn_v2 (₦3,000) moved to ₦1,500 as one_song_ngn_v3, beside
-    // the five-song pack.
     private static readonly string[] RetiredCodes =
         ["pro_monthly", "pro_yearly", "test_ngn_monthly", "pro_lifetime", "pro_lifetime_v2", "pro_yearly_ngn",
-         "one_song_usd_regional", "one_song_usd_regional_v2", "one_song_ngn", "one_song_ngn_v2",
+         "one_song_usd_regional", "one_song_usd_regional_v2", "one_song_ngn",
          "pro_monthly_usd_regional", "pro_yearly_usd_regional", "one_song_usd_regional_v3", "notes_100_usd_regional",
          "carols_2026_usd_regional", "choir_monthly_usd_regional", "choir_yearly_usd_regional"];
 
@@ -124,8 +133,11 @@ public sealed class BillingSeeder : IHostedService
 
         // Runs after DatabaseSeeder has applied migrations (hosted services start in registration
         // order), so the schema is in place — same assumption the admin seeder makes.
+        var payPerSong = scope.ServiceProvider.GetService<PricingSettings>()?.PayPerSong ?? false;
+        var (onSale, offSale) = payPerSong ? (PayPerSongOnly, BeforePayPerSong) : (BeforePayPerSong, PayPerSongOnly);
+
         var seeded = 0;
-        foreach (var (code, name, amountMinor, currency, interval, seats, songs) in Plans)
+        foreach (var (code, name, amountMinor, currency, interval, seats, songs) in Plans.Concat(onSale))
         {
             var id = DeterministicId(code);
             if (await db.Plans.AnyAsync(p => p.Id == id, cancellationToken))
@@ -144,11 +156,27 @@ public sealed class BillingSeeder : IHostedService
         foreach (var plan in retired)
             plan.Retire();
 
-        if (seeded > 0 || retired.Count > 0)
+        // The song purchases pay per song's switch does not name come off sale, and those it names go back on (a switch
+        // turned off and on again).
+        var offCodes = offSale.Select(p => p.Code).ToList();
+        var onCodes = onSale.Select(p => p.Code).ToList();
+        var switched = await db.Plans
+            .Where(p => (p.IsActive && offCodes.Contains(p.Code)) || (!p.IsActive && onCodes.Contains(p.Code)))
+            .ToListAsync(cancellationToken);
+        foreach (var plan in switched)
+        {
+            if (plan.IsActive)
+                plan.Retire();
+            else
+                plan.PutOnSale();
+        }
+
+        if (seeded > 0 || retired.Count > 0 || switched.Count > 0)
         {
             await db.SaveChangesAsync(cancellationToken);
             _logger.LogInformation(
-                "Seeded {Seeded} billing plan(s), retired {Retired}.", seeded, retired.Count);
+                "Seeded {Seeded} billing plan(s), retired {Retired}, {Switched} song purchase(s) on or off sale with pay per song.",
+                seeded, retired.Count, switched.Count);
         }
 
         // Can what is on sale be paid for? Optional dependencies, because the seeder also runs in tests

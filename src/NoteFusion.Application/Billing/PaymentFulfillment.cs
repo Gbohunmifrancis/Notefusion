@@ -81,14 +81,17 @@ internal static class PaymentFulfillment
             {
                 var job = await db.TranscriptionJobs
                     .FirstOrDefaultAsync(j => j.JobId == unlockJobId && j.UserId == tx.UserId, ct);
-                // Open already (a tap with an earlier credit) or with no sheet: the credit stays on the account to spend.
-                if (job is not null && Transcriptions.SongUnlock.IsLocked(job) && Transcriptions.SongUnlock.HasSheet(job))
+                // Open already (a tap with an earlier credit), with no sheet, or the store's preview standing in for the
+                // song (refused at checkout): the credit stays on the account to spend.
+                if (job is not null && Transcriptions.SongUnlock.IsLocked(job) && Transcriptions.SongUnlock.HasSheet(job)
+                    && !Transcriptions.SongUnlock.IsStandIn(job))
                     await Transcriptions.SongUnlock.ApplyAsync(db, job, now, ct);
             }
 
             return new Fulfillment(tx, verification, BillingInterval.Single, plan.Name, now)
             {
-                Recipient = user is null ? null : new EmailRecipient(user.Email, user.FullName)
+                Recipient = user is null ? null : new EmailRecipient(user.Email, user.FullName),
+                OpenedTake = tx.UnlockJobId is { } opened ? (tx.UserId, opened) : null,
             };
         }
 
@@ -232,7 +235,7 @@ internal static class PaymentFulfillment
             try
             {
                 await db.SaveChangesAsync(ct);
-                return;
+                break;
             }
             catch (DbUpdateConcurrencyException ex)
                 when (attempt < MaxSaveAttempts && ex.Entries.Count > 0 && ex.Entries.All(e => e.Entity is Subscription or Choir))
@@ -258,6 +261,11 @@ internal static class PaymentFulfillment
                 }
             }
         }
+
+        // A take a payment opened: its sheets filed cut while the payment landed are opened too (SongUnlock.OpenSheetsAsync),
+        // after the commit, so a filing that missed the payment is seen here.
+        foreach (var (userId, jobId) in fulfillments.Select(f => f.OpenedTake).OfType<(Guid, string)>())
+            await Transcriptions.SongUnlock.OpenSheetsAsync(db, userId, jobId, ct);
     }
 }
 
@@ -294,6 +302,9 @@ internal sealed class Fulfillment
     internal Choir? Choir { get; set; }
     internal DateTime RenewsAtUtc { get; set; }
     internal EmailRecipient? Recipient { get; set; }
+
+    /// <summary>The take a song purchase named to open (pay per song), owner and job id; null for every other payment.</summary>
+    internal (Guid UserId, string JobId)? OpenedTake { get; set; }
 
     /// <summary>
     /// Who to thank and what to tell them. Null only if the paying user cannot be found — there is then no

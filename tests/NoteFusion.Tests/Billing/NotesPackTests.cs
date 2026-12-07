@@ -69,7 +69,7 @@ public class NotesPackTests
             Assert.DoesNotContain(await Plans(h, user, new GetPlansQuery(Choir: true)), p => p.Interval == BillingInterval.NotesPack);
         }
         Assert.Equal(["pro_monthly_ngn", "pro_yearly_ngn_v2"], Codes(await Plans(h, free, new GetPlansQuery())).Order());
-        Assert.Equal(["one_song_ngn_v3", "songs_5_ngn"], Codes(await Plans(h, free, new GetPlansQuery(Single: true))));
+        Assert.Equal(["one_song_ngn_v2"], Codes(await Plans(h, free, new GetPlansQuery(Single: true))));
 
         foreach (var country in new[] { "NG", "KE", "US", null })
         {
@@ -236,7 +236,7 @@ public class NotesPackTests
         await SeedPlans(h);
         var member = Account(h, "NG");
         var song = PaymentTransaction.Create(
-            member.Id, SeededPlan(h, "one_song_ngn_v3").Id, PaymentProvider.Paystack, "checkout:NF_song", "NF_song", 300_000, "NGN", Now.AddDays(-20));
+            member.Id, SeededPlan(h, "one_song_ngn_v2").Id, PaymentProvider.Paystack, "checkout:NF_song", "NF_song", 300_000, "NGN", Now.AddDays(-20));
         h.Db.PaymentTransactions.Add(song);
         h.Db.LedgerEntries.Add(LedgerEntry.Create(
             member.Id, song.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase, 300_000, "NGN", "One song", Now.AddDays(-20)));

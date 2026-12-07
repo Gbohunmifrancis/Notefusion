@@ -29,6 +29,15 @@ public static class TranscriptionErrors
     public static readonly Error NothingToUnlockYet =
         Error.Conflict("TRANS_JOB_NOT_DONE", "This song has no finished sheet to unlock yet. Nothing was spent.");
 
+    /// <summary>
+    /// Pay per song: an unlock (tapped, or named at a checkout) of a take the store's 30-second preview stood in for, as
+    /// YouTube refused the song (<c>source.preview</c>, <see cref="Transcriptions.JobCharge.StoodIn"/>). It is not the song
+    /// asked for, so a credit never opens it; nothing is spent and no payment row is written.
+    /// </summary>
+    public static readonly Error PreviewNotUnlockable =
+        Error.Conflict("TRANS_PREVIEW_NOT_UNLOCKABLE",
+            "This sheet came from the store's 30-second preview, not the whole song, so it can't be unlocked. Nothing was spent. Record the song or upload its audio file instead.");
+
     public static readonly Error ServiceUnavailable =
         Error.Network("TRANS_SERVICE_UNAVAILABLE", "The transcription service is unavailable. Try again shortly.");
 

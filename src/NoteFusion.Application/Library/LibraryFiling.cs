@@ -82,6 +82,9 @@ public static class LibraryFiling
         }
 
         await db.SaveChangesAsync(ct);
+        // A payment that opened the take while this was written takes no save lease: look again now it is saved.
+        if (sheet is not null)
+            await Transcriptions.SongUnlock.OpenIfTakeOpenedAsync(db, sheet, ct);
         return (sheet, true);
     }
 

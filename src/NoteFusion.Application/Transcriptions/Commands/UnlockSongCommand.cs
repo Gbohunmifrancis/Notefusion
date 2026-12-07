@@ -14,7 +14,8 @@ namespace NoteFusion.Application.Transcriptions.Commands;
 /// (<c>POST /api/transcriptions/jobs/{jobId}/unlock</c>), and is answered with the job as its GET now reads it, whole. A
 /// take that is not locked (open already, whole, rough, from before pay per song, or its owner is Pro) is answered as it is
 /// and nothing is spent. Refused, spending nothing: another account's take (<c>TRANS_JOB_NOT_FOUND</c>), one with no
-/// finished sheet (<c>TRANS_JOB_NOT_DONE</c>) and no credit left (<c>BILLING_NO_SONG_CREDITS</c>).
+/// finished sheet (<c>TRANS_JOB_NOT_DONE</c>), the store's preview standing in for the song (<c>TRANS_PREVIEW_NOT_UNLOCKABLE</c>)
+/// and no credit left (<c>BILLING_NO_SONG_CREDITS</c>).
 /// </summary>
 public sealed record UnlockSongCommand(string JobId) : IRequest<Result<TranscriptionJobDto>>;
 
@@ -59,6 +60,8 @@ public sealed class UnlockSongCommandHandler : IRequestHandler<UnlockSongCommand
             {
                 if (!SongUnlock.HasSheet(job))
                     return TranscriptionErrors.NothingToUnlockYet;
+                if (SongUnlock.IsStandIn(job))
+                    return TranscriptionErrors.PreviewNotUnlockable;
 
                 var credits = await TrialUsage.CountSongCreditsAsync(_db, userId, _clock.UtcNow, ct);
                 if (credits.Remaining < 1)
