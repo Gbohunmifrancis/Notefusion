@@ -956,6 +956,14 @@ class Settings:
         return max(1, int(os.getenv("NF_SHEETSAGE_THREADS", str(min(4, cpus.available())))))
 
     @property
+    def sheetsage_lead(self) -> bool:
+        """A song's sheet is SheetSage2's line even where it disagrees with our own reading
+        (``sheetsage_sheet.lead``; on their own beats, bars and key, in the singer's octave): its paper
+        measures it far ahead of a separate-then-transcribe path on real records.  ``NF_SHEETSAGE_LEAD=0``
+        keeps our own sheet wherever the two disagree."""
+        return os.getenv("NF_SHEETSAGE_LEAD", "1").strip().lower() not in ("0", "false", "no")
+
+    @property
     def sheetsage_wait_seconds(self) -> float:
         """How long a song's finished sheet is held for its second reading (``NF_SHEETSAGE_WAIT_SECONDS``):
         past it the sheet is our own, as before."""

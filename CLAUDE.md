@@ -605,8 +605,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   read a 70 BPM song at 143 and a 3/4 one in 2/4), the doh and its question, rapped stretches left out, words, backing.
   The check: its line is used only when the two name the same pitch class on 60% of the time both wrote a note
   (`MIN_AGREEMENT`, over 4 s; else only when ours is thin beside it), which is each note's confidence (1.0 both, 0.8
-  theirs alone, 0.5 disputed); otherwise the sheet is ours as before, as it is for a late, failed or killed reading, and
-  when ours raises `LowConfidenceError` its line stands in (`alone`). Its own process in its own venv (`/opt/sheetsage`,
+  theirs alone, 0.5 disputed). Where the two disagree its line still leads (`lead`, `NF_SHEETSAGE_LEAD=0` keeps ours):
+  its paper measures 83% of RWC-Pop's sung notes against 26% for Demucs and ROSVOT, our own song path's shape, and a
+  real YouTube song agreed with ours on 26%; on its own beats, bars and key, in the singer's octave as ours heard it
+  (the two lines' middles), our rapped stretches left out, a note both wrote 1.0 and the rest 0.8. The sheet is ours
+  for a late, failed or killed reading, and when ours raises `LowConfidenceError` its line stands in (`alone`). Its own process in its own venv (`/opt/sheetsage`,
   `sheetsage_child.py`, `python -I`; torch never enters the worker), handed only a 24 kHz WAV the worker decoded under
   `INPUT_GUARD`; started once the separation is done (`queue._SecondReading`: beside it one song took 15 minutes), one
   at a time, a finished sheet held `NF_SHEETSAGE_WAIT_SECONDS` (120) at most and not at all for one still in line, a

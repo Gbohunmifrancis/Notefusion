@@ -414,3 +414,46 @@ class TestAlone:
         assert fused.alone(_reading(key=None)) is None
         assert fused.alone(_reading(pitches=TUNE[:3])) is None
         assert fused.alone(None) is None
+
+
+class TestLead:
+    """Their line as the song's sheet when the two readings disagree (``lead``): SheetSage2 reads real records
+    far better than separating the voice and reading it (its paper: 83% of sung notes on RWC-Pop against 26%)."""
+
+    OTHER = tuple(p + 1 if i % 2 else p + 6 for i, p in enumerate(TUNE))  # a line nothing like ours
+
+    def test_their_notes_on_their_own_beats_in_their_key(self):
+        their = fused.lead(_reading(pitches=self.OTHER), _ours())
+        result = fused.sheet(their, _ours(), audio_preview=False)
+        assert [n.pitch_midi for n in result.notes] == list(self.OTHER)
+        assert result.tempo == 120 and result.time_signature == "4/4" and not their.checked
+        assert result.beat_times_sec[:2] == pytest.approx([2.0, 2.5])  # from the bar of their first note
+
+    def test_the_octave_is_the_singers_as_ours_heard_it(self):
+        # They write a singer an octave up; ours heard the voice where it was, though not the same notes.
+        assert [n[2] for n in fused.lead(_reading(pitches=self.OTHER, octave=12), _ours()).notes] == list(self.OTHER)
+        man = tuple(p - 12 for p in TUNE)
+        low = fused.lead(_reading(pitches=tuple(p - 12 for p in self.OTHER), octave=12), _ours(pitches=man))
+        assert [n[2] for n in low.notes] == [p - 12 for p in self.OTHER]
+
+    def test_with_no_notes_of_ours_the_register_is_a_lead_sheets(self):
+        assert [n[2] for n in fused.lead(_reading(octave=12), _ours(pitches=())).notes] == list(TUNE)
+
+    def test_notes_both_wrote_are_sure_and_the_rest_nearly(self):
+        half = tuple(p if i < 7 else p + 6 for i, p in enumerate(TUNE))
+        marks = [n[3] for n in fused.lead(_reading(pitches=half), _ours()).notes]
+        assert marks[:7] == [fused.CONFIRMED] * 7 and set(marks[7:]) == {fused.UNCONFIRMED}
+
+    def test_notes_in_a_rapped_stretch_are_left_out(self):
+        rapped = _ours(singing={"sections": [{"kind": "rapped", "start": 4.9, "end": 5.9}]})
+        their = fused.lead(_reading(pitches=self.OTHER), rapped)
+        assert len(their.notes) == len(TUNE) - 2
+
+    def test_no_line_or_no_key_is_no_lead(self):
+        assert fused.lead(None, _ours()) is None
+        assert fused.lead(_reading(pitches=TUNE[:3]), _ours()) is None
+        assert fused.lead(_reading(key=None), _ours()) is None
+
+    def test_a_key_that_was_given_is_kept(self):
+        their = fused.lead(_reading(pitches=self.OTHER), _ours())
+        assert fused.sheet(their, _ours(key="G major"), audio_preview=False, keep_key=True).key == "G major"

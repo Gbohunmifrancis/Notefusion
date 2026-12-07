@@ -128,7 +128,8 @@ the sheet is our own reading's, as with it off. One song is heard at a time; a f
 `NF_SHEETSAGE_WAIT_SECONDS` (120) at most and not at all for one still waiting its turn; songs over
 `NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. A job's last log line says how long its sheet waited
 (`second_wait`), and the line before it whether their line was used and how far the two readings agreed
-("same pitch class on 71% of 143s both wrote a note; theirs 216 notes, ours 307"). To switch it off, set `SHEETSAGE` to `0` and deploy the worker.
+("same pitch class on 71% of 143s both wrote a note; theirs 216 notes, ours 307"). Where the two disagree the sheet is
+still SheetSage2's line ("leads"); `NF_SHEETSAGE_LEAD=0` on the worker keeps our own sheet there instead. To switch it off, set `SHEETSAGE` to `0` and deploy the worker.
 
 ## After the move
 
