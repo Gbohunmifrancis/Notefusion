@@ -288,6 +288,8 @@ def test_a_band_a_fifth_from_a_sure_voice_has_the_doh_asked_about(tmp_path, monk
     # doh stays the voice's C and no note moves, but the key confidence reported falls under the
     # bar and G is offered, its notes the tune as G writes it.  The headline figure is unmoved.
     monkeypatch.setattr(transcriber, "KEY_ALTERNATIVES_BELOW", 0.4)
+    # The same pitch tracker for both readings, so only the band's rule differs (a song stem has its own).
+    monkeypatch.setenv("NF_SONG_F0_BACKEND", "pyin")
     case = bench.Case("song_G", "G major", 90, [("G", 4), ("C", 4), ("D", 4), ("G", 4)], style="bass", lead_in=LEAD_IN)
     backing = _backing(tmp_path / "backing.wav", case)
     voice = _sing(tmp_path / "vocal.wav", FLAT_TI_SUNG, seconds=sf.info(str(backing)).duration)
