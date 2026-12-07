@@ -272,14 +272,28 @@ public sealed partial class BrandedEmailTemplate
 
     private EmailMessage OneTranscriptionReceipt(EmailRecipient to, SubscriptionReceipt receipt, string amount)
     {
-        const string lead = "Thanks for your payment. One more transcription is on your account, ready for any recording or song link. It never expires.";
+        // One song as it always read; a pack names its songs; a checkout that named a take says that song is open.
+        var songs = Math.Max(1, receipt.Songs);
+        var lead = (songs, receipt.SongUnlocked) switch
+        {
+            (1, false) => "Thanks for your payment. One more transcription is on your account, ready for any recording or song link. It never expires.",
+            (1, true) => "Thanks for your payment. The song you chose is unlocked, and its whole sheet is yours to keep.",
+            (_, false) => $"Thanks for your payment. {songs} songs are on your account, ready for any recording or song link. They never expire.",
+            (_, true) => $"Thanks for your payment. {songs} songs are on your account. The song you chose is unlocked with one of them, and the other {songs - 1} are ready for any recording or song link. They never expire.",
+        };
+        var preheader = (songs, receipt.SongUnlocked) switch
+        {
+            (_, true) => "The song you chose is unlocked.",
+            (1, false) => "One more transcription is ready to use.",
+            _ => $"{songs} songs are ready to use.",
+        };
         const string closing = "Keep this email as your receipt. This was a one-off payment: there is no subscription and nothing will be charged again.";
 
         return Compose(
             to,
             subject: ReceiptSubject(amount),
-            preheader: "One more transcription is ready to use.",
-            heading: "Your song is paid for",
+            preheader: preheader,
+            heading: songs == 1 ? "Your song is paid for" : $"Your {songs} songs are paid for",
             bodyHtml: Paragraphs(Encode(lead))
                 + PurchaseFacts(receipt, amount)
                 + Paragraphs(Encode(closing)),

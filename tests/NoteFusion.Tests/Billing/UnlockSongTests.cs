@@ -268,6 +268,10 @@ public class UnlockSongTests
         Assert.True(h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-a").Unlocked);
         Assert.Equal(0, await Remaining(h, user));
         Assert.Equal("whole", (await JobGet(h, user, "job-a")).Access!.State);
+
+        // The receipt is one song's, and says the song chosen is unlocked.
+        var receipt = Assert.Single(h.Email.Receipts);
+        Assert.Equal((1, true), (receipt.Songs, receipt.SongUnlocked));
     }
 
     [Fact]
@@ -302,6 +306,14 @@ public class UnlockSongTests
         var credits = await TrialUsage.CountSongCreditsAsync(h.Db, user.Id, h.Clock.UtcNow);
         Assert.Equal((5, 1, 4), (credits.Bought, credits.Spent, credits.Remaining));
         Assert.Single(h.Db.LedgerEntries);
+
+        // The receipt and the admins' push name five songs, not one.
+        var receipt = Assert.Single(h.Email.Receipts);
+        Assert.Equal((5, true), (receipt.Songs, receipt.SongUnlocked));
+        var facts = Assert.Single(await NoteFusion.Application.Admin.PaymentAlerts.PaymentAlertFactsReader.ReadAsync(
+            h.Db, [h.Db.PaymentTransactions.Single().Id], default));
+        Assert.Equal(5, facts.Songs);
+        Assert.EndsWith("just bought 5 songs.", NoteFusion.Application.Admin.PaymentAlerts.PaymentPushCopy.Single(facts, hideNames: false).Body);
     }
 
     [Fact]
@@ -399,7 +411,7 @@ public class UnlockSongTests
     }
 
     [Fact]
-    public async Task Single_plans_list_one_song_and_the_pack_to_free_accounts_only()
+    public async Task Single_plans_list_the_pack_only_to_a_client_that_asks_and_never_to_pro()
     {
         using var h = new TestHarness(Now);
         await Seed(h, payPerSong: true);
@@ -410,11 +422,22 @@ public class UnlockSongTests
         h.Db.Subscriptions.Add(Subscription.Start(member.Id, pro.Id, PaymentProvider.Paystack, Now.AddDays(-1), Now.AddDays(29), null, Now.AddDays(-1)));
         h.Db.SaveChanges();
 
+        // ?packs=true: the one song and the pack.
         Assert.Equal([("one_song_ngn_v3", 150_000L, 1), ("songs_5_ngn", 600_000L, 5)],
-            (await Singles(h, naira)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
+            (await Singles(h, naira, packs: true)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
         Assert.Equal([("one_song_usd", 199L, 1), ("songs_5_usd", 799L, 5)],
-            (await Singles(h, dollars)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
+            (await Singles(h, dollars, packs: true)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
+        Assert.Empty(await Singles(h, member, packs: true));
+
+        // No flag (a build in people's hands, which labels every plan here "Just this song"): the one song alone.
+        Assert.Equal([("one_song_ngn_v3", 150_000L, 1)], (await Singles(h, naira)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
+        Assert.Equal([("one_song_usd", 199L, 1)], (await Singles(h, dollars)).Select(p => (p.Code, p.AmountMinor, p.Songs)));
         Assert.Empty(await Singles(h, member));
+
+        // The pack's checkout is open all the same.
+        var pack = h.Db.Plans.Single(p => p.Code == "songs_5_ngn");
+        var session = await Checkout(h, naira, pack, null);
+        Assert.True(session.IsSuccess, session.IsFailure ? session.Error.Code : "");
 
         // The main list never carries either.
         var main = await new GetPlansQueryHandler(h.Db, new StubCurrentUser(naira.Id), h.Clock).Handle(new GetPlansQuery(), default);
@@ -475,6 +498,32 @@ public class UnlockSongTests
         Assert.Equal("PRO_REQUIRED_TRIM", (await Trim(h, user, api, null)).Error.Code);      // no song named
         Assert.Equal("PRO_REQUIRED_TRIM", (await Trim(h, SeedUser(h, "bola@example.com"), api, "job-a")).Error.Code);
         Assert.Single(h.Db.TranscriptionJobs.AsNoTracking().Where(j => j.TrimOfJobId != null));
+    }
+
+    [Fact]
+    public async Task Trim_of_an_unlocked_song_with_its_voice_lifted_out_spends_no_song()
+    {
+        // Both clients resend the take's "separate" on a Trim: the unlock paid for it, so no song credit is asked for
+        // (it used to answer BILLING_SONG_CREDITS_EXHAUSTED) and none is spent.
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        AddJob(h, user, "job-a", SongAccess.Locked);
+        Buy(h, user, songs: 2);
+        Assert.True((await Unlock(h, user, "job-a")).IsSuccess);
+        Assert.Equal(1, await Remaining(h, user));
+        var api = Api();
+        TranscribeOptions? sent = null;
+        api.SubmitAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Do<TranscribeOptions>(o => sent = o), Arg.Any<CancellationToken>())
+            .Returns(Result.Success("job-trim-1"), Result.Success("job-trim-2"));
+
+        var trim = await Trim(h, user, api, "job-a", separate: true);
+        Assert.True(trim.IsSuccess, trim.IsFailure ? trim.Error.Code : "");
+        Assert.True(sent!.Separate);
+        Assert.Equal(1, await Remaining(h, user));
+        Assert.NotEqual(TranscriptionJobKind.Song, h.Db.TranscriptionJobs.AsNoTracking().Single(j => j.JobId == "job-trim-1").Kind);
+
+        Assert.Equal("PRO_REQUIRED_TRIM", (await Trim(h, user, api, "job-a", separate: true)).Error.Code);   // its one Trim is spent
+        Assert.Equal(1, await Remaining(h, user));
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -564,15 +613,15 @@ public class UnlockSongTests
         Succeeded: true, AmountMinor: amountMinor, Currency: "NGN", ProviderReference: "ps_song",
         ProviderSubscriptionRef: null, Raw: "{}", Terminal: true);
 
-    private static Task<Result<string>> Trim(TestHarness h, User user, ITranscriptionApi api, string? trimOf)
+    private static Task<Result<string>> Trim(TestHarness h, User user, ITranscriptionApi api, string? trimOf, bool separate = false)
         => new SubmitTranscriptionCommandHandler(
                 api, h.Db, new StubCurrentUser(user.Id), h.Clock, new StubDeviceFingerprint(Phone(user)),
                 h.DeviceRegister, h.Activity(user.Id), h.QuotaGate, pricing: new PricingSettings { PayPerSong = true })
             .Handle(new SubmitTranscriptionCommand(new MemoryStream([1, 2, 3]), "take.m4a", TranscriptionMode.Melody, null, null,
-                StartSeconds: 10, EndSeconds: 40, TrimOfJobId: trimOf), default);
+                Separate: separate, StartSeconds: 10, EndSeconds: 40, TrimOfJobId: trimOf), default);
 
-    private static async Task<IReadOnlyList<PlanDto>> Singles(TestHarness h, User user)
-        => (await new GetPlansQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock).Handle(new GetPlansQuery(Single: true), default)).Value;
+    private static async Task<IReadOnlyList<PlanDto>> Singles(TestHarness h, User user, bool packs = false)
+        => (await new GetPlansQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock).Handle(new GetPlansQuery(Single: true, Packs: packs), default)).Value;
 
     /// <summary>Whether a sheet's share link hands out the whole sheet (its owner shares it under <paramref name="token"/>).</summary>
     private static async Task<bool> SharedWhole(TestHarness h, Guid sheetId, string token)

@@ -77,6 +77,7 @@ internal static class PaymentFulfillment
                 tx.UserId, tx.Id, LedgerDirection.Credit, LedgerEntryReason.TranscriptionPurchase,
                 tx.AmountMinor, tx.Currency, plan.Name, now));
 
+            var songUnlocked = false;
             if (tx.UnlockJobId is { } unlockJobId)
             {
                 var job = await db.TranscriptionJobs
@@ -85,13 +86,18 @@ internal static class PaymentFulfillment
                 // song (refused at checkout): the credit stays on the account to spend.
                 if (job is not null && Transcriptions.SongUnlock.IsLocked(job) && Transcriptions.SongUnlock.HasSheet(job)
                     && !Transcriptions.SongUnlock.IsStandIn(job))
+                {
                     await Transcriptions.SongUnlock.ApplyAsync(db, job, now, ct);
+                    songUnlocked = true;
+                }
             }
 
             return new Fulfillment(tx, verification, BillingInterval.Single, plan.Name, now)
             {
                 Recipient = user is null ? null : new EmailRecipient(user.Email, user.FullName),
                 OpenedTake = tx.UnlockJobId is { } opened ? (tx.UserId, opened) : null,
+                Songs = plan.Songs,
+                SongUnlocked = songUnlocked,
             };
         }
 
@@ -306,6 +312,12 @@ internal sealed class Fulfillment
     /// <summary>The take a song purchase named to open (pay per song), owner and job id; null for every other payment.</summary>
     internal (Guid UserId, string JobId)? OpenedTake { get; set; }
 
+    /// <summary>How many songs a song purchase bought (the pack's 5), for the receipt; 1 for every other payment.</summary>
+    internal int Songs { get; init; } = 1;
+
+    /// <summary>A song purchase opened the take its checkout named, so the receipt says that song is unlocked.</summary>
+    internal bool SongUnlocked { get; init; }
+
     /// <summary>
     /// Who to thank and what to tell them. Null only if the paying user cannot be found — there is then no
     /// one to email, and a missing user for a settled payment is itself the caller's problem to notice.
@@ -313,12 +325,12 @@ internal sealed class Fulfillment
     public FulfillmentReceipt? Receipt => Recipient is null
         ? null
         : Interval == BillingInterval.Single
-            // One transcription bought: no period to state, and nothing about Pro.
+            // Songs bought (one, or the pack's five): no period to state, and nothing about Pro.
             ? new FulfillmentReceipt(
                 Recipient,
                 new SubscriptionReceipt(
                     _planName ?? "One song", _tx.AmountMinor, _tx.Currency, null, _tx.Reference,
-                    OneTranscription: true))
+                    OneTranscription: true, Songs: Songs, SongUnlocked: SongUnlocked))
             : Interval == BillingInterval.CarolPack
             // The carol pack: no period, and nothing about Pro.
             ? new FulfillmentReceipt(

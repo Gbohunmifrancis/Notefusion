@@ -364,12 +364,14 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                     }
                 }
             }
-            else if (request.Separate && !isScore)
+            else if (request.Separate && !isScore && trimOf is null)
             {
                 // A whole song with the voice isolated is the work a song credit pays for, whether the song
                 // arrived as a link or as a file. Same gate as the link submit, so "N of 20 songs" counts
                 // every song and the twenty-first is refused the same way. A score file has no voice to
-                // isolate, so it is neither gated nor charged as a song whatever the form said.
+                // isolate, so it is neither gated nor charged as a song whatever the form said. A free account's
+                // Trim of a song it unlocked (pay per song) is paid for by the unlock: no song credit, pool or
+                // running-songs place (it is recorded as an upload, which none of them count).
                 var pool = await SongGate.CheckAsync(_db, access, userId, _clock.UtcNow, cancellationToken);
                 if (pool.IsFailure)
                     return (Result.Failure<string>(pool.Error), false);

@@ -72,6 +72,17 @@ public class PaymentPushCopyTests
     }
 
     [Fact]
+    public void A_five_song_pack_names_five_songs()
+    {
+        var pack = PaymentPushCopy.Single(
+            new PaymentAlertFacts(Guid.NewGuid(), 600_000, "NGN", "5 songs", BillingInterval.Single, null,
+                "Blessing Eze", "NG", false, null, PaidAt, Songs: 5),
+            hideNames: false);
+        Assert.Equal("₦6,000 · 5 songs", pack.Title);
+        Assert.Equal("Blessing Eze just bought 5 songs.", pack.Body);
+    }
+
+    [Fact]
     public void A_notes_pack_says_credits_were_bought_and_nothing_about_pro()
     {
         // The buyer is a Pro member, but the pack bought no time: no "Pro until", and no "first payment" line either.

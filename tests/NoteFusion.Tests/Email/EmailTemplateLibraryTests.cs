@@ -44,6 +44,9 @@ public sealed class EmailTemplateLibraryTests
         yield return ("receipt-pro", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("Pro Monthly", 999, "USD", Now.AddDays(30), "NF_7c1d2e")));
         yield return ("receipt-lifetime", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("Pro Lifetime", 9_900, "USD", null, "NF_life1")));
         yield return ("receipt-one-song", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 199, "USD", null, "NF_song1", OneTranscription: true)));
+        yield return ("receipt-one-song-unlocked", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 150_000, "NGN", null, "NF_song2", OneTranscription: true, SongUnlocked: true)));
+        yield return ("receipt-five-songs", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 799, "USD", null, "NF_song5", OneTranscription: true, Songs: 5)));
+        yield return ("receipt-five-songs-unlocked", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 600_000, "NGN", null, "NF_song6", OneTranscription: true, Songs: 5, SongUnlocked: true)));
         yield return ("receipt-notes", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("100 Notes credits", 499, "USD", null, "NF_pack1", NotesCredits: true)));
         yield return ("receipt-carols", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("Christmas carol pack", 499, "USD", null, "NF_carol1", CarolPack: true)));
         yield return ("payment-failed", t.PaymentFailed(Ada, "Pro Monthly"));
@@ -157,6 +160,27 @@ public sealed class EmailTemplateLibraryTests
         var thousand = EmailTemplates.Find(EmailTemplates.ThousandUsers)!;
         var email = AnnouncementComposer.Build(thousand, "xmas-cap", null, null, null, Settings, null);
         Assert.Null(email.Image);
+    }
+
+    [Fact]
+    public void A_song_receipt_names_the_songs_bought_and_the_song_it_unlocked()
+    {
+        var one = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 199, "USD", null, "NF_song1", OneTranscription: true));
+        Assert.Contains("One more transcription is on your account", one.TextBody);
+        Assert.Contains("Your song is paid for", one.HtmlBody);
+
+        var five = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 799, "USD", null, "NF_song5", OneTranscription: true, Songs: 5));
+        Assert.Contains("5 songs are on your account", five.TextBody);
+        Assert.Contains("Your 5 songs are paid for", five.HtmlBody);
+        Assert.DoesNotContain("One more transcription", five.TextBody);
+        Assert.DoesNotContain("unlocked", five.TextBody);
+
+        var opened = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 600_000, "NGN", null, "NF_song6", OneTranscription: true, Songs: 5, SongUnlocked: true));
+        Assert.Contains("The song you chose is unlocked with one of them, and the other 4 are ready", opened.TextBody);
+
+        var song = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 150_000, "NGN", null, "NF_song2", OneTranscription: true, SongUnlocked: true));
+        Assert.Contains("The song you chose is unlocked", song.TextBody);
+        Assert.DoesNotContain("One more transcription", song.TextBody);
     }
 
     [Fact]

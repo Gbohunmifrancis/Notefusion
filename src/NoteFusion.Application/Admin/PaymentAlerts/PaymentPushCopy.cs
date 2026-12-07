@@ -11,6 +11,7 @@ namespace NoteFusion.Application.Admin.PaymentAlerts;
 /// <param name="FirstPayment">No earlier completed payment on the account.</param>
 /// <param name="ProUntilUtc">When the membership this payment bought now runs to; null for one song, a Notes pack or a choir.</param>
 /// <param name="PaidAtUtc">When it completed: "Pro for a year" is a fresh year from then.</param>
+/// <param name="Songs">How many songs a song purchase bought: 1, or a pack's 5.</param>
 public sealed record PaymentAlertFacts(
     Guid PaymentId,
     long AmountMinor,
@@ -22,7 +23,8 @@ public sealed record PaymentAlertFacts(
     string? Country,
     bool FirstPayment,
     DateTime? ProUntilUtc,
-    DateTime PaidAtUtc);
+    DateTime PaidAtUtc,
+    int Songs = 1);
 
 /// <summary>A push's two lines.</summary>
 public sealed record PaymentPushWords(string Title, string Body);
@@ -100,7 +102,7 @@ public static partial class PaymentPushCopy
     private static string Sentence(PaymentAlertFacts f, string who, bool withCountry)
     {
         if (f.Interval == BillingInterval.Single)
-            return $"{who} just bought a song.";
+            return f.Songs > 1 ? $"{who} just bought {f.Songs} songs." : $"{who} just bought a song.";
 
         // A Pro member's top-up: it bought no time, so nothing about Pro or a first payment.
         if (f.Interval == BillingInterval.NotesPack)

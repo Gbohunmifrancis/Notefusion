@@ -38,10 +38,12 @@ public sealed class BillingController : ApiControllerBase
     /// <summary>
     /// The one-song purchase this account may buy (one transcription, no membership); empty for a Pro member.
     /// Listed apart from <c>plans</c> because older clients label every plan there as a month or year of Pro.
+    /// <c>?packs=true</c> lists the song packs (the five-song pack) beside it; without it, only the one song, as builds
+    /// already in people's hands label every plan here "Just this song".
     /// </summary>
     [HttpGet("plans/single")]
-    public async Task<IActionResult> SinglePlans(CancellationToken ct)
-        => HandleResult(await _sender.Send(new GetPlansQuery(Single: true), ct));
+    public async Task<IActionResult> SinglePlans([FromQuery] bool packs = false, CancellationToken ct = default)
+        => HandleResult(await _sender.Send(new GetPlansQuery(Single: true, Packs: packs), ct));
 
     /// <summary>
     /// The Notes pack this account may buy (100 Notes credits, no membership); empty unless the account is Pro now. Listed
