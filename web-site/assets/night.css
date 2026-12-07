@@ -487,8 +487,14 @@ body.is-focus #home, body.is-focus #studio { display: none; }
 body.sheet-full { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) { .sheet-stage.is-full { animation: nf-rise 250ms ease-out both; } }
 
-.result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; align-items: center; }
-.result-actions #play { min-width: 112px; }
+/* Play is the sheet's first act (owner's call, 7 Dec 2026): a full-width key that stays at the foot of the screen while
+   the sheet scrolls (sticky inside the result card), above the phone's tab bar, and rests over the tools once reached. */
+.result-play { position: sticky; bottom: 0; z-index: 20; margin: 14px -8px 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--surface); border-radius: 14px 14px 0 0; }
+.result-play #play { width: 100%; min-height: 54px; font-size: 1.08rem; gap: 10px; }
+.result-play #play .ic { width: 22px; height: 22px; }
+@media (max-width: 640px) { body.has-tabbar .result-play { bottom: calc(64px + env(safe-area-inset-bottom)); padding-bottom: 8px; } }
+.result-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; align-items: center; }
 .act { position: relative; display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 8px 14px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--wash); color: var(--ink); font: inherit; font-weight: 600; font-size: 0.88rem; cursor: pointer;
   transition-property: transform, background-color, border-color, color; transition-duration: 150ms; transition-timing-function: ease-out; -webkit-tap-highlight-color: transparent; }
@@ -500,10 +506,9 @@ body.sheet-full { overflow: hidden; }
 body:not(.is-pro):not(.guest) .act-pro .act-lock { display: inline-block; }
 .act[hidden] { display: none; }
 @media (max-width: 640px) {
-  /* A phone sees every action at once: Play across the top, the tools in a four-up grid of
-     icon-over-label tiles under it. Nothing sits off-screen behind a sideways scroll. */
+  /* A phone sees every action at once: the tools in a four-up grid of icon-over-label tiles under Play.
+     Nothing sits off-screen behind a sideways scroll. */
   .result-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
-  .result-actions #play { grid-column: 1 / -1; min-width: 0; width: 100%; }
   /* The labels at 13 px on every phone (board m-ux-medium W2f): four still fit across at 360 px, "Transpose" in a
      68 px tile; "Save & share", "Slow & loop" and "Mark my singing" take two lines (board n-ux-low V1j). */
   .result-actions .act { flex-direction: column; justify-content: center; gap: 4px; min-height: 64px; min-width: 0; padding: 8px 1px;

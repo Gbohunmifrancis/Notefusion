@@ -422,35 +422,6 @@ table.hymn td:last-child { border-right: 2px solid var(--ink); }
 .chord-chip small { font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .chord-chip strong { font-size: 1.05rem; color: var(--ink); letter-spacing: -0.01em; }
 .chord-chip em { font-style: normal; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; color: var(--copy); }
-/* Guitar and bass tab under the staff (assets/tabs.js): fret numbers on the strings, four bars to a line. */
-.tab-block { margin: 16px 0 4px; }
-.tab-block h3 { margin: 0 0 2px; font-size: 1rem; }
-.tab-tuning { margin: 0 0 8px; font-size: 0.8rem; color: var(--muted); }
-.tab-svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }
-.tab-svg .tab-line { stroke: var(--muted); stroke-width: 1; }
-.tab-svg .tab-bar { stroke: var(--ink); stroke-width: 1; }
-.tab-svg .tab-bar-first, .tab-svg .tab-bar-last { stroke-width: 2; }
-.tab-svg text { font-family: ui-monospace, Menlo, Consolas, monospace; fill: var(--ink); }
-.tab-svg .tab-num { font-size: 11px; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
-.tab-svg .tab-bar-no { font-size: 9px; fill: var(--muted); }
-/* Chord diagrams on the chord row (assets/tabs.js): one per chord in the progression. */
-.diagram-pick { display: flex; gap: 8px; margin: 12px 0 4px; }
-.diagram-pick button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
-.diagram-strip { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-start; }
-.diagram { margin: 0; text-align: center; }
-.diagram figcaption { font-weight: 600; font-size: 0.9rem; margin-top: 2px; }
-.diagram-svg { display: block; }
-.diagram-svg .dg-string, .diagram-svg .dg-fret { stroke: var(--muted); stroke-width: 1; }
-.diagram-svg .dg-nut { stroke: var(--ink); stroke-width: 3; }
-.diagram-svg .dg-dot, .diagram-svg .dg-barre { fill: var(--ink); }
-.diagram-svg .dg-mark, .diagram-svg .dg-fret-no, .diagram-svg .dg-note { fill: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; }
-.diagram-svg .dg-mark { font-size: 10px; }
-.diagram-svg .dg-fret-no { font-size: 10px; }
-.diagram-svg .dg-note { font-size: 9px; }
-.diagram-svg .dg-white { fill: var(--surface); stroke: var(--muted); stroke-width: 1; }
-.diagram-svg .dg-white.on { fill: #2563EB; stroke: #1D4ED8; }
-.diagram-svg .dg-black { fill: var(--ink); }
-.diagram-svg .dg-black.on { fill: #1D4ED8; }
 
 /* Player toolbar */
 .player { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
