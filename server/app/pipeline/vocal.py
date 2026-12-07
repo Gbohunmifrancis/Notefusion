@@ -1429,7 +1429,8 @@ def settle_lone(
     meant: held ``LONE_KEEP_SEC``, within ``LONE_KEEP_IN_TUNE`` of its semitone and steady
     (``LONE_KEEP_STABILITY``), a minor tune's se (``minor``), which is expected, or a passing
     or neighbour tone (``_chromatic_step``), which as a scale tone would only repeat the note
-    beside it.  Takes under ``LONE_MIN_NOTES`` are returned as they are.
+    beside it, or one reached by a step that leads on a semitone (``_leading_step``: m fe s,
+    d' ta l), as hymn tunes write them.  Takes under ``LONE_MIN_NOTES`` are returned as they are.
     """
     out = list(pitches)
     if len(out) < LONE_MIN_NOTES:
@@ -1438,7 +1439,7 @@ def settle_lone(
     once = {step for step in set(steps) if not _SCALE_MEMBER[root, (root + step) % 12] and steps.count(step) == 1}
     for i, step in enumerate(steps):
         n = out[i]
-        if step not in once or (minor and step == 8) or _chromatic_step(tuned, i, n):
+        if step not in once or (minor and step == 8) or _chromatic_step(tuned, i, n) or _leading_step(tuned, i, n):
             continue
         meant = (durations[i] >= LONE_KEEP_SEC and abs(tuned[i] - n) <= LONE_KEEP_IN_TUNE
                  and (stabilities is None or stabilities[i] >= LONE_KEEP_STABILITY))
@@ -1456,6 +1457,16 @@ def _chromatic_step(midis: Sequence[float], i: int, n: int) -> bool:
     if before == after:
         return abs(before - n) == 1
     return {before, after} == {n - 1, n + 1}
+
+
+def _leading_step(midis: Sequence[float], i: int, n: int) -> bool:
+    """Is note ``i`` (heard as semitone ``n``) reached by a step and leading on by a semitone the
+    same way, as hymn tunes write m fe s and d' ta l?"""
+    if i == 0 or i + 1 >= len(midis):
+        return False
+    before, after = int(round(midis[i - 1])), int(round(midis[i + 1]))
+    way = 1 if after > n else -1
+    return after - n == way and 0 < (n - before) * way <= 2
 
 
 def _scale_costs(midis: np.ndarray, weights: np.ndarray, offset: float) -> np.ndarray:

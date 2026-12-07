@@ -1071,6 +1071,16 @@ def test_a_passing_or_neighbour_tone_sung_once_is_kept():
     assert _lone(neighbour) == neighbour
 
 
+def test_a_chromatic_reached_by_step_and_leading_a_semitone_on_is_kept():
+    # m fe s and d' ta l, as hymn tunes write them (St Thomas, Eden, Die güldne Sonne): short, and not always steady
+    rising = _C_TUNE[:2] + [64, 66, 67] + _C_TUNE[2:]
+    assert _lone(rising, stabilities=[0.85] * len(rising)) == rising
+    falling = _C_TUNE[:2] + [72, 70, 69] + _C_TUNE[2:]
+    assert _lone(falling) == falling
+    turned_back = _C_TUNE[:2] + [64, 66, 65] + _C_TUNE[2:]  # up a tone to it, then back down: no lead, settled
+    assert _lone(turned_back)[3] != 66
+
+
 def test_a_take_too_short_to_say_once_means_anything_is_left_alone():
     pitches = [60, 62, 66, 67, 64, 62, 60]
     assert len(pitches) < vocal.LONE_MIN_NOTES and _lone(pitches) == pitches
