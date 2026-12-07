@@ -898,10 +898,12 @@ class Settings:
 
     @property
     def f0_backend(self) -> str:
-        """Vocal F0 tracker backend: ``hybrid`` (default: SwiftF0 register + octave/ghost
-        oracle fused with fine pYIN boundaries), ``pyin``, ``swiftf0``, or ``auto``."""
-        value = os.getenv("NF_F0_BACKEND", "hybrid").strip().lower()
-        return value if value in {"hybrid", "pyin", "swiftf0", "auto"} else "hybrid"
+        """Vocal F0 tracker backend: ``pyin`` (default), ``hybrid`` (SwiftF0 register + octave/ghost
+        oracle fused with fine pYIN boundaries), ``swiftf0``, or ``auto``. pYIN is the default because
+        hybrid's SwiftF0 register moved the fine pYIN pass's search range and cost real singers their
+        doh (Vocadito 30/34 right with pyin, 26/34 with hybrid)."""
+        value = os.getenv("NF_F0_BACKEND", "pyin").strip().lower()
+        return value if value in {"hybrid", "pyin", "swiftf0", "auto"} else "pyin"
 
     @property
     def swiftf0_model_path(self) -> str:

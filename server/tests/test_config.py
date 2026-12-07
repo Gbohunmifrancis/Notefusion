@@ -77,3 +77,21 @@ class TestChromaticSpelling:
     def test_invalid_values_fall_back_to_direction(self, monkeypatch):
         monkeypatch.setenv("NF_CHROMATIC_SPELLING", "flat-first")
         assert settings.chromatic_spelling == "direction"
+
+
+class TestF0Backend:
+    """pYIN is the default: the hybrid backend's SwiftF0 register moved pYIN's search range and cost real
+    singers their doh (Vocadito 30/34 -> 26/34); `hybrid` stays available by name."""
+
+    def test_defaults_to_pyin(self, monkeypatch):
+        monkeypatch.delenv("NF_F0_BACKEND", raising=False)
+        assert settings.f0_backend == "pyin"
+
+    @pytest.mark.parametrize("value", ["hybrid", "swiftf0", "auto", " PYIN "])
+    def test_named_backends_are_kept(self, monkeypatch, value):
+        monkeypatch.setenv("NF_F0_BACKEND", value)
+        assert settings.f0_backend == value.strip().lower()
+
+    def test_an_unknown_name_falls_back_to_pyin(self, monkeypatch):
+        monkeypatch.setenv("NF_F0_BACKEND", "crepe")
+        assert settings.f0_backend == "pyin"
