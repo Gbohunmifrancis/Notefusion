@@ -120,7 +120,8 @@ public static class FreeTrial
             : result.OverallConfidence < MinConfidence;
 
     /// <summary>
-    /// Low-accuracy passes already used by the job's account (or any account on its inbox, or its device), ever.
+    /// Low-accuracy passes already used by the job's account (or any account on its inbox, or its device), ever: a trial's,
+    /// the free week's and a pay-per-song take's that read rough alike, one pool.
     /// </summary>
     public static async Task<int> CountPassesUsedAsync(IApplicationDbContext db, TranscriptionJob job, CancellationToken ct = default)
     {

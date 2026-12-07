@@ -141,7 +141,7 @@ public static class SongCredits
         IReadOnlyCollection<Guid>? accounts = null)
     {
         var spent = db.TranscriptionJobs.Where(
-            j => j.Kind == TranscriptionJobKind.Link && j.SongCreditConsumedAtUtc != null && !j.WasPro);
+            j => j.Kind == TranscriptionJobKind.Link && j.Access == SongAccess.Legacy && j.SongCreditConsumedAtUtc != null && !j.WasPro);
         accounts ??= await TrialUsage.MailboxAccountsAsync(db, userId, ct);
         var charged = deviceFingerprint is null
             ? await spent.CountAsync(j => accounts.Contains(j.UserId), ct)
@@ -150,6 +150,7 @@ public static class SongCredits
         var since = utcNow - TrialUsage.HeldFor;
         var open = db.TranscriptionJobs.Where(
             j => j.Kind == TranscriptionJobKind.Link
+                 && j.Access == SongAccess.Legacy // a pay-per-song link is the month's take or a locked one, never the preview
                  && !j.WasPro
                  && !j.PaidByCredit // a bought song holds a bought transcription, not the preview
                  && !j.IsTrial // and a trial's song holds the trial
