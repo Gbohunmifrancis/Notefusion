@@ -26,6 +26,24 @@
 - How it is used: run on our own server, in a child process, by `app/pipeline/lyrics.py` on a song's separated vocal,
   to hear its words and lay them under its notes. Nothing is sent anywhere else, and the audio is deleted with the job.
 
+## SheetSage2 and MERT-v2-FullSong — a song's second reading
+
+- SheetSage2: https://huggingface.co/m-a-p/SheetSage2 (revision b83c3d79a6d98bcffaf8f9ed112c90aa887887bc); Jiang
+  et al., "SheetSage2", arXiv 2610.05336. Its encoder, MERT-v2-FullSong:
+  https://huggingface.co/m-a-p/MERT-v2-FullSong (revision d8ba1c745e733b3908ce6ad16ebeb17ac7600a42, the one
+  SheetSage2's own configuration names).
+- Licence: the weights of both are Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0).
+  NoteFusion is a commercial service, so they are used here only with the written permission of their authors,
+  which the owner holds; without that permission this must stay off. Their decoder runs on Hugging Face
+  Transformers (Apache 2.0) and PyTorch (BSD-style); their own `LICENSE` and `THIRD_PARTY_NOTICES.md` are kept
+  beside the weights in the image.
+- How it is used: only in an image built with `NF_SHEETSAGE=1` (off by default; `sheetsage/` holds the recipe and
+  the hash of every file fetched, its code included). Installed unmodified in its own virtual environment
+  (`/opt/sheetsage`) and run as a separate program, on our own server, by `app/pipeline/sheetsage.py` on a song
+  whose voice was separated from its band: the notes and bar lines it writes are checked against our own reading of
+  the voice and, where the two agree, make the sheet (`app/pipeline/sheetsage_sheet.py`). NoteFusion's code does
+  not import or change it. Nothing is sent anywhere else, and the audio is deleted with the job.
+
 ## LRCLIB — a song's published lyrics
 
 - Service: https://lrclib.net (its public API, no key), asked by `app/pipeline/lyrics_lookup.py` with a song's title,

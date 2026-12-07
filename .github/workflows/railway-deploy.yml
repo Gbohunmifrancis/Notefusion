@@ -99,6 +99,7 @@ jobs:
           # Exactly the names ops/env/worker.map lists (ops/env/test_sync.py checks): never every secret.
           YTDLP_PROXY: ${{ vars.YTDLP_PROXY || secrets.YTDLP_PROXY }}
           SENTRY_DSN_WORKER: ${{ vars.SENTRY_DSN_WORKER || secrets.SENTRY_DSN_WORKER }}
+          SHEETSAGE: ${{ vars.SHEETSAGE || secrets.SHEETSAGE }}
         run: python3 ops/env/sync.py ops/env/worker.map "$RW_WORKER" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       - name: Copy settings from GitHub (API)

@@ -592,6 +592,40 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `python -m tests.accuracy.chart_songs` (Apple Music Nigeria's most-played, `chart_frozen.json` names and ids only, the
   store previews cached outside the repo, read as a linked song is; scored against a musician's references in
   `NF_CHART_REFS`, never committed: doh, syllables in a window, word error, rapped seconds).
+  A song's second reading (`app/pipeline/sheetsage.py`, `NF_SHEETSAGE=1`, off by default and only in an image built with
+  it; docs/RAILWAY.md): a melody-mode song whose voice was separated from its band is also heard whole by SheetSage2
+  (arXiv 2610.05336; `m-a-p/SheetSage2` on `m-a-p/MERT-v2-FullSong`, both CC BY-NC 4.0, used with the authors' written
+  permission the owner holds, `server/THIRD_PARTY.md`), and the sheet is made of both (`app/pipeline/sheetsage_sheet.py`
+  `fuse`/`sheet`; the transcriber itself is untouched). Theirs: which notes are sung and in what order, where the bar
+  starts (`bar_phase`: half its bar lines agreeing on one place in our bar, bars as long as ours or half or twice), the
+  chords (`chord_of`, spelled in the sheet's key). Ours: the clock (its notes come in order but up to a second off the
+  recording after the first half minute, its beat count slipping with them: `on_our_clock` matches its notes to ours,
+  same pitch class within 1.5 s, and moves its notes, beats, bar lines and chords by the smoothed difference), the beats
+  (our beat map, our tempo before and after it), the octave (it wrote every singer an octave up), tempo and meter (it
+  read a 70 BPM song at 143 and a 3/4 one in 2/4), the doh and its question, rapped stretches left out, words, backing.
+  The check: its line is used only when the two name the same pitch class on 60% of the time both wrote a note
+  (`MIN_AGREEMENT`, over 4 s; else only when ours is thin beside it), which is each note's confidence (1.0 both, 0.8
+  theirs alone, 0.5 disputed); otherwise the sheet is ours as before, as it is for a late, failed or killed reading, and
+  when ours raises `LowConfidenceError` its line stands in (`alone`). Its own process in its own venv (`/opt/sheetsage`,
+  `sheetsage_child.py`, `python -I`; torch never enters the worker), handed only a 24 kHz WAV the worker decoded under
+  `INPUT_GUARD`; started once the separation is done (`queue._SecondReading`: beside it one song took 15 minutes), one
+  at a time, a finished sheet held `NF_SHEETSAGE_WAIT_SECONDS` (120) at most and not at all for one still in line, a
+  runaway decode stopped by `token_cap`, Whisper leaving it `NF_SHEETSAGE_THREADS` (4) cores, `oom_score_adj` 1000;
+  songs over `NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. Never a voice alone (an 18 s hum decoded to its token
+  limit), a choir, chords or every-note mode, an instrument's line, a page, a visitor's preview, or a sheet asked for
+  with a tempo, parts or a keyboard transpose. About 4 GB and 60 to 130 s of 4 cores a song, some 70 s of it fixed (a
+  21 s clip: 95 s in all, 27 s without). The image recipe (`server/sheetsage/`, Dockerfile `ARG NF_SHEETSAGE`) pins both
+  repositories by revision and checks every file fetched, code included (`files.sha256`). Bench
+  `python -m tests.accuracy.sheetsage_songs` (ours, fused, theirs; the weights are never committed). Measured on the 24
+  held-out Children's Song Dataset songs (a real singer over the bench's band), combined sheet against ours: notes.f1
+  0.910 / 0.785, syllables misread in order 0.029 / 0.234, notes in the right bar 0.919 / 0.734, at the exact place
+  0.741 / 0.558, lengths as published 0.585 / 0.431, pickup 0.875 / 0.750, chord right per beat 0.944 / 0.858 (21
+  songs), meter, doh and tempo level equal; no song more than 0.04 behind ours on notes.f1. The thresholds were set
+  looking at these same songs. Not measured: real Afrobeats records. The composed set's synthetic singer it
+  does not hear as a voice (no sung line, so those sheets stay ours); it writes her in its instrument line with
+  whatever else leads the band, and taking that line was tried and dropped (six songs: notes.f1 0.81 / 0.77 but
+  syllables misread 0.41 / 0.38 and both pickups lost). Its key is not used: on those six its doh was right on 3,
+  ours on 5, and it was wrong on one where ours asked the question with its doh on offer.
   Polyphonic and chords mode never isolate: a song in them (a link, `separate=true`) is read whole
   (`queue._MIXTURE_MODES`), as the vocal stem kept only the singer and threw the saxophone or piano out with the backing.
   Asked for the instruments (`instruments=true` on an upload or a link; the API's `TranscribeOptions.Instruments`, an

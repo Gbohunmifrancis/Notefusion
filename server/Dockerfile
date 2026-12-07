@@ -83,6 +83,22 @@ RUN python -m venv /opt/homr \
     && /opt/homr/bin/pip install homr==0.7.0 \
     && /opt/homr/bin/homr --init
 
+# A song's second reading (app/pipeline/sheetsage.py): SheetSage2 on MERT-v2-FullSong, both CC BY-NC 4.0 and used
+# with their authors' written permission (THIRD_PARTY.md).  Only in an image built with NF_SHEETSAGE=1, the same
+# variable that switches it on at run time (Railway hands a service's variables to its build): 1.1 GB of its own
+# virtual environment (torch on CPU, never imported by the worker) and 2.8 GB of weights, fetched at pinned
+# revisions and checked file by file, its code included.  Without it this layer is empty.
+ARG NF_SHEETSAGE=0
+COPY sheetsage /opt/sheetsage-recipe
+RUN if [ "$NF_SHEETSAGE" = "1" ]; then \
+        python -m venv /opt/sheetsage \
+        && /opt/sheetsage/bin/pip install --index-url https://download.pytorch.org/whl/cpu \
+            torch==2.8.0 torchaudio==2.8.0 \
+        && /opt/sheetsage/bin/pip install -r /opt/sheetsage-recipe/requirements.txt \
+        && python /opt/sheetsage-recipe/fetch.py \
+        && (cd /app/models && sha256sum -c --quiet /opt/sheetsage-recipe/files.sha256); \
+    fi
+
 # The newest yt-dlp on every build.  requirements.txt leaves it unpinned, but the layer that
 # installs requirements.txt is cached until that file changes, so on its own a rebuild kept
 # whatever yt-dlp the cache held.  The deploy passes a new YTDLP_REFRESH on every run (and a

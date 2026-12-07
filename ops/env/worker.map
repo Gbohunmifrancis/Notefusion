@@ -4,3 +4,4 @@
 
 NF_YTDLP_PROXY                         YTDLP_PROXY
 NF_SENTRY_DSN                          SENTRY_DSN_WORKER
+NF_SHEETSAGE                           SHEETSAGE
