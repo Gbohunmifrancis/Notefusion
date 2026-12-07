@@ -3,6 +3,7 @@ using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 
 namespace NoteFusion.Application.Transcriptions;
 
@@ -12,7 +13,8 @@ namespace NoteFusion.Application.Transcriptions;
 /// nothing for Pro — and nothing at all for a link whose song YouTube refused, where the store's 30-second preview stood
 /// in (<see cref="StoodIn"/>). That is not the song that was asked for, so it is handed over free, as a failed job is.
 /// A trial's or the free week's transcription that came out too unsure of itself is free too, a few times
-/// (<see cref="ApplyAsync"/>).
+/// (<see cref="ApplyAsync"/>). Pay per song: the month's free part uses the month, a locked take costs nothing (a song
+/// credit is spent only by unlocking it), and either under the floor is rough while a pass is left.
 /// </summary>
 public static class JobCharge
 {
@@ -39,6 +41,27 @@ public static class JobCharge
         var fresh = job.TrialConsumedAtUtc is null
             && job.SongCreditConsumedAtUtc is null
             && job.LowAccuracyWaivedAtUtc is null;
+
+        // Pay per song (SongAccess): the month's free part and a locked take are never a trial, a free week's one or a
+        // song credit. Under the floor, while a pass is left, either is rough (whole, free, the month's take not used);
+        // otherwise the free part uses the month and a locked take costs nothing until it is unlocked with a credit.
+        if (job.Access is SongAccess.FreePart or SongAccess.Locked)
+        {
+            if (fresh)
+            {
+                if (result is not null && FreeTrial.TooUnsure(job, result)
+                    && await FreeTrial.CountPassesUsedAsync(db, job, ct) < FreeTrial.LowAccuracyPasses)
+                {
+                    job.WaiveLowAccuracy(utcNow);
+                }
+                else if (job.Access == SongAccess.FreePart)
+                {
+                    job.ConsumeTrial(utcNow);
+                }
+            }
+            // A locked take stamps nothing, so every look is "fresh": the referral's note is idempotent.
+            return fresh && job.LowAccuracyWaivedAtUtc is null;
+        }
 
         var free = job.IsTrial || (!isPro && !job.IsSong && !job.PaidByCredit);
         if (!free)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Enums;
 using NoteFusion.Core.ValueObjects;
 
@@ -68,8 +69,11 @@ public static class TrialUsage
         // free slot back, so the limit was avoidable by anyone who noticed.
         // This week's only: the free ones come back every Friday evening (FreeTier.WeekStart).
         var week = FreeTier.WeekStart(utcNow);
+        // Legacy rows only: a pay-per-song take (SongAccess) is counted by ReadFreeTakeAsync, so the switch turned off
+        // never counts the month's take as this week's free one too.
         var spent = db.TranscriptionJobs.Where(
             j => j.Kind == TranscriptionJobKind.Upload
+                 && j.Access == SongAccess.Legacy
                  && j.TrialConsumedAtUtc != null
                  && !j.PaidByCredit
                  && !j.IsTrial // the trial is its own pool (FreeTrial)
@@ -82,6 +86,7 @@ public static class TrialUsage
         var since = utcNow - HeldFor > week ? utcNow - HeldFor : week;
         var open = db.TranscriptionJobs.Where(
             j => j.Kind == TranscriptionJobKind.Upload
+                 && j.Access == SongAccess.Legacy
                  && !j.PaidByCredit
                  && !j.IsTrial
                  && j.SettledAtUtc == null
@@ -159,14 +164,16 @@ public static class TrialUsage
         => (await ReadAsync(db, userId, deviceFingerprint, country, utcNow, ct)).Remaining;
 
     /// <summary>
-    /// Transcriptions <paramref name="userId"/> has bought, ever: one per fulfilled one-song payment, counted
-    /// from the ledger (<see cref="LedgerEntryReason.TranscriptionPurchase"/>) so a payment fulfilled twice
-    /// over — a webhook and the sweep — cannot grant two. Per account, not per device: it was paid for.
+    /// Song credits <paramref name="userId"/> has bought, ever: each fulfilled purchase gives its plan's
+    /// <see cref="Core.Entities.Billing.Plan.Songs"/> (one for a one-song purchase, five for a pack; one when the plan row is
+    /// not there), counted from the ledger (<see cref="LedgerEntryReason.TranscriptionPurchase"/>) so a payment fulfilled twice
+    /// over — a webhook and the sweep — cannot grant twice. Per account, not per device: it was paid for. A bought
+    /// transcription from before pay per song is one credit, so those carry over one for one.
     /// </summary>
     /// <remarks>
-    /// A refund (a <see cref="LedgerEntryReason.Refund"/> debit against a purchase) takes one back only if one was
-    /// still unspent when it came, replayed in order with the spends: one already spent stays spent, and a later
-    /// purchase is never spent on it. Every refund stays in the ledger as money either way.
+    /// A refund (a <see cref="LedgerEntryReason.Refund"/> debit against a purchase) takes back up to that purchase's songs,
+    /// only those still unspent when it came, replayed in order with the spends (<see cref="BoughtSpent"/>): one already spent
+    /// stays spent, and a later purchase is never spent on it. Every refund stays in the ledger as money either way.
     /// </remarks>
     public static async Task<int> CountBoughtAsync(
         IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
@@ -178,54 +185,80 @@ public static class TrialUsage
             .Select(e => new { e.PaymentTransactionId, e.Direction, e.CreatedAtUtc })
             .ToListAsync(ct);
         var credits = entries.Where(e => e.Direction == LedgerDirection.Credit).ToList();
-        var purchases = credits.Select(e => e.PaymentTransactionId).ToHashSet();
+        if (credits.Count == 0)
+            return 0;
+
+        var payments = credits.Select(e => e.PaymentTransactionId).ToHashSet();
+        var planSongs = await db.PaymentTransactions
+            .Where(t => payments.Contains(t.Id))
+            .Join(db.Plans, t => t.PlanId, p => p.Id, (t, p) => new { t.Id, p.Songs })
+            .ToDictionaryAsync(x => x.Id, x => x.Songs, ct);
+        int SongsOf(Guid payment) => planSongs.TryGetValue(payment, out var n) && n > 0 ? n : 1;
+
+        var bought = credits.Sum(e => SongsOf(e.PaymentTransactionId));
         var refunds = entries
-            .Where(e => e.Direction == LedgerDirection.Debit && purchases.Contains(e.PaymentTransactionId))
-            .Select(e => e.CreatedAtUtc)
+            .Where(e => e.Direction == LedgerDirection.Debit && payments.Contains(e.PaymentTransactionId))
             .ToList();
         if (refunds.Count == 0)
-            return credits.Count;
+            return bought;
 
         const int Purchase = 0, Spend = 1, Refund = 2; // the order at one instant
-        var spends = await BoughtSpent(db, userId, utcNow).Select(j => j.CreatedAtUtc).ToListAsync(ct);
-        var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase))
-            .Concat(spends.Select(at => (At: at, Kind: Spend)))
-            .Concat(refunds.Select(at => (At: at, Kind: Refund)))
+        var spends = await BoughtSpent(db, userId, utcNow).ToListAsync(ct);
+        var replay = credits.Select(e => (At: e.CreatedAtUtc, Kind: Purchase, Songs: SongsOf(e.PaymentTransactionId)))
+            .Concat(spends.Select(at => (At: at, Kind: Spend, Songs: 1)))
+            .Concat(refunds.Select(e => (At: e.CreatedAtUtc, Kind: Refund, Songs: SongsOf(e.PaymentTransactionId))))
             .OrderBy(e => e.At)
             .ThenBy(e => e.Kind);
         int unspent = 0, takenBack = 0;
-        foreach (var (_, kind) in replay)
+        foreach (var (_, kind, songs) in replay)
         {
             if (kind == Purchase)
-                unspent++;
+                unspent += songs;
             else if (kind == Spend)
                 unspent--;
-            else if (unspent > 0)
+            else
             {
-                unspent--;
-                takenBack++;
+                var back = Math.Min(songs, Math.Max(0, unspent));
+                unspent -= back;
+                takenBack += back;
             }
         }
-        return credits.Count - takenBack;
+        return bought - takenBack;
     }
 
     /// <summary>
-    /// Bought transcriptions <paramref name="userId"/> has spent or is holding: its own jobs paid for with
+    /// Song credits (pay per song): what <paramref name="userId"/> has bought (<see cref="CountBoughtAsync"/>) and spent or is
+    /// holding (<see cref="CountBoughtSpentAsync"/>), the same two counts the legacy allowance reads as bought transcriptions.
+    /// </summary>
+    public static async Task<SongCreditBalance> CountSongCreditsAsync(
+        IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
+    {
+        var bought = await CountBoughtAsync(db, userId, utcNow, ct);
+        var spent = await CountBoughtSpentAsync(db, userId, utcNow, ct);
+        return new SongCreditBalance(bought, spent);
+    }
+
+    /// <summary>
+    /// Bought transcriptions (song credits) <paramref name="userId"/> has spent or is holding: its own jobs paid for with
     /// one, charged, or still running within <see cref="HeldFor"/> (a failed one settles uncharged and
-    /// gives it back). Per account only, unlike the free count: a purchase is never used up by another
-    /// account on the same phone.
+    /// gives it back), and its pay-per-song jobs unlocked with one (<see cref="Core.Entities.TranscriptionJob.CreditUnlockedAtUtc"/>)
+    /// that did not read rough: a credit spent on a job whose read came back under the floor comes back by itself.
+    /// Per account only, unlike the free count: a purchase is never used up by another account on the same phone.
     /// </summary>
     public static Task<int> CountBoughtSpentAsync(
         IApplicationDbContext db, Guid userId, DateTime utcNow, CancellationToken ct = default)
         => BoughtSpent(db, userId, utcNow).CountAsync(ct);
 
-    private static IQueryable<Core.Entities.TranscriptionJob> BoughtSpent(IApplicationDbContext db, Guid userId, DateTime utcNow)
+    /// <summary>When each credit was spent: a legacy job's at its submit, an unlock at the unlock.</summary>
+    private static IQueryable<DateTime> BoughtSpent(IApplicationDbContext db, Guid userId, DateTime utcNow)
     {
         var since = utcNow - HeldFor;
-        return db.TranscriptionJobs.Where(
-            j => j.UserId == userId
-                 && j.PaidByCredit
-                 && (j.TrialConsumedAtUtc != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)));
+        return db.TranscriptionJobs
+            .Where(j => j.UserId == userId
+                        && ((j.PaidByCredit
+                             && (j.TrialConsumedAtUtc != null || (j.SettledAtUtc == null && j.CreatedAtUtc >= since)))
+                            || (j.CreditUnlockedAtUtc != null && j.LowAccuracyWaivedAtUtc == null)))
+            .Select(j => j.CreditUnlockedAtUtc ?? j.CreatedAtUtc);
     }
 
     /// <summary>
@@ -234,7 +267,8 @@ public static class TrialUsage
     /// free one: the month's take is a <see cref="SongAccess.FreePart"/> job made since <see cref="FreeTier.MonthStart"/>
     /// that was charged (<see cref="Core.Entities.TranscriptionJob.TrialConsumedAtUtc"/>, a take that came out well) or is
     /// still running within <see cref="HeldFor"/>; a failed one, a rough one (waived) or one lost past its hold does not use
-    /// it. A locked take counts for a day after it was sent unless it failed (settled with no result) or was lost.
+    /// it. A locked take counts for a day after it was sent unless it failed (settled with no result), was lost, or was answered
+    /// with the store's preview standing in for the song (<see cref="JobCharge.StoodIn"/>).
     /// </summary>
     /// <param name="deviceFingerprint">The caller's device; null counts the account and its inbox only.</param>
     /// <param name="accounts"><see cref="MailboxAccountsAsync"/> when the caller has already read it; null reads it here.</param>
@@ -257,14 +291,24 @@ public static class TrialUsage
             ct);
 
         var day = utcNow - LockedDay;
-        var locked = await mine
+        // A locked link the store's preview stood in for (JobCharge.StoodIn) is not the song asked for and does not count
+        // either. Its cached result says "preview":true; only such a row's result is read back, to be sure.
+        var sent = await mine
             .Where(j => j.Access == SongAccess.Locked
                         && j.CreatedAtUtc >= day
                         && ((j.SettledAtUtc == null && j.CreatedAtUtc >= held)
                             || (j.SettledAtUtc != null && j.ResultJson != null)))
-            .OrderBy(j => j.CreatedAtUtc)
-            .Select(j => j.CreatedAtUtc)
+            .Select(j => new
+            {
+                j.CreatedAtUtc,
+                Maybe = j.ResultJson != null && j.ResultJson.Contains("\"preview\":true") ? j.ResultJson : null
+            })
             .ToListAsync(ct);
+        var locked = sent
+            .Where(j => j.Maybe is null || TranscriptionResultCache.Deserialize(j.Maybe) is not { } r || !JobCharge.StoodIn(r))
+            .Select(j => j.CreatedAtUtc)
+            .Order()
+            .ToList();
 
         // The day is rolling: the cap lifts when enough of the counted ones are a day old.
         DateTime? next = locked.Count >= PayPerSong.LockedPerDay
@@ -304,6 +348,16 @@ public static class TrialUsage
 
         return new TrialAllowance(FreeTier.TrialGenerationsFor(country), used, bought, boughtSpent, FreeTier.NextReset(utcNow), trial);
     }
+}
+
+/// <summary>
+/// An account's song credits (<see cref="TrialUsage.CountSongCreditsAsync"/>): bought, ever, and spent or held.
+/// Not named <c>SongCredits</c>, which is Pro's monthly song allowance.
+/// </summary>
+public sealed record SongCreditBalance(int Bought, int Spent)
+{
+    /// <summary>Credits left, floored at zero.</summary>
+    public int Remaining => Math.Max(0, Bought - Spent);
 }
 
 /// <summary>
