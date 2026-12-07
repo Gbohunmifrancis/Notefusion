@@ -4,11 +4,14 @@ On real singers over a band (``tests/accuracy/sheetsage_songs.py``) SheetSage2 n
 than our note-by-note reading of the separated voice does, finds more of them, and puts them in the right bars;
 what it gets wrong is what ours gets right, so the sheet is made of both:
 
-  its     which notes are sung and when they start; and, where the two hear the same tempo, its beats and
-          where its bars begin (it finds the pickup where ours often does not)
-  ours    the octave (it wrote every one of those singers an octave up); the tempo, and with it the beats and
-          bars wherever its tempo is not ours (it read a slow song at double time, 2% fast, and its bar lines
-          drifted off the song's: its notes are then laid on our beats); the doh and the question about it,
+  its     which notes are sung, in what order, and where its bars begin (it finds the pickup where ours often
+          does not)
+  ours    the clock (its notes come in the right order, 332 of 332 on one song, but on a long song up to a
+          second off the recording's time, its beats with them: ``on_our_clock`` sets both right by our note
+          starts); the octave (it wrote every one of those singers an octave up); the tempo and the
+          beats (it read a slow song at double time, and on others dropped or added a beat along the way, so
+          that every bar after was a beat out: its notes are laid on our beats, and only where its bar lines
+          fall in our bar is taken from it, ``bar_phase``); the doh and the question about it,
           the rapped stretches left out, the words, the backing, the chords
   both    the check: its line is taken only when it and our own reading name the same notes in the stretches
           both wrote (``agreement``); a line that is not the singer we heard is not used, and the sheet is our
@@ -38,10 +41,11 @@ MIN_NOTES = 8
 #: Their tempo is ours, double ours or half ours within this ratio; anything else and the two do not hear the
 #: same beat, and the sheet stays ours.
 LEVEL_BAND = 1.12
-#: Within this of our tempo, theirs is the same tempo, and their beats and bar lines are the sheet's; further
-#: off (or at double or half), their notes are laid on our own beats.  On the songs measured their tempo was
-#: within 0.5% of ours wherever both were right, and 2.3% off on the one they read at double time.
-SAME_TEMPO = 0.012
+#: Their bar lines are taken (on our beats) when this share of them fall at one place in our bar, to the
+#: eighth, and there are this many; otherwise the bars are our own.
+BAR_SHARE = 0.5
+BAR_MIN_LINES = 3
+BAR_STEP = 0.5
 #: A tempo is measured across this many beats at a time: their beat times are coarse one to the next.
 TEMPO_SPAN = 16
 #: The two readings are compared where both wrote a note.  Their line is taken when they name the same pitch
@@ -51,6 +55,17 @@ MIN_AGREEMENT = 0.6
 #: when ours is thin beside it (``THIN_SHARE`` of its notes), which is the sheet ours fails on.
 MIN_COMPARED_SECONDS = 4.0
 THIN_SHARE = 0.4
+#: Their clock wanders: on a long song their notes come in the right order but up to a second off the
+#: recording's time after the first half minute, their beats with them.  It is set right by ours, whose note
+#: starts are read off the audio: a note of theirs is one of ours when the two name the same pitch class within
+#: this many seconds ...
+MAX_WANDER_SECONDS = 1.5
+#: ... the correction at a note is the median over this many matched notes around it (one mis-cut note of ours
+#: moves nothing) ...
+WANDER_SMOOTH = 9
+#: ... and it is made only when this share of the shorter line is matched, and this many notes.
+WANDER_MIN_MATCHED = 0.4
+WANDER_MIN_NOTES = 8
 #: A note's confidence: both readings name it; only theirs wrote one there; ours names another note there.
 CONFIRMED, UNCONFIRMED, DISPUTED = 1.0, 0.8, 0.5
 
@@ -81,6 +96,9 @@ class Line:
     beat_times: tuple[float, ...]
     #: The key they heard, named as ours are ("Bb major"); None when they named none.
     key: str | None = None
+    #: Beat 0 on a clock that keeps ``bpm`` throughout (what a sheet's ``beat_origin_sec`` is); None when it is
+    #: simply the first of ``beat_times``.
+    origin: float | None = None
     #: True when the line was checked against our own reading and agreed with it; False when ours had too
     #: little to check it with (a thin sheet, or none), and the key is then theirs as well.
     checked: bool = True
@@ -93,21 +111,23 @@ class Line:
 # ── Their beats ──────────────────────────────────────────────────────────────────────────────────
 
 
-def _index_of(times, beats: np.ndarray) -> np.ndarray:
-    """Seconds -> their beat number (fractional), straight through each pair of beats and on past both ends."""
+def _index_of(times, beats: np.ndarray, step: float | None = None) -> np.ndarray:
+    """Seconds -> beat number (fractional), straight through each pair of beats and on past both ends: at
+    ``step`` seconds a beat when given, else as the first and the last pair run (one pair of a beat map that
+    is a little long or short would put a pickup bar a quarter second out)."""
     times = np.asarray(times, dtype=float)
     number = np.arange(beats.size, dtype=float)
     out = np.interp(times, beats, number)
-    out = np.where(times < beats[0], (times - beats[0]) / (beats[1] - beats[0]), out)
-    return np.where(times > beats[-1], number[-1] + (times - beats[-1]) / (beats[-1] - beats[-2]), out)
+    out = np.where(times < beats[0], (times - beats[0]) / (step or beats[1] - beats[0]), out)
+    return np.where(times > beats[-1], number[-1] + (times - beats[-1]) / (step or beats[-1] - beats[-2]), out)
 
 
-def _time_of(index, beats: np.ndarray) -> np.ndarray:
+def _time_of(index, beats: np.ndarray, step: float | None = None) -> np.ndarray:
     index = np.asarray(index, dtype=float)
     number = np.arange(beats.size, dtype=float)
     out = np.interp(index, number, beats)
-    out = np.where(index < 0, beats[0] + index * (beats[1] - beats[0]), out)
-    return np.where(index > number[-1], beats[-1] + (index - number[-1]) * (beats[-1] - beats[-2]), out)
+    out = np.where(index < 0, beats[0] + index * (step or beats[1] - beats[0]), out)
+    return np.where(index > number[-1], beats[-1] + (index - number[-1]) * (step or beats[-1] - beats[-2]), out)
 
 
 def their_bpm(reading: Reading) -> float:
@@ -190,6 +210,83 @@ def agreement(theirs: Sequence[tuple[float, float, int]], ours: Sequence[tuple[f
                      octaves=octaves.most_common(1)[0][0] if octaves else 0, marks=tuple(marks))
 
 
+def matched(theirs: Sequence[tuple[float, float, int]], ours: Sequence[tuple[float, float, int]],
+            within: float = MAX_WANDER_SECONDS) -> list[tuple[int, int]]:
+    """The notes of theirs that are notes of ours, as (their index, our index), both rising: the longest run
+    of pairs that name the same pitch class within ``within`` seconds of each other, nearer pairs preferred."""
+    size = len(ours)
+    tree: list[tuple[float, int]] = [(0.0, -1)] * (size + 1)  # prefix maximum of (weight, pair) over our notes
+
+    def best_before(j: int) -> tuple[float, int]:
+        found = (0.0, -1)
+        while j > 0:
+            if tree[j][0] > found[0]:
+                found = tree[j]
+            j -= j & -j
+        return found
+
+    def put(j: int, value: tuple[float, int]) -> None:
+        j += 1
+        while j <= size:
+            if value[0] > tree[j][0]:
+                tree[j] = value
+            j += j & -j
+
+    pairs: list[tuple[int, int, int]] = []  # (their index, our index, the pair before it)
+    low = 0
+    for i, (start, _end, pitch) in enumerate(theirs):
+        while low < size and ours[low][0] < start - within:
+            low += 1
+        candidates = []
+        j = low
+        while j < size and ours[j][0] <= start + within:
+            if (ours[j][2] - pitch) % 12 == 0:
+                candidates.append(j)
+            j += 1
+        # Latest first, so a pair of this note is never chained to another pair of the same note.
+        for j in reversed(candidates):
+            weight, before = best_before(j)
+            pairs.append((i, j, before))
+            put(j, (weight + 1.0 - 0.5 * abs(ours[j][0] - start) / within, len(pairs) - 1))
+    chain = []
+    at = best_before(size)[1]
+    while at >= 0:
+        i, j, at = pairs[at]
+        chain.append((i, j))
+    return chain[::-1]
+
+
+def on_our_clock(reading: Reading, ours_spans: Sequence[tuple[float, float, int]]) -> Reading:
+    """``reading`` with its times set right by ours: where their notes are ours (``matched``), how far theirs
+    start from ours says how far their clock is off there, and their notes, beats and bar lines are moved by
+    it.  Unchanged when too few notes match to say (a line that is not the one we heard is left to fail the
+    check as it is)."""
+    pairs = matched(reading.vocal, ours_spans)
+    if len(pairs) < max(WANDER_MIN_NOTES, WANDER_MIN_MATCHED * min(len(reading.vocal), len(ours_spans))):
+        return reading
+    at = np.array([reading.vocal[i][0] for i, _j in pairs])
+    off = np.array([ours_spans[j][0] - reading.vocal[i][0] for i, j in pairs])
+    half = WANDER_SMOOTH // 2
+    smooth = np.array([np.median(off[max(0, k - half):k + half + 1]) for k in range(off.size)])
+    at, keep = np.unique(at, return_index=True)
+    smooth = smooth[keep]
+
+    def moved(times) -> np.ndarray:
+        times = np.asarray(times, dtype=float)
+        out = times + np.interp(times, at, smooth)
+        # Still in order: a correction that changes faster than the notes come would cross two of them.
+        for k in range(1, out.size):
+            if out[k] < out[k - 1] + 0.01:
+                out[k] = out[k - 1] + 0.01
+        return out
+
+    starts = moved([n[0] for n in reading.vocal])
+    ends = np.asarray([n[1] for n in reading.vocal]) + np.interp([n[1] for n in reading.vocal], at, smooth)
+    vocal = tuple((float(a), float(max(b, a + 0.02)), p) for a, b, (_s, _e, p) in zip(starts, ends, reading.vocal))
+    return replace(reading, vocal=vocal, beats=tuple(float(t) for t in moved(reading.beats)),
+                   downbeats=tuple(float(t) for t in moved(reading.downbeats)))
+
+
 def accepted(found: Agreement, their_notes: int, our_notes: int) -> bool:
     """Whether their line is the singer we heard: the two agree where both wrote a note, or ours wrote too
     little to say and is thin beside theirs."""
@@ -258,42 +355,80 @@ def line(reading: Reading, octaves: int, marks: Sequence[float], rapped: Sequenc
                 beat_times=tuple(round(float(t), 3) for t in times), key=key_name(reading.key), checked=checked)
 
 
-def _on_our_beats(reading: Reading, ours) -> Reading:
-    """``reading`` with our own beats and bar lines in place of its own: quarter beat i where our sheet has it
-    (its beat map when it has one, else its tempo from its beat 0), carried on past their last note, a bar line
-    every bar of ours from beat 0."""
+def _our_quarters(ours, until: float) -> np.ndarray:
+    """When each quarter beat of our sheet sounds (its beat map when it has one, else its tempo from its beat
+    0), carried on past ``until`` seconds."""
     beat_map = getattr(ours, "beat_times_sec", None)
     if beat_map and len(beat_map) >= 2:
         grid = np.asarray(beat_map, dtype=float)
     else:
         grid = float(ours.beat_origin_sec) + 60.0 / float(ours.tempo) * np.arange(2.0)
-    last = int(np.ceil(float(_index_of([reading.vocal[-1][1]], grid)[0]))) + 2
-    grid = _time_of(np.arange(max(last, grid.size, 4)), grid)
-    meter = ours.time_signature or "4/4"
-    per_bar = max(1, round(_numerator(meter) * 4.0 / _denominator(meter)))
-    return replace(reading, beats=tuple(float(t) for t in grid), downbeats=tuple(float(t) for t in grid[::per_bar]),
-                   meter=f"{per_bar}/4")
+    step = 60.0 / float(ours.tempo)
+    last = int(np.ceil(float(_index_of([until], grid, step)[0]))) + 2
+    return _time_of(np.arange(max(last, grid.size, 4)), grid, step)
+
+
+def bar_phase(downbeats: Sequence[float], grid: np.ndarray, their_bar: float, our_bar: float,
+              step: float | None = None) -> float:
+    """Where in our bar (quarter beats from our own bar line, to the eighth) their bar lines fall: 0.0 when they
+    fall on ours, when there are too few to say, or when they agree on no one place.  ``their_bar`` is their
+    bar's length in our quarter beats: half of ``our_bar`` when they read the song at double time, and then of
+    the two places in our bar the nearer our own line is taken."""
+    if len(downbeats) < BAR_MIN_LINES or their_bar <= 0.0 or our_bar <= 0.0:
+        return 0.0
+    period = min(their_bar, our_bar)
+    places = np.round((_index_of(downbeats, grid, step) % period) / BAR_STEP) * BAR_STEP % period
+    place, count = Counter(float(x) for x in places).most_common(1)[0]
+    if count < BAR_SHARE * len(downbeats):
+        return 0.0
+    choices = [place + k * period for k in range(max(1, round(our_bar / period)))]
+    return min(choices, key=lambda x: min(x % our_bar, our_bar - x % our_bar)) % our_bar
+
+
+def _on_our_beats(reading: Reading, grid: np.ndarray, meter: str, phase: float, step: float) -> Reading:
+    """``reading`` with our beats in place of its own: the beats of ``meter`` counted off our quarter beats
+    (``grid``), a bar line ``phase`` quarter beats after our own and every bar from there."""
+    per_beat = 4.0 / _denominator(meter)  # quarter beats to one beat of the meter
+    numerator = _numerator(meter)
+    first = float(_index_of([reading.vocal[0][0]], grid, step)[0])
+    last = float(_index_of([reading.vocal[-1][1]], grid, step)[0])
+    bars_before = int(np.ceil(max(0.0, phase - first) / (numerator * per_beat))) + 1
+    count = int(np.ceil((last - phase) / per_beat)) + numerator * (bars_before + 1) + 2
+    index = phase + per_beat * (np.arange(count) - numerator * bars_before)
+    times = _time_of(index, grid, step)
+    return replace(reading, beats=tuple(float(t) for t in times),
+                   downbeats=tuple(float(t) for t in times[::numerator]), meter=meter)
 
 
 def fuse(reading: Reading | None, ours) -> Line | None:
     """Their line as the sheet's, or None to keep our own: no reading, no sung line, a tempo the two do not
-    share, or a line that is not the one we heard (``accepted``).  At our tempo it is laid on their beats and
-    bar lines; at any other (double, half, or a little off) on ours."""
+    share, or a line that is not the one we heard (``accepted``).  Their notes, set on our clock, are laid on
+    our beats; the bars are theirs where their bar lines agree on a place in ours (``bar_phase``)."""
     if reading is None or len(reading.beats) < 4 or len(reading.vocal) < MIN_NOTES or not ours.notes:
         return None
-    theirs = their_bpm(reading)
-    if level(theirs, float(ours.tempo)) is None:
+    spans = our_spans(ours)
+    reading = on_our_clock(reading, spans)
+    factor = level(their_bpm(reading), float(ours.tempo))
+    if factor is None:
         return None
-    found = agreement(reading.vocal, our_spans(ours))
+    found = agreement(reading.vocal, spans)
     if not accepted(found, len(reading.vocal), len(ours.notes)):
         return None
-    if abs(theirs / float(ours.tempo) - 1.0) > SAME_TEMPO:
-        reading = _on_our_beats(reading, ours)
+    grid = _our_quarters(ours, reading.vocal[-1][1])
+    # At our tempo the meter is theirs with the bars; at double or half it is ours.
+    meter = reading.meter if factor == 1.0 and reading.meter else (ours.time_signature or "4/4")
+    our_bar = _numerator(meter) * 4.0 / _denominator(meter)
+    their_bar = _numerator(reading.meter) * 4.0 / _denominator(reading.meter) / factor
+    step = 60.0 / float(ours.tempo)
+    phase = bar_phase(reading.downbeats, grid, their_bar, our_bar, step)
     sections = (getattr(ours, "singing", None) or {}).get("sections")
-    made = line(reading, found.octaves, found.marks, rapped=_rapped(sections),
-                checked=found.seconds >= MIN_COMPARED_SECONDS)
-    # The same tempo, and ours is the song's to the beat a minute: theirs is read off coarse beat times.
-    return None if made is None else replace(made, bpm=float(ours.tempo))
+    made = line(_on_our_beats(reading, grid, meter, phase, step), found.octaves, found.marks,
+                rapped=_rapped(sections), checked=found.seconds >= MIN_COMPARED_SECONDS)
+    if made is None:
+        return None
+    # Bar 0 on our own steady clock: so many of our beats from our beat 0.
+    bar_0 = round(float(_index_of([made.beat_times[0]], grid, step)[0]) / BAR_STEP) * BAR_STEP
+    return replace(made, bpm=float(ours.tempo), origin=float(ours.beat_origin_sec) + bar_0 * step)
 
 
 #: With no reading of ours to say the octave, a line whose middle note is this high is a lead sheet's
@@ -408,6 +543,7 @@ def sheet(their: Line, ours=None, audio_preview: bool = True, keep_key: bool = F
         audio_preview_base64=_synthesize_audio_preview(notes, round(their.bpm)) if audio_preview else "",
         pitch_refined=ours.pitch_refined if ours is not None else True,
         chromatic_spelling=settings.chromatic_spelling,
-        beat_origin_sec=round(float(their.beat_times[0]), 4), beat_times_sec=list(their.beat_times),
+        beat_origin_sec=round(float(their.beat_times[0] if their.origin is None else their.origin), 4),
+        beat_times_sec=list(their.beat_times),
         pickup_beats=their.pickup, chords=chord_list, chords_source="heard" if chord_list else None,
         key_alternatives=alternatives, singing=ours.singing if ours is not None else None)
