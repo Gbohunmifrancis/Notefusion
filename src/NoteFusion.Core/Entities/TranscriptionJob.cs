@@ -302,6 +302,28 @@ public class TranscriptionJob : BaseEntity
         };
 
     /// <summary>
+    /// Pay per song: a website visitor's finished take, now <paramref name="userId"/>'s. Settled at once with the result and
+    /// free part the preview kept, on the preview's browser, a <see cref="TranscriptionJobKind.Link"/> for a linked song and an
+    /// upload otherwise, shown as <paramref name="access"/> says. Charged after by <c>JobCharge</c>, like any finished job.
+    /// </summary>
+    public static TranscriptionJob FromPreview(Guid userId, PreviewJob preview, SongAccess access, DateTime utcNow)
+    {
+        Guard.NotNull(preview);
+        var job = new TranscriptionJob
+        {
+            Id = Guid.NewGuid(),
+            JobId = Guard.NotNullOrWhiteSpace(preview.JobId),
+            UserId = Guard.AgainstEmpty(userId),
+            CreatedAtUtc = utcNow,
+            DeviceFingerprint = preview.DeviceFingerprint,
+            Kind = preview.Kind == "link" ? TranscriptionJobKind.Link : TranscriptionJobKind.Upload,
+            Access = access
+        };
+        job.Settle(Guard.NotNullOrWhiteSpace(preview.ResultJson), utcNow, freePartJson: preview.FreePartJson);
+        return job;
+    }
+
+    /// <summary>
     /// Why a job that settled without a result failed, as a stable code for clients: <see cref="LostCode"/> when
     /// the transcription service lost it or never answered (a restart, the deadline), null when the worker gave
     /// a reason of its own (the recording). Kept on the row because a client asking after the worker has

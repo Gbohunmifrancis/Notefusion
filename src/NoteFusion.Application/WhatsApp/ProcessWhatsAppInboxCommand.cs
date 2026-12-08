@@ -60,6 +60,7 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     private readonly WhatsAppChatWriter _chat;
     private readonly WhatsAppPlayback _playback;
     private WhatsAppSwitches _switches = WhatsAppControls.AllOn;
+    private readonly bool _payPerSong;
 
     /// <summary>An outgoing row's kind for a part track sent: what the day's cap counts.</summary>
     public const string PartTrackKind = "part_track";
@@ -67,8 +68,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     public ProcessWhatsAppInboxCommandHandler(
         IApplicationDbContext db, IWhatsAppClient client, ISender sender, IActingIdentity acting, IDateTimeProvider clock,
         ISecureTokenGenerator tokens, WhatsAppSettings settings, ITranscriptionApi worker, WhatsAppChatWriter chat,
-        ILogger<ProcessWhatsAppInboxCommandHandler> logger)
+        ILogger<ProcessWhatsAppInboxCommandHandler> logger, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _chat = chat;
         _worker = worker;
         _db = db;
@@ -601,6 +603,11 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
     {
         var now = _clock.UtcNow;
         var linked = contact.UserId;
+        if (linked is null && _payPerSong)
+        {
+            await NeedsAccountAsync(row, contact, ct);
+            return;
+        }
         if (intent.Kind == WhatsAppIntentKind.ScoreJob && linked is null)
         {
             // The website's anonymous preview reads recordings only.
@@ -667,6 +674,11 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
 
     private async Task LinkJobAsync(WhatsAppMessage row, WhatsAppContact contact, string url, CancellationToken ct)
     {
+        if (contact.UserId is null && _payPerSong)
+        {
+            await NeedsAccountAsync(row, contact, ct);
+            return;
+        }
         if (await HeldBackAsync(row, contact, ct))
             return;
         if (row.WaMessageId is { } wamid)
@@ -676,6 +688,16 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
             ? await _sender.Send(new SubmitLinkTranscriptionCommand(url, Core.Enums.TranscriptionMode.Melody, null, null), ct)
             : await _sender.Send(new SubmitPreviewLinkCommand(url), ct);
         await SubmittedAsync(row, contact, submitted, ct);
+    }
+
+    /// <summary>
+    /// Pay per song: an unlinked number gets no preview (a take is shown only to an account), so it is asked to link one.
+    /// Nothing is downloaded or submitted.
+    /// </summary>
+    private async Task NeedsAccountAsync(WhatsAppMessage row, WhatsAppContact contact, CancellationToken ct)
+    {
+        await _reply.TextAsync(contact, WhatsAppReplies.LinkToContinue(WhatsAppReplies.TakesNeedAccount, IssueLink(contact)), "link", ct);
+        row.Fail(_clock.UtcNow, NeedsAccountCode);
     }
 
     /// <summary>
@@ -738,6 +760,9 @@ public sealed class ProcessWhatsAppInboxCommandHandler : IRequestHandler<Process
 
     /// <summary>A file whose bytes are not the recording or page it was sent as (or nothing we read).</summary>
     public const string UnreadableMediaCode = "WA_MEDIA_UNREADABLE";
+
+    /// <summary>A row's failure code: pay per song, an unlinked number's recording or link, which needs an account.</summary>
+    public const string NeedsAccountCode = "TRANSCRIPTION_NEEDS_ACCOUNT";
 
     /// <summary>A picture whose header says it is too large to draw.</summary>
     public const string PictureTooLargeCode = "WA_PICTURE_TOO_LARGE";

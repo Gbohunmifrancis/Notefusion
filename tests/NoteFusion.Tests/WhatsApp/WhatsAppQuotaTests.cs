@@ -6,6 +6,7 @@ using NoteFusion.Application.Common;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.WhatsApp;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Infrastructure.WhatsApp;
 using NoteFusion.Shared.Results;
 using NoteFusion.Tests.Ai;
@@ -70,6 +71,48 @@ public class WhatsAppQuotaTests
 
         Assert.Equal("PREVIEW_LIMIT_REACHED", (await Row(w, "wamid.B2")).Error);
         Assert.Single(w.Worker.Submits);
+        Assert.Empty(await w.H.Db.PreviewJobs.ToListAsync());
+    }
+
+    // ---------------------------------------------------------------- pay per song
+
+    [Fact]
+    public async Task Unlinked_WhatsApp_number_is_asked_to_link_and_nothing_is_submitted()
+    {
+        using var w = new WhatsAppWorld { Pricing = new PricingSettings { PayPerSong = true } };
+        w.Contact();
+
+        await w.IngestAsync(Payloads.Voice("wamid.U1"));
+        await w.IngestAsync(Payloads.Text("wamid.U2", "https://youtu.be/dQw4w9WgXcQ"));
+        await w.ProcessAsync();
+
+        // No preview: a take is shown only to an account, so the way on is to link one.
+        Assert.Empty(w.Worker.Submits);
+        Assert.Empty(await w.H.Db.PreviewJobs.ToListAsync());
+        Assert.Empty(w.Client.Downloads);
+        foreach (var wamid in new[] { "wamid.U1", "wamid.U2" })
+            Assert.Equal(ProcessWhatsAppInboxCommandHandler.NeedsAccountCode, (await Row(w, wamid)).Error);
+        Assert.Equal(2, w.Client.Texts.Count(t => t.Body.StartsWith(WhatsAppReplies.TakesNeedAccount, StringComparison.Ordinal)));
+        Assert.All(w.Client.Texts.Where(t => t.Body.StartsWith(WhatsAppReplies.TakesNeedAccount, StringComparison.Ordinal)),
+            t => Assert.Contains("?wa=", t.Body));
+    }
+
+    [Fact]
+    public async Task Linked_number_follows_the_accounts_rules()
+    {
+        using var w = new WhatsAppWorld { Pricing = new PricingSettings { PayPerSong = true } };
+        var ada = w.Account();
+        w.Contact(linkedTo: ada.Id);
+
+        await w.IngestAsync(Payloads.Voice("wamid.L1"));
+        await w.ProcessAsync();
+
+        // The account's take: the month's free part, read whole up to Pro's fifteen minutes.
+        var job = await w.H.Db.TranscriptionJobs.SingleAsync();
+        Assert.Equal(ada.Id, job.UserId);
+        Assert.Equal(SongAccess.FreePart, job.Access);
+        Assert.Equal(PayPerSong.FreeSeconds, w.Worker.Submits[^1].Options.FreePartSeconds);
+        Assert.Equal(SongCredits.ProMaxSeconds, w.Worker.Submits[^1].Options.MaxSeconds);
         Assert.Empty(await w.H.Db.PreviewJobs.ToListAsync());
     }
 

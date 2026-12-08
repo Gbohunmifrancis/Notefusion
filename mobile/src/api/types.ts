@@ -1097,6 +1097,16 @@ export interface TranscriptionJob {
   proFeatures?: boolean;
   /** How much of this song its owner may see now (`SongView`); absent from an older server. */
   access?: SongAccessDto;
+  /**
+   * Pay per song: a website visitor's take whose sheet waits for an account to claim it (status, stage and place only,
+   * `result` null). Present only then.
+   */
+  hidden?: boolean;
+}
+
+/** `POST /api/preview/jobs/{id}/claim` with pay per song: the account's job the claimed preview became (else 204). */
+export interface ClaimedPreview {
+  jobId: string;
 }
 
 /**

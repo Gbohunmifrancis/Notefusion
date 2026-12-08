@@ -485,4 +485,8 @@ public sealed record TranscriptionJobDto(
     // (ProGate.For). The clients lock playback and Learn my part when false.
     bool ProFeatures = false,
     // What of this job's sheet its owner may see now (pay per song, SongView.Of); null only before it settles.
-    SongAccessDto? Access = null);
+    SongAccessDto? Access = null,
+    // Pay per song: a website visitor's take, whose sheet waits for an account to claim it (status, stage and place only).
+    // Left out of every other answer.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    bool? Hidden = null);

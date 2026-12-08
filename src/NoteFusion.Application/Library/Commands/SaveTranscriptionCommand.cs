@@ -98,6 +98,10 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         if (song is { Access: not SongAccess.Legacy }
             && SongView.IsCut(SongView.StateOf(song, await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken))))
             return await KeepCutAsync(userId, song, request.Title, cancellationToken);
+        // A website visitor's take read for pay per song is filed only by its claim, as its account's take, never by a Save.
+        if (song is null && !string.IsNullOrWhiteSpace(request.SourceJobId)
+            && await _db.PreviewJobs.AnyAsync(p => p.JobId == request.SourceJobId && p.HiddenUntilClaimed, cancellationToken))
+            return LibraryErrors.SongLocked;
 
         // A fresh result's own fixes travel with its Save: fixing notes by hand is Pro's, the job's own versions free.
         if (!await NoteFixing.MayWriteAsync(_db, _clock, userId, request.SourceJobId, request.Notes, null, cancellationToken))

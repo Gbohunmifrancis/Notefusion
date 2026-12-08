@@ -52,8 +52,10 @@ public static class TranscriptionCounts
             var mySaved = saved.Where(s => s.UserId == id).ToList();
             var known = myJobs.Select(j => j.JobId).Concat(myPreviews.Select(p => p.JobId)).ToHashSet(StringComparer.Ordinal);
 
+            // A claimed pay-per-song preview is the account's job under the same id: counted once, as the job.
+            var jobIds = myJobs.Select(j => j.JobId).ToHashSet(StringComparer.Ordinal);
             var transcribed = myJobs.Count(j => j.Done)
-                + myPreviews.Count(p => p.Succeeded)
+                + myPreviews.Count(p => p.Succeeded && !jobIds.Contains(p.JobId))
                 + mySaved.Count(s => s.SourceJobId is null || !known.Contains(s.SourceJobId));
             var failed = myJobs.Count(j => j.Settled && !j.Done) + myPreviews.Count(p => p.Finished && !p.Succeeded);
 
@@ -73,7 +75,7 @@ public static class TranscriptionCounts
         var jobs = await db.RealJobs()
             .CountAsync(j => j.CreatedAtUtc >= fromUtc && j.CreatedAtUtc < toUtc && j.ResultJson != null, ct);
         var previews = await db.RealPreviews()
-            .CountAsync(p => p.CreatedAtUtc >= fromUtc && p.CreatedAtUtc < toUtc && p.Succeeded, ct);
+            .CountAsync(p => p.CreatedAtUtc >= fromUtc && p.CreatedAtUtc < toUtc && p.Succeeded && p.ClaimedJobId == null, ct);
         var untracked = await db.RealSheets()
             .CountAsync(t => t.CreatedAtUtc >= fromUtc && t.CreatedAtUtc < toUtc
                 && (t.SourceJobId == null

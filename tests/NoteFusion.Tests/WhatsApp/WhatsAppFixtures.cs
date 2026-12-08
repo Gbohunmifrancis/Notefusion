@@ -55,6 +55,9 @@ internal sealed class WhatsAppWorld : IDisposable
     public FakeWorker Worker { get; } = new();
     public ActingIdentity Acting { get; } = new();
 
+    /// <summary>The <c>Pricing</c> section: pay per song off unless a test turns it on.</summary>
+    public PricingSettings Pricing { get; set; } = new();
+
     /// <summary>Claude for the chat: not set up unless a test says otherwise.</summary>
     public IClaude Claude { get; set; } = new FakeClaude("{}", ready: false);
 
@@ -74,7 +77,7 @@ internal sealed class WhatsAppWorld : IDisposable
 
     public Task<WhatsAppInboxRun> ProcessAsync()
         => new ProcessWhatsAppInboxCommandHandler(H.Db, Client, Sender, Acting, H.Clock, H.Tokens, Settings, Worker, Chat,
-                NullLogger<ProcessWhatsAppInboxCommandHandler>.Instance)
+                NullLogger<ProcessWhatsAppInboxCommandHandler>.Instance, Pricing)
             .Handle(new ProcessWhatsAppInboxCommand(), default);
 
     public Task<WhatsAppFollowRun> FollowAsync()
@@ -120,16 +123,16 @@ internal sealed class WhatsAppWorld : IDisposable
             => request switch
             {
                 SubmitTranscriptionCommand submit => (Task<TResponse>)(object)new SubmitTranscriptionCommandHandler(
-                        w.Worker, w.H.Db, w.CurrentUser, w.H.Clock, w.Device, w.H.DeviceRegister, Activity, w.H.QuotaGate)
+                        w.Worker, w.H.Db, w.CurrentUser, w.H.Clock, w.Device, w.H.DeviceRegister, Activity, w.H.QuotaGate, pricing: w.Pricing)
                     .Handle(submit, cancellationToken),
                 SubmitLinkTranscriptionCommand link => (Task<TResponse>)(object)new SubmitLinkTranscriptionCommandHandler(
-                        w.Worker, w.H.Db, w.CurrentUser, w.H.Clock, w.Device, Activity, w.H.QuotaGate)
+                        w.Worker, w.H.Db, w.CurrentUser, w.H.Clock, w.Device, Activity, w.H.QuotaGate, pricing: w.Pricing)
                     .Handle(link, cancellationToken),
                 SubmitPreviewCommand preview => (Task<TResponse>)(object)new SubmitPreviewCommandHandler(
-                        w.Worker, w.H.Db, w.H.Clock, w.Device, new StubClientIpAddress(), Activity, w.H.QuotaGate)
+                        w.Worker, w.H.Db, w.H.Clock, w.Device, new StubClientIpAddress(), Activity, w.H.QuotaGate, w.Pricing)
                     .Handle(preview, cancellationToken),
                 SubmitPreviewLinkCommand previewLink => (Task<TResponse>)(object)new SubmitPreviewLinkCommandHandler(
-                        w.Worker, w.H.Db, w.H.Clock, w.Device, new StubClientIpAddress(), Activity, w.H.QuotaGate)
+                        w.Worker, w.H.Db, w.H.Clock, w.Device, new StubClientIpAddress(), Activity, w.H.QuotaGate, w.Pricing)
                     .Handle(previewLink, cancellationToken),
                 GetPreviewJobQuery read => (Task<TResponse>)(object)new GetPreviewJobQueryHandler(w.Worker, w.H.Db, w.H.Clock)
                     .Handle(read, cancellationToken),

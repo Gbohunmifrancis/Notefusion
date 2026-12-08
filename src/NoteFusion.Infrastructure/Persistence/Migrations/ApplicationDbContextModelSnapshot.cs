@@ -2742,6 +2742,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<string>("FreePartJson")
                         .HasColumnType("text");
 
+                    b.Property<bool>("HiddenUntilClaimed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Ip")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)");

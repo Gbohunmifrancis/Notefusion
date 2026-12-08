@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Activity;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -31,9 +32,15 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
     private readonly ITranscriptionApi _api;
     private readonly IDateTimeProvider _clock;
     private readonly IJobEvents _events;
+    private readonly IQuotaGate? _gate;
+    private readonly IBackingStorage? _backing;
 
-    public SettlePreviewJobCommandHandler(IApplicationDbContext db, ITranscriptionApi api, IDateTimeProvider clock, IJobEvents events)
+    public SettlePreviewJobCommandHandler(
+        IApplicationDbContext db, ITranscriptionApi api, IDateTimeProvider clock, IJobEvents events,
+        IQuotaGate? gate = null, IBackingStorage? backing = null)
     {
+        _gate = gate;
+        _backing = backing;
         _db = db;
         _api = api;
         _clock = clock;
@@ -49,6 +56,8 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
             return Result.Success();
 
         await SettleAsync(preview, ct);
+        // Pay per song: a take its account claimed while it ran is that account's now, before the watcher asks.
+        await PreviewClaims.FileIfClaimedAsync(_db, _gate, _clock, _backing, preview, ct);
         if (preview.CompletedAtUtc is not null)
             _events.Publish(preview.JobId, new JobEvent(JobEvent.Ended));
         return Result.Success();
@@ -98,7 +107,9 @@ public static class PreviewOutcome
 
     /// <summary>
     /// Completes <paramref name="preview"/> from the worker's terminal answer, or as failed when
-    /// <paramref name="job"/> is null, logs it, and commits. A no-op on a preview already completed.
+    /// <paramref name="job"/> is null, logs it, and commits. A no-op on a preview already completed. A pay-per-song
+    /// preview (<see cref="PreviewJob.HiddenUntilClaimed"/>) keeps its whole result and free part for the account that
+    /// claims it.
     /// </summary>
     public static async Task<bool> RecordAsync(
         IApplicationDbContext db, PreviewJob preview, TranscriptionJobDto? job, string? reason, DateTime now, CancellationToken ct)
@@ -107,6 +118,9 @@ public static class PreviewOutcome
         if (!preview.Complete(succeeded, job?.Result?.Source?.Title ?? job?.Source?.Title, now))
             return false;
 
+        if (succeeded && preview.HiddenUntilClaimed)
+            preview.KeepResult(
+                TranscriptionResultCache.Serialize(job!.Result!), TranscriptionResultCache.SerializeFreePart(job.Result!));
         if (succeeded)
             await ActivityRecorder.FinishAsync(db, preview.JobId, job!.Result!, now, ct);
         else
