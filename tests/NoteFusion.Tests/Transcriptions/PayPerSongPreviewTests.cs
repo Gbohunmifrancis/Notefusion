@@ -262,11 +262,58 @@ public class PayPerSongPreviewTests
         Assert.Equal(user.Id, h.Db.PreviewJobs.Single().ClaimedByUserId);
     }
 
+    [Fact]
+    public async Task An_unclaimed_hidden_previews_result_is_cleared_after_30_days_and_the_row_kept()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi { Status = TranscriptionStatus.Done };
+        var old = await FinishedPreview(h, api);
+        h.Clock.UtcNow = Now.AddDays(20);
+        var young = await FinishedPreview(h, api, "browser-b");
+        var claimedEarly = await FinishedPreview(h, api, "browser-c");
+        var user = Seed(h);
+        Assert.Equal(claimedEarly, (await Claim(h, user, claimedEarly)).Value!.JobId);
+
+        h.Clock.UtcNow = Now.AddDays(30).AddMinutes(1);
+        var cleared = await new ForgetUnclaimedPreviewResultsCommandHandler(h.Db, h.Clock)
+            .Handle(new ForgetUnclaimedPreviewResultsCommand(), default);
+
+        Assert.Equal(1, cleared.Value);
+        var rows = h.Db.PreviewJobs.AsNoTracking().ToDictionary(p => p.JobId);
+        Assert.Equal(3, rows.Count); // the rows stay, for the counts and limits that read them
+        Assert.Null(rows[old].ResultJson);
+        Assert.Null(rows[old].FreePartJson);
+        Assert.True(rows[old].Succeeded);
+        Assert.NotNull(rows[young].ResultJson);
+        Assert.NotNull(rows[young].FreePartJson);
+        Assert.Single(h.Db.TranscriptionJobs.AsNoTracking()); // the claimed one's job is untouched
+    }
+
+    [Fact]
+    public async Task A_claim_after_the_clearing_files_nothing()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi { Status = TranscriptionStatus.Done };
+        var jobId = await FinishedPreview(h, api);
+        h.Clock.UtcNow = Now.AddDays(31);
+        await new ForgetUnclaimedPreviewResultsCommandHandler(h.Db, h.Clock).Handle(new ForgetUnclaimedPreviewResultsCommand(), default);
+        h.Db.ChangeTracker.Clear(); // the sweep and the claim are separate requests
+        var user = Seed(h);
+
+        var claimed = await Claim(h, user, jobId);
+
+        Assert.True(claimed.IsFailure);
+        Assert.Equal("PREVIEW_NO_LONGER_AVAILABLE", claimed.Error.Code);
+        Assert.Empty(h.Db.TranscriptionJobs);
+        Assert.Empty(h.Db.Transcriptions);
+        Assert.True((await TrialUsage.ReadFreeTakeAsync(h.Db, user.Id, Browser, h.Clock.UtcNow)).Available);
+    }
+
     // ---------------------------------------------------------------- helpers
 
-    private static async Task<string> FinishedPreview(TestHarness h, FakeApi api)
+    private static async Task<string> FinishedPreview(TestHarness h, FakeApi api, string device = Browser)
     {
-        var submitted = await Upload(h, api, On).Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
+        var submitted = await Upload(h, api, On, device).Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
         Assert.True(submitted.IsSuccess, submitted.IsFailure ? submitted.Error.Message : "");
         await Poll(h, api, submitted.Value);
         return submitted.Value;

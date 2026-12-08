@@ -55,6 +55,12 @@ public class PreviewJob : BaseEntity
     /// </summary>
     public bool HiddenUntilClaimed { get; private set; }
 
+    /// <summary>
+    /// How long a hidden preview nobody claimed keeps its result after it settled; then the result and free part are
+    /// cleared (the row stays, for the counts and limits that read it), and a claim finds nothing to file.
+    /// </summary>
+    public static readonly TimeSpan KeepUnclaimedResultFor = TimeSpan.FromDays(30);
+
     /// <summary>Keeps the finished preview's result and its free part, for a claim.</summary>
     public void KeepResult(string? resultJson, string? freePartJson)
     {

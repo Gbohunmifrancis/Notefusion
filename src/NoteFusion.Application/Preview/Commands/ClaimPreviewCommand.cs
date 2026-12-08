@@ -11,7 +11,8 @@ namespace NoteFusion.Application.Preview.Commands;
 /// Idempotent, and tolerant of a job id it has never seen (an old tab) — claiming a preview read before pay per song
 /// changes nothing about what the account may do, so there is nothing to refuse. A pay-per-song preview
 /// (<see cref="Core.Entities.PreviewJob.HiddenUntilClaimed"/>) becomes the account's take (<see cref="PreviewClaims"/>), and
-/// the answer names its job.
+/// the answer names its job; one whose result was cleared after 30 days unclaimed answers
+/// <see cref="TranscriptionErrors.PreviewNoLongerAvailable"/>.
 /// </summary>
 public sealed record ClaimPreviewCommand(string JobId) : IRequest<Result<ClaimedPreviewDto?>>;
 
@@ -48,8 +49,10 @@ public sealed class ClaimPreviewCommandHandler : IRequestHandler<ClaimPreviewCom
 
         if (hidden.Value)
         {
-            var job = await PreviewClaims.TakeAsync(_db, _gate, _clock, _backing, request.JobId, userId, cancellationToken);
-            return Result.Success<ClaimedPreviewDto?>(job is null ? null : new ClaimedPreviewDto(job.JobId));
+            var taken = await PreviewClaims.TakeAsync(_db, _gate, _clock, _backing, request.JobId, userId, cancellationToken);
+            if (taken.IsFailure)
+                return Result.Failure<ClaimedPreviewDto?>(taken.Error);
+            return Result.Success<ClaimedPreviewDto?>(taken.Value is { } job ? new ClaimedPreviewDto(job.JobId) : null);
         }
 
         var preview = await _db.PreviewJobs.FirstAsync(p => p.JobId == request.JobId, cancellationToken);

@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
+using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library;
 using NoteFusion.Application.Referrals;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Enums;
+using NoteFusion.Shared.Results;
+using NoteFusion.Application.Preview.Commands;
 
 namespace NoteFusion.Application.Preview;
 
@@ -21,8 +24,10 @@ public static class PreviewClaims
     /// The job <paramref name="userId"/>'s claim of preview <paramref name="jobId"/> made: made now when the preview has
     /// finished and is not yet anyone's job, the one made before when it is theirs, and null when there is nothing to make
     /// (a preview still running, one that failed, one read before the switch, or someone else's).
+    /// <see cref="TranscriptionErrors.PreviewNoLongerAvailable"/> for a finished one whose result was cleared
+    /// (<see cref="ForgetUnclaimedPreviewResultsCommand"/>): attributed, nothing filed or charged.
     /// </summary>
-    public static async Task<TranscriptionJob?> TakeAsync(
+    public static async Task<Result<TranscriptionJob?>> TakeAsync(
         IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, string jobId, Guid userId,
         CancellationToken ct)
     {
@@ -40,19 +45,22 @@ public static class PreviewClaims
             var made = await db.TranscriptionJobs.AsNoTracking()
                 .Where(j => j.JobId == jobId).Select(j => new { j.Id, j.UserId }).FirstOrDefaultAsync(ct);
             if (made is not null)
-                return made.UserId == userId ? await db.TranscriptionJobs.FirstAsync(j => j.Id == made.Id, ct) : null;
+                return made.UserId == userId ? await db.TranscriptionJobs.FirstAsync(j => j.Id == made.Id, ct) : None;
 
             var preview = await db.PreviewJobs.FirstOrDefaultAsync(p => p.JobId == jobId, ct);
             if (preview is null)
-                return null;
+                return None;
             var now = clock.UtcNow;
             if (!preview.Claim(userId, now) && preview.ClaimedByUserId != userId)
-                return null;
+                return None;
             if (!preview.HiddenUntilClaimed || !preview.Succeeded || preview.ResultJson is null
                 || TranscriptionResultCache.Deserialize(preview.ResultJson) is not { } whole)
             {
                 await db.SaveChangesAsync(ct);
-                return null;
+                // Finished and kept for a claim, but kept too long: its result was cleared.
+                return preview is { HiddenUntilClaimed: true, Succeeded: true, ResultJson: null }
+                    ? TranscriptionErrors.PreviewNoLongerAvailable
+                    : None;
             }
             result = whole;
 
@@ -74,6 +82,8 @@ public static class PreviewClaims
         await LibraryFiling.FileAsync(db, gate, clock, backing, job, result, ct);
         return job;
     }
+
+    private static Result<TranscriptionJob?> None => Result.Success<TranscriptionJob?>(null);
 
     /// <summary>
     /// A hidden preview its account claimed before it finished (a phone claims at sign-up and does not wait): made that

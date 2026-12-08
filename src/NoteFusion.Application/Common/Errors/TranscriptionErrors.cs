@@ -126,6 +126,13 @@ public static class TranscriptionErrors
     public static readonly Error PreviewLimitReached =
         Error.Validation("PREVIEW_LIMIT_REACHED", "You've had your free preview. Sign in or create a free account to keep transcribing.");
 
+    /// <summary>
+    /// Pay per song: a website visitor's take claimed after its result was cleared (<c>PreviewJob.KeepUnclaimedResultFor</c>).
+    /// Nothing is filed or charged.
+    /// </summary>
+    public static readonly Error PreviewNoLongerAvailable =
+        Error.NotFound("PREVIEW_NO_LONGER_AVAILABLE", "That recording was kept for 30 days and is no longer available. Record or upload it again to get its sheet.");
+
     /// <summary>Too many visitors' previews at once (<c>PreviewLimits.MaxInFlight</c>): this one was not had, and may be sent again.</summary>
     public static readonly Error PreviewBusy =
         Error.Network("PREVIEW_BUSY", "The free preview is busy right now. Create a free account to transcribe now, or try again in a few minutes.");
