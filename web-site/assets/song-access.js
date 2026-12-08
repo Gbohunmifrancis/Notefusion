@@ -87,6 +87,14 @@
   /** The song's one Trim is still to be had (`access.trimAvailable`); once used, Trim is Pro's as today. */
   function trimAvailable(access) { return !!(access && access.trimAvailable === true); }
 
+  /**
+   * The web plays the month's free part with no ad (the web shows none): its notes are already cut at the free part on the
+   * server, so the player stops there by itself. The phone opens it after an ad (`access.playbackOpen`). A locked or rough
+   * take is never played here.
+   */
+  function playsFree(access) { return !!access && access.state === "freePart"; }
+
   window.NfSongAccess = { state: state, isCut: isCut, clock: clock, unlockLine: unlockLine, moment: moment,
-    freeTakeLine: freeTakeLine, lockedLimitLine: lockedLimitLine, extrasOpen: extrasOpen, trimAvailable: trimAvailable };
+    freeTakeLine: freeTakeLine, lockedLimitLine: lockedLimitLine, extrasOpen: extrasOpen, trimAvailable: trimAvailable,
+    playsFree: playsFree };
 })();

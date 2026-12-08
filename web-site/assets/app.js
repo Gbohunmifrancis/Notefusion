@@ -3157,7 +3157,12 @@
    * ones it bought keep them: the API says so per sheet (proFeatures). A visitor's 30-second preview is never locked,
    * and a sheet the API said nothing about (a choir's, an older answer) is not either.
    */
-  function playLocked() { return !guest && !isPro() && !!current && current.proFeatures === false; }
+  function playLocked() {
+    if (guest || isPro() || !current) return false;
+    // The month's free part plays (its notes stop at the cut); the rest of the song comes with Unlock this song.
+    if (window.NfSongAccess && window.NfSongAccess.playsFree(current.access)) return false;
+    return current.proFeatures === false;
+  }
   /** A locked play or tool: the plans, headed by why. */
   function pitchLocked() {
     closeTool(); closeFull();
