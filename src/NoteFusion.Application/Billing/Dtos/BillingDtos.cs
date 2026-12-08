@@ -193,7 +193,22 @@ public sealed record SubscriptionDto(
     string? AdHymnBannerUnitId = null,
     /// <summary>The native ad unit for the Library and Hymns lists, only beside <see cref="ShowAds"/>; null while none is set.</summary>
     string? AdNativeUnitId = null,
-    string? AdRewardedInterstitialUnitId = null);
+    string? AdRewardedInterstitialUnitId = null,
+    /// <summary>Pay per song is on (<c>Pricing:PayPerSong</c>): a free account gets one free take a month, the rest locked behind a song credit.</summary>
+    bool PayPerSong = false,
+    /// <summary>With pay per song on, a free account's month's free take is still to be had. False on Pro and with the switch off.</summary>
+    bool FreeTakeAvailable = false,
+    /// <summary>When the month's free take comes back (<c>FreeTier.NextMonth</c>); null on Pro and with the switch off.</summary>
+    DateTime? FreeTakeResetsAtUtc = null,
+    /// <summary>How much of the free take is shown, in seconds (<c>PayPerSong.FreeSeconds</c>).</summary>
+    int FreeTakeSeconds = Common.PayPerSong.FreeSeconds,
+    /// <summary>Song credits left (bought, not yet spent); 0 on Pro and with the switch off.</summary>
+    int SongCredits = 0,
+    /// <summary>
+    /// Locked takes this free account may still send today (<c>PayPerSong.LockedPerDay</c> less the last day's). Pro is never
+    /// locked, so it says the full day's number; 0 with the switch off, where nothing is locked.
+    /// </summary>
+    int LockedTakesLeftToday = 0);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

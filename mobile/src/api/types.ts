@@ -1529,6 +1529,18 @@ export interface Subscription {
   adNativeUnitId?: string | null;
   /** The rewarded interstitial unit (Practice's break, a waiting job's fast lane), beside `showAds` only. */
   adRewardedInterstitialUnitId?: string | null;
+  /** Pay per song is on (server's `Pricing:PayPerSong`): one free take a month, the rest locked behind a song credit. Absent or false from an older server. */
+  payPerSong?: boolean;
+  /** With `payPerSong`, the month's free take is still to be had. False on Pro. */
+  freeTakeAvailable?: boolean;
+  /** When the month's free take comes back; null on Pro or with the switch off. */
+  freeTakeResetsAtUtc?: string | null;
+  /** How much of the free take is shown, in seconds (30). */
+  freeTakeSeconds?: number;
+  /** Song credits left (bought, not yet spent); 0 on Pro. */
+  songCredits?: number;
+  /** Locked takes a free account may still send today (3 a rolling day); Pro is never locked and says 3. */
+  lockedTakesLeftToday?: number;
 }
 
 // --- App release --------------------------------------------------------
