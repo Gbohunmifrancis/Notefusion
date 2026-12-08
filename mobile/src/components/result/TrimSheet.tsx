@@ -39,6 +39,11 @@ export interface TrimJob {
   jobId?: string | null;
   fromLink?: boolean;
   source?: unknown;
+  /**
+   * Pay per song: the take a free account unlocked with a credit, which gets one Trim (`access.trimAvailable`): sent as
+   * `trimOfJobId`, so the Pro lock is not shown for it. The server decides.
+   */
+  trimOfJobId?: string | null;
 }
 
 let opener: ((job: TrimJob) => void) | null = null;
@@ -90,7 +95,7 @@ export function TrimSheet() {
 
   // The kept recording, loaded for its length and the play-the-part button; released when the sheet goes.
   useEffect(() => {
-    if (!visible || !take || (known && !isPro)) return;
+    if (!visible || !take || (known && !isPro && !job?.trimOfJobId)) return;
     const p = createAudioPlayer({ uri: take.fileUri }, { updateInterval: 100 });
     player.current = p;
     let measured = false;
@@ -112,7 +117,7 @@ export function TrimSheet() {
       p.remove();
       player.current = null;
     };
-  }, [visible, take, known, isPro]);
+  }, [visible, take, known, isPro, job?.trimOfJobId]);
 
   function stopPlayer() {
     player.current?.pause();
@@ -142,7 +147,8 @@ export function TrimSheet() {
     stopPlayer();
     setWhy(null);
     void logAnalyticsEvent("trim_send", { seconds: Math.round(win.end - win.start) });
-    await start(take.fileUri, take.fileName, { ...take.opts, startSeconds: win.start, endSeconds: win.end }, sendKey(job.jobId, win));
+    const trimOf = !isPro && job.trimOfJobId ? { trimOfJobId: job.trimOfJobId } : {};
+    await start(take.fileUri, take.fileName, { ...take.opts, startSeconds: win.start, endSeconds: win.end, ...trimOf }, sendKey(job.jobId, win));
   }
 
   // The part's own job: opened when it is done (and its recording kept with it, so it can be trimmed again).
@@ -157,6 +163,7 @@ export function TrimSheet() {
         savedId: state.savedId ?? undefined,
         title: state.savedTitle ?? undefined,
         proFeatures: state.proFeatures ?? undefined,
+        access: state.access ?? undefined,
       };
       setJob(null);
       reset();
@@ -180,7 +187,7 @@ export function TrimSheet() {
 
   const body = () => {
     if (!job) return null;
-    if (known && !isPro) {
+    if (known && !isPro && !job.trimOfJobId) {
       return (
         <>
           <SheetTitle>Trim the recording to the clean part with Pro</SheetTitle>

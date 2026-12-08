@@ -41,9 +41,10 @@ export function periodLabel(interval: BillingInterval, viaPlay: boolean): string
  * The Pay button on the website's checkout (board m-ux-medium P4d), one pattern for every plan: "Pay ₦60,000 for a
  * year", "Pay ₦3,000 for this song", "Pay ₦250,000 for a choir year". Google Play's is `playButtonLabel`.
  */
-export function payLabel(plan: Pick<Plan, "interval" | "amountMinor" | "currency" | "choirSeats">): string {
+export function payLabel(plan: Pick<Plan, "interval" | "amountMinor" | "currency" | "choirSeats" | "songs">): string {
   const price = formatPrice(plan.amountMinor, plan.currency);
-  if (plan.interval === "single") return `Pay ${price} for this song`;
+  // Pay per song: the pack is a few songs to unlock at once (`songs` 5), the one song is this one.
+  if (plan.interval === "single") return (plan.songs ?? 1) > 1 ? `Pay ${price} for ${plan.songs} songs` : `Pay ${price} for this song`;
   if (plan.interval === "lifetime") return `Pay ${price} for lifetime Pro`;
   const period = plan.interval === "yearly" ? "year" : "month";
   return `Pay ${price} for a ${plan.choirSeats ? `choir ${period}` : period}`;

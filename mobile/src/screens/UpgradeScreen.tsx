@@ -23,7 +23,7 @@ import { BackButton, Group, GroupNote, PageTitle, Row } from "../components/sett
 import { Touchable } from "../components/Touchable";
 import { PlanCardSkeleton } from "../components/Skeleton";
 import { BrandMark } from "../components/BrandMark";
-import { billingApi } from "../api/endpoints";
+import { billingApi, transcriptionsApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
 import { showDialog } from "../lib/dialog";
 import { logAnalyticsEvent, logPaywallViewed } from "../lib/analytics";
@@ -137,19 +137,30 @@ const PRO_BENEFITS: {
 
 /** A plan as the list and the pay bar name it: the one-song purchase and the choir plans by what they are. */
 function planTitle(plan: Plan): string {
+  if (isSongPack(plan)) return `${plan.songs} songs`;
   if (plan.interval === "single") return "Just this song";
   if (plan.choirSeats) return plan.interval === "yearly" ? "Choir · Yearly" : "Choir · Monthly";
   return plan.name;
 }
 
+/** The one-song purchase (pay per song: a song credit, `songs` 1 or absent). */
+function isOneSong(plan: Plan): boolean {
+  return plan.interval === "single" && (plan.songs ?? 1) <= 1;
+}
+
+/** Pay per song: songs bought a few at once (the five-song pack, `songs` 5); never sold on Google Play. */
+function isSongPack(plan: Plan): boolean {
+  return plan.interval === "single" && (plan.songs ?? 1) > 1;
+}
+
 /**
- * The Pro plans with the one-song purchase beside them. The server lists the purchase apart
- * (`plans/single`), so a build that labels everything in the main list as Pro never shows it.
+ * The Pro plans with the one-song purchase beside them (and, with pay per song, the five-song pack after it). The server
+ * lists the purchase apart (`plans/single`), so a build that labels everything in the main list as Pro never shows it.
  */
 function withSingle(pro: Plan[], single: Plan[]): Plan[] {
   // An API from before the split still lists it in the main list.
   const songs = single.length > 0 ? single : pro;
-  return [...pro.filter((p) => p.interval !== "single"), ...songs.filter((p) => p.interval === "single")];
+  return [...pro.filter((p) => p.interval !== "single"), ...songs.filter(isOneSong), ...songs.filter(isSongPack)];
 }
 
 /**
@@ -158,7 +169,7 @@ function withSingle(pro: Plan[], single: Plan[]): Plan[] {
  * sale, Pro Monthly (Pro first, lib/proFirst: the song waits under "Just this one song?"); else the best value (the year).
  */
 function preferredPlan(planList: Plan[], sub: Subscription | null, songAsked: boolean, askedPlanId?: string): Plan | undefined {
-  const single = sub?.isActive ? undefined : planList.find((p) => p.interval === "single");
+  const single = sub?.isActive ? undefined : planList.find(isOneSong);
   const asked = askedPlanId ? planList.find((p) => p.id === askedPlanId) : undefined;
   if (asked) return asked;
   if (songAsked && single) return single;
@@ -195,7 +206,11 @@ let lastOnSale: {
 export function UpgradeScreen({ navigation, route }: Props) {
   // Opened for the one-song purchase itself ("Just this song" after a limit sheet's "Not now", the floating button's
   // "Buy one song"): the song is shown and chosen. Every other way in leads with Pro (lib/proFirst).
-  const forLimit = route?.params?.reason === "limit";
+  // Unlock this song with no credit held (pay per song): the one song chosen and the pack beside it, nothing else; the
+  // checkout names the job, so the payment unlocks it as it lands. Pro is the bar's own "or get Pro" on the sheet.
+  const unlockJobId = route?.params?.unlockJobId;
+  const unlockLead = route?.params?.unlockLine;
+  const forLimit = route?.params?.reason === "limit" || Boolean(unlockJobId);
   // A plan already chosen, by a row of the limit sheet that showed its price.
   const askedPlanId = route?.params?.planId;
   // That plan's checkout started as soon as the plans have loaded (the welcome paywall's "Get Pro").
@@ -256,13 +271,15 @@ export function UpgradeScreen({ navigation, route }: Props) {
 
   const load = useCallback(async () => {
     try {
+      const readyAsked = playBillingReady();
       const [proList, sub, choirList, singleList, ready] = await Promise.all([
         billingApi.plans(),
         billingApi.mySubscription(),
         billingApi.choirPlans().catch(() => [] as Plan[]),
-        // The one-song purchase is listed apart; a failure there leaves Pro on sale.
-        billingApi.singlePlans().catch(() => [] as Plan[]),
-        playBillingReady(),
+        // The one-song purchase is listed apart; a failure there leaves Pro on sale. With pay per song the five-song
+        // pack comes beside it, asked for only where the website's checkout sells (never through Google Play).
+        readyAsked.then((r) => billingApi.singlePlans(!r).catch(() => [] as Plan[])),
+        readyAsked,
       ]);
       // Google Play is asked only once the server can confirm what it sells.
       const offers = ready ? await loadPlayOffers().catch(() => new Map<string, PlayOffer>()) : new Map<string, PlayOffer>();
@@ -271,9 +288,10 @@ export function UpgradeScreen({ navigation, route }: Props) {
       setPlay(viaPlay);
       setPlayOffers(offers);
       // Through Google Play only what it sells is shown, at its price.
-      const sold = (p: Plan) => !viaPlay || offerFor(p, offers) !== undefined;
-      const planList = withSingle(proList, singleList).filter(sold);
-      const choirSold = choirList.filter(sold);
+      const sold = (p: Plan) => !viaPlay || (offerFor(p, offers) !== undefined && !isSongPack(p));
+      // Unlock this song: the one song and the pack alone.
+      const planList = withSingle(unlockJobId ? [] : proList, singleList).filter(sold);
+      const choirSold = unlockJobId ? [] : choirList.filter(sold);
       setPlans(planList);
       setChoirPlans(choirSold);
       setSubscription(sub);
@@ -291,7 +309,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
     } finally {
       if (mounted.current) setLoading(false);
     }
-  }, [forLimit, askedPlanId, userId]);
+  }, [forLimit, askedPlanId, userId, unlockJobId]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -299,10 +317,14 @@ export function UpgradeScreen({ navigation, route }: Props) {
       // Reconcile and confirm any in-flight checkout with the provider, and refresh the plans
       const [sub] = await Promise.all([
         billingApi.confirm().catch(() => billingApi.mySubscription()),
-        Promise.all([billingApi.plans(), billingApi.singlePlans().catch(() => [] as Plan[])])
-          // The same filter as the first load: through Google Play, only what it sells.
+        Promise.all([billingApi.plans(), billingApi.singlePlans(!play).catch(() => [] as Plan[])])
+          // The same filter as the first load: through Google Play, only what it sells (never the pack).
           .then(([proList, singleList]) =>
-            setPlans(withSingle(proList, singleList).filter((p) => !play || offerFor(p, playOffers) !== undefined)),
+            setPlans(
+              withSingle(unlockJobId ? [] : proList, singleList).filter(
+                (p) => !play || (offerFor(p, playOffers) !== undefined && !isSongPack(p)),
+              ),
+            ),
           )
           .catch(() => undefined),
       ]);
@@ -316,7 +338,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
     } finally {
       if (mounted.current) setRefreshing(false);
     }
-  }, [refreshSubscription, play, playOffers]);
+  }, [refreshSubscription, play, playOffers, unlockJobId]);
 
   useEffect(() => {
     load();
@@ -324,7 +346,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
 
   // Once per opening, with why it opened (the free limit, or a plan already named).
   useEffect(() => {
-    void logPaywallViewed(forLimit ? "limit" : askedPlanId ? "plan" : "other");
+    void logPaywallViewed(unlockJobId ? "unlock" : forLimit ? "limit" : askedPlanId ? "plan" : "other");
     // From the route params: fixed for the screen's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -542,7 +564,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
     if (paymentCheck === "delayed" && pendingCheckout && !(await payAgainAnyway())) return;
     setBusy(true);
     try {
-      const session = await billingApi.checkout(planId);
+      // Unlock this song: the payment unlocks this job as it lands (the server checks it is this account's, locked).
+      const forJob = single && unlockJobId ? unlockJobId : undefined;
+      const session = await billingApi.checkout(planId, forJob);
       if (!session || !session.checkoutUrl) {
         setBusy(false);
         showDialog({
@@ -556,7 +580,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
 
       // Before the browser opens: what the provider compares the server's answer against, so a
       // member adding time is told apart from one whose checkout simply closed.
-      beginCheckout(planId, subscription, single, choir);
+      beginCheckout(planId, subscription, single, choir, forJob);
       logAppEvent("checkout_opened", { plan: plan?.code, reference: session.reference });
 
       // Open Paystack hosted checkout in the in-app browser sheet. Every outcome —
@@ -614,8 +638,20 @@ export function UpgradeScreen({ navigation, route }: Props) {
               : subscription,
           single,
           choir,
+          single && unlockJobId ? unlockJobId : undefined,
         );
         watchPayment();
+        return;
+      }
+      // Unlock this song, refused: unlocked meanwhile (another phone, the website), or a store's preview that stood in.
+      const code = toApiError(e).code;
+      if (code === "SONG_NOT_LOCKED" || code === "TRANS_PREVIEW_NOT_UNLOCKABLE") {
+        showDialog({
+          title: code === "SONG_NOT_LOCKED" ? "Nothing to unlock" : "This song can't be unlocked",
+          message: toApiError(e).message,
+          icon: "about",
+          actions: [{ label: "OK", style: "cancel", onPress: () => navigation.canGoBack() && navigation.goBack() }],
+        });
         return;
       }
       showDialog({
@@ -685,17 +721,24 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // The one-song purchase, for a free account only (the server hides it from members too). Pro first (lib/proFirst):
   // Pro Monthly leads with its value set against the song, and the song is listed, quietly under Pro, only once asked
   // for ("Just this one song?"), or when a limit sheet already chose it.
-  const singlePlan =
-    subscription?.isActive || extending ? undefined : plans.find((p) => p.interval === "single");
+  const singlePlan = subscription?.isActive || extending ? undefined : plans.find(isOneSong);
+  // Pay per song: five songs at once, listed beside the one song wherever it shows (never on Google Play), and only
+  // while the switch is on for this account, so with it off this screen reads exactly as it did.
+  const packPlan = singlePlan && !play && membership?.payPerSong ? plans.find(isSongPack) : undefined;
   songPlanRef.current = singlePlan;
   // Compared at the prices this screen charges: Google Play's own on Android.
   const asCharged = (p: Plan): Plan => {
     const o = play ? offerFor(p, playOffers) : undefined;
     return o?.amountMinor && o.currency ? { ...p, amountMinor: o.amountMinor, currency: o.currency } : p;
   };
-  const pf = singlePlan ? proFirst(plans.filter((p) => !p.choirSeats).map(asCharged)) : null;
+  const pf = singlePlan ? proFirst(plans.filter((p) => !p.choirSeats && !isSongPack(p)).map(asCharged)) : null;
   const leadsPro = Boolean(pf?.applies);
   const [singleAsked, setSingleAsked] = useState(false);
+  /** Pay per song is on for this account: a song bought unlocks a sheet, rather than paying for a transcription. */
+  const payPerSong = Boolean(membership?.payPerSong);
+  const packNote = unlockJobId
+    ? `This song, and ${Math.max(0, (packPlan?.songs ?? 5) - 1)} more to unlock whenever you like`
+    : `${packPlan?.songs ?? 5} songs to unlock whenever you like. They never expire.`;
   const singleShown = Boolean(singlePlan) && (!leadsPro || singleAsked || forLimit || singlePlan?.id === askedPlanId);
   const proFirstSeen = useRef(false);
   useEffect(() => {
@@ -721,13 +764,14 @@ export function UpgradeScreen({ navigation, route }: Props) {
   // The provider drops its checkout snapshot when the payment lands (it shows the welcome
   // itself): back to the member hub, re-read so it carries the new dates. One song bought goes
   // back to where the person was (the recorder, or the link still in its field) to use it.
-  const hadPending = useRef<{ single: boolean; bought: number; choir: boolean } | null>(null);
+  const hadPending = useRef<{ single: boolean; bought: number; choir: boolean; unlockJobId?: string } | null>(null);
   useEffect(() => {
     if (pendingCheckout) {
       hadPending.current = {
         single: Boolean(pendingCheckout.single),
         bought: pendingCheckout.bought ?? 0,
         choir: Boolean(pendingCheckout.choir),
+        unlockJobId: pendingCheckout.unlockJobId,
       };
     } else if (hadPending.current) {
       const was = hadPending.current;
@@ -735,6 +779,15 @@ export function UpgradeScreen({ navigation, route }: Props) {
       backToMember.current = false;
       setExtending(false);
       setStartingChoir(false);
+      // Bought from Unlock this song: back to the sheet once the job reads whole (the payment unlocks it as it lands;
+      // a few reads at most), where it opens whole.
+      if (was.single && was.unlockJobId && (liveSubscription?.boughtTranscriptionsTotal ?? 0) > was.bought) {
+        void logAnalyticsEvent("unlock_paid");
+        void untilWhole(was.unlockJobId).then(() => {
+          if (mounted.current && navigation.canGoBack()) navigation.goBack();
+        });
+        return;
+      }
       if (was.single && (liveSubscription?.boughtTranscriptionsTotal ?? 0) > was.bought && navigation.canGoBack()) {
         navigation.goBack();
         return;
@@ -747,6 +800,18 @@ export function UpgradeScreen({ navigation, route }: Props) {
       load();
     }
   }, [pendingCheckout, load, liveSubscription, navigation]);
+
+  /** Reads the unlocked job until it is whole (pay per song), at most five times a second apart; it never throws. */
+  async function untilWhole(jobId: string) {
+    for (let i = 0; i < 5; i++) {
+      const whole = await transcriptionsApi
+        .getJob(jobId)
+        .then((j) => j.access?.state === "whole")
+        .catch(() => false);
+      if (whole || !mounted.current) return;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -792,9 +857,9 @@ export function UpgradeScreen({ navigation, route }: Props) {
           <View style={styles.headerRow}>
             <BackButton />
             <View style={styles.titleBlock}>
-              <Text style={styles.titleLabel}>Membership</Text>
+              <Text style={styles.titleLabel}>{unlockJobId ? "NoteFusion" : "Membership"}</Text>
               <Text style={styles.titleMain} accessibilityRole="header">
-                NoteFusion Pro
+                {unlockJobId ? "Your song" : "NoteFusion Pro"}
               </Text>
             </View>
           </View>
@@ -811,10 +876,15 @@ export function UpgradeScreen({ navigation, route }: Props) {
             >
               <BrandMark size={34} color="#FFFFFF" waveColor="rgba(255,255,255,0.7)" />
             </LinearGradient>
-            <Text style={styles.heroTitle} accessibilityRole="header">Unlock everything</Text>
-            {/* What Pro is, no more: hummed tunes are never counted, whole songs are twenty a month (PRO_FEATURES). */}
+            <Text style={styles.heroTitle} accessibilityRole="header">
+              {unlockJobId ? "Unlock this song" : "Unlock everything"}
+            </Text>
+            {/* What Pro is, no more: hummed tunes are never counted, whole songs are twenty a month (PRO_FEATURES).
+                Unlock this song says what that one song opens (lib/songAccess `unlockLine`). */}
             <Text style={styles.heroSub}>
-              Unlimited hummed tunes, twenty whole songs a month, and every download.
+              {unlockJobId
+                ? `${unlockLead ?? "The whole song, its playback and the parts"}, yours for good.`
+                : "Unlimited hummed tunes, twenty whole songs a month, and every download."}
             </Text>
           </View>
         )}
@@ -845,7 +915,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
         {loading ? (
           <>
             {/* The perks are fixed words: shown while the plans load, so the plans arrive under them. */}
-            {!isActive ? featureList : null}
+            {!isActive && !unlockJobId ? featureList : null}
             <View style={styles.loadingBlock}>
               <PlanCardSkeleton />
               <PlanCardSkeleton />
@@ -894,7 +964,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
           />
         ) : (
           <>
-            {featureList}
+            {unlockJobId ? null : featureList}
 
             {/* ── Plan selector ────────────────────────────────────────────── */}
             <View style={styles.sectionHeader}>
@@ -909,9 +979,25 @@ export function UpgradeScreen({ navigation, route }: Props) {
                   priceLabel={offerFor(singlePlan, playOffers)?.price}
                   viaPlay={play}
                   title={planTitle(singlePlan)}
-                  note="One more transcription, any recording or song link. No subscription."
+                  note={
+                    unlockJobId
+                      ? "The whole sheet, its playback and the parts"
+                      : payPerSong
+                        ? "One song to unlock, whenever you like. No subscription."
+                        : "One more transcription, any recording or song link. No subscription."
+                  }
                   selected={singlePlan.id === selectedId}
                   onSelect={() => choosePlan(singlePlan)}
+                />
+              ) : null}
+              {packPlan && singleShown && !leadsPro ? (
+                <PlanOption
+                  plan={packPlan}
+                  viaPlay={false}
+                  title={planTitle(packPlan)}
+                  note={packNote}
+                  selected={packPlan.id === selectedId}
+                  onSelect={() => choosePlan(packPlan)}
                 />
               ) : null}
 
@@ -930,7 +1016,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
                 />
               ))}
 
-              {/* The song, asked for: under Pro, quieter (lib/proFirst). */}
+              {/* The song (and, with pay per song, the pack after it), asked for: under Pro, quieter (lib/proFirst). */}
               {singlePlan && leadsPro ? (
                 singleShown ? (
                   <PlanOption
@@ -938,7 +1024,7 @@ export function UpgradeScreen({ navigation, route }: Props) {
                     priceLabel={offerFor(singlePlan, playOffers)?.price}
                     viaPlay={play}
                     title={planTitle(singlePlan)}
-                    note="One more transcription. No subscription."
+                    note={payPerSong ? "One song to unlock. No subscription." : "One more transcription. No subscription."}
                     selected={singlePlan.id === selectedId}
                     quiet
                     onSelect={() => {
@@ -959,6 +1045,17 @@ export function UpgradeScreen({ navigation, route }: Props) {
                     />
                   </View>
                 )
+              ) : null}
+              {packPlan && leadsPro && singleShown ? (
+                <PlanOption
+                  plan={packPlan}
+                  viaPlay={false}
+                  title={planTitle(packPlan)}
+                  note={packNote}
+                  selected={packPlan.id === selectedId}
+                  quiet
+                  onSelect={() => choosePlan(packPlan)}
+                />
               ) : null}
             </View>
 

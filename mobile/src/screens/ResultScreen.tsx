@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -48,7 +48,7 @@ import { DohToast } from "../components/doh/DohToast";
 import { firstCelebration } from "../lib/dohPrefs";
 import { billingApi, libraryApi, transcriptionsApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
-import type { ChordSymbol, HymnCredit, HymnSetting, KeyAlternative, NoteEvent, Plan, TranscriptionPart, TranscriptionResult } from "../api/types";
+import type { ChordSymbol, HymnCredit, HymnSetting, KeyAlternative, NoteEvent, Plan, SongAccessDto, TranscriptionJob, TranscriptionPart, TranscriptionResult } from "../api/types";
 import { chordRows } from "../lib/chordRow";
 import { dohChoices, writeInKey } from "../lib/dohChoice";
 import { chosenSetting, hymnbookSheet, hymnCreditLine, hymnLabel, hymnOffer, isPiece, type HymnbookSheet } from "../lib/hymnbook";
@@ -127,6 +127,9 @@ import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } 
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { PRO_LINE } from "../lib/proNudge";
+import { extrasOpen, isCut, notesWithin, playUpToSeconds, rewardOffered, trimAvailable, unlockLine } from "../lib/songAccess";
+import { savedSheetParams } from "../lib/openSheet";
+import { UnlockBar } from "../components/result/UnlockBar";
 import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, pdfAdUnit, pdfAfterAd, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
 import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
@@ -300,6 +303,9 @@ const NOTATION_VIEWS: readonly string[] = ["bars", "grid", "curwen", "hymn", "st
  * ways to read it stay, the player plays it, and "Keep this sheet" is pinned under the player in place of
  * everything an account brings (save, share, export, parts, edits).
  */
+/** The dock's line on a cut sheet (pay per song): its playback is part of what Unlock this song opens. */
+const SONG_PLAYBACK_WHY = "Playback comes with the whole song.";
+
 export function ResultScreen({ route, navigation }: Props) {
   const {
     result,
@@ -316,6 +322,8 @@ export function ResultScreen({ route, navigation }: Props) {
     transposedBy: savedTransposedBy,
     openedFrom,
     proFeatures,
+    access: initialAccess,
+    unlockJobId: savedUnlockJobId,
     input: sentInput,
     mode: sentMode,
   } = route.params;
@@ -338,6 +346,29 @@ export function ResultScreen({ route, navigation }: Props) {
   const { isPro, known, subscription, refresh: refreshSubscription } = useSubscription();
   /** A free account's one four-part harmony, until it is used; the API decides, this mirrors it. Never on the example. */
   const freeHarmony = !isPro && !!subscription?.freeHarmonyAvailable && !example;
+
+  /**
+   * Pay per song (`lib/songAccess`, the web's `songCut`/`songUnlocked`): how much of the song this sheet shows its free
+   * owner. A cut sheet (the month's free part, or a locked take shown as its bar alone) carries Unlock this song; a song
+   * unlocked with a credit opens its extras (parts, Learn my part, MIDI, MusicXML, the backing, fixes) and one Trim. A
+   * legacy sheet, Pro, a guest's preview and the example read as they always have.
+   */
+  const [access, setAccess] = useState<SongAccessDto | undefined>(initialAccess);
+  const ownFree = !guest && !example && !isPro;
+  const songCut = ownFree && isCut(access);
+  const songLocked = songCut && access?.state === "locked";
+  const songRough = ownFree && access?.state === "rough";
+  const songExtras = ownFree && extrasOpen(access);
+  const songTrimOnce = ownFree && trimAvailable(access);
+  /** The job Unlock this song unlocks: the fresh result's, or the saved sheet's own (`sourceJobId` on its detail read). */
+  const unlockJobId = sourceJobId ?? savedUnlockJobId;
+  /** Song credits held to unlock with (bought one at a time or five at once). */
+  const songCredits = ownFree ? subscription?.songCredits ?? 0 : 0;
+  /**
+   * How much of the recording an opened playback sounds: the first `freeSeconds` of a free part or a rough sheet (an ad
+   * opens that much, never the rest), placed on the recording's own clock.
+   */
+  const playUpTo = ownFree ? playUpToSeconds(access) : null;
 
   /**
    * What Pro costs where a locked feature asks for it (board n-ux-low Q1h): the region's monthly plan, as the limit
@@ -365,12 +396,16 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   /** Opened by a rewarded ad watched on this screen, once the server confirmed it (Ads/RewardedAds). */
   const [rewardOpened, setRewardOpened] = useState(false);
-  const locked = playbackLocked({ guest, example, known, isPro, proFeatures: rewardOpened ? true : proFeatures });
+  const locked = playbackLocked({ guest, example, known, isPro, proFeatures: rewardOpened ? true : proFeatures, access });
   const openPlans = () => navigation.navigate("Upgrade", offer.monthly ? { planId: offer.monthly.id } : undefined);
-  /** A tap on locked playback or Learn my part: counted for the console's trial funnel, then the plans. */
+  /**
+   * A tap on locked playback or Learn my part: counted for the console's trial funnel, then the plans. A cut sheet's
+   * playback comes with the song: Unlock this song.
+   */
   const unlockPlayback = () => {
     void logAnalyticsEvent("locked_playback_tap");
-    openPlans();
+    if (songCut) startUnlock();
+    else openPlans();
   };
 
   const [title, setTitle] = useState(
@@ -389,7 +424,9 @@ export function ResultScreen({ route, navigation }: Props) {
   const notesOn = notes.available && !notes.comingSoon;
   const adUnit = guest || example || !adsInstalled() ? null : rewardedUnit(
     { showAds: subscription?.showAds, rewardedUnitId: subscription?.adRewardedUnitId },
-    { locked },
+    // Pay per song: never on a locked take (nothing to play) or a whole one; on a free part or a rough sheet it opens
+    // the first seconds only (lib/songAccess `rewardOffered`).
+    { locked: locked && rewardOffered(access) },
   );
   /** The ad before a PDF download (lib/adRules `pdfAdUnit`): a hymn's or a transcription's, for the accounts shown ads. */
   const pdfAd = guest || !user || !adsInstalled() ? null : pdfAdUnit(
@@ -410,15 +447,26 @@ export function ResultScreen({ route, navigation }: Props) {
       }
       if (outcome !== "earned") return;
       // AdMob tells the server (signed) a moment after the ad closes, sometimes far behind: about a minute of asking.
+      // A pay-per-song sheet is open when its access says so (`playbackOpen`, the free part only); a legacy one by
+      // `proFeatures`, as before (lib/playbackLock).
+      let opened: SongAccessDto | undefined;
+      const isOpen = (pf: boolean | undefined, a: SongAccessDto | undefined) => {
+        if (a && a.state !== "legacy") {
+          if (a.playbackOpen) opened = a;
+          return a.playbackOpen;
+        }
+        return pf === true;
+      };
       const open = await rewardWait(() =>
         savedId
-          ? libraryApi.get(savedId).then((t) => t.proFeatures === true)
+          ? libraryApi.get(savedId).then((t) => isOpen(t.proFeatures, t.access))
           : sourceJobId
-            ? transcriptionsApi.getJob(sourceJobId).then((j) => j.proFeatures === true)
+            ? transcriptionsApi.getJob(sourceJobId).then((j) => isOpen(j.proFeatures, j.access))
             : Promise.resolve(false),
       );
       if (open) {
-        setRewardOpened(true);
+        if (opened) setAccess(opened);
+        else setRewardOpened(true);
         showToast(REWARD_OPENED);
         return;
       }
@@ -427,6 +475,134 @@ export function ResultScreen({ route, navigation }: Props) {
       setWatchingAd(false);
     }
   };
+  // ── Unlock this song (pay per song; the web's #r-unlock) ───────────────────────────────────────────────────────
+  // A song credit unlocks the take at once; with none, Upgrade opens on the one song (and the five-song pack beside
+  // it) bought for this job, and the payment unlocks it as it lands. Either way the sheet is opened again, whole.
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlockProblem, setUnlockProblem] = useState<string | null>(null);
+  /** The plans were opened for this song: each return to the screen reads the job once, until it is whole. */
+  const unlockAsked = useRef(false);
+
+  // Once per screen, when the bar is on it.
+  const unlockShown = useRef(false);
+  useEffect(() => {
+    if (!songCut || unlockShown.current) return;
+    unlockShown.current = true;
+    void logAnalyticsEvent("unlock_shown", { state: access?.state ?? "legacy" });
+  }, [songCut, access?.state]);
+
+  function startUnlock() {
+    void logAnalyticsEvent("unlock_tap", { with: songCredits > 0 ? "credit" : "buy" });
+    setUnlockProblem(null);
+    // A sheet with no job behind it (an older server's): Pro is the way.
+    if (!unlockJobId) {
+      openPlans();
+      return;
+    }
+    if (songCredits > 0) void spendCredit(unlockJobId);
+    else openUnlockPlans(unlockJobId);
+  }
+
+  /** The bar's quieter way: Pro, which reads every song whole. */
+  function unlockWithPro() {
+    void logAnalyticsEvent("unlock_pro_tap");
+    openPlans();
+  }
+
+  function openUnlockPlans(jobId: string) {
+    unlockAsked.current = true;
+    navigation.navigate("Upgrade", { unlockJobId: jobId, unlockLine: unlockLine(access) ?? undefined });
+  }
+
+  async function spendCredit(jobId: string) {
+    if (unlocking) return;
+    setUnlocking(true);
+    try {
+      const job = await transcriptionsApi.unlockSong(jobId);
+      void logAnalyticsEvent("unlock_credit");
+      haptics.play("success");
+      showToast("Unlocked: the whole song.");
+      void refreshSubscription(false);
+      await openWhole(jobId, job);
+    } catch (e) {
+      const err = toApiError(e);
+      // The credits were spent meanwhile (the website, another phone): buy it instead.
+      if (err.code === "BILLING_NO_SONG_CREDITS") {
+        void refreshSubscription(false);
+        openUnlockPlans(jobId);
+        return;
+      }
+      // A store's 30-second preview stood in for the song: there is no whole song to unlock.
+      if (err.code === "TRANS_PREVIEW_NOT_UNLOCKABLE") {
+        showDialog({
+          title: "This song can't be unlocked",
+          message: err.message,
+          icon: "problem",
+          actions: [
+            { label: "Not now", style: "cancel" },
+            { label: "Record or upload it", onPress: () => navigation.navigate("Tabs", { screen: "Record" }) },
+          ],
+        });
+        return;
+      }
+      setUnlockProblem(err.message);
+    } finally {
+      setUnlocking(false);
+    }
+  }
+
+  /**
+   * The song unlocked: its sheet opened again, whole, in this one's place. `job` is the unlock's own answer when there is
+   * one; a sheet opened from the Library is read again from it.
+   */
+  async function openWhole(jobId: string, job?: TranscriptionJob) {
+    unlockAsked.current = false;
+    try {
+      if (savedId && !sourceJobId) {
+        navigation.replace("Result", savedSheetParams(await libraryApi.get(savedId)));
+        return;
+      }
+      const j = job?.result ? job : await transcriptionsApi.getJob(jobId);
+      if (!j.result) return;
+      navigation.replace("Result", {
+        result: j.result,
+        sourceJobId: jobId,
+        savedId,
+        title: committedTitle ?? initialTitle,
+        proFeatures: j.proFeatures,
+        access: j.access,
+        unsaved: awaitingSave || undefined,
+        input: sentInput,
+        mode: sentMode,
+      });
+    } catch {
+      showDialog({
+        title: "Your song is unlocked",
+        message: "Open it again from your Library to see the whole sheet.",
+        icon: "about",
+      });
+    }
+  }
+
+  // Back from the plans opened for this song: once it is paid for (the job reads whole), it opens whole.
+  useFocusEffect(
+    useCallback(() => {
+      const jobId = unlockJobId;
+      if (!unlockAsked.current || !jobId) return;
+      let live = true;
+      transcriptionsApi
+        .getJob(jobId)
+        .then((j) => {
+          if (live && j.access?.state === "whole") void openWhole(jobId, j);
+        })
+        .catch(() => undefined);
+      return () => {
+        live = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [unlockJobId]),
+  );
+
   /**
    * Opened straight from its finished job, which the server filed as it finished (option A, board 12): every choice
    * made here is saved to that copy as it is made, and Save to Library is what puts it in the Library (`keep`).
@@ -614,7 +790,12 @@ export function ResultScreen({ route, navigation }: Props) {
    * the audio: the player makes it in slices and keeps it (lib/melodyAudio), so no tap waits for the piano.
    */
   function renderMelody(notes: readonly NoteEvent[], bpm: number, clock: BeatClock | null = timingClock): VoicesSource | null {
-    return voicesSource([{ notes: onSongClock(notes, clock), gain: 1 }], bpm);
+    // Pay per song: a free part's or a rough sheet's playback is its first seconds of the recording only.
+    const heard =
+      playUpTo == null
+        ? notes
+        : notesWithin(notes, playUpTo, { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null });
+    return voicesSource([{ notes: onSongClock(heard, clock), gain: 1 }], bpm);
   }
 
   /**
@@ -1633,7 +1814,14 @@ export function ResultScreen({ route, navigation }: Props) {
     settleHeld();
     setHarmonising(true);
     try {
-      const written = await transcriptionsApi.harmonise({ key, tempoBpm: Math.round(tempo), timeSignature, notes: view.notes });
+      // A song unlocked with a credit writes its parts as its own (the server reads them from that job; pay per song).
+      const written = await transcriptionsApi.harmonise({
+        key,
+        tempoBpm: Math.round(tempo),
+        timeSignature,
+        notes: view.notes,
+        ...(songExtras && unlockJobId ? { jobId: unlockJobId } : {}),
+      });
       if (!written.parts) {
         showDialog({ title: "Nothing to harmonise yet", message: "The tune needs a few notes before parts can be written under it.", icon: "about" });
         return;
@@ -1660,8 +1848,8 @@ export function ResultScreen({ route, navigation }: Props) {
       setParts(written.parts as Parts);
       setPartsMusicXml(written.partsMusicXml ?? "");
       haptics.play("success");
-      // The free one is spent: re-read so the next sheet offers the plans instead.
-      if (!isPro) void refreshSubscription(false);
+      // The free one is spent: re-read so the next sheet offers the plans instead (an unlocked song spends none).
+      if (!isPro && !songExtras) void refreshSubscription(false);
     } catch (e) {
       failedWithRetry("Could not write the parts", e, () => void writeParts());
     } finally {
@@ -2039,7 +2227,12 @@ export function ResultScreen({ route, navigation }: Props) {
    * files open the upgrade sheet.
    */
   function requirePro(what: "files" | "backing" = "files"): boolean {
-    if (isPro) return true;
+    // Pay per song: a song unlocked with a credit has them; a cut sheet's come with the song.
+    if (isPro || songExtras) return true;
+    if (songCut) {
+      startUnlock();
+      return false;
+    }
     showDialog({
       title: what === "backing" ? "The backing track is a Pro feature" : "MusicXML and MIDI are Pro features",
       message:
@@ -2062,7 +2255,12 @@ export function ResultScreen({ route, navigation }: Props) {
    * the hymnbook version, Transpose, the key, lyrics and the rest stay free.
    */
   function requireFixPro(via: string): boolean {
-    if (isPro) return true;
+    // Pay per song: a song unlocked with a credit is fixed by hand too; a cut sheet's fixes come with the song.
+    if (isPro || songExtras) return true;
+    if (songCut) {
+      startUnlock();
+      return false;
+    }
     logAppEvent("fix_note_pro_lock", { via });
     showDialog({
       title: FIX_LOCK.title,
@@ -2166,6 +2364,17 @@ export function ResultScreen({ route, navigation }: Props) {
 
   /** Free accounts get the PDF with a NoteFusion mark; it was the most-tapped locked button. */
   async function handleExportPdf() {
+    // Pay per song: no PDF of a cut sheet (it comes with the song) or a rough one (Pro's), as the web's pdfLocked.
+    if (songCut) {
+      void logAnalyticsEvent("locked_pdf_tap");
+      startUnlock();
+      return;
+    }
+    if (songRough) {
+      void logAnalyticsEvent("locked_pdf_tap");
+      openPlans();
+      return;
+    }
     // A free account shown ads watches one first (lib/adRules): to its end and the PDF follows; closed early, it does not.
     if (pdfAd && user && !pdfAdWatched.current) {
       setExportingType("pdf");
@@ -2282,7 +2491,7 @@ export function ResultScreen({ route, navigation }: Props) {
    * sheet keeps (`backingDownloadable`). A free account's tap is counted apart, so the console can say how many wanted it.
    */
   async function handleExportBacking() {
-    if (!isPro) void logAnalyticsEvent("locked_backing_download_tap");
+    if (!isPro && !songExtras) void logAnalyticsEvent("locked_backing_download_tap");
     if (!requirePro("backing")) return;
     setExportingType("backing");
     try {
@@ -2559,8 +2768,21 @@ export function ResultScreen({ route, navigation }: Props) {
     ];
     // Trim (Pro; the sheet shows the lock to a free account): an upload's or a take's clean part, transcribed again from the
     // recording the phone kept (lib/trimStore). A link has its own section picker.
+    // Pay per song: a song unlocked with a credit gets one Trim (`trimOfJobId`); a cut sheet's comes with the song.
     if (!guest && trimAvailability({ fromLink: savedFromLink, source: result.source }) === "ok") {
-      actions.push({ label: "Trim the recording", icon: "trim", onPress: () => openTrim({ jobId: sourceJobId, fromLink: savedFromLink, source: result.source }) });
+      actions.push({
+        label: "Trim the recording",
+        icon: "trim",
+        onPress: () =>
+          songCut
+            ? startUnlock()
+            : openTrim({
+                jobId: sourceJobId ?? (songTrimOnce ? unlockJobId : undefined),
+                fromLink: savedFromLink,
+                source: result.source,
+                trimOfJobId: songTrimOnce ? unlockJobId : undefined,
+              }),
+      });
     }
     // Notes: a new conversation about this sheet as the Library has it (a fresh result's filed copy too), a change
     // still held behind its Undo sent first.
@@ -2739,6 +2961,34 @@ export function ResultScreen({ route, navigation }: Props) {
     </View>
   );
 
+  // A locked take (pay per song): nothing of it shows until it is unlocked, so the screen is its bar alone, under its title.
+  if (songLocked && access) {
+    return (
+      <Screen contentStyle={styles.screen}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.topBar}>
+            <IconButton icon="back" label="Go back" onPress={goBack} />
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {shownTitle}
+          </Text>
+          <UnlockBar
+            access={access}
+            title={shownTitle}
+            credits={songCredits}
+            busy={unlocking}
+            problem={unlockProblem}
+            onUnlock={startUnlock}
+            onPro={unlockWithPro}
+          />
+        </ScrollView>
+      </Screen>
+    );
+  }
+
   return (
     // Any touch on the sheet sends Doh's toast away; the touch still does what it was for.
     <Screen contentStyle={styles.screen} onTouchStart={celebrating ? touchedSheet : undefined}>
@@ -2905,9 +3155,9 @@ export function ResultScreen({ route, navigation }: Props) {
           ) : result.source?.preview && result.source.notice ? (
             // A problem is the amber sign and plain words; blue is kept for information (board n-ux-low Q1d).
             <ProblemNote sentence={15} style={styles.problem}>{result.source.notice}</ProblemNote>
-          ) : result.truncated ? (
-            // A trial or bought one (`proFeatures`) was read for Pro's six minutes, as Pro's is.
-            section || isPro || proFeatures === true ? (
+          ) : result.truncated && !songCut ? (
+            // A trial or bought one (`proFeatures`) was read for Pro's six minutes, as Pro's is; so is every pay-per-song take.
+            section || isPro || proFeatures === true || (!!access && access.state !== "legacy") ? (
               <ProblemNote sentence={15} style={styles.problem}>
                 {section
                   ? "Only the first part of the section you chose fit; the rest was left out."
@@ -2976,7 +3226,8 @@ export function ResultScreen({ route, navigation }: Props) {
           {/* What to do about it, only when there is something to do. The doubtful notes are tinted on the sheet, so
               a middling one points at them. */}
           {shownConfNote ? <ProblemNote sentence={15} style={styles.problem}>{shownConfNote}</ProblemNote> : null}
-          {weak ? (
+          {/* A cut sheet has Unlock this song under it instead. */}
+          {weak && !songCut ? (
             <WeakResultCard
               card={weak}
               onPro={() => {
@@ -2991,7 +3242,12 @@ export function ResultScreen({ route, navigation }: Props) {
               onTips={() => void logAnalyticsEvent("weak_result_tips_tap", { cause: weak.cause })}
               onTrim={guest || example ? undefined : () => {
                 void logAnalyticsEvent("weak_result_trim_tap", { cause: weak.cause });
-                openTrim({ jobId: sourceJobId, fromLink: savedFromLink, source: result.source });
+                openTrim({
+                  jobId: sourceJobId ?? (songTrimOnce ? unlockJobId : undefined),
+                  fromLink: savedFromLink,
+                  source: result.source,
+                  trimOfJobId: songTrimOnce ? unlockJobId : undefined,
+                });
               }}
             />
           ) : null}
@@ -3229,7 +3485,8 @@ export function ResultScreen({ route, navigation }: Props) {
               <Action icon="lyrics" label="Lyrics" active={panel === "lyrics"} onPress={() => togglePanel("lyrics")} />
               {/* One name each (audit M30): "Parts" for the four voices (it was SATB here and "Four-part harmony" in its
                   panel), and "Sing back" for a take marked note by note, apart from the dock's Practise (Learn my part). */}
-              <Action icon="parts" label="Parts" active={panel === "parts"} onPress={() => togglePanel("parts")} />
+              {/* A cut sheet's parts come with the song: Unlock this song. */}
+              <Action icon="parts" label="Parts" active={panel === "parts"} onPress={() => (songCut ? startUnlock() : togglePanel("parts"))} />
               <Action icon="sing" label="Sing back" active={panel === "sing"} onPress={() => togglePanel("sing")} />
               {/* The example: no Export and no ⋯ (board n-ux-low Q4j). */}
               {example ? null : (
@@ -3240,7 +3497,8 @@ export function ResultScreen({ route, navigation }: Props) {
           )}
 
           {/* ── A locked sheet: what Pro adds to it, one line under the actions (lib/proNudge) ── */}
-          {locked && !guest && !example ? (
+          {/* A cut sheet has Unlock this song under it instead (pay per song). */}
+          {locked && !guest && !example && !songCut ? (
             <View style={styles.proLine}>
               <Text style={styles.proLineText}>{PRO_LINE}</Text>
               <Button label="See Pro" size="sm" onPress={() => { void logAnalyticsEvent("pro_line_tap"); unlockPlayback(); }} accessibilityLabel="See Pro plans" />
@@ -3289,7 +3547,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 <Text style={styles.panelTitle} accessibilityRole="header">
                   {result.partsSource === "heard" ? "The four parts, as sung" : "Parts"}
                 </Text>
-                {!isPro && !partsView && !freeHarmony ? <ProPriceTag price={proPrice} /> : null}
+                {!isPro && !partsView && !freeHarmony && !songExtras ? <ProPriceTag price={proPrice} /> : null}
               </View>
               {partsView && locked ? (
                 <>
@@ -3320,15 +3578,15 @@ export function ResultScreen({ route, navigation }: Props) {
                     </ScrollView>
                   </View>
                 ))
-              ) : isPro || freeHarmony ? (
+              ) : isPro || songExtras || (freeHarmony && !songRough) ? (
                 <>
                   <Text style={styles.panelHint}>
-                    {freeHarmony
+                    {freeHarmony && !isPro && !songExtras
                       ? "Try it once, free: alto, tenor and bass written under this tune the way a hymn arranger would. Pro writes parts for every sheet."
                       : "The sheet shows the voice we heard. When you want a choir arrangement, alto, tenor and bass are written under it the way a hymn arranger would."}
                   </Text>
                   <Button
-                    label={freeHarmony ? "Write alto, tenor and bass · 1 free" : "Write alto, tenor and bass"}
+                    label={freeHarmony && !songExtras ? "Write alto, tenor and bass · 1 free" : "Write alto, tenor and bass"}
                     variant="secondary"
                     icon="parts"
                     loading={harmonising}
@@ -3463,15 +3721,15 @@ export function ResultScreen({ route, navigation }: Props) {
               <ExportRow
                 icon="midi"
                 label="Download MIDI"
-                pro={!isPro}
+                pro={!isPro && !songExtras}
                 onPress={() => void handleExportMidi()}
                 busy={exportingType === "midi"}
-                disabled={isPro && view.notes.length === 0}
+                disabled={(isPro || songExtras) && view.notes.length === 0}
               />
               <ExportRow
                 icon="musicxml"
                 label="Download MusicXML"
-                pro={!isPro}
+                pro={!isPro && !songExtras}
                 onPress={() => void exportScore()}
                 busy={exportingType === "musicxml"}
                 disabled={!hasScore}
@@ -3481,7 +3739,7 @@ export function ResultScreen({ route, navigation }: Props) {
                 <ExportRow
                   icon="song"
                   label="Download backing track (MP3)"
-                  pro={!isPro}
+                  pro={!isPro && !songExtras}
                   onPress={() => void handleExportBacking()}
                   busy={exportingType === "backing"}
                   last
@@ -3639,6 +3897,19 @@ export function ResultScreen({ route, navigation }: Props) {
             </View>
           ) : null}
 
+          {/* ── Unlock this song (pay per song): one bar under a cut sheet's last note ── */}
+          {songCut && access ? (
+            <UnlockBar
+              access={access}
+              title={shownTitle}
+              credits={songCredits}
+              busy={unlocking}
+              problem={unlockProblem}
+              onUnlock={startUnlock}
+              onPro={unlockWithPro}
+            />
+          ) : null}
+
           {/* "How did this transcription come out?": the engine tunes itself from the answers (lib/verdict). */}
           {sourceJobId && !guest && !example ? <VerdictCard jobId={sourceJobId} /> : null}
         </ScrollView>
@@ -3659,9 +3930,12 @@ export function ResultScreen({ route, navigation }: Props) {
           locked={
             locked
               ? {
-                  line: PLAYBACK_LOCK_WHY,
-                  hint: proPrice ? `Play it with Pro, ${proPrice}` : "Play it with Pro",
-                  accessibilityLabel: `${PLAYBACK_LOCK_WHY} ${PLAYBACK_LOCK_LINE} See Pro plans`,
+                  // Pay per song: a cut sheet's playback comes with the song.
+                  line: songCut ? SONG_PLAYBACK_WHY : PLAYBACK_LOCK_WHY,
+                  hint: songCut ? "Unlock this song" : proPrice ? `Play it with Pro, ${proPrice}` : "Play it with Pro",
+                  accessibilityLabel: songCut
+                    ? `${SONG_PLAYBACK_WHY} Unlock this song`
+                    : `${PLAYBACK_LOCK_WHY} ${PLAYBACK_LOCK_LINE} See Pro plans`,
                   onUnlock: unlockPlayback,
                   watch: adUnit
                     ? { label: REWARD_BUTTON, busy: watchingAd, onPress: () => void watchAdForPlayback() }

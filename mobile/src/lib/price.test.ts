@@ -95,6 +95,9 @@ test("the website's Pay button says what one payment buys, one pattern for every
   assert.equal(payLabel(plan("pro_y", 6000000, "NGN", "yearly")), "Pay ₦60,000 for a year");
   assert.equal(payLabel(plan("pro_m", 750000, "NGN", "monthly")), "Pay ₦7,500 for a month");
   assert.equal(payLabel(plan("song", 150000, "NGN", "single")), "Pay ₦1,500 for this song");
+  // Pay per song: the five-song pack (`songs` 5) says what it buys.
+  assert.equal(payLabel({ ...plan("songs_5_ngn", 600000, "NGN", "single"), songs: 5 }), "Pay ₦6,000 for 5 songs");
+  assert.equal(payLabel({ ...plan("one_song", 150000, "NGN", "single"), songs: 1 }), "Pay ₦1,500 for this song");
   assert.equal(payLabel({ ...plan("choir_y", 25000000, "NGN", "yearly"), choirSeats: 25 }), "Pay ₦250,000 for a choir year");
   assert.equal(payLabel({ ...plan("choir_m", 2500000, "NGN", "monthly"), choirSeats: 25 }), "Pay ₦25,000 for a choir month");
   assert.equal(payLabel(plan("pro_usd_y", 3999, "USD", "yearly")), "Pay $39.99 for a year");

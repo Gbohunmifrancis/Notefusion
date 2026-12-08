@@ -25,6 +25,12 @@ export interface KindBilling {
   trialRemaining?: number;
   /** Bought transcriptions left. */
   boughtRemaining: number;
+  /** Pay per song (the server's `payPerSong`): every take is read whole and unlocked after; nothing is spent to send. */
+  payPerSong?: boolean;
+  /** Songs held to unlock with, under pay per song. */
+  songCredits?: number;
+  /** This month's free take (its first 30 seconds) is still there, under pay per song. */
+  freeTakeAvailable?: boolean;
 }
 
 export interface KindChoice {
@@ -50,8 +56,16 @@ function trialLine(n: number): string {
   return n === 1 ? "Uses the last of your trial" : `Uses 1 of the ${n} left in your trial`;
 }
 
+/** Under pay per song a song and a tune cost the same: nothing to send, an unlock to see it all. */
+function payPerSongCost(b: KindBilling): string {
+  const n = b.songCredits ?? 0;
+  if (n > 0) return n === 1 ? "Unlock it with your last song" : `Unlock it with 1 of your ${n} songs`;
+  return b.freeTakeAvailable ? "This month's free take: its first 30 seconds" : "Read now, unlock it after";
+}
+
 function songCost(b: KindBilling): string | undefined {
   if (!b.known) return undefined;
+  if (!b.isPro && b.payPerSong) return payPerSongCost(b);
   if (b.isPro) {
     const n = b.songCreditsRemaining;
     if (typeof n !== "number") return undefined;
@@ -66,6 +80,7 @@ function songCost(b: KindBilling): string | undefined {
 function tuneCost(b: KindBilling): string | undefined {
   if (!b.known) return undefined;
   if (b.isPro) return "Costs nothing";
+  if (b.payPerSong) return payPerSongCost(b);
   // A submit spends the trial first, then a free one, then a bought one.
   if ((b.trialRemaining ?? 0) > 0) return trialLine(b.trialRemaining!);
   if (b.freeRemaining > 0) {
@@ -87,7 +102,8 @@ export interface KindContext {
  */
 export function defaultKind(fromMic: boolean, billing: KindBilling): RecordingKind {
   if (fromMic) return "voice";
-  const cannotSendSong = billing.known && !billing.isPro && (billing.trialRemaining ?? 0) <= 0 && billing.boughtRemaining <= 0;
+  const cannotSendSong =
+    billing.known && !billing.isPro && !billing.payPerSong && (billing.trialRemaining ?? 0) <= 0 && billing.boughtRemaining <= 0;
   return cannotSendSong ? "voice" : "song";
 }
 

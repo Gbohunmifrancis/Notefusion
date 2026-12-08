@@ -12,7 +12,7 @@ import { useAuth } from "../lib/auth";
 import { useSubscription } from "../lib/subscription";
 import { useProOffer } from "../lib/useProOffer";
 import { logAnalyticsEvent } from "../lib/analytics";
-import { PRO_CARD_KEY, PRO_CARD_TITLE, proCardHiddenUntil, proCardLine, proCardShown } from "../lib/proNudge";
+import { PRO_CARD_KEY, proCardHiddenUntil, proCardLine, proCardShown, proCardTitle } from "../lib/proNudge";
 import type { RootStackParams } from "../navigation/types";
 
 /**
@@ -24,7 +24,8 @@ export function ProCard() {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
   const { user } = useAuth();
-  const { isPro, known } = useSubscription();
+  const { isPro, known, subscription } = useSubscription();
+  const payPerSong = !!subscription?.payPerSong;
   const { monthly, price } = useProOffer();
   /** undefined while the stored "hidden until" is read: nothing shows until it is, so the card never flashes in and out. */
   const [hiddenUntil, setHiddenUntil] = useState<number | null | undefined>(undefined);
@@ -54,8 +55,8 @@ export function ProCard() {
         <Icon name="pro" size={18} color={c.premium} />
       </View>
       <View style={styles.text}>
-        <Text style={styles.title} numberOfLines={1}>{PRO_CARD_TITLE}</Text>
-        <Text style={styles.line} numberOfLines={1}>{proCardLine(price)}</Text>
+        <Text style={styles.title} numberOfLines={1}>{proCardTitle(payPerSong)}</Text>
+        <Text style={styles.line} numberOfLines={1}>{proCardLine(price, payPerSong)}</Text>
       </View>
       <Button label="See Pro" size="sm" onPress={open} accessibilityLabel="See Pro plans" />
       <Touchable onPress={putAway} style={styles.close} radius={radii.pill} ripple="borderless" hitSlop={6} accessibilityLabel="Hide this for three days">

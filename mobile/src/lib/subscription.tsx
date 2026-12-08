@@ -47,6 +47,8 @@ export interface CheckoutSnapshot {
   choir?: boolean;
   /** `choirPeriodEndUtc` when the checkout opened, for a choir plan. */
   choirPeriodEnd?: string | null;
+  /** Pay per song: a song bought from Unlock this song, for this job, which the payment unlocks as it lands. */
+  unlockJobId?: string;
 }
 
 /** `confirming` while polling hard just after checkout; `delayed` once that window passed unanswered. */
@@ -112,7 +114,7 @@ interface SubscriptionState {
    * `single` for the one-song purchase, which lands as a bought transcription, not Pro;
    * `choir` for a choir plan, which lands as the choir's period moving on.
    */
-  beginCheckout: (planId: string, current: Subscription | null, single?: boolean, choir?: boolean) => void;
+  beginCheckout: (planId: string, current: Subscription | null, single?: boolean, choir?: boolean, unlockJobId?: string) => void;
   /**
    * Polls until the pending checkout lands, then shows the one welcome pop-up. Safe to call again
    * while it runs. Returns false when there is nothing pending to watch. The paywall calls it once
@@ -285,14 +287,14 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
    * The poll, a foreground re-read and a pull-to-refresh can all see the same payment land.
    * Whichever sees it first is the only one that speaks.
    */
-  const celebrate = useCallback((sub: Subscription, extended: boolean, song: boolean = false, choir: boolean = false) => {
+  const celebrate = useCallback((sub: Subscription, extended: boolean, song: boolean = false, choir: boolean = false, unlocked: boolean = false) => {
     const key = song
       ? `song|${sub.boughtTranscriptionsTotal ?? 0}`
       : `${sub.planCode}|${sub.currentPeriodEndUtc}|${sub.isLifetime}|${sub.choirPeriodEndUtc ?? ''}`;
     if (celebratedRef.current === key) return;
     celebratedRef.current = key;
     haptics.play('success');
-    setWelcome({ subscription: sub, extended, kind: song ? 'song' : choir ? 'choir' : 'pro' });
+    setWelcome({ subscription: sub, extended, kind: song ? 'song' : choir ? 'choir' : 'pro', ...(unlocked ? { unlocked } : {}) });
   }, []);
 
   /** The welcome's button, once its sheet has gone: on to where Pro, a choir or a song is used (`lib/proWelcome`). */
@@ -328,6 +330,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
           pending.choir ? Boolean(pending.choirPeriodEnd) : pending.wasActive,
           Boolean(pending.single),
           Boolean(pending.choir),
+          Boolean(pending.single && pending.unlockJobId),
         );
       } else if (prev !== null) {
         // Only check state transitions when we have an existing known baseline
@@ -467,7 +470,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
   }, [apply, setPending, setPaymentCheck]);
 
   const beginCheckout = useCallback(
-    (planId: string, current: Subscription | null, single: boolean = false, choir: boolean = false) => {
+    (planId: string, current: Subscription | null, single: boolean = false, choir: boolean = false, unlockJobId?: string) => {
       setPending({
         planId,
         startedAt: Date.now(),
@@ -479,6 +482,7 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
         bought: current?.boughtTranscriptionsTotal ?? 0,
         choir,
         choirPeriodEnd: current?.choirPeriodEndUtc ?? null,
+        ...(unlockJobId ? { unlockJobId } : {}),
       });
       // Nothing confirms behind the sheet, an earlier checkout's slow poll included: the watch
       // starts again from the browser's return.

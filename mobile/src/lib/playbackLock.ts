@@ -1,3 +1,5 @@
+import type { SongAccessDto } from "../api/types";
+
 /**
  * Whether a sheet's playback and Learn my part are locked for the account looking at it.
  *
@@ -9,7 +11,11 @@
  * Locked only when all of it is known: an account (never a guest's preview or the example), billing answered and not
  * Pro (a dropped request must not lock a paying customer out, as the quota gates fail open), and the sheet's own
  * `proFeatures === false`. Absent — an older server, a hymn from the book, a choir's shared sheet — is never locked.
+ *
+ * Pay per song: a sheet whose `access` is not legacy plays only when `access.playbackOpen` says so (a free part or a
+ * rough sheet an ad opened, its first 30 seconds; a whole one). `proFeatures` is what an older phone reads instead.
  */
+
 export interface PlaybackLockInput {
   /** A guest's preview in the signed-out stack: not an account's sheet. */
   guest?: boolean;
@@ -20,11 +26,14 @@ export interface PlaybackLockInput {
   isPro: boolean;
   /** The sheet's `proFeatures`, from its job or its saved record; undefined when the server did not say. */
   proFeatures?: boolean | null;
+  /** The sheet's pay-per-song access, when the server sent one. */
+  access?: SongAccessDto | null;
 }
 
 export function playbackLocked(input: PlaybackLockInput): boolean {
   if (input.guest || input.example) return false;
   if (!input.known || input.isPro) return false;
+  if (input.access && input.access.state !== "legacy") return !input.access.playbackOpen;
   return input.proFeatures === false;
 }
 

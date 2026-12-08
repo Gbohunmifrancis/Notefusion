@@ -100,6 +100,7 @@ export async function openTranscriptionFromNotification(jobId: string): Promise<
       savedId: job.savedId ?? undefined,
       title: job.savedTitle ?? undefined,
       proFeatures: job.proFeatures,
+      access: job.access,
     });
     return true;
   } catch (e) {

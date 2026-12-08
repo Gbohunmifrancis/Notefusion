@@ -117,7 +117,7 @@ export function HomeScreen({ navigation }: Props) {
   useWelcomePaywall();
   useWhatsNew();
   const { user } = useAuth();
-  const { isPro, known, freeRemaining, boughtRemaining, freeTrialRemaining, refresh: refreshSubscription } = useSubscription();
+  const { isPro, known, subscription, freeRemaining, boughtRemaining, freeTrialRemaining, refresh: refreshSubscription } = useSubscription();
   const focused = useIsFocused();
   /** The whole library as last read: Recent shows its newest, and the folder choices come from all of it. */
   const [all, setAll] = useState<SavedTranscription[]>([]);
@@ -354,7 +354,10 @@ export function HomeScreen({ navigation }: Props) {
   const joinedAt = useAccountJoinedAt(user?.id);
   const freeLeft = known && !isPro ? freeRemaining : null;
   const trialLeft = known && !isPro ? freeTrialRemaining : null;
-  const canTranscribe = !known || isPro || freeTrialRemaining > 0 || freeRemaining > 0 || boughtRemaining > 0;
+  // Pay per song: every take a free account sends is read (the month's free part or a locked take), so it can always
+  // transcribe; the day's cap on locked takes is the submit's to say.
+  const canTranscribe =
+    !known || isPro || !!subscription?.payPerSong || freeTrialRemaining > 0 || freeRemaining > 0 || boughtRemaining > 0;
   const [card, setCard] = useState<DohSuggestion | null>(null);
   const [cardGoing, setCardGoing] = useState(false);
   const dohMemory = useRef<DohMemory>(EMPTY_DOH_MEMORY);
@@ -427,7 +430,7 @@ export function HomeScreen({ navigation }: Props) {
           id: s.id,
           title: s.title,
           savedAt: parseUtc(s.createdAtUtc),
-          locked: playbackLocked({ known, isPro, proFeatures: s.proFeatures }),
+          locked: playbackLocked({ known, isPro, proFeatures: s.proFeatures, access: s.access }),
         })),
         streak: practice.streak,
         joinedAt,

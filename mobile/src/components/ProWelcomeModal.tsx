@@ -30,6 +30,8 @@ export interface ProWelcome {
    * choir's period whatever the director's own Pro does. Default `pro`.
    */
   kind?: WelcomeKind;
+  /** Pay per song: the song was bought from Unlock this song, which the payment unlocked as it landed. */
+  unlocked?: boolean;
 }
 
 /** The 3D crown (Icons8, "3D Fluency"; credited on the Help screen). Gold is Pro's, so only Pro and a choir show it. */
@@ -178,11 +180,18 @@ export function ProWelcomeModal({
               </View>
             }
           >
-            Your song is paid for
+            {shown?.unlocked ? "Your song is unlocked" : "Your song is paid for"}
           </SheetTitle>
-          <SheetMessage>One more transcription. Record, upload, or paste a song link: it never expires.</SheetMessage>
+          {/* Pay per song: a song bought unlocks a sheet (this one, from Unlock this song; else any, later). */}
+          <SheetMessage>
+            {shown?.unlocked
+              ? "The whole sheet, its playback and the parts, yours for good."
+              : sub?.payPerSong
+                ? "Open any of your sheets and press Unlock this song. Songs you buy never expire."
+                : "One more transcription. Record, upload, or paste a song link: it never expires."}
+          </SheetMessage>
           <SheetActions>
-            <Button label="Transcribe it" onPress={goOn} />
+            <Button label={shown?.unlocked ? "See it" : sub?.payPerSong ? "Got it" : "Transcribe it"} onPress={goOn} />
           </SheetActions>
         </>
       ) : (

@@ -6,7 +6,8 @@
  * count. After it, a free account gets the week's free hummed or recorded transcription (`FreeTier`, 1), the sheet
  * alone; the week turns every Friday at 17:00 UTC for everyone. The API sends the moment as
  * `freeResetsAtUtc`; this shows it in the phone's own time ("Friday 1pm" in New York), never in
- * another zone's. The web app keeps its own copy in `web-site/assets/freeweek.js`.
+ * another zone's. The web app keeps its own copy in `web-site/assets/freeweek.js`. While pay per song is on
+ * (`payPerSong`), the free one is a take a month instead: one, back on the first of the month (UTC), `month: true`.
  */
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -34,6 +35,15 @@ export function freeResetLabel(iso: string | null | undefined): string {
   return `${DAYS[d.getDay()]} ${clock(d)}`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Pay per song: when the month's free take comes back, in the phone's time: "1 Jan, 1am". */
+function monthWhen(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "the 1st of the month";
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${clock(d)}`;
+}
+
 /** The subscription fields this reads (a subset of `Subscription` in api/types). */
 export interface FreeWeekSource {
   trialGenerationsRemaining?: number;
@@ -45,6 +55,10 @@ export interface FreeWeekSource {
   freeResetsAtUtc?: string | null;
   freeTrialRemaining?: number;
   freeTrialTotal?: number;
+  /** Pay per song is on (the server's switch): the free one is the month's take. */
+  payPerSong?: boolean;
+  freeTakeAvailable?: boolean;
+  freeTakeResetsAtUtc?: string | null;
 }
 
 export interface FreeWeek {
@@ -52,16 +66,19 @@ export interface FreeWeek {
   left: number;
   /** Free ones a week. */
   total: number;
-  /** When they come back, in the phone's time ("Friday 6pm"). */
+  /** When they come back, in the phone's time ("Friday 6pm"; with pay per song "1 Jan, 1am"). */
   back: string;
+  /** Pay per song: the free one is the month's take, not the week's. */
+  month?: boolean;
 }
 
 /**
- * This week's free ones from the subscription the API returned. An API from before the weekly
+ * This week's free ones (with pay per song, the month's free take) from the subscription the API returned. An API from before the weekly
  * fields only sent the totals with bought ones folded in; those are taken apart again.
  */
 export function freeWeek(sub: FreeWeekSource | null | undefined): FreeWeek | null {
   if (!sub) return null;
+  if (sub.payPerSong) return { left: sub.freeTakeAvailable ? 1 : 0, total: 1, back: monthWhen(sub.freeTakeResetsAtUtc), month: true };
   let total = sub.freeTranscriptionsPerWeek;
   let left = sub.freeTranscriptionsRemaining;
   if (typeof total !== "number" || total <= 0) {

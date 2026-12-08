@@ -112,3 +112,18 @@ test("an answer given before still comes first, from the mic as from a file", ()
     [["song", true], ["voice", false]],
   );
 });
+
+test("pay per song: a song or a tune is sent whole and unlocked after, from a credit or the month's free take", () => {
+  const base = { known: true, isPro: false, freeRemaining: 0, boughtRemaining: 0, trialRemaining: 0, payPerSong: true };
+  const none = recordKindChoices("song", { ...base, songCredits: 0, freeTakeAvailable: false });
+  assert.deepEqual(none.map((c) => c.cost), ["Read now, unlock it after", "Read now, unlock it after"]);
+  const free = recordKindChoices("voice", { ...base, songCredits: 0, freeTakeAvailable: true });
+  assert.deepEqual(free.map((c) => c.cost), ["This month's free take: its first 30 seconds", "This month's free take: its first 30 seconds"]);
+  const held = recordKindChoices("song", { ...base, songCredits: 3, freeTakeAvailable: true });
+  assert.deepEqual(held.map((c) => c.cost), ["Unlock it with 1 of your 3 songs", "Unlock it with 1 of your 3 songs"]);
+  assert.equal(recordKindChoices("song", { ...base, songCredits: 1 })[0].cost, "Unlock it with your last song");
+  // An imported file still offers the song first: it can always be sent.
+  assert.equal(recordKindChoices("song", { ...base, songCredits: 0 }, { answered: false, fromMic: false })[0].kind, "song");
+  // Pro is untouched by the switch.
+  assert.equal(recordKindChoices("voice", { ...base, isPro: true })[0].cost, "Costs nothing");
+});

@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { PracticeGameId, PracticeModeId, PracticeTrack, TranscriptionResult } from '../api/types';
+import type { PracticeGameId, PracticeModeId, PracticeTrack, SongAccessDto, TranscriptionResult } from '../api/types';
 import type { SeasonName } from '../lib/season';
 
 /** Central navigation type map — every screen's params in one place. */
@@ -54,6 +54,16 @@ export type ResultParams = {
    * does (an older server, a hymn, a choir's sheet).
    */
   proFeatures?: boolean;
+  /**
+   * Pay per song: how much of the song this sheet shows its owner (the job's or the saved sheet's `access`): a cut
+   * sheet carries Unlock this song (`lib/songAccess`). Absent reads as legacy, today's rules.
+   */
+  access?: SongAccessDto;
+  /**
+   * The job a saved sheet was made from (`SavedTranscription.sourceJobId`): what Unlock this song unlocks when the sheet
+   * was opened from the Library, where `sourceJobId` is not set.
+   */
+  unlockJobId?: string;
   /**
    * Opened straight from its finished job (the record or link flow, or the job's notification): Doh's toast
    * celebrates it, once per job. Never set on a reopen from the Library or Home.
@@ -176,9 +186,11 @@ export type RootStackParams = {
    * "Not now", the floating button's "Buy one song"): it is then shown and already chosen; every other way in leads with
    * Pro Monthly and keeps the song under "Just this one song?" (lib/proFirst). `planId` chooses a plan outright:
    * the limit sheet's rows each open the screen on the plan they priced. `buy` with `planId` starts that plan's
-   * checkout the moment the plans have loaded (the welcome paywall's "Get Pro"), as Pay would.
+   * checkout the moment the plans have loaded (the welcome paywall's "Get Pro"), as Pay would. `unlockJobId` is Unlock
+   * this song with no credit held (pay per song): the one song chosen and the five-song pack beside it, nothing else,
+   * the checkout naming the job; `unlockLine` says what it opens (`lib/songAccess` `unlockLine`).
    */
-  Upgrade: { reason?: 'limit'; planId?: string; buy?: boolean } | undefined;
+  Upgrade: { reason?: 'limit'; planId?: string; buy?: boolean; unlockJobId?: string; unlockLine?: string } | undefined;
   /**
    * The welcome paywall (lib/useWelcomePaywall): Pro offered once to a new account, right after sign-up, over Home.
    * "Not now" and "Start free" close it; "Get Pro" opens Upgrade on the chosen plan with its checkout started.

@@ -1,4 +1,4 @@
-import type { SavedTranscription, TranscriptionResult } from "../api/types";
+import type { SavedTranscription, SongAccessDto, TranscriptionResult } from "../api/types";
 import { deriveSolfa } from "./solfa";
 import { hymnSheet, type PackHymn } from "./hymnPack";
 import { EXAMPLE_HYMN } from "./exampleSheet";
@@ -45,6 +45,8 @@ export function savedSheetParams(full: SavedTranscription): {
   artist: string | null;
   transposedBy: number;
   proFeatures?: boolean;
+  access?: SongAccessDto;
+  unlockJobId?: string;
 } {
   return {
     result: resultFromSaved(full),
@@ -55,6 +57,9 @@ export function savedSheetParams(full: SavedTranscription): {
     transposedBy: full.transposedBy ?? 0,
     // Playback and Learn my part for a free owner (lib/playbackLock); absent from an older server.
     proFeatures: full.proFeatures,
+    // Pay per song: how much of the song it shows, and the job Unlock this song unlocks (owner reads only).
+    access: full.access ?? undefined,
+    unlockJobId: full.sourceJobId ?? undefined,
   };
 }
 
