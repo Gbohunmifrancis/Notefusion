@@ -825,11 +825,11 @@ body.has-tabbar .tabbar { view-transition-name: nf-tabbar; }
 
 /* ── Home, as the phone's (owner's call, 7 Dec 2026): the day and a greeting, one big record button, the other ways in
    as three chips, the newest sheets; what is in a recording is asked after, in a sheet (#ask-dialog). ── */
-.home { text-align: left; padding-bottom: 6px; }
+.home { text-align: center; padding-bottom: 6px; } /* one centre line with the record button and the chips under it */
 .home .home-mark, .home > .season-capped { display: none; } /* the season's cap wraps the mark: hide the box too */
-/* "Pro member" and the streak chip on one line under the greeting, their centres level and flush with the text. */
-.home .greeting-pro { margin: 14px 8px 0 0; vertical-align: middle; }
-.home .season-carols { margin: 10px 8px 0 0; } /* flush with the greeting, as the chips above */
+/* "Pro member" and the streak chip on one line under the greeting, their centres level, the pair centred. */
+.home .greeting-pro { margin: 14px 4px 0; vertical-align: middle; }
+.home .season-carols { margin: 10px 4px 0; }
 .home-date { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; font-weight: 500; }
 .home .greeting { margin: 0; }
 body:not(.guest) .home .home-sub:not(.home-sub-long) { display: none; }
@@ -905,3 +905,68 @@ body:not(.guest) .home .home-sub:not(.home-sub-long) { display: none; }
 .ask-card .studio-cost { margin-top: 12px; }
 .ask-card .dialog-actions { margin-top: 18px; }
 .ask-card .ask-go { width: 100%; min-height: 52px; font-size: 1.05rem; }
+
+/* ── Home, "Quiet night" (owner's pick, 8 Dec 2026): no glow, halo, gloss or sheen. What is tapped is a key you can
+   see (a face on a darker lip, a soft top light, a shadow on the floor; pressed, it sinks onto the lip); what only
+   tells (Pro, the streak, XP) is plain text. Scoped by id so keys.css (loaded last, class selectors) gives way here. ── */
+#view-transcribe, #tabbar {
+  --qk-blue-top: #5179e0; --qk-blue: #3d63c9; --qk-blue-low: #3659b8; --qk-blue-lip: #233c80; --qk-blue-lip2: #1b2f66;
+  --qk-face-top: #ffffff; --qk-face: #f3f5f9; --qk-edge: #d5dae3; --qk-lip: #b9c1ce; --qk-ink: #1b2130; --qk-ic: #3d63c9;
+  --qk-floor: rgba(15, 23, 42, 0.18);
+}
+:root[data-theme="dark"] :is(#view-transcribe, #tabbar) {
+  --qk-face-top: #232730; --qk-face: #1a1d24; --qk-edge: #30353f; --qk-lip: #0a0b0e; --qk-ink: #e2e5ea; --qk-ic: #8fa6e6;
+  --qk-floor: rgba(0, 0, 0, 0.5);
+}
+/* The record button: a blue key, not a lit disc. */
+#view-transcribe .btn.studio-rec {
+  width: 96px; height: 96px; min-height: 96px; margin: 0 0 22px; outline: 0; border: 0;
+  background: linear-gradient(180deg, var(--qk-blue-top) 0%, var(--qk-blue) 55%, var(--qk-blue-low) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+    0 7px 0 var(--qk-blue-lip), 0 9px 0 var(--qk-blue-lip2), 0 16px 22px var(--qk-floor);
+  transform: translateY(0); transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), box-shadow 220ms cubic-bezier(.3, 1.6, .5, 1);
+}
+#view-transcribe .btn.studio-rec .ic { width: 30px; height: 30px; }
+#view-transcribe .btn.studio-rec:active:not(:disabled) {
+  transform: translateY(7px); transition-duration: 70ms;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.18), 0 1px 0 var(--qk-blue-lip), 0 2px 0 var(--qk-blue-lip2), 0 4px 8px var(--qk-floor);
+}
+#view-transcribe .btn.studio-rec:focus-visible { outline: 3px solid var(--blue); outline-offset: 6px; }
+@media (hover: hover) { #view-transcribe .btn.studio-rec:hover:not(:disabled) { filter: brightness(1.06); } }
+/* Upload, Song link, Sheet music and See all: quiet keys on their own lip. */
+#view-transcribe :is(.home-way, #home-recent-all) {
+  border: 1px solid var(--qk-edge); border-bottom-color: var(--qk-lip);
+  background: linear-gradient(180deg, var(--qk-face-top) 0%, var(--qk-face) 100%); color: var(--qk-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 4px 0 var(--qk-lip), 0 6px 10px var(--qk-floor);
+  transform: translateY(0); transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), box-shadow 220ms cubic-bezier(.3, 1.6, .5, 1);
+}
+#view-transcribe .home-way { min-height: 48px; border-radius: 12px; font-weight: 600; }
+#view-transcribe .home-way .ic { color: var(--qk-ic); }
+#view-transcribe #home-recent-all { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 9px; font-size: 0.88rem; text-decoration: none; }
+#view-transcribe :is(.home-way, #home-recent-all):active { transform: translateY(4px); transition-duration: 70ms; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 var(--qk-lip), 0 1px 3px var(--qk-floor); }
+@media (prefers-reduced-motion: no-preference) { #view-transcribe .home-way:active { transform: translateY(4px); } }
+@media (hover: hover) { #view-transcribe :is(.home-way, #home-recent-all):hover { border-color: var(--qk-ic); border-bottom-color: var(--qk-lip); } }
+/* The season's links: keys in the season's own tint. */
+#view-transcribe .home .season-carols {
+  border-radius: 10px; background: linear-gradient(180deg, var(--season-soft), var(--season-soft)), var(--qk-face);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 0 color-mix(in srgb, var(--season-line) 45%, #000), 0 5px 8px var(--qk-floor);
+  transform: translateY(0); transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1), box-shadow 220ms cubic-bezier(.3, 1.6, .5, 1);
+}
+#view-transcribe .home .season-carols:active { transform: translateY(3px); transition-duration: 70ms; box-shadow: 0 0 0 transparent, 0 1px 3px var(--qk-floor); }
+/* Pro, the streak and XP tell; they are not keys. The streak still opens Practice. */
+#view-transcribe .home .greeting-pro { padding: 0; border: 0; background: none; box-shadow: none; min-height: 0; color: var(--muted); font-size: 0.88rem; font-weight: 500; letter-spacing: 0; }
+#view-transcribe .home .practice-chip { min-height: 40px; margin-top: 10px; padding: 0 4px; border: 0; background: none; color: var(--muted); font-weight: 500; }
+#view-transcribe .home .practice-chip :is(#practice-chip-streak, #practice-chip-xp) { color: var(--ink); font-weight: 600; }
+#view-transcribe .home .practice-chip i { background: transparent; width: 6px; }
+#view-transcribe .home .practice-chip .ic { color: var(--muted); }
+/* Recent: plain rows, the solfa the only decoration. */
+#view-transcribe .home-recent-list { border: 0; border-radius: 0; background: none; }
+#view-transcribe .home-recent-row { padding: 12px 2px; background: none; border-top: 1px solid var(--line); }
+#view-transcribe .home-recent-row:first-child { border-top: 0; }
+#view-transcribe .home-recent-ic { display: none; }
+/* The tab bar's Record: the same blue key, smaller, no halo. */
+#tabbar .tab-rec-disc {
+  background: linear-gradient(180deg, var(--qk-blue-top) 0%, var(--qk-blue) 55%, var(--qk-blue-low) 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 var(--qk-blue-lip), 0 8px 14px var(--qk-floor);
+}
+#tabbar .tab-rec:active .tab-rec-disc { opacity: 1; transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 var(--qk-blue-lip), 0 3px 6px var(--qk-floor); }
