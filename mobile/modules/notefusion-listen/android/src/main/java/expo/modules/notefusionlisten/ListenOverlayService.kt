@@ -186,8 +186,8 @@ class ListenOverlayService : Service(), OverlayUi.Host, TakeRecorder.Listener {
       refuse("signed_out", getString(R.string.nf_take_signed_out))
       return
     }
-    // The floating button and the notice are Pro's; the Quick Settings tile and home widget are everyone's.
-    if (from != "tile" && from != "widget" && !ListenPrefs.proActive(this)) {
+    // The button and the notice are Pro's; one left over from a membership that has since ended says so.
+    if (from != "tile" && !ListenPrefs.proActive(this)) {
       refuse("not_pro", getString(R.string.nf_take_pro_only))
       return
     }
@@ -247,8 +247,7 @@ class ListenOverlayService : Service(), OverlayUi.Host, TakeRecorder.Listener {
 
   private fun startRecorder(allowance: ListenPrefs.Allowance): Boolean {
     val file = File(File(cacheDir, TAKE_DIR), "take-${System.currentTimeMillis()}.m4a")
-    // At 44.1 kHz AAC-LC, 48 kbps stays clean for vocal separation while keeping data-saver uploads small.
-    val bitRate = if (ListenPrefs.dataSaver(this)) 48_000 else 128_000
+    val bitRate = if (ListenPrefs.dataSaver(this)) 32_000 else 128_000
     val r = TakeRecorder(file, bitRate, allowance.capSeconds, this)
     if (!r.start()) {
       listening = false
