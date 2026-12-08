@@ -75,6 +75,25 @@ The same account works on the web at notefusion.studio/app.
 Questions or ideas? Write to us from Profile › Send feedback in the app. We read every message.
 ```
 
+## When pay per song starts
+
+The description above speaks of the trial and the free one a week, which hold only while `Pricing__PayPerSong` is off.
+The day the owner turns it on (GitHub variable `PRICING_PAY_PER_SONG`), replace these lines in it, each with its
+counterpart below, and leave the rest as it is (the length stays under Play's 4,000):
+
+```text
+<b>Try it properly, for free</b>
+• Every recording is read in full, and once a month you see its first 30 seconds free, no card needed
+• Like it? Unlock that song to read all of it: one song, or five at a lower price, never expiring
+• Pro opens every song you write out
+```
+
+- "Correct any note, and play it back (Pro; your first transcription plays too)" becomes "Correct any note, and play
+  it back (Pro, or a song you unlock)".
+- The screenshots' "one free a week" becomes the month's free 30 seconds; the Christmas and custom listings
+  ([STORE_LISTING_CHRISTMAS.md](STORE_LISTING_CHRISTMAS.md), [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md)) are
+  read for the same lines.
+
 ## Elsewhere in the listing
 
 - **App category:** Music & Audio. **Tags** (Store settings › App tags, up to 5, from Play's own list): the closest to

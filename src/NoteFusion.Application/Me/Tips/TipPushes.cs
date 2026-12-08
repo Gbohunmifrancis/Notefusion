@@ -61,12 +61,15 @@ public static class TipPushRules
     /// <summary>The phone's Android channel for them (mobile <c>lib/tipChannel</c>), so they can be muted apart from the rest.</summary>
     public const string Channel = "tips";
 
-    /// <summary>What kind of moment a tip's key is, or null for one that is never pushed (a failed take has its own notification).</summary>
+    /// <summary>
+    /// What kind of moment a tip's key is, or null for one that is never pushed (a failed take has its own notification).
+    /// The month's free take (pay per song, <c>month:</c>) is the week's moment, so phones read the same kind.
+    /// </summary>
     public static string? KindOf(string key)
         => key == "first" ? TipPush.First
             : key == UserTipRules.WhatsAppKey ? TipPush.WhatsApp
             : key.StartsWith("open:", StringComparison.Ordinal) ? TipPush.Open
-            : key.StartsWith("week:", StringComparison.Ordinal) ? TipPush.Week
+            : key.StartsWith("week:", StringComparison.Ordinal) || key.StartsWith("month:", StringComparison.Ordinal) ? TipPush.Week
             : key.StartsWith("practise:", StringComparison.Ordinal) || key.StartsWith("parts:", StringComparison.Ordinal)
               || key.StartsWith("share:", StringComparison.Ordinal) ? TipPush.Habit
             : null;
@@ -137,7 +140,7 @@ public sealed record TipPushRun(int Looked, int Sent)
 
 /// <summary>
 /// One run (<c>TipPushWorker</c>, every 15 minutes): finds the accounts a tip is worth notifying now (a first take not
-/// made, a sheet waiting, the week's free one back, WhatsApp not yet linked, a habit not begun), reads each one's tip
+/// made, a sheet waiting, the week's free one back (the month's free take under pay per song), WhatsApp not yet linked, a habit not begun), reads each one's tip
 /// with the rules Home uses, and sends it to their phones within the limits. Only phones whose app code said it takes
 /// them (<see cref="DeviceToken.TipPushes"/>; the WhatsApp tip only those that also open it,
 /// <see cref="DeviceToken.TipWhatsApp"/>), never to an account with "Tips for you" off.
@@ -156,11 +159,13 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
     private readonly AdvisorDriversCache _drivers;
     private readonly WhatsAppSettings _whatsApp;
     private readonly ILogger<SendTipPushesCommandHandler> _logger;
+    private readonly bool _payPerSong;
 
     public SendTipPushesCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IPushSender push, TipPushSettings settings, AdvisorDriversCache drivers,
-        WhatsAppSettings whatsApp, ILogger<SendTipPushesCommandHandler> logger)
+        WhatsAppSettings whatsApp, ILogger<SendTipPushesCommandHandler> logger, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _push = push;
@@ -191,7 +196,7 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
         {
             // The WhatsApp tip is read only for someone who came up for it: their phone said it opens it.
             var chat = c.Kind == TipPush.WhatsApp && _whatsApp.Ready ? _whatsApp.ChatUrl : null;
-            var facts = await UserTipFacts.ReadAsync(_db, _clock, c.Id, c.Country, device: null, ct, chat);
+            var facts = await UserTipFacts.ReadAsync(_db, _clock, c.Id, c.Country, device: null, ct, chat, _payPerSong);
             var since = now.AddDays(-40);
             var already = (await _db.TipPushes.AsNoTracking().Where(p => p.UserId == c.Id && p.CreatedAtUtc > since)
                     .Select(p => new { p.Kind, p.Key, p.CreatedAtUtc }).ToListAsync(ct))
@@ -291,7 +296,8 @@ public sealed class SendTipPushesCommandHandler : IRequestHandler<SendTipPushesC
             .Take(Fetched)
             .Select(u => new Candidate(u.Id, u.TimeZone, u.Country, u.PracticeTrack != null, TipPush.Open)).ToListAsync(ct);
 
-        var weekStart = FreeTier.WeekStart(now);
+        // Pay per song: the month's free take comes back on the 1st, so the moment is the month's.
+        var weekStart = _payPerSong ? FreeTier.MonthStart(now) : FreeTier.WeekStart(now);
         var usedSince = now.AddDays(-UserTipRules.WeekWithinDays);
         var week = await able
             .Where(u => _db.TranscriptionJobs.Any(j => j.UserId == u.Id && j.ResultJson != null && j.CreatedAtUtc > usedSince)

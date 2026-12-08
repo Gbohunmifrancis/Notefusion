@@ -36,9 +36,11 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
     private readonly IApplicationDbContext _db;
     private readonly IDateTimeProvider _clock;
     private readonly IClaude _claude;
+    private readonly bool _payPerSong;
 
-    public DraftSupportReplyCommandHandler(IApplicationDbContext db, IDateTimeProvider clock, IClaude claude)
+    public DraftSupportReplyCommandHandler(IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -55,7 +57,7 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
         if (thread.Count == 0 || thread[^1].FromAdmin)
             return SupportDraftErrors.NothingToAnswer;
 
-        var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct);
+        var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct, _payPerSong);
         var text = Question(thread, account, c.Source, c.Path);
         var answer = await _claude.AskAsync(new ClaudeAsk(SupportWriterPrompt.System, text, Schema(), Effort: "low", MaxTokens: 4000), ct);
         if (answer.IsFailure)
@@ -105,13 +107,22 @@ public sealed class DraftSupportReplyCommandHandler : IRequestHandler<DraftSuppo
 /// <summary>What Claude is told of the person writing, for a draft and for the assistant's own answers.</summary>
 public static class SupportAccountFacts
 {
-    public static Task<string> ReadAsync(IApplicationDbContext db, IDateTimeProvider clock, Core.Entities.SupportConversation c, CancellationToken ct)
+    /// <param name="payPerSong">Pay per song is on (<see cref="PricingSettings"/>): the facts say the month's free take and song
+    /// credits, never the trial or the week's free one.</param>
+    public static Task<string> ReadAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, Core.Entities.SupportConversation c, CancellationToken ct, bool payPerSong = false)
         => c.UserId is { } userId
-            ? AccountAsync(db, clock, userId, ct)
-            : Task.FromResult($"A website visitor without an account{(c.Name is { } n ? $", who gave the name {n}" : "")}.");
+            ? AccountAsync(db, clock, userId, ct, payPerSong)
+            : Task.FromResult($"A website visitor without an account{(c.Name is { } n ? $", who gave the name {n}" : "")}."
+                              + (payPerSong ? "\n" + PayPerSongLine : ""));
+
+    /// <summary>The line that tells the writer which rules hold (support-writer.md keys on it).</summary>
+    public static readonly string PayPerSongLine =
+        $"Pay per song is on: a free account's take shows its first {PayPerSong.FreeSeconds} seconds once a month; the rest opens with Unlock this song, which spends a song credit.";
 
     /// <summary>What the app knows that bears on support, as plain lines: never a password, token or payment detail.</summary>
-    public static async Task<string> AccountAsync(IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct)
+    public static async Task<string> AccountAsync(
+        IApplicationDbContext db, IDateTimeProvider clock, Guid userId, CancellationToken ct, bool payPerSong = false)
     {
         var now = clock.UtcNow;
         var user = await db.Users.AsNoTracking().Where(u => u.Id == userId)
@@ -124,6 +135,8 @@ public static class SupportAccountFacts
             $"First name: {user.FullName.Split(' ')[0]}.",
             $"Joined {user.CreatedAt:d MMM yyyy} on {user.SignupSource ?? "the website"}; country {user.Country ?? "unknown"}; time zone {user.TimeZone ?? "unknown (Lagos assumed)"}.",
         };
+        if (payPerSong)
+            lines.Add(PayPerSongLine);
 
         var pro = await ProStatus.ReadAsync(db, clock, userId, ct);
         var sub = await db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId)
@@ -137,22 +150,42 @@ public static class SupportAccountFacts
         else
         {
             lines.Add(sub is null ? "Free account, never Pro." : $"Free account; Pro ({sub.Plan}) ended {sub.CurrentPeriodEndUtc:d MMM yyyy}.");
-            var trial = await TrialUsage.ReadAsync(db, userId, null, user.Country, now, ct);
-            // The trial (FreeTrial), counted on the account and its inbox here (no device in a support thread).
-            var trialUsed = await FreeTrial.CountUsedAsync(db, await TrialUsage.MailboxAccountsAsync(db, userId, ct), null, now, ct);
-            lines.Add($"Trial transcriptions (everything Pro has) used: {Math.Min(trialUsed, FreeTrial.Transcriptions)} of {FreeTrial.Transcriptions}.");
-            lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Bought transcriptions left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
+            if (payPerSong)
+            {
+                // Counted on the account and its inbox here (no device in a support thread).
+                var take = await TrialUsage.ReadFreeTakeAsync(db, userId, null, now, ct);
+                var credits = await TrialUsage.CountSongCreditsAsync(db, userId, now, ct);
+                lines.Add($"This month's free take: {(take.Available ? "still to be had" : "used")}, back {take.ResetsAtUtc:ddd d MMM HH:mm} UTC.");
+                lines.Add($"Song credits left: {credits.Remaining} of {credits.Bought} bought (they never expire).");
+                lines.Add($"Locked takes in the last day: {take.LockedToday} of {PayPerSong.LockedPerDay}"
+                          + (take.NextLockedAtUtc is { } next ? $", the next allowed {next:ddd d MMM HH:mm} UTC." : "."));
+            }
+            else
+            {
+                var trial = await TrialUsage.ReadAsync(db, userId, null, user.Country, now, ct);
+                // The trial (FreeTrial), counted on the account and its inbox here (no device in a support thread).
+                var trialUsed = await FreeTrial.CountUsedAsync(db, await TrialUsage.MailboxAccountsAsync(db, userId, ct), null, now, ct);
+                lines.Add($"Trial transcriptions (everything Pro has) used: {Math.Min(trialUsed, FreeTrial.Transcriptions)} of {FreeTrial.Transcriptions}.");
+                lines.Add($"Free transcriptions this week: {Math.Max(0, trial.Free - trial.FreeUsed)} of {trial.Free} left, back {trial.FreeResetsAtUtc:ddd d MMM HH:mm} UTC. Bought transcriptions left: {Math.Max(0, trial.Bought - trial.BoughtUsed)}.");
+            }
         }
 
         var jobs = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
             .OrderByDescending(j => j.CreatedAtUtc).Take(DraftSupportReplyCommandHandler.RecentRows)
-            .Select(j => new { j.CreatedAtUtc, j.Kind, j.SettledAtUtc, j.FailureCode, Done = j.ResultJson != null })
+            .Select(j => new { j.CreatedAtUtc, j.Kind, j.SettledAtUtc, j.FailureCode, Done = j.ResultJson != null, j.Access, Unlocked = j.CreditUnlockedAtUtc != null })
             .ToListAsync(ct);
         lines.Add(jobs.Count == 0 ? "No transcriptions yet." : "Latest transcriptions, newest first:");
         foreach (var j in jobs)
         {
             var state = j.FailureCode is { } code ? $"failed ({code})" : j.Done ? "finished" : j.SettledAtUtc is null ? "still running" : "closed";
-            lines.Add($"- {j.CreatedAtUtc:d MMM HH:mm} UTC, {(j.Kind == TranscriptionJobKind.Song ? "a song (link or voice taken out of a band)" : "a recording or upload")}: {state}.");
+            // Pay per song: how much of the sheet the account sees (a job from before the switch keeps the old rules).
+            var shown = j.Access switch
+            {
+                SongAccess.FreePart => j.Unlocked ? ", unlocked with a song credit" : $", its first {PayPerSong.FreeSeconds} seconds shown",
+                SongAccess.Locked => j.Unlocked ? ", unlocked with a song credit" : ", locked until a song credit opens it",
+                _ => "",
+            };
+            lines.Add($"- {j.CreatedAtUtc:d MMM HH:mm} UTC, {(j.Kind == TranscriptionJobKind.Song ? "a song (link or voice taken out of a band)" : "a recording or upload")}: {state}{shown}.");
         }
 
         var payments = await db.PaymentTransactions.AsNoTracking().Where(p => p.UserId == userId)

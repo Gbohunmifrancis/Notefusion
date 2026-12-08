@@ -64,6 +64,8 @@ public sealed class EmailTemplateLibraryTests
             "A question about your choir", ["I saw you tried the four parts.", "Did they help your choir?"], "upgrade", "Francis", "francis@notefusion.studio", Unsubscribe)));
         foreach (var segment in Enum.GetValues<OutreachSegment>())
             yield return ($"outreach-{segment}", t.Outreach(Ada, new OutreachEmail(segment, "Francis", "francis@notefusion.studio", Unsubscribe, Now.AddDays(-6), "$9.99", "$1.99")));
+        yield return ("outreach-TrialSpent-pay-per-song", t.Outreach(Ada, new OutreachEmail(OutreachSegment.TrialSpent, "Francis",
+            "francis@notefusion.studio", Unsubscribe, null, "$9.99", "$1.99", PayPerSong: true, PackPrice: "$7.99")));
         foreach (var offer in new[] { OfferTemplates.HalloweenTemplate, OfferTemplates.ChristmasTemplate, OfferTemplates.BlackFridayTemplate })
         {
             var content = new OfferEmailContent(

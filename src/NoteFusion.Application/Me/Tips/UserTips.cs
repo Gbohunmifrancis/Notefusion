@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Admin.Advisor;
+using NoteFusion.Application.Billing;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
@@ -44,6 +45,9 @@ public sealed record UserTipStateDto(bool Enabled, UserTipDto? Tip);
 /// newest job when it settled without a result in the last <see cref="UserTipRules.RescueDays"/> days.
 /// <paramref name="WhatsAppChat"/> is the chat's link when the WhatsApp tip may be given (WhatsApp is set up and the
 /// client opens it), else null; <paramref name="WhatsAppLinked"/>, whether a WhatsApp chat is linked to the account.
+/// <paramref name="PayPerSong"/>: pay per song is on (<see cref="PricingSettings"/>), so the tips speak of the month's free
+/// take (<paramref name="FreeTakeAvailable"/>, still to be had) and Unlock this song (<paramref name="SongPrice"/>, one
+/// song's price in the account's own set, null when unknown), never of the trial or the week's free one.
 /// </summary>
 public sealed record TipFacts(
     DateTime Now,
@@ -61,11 +65,14 @@ public sealed record TipFacts(
     bool SentThisWeek,
     DateTime? LastSentUtc,
     string? WhatsAppChat = null,
-    bool WhatsAppLinked = false);
+    bool WhatsAppLinked = false,
+    bool PayPerSong = false,
+    bool FreeTakeAvailable = false,
+    string? SongPrice = null);
 
 /// <summary>
 /// The rules, in code from the account's own rows: what happened last first (a failed take to rescue, a sheet waiting
-/// to be opened), then the first take, then the week's free one, then WhatsApp (once a sheet has come back, until a
+/// to be opened), then the first take, then the week's free one (the month's, while pay per song is on), then WhatsApp (once a sheet has come back, until a
 /// chat is linked), then the habits (four parts for Pro alone, whose
 /// it is). The habits come in the order the
 /// Advisor's measurement says goes with coming back (<see cref="AdvisorDriversReader"/>), and say so when it is sure.
@@ -78,7 +85,7 @@ public static class UserTipRules
     public const string WhatsAppKey = "whatsapp";
     public const int WaitingDays = 7;
 
-    /// <summary>The week's free one is offered to someone who transcribed within this many days.</summary>
+    /// <summary>The week's free one (the month's, under pay per song) is offered to someone who transcribed within this many days.</summary>
     public const int WeekWithinDays = 35;
 
     /// <summary>A habit's measured line is said only for a lift of at least this.</summary>
@@ -118,14 +125,24 @@ public static class UserTipRules
         if (!f.EverSent)
         {
             yield return new UserTipDto("first", "Hum the first line of a hymn you love",
-                f.TrialRemaining > 0
+                f.PayPerSong && !f.IsPro
+                    ? $"Ten seconds is enough. This month's free take shows you its first {PayPerSong.FreeSeconds} seconds in tonic solfa and on the staff."
+                    : !f.PayPerSong && f.TrialRemaining > 0
                     ? "Your first transcription has everything Pro has: playback, parts, a whole song of up to six minutes."
                     : "Ten seconds is enough. You'll get it back in tonic solfa and on the staff.",
                 "Record now", "record");
             yield break;
         }
 
-        if (!f.IsPro && f.EverFinished && !f.SentThisWeek && f.FreeRemaining > 0 && f.TrialRemaining == 0
+        // Pay per song: the month's free take, back on the 1st (UTC). Its push is the week's moment (TipPushRules.KindOf).
+        if (f.PayPerSong && !f.IsPro && f.EverFinished && f.FreeTakeAvailable
+            && f.LastSentUtc is { } lastTake && f.Now - lastTake <= TimeSpan.FromDays(WeekWithinDays))
+            yield return new UserTipDto($"month:{FreeTier.MonthStart(f.Now):yyyyMM}", "This month's free take is ready",
+                $"Its first {PayPerSong.FreeSeconds} seconds are free to read. Unlock this song"
+                + (f.SongPrice is { } price ? $" for {price}" : "") + " to read the rest.",
+                "Record now", "record");
+
+        if (!f.PayPerSong && !f.IsPro && f.EverFinished && !f.SentThisWeek && f.FreeRemaining > 0 && f.TrialRemaining == 0
             && f.LastSentUtc is { } last && f.Now - last <= TimeSpan.FromDays(WeekWithinDays))
             yield return new UserTipDto($"week:{FreeTier.WeekStart(f.Now):yyyyMMdd}", "This week's free transcription is ready",
                 "It comes back every Friday. Hum, sing or record a tune of up to a minute.",
@@ -197,7 +214,7 @@ public static class UserTipFacts
 
     public static async Task<TipFacts> ReadAsync(
         IApplicationDbContext db, IDateTimeProvider clock, Guid userId, string? country, string? device, CancellationToken ct,
-        string? whatsAppChat = null)
+        string? whatsAppChat = null, bool payPerSong = false)
     {
         var now = clock.UtcNow;
         var last = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
@@ -222,6 +239,8 @@ public static class UserTipFacts
         var practised = await db.PracticeSessions.AnyAsync(p => p.UserId == userId, ct);
         var isPro = await ProStatus.IsProAsync(db, clock, userId, ct);
         var allowance = isPro ? null : await TrialUsage.ReadAsync(db, userId, device, country, now, ct);
+        var freeTake = payPerSong && !isPro ? await TrialUsage.ReadFreeTakeAsync(db, userId, device, now, ct) : null;
+        var songPrice = freeTake is null ? null : (await AccountPrices.ReadAsync(db, userId, ct)).Song;
         var weekStart = FreeTier.WeekStart(now);
         var whatsAppLinked = whatsAppChat is not null && await db.WhatsAppContacts.AnyAsync(c => c.UserId == userId, ct);
 
@@ -243,7 +262,10 @@ public static class UserTipFacts
             SentThisWeek: last is not null && last.CreatedAtUtc >= weekStart,
             LastSentUtc: last?.CreatedAtUtc,
             WhatsAppChat: whatsAppChat,
-            WhatsAppLinked: whatsAppLinked);
+            WhatsAppLinked: whatsAppLinked,
+            PayPerSong: payPerSong,
+            FreeTakeAvailable: freeTake?.Available ?? false,
+            SongPrice: songPrice);
     }
 
     /// <summary>The chat's link when WhatsApp is set up and the asker can open it, else null.</summary>
@@ -268,11 +290,13 @@ public sealed class UserTipHandlers :
     private readonly IDeviceFingerprint _device;
     private readonly AdvisorDriversCache _drivers;
     private readonly WhatsAppSettings _whatsApp;
+    private readonly bool _payPerSong;
 
     public UserTipHandlers(
         IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, AdvisorDriversCache drivers,
-        WhatsAppSettings whatsApp)
+        WhatsAppSettings whatsApp, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _user = user;
         _clock = clock;
@@ -293,7 +317,7 @@ public sealed class UserTipHandlers :
 
         var now = _clock.UtcNow;
         var facts = await UserTipFacts.ReadAsync(_db, _clock, userId, account.Country, _device.Current, ct,
-            UserTipFacts.WhatsAppChatFor(_whatsApp, request.Targets));
+            UserTipFacts.WhatsAppChatFor(_whatsApp, request.Targets), _payPerSong);
         // What is already measured, never a fresh read: a person's Home does not wait on the Advisor's three months of rows.
         return new UserTipStateDto(true, UserTipRules.Pick(facts, UserTipRules.SureOf(_drivers.Get(now))));
     }

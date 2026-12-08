@@ -189,6 +189,7 @@ jobs:
           EXA_API_KEY: ${{ vars.EXA_API_KEY || secrets.EXA_API_KEY }}
           ASSISTANT_ENABLED: ${{ vars.ASSISTANT_ENABLED || secrets.ASSISTANT_ENABLED }}
           ASSISTANT_ADMINS_ONLY: ${{ vars.ASSISTANT_ADMINS_ONLY || secrets.ASSISTANT_ADMINS_ONLY }}
+          PRICING_PAY_PER_SONG: ${{ vars.PRICING_PAY_PER_SONG || secrets.PRICING_PAY_PER_SONG }}
           META_DATASET_ID: ${{ vars.META_DATASET_ID || secrets.META_DATASET_ID }}
           META_CAPI_TOKEN: ${{ vars.META_CAPI_TOKEN || secrets.META_CAPI_TOKEN }}
           META_TEST_EVENT_CODE: ${{ vars.META_TEST_EVENT_CODE || secrets.META_TEST_EVENT_CODE }}
