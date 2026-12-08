@@ -221,3 +221,25 @@ test("a cached free part whose list row now says whole is read again; after the 
   ix = withSheet(ix, merged.sheet, 20_000, 2);
   assert.equal(canOpenFromCache(ix.entries.a, wholeRow), true);
 });
+
+test("a sheet with no access, or a legacy one, keeps the signature it had before pay per song: no copy is read again", () => {
+  const legacy: SongAccessDto = { state: "legacy", freeSeconds: 0, hiddenSeconds: 0, playbackOpen: false };
+  // The signature as it was before access was part of it.
+  const before = (item: SavedTranscription) =>
+    JSON.stringify([
+      item.title,
+      item.key,
+      item.tempoBpm,
+      item.timeSignature,
+      item.folder ?? null,
+      item.lyrics ?? "",
+      item.shareToken ?? null,
+      !!item.sharedWithChoir,
+      item.hymn?.slug ?? null,
+      (item.preview ?? []).map((n) => `${n.pitchMidi}@${n.startBeat}:${n.durBeats}`).join(","),
+    ]);
+  assert.equal(rowSignature(sheet("a")), before(sheet("a")));
+  assert.equal(rowSignature(sheet("a", { access: legacy })), before(sheet("a")));
+  assert.equal(rowSignature(sheet("a", { access: { ...legacy, playbackOpen: true } })), before(sheet("a")));
+  assert.notEqual(rowSignature(sheet("a", { access: { ...legacy, state: "whole" } })), before(sheet("a")));
+});

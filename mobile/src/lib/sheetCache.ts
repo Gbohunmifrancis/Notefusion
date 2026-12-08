@@ -94,7 +94,7 @@ export function indexOwner(raw: string | null | undefined): string | null {
  */
 export function rowSignature(item: SavedTranscription): string {
   const preview = (item.preview ?? []).map((n) => `${n.pitchMidi}@${n.startBeat}:${n.durBeats}`).join(",");
-  return JSON.stringify([
+  const row: unknown[] = [
     item.title,
     item.key,
     item.tempoBpm,
@@ -105,10 +105,13 @@ export function rowSignature(item: SavedTranscription): string {
     !!item.sharedWithChoir,
     item.hymn?.slug ?? null,
     preview,
-    // Pay per song: an unlock or an ad's opened playback changes the sheet without moving anything above.
-    item.access?.state ?? null,
-    !!item.access?.playbackOpen,
-  ]);
+  ];
+  // Pay per song: an unlock or an ad's opened playback changes the sheet without moving anything above. Only a
+  // new-model sheet's access is added, so a sheet with none or a legacy one keeps the signature it always had and no
+  // copy already on a phone is downloaded again for it.
+  const s = item.access?.state;
+  if (s && s !== "legacy") row.push(s, !!item.access?.playbackOpen);
+  return JSON.stringify(row);
 }
 
 export function isKept(entry: CacheEntry, index: CacheIndex): boolean {
