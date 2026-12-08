@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { SavedTranscription } from "../api/types";
+import type { SavedTranscription, SongAccessDto } from "../api/types";
 import {
   AUTO_BACKING_CAP_BYTES,
   AUTO_CACHE_CAP_BYTES,
@@ -194,4 +194,30 @@ test("a kept sheet's backing is fetched with it, except on Data saver, for a lin
   const all = { ...withPin(ix, "song", false), keepAll: true };
   assert.equal(wantsBackingCopy(all.entries.song, all, false), true);
   assert.equal(wantsBackingCopy(undefined, all, false), false);
+});
+
+// Pay per song: an unlock (or an ad that opens playback) changes a sheet without moving its title, key or opening notes.
+test("the row signature moves with the sheet's access: its state and whether an ad opened playback", () => {
+  const free = (o: Partial<SongAccessDto> = {}): SongAccessDto => ({ state: "freePart", freeSeconds: 30, hiddenSeconds: 112, playbackOpen: false, ...o });
+  const sig = rowSignature(sheet("a", { access: free() }));
+  assert.notEqual(rowSignature(sheet("a", { access: free({ state: "whole", hiddenSeconds: 0 }) })), sig);
+  assert.notEqual(rowSignature(sheet("a", { access: free({ playbackOpen: true }) })), sig);
+  assert.equal(rowSignature(sheet("a", { access: free() })), sig);
+});
+
+test("a cached free part whose list row now says whole is read again; after the unlock the copy is the whole sheet", () => {
+  const free: SongAccessDto = { state: "freePart", freeSeconds: 30, hiddenSeconds: 112, playbackOpen: false };
+  const wholeAccess: SongAccessDto = { state: "whole", freeSeconds: 30, hiddenSeconds: 0, playbackOpen: true };
+  const cut = sheet("a", { access: free, notes: [] });
+  let ix = withSheet(emptyIndex("u"), cut, 10_000, 1, { opened: true });
+  const wholeRow = sheet("a", { access: wholeAccess });
+  assert.equal(canOpenFromCache(ix.entries.a, sheet("a", { access: free })), true);
+  assert.equal(canOpenFromCache(ix.entries.a, wholeRow), false);
+  // The re-read sheet the unlock hands the offline library (`sheetSaved`): it replaces the copy whole.
+  const unlocked = sheet("a", { access: wholeAccess, notes: [], musicXml: "<whole/>" });
+  const merged = mergeEdit(cut, unlocked);
+  assert.equal(merged.complete, true);
+  assert.equal(merged.sheet.access?.state, "whole");
+  ix = withSheet(ix, merged.sheet, 20_000, 2);
+  assert.equal(canOpenFromCache(ix.entries.a, wholeRow), true);
 });

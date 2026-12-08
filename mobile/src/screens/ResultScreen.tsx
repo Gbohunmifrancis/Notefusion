@@ -48,7 +48,7 @@ import { DohToast } from "../components/doh/DohToast";
 import { firstCelebration } from "../lib/dohPrefs";
 import { billingApi, libraryApi, transcriptionsApi } from "../api/endpoints";
 import { toApiError } from "../api/client";
-import type { ChordSymbol, HymnCredit, HymnSetting, KeyAlternative, NoteEvent, Plan, SongAccessDto, TranscriptionJob, TranscriptionPart, TranscriptionResult } from "../api/types";
+import type { ChordSymbol, HymnCredit, HymnSetting, KeyAlternative, NoteEvent, Plan, SavedTranscription, SongAccessDto, TranscriptionJob, TranscriptionPart, TranscriptionResult } from "../api/types";
 import { chordRows } from "../lib/chordRow";
 import { dohChoices, writeInKey } from "../lib/dohChoice";
 import { chosenSetting, hymnbookSheet, hymnCreditLine, hymnLabel, hymnOffer, isPiece, type HymnbookSheet } from "../lib/hymnbook";
@@ -135,7 +135,7 @@ import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
 import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
-import { onSheetEvent } from "../lib/sheetEvents";
+import { libraryChanged, onSheetEvent, sheetSaved } from "../lib/sheetEvents";
 import type { AuthStackParams, RootStackParams } from "../navigation/types";
 
 type Props = NativeStackScreenProps<RootStackParams, "Result">;
@@ -460,6 +460,8 @@ export function ResultScreen({ route, navigation }: Props) {
       // A pay-per-song sheet is open when its access says so (`playbackOpen`, the free part only); a legacy one by
       // `proFeatures`, as before (lib/playbackLock).
       let opened: SongAccessDto | undefined;
+      // The saved sheet that said so: handed to the offline library, so its copy does not reopen with playback shut.
+      let openedSheet: SavedTranscription | undefined;
       const isOpen = (pf: boolean | undefined, a: SongAccessDto | undefined) => {
         if (a && a.state !== "legacy") {
           if (a.playbackOpen) opened = a;
@@ -469,12 +471,18 @@ export function ResultScreen({ route, navigation }: Props) {
       };
       const open = await rewardWait(() =>
         savedId
-          ? libraryApi.get(savedId).then((t) => isOpen(t.proFeatures, t.access))
+          ? libraryApi.get(savedId).then((t) => {
+              const yes = isOpen(t.proFeatures, t.access);
+              if (yes) openedSheet = t;
+              return yes;
+            })
           : sourceJobId
             ? transcriptionsApi.getJob(sourceJobId).then((j) => isOpen(j.proFeatures, j.access))
             : Promise.resolve(false),
       );
       if (open) {
+        if (openedSheet) sheetSaved(openedSheet);
+        else libraryChanged();
         if (opened) setAccess(opened);
         else setRewardOpened(true);
         showToast(REWARD_OPENED);
@@ -567,10 +575,23 @@ export function ResultScreen({ route, navigation }: Props) {
    */
   async function openWhole(jobId: string, job?: TranscriptionJob) {
     unlockAsked.current = false;
+    // The phone's copies follow the unlock: the saved sheet re-read is handed to the offline library (`sheetSaved`, so
+    // the next open from the Library or Home is the whole sheet, offline too), and the list is read again (its rows'
+    // `access` moves their signatures, lib/sheetCache `rowSignature`).
+    libraryChanged();
     try {
-      if (savedId && !sourceJobId) {
-        navigation.replace("Result", savedSheetParams(await libraryApi.get(savedId)));
-        return;
+      if (savedId) {
+        const sheet = await libraryApi
+          .get(savedId)
+          .then(sheetSaved)
+          .catch((e) => {
+            if (!sourceJobId) throw e;
+            return null;
+          });
+        if (sheet && !sourceJobId) {
+          navigation.replace("Result", savedSheetParams(sheet));
+          return;
+        }
       }
       const j = job?.result ? job : await transcriptionsApi.getJob(jobId);
       if (!j.result) return;
