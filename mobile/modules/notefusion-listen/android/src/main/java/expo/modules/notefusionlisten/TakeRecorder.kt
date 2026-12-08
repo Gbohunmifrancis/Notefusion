@@ -259,10 +259,14 @@ internal class TakeRecorder(
   }
 
   companion object {
-    const val SAMPLE_RATE = 22_050
+    /**
+     * 44,100 Hz mono: matches UVR-MDX-NET's native 44.1 kHz sample rate so ambient room takes of
+     * songs over a speaker preserve upper vocal formants without an 11 kHz Nyquist cliff.
+     */
+    const val SAMPLE_RATE = 44_100
     /** 100 ms of audio per read: the ring moves ten times a second. */
     private const val CHUNK_FRAMES = SAMPLE_RATE / 10
-    private const val MAX_INPUT_BYTES = 16_384
+    private const val MAX_INPUT_BYTES = 32_768
     /** The ring's floor: −50 dBFS is 0, full scale is 1. */
     private const val LEVEL_FLOOR_DB = 50.0
     /** The quiet line: a chunk at or above it counts as heard. A phone's own noise is near −60 dBFS or below. */
