@@ -169,3 +169,25 @@ export function notesWithin<T extends ClockNote>(notes: readonly T[], seconds: n
   if (seconds == null) return notes;
   return notes.filter((n) => audioTimeOfBeat(n.startBeat, clock) < seconds);
 }
+
+/**
+ * The one cut every player on the phone takes a sheet's notes through (ruling R20): the main player, Slow & loop,
+ * Rehearse, Practise this tune and the parts' mix. A free part or a rough sheet sounds the notes that start inside its
+ * first `freeSeconds` once an ad has opened its playback (`playbackOpen`), and nothing before; a locked take sounds
+ * nothing; a whole or legacy sheet (or none said) all of it, its lock left to `lib/playbackLock` as today.
+ */
+export function playableNotes<T extends ClockNote>(notes: readonly T[], access: Access, clock: BeatClock): readonly T[] {
+  const s = access?.state;
+  if (s === "locked") return [];
+  if (s !== "freePart" && s !== "rough") return notes;
+  return access!.playbackOpen ? notesWithin(notes, access!.freeSeconds, clock) : [];
+}
+
+/**
+ * Learn my part and Sing it back, which play and mark a part: never on a free part, a rough sheet or a locked take
+ * (none has parts, and an ad opens only the tune's first seconds), as on any locked sheet.
+ */
+export function learnPartOpen(access: Access): boolean {
+  const s = access?.state;
+  return s !== "freePart" && s !== "rough" && s !== "locked";
+}

@@ -8,8 +8,10 @@ import {
   extrasOpen,
   freeTakeLine,
   isCut,
+  learnPartOpen,
   lockedLimitLine,
   notesWithin,
+  playableNotes,
   playUpToSeconds,
   rewardOffered,
   state,
@@ -179,4 +181,34 @@ test("the notes an opened free part plays: those that start inside its seconds o
   const times = Array.from({ length: 50 }, (_, i) => i);
   assert.deepEqual(notesWithin(notes, 20, { tempo: 60, beatTimesSec: times }).map((x) => x.startBeat), [0, 10, 19.5]);
   assert.equal(notesWithin(notes, null, { tempo: 120 }), notes);
+});
+
+// R20: every way the phone plays a sheet's notes goes through playableNotes.
+test("what any player may sound: the free seconds once an ad opened them, nothing before, all of a whole or legacy sheet", () => {
+  const n = (startBeat: number) => ({ startBeat, durBeats: 1 });
+  const notes = [n(0), n(10), n(59.5), n(60), n(120)];
+  const clock = { tempo: 120, beatOriginSec: 0 }; // 30 s is beat 60
+  const starts = (a: SongAccessDto | null | undefined) => playableNotes(notes, a, clock).map((x) => x.startBeat);
+  assert.deepEqual(starts(access("rough", 30, 0, true)), [0, 10, 59.5]);
+  assert.deepEqual(starts(access("freePart", 30, 112, true)), [0, 10, 59.5]);
+  assert.deepEqual(starts(access("rough", 30, 0, false)), []);
+  assert.deepEqual(starts(access("freePart", 30, 112, false)), []);
+  assert.deepEqual(starts(access("locked", 0, 160, false)), []);
+  assert.deepEqual(starts(access("locked", 0, 160, true)), []);
+  assert.equal(playableNotes(notes, access("whole", 30, 0, true), clock), notes);
+  assert.equal(playableNotes(notes, access("whole", 30, 0, false), clock), notes);
+  assert.equal(playableNotes(notes, access("legacy", 0, 0, false), clock), notes);
+  assert.equal(playableNotes(notes, null, clock), notes);
+  assert.equal(playableNotes(notes, undefined, clock), notes);
+});
+
+test("Learn my part and Sing it back: closed on a free part, a rough sheet and a locked take, ad or not", () => {
+  for (const open of [true, false]) {
+    assert.equal(learnPartOpen(access("rough", 30, 0, open)), false);
+    assert.equal(learnPartOpen(access("freePart", 30, 112, open)), false);
+    assert.equal(learnPartOpen(access("locked", 0, 160, open)), false);
+  }
+  assert.equal(learnPartOpen(access("whole")), true);
+  assert.equal(learnPartOpen(access("legacy")), true);
+  assert.equal(learnPartOpen(null), true);
 });

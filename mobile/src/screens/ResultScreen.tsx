@@ -127,7 +127,7 @@ import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } 
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { PRO_LINE } from "../lib/proNudge";
-import { extrasOpen, isCut, notesWithin, playUpToSeconds, rewardOffered, trimAvailable, unlockLine } from "../lib/songAccess";
+import { extrasOpen, isCut, learnPartOpen, playableNotes, rewardOffered, trimAvailable, unlockLine } from "../lib/songAccess";
 import { savedSheetParams } from "../lib/openSheet";
 import { UnlockBar } from "../components/result/UnlockBar";
 import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, pdfAdUnit, pdfAfterAd, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
@@ -365,10 +365,20 @@ export function ResultScreen({ route, navigation }: Props) {
   /** Song credits held to unlock with (bought one at a time or five at once). */
   const songCredits = ownFree ? subscription?.songCredits ?? 0 : 0;
   /**
-   * How much of the recording an opened playback sounds: the first `freeSeconds` of a free part or a rough sheet (an ad
-   * opens that much, never the rest), placed on the recording's own clock.
+   * What any player here may sound of a set of notes (ruling R20, `lib/songAccess` `playableNotes`): a free part's or a
+   * rough sheet's first `freeSeconds` of the recording once an ad has opened its playback, nothing before, all of a
+   * whole or legacy sheet. Placed on the recording's own clock, whatever tempo the sheet is now played at.
    */
-  const playUpTo = ownFree ? playUpToSeconds(access) : null;
+  const recordingClock = useMemo(
+    () => ({ tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null }),
+    [result.tempo, result.beatOriginSec, result.beatTimesSec],
+  );
+  const playable = useCallback(
+    <T extends NoteEvent>(notes: readonly T[]): readonly T[] => playableNotes(notes, access, recordingClock),
+    [access, recordingClock],
+  );
+  /** Learn my part and Sing it back stay closed on a free part, a rough sheet or a locked take, as on any locked sheet. */
+  const partsPracticeOpen = learnPartOpen(access);
 
   /**
    * What Pro costs where a locked feature asks for it (board n-ux-low Q1h): the region's monthly plan, as the limit
@@ -790,12 +800,8 @@ export function ResultScreen({ route, navigation }: Props) {
    * the audio: the player makes it in slices and keeps it (lib/melodyAudio), so no tap waits for the piano.
    */
   function renderMelody(notes: readonly NoteEvent[], bpm: number, clock: BeatClock | null = timingClock): VoicesSource | null {
-    // Pay per song: a free part's or a rough sheet's playback is its first seconds of the recording only.
-    const heard =
-      playUpTo == null
-        ? notes
-        : notesWithin(notes, playUpTo, { tempo: result.tempo, beatOriginSec: result.beatOriginSec ?? 0, beatTimesSec: result.beatTimesSec ?? null });
-    return voicesSource([{ notes: onSongClock(heard, clock), gain: 1 }], bpm);
+    // Pay per song: a free part's or a rough sheet's playback is its first seconds of the recording only (R20).
+    return voicesSource([{ notes: onSongClock(playable(notes), clock), gain: 1 }], bpm);
   }
 
   /**
@@ -961,7 +967,7 @@ export function ResultScreen({ route, navigation }: Props) {
       const mix: SynthVoice[] = partsOf(parts)
         .filter((v) => lv[v]! > 0)
         .map((v) => ({
-          notes: onSongClock(v === "soprano" ? partReference(parts, view.notes) : parts[v]!.notes, timingClock),
+          notes: onSongClock(playable(v === "soprano" ? partReference(parts, view.notes) : parts[v]!.notes), timingClock),
           gain: (v === "soprano" ? 1 : 0.8) * lv[v]!,
         }));
       setPreview(voicesSource(mix, practiceTempo(tempo, practiceSpeed)));
@@ -969,13 +975,25 @@ export function ResultScreen({ route, navigation }: Props) {
     }
     // The tune is the soprano: the parts' own when written (a man's tune sits an octave up there,
     // over the alto, tenor and bass written for it), the melody otherwise.
-    const voices: SynthVoice[] = [{ notes: onSongClock(voiceOn.soprano ? partReference(parts, view.notes) : [], timingClock), gain: 1 }];
+    const voices: SynthVoice[] = [{ notes: onSongClock(playable(voiceOn.soprano ? partReference(parts, view.notes) : []), timingClock), gain: 1 }];
     for (const name of VOICES) {
       if (name === "soprano" || !voiceOn[name] || !parts[name]) continue;
-      voices.push({ notes: onSongClock(parts[name].notes, timingClock), gain: 0.8 });
+      voices.push({ notes: onSongClock(playable(parts[name].notes), timingClock), gain: 0.8 });
     }
     setPreview(voicesSource(voices, tempo));
-  }, [hasParts, parts, voiceOn, view.notes, tempo, practising, practicePart, practiceBalance, practiceSpeed, timingClock]);
+  }, [hasParts, parts, voiceOn, view.notes, tempo, practising, practicePart, practiceBalance, practiceSpeed, timingClock, playable]);
+
+  // The cut follows the access: an ad that opens a free part's or rough sheet's playback (or an unlock) remakes the
+  // tune's recipe from the notes now on screen. The parts' mix above remakes itself on `playable`.
+  const playKey = `${access?.state ?? ""}:${access?.playbackOpen ? 1 : 0}:${access?.freeSeconds ?? ""}`;
+  const playKeySeen = useRef(playKey);
+  useEffect(() => {
+    if (playKeySeen.current === playKey) return;
+    playKeySeen.current = playKey;
+    if (!hasParts) setPreview(renderMelody(view.notes, tempo));
+    // Only when the access moves: every edit sets its own recipe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playKey]);
 
   const activeSolfaLines = useMemo(() => {
     return solfaStyle === "curwen" && view.curwenLines.length > 0
@@ -1090,6 +1108,12 @@ export function ResultScreen({ route, navigation }: Props) {
   }, [parts, view.notes, key]);
 
   async function openPractice() {
+    // A free part, a rough sheet or a locked take has no Learn my part: its way on is the unlock, or Pro.
+    if (!partsPracticeOpen) {
+      if (songCut) startUnlock();
+      else openPlans();
+      return;
+    }
     let remembered: string | null = null;
     try {
       remembered = await AsyncStorage.getItem(PRACTICE_PART_KEY);
@@ -4001,7 +4025,7 @@ export function ResultScreen({ route, navigation }: Props) {
       />
 
       {/* ── Learn my part: my part loud, a few bars looped and slowed, sung back and marked ── */}
-      {practising && !locked && parts && practiceParts ? (
+      {practising && !locked && partsPracticeOpen && parts && practiceParts ? (
         <PracticeView
           onClose={closePractice}
           onRehearse={rehearseFromPractice}
