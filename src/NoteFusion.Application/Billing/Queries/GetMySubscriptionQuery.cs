@@ -181,8 +181,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         }
 
         // Banner ads for a free account (Ads/AppAds): decided here, where Pro and the trial are already known.
+        // Pay per song has no trial: it counts as spent for every account, so a free account is shown ads at once.
         bool AdsFor(bool pro) => account is not null
-            && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role);
+            && AppAds.Show(_ads, pro, _pricing.PayPerSong ? 0 : allowance.TrialRemaining, account.Role);
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
         // One unit per placement, so AdMob reports each apart; a banner placement without its own shows the shared one.

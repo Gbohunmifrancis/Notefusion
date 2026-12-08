@@ -1,3 +1,4 @@
+using NoteFusion.Application.Ads;
 using NoteFusion.Application.Billing.Dtos;
 using NoteFusion.Application.Billing.Queries;
 using NoteFusion.Application.Common;
@@ -132,10 +133,27 @@ public class PayPerSongSubscriptionTests
         Assert.Equal(off with { PayPerSong = true, LockedTakesLeftToday = PayPerSong.LockedPerDay }, pro);
     }
 
-    private static async Task<SubscriptionDto> Mine(TestHarness h, User user, PricingSettings? pricing)
+    [Fact]
+    public async Task Trial_is_over_for_ads_while_the_switch_is_on()
+    {
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        var ads = new AdsSettings { Enabled = true, AndroidBannerUnitId = "ca-app-pub-1/2" };
+
+        var off = await Mine(h, user, new PricingSettings(), ads);
+        var on = await Mine(h, user, On, ads);
+
+        // Today an unused trial keeps ads away; under pay per song there is no trial, so a free account is shown them.
+        Assert.False(off.ShowAds);
+        Assert.Null(off.AdBannerUnitId);
+        Assert.True(on.ShowAds);
+        Assert.Equal("ca-app-pub-1/2", on.AdBannerUnitId);
+    }
+
+    private static async Task<SubscriptionDto> Mine(TestHarness h, User user, PricingSettings? pricing, AdsSettings? ads = null)
     {
         var read = await new GetMySubscriptionQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock,
-                new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)), pricing: pricing)
+                new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)), ads: ads, pricing: pricing)
             .Handle(new GetMySubscriptionQuery(), default);
         Assert.True(read.IsSuccess);
         return read.Value;
