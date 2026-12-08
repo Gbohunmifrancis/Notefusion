@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Inbox.Broadcasts;
 using NoteFusion.Application.Inbox.Commands;
@@ -25,6 +26,8 @@ public sealed class EmailTemplateLibraryTests
     private const string Unsubscribe = "https://api.notefusion.studio/api/email/unsubscribe?token=abc";
 
     private static readonly BrandedEmailTemplate Template = new(new EmailSettings { PostalAddress = Postal });
+    private static readonly BrandedEmailTemplate PayPerSongTemplate =
+        new(new EmailSettings { PostalAddress = Postal }, new PricingSettings { PayPerSong = true });
     private static readonly BroadcastSettings Settings = new() { PostalAddress = Postal };
     private static readonly EmailRecipient Ada = new("ada@example.com", "Ada Obi");
 
@@ -44,6 +47,7 @@ public sealed class EmailTemplateLibraryTests
         yield return ("receipt-pro", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("Pro Monthly", 999, "USD", Now.AddDays(30), "NF_7c1d2e")));
         yield return ("receipt-lifetime", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("Pro Lifetime", 9_900, "USD", null, "NF_life1")));
         yield return ("receipt-one-song", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 199, "USD", null, "NF_song1", OneTranscription: true)));
+        yield return ("receipt-one-song-credit", PayPerSongTemplate.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 199, "USD", null, "NF_song3", OneTranscription: true)));
         yield return ("receipt-one-song-unlocked", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 150_000, "NGN", null, "NF_song2", OneTranscription: true, SongUnlocked: true)));
         yield return ("receipt-five-songs", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 799, "USD", null, "NF_song5", OneTranscription: true, Songs: 5)));
         yield return ("receipt-five-songs-unlocked", t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 600_000, "NGN", null, "NF_song6", OneTranscription: true, Songs: 5, SongUnlocked: true)));
@@ -171,14 +175,29 @@ public sealed class EmailTemplateLibraryTests
         Assert.Contains("One more transcription is on your account", one.TextBody);
         Assert.Contains("Your song is paid for", one.HtmlBody);
 
-        var five = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 799, "USD", null, "NF_song5", OneTranscription: true, Songs: 5));
-        Assert.Contains("5 songs are on your account", five.TextBody);
-        Assert.Contains("Your 5 songs are paid for", five.HtmlBody);
-        Assert.DoesNotContain("One more transcription", five.TextBody);
-        Assert.DoesNotContain("unlocked", five.TextBody);
+        Assert.Contains("ready for any recording or song link", one.TextBody); // switch off: today's words
 
-        var opened = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 600_000, "NGN", null, "NF_song6", OneTranscription: true, Songs: 5, SongUnlocked: true));
-        Assert.Contains("The song you chose is unlocked with one of them, and the other 4 are ready", opened.TextBody);
+        // Pay per song: a credit unlocks a song, and the receipt says so.
+        var credit = PayPerSongTemplate.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 199, "USD", null, "NF_song1", OneTranscription: true));
+        Assert.Contains("One song credit is on your account. Use it to unlock the whole sheet of any song you send.", credit.TextBody);
+        Assert.Contains("One song credit is ready to use.", credit.HtmlBody);
+        Assert.DoesNotContain("transcription", credit.TextBody);
+        Assert.DoesNotContain("any recording or song link", credit.TextBody);
+
+        // The pack sells only with pay per song, so its words are a song credit's either way.
+        foreach (var t in new[] { Template, PayPerSongTemplate })
+        {
+            var five = t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 799, "USD", null, "NF_song5", OneTranscription: true, Songs: 5));
+            Assert.Contains("5 song credits are on your account. Each one unlocks the whole sheet of a song you send.", five.TextBody);
+            Assert.Contains("Your 5 songs are paid for", five.HtmlBody);
+            Assert.DoesNotContain("One more transcription", five.TextBody);
+            Assert.DoesNotContain("any recording or song link", five.TextBody);
+            Assert.DoesNotContain("unlocked", five.TextBody);
+
+            var opened = t.SubscriptionReceipt(Ada, new SubscriptionReceipt("5 songs", 600_000, "NGN", null, "NF_song6", OneTranscription: true, Songs: 5, SongUnlocked: true));
+            Assert.Contains("The song you chose is unlocked with one of them, and the other 4 are ready to unlock any song you send.", opened.TextBody);
+            Assert.DoesNotContain("any recording or song link", opened.TextBody);
+        }
 
         var song = Template.SubscriptionReceipt(Ada, new SubscriptionReceipt("One song", 150_000, "NGN", null, "NF_song2", OneTranscription: true, SongUnlocked: true));
         Assert.Contains("The song you chose is unlocked", song.TextBody);
