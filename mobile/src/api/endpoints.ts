@@ -501,9 +501,10 @@ export const transcriptionsApi = {
   /**
    * Four-part harmony (Pro), written only when asked: the transcription is the one voice that
    * was heard, and parts under it are an arrangement. Nothing is stored; a saved sheet keeps
-   * them through `libraryApi.setParts`.
+   * them through `libraryApi.setParts`. `jobId` (pay per song) names the account's own song unlocked with a credit:
+   * its parts are written from the song's notes as the server holds them, and the one free harmony is not spent.
    */
-  harmonise: (body: { key: string; tempoBpm: number; timeSignature: string; notes: NoteEvent[] }) =>
+  harmonise: (body: { key: string; tempoBpm: number; timeSignature: string; notes: NoteEvent[]; jobId?: string | null }) =>
     api.post<HarmonisedSheet>("/api/transcriptions/harmonise", body, { timeout: 90_000 }).then((r) => r.data),
 
   /** Transposes a result that is not saved yet; the saved form is `libraryApi.transpose`. */

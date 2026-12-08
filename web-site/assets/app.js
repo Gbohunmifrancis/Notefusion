@@ -6102,7 +6102,7 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft()) && !(id === "sing" && learnMyPartTaste()) &&
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked())) && !(id === "sing" && learnMyPartTaste()) &&
       !((id === "kit-section" || id === "trim-section") && songUnlocked());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
@@ -6729,17 +6729,18 @@
    */
   /** The harmony card's label and note: "free once" for a free account that still has it. */
   function renderHarmonyOffer() {
-    var free = freeHarmonyLeft();
+    // A song unlocked with a credit has its four parts with it (pay per song): the free one is not spent on it.
+    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
     $("harmony-add").innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>' + (free ? "Write the four parts (1 free)" : "Write the four parts");
     $("harmony-free-note").classList.toggle("hidden", !free);
-    // The "Four parts" action shows no lock while the free one is left.
-    document.body.classList.toggle("has-free-harmony", free);
+    // The "Four parts" action shows no lock while the free one is left, or on an unlocked song.
+    document.body.classList.toggle("has-free-harmony", free || unlocked);
   }
   $("harmony-add").addEventListener("click", function () {
-    var free = freeHarmonyLeft();
-    track("Asked for harmony", free ? "free try" : null);
+    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
+    track("Asked for harmony", free ? "free try" : unlocked ? "unlocked song" : null);
     if (guest) { openAuth("register"); return; }
-    if (!isPro() && !free) { openUpgrade(); return; }
+    if (!isPro() && !free && !unlocked) { openUpgrade(); return; }
     if (!current || !current.result) return;
     var r = current.result;
     if (P.hasParts(r)) { revealParts(); return; }
@@ -6761,14 +6762,17 @@
    * "Four parts" pop-up and the rehearsal kit both write them here.
    */
   function harmoniseCurrent() {
-    var r = current.result, owner = current;
-    return request("/api/transcriptions/harmonise", { method: "POST", body: { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] } })
+    var r = current.result, owner = current, unlocked = songUnlocked();
+    var body = { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] };
+    // An unlocked song names its job: the server writes the parts from that song's own notes and spends no free one.
+    if (unlocked && unlockJob()) body.jobId = unlockJob();
+    return request("/api/transcriptions/harmonise", { method: "POST", body: body })
       .then(function (written) {
         if (current !== owner || current.result !== r) return null; // another sheet opened meanwhile
         if (!written || !P.hasParts(written)) return false;
         r.parts = written.parts; r.partsMusicXml = written.partsMusicXml || "";
-        // The free one is spent now: the next sheet's button goes to the plans.
-        if (!isPro() && sub) { sub.freeHarmonyAvailable = false; track("Used free harmony"); }
+        // The free one is spent now (never on an unlocked song): the next sheet's button goes to the plans.
+        if (!isPro() && sub && !body.jobId) { sub.freeHarmonyAvailable = false; track("Used free harmony"); }
         showParts(r); setupRehearsal(r); setupSing(r); setupPractice(r);
         show($("tab-parts")); syncActions();
         sfx.play("saved");

@@ -1,4 +1,5 @@
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -132,6 +133,131 @@ public class HarmoniseSheetTests
         Assert.True(verdict.IsValid, string.Join("; ", verdict.Errors.Select(e => e.ErrorMessage)));
     }
 
+    // ---------------------------------------------------------------- pay per song: a song unlocked with a credit (R18)
+
+    /// <summary>The whole song as the server banked it: G major, 80 BPM, 3/4, five notes. Never what a client sends.</summary>
+    private static readonly List<NoteEventDto> Banked =
+        [new(67, 0, 1, 1, "d", "", 1), new(69, 1, 1, 2, "r", "", 1), new(71, 2, 1, 3, "m", "", 1), new(72, 3, 1, 4, "f", "", 1), new(74, 4, 2, 5, "s", "", 1)];
+
+    [Fact]
+    public async Task An_unlocked_song_of_ones_own_is_harmonised_from_its_own_notes_and_the_free_one_is_kept()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2)); // the one free harmony is already used
+        AddSong(h, user, "job-unlocked", SongAccess.FreePart, unlocked: true);
+        var api = new RecordingApi();
+
+        // The client's notes, key and meter are ignored: the parts are written from the song the server holds.
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-unlocked"), default);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : "");
+        Assert.Equal("G major", api.LastKey);
+        Assert.Equal(80, api.LastTempo);
+        Assert.Equal("3/4", api.LastMeter);
+        Assert.Equal(Banked.Select(n => n.PitchMidi), api.LastNotes!.Select(n => n.PitchMidi));
+        Assert.Equal(Now.AddDays(-2), h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    [Fact]
+    public async Task An_unlocked_song_does_not_spend_a_free_harmony_still_to_be_had()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        AddSong(h, user, "job-unlocked", SongAccess.Locked, unlocked: true);
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-unlocked"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    [Fact]
+    public async Task An_unlocked_song_saved_and_transposed_is_harmonised_from_the_saved_sheet()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        AddSong(h, user, "job-unlocked", SongAccess.FreePart, unlocked: true);
+        var sheet = new Transcription(user.Id, "Mine", NoteFusion.Core.Solfa.KeyParser.Parse("A major").Value, 72, "4/4", "<s/>",
+            [new NoteEvent { PitchMidi = 69, StartBeat = 0, DurationBeats = 1 }, new NoteEvent { PitchMidi = 71, StartBeat = 1, DurationBeats = 1 }], 0.9,
+            sourceJobId: "job-unlocked");
+        h.Db.Transcriptions.Add(sheet);
+        h.Db.SaveChanges();
+        var api = new RecordingApi();
+
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "3/4", Twinkle, JobId: "job-unlocked"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("A major", api.LastKey);
+        Assert.Equal(72, api.LastTempo);
+        Assert.Equal([69, 71], api.LastNotes!.Select(n => n.PitchMidi));
+    }
+
+    [Theory]
+    [InlineData(SongAccess.FreePart, false)]
+    [InlineData(SongAccess.Locked, false)]
+    [InlineData(SongAccess.Legacy, false)]
+    public async Task A_song_not_unlocked_with_a_credit_keeps_todays_rules(SongAccess access, bool unlocked)
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        AddSong(h, user, "job-cut", access, unlocked);
+        var api = new RecordingApi();
+
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-cut"), default);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+        Assert.Null(api.LastKey);
+    }
+
+    [Fact]
+    public async Task A_rough_song_keeps_todays_rules()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        var job = AddSong(h, user, "job-rough", SongAccess.FreePart, unlocked: false);
+        job.WaiveLowAccuracy(Now);
+        h.Db.SaveChanges();
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-rough"), default);
+
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Another_accounts_unlocked_song_keeps_todays_rules()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        var other = User.Create("Someone", "someone@example.com", h.Hasher.Hash("password123"), Now.AddDays(-30));
+        h.Db.Users.Add(other);
+        h.Db.SaveChanges();
+        AddSong(h, other, "job-theirs", SongAccess.FreePart, unlocked: true);
+        var api = new RecordingApi();
+
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-theirs"), default);
+
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+        Assert.Null(api.LastKey);
+    }
+
+    private static TranscriptionJob AddSong(TestHarness h, User user, string jobId, SongAccess access, bool unlocked)
+    {
+        var job = TranscriptionJob.Record(jobId, user.Id, Now.AddMinutes(-5), "phone-a");
+        job.StampAccess(access);
+        var whole = new TranscriptionResultDto("G major", 0.9, 80, "3/4", "<whole/>", "", Banked, ["Doh is G  3/4"], 0.9);
+        job.Settle(TranscriptionResultCache.Serialize(whole), Now.AddMinutes(-1));
+        if (unlocked) job.UnlockWithCredit(Now.AddMinutes(-1));
+        h.Db.TranscriptionJobs.Add(job);
+        h.Db.SaveChanges();
+        return job;
+    }
+
     [Fact]
     public void A_transcription_does_not_ask_for_parts_unless_told_to()
     {
@@ -160,6 +286,8 @@ public class HarmoniseSheetTests
     private sealed class RecordingApi : ITranscriptionApi
     {
         public string? LastKey { get; private set; }
+        public int LastTempo { get; private set; }
+        public string? LastMeter { get; private set; }
         public IReadOnlyList<NoteEventDto>? LastNotes { get; private set; }
         public bool NoParts { get; init; }
         public void Reset() { LastKey = null; LastNotes = null; }
@@ -167,6 +295,8 @@ public class HarmoniseSheetTests
         public Task<Result<HarmonyDto>> HarmoniseAsync(string key, int tempoBpm, string timeSignature, IReadOnlyList<NoteEventDto> notes, CancellationToken ct = default)
         {
             LastKey = key;
+            LastTempo = tempoBpm;
+            LastMeter = timeSignature;
             LastNotes = notes;
             if (NoParts) return Task.FromResult(Result<HarmonyDto>.Success(new HarmonyDto(null, null)));
             var parts = new[] { "soprano", "alto", "tenor", "bass" }.ToDictionary(v => v, v => new PartDto(notes, ["Doh is C · " + v]));
