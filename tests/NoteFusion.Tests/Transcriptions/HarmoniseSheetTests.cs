@@ -195,7 +195,6 @@ public class HarmoniseSheetTests
     }
 
     [Theory]
-    [InlineData(SongAccess.FreePart, false)]
     [InlineData(SongAccess.Locked, false)]
     [InlineData(SongAccess.Legacy, false)]
     public async Task A_song_not_unlocked_with_a_credit_keeps_todays_rules(SongAccess access, bool unlocked)
@@ -209,6 +208,72 @@ public class HarmoniseSheetTests
         var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-cut"), default);
 
         Assert.True(result.IsFailure);
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+        Assert.Null(api.LastKey);
+    }
+
+    // ---------------------------------------------------------------- the month's free take comes with its parts (to read)
+
+    [Fact]
+    public async Task The_free_take_is_harmonised_from_its_free_part_and_keeps_the_free_one()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2)); // the one free try is already used: the free take needs none
+        AddFreeTake(h, user, "job-free");
+        var api = new RecordingApi();
+
+        // The client's notes are ignored: the parts are written under the free part the server holds, never the rest.
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-free"), default);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : "");
+        Assert.Equal("G major", api.LastKey);
+        Assert.Equal(80, api.LastTempo);
+        Assert.Equal("3/4", api.LastMeter);
+        Assert.Equal([67, 69], api.LastNotes!.Select(n => n.PitchMidi));
+        Assert.Equal(Now.AddDays(-2), h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    [Fact]
+    public async Task The_free_take_does_not_spend_a_free_harmony_still_to_be_had()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        AddFreeTake(h, user, "job-free");
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-free"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    [Fact]
+    public async Task A_free_take_with_no_free_part_banked_keeps_todays_rules()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        AddSong(h, user, "job-free", SongAccess.FreePart, unlocked: false); // settled without a free part
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-free"), default);
+
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Another_accounts_free_take_keeps_todays_rules()
+    {
+        using var h = new TestHarness(Now);
+        var owner = Seed(h);
+        var other = User.Create("Other", "other@example.com", h.Hasher.Hash("password123"), Now.AddDays(-30));
+        other.UseFreeHarmony(Now.AddDays(-2));
+        h.Db.Users.Add(other);
+        h.Db.SaveChanges();
+        AddFreeTake(h, owner, "job-free");
+        var api = new RecordingApi();
+
+        var result = await Handler(h, other, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-free"), default);
+
         Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
         Assert.Null(api.LastKey);
     }
@@ -303,6 +368,19 @@ public class HarmoniseSheetTests
         job.TrimOf(source, Now.AddMinutes(-3));
         List<NoteEventDto> part = [new(62, 0, 1, 1, "d", "", 1), new(64, 1, 1, 2, "r", "", 1)];
         job.Settle(TranscriptionResultCache.Serialize(new TranscriptionResultDto("D major", 0.9, 70, "4/4", "<part/>", "", part, ["Doh is D  4/4"], 0.9)), Now.AddMinutes(-1));
+        h.Db.TranscriptionJobs.Add(job);
+        h.Db.SaveChanges();
+        return job;
+    }
+
+    /// <summary>The month's free take: the whole song banked, and its first two notes (inside the free seconds) as its free part.</summary>
+    private static TranscriptionJob AddFreeTake(TestHarness h, User user, string jobId)
+    {
+        var job = TranscriptionJob.Record(jobId, user.Id, Now.AddMinutes(-5), "phone-a");
+        job.StampAccess(SongAccess.FreePart);
+        var part = new FreePartDto(2, Banked.Take(2).ToList(), ["Doh is G  3/4"], "<part/>", null, null, 4);
+        var whole = new TranscriptionResultDto("G major", 0.9, 80, "3/4", "<whole/>", "", Banked, ["Doh is G  3/4"], 0.9) { FreePart = part };
+        job.Settle(TranscriptionResultCache.Serialize(whole), Now.AddMinutes(-1), freePartJson: TranscriptionResultCache.SerializeFreePart(whole));
         h.Db.TranscriptionJobs.Add(job);
         h.Db.SaveChanges();
         return job;

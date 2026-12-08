@@ -3177,6 +3177,8 @@
   function trialTotal() { return sub && sub.freeTrialTotal ? sub.freeTrialTotal : 1; }
   /** A free account's one four-part harmony, until it is used. The API decides; this mirrors it. */
   function freeHarmonyLeft() { return !isPro() && !!(sub && sub.freeHarmonyAvailable); }
+  /** The month's free take: its four parts are written under the free part, to read and never to hear (song-access.js). */
+  function freeTakeParts() { return !guest && !isPro() && !!window.NfSongAccess && !!current && window.NfSongAccess.partsToRead(current.access); }
   /** A free account's one Learn my part session this week, on the weekly free sheet (assets/learn-my-part.js). */
   function freeLearnMyPartLeft() { return window.NfLearnMyPart ? window.NfLearnMyPart.freeLeft(sub, isPro()) : !isPro() && !!(sub && sub.freeLearnMyPartAvailable); }
   function learnMyPartTaste() { return window.NfLearnMyPart ? window.NfLearnMyPart.taste(guest, isPro(), current && current.proFeatures, sub) : false; }
@@ -5079,7 +5081,7 @@
     // The tune is the soprano: the parts' own soprano when written (a man's tune sits an octave up
     // there, over the alto, tenor and bass written for it), the melody otherwise.
     var voices = [{ name: "soprano", notes: C.partReference(result.parts, result.notes), gain: 1 }];
-    if (result.parts) { // the parts it has: Pro, or the free harmony
+    if (result.parts && !freeTakeParts()) { // the parts it has: Pro, or the free harmony (the free take's are read, not heard)
       C.VOICES.forEach(function (v) { if (v !== "soprano" && result.parts[v] && result.parts[v].notes) voices.push({ name: v, notes: result.parts[v].notes, gain: 0.8 }); });
     }
     return voices;
@@ -6113,7 +6115,7 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked())) && !(id === "sing" && learnMyPartTaste()) &&
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked() || freeTakeParts())) && !(id === "sing" && learnMyPartTaste()) &&
       !(id === "kit-section" && songUnlocked()) && !(id === "trim-section" && songTrimOpen());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
@@ -6146,7 +6148,8 @@
       // "Four parts" on a sheet that has them goes to the parts; the pop-up is only for writing them.
       if (id === "harmony" && current && P.action(current.result) === "show") { revealParts(); return; }
       // The parts, the kit and Trim come with the song: on a cut sheet, Unlock this song.
-      if (songCut() && (id === "harmony" || id === "kit-section" || id === "trim-section")) { startUnlock(); return; }
+      // The free take's four parts are the exception: written under its free part, to read.
+      if (songCut() && ((id === "harmony" && !freeTakeParts()) || id === "kit-section" || id === "trim-section" || id === "practice" || id === "sing")) { startUnlock(); return; }
       if ((id === "practice" || id === "rehearse") && playLocked() && !learnMyPartTaste()) {
         // The week's free session is spent on this sheet: say when it comes back, not just that it is Pro's.
         if (!isPro() && current && current.proFeatures === false && sub && !sub.freeLearnMyPartAvailable) {
@@ -6742,17 +6745,17 @@
   /** The harmony card's label and note: "free once" for a free account that still has it. */
   function renderHarmonyOffer() {
     // A song unlocked with a credit has its four parts with it (pay per song): the free one is not spent on it.
-    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
+    var unlocked = songUnlocked(), take = freeTakeParts(), free = freeHarmonyLeft() && !unlocked && !take;
     $("harmony-add").innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>' + (free ? "Write the four parts (1 free)" : "Write the four parts");
     $("harmony-free-note").classList.toggle("hidden", !free);
     // The "Four parts" action shows no lock while the free one is left, or on an unlocked song.
-    document.body.classList.toggle("has-free-harmony", free || unlocked);
+    document.body.classList.toggle("has-free-harmony", free || unlocked || take);
   }
   $("harmony-add").addEventListener("click", function () {
-    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
-    track("Asked for harmony", free ? "free try" : unlocked ? "unlocked song" : null);
+    var unlocked = songUnlocked(), take = freeTakeParts(), free = freeHarmonyLeft() && !unlocked && !take;
+    track("Asked for harmony", take ? "free take" : free ? "free try" : unlocked ? "unlocked song" : null);
     if (guest) { openAuth("register"); return; }
-    if (!isPro() && !free && !unlocked) { openUpgrade(); return; }
+    if (!isPro() && !free && !unlocked && !take) { openUpgrade(); return; }
     if (!current || !current.result) return;
     var r = current.result;
     if (P.hasParts(r)) { revealParts(); return; }
@@ -6774,10 +6777,11 @@
    * "Four parts" pop-up and the rehearsal kit both write them here.
    */
   function harmoniseCurrent() {
-    var r = current.result, owner = current, unlocked = songUnlocked();
+    var r = current.result, owner = current, unlocked = songUnlocked(), take = freeTakeParts();
     var body = { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] };
     // An unlocked song names its job: the server writes the parts from that song's own notes and spends no free one.
-    if (unlocked && unlockJob()) body.jobId = unlockJob();
+    // So does the month's free take: the parts are written under the free part the server holds, to read.
+    if ((unlocked || take) && unlockJob()) body.jobId = unlockJob();
     return request("/api/transcriptions/harmonise", { method: "POST", body: body })
       .then(function (written) {
         if (current !== owner || current.result !== r) return null; // another sheet opened meanwhile
@@ -6788,7 +6792,8 @@
         showParts(r); setupRehearsal(r); setupSing(r); setupPractice(r);
         show($("tab-parts")); syncActions();
         sfx.play("saved");
-        if (current.savedId) {
+        // A cut sheet keeps no parts (the server refuses them): the free take's are written again when it is opened.
+        if (current.savedId && !take) {
           request("/api/library/" + current.savedId + "/parts", { method: "PUT", body: { parts: r.parts, partsMusicXml: r.partsMusicXml } })
             .catch(function (err) { alertIn($("app-alert"), "danger", "The parts were written but could not be kept with the saved sheet: " + (err.message || err)); });
         }
@@ -7109,6 +7114,7 @@
     }
     // A free account sees the parts it wrote; the SATB MusicXML download stays Pro (gated below).
     hide($("r-parts-locked")); show($("r-parts-body")); show($("dl-parts"));
+    $("r-parts-read-only").classList.toggle("hidden", !freeTakeParts());
     var holder = $("r-parts-solfa");
     holder.innerHTML = "";
     ["soprano", "alto", "tenor", "bass"].forEach(function (name) {
