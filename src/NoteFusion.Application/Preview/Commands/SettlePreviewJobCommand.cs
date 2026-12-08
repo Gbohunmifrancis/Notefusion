@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Activity;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Transcriptions;
@@ -91,8 +92,11 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
         var job = poll.Value;
         if (job.Status is TranscriptionStatus.Done or TranscriptionStatus.Failed)
             await PreviewOutcome.RecordAsync(_db, preview, job, job.Error, now, ct);
-        else if (expired)
-            await PreviewOutcome.RecordAsync(_db, preview, null, PreviewOutcome.ExpiredReason, now, ct);
+        else if (preview.HiddenUntilClaimed
+                     ? now - preview.CreatedAtUtc > PreviewOutcome.HiddenHeldFor
+                     : expired)
+            await PreviewOutcome.RecordAsync(_db, preview, null,
+                preview.HiddenUntilClaimed ? PreviewOutcome.HiddenExpiredReason : PreviewOutcome.ExpiredReason, now, ct);
     }
 }
 
@@ -104,6 +108,17 @@ public static class PreviewOutcome
 
     /// <summary>No result by the deadline.</summary>
     public const string ExpiredReason = "No result after 30 minutes; the preview was given up on.";
+
+    /// <summary>
+    /// Pay per song: how long a hidden preview (<see cref="PreviewJob.HiddenUntilClaimed"/>) the worker still reports queued
+    /// or running is waited for. It is read whole in the visitors' lane, behind every account's take, so a busy queue is
+    /// not a lost job: it is held as an account's job is (<see cref="TrialUsage.HeldFor"/>), not the 30 minutes of a
+    /// thirty-second preview. With no answer from the worker it is still given up at 30 minutes, and at once on its 404.
+    /// </summary>
+    public static readonly TimeSpan HiddenHeldFor = TrialUsage.HeldFor;
+
+    /// <summary>A hidden preview still not finished at <see cref="HiddenHeldFor"/>.</summary>
+    public const string HiddenExpiredReason = "Still not finished after 4 hours; the preview was given up on.";
 
     /// <summary>
     /// Completes <paramref name="preview"/> from the worker's terminal answer, or as failed when

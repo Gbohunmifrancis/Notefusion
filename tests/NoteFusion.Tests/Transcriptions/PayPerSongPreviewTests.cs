@@ -2,11 +2,13 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Library;
 using NoteFusion.Application.Library.Commands;
 using NoteFusion.Application.Preview;
 using NoteFusion.Application.Preview.Commands;
 using NoteFusion.Application.Preview.Queries;
 using NoteFusion.Application.Transcriptions;
+using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Application.Transcriptions.Queries;
 using NoteFusion.Core.Entities;
@@ -309,7 +311,145 @@ public class PayPerSongPreviewTests
         Assert.True((await TrialUsage.ReadFreeTakeAsync(h.Db, user.Id, Browser, h.Clock.UtcNow)).Available);
     }
 
+    [Fact]
+    public async Task A_hidden_preview_still_running_at_31_minutes_stays_open_and_banks_its_result()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        var submitted = await Upload(h, api, On).Handle(new SubmitPreviewCommand(Stream.Null, "song.mp3", Separate: true), default);
+        var row = h.Db.PreviewJobs.Single();
+
+        // A busy queue: the worker still has it at 31 minutes, so the sweep waits.
+        h.Clock.UtcNow = Now.AddMinutes(31);
+        await Settle(h, api, row);
+        Assert.Null(h.Db.PreviewJobs.AsNoTracking().Single().CompletedAtUtc);
+
+        // It finishes: banked for the account that claims it.
+        api.Status = TranscriptionStatus.Done;
+        h.Clock.UtcNow = Now.AddMinutes(50);
+        await Settle(h, api, row);
+        var settled = h.Db.PreviewJobs.AsNoTracking().Single();
+        Assert.True(settled.Succeeded);
+        Assert.NotNull(settled.ResultJson);
+        Assert.Equal(submitted.Value, (await Claim(h, Seed(h), submitted.Value)).Value!.JobId);
+    }
+
+    [Fact]
+    public async Task A_hidden_preview_still_running_past_the_hold_is_closed()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        await Upload(h, api, On).Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
+        var row = h.Db.PreviewJobs.Single();
+
+        h.Clock.UtcNow = Now + PreviewOutcome.HiddenHeldFor - TimeSpan.FromMinutes(1);
+        await Settle(h, api, row);
+        Assert.Null(h.Db.PreviewJobs.AsNoTracking().Single().CompletedAtUtc);
+
+        h.Clock.UtcNow = Now + PreviewOutcome.HiddenHeldFor + TimeSpan.FromMinutes(1);
+        await Settle(h, api, row);
+        var closed = h.Db.PreviewJobs.AsNoTracking().Single();
+        Assert.NotNull(closed.CompletedAtUtc);
+        Assert.False(closed.Succeeded);
+        Assert.Null(closed.ResultJson);
+    }
+
+    [Fact]
+    public async Task A_switch_off_preview_keeps_the_30_minutes()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi();
+        await Upload(h, api, Off).Handle(new SubmitPreviewCommand(Stream.Null, "hum.webm"), default);
+        var row = h.Db.PreviewJobs.Single();
+
+        h.Clock.UtcNow = Now.AddMinutes(29);
+        await Settle(h, api, row);
+        Assert.Null(h.Db.PreviewJobs.AsNoTracking().Single().CompletedAtUtc);
+
+        h.Clock.UtcNow = Now.AddMinutes(31);
+        await Settle(h, api, row);
+        var closed = h.Db.PreviewJobs.AsNoTracking().Single();
+        Assert.NotNull(closed.CompletedAtUtc);
+        Assert.False(closed.Succeeded);
+    }
+
+    [Fact]
+    public async Task A_worker_webhook_resent_after_the_claim_changes_nothing()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi { Status = TranscriptionStatus.Done };
+        var jobId = await FinishedPreview(h, api);
+        var user = Seed(h);
+        Assert.Equal(jobId, (await Claim(h, user, jobId)).Value!.JobId);
+        var before = h.Db.TranscriptionJobs.AsNoTracking().Single();
+        var notifier = Substitute.For<ITranscriptionNotifier>();
+
+        // The worker was never answered 2xx for its callback and sends it again, with the whole result: the webhook finds
+        // the account's job now, settled and filed.
+        var reported = (await api.GetJobAsync(jobId)).Value;
+        var told = await Notify(h, api, notifier, before.Id, reported);
+
+        Assert.True(told.IsSuccess);
+        var after = h.Db.TranscriptionJobs.AsNoTracking().Single();
+        Assert.Equal(SongAccess.FreePart, after.Access);
+        Assert.Equal(before.TrialConsumedAtUtc, after.TrialConsumedAtUtc);
+        Assert.Equal(before.SettledAtUtc, after.SettledAtUtc);
+        Assert.Null(after.SongCreditConsumedAtUtc);
+        Assert.Single(h.Db.Transcriptions.AsNoTracking());
+        Assert.Empty(h.Push.Sent);
+        await notifier.DidNotReceiveWithAnyArgs().NotifyJobCompletedAsync(default, default!, default);
+    }
+
+    [Fact]
+    public async Task A_webhook_landing_between_the_claims_save_and_its_filing_files_and_tells_once()
+    {
+        using var h = new TestHarness(Now);
+        var api = new FakeApi { Status = TranscriptionStatus.Done };
+        var jobId = await FinishedPreview(h, api);
+        var user = Seed(h);
+        // The claim's save made the job; its filing has not run yet.
+        var preview = h.Db.PreviewJobs.Single();
+        var job = TranscriptionJob.FromPreview(user.Id, preview, SongAccess.FreePart, Now);
+        job.ConsumeTrial(Now);
+        h.Db.TranscriptionJobs.Add(job);
+        preview.Claim(user.Id, Now);
+        preview.ClaimedAs(job.Id);
+        preview.KeepResult(null, null);
+        h.Db.SaveChanges();
+        var notifier = Substitute.For<ITranscriptionNotifier>();
+        var reported = (await api.GetJobAsync(jobId)).Value;
+
+        await Notify(h, api, notifier, job.Id, reported);
+        await Notify(h, api, notifier, job.Id, reported); // and again
+        // The claim goes on to file it, after the webhooks: it finds the sheet already there.
+        h.Db.ChangeTracker.Clear();
+        var made = h.Db.TranscriptionJobs.Single();
+        await LibraryFiling.FileAsync(h.Db, h.QuotaGate, h.Clock, h.Backing, made,
+            TranscriptionResultCache.Deserialize(made.ResultJson!)!, default);
+
+        var after = h.Db.TranscriptionJobs.AsNoTracking().Single();
+        Assert.Equal(SongAccess.FreePart, after.Access);
+        Assert.Equal(Now, after.TrialConsumedAtUtc);
+        Assert.Single(h.Db.Transcriptions.AsNoTracking());
+        Assert.Single(h.Push.Sent);
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    private static Task<Result> Settle(TestHarness h, FakeApi api, PreviewJob row)
+    {
+        h.Db.ChangeTracker.Clear(); // each sweep is a request of its own
+        return new SettlePreviewJobCommandHandler(h.Db, api, h.Clock, Substitute.For<IJobEvents>(), h.QuotaGate, h.Backing)
+            .Handle(new SettlePreviewJobCommand(row.Id), default);
+    }
+
+    private static Task<Result> Notify(
+        TestHarness h, FakeApi api, ITranscriptionNotifier notifier, Guid jobRowId, TranscriptionJobDto reported)
+    {
+        h.Db.ChangeTracker.Clear();
+        return new NotifyTranscriptionReadyCommandHandler(h.Db, api, h.Clock, h.Push, notifier, h.WebPush, h.QuotaGate, h.Backing)
+            .Handle(new NotifyTranscriptionReadyCommand(jobRowId, reported), CancellationToken.None);
+    }
 
     private static async Task<string> FinishedPreview(TestHarness h, FakeApi api, string device = Browser)
     {
