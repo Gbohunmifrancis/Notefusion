@@ -2206,6 +2206,8 @@
       };
       current = { jobId: null, kind: "library", source: null, result: result, startedAt: Date.now(), savedId: t.id, title: t.title, shareToken: t.shareToken || null, lyrics: t.lyrics || "", semitones: 0,
         transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true, proFeatures: t.proFeatures,
+        // Pay per song: what of it shows, and the job Unlock this song unlocks (never current.jobId: that is a running job's).
+        access: t.access || null, unlockJobId: t.sourceJobId || null,
         // Who the song is by (the PDF's "By …"): kept on the sheet, or typed here this session before the PUT landed.
         artist: t.artist || pdfArtistAsked[t.id] || null };
       resultReturnView = viewNow;
@@ -2934,7 +2936,12 @@
    * "choir" (My choir's links) opens on the choir plans rather than on their folded row. `want` is a plan's id or code
    * picked on the pricing page: that plan is the one chosen here.
    */
+  // The plans' own lead, read once as the page loads: Unlock this song writes its own line there, and may open first.
+  var UPGRADE_LEAD = $("upgrade-lead") ? $("upgrade-lead").textContent : "";
   function openUpgrade(reason, why, want) {
+    // The dialog as Unlock this song left it: back to the plans' own words.
+    if ($("upgrade-panel").classList.contains("is-unlock")) $("upgrade-lead").textContent = UPGRADE_LEAD;
+    $("upgrade-panel").classList.remove("is-unlock");
     track("Opened plans");
     track("Plans viewed", "app"); // the checkout funnel's top step (CheckoutSteps in the API)
     // A refusal's own sentence ("back Friday at 6pm…") heads the dialog; the sales line steps aside for it.
@@ -3065,7 +3072,7 @@
   $("upgrade-account").addEventListener("click", function () { hide($("upgrade-panel")); setView("account"); });
   /** The pricing page sends a plan id along: once signed in, open its checkout without another click. */
   function autoCheckout(planId) {
-    Promise.all([request("/api/billing/plans"), request("/api/billing/plans/single").catch(function () { return []; })]).then(function (lists) {
+    Promise.all([request("/api/billing/plans"), request("/api/billing/plans/single?packs=true").catch(function () { return []; })]).then(function (lists) {
       var plan = (lists[0] || []).concat(lists[1] || []).find(function (p) { return String(p.id) === String(planId) || p.code === planId; });
       if (!plan) {
         // The pricing page prices by where the browser is; an account buys at its own country's prices. A plan from
@@ -3124,6 +3131,28 @@
   // ── App view ─────────────────────────────────────────────────────────────
   function isPro() { return !!(sub && sub.isActive); }
   /**
+   * Pay per song (the server's Pricing:PayPerSong, sent as sub.payPerSong) for a free account: one free take a month shows
+   * its first 30 seconds, every other take waits behind Unlock this song (assets/song-access.js). Off, every screen reads
+   * as it did.
+   */
+  function payPerSong() { return !!(sub && sub.payPerSong) && !isPro(); }
+  /** The sheet showing's access ("legacy" when the API said nothing of it: before the switch, or with it off). */
+  function songState() { return window.NfSongAccess && current ? window.NfSongAccess.state({ access: current.access }) : "legacy"; }
+  /** A sheet short of its song for this account: the month's free part or a locked take. */
+  function songCut() { return !guest && !isPro() && (songState() === "freePart" || songState() === "locked"); }
+  /**
+   * A song this free account unlocked with a credit (or the sheet its one Trim made): its sheet opens the four parts, the
+   * kit, MIDI, MusicXML and the backing, for it alone. The server says so (access.extrasOpen); a sheet whole for another
+   * reason (made while Pro by a member who lapsed) keeps today's rules.
+   */
+  function songUnlocked() { return !guest && !isPro() && !!window.NfSongAccess && !!current && window.NfSongAccess.extrasOpen(current.access); }
+  /** That song's one Trim, while unused (access.trimAvailable); after it Trim is Pro's, as today. */
+  function songTrimOpen() { return !guest && !isPro() && !!window.NfSongAccess && !!current && window.NfSongAccess.trimAvailable(current.access); }
+  /** No PDF of a cut or rough sheet (pay per song); a legacy sheet's PDF is free with the mark, as before. */
+  function pdfLocked() { return songCut() || (!guest && !isPro() && songState() === "rough"); }
+  /** Song credits held and not yet spent (bought one at a time or in fives). */
+  function songCredits() { return !isPro() && sub ? (sub.songCredits || 0) : 0; }
+  /**
    * Playback and Learn my part are Pro's (and the piano's play-along). A free account's trial transcriptions and the
    * ones it bought keep them: the API says so per sheet (proFeatures). A visitor's 30-second preview is never locked,
    * and a sheet the API said nothing about (a choir's, an older answer) is not either.
@@ -3133,6 +3162,9 @@
   function pitchLocked() {
     closeTool(); closeFull();
     track("Tapped locked playback");
+    // A cut sheet's playback comes with the song: Unlock this song, under it.
+    if (songCut()) { startUnlock(); return; }
+    if (payPerSong()) { openUpgrade("locked", "Playback and Learn my part are Pro's, and come with every song you unlock."); return; }
     openUpgrade("locked", (trialTotal() === 1 ? "Playback and Learn my part are Pro. Your first transcription has them" : "Playback and Learn my part are Pro. Your first " + trialTotal() + " transcriptions have them") + ", and so does a song you buy.");
   }
   /** The trial: a free account's first transcriptions, each with everything Pro has (FreeTrial in the API). */
@@ -3154,11 +3186,16 @@
     if (isPro()) return { label: "Songs this month", left: sub.songCreditsRemaining, total: sub.songCreditsTotal, unit: "left" };
     if (trialLeft() > 0) return { label: "Your trial", left: trialLeft(), total: trialTotal(), unit: "left", trial: true };
     var f = window.NfFreeWeek.free(sub);
-    return { label: "Free this week", left: f.left, total: f.total, unit: "left", back: f.back };
+    return { label: f.month ? "Free take this month" : "Free this week", left: f.left, total: f.total, unit: "left", back: f.back, month: !!f.month };
   }
   /** The free meter's second line: when they come back, and any bought songs beside them. */
   function freeNote(u) {
     if (u.trial) return "Everything Pro has, songs included · then " + window.NfFreeWeek.free(sub).total + " free a week";
+    // Pay per song: the month's free take, then the songs held to unlock.
+    if (u.month) {
+      var credits = songCredits();
+      return (window.NfSongAccess ? window.NfSongAccess.freeTakeLine(sub) || "" : "") + (credits > 0 ? " · " + credits + " song" + (credits === 1 ? "" : "s") + " to unlock" : "");
+    }
     var bought = boughtLeft();
     return "Resets " + u.back + (bought > 0 ? " · " + bought + " bought song" + (bought === 1 ? "" : "s") + " left" : "");
   }
@@ -3168,7 +3205,7 @@
   /** A free account's bought songs not yet used: each one can be a whole linked song. */
   function boughtLeft() { return !isPro() && sub ? (sub.boughtTranscriptionsRemaining || 0) : 0; }
   /** The next transcription is the week's free one (the trial and Pro come first), which reads its first minute. */
-  function freeWeekNext() { return !!sub && !isPro() && trialLeft() <= 0 && window.NfFreeWeek.free(sub).left > 0; }
+  function freeWeekNext() { return !!sub && !isPro() && !sub.payPerSong && trialLeft() <= 0 && window.NfFreeWeek.free(sub).left > 0; }
   function fillMeter(el, u) { el.style.width = u && u.total > 0 ? Math.max(0, Math.min(100, (u.left / u.total) * 100)) + "%" : "0%"; }
 
   function renderWho() {
@@ -3329,15 +3366,58 @@
       // A recording that did not get in last time (a closed tab, a lost connection) is offered again.
       if (!readCheckout()) readKeptTake().then(function (k) { if (k && !submitting) offerResend(k, "A recording from earlier didn't send. It's kept on this browser.", "info"); });
       syncPush();
-      if (previewId) {
-        // The preview that brought this person here is now theirs: the funnel's conversion.
-        request("/api/preview/jobs/" + encodeURIComponent(previewId) + "/claim", { method: "POST" }).catch(function () { /* best effort */ });
-        keepPreviewJob = previewId;
-        if (wasGuest && current && current.result) { showResult(current.result); keepClaimedPreview(); }
-        else if (!current) startJob({ jobId: previewId, stage: "transcribing" }, "preview");
-      }
+      if (previewId) claimPreview(previewId, wasGuest);
     }, function () { holdShell(false); showAuth(); });
   }
+
+  /**
+   * The preview that brought this person here is now theirs: the funnel's conversion. With pay per song the claim answers
+   * the job it became ({ jobId }: the account's take, its month's free one or locked), opened as any job is (/app?job=<id>);
+   * before it (204), the preview's own sheet is shown and kept as it always was. A visitor's take kept past 30 days is gone
+   * (PREVIEW_NO_LONGER_AVAILABLE), said in the API's words.
+   */
+  function claimPreview(id, wasGuest) {
+    keepPreviewJob = id;
+    function asBefore() {
+      if (wasGuest && current && current.result) { showResult(current.result); keepClaimedPreview(); }
+      else if (!current) startJob({ jobId: id, stage: "transcribing" }, "preview");
+    }
+    request("/api/preview/jobs/" + encodeURIComponent(id) + "/claim", { method: "POST" }).then(function (got) {
+      if (!got || !got.jobId) { asBefore(); return; }
+      // Filed in the Library by the server as the account's own take: nothing for keepClaimedPreview to save.
+      keepPreviewJob = null; previewId = null; dropParam("preview");
+      try { localStorage.removeItem("nf.web.previewHidden"); } catch (e) { /* private mode */ }
+      hide($("hidden-ready"));
+      if (current && current.jobId === got.jobId) { stopFollowing(); current = null; }
+      track("Unlock: claimed take");
+      openJob(got.jobId);
+    }, function (err) {
+      if (err && err.code === "PREVIEW_NO_LONGER_AVAILABLE") {
+        keepPreviewJob = null; previewId = null; dropParam("preview");
+        try { localStorage.removeItem("nf.web.previewHidden"); } catch (e) { /* private mode */ }
+        hide($("hidden-ready"));
+        if (current && current.preview) { stopFollowing(); current = null; hide($("progress")); }
+        alertIn($("app-alert"), "info", err.message);
+        return;
+      }
+      asBefore(); // best effort, as before
+    });
+  }
+  /** A visitor's take is ready but shown only to an account: "Your song is ready. Sign up free to see it." */
+  function showHiddenReady() {
+    hide($("progress"));
+    announce("ready");
+    track("Preview ready", "hidden");
+    // The try box says so next time (assets/preview.js), with the way back to this take.
+    try { localStorage.setItem("nf.web.previewUsed", "1"); localStorage.setItem("nf.web.previewHidden", previewId || ""); } catch (e) { /* private mode */ }
+    hide($("guest-bar")); // the card carries the sign-up
+    show($("hidden-ready"));
+    rise($("hidden-ready"));
+    window.scrollTo({ top: 0, behavior: glide() });
+    $("hidden-ready-signup").focus();
+  }
+  $("hidden-ready-signup").addEventListener("click", function () { track("Unlock: hidden sign-up"); openAuth("register"); });
+  $("hidden-ready-signin").addEventListener("click", function () { openAuth("login"); });
 
   /** A visitor with a preview and no account: the app, read-only, with the sign-up card ready. */
   function startGuest() {
@@ -3392,6 +3472,8 @@
   function allowanceLine(maxSeconds) {
     var fmt = window.NfRangePicker.formatTime;
     if (guest) return maxSeconds + " s preview — sign up for a minute, Pro for six";
+    // Pay per song: every take is read whole; what shows is the free part or nothing until it is unlocked.
+    if (payPerSong()) return "up to " + fmt(maxSeconds) + (sub.freeTakeAvailable ? " — this month's free take shows its first 30 seconds" : " — its sheet opens with Unlock this song");
     if (!isPro() && maxSeconds > 60 && trialLeft() > 0) return "up to " + fmt(maxSeconds) + " — one of your trial songs";
     if (!isPro() && maxSeconds > 60 && boughtLeft() > 0) return "up to " + fmt(maxSeconds) + " — uses the song you bought";
     return isPro() || maxSeconds > 60 ? "up to " + fmt(maxSeconds) + " on Pro" : "up to " + fmt(maxSeconds) + " on a free account — Pro gets six minutes";
@@ -3575,7 +3657,7 @@
    * Whether a recording with instruments is open to this account: Pro, or a free account with a bought song
    * left (the free weekly ones are hums and recordings). A guest's preview is as before.
    */
-  function songsOpen() { return guest || !sub || isPro() || trialLeft() > 0 || boughtLeft() > 0; }
+  function songsOpen() { return guest || !sub || isPro() || payPerSong() || trialLeft() > 0 || boughtLeft() > 0; }
   /** "Beats in a bar" (assets/meter.js): the meter to send, or null for Not sure. Not kept between songs. */
   function chosenMeter() { return window.NfMeter ? window.NfMeter.chosen($("meter")) : null; }
   function resetMeter() { if (window.NfMeter) window.NfMeter.reset($("meter")); }
@@ -3633,6 +3715,17 @@
         why: "Song links and recordings with instruments use one of your " + total + " songs a month. A song is used only when it finishes: one that fails costs nothing" + kept +
           " Hummed tunes, chords and unaccompanied choirs are free. Your songs reset on " + resetDay("long") + "."
       };
+    }
+    // Pay per song: every take runs; the month's free take shows its first 30 seconds, the rest wait behind Unlock this
+    // song. Past the day's 3 locked takes, the next waits for tomorrow (BILLING_LOCKED_TAKES_LIMIT on the server too).
+    if (sub.payPerSong) {
+      var A = window.NfSongAccess, credits = songCredits();
+      var how = "Every take is written out in full. This month's free take shows its first " + (sub.freeTakeSeconds || 30) +
+        " seconds; any other take waits behind Unlock this song, which uses a song you buy (one, or five at a time). Nothing is spent when you send it.";
+      if (sub.freeTakeAvailable) return { text: "Free take \u00b7 first " + (sub.freeTakeSeconds || 30) + " seconds shown", why: how };
+      var capped = A && A.lockedLimitLine(sub);
+      if (capped) return { text: "3 songs sent today", out: true, capped: true, say: capped + ".", why: capped + ". " + how };
+      return { text: credits > 0 ? credits + " song" + (credits === 1 ? "" : "s") + " to unlock" : "Unlock it when it's ready", why: (A ? A.freeTakeLine(sub) + ". " : "") + how };
     }
     if (link) {
       var bought = boughtLeft();
@@ -3739,6 +3832,8 @@
           var still = studioCost();
           if (!still || !still.out || isPro()) return submitAudio(file, name, fromMic, false, undefined, true, sheet, win);
           keepTake(file, name, fromMic, chosenMeter(), win);
+          // The day's locked takes are sent: nothing to buy, it goes tomorrow (pay per song).
+          if (still.capped) { alertIn($("app-alert"), "info", still.say + " Your recording is kept on this browser."); return; }
           openUpgrade("limit", still.text + ". Your recording is kept, and goes once it's paid for.");
         });
       }
@@ -3747,7 +3842,7 @@
     // choose which minutes (assets/long-song.js). A sheet is a page, not a recording; a take with its window
     // already chosen is not asked again.
     if (!win && !sheet && !longChecked && window.NfLongSong) {
-      var limit = window.NfLongSong.limitFor({ guest: guest, isPro: isPro(), trialLeft: trialLeft(), boughtLeft: boughtLeft() });
+      var limit = window.NfLongSong.limitFor({ guest: guest, isPro: isPro() || payPerSong(), trialLeft: trialLeft(), boughtLeft: boughtLeft() });
       checkingLong = true;
       return audioDuration(file).then(function (dur) {
         checkingLong = false;
@@ -3996,7 +4091,7 @@
       openUpgrade("limit", text);
       return;
     }
-    if (err.code === "BILLING_SONG_CREDITS_EXHAUSTED") { alertIn($("app-alert"), "info", text); return; }
+    if (err.code === "BILLING_SONG_CREDITS_EXHAUSTED" || err.code === "BILLING_LOCKED_TAKES_LIMIT") { alertIn($("app-alert"), "info", text); return; }
     if (err.code === "PREVIEW_LIMIT_REACHED") { alertIn($("app-alert"), "info", text); openAuth("register"); return; }
     sfx.play("error");
     alertIn($("app-alert"), "danger", text);
@@ -4478,10 +4573,22 @@
       current.failures = 0; hide($("p-offline"));
       render(job);
       var status = String(job.status || "").toLowerCase();
+      // Pay per song: a visitor's take is written out but shown only to an account (the answer carries no sheet).
+      if (job.hidden && current.preview) {
+        $("p-title").textContent = "Writing out your song…";
+        $("home-sub").textContent = "Your song is being written out. Sign up free to see it when it's ready.";
+        if (status === "done") {
+          stopFollowing();
+          if (guest) showHiddenReady();
+          else claimPreview(jobId); // signed in meanwhile: the claim makes it this account's take
+          return;
+        }
+      }
       if (status === "done" && job.result) {
         stopFollowing();
         current.result = job.result;
         current.proFeatures = job.proFeatures;
+        current.access = job.access || null;
         // Filed in the Library the moment it finished (LibraryFiling): the page says so, and Save keeps the edits made
         // here by replacing that copy. Seeing it counts as opening it, as on the phone.
         if (!guest && job.savedId) {
@@ -4585,6 +4692,12 @@
         if (current && current.savedId) request("/api/library/" + current.savedId + "/notes", { method: "PUT", body: { notes: result.notes, musicXml: result.musicXml } }).catch(function () { /* the fix still shows; Save keeps it */ });
       }
     }
+    // A pay-per-song sheet with notes and no staff of its own (the server sends none past a cut): one is
+    // written from the notes it has, as Fix a note writes it (assets/musicxml.js).
+    if (!result.musicXml && songState() !== "legacy" && (result.notes || []).length && window.NfMusicXml) {
+      result = Object.assign({}, result, { musicXml: window.NfMusicXml.build(result.notes, result.key, result.timeSignature, result.tempo) || "" });
+      if (current) current.result = result;
+    }
     var chips = $("r-chips");
     chips.innerHTML = "";
     [result.key, result.tempo + " BPM", result.timeSignature].forEach(function (text) {
@@ -4596,7 +4709,9 @@
     renderWeak(result);
     renderReview(result);
     var trunc = $("r-truncated");
-    if (result.source && result.source.preview && result.source.notice) {
+    if (songCut()) {
+      hide(trunc); // the bar under the sheet says what is hidden
+    } else if (result.source && result.source.preview && result.source.notice) {
       alertIn(trunc, "info", result.source.notice);
     } else if (result.truncated && src && src.startSeconds != null) {
       alertIn(trunc, "info", "The part you picked was longer than " + (guest ? "30 seconds" : isPro() ? "six minutes" : "a minute") + ", so only its first " + (guest ? "30 seconds" : isPro() ? "six minutes" : "minute") + " transcribed.");
@@ -4630,7 +4745,8 @@
 
     isPro() ? hide($("r-watermark")) : show($("r-watermark"));
     // A free sheet's way to Pro is one row under it; the plans themselves are the dialog's.
-    isPro() ? hide($("r-upgrade")) : (renderUnlock(result), show($("r-upgrade")));
+    isPro() || songCut() ? hide($("r-upgrade")) : (renderUnlock(result), show($("r-upgrade")));
+    renderSongBar();
     renderVerdict();
     hide($("upgrade-panel"));
     // Four parts are written on request, never assumed: the tab appears once they exist (a saved
@@ -4651,7 +4767,7 @@
     if ($("r-staff").classList.contains("hidden") && $("r-solfa").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
     [$("dl-pdf"), $("dl-xml"), $("dl-midi"), $("dl-backing")].forEach(function (b) {
       var text = b.textContent.trim();
-      b.innerHTML = (b.id === "dl-pdf" ? '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>' : "") + text + (isPro() || b.id === "dl-pdf" ? "" : ' <svg class="ic lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg>');
+      b.innerHTML = (b.id === "dl-pdf" ? '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg>' : "") + text + (isPro() || (b.id === "dl-pdf" ? !pdfLocked() : songUnlocked()) ? "" : ' <svg class="ic lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg>');
     });
 
     // A guest reads and rehearses; saving, sharing, transposing, singing and downloads are the account's.
@@ -5940,11 +6056,12 @@
   function rise(el) { el.classList.remove("rise"); void el.offsetWidth; el.classList.add("rise"); }
   // While a job runs or a sheet is showing, the greeting and the studio fold away: the work is the page.
   function syncFocus() {
-    var on = !$("progress").classList.contains("hidden") || !$("result").classList.contains("hidden");
+    var on = !$("progress").classList.contains("hidden") || !$("result").classList.contains("hidden") || !$("hidden-ready").classList.contains("hidden");
     document.body.classList.toggle("is-focus", on);
   }
   new MutationObserver(syncFocus).observe($("progress"), { attributes: true, attributeFilter: ["class"] });
   new MutationObserver(syncFocus).observe($("result"), { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(syncFocus).observe($("hidden-ready"), { attributes: true, attributeFilter: ["class"] });
   /** Back to the studio for another one. The sheet is kept in the library (or is the guest's preview). */
   function newTranscription() {
     if (follow) return; // a job still running keeps its card
@@ -5991,7 +6108,8 @@
     openToolId = id; toolReturn = opener || null;
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
-    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && freeHarmonyLeft()) && !(id === "sing" && learnMyPartTaste());
+    var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked())) && !(id === "sing" && learnMyPartTaste()) &&
+      !(id === "kit-section" && songUnlocked()) && !(id === "trim-section" && songTrimOpen());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -6022,6 +6140,8 @@
       var id = b.getAttribute("data-tool");
       // "Four parts" on a sheet that has them goes to the parts; the pop-up is only for writing them.
       if (id === "harmony" && current && P.action(current.result) === "show") { revealParts(); return; }
+      // The parts, the kit and Trim come with the song: on a cut sheet, Unlock this song.
+      if (songCut() && (id === "harmony" || id === "kit-section" || id === "trim-section")) { startUnlock(); return; }
       if ((id === "practice" || id === "rehearse") && playLocked() && !learnMyPartTaste()) {
         // The week's free session is spent on this sheet: say when it comes back, not just that it is Pro's.
         if (!isPro() && current && current.proFeatures === false && sub && !sub.freeLearnMyPartAvailable) {
@@ -6095,6 +6215,9 @@
         var lock = b.querySelector(".act-lock");
         if (lock) lock.classList.toggle("hidden", !locked);
       }
+      // The rehearsal kit and Trim are Pro's; the kit a song unlocked with a credit too, and Trim while its one is unused.
+      if (id === "kit-section") b.classList.toggle("act-pro", !songUnlocked());
+      if (id === "trim-section") b.classList.toggle("act-pro", !songTrimOpen());
       // Mark my singing is Pro's, except the week's free session on the weekly free sheet.
       if (id === "sing") {
         var locked = !isPro() && !learnMyPartTaste();
@@ -6105,7 +6228,7 @@
     });
     label($("play"), playLocked() ? "lock" : "play", "Play");
     $("play").setAttribute("aria-label", playLocked() ? "Play (Pro)" : "Play");
-    playLocked() ? show($("r-play-locked")) : hide($("r-play-locked"));
+    playLocked() && !songCut() ? show($("r-play-locked")) : hide($("r-play-locked"));
   }
   /** A Pro-only action, from anywhere: close the pop-up and open the plans (a guest is asked to sign up first). */
   function pitchPro() {
@@ -6135,6 +6258,86 @@
   }
   $("r-upgrade").addEventListener("click", function () { track("Pro row"); openUpgrade(); });
 
+  // ── Unlock this song (pay per song): one bar under a cut sheet's last note ──────────────────────────────────────
+  // The free part says how much more there is; a locked take shows the bar alone, with its title and length. A song
+  // credit unlocks it at once; with none, the one song (and the five-song pack beside it) are bought for it, the
+  // checkout naming the job so the payment unlocks it. Pro is the quieter way beside it.
+  var unlockShownFor = null;
+  function unlockJob() { return current ? current.jobId || current.unlockJobId || null : null; }
+  function renderSongBar() {
+    var A = window.NfSongAccess, bar = $("r-unlock"), cut = songCut();
+    $("result").classList.toggle("is-song-locked", cut && songState() === "locked");
+    if (!cut || !A) { hide(bar); return; }
+    var a = current.access, total = (a.freeSeconds || 0) + (a.hiddenSeconds || 0);
+    var locked = songState() === "locked";
+    $("unlock-head").textContent = locked
+      ? ($("r-title").textContent || "Your recording") + (total >= 1 ? " · " + A.clock(total) : "")
+      : "That's the first " + A.clock(a.freeSeconds) + (total >= 1 ? " of " + A.clock(total) : "");
+    $("unlock-line").textContent = A.unlockLine(a);
+    var credits = songCredits();
+    $("unlock-note").textContent = credits > 0 ? "Uses 1 of your " + credits + " song" + (credits === 1 ? "" : "s") + " to unlock." : "";
+    $("unlock-note").classList.remove("is-error");
+    $("unlock-go").disabled = !unlockJob();
+    show(bar);
+    var key = unlockJob() || (current && current.savedId) || "";
+    if (unlockShownFor !== key) { unlockShownFor = key; track("Unlock: shown", songState()); }
+  }
+  /** The tap: a credit when there is one, else the one song and the pack, bought for this job. */
+  function startUnlock() {
+    closeTool(); closeFull();
+    var jobId = unlockJob();
+    track("Unlock: tap", songCredits() > 0 ? "credit" : "buy");
+    if (!jobId) { openUpgrade(); return; } // a sheet with no job behind it: Pro is the way
+    if (songCredits() > 0) { spendCredit(jobId); return; }
+    openUnlockPlans(jobId);
+  }
+  function spendCredit(jobId) {
+    var btn = $("unlock-go"), was = btn.innerHTML, note = $("unlock-note");
+    btn.disabled = true; btn.textContent = "Unlocking…";
+    request("/api/transcriptions/jobs/" + encodeURIComponent(jobId) + "/unlock", { method: "POST" }).then(function (job) {
+      track("Unlock: credit");
+      sfx.play("saved");
+      showToast("Unlocked: the whole song.");
+      showUnlocked(jobId, job);
+      refreshUsage();
+    }, function (err) {
+      // The credits were spent meanwhile (another tab, the phone): buy it instead.
+      if (err && err.code === "BILLING_NO_SONG_CREDITS") { refreshUsage(); openUnlockPlans(jobId); return; }
+      note.textContent = (err && err.message) || "That didn't go through. Check your connection and try again.";
+      note.classList.add("is-error");
+    }).then(function () { btn.disabled = false; btn.innerHTML = was; });
+  }
+  /**
+   * The song unlocked: its sheet again, whole. `job` is the unlock's own answer when there is one; otherwise it is read.
+   * A sheet opened from the Library is opened again from it.
+   */
+  function showUnlocked(jobId, job) {
+    libraryCache = null;
+    if (current && !current.jobId && current.unlockJobId === jobId && current.savedId) { openSaved(current.savedId); return; }
+    if (!current || current.jobId !== jobId) { openJob(jobId); return; }
+    var got = job && job.result ? Promise.resolve(job) : request("/api/transcriptions/jobs/" + encodeURIComponent(jobId) + "?backing=false");
+    got.then(function (j) {
+      if (!current || current.jobId !== jobId || !j || !j.result) return;
+      current.result = j.result; current.proFeatures = j.proFeatures; current.access = j.access || null;
+      showResult(j.result);
+    }).catch(function () { /* the next open reads it whole */ });
+  }
+  /** The plans for this one song: the song chosen, the five-song pack beside it; the checkout carries the job. */
+  function openUnlockPlans(jobId) {
+    track("Opened plans", "unlock");
+    track("Plans viewed", "app");
+    $("upgrade-title-text").textContent = "Unlock this song";
+    hide($("upgrade-reason"));
+    var line = current && window.NfSongAccess ? window.NfSongAccess.unlockLine(current.access) : null;
+    $("upgrade-lead").textContent = line ? line + ", yours for good." : "The whole song, its playback and the parts, yours for good.";
+    show($("upgrade-lead"));
+    $("upgrade-panel").classList.add("is-unlock");
+    show($("upgrade-free")); hide($("upgrade-pro"));
+    loadPlans($("upgrade-panel"), $("plans-standalone"), { single: true, unlockJobId: jobId });
+  }
+  $("unlock-go").addEventListener("click", startUnlock);
+  $("unlock-pro").addEventListener("click", function () { track("Unlock: Pro instead"); openUpgrade(); });
+
   // ── How did it come out? Asked under every fresh transcription ──────────
   // One tap; "close" or "off" then asks what was off. The answer goes to the API as a "transcription"
   // verdict with the job id, so the engine's misses can be found again. Answered jobs are remembered on
@@ -6151,6 +6354,7 @@
     var box = $("r-verdict");
     // Only a fresh job of a signed-in account: a guest cannot send it, and a saved sheet was judged already.
     if (guest || !current || !current.jobId || current.kind === "library") { hide(box); return; }
+    if (songCut() && songState() === "locked") { hide(box); return; } // nothing to judge until it is unlocked
     verdictPick = null; issuePick = null;
     $("verdict-more").hidden = true; $("verdict-note").value = ""; hide($("verdict-testimonial"));
     hide($("verdict-thanks"));
@@ -6532,17 +6736,18 @@
    */
   /** The harmony card's label and note: "free once" for a free account that still has it. */
   function renderHarmonyOffer() {
-    var free = freeHarmonyLeft();
+    // A song unlocked with a credit has its four parts with it (pay per song): the free one is not spent on it.
+    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
     $("harmony-add").innerHTML = '<svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg>' + (free ? "Write the four parts (1 free)" : "Write the four parts");
     $("harmony-free-note").classList.toggle("hidden", !free);
-    // The "Four parts" action shows no lock while the free one is left.
-    document.body.classList.toggle("has-free-harmony", free);
+    // The "Four parts" action shows no lock while the free one is left, or on an unlocked song.
+    document.body.classList.toggle("has-free-harmony", free || unlocked);
   }
   $("harmony-add").addEventListener("click", function () {
-    var free = freeHarmonyLeft();
-    track("Asked for harmony", free ? "free try" : null);
+    var unlocked = songUnlocked(), free = freeHarmonyLeft() && !unlocked;
+    track("Asked for harmony", free ? "free try" : unlocked ? "unlocked song" : null);
     if (guest) { openAuth("register"); return; }
-    if (!isPro() && !free) { openUpgrade(); return; }
+    if (!isPro() && !free && !unlocked) { openUpgrade(); return; }
     if (!current || !current.result) return;
     var r = current.result;
     if (P.hasParts(r)) { revealParts(); return; }
@@ -6564,14 +6769,17 @@
    * "Four parts" pop-up and the rehearsal kit both write them here.
    */
   function harmoniseCurrent() {
-    var r = current.result, owner = current;
-    return request("/api/transcriptions/harmonise", { method: "POST", body: { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] } })
+    var r = current.result, owner = current, unlocked = songUnlocked();
+    var body = { key: r.key, tempoBpm: Math.round(r.tempo || 0), timeSignature: r.timeSignature, notes: r.notes || [] };
+    // An unlocked song names its job: the server writes the parts from that song's own notes and spends no free one.
+    if (unlocked && unlockJob()) body.jobId = unlockJob();
+    return request("/api/transcriptions/harmonise", { method: "POST", body: body })
       .then(function (written) {
         if (current !== owner || current.result !== r) return null; // another sheet opened meanwhile
         if (!written || !P.hasParts(written)) return false;
         r.parts = written.parts; r.partsMusicXml = written.partsMusicXml || "";
-        // The free one is spent now: the next sheet's button goes to the plans.
-        if (!isPro() && sub) { sub.freeHarmonyAvailable = false; track("Used free harmony"); }
+        // The free one is spent now (never on an unlocked song): the next sheet's button goes to the plans.
+        if (!isPro() && sub && !body.jobId) { sub.freeHarmonyAvailable = false; track("Used free harmony"); }
         showParts(r); setupRehearsal(r); setupSing(r); setupPractice(r);
         show($("tab-parts")); syncActions();
         sfx.play("saved");
@@ -6675,6 +6883,8 @@
     take.fields.forEach(function (f) { form.append(f[0], f[1]); });
     form.append("startSeconds", String(win.start));
     form.append("endSeconds", String(win.end));
+    // A song unlocked with a credit is trimmed once, free: the server checks it against this job.
+    if (songTrimOpen()) form.append("trimOfJobId", jobId);
     var at = epoch;
     track("Trim: sent");
     return upload("/api/transcriptions", form, { headers: { "Idempotency-Key": window.NfTrimWindow.sendKey(jobId, win) } })
@@ -7028,7 +7238,7 @@
     return function () {
       if (!current || !current.result) return;
       if (guest) { openAuth("register"); return; }
-      if (!isPro()) { pitchPro(); return; }
+      if (!isPro() && !songUnlocked()) { pitchPro(); return; }
       fn(current.result);
     };
   }
@@ -7068,7 +7278,7 @@
   $("dl-backing").addEventListener("click", function () {
     if (!current || !current.result || !backingDownloadable()) return;
     if (guest) { openAuth("register"); return; }
-    if (!isPro()) { track("Tapped locked backing download"); pitchPro(); return; }
+    if (!isPro() && !songUnlocked()) { track("Tapped locked backing download"); pitchPro(); return; }
     var name = safeName($("r-title").textContent) + "-backing.mp3";
     function save(bytes) {
       track("Downloaded backing");
@@ -7089,6 +7299,8 @@
   $("dl-pdf").addEventListener("click", function () {
     if (!current || !current.result) return;
     if (guest) { openAuth("register"); return; }
+    // Pay per song: a cut sheet's PDF comes with the song; a rough one's with Pro.
+    if (pdfLocked()) { track("Tapped locked PDF"); if (songCut()) startUnlock(); else pitchPro(); return; }
     askArtist(makePdf);
   });
   function makePdf() {
@@ -7527,6 +7739,9 @@
    * /api/billing/plans/single: an older copy of this page labels every plan in the main list "Monthly".
    */
   function isSinglePlan(plan) { return plan.interval === "single"; }
+  /** Pay per song's pack: five songs to unlock in one payment (PlanDto.songs; listed only while the switch is on). */
+  function isSongPack(plan) { return isSinglePlan(plan) && (plan.songs || 1) > 1; }
+  function isOneSong(plan) { return isSinglePlan(plan) && !isSongPack(plan); }
   /** 100 Notes credits (GET /api/billing/plans/notes, Pro members only): bought from the Notes view, never in the plans. */
   function isNotesPlan(plan) { return plan.interval === "notesPack"; }
   /** The Christmas carol pack (GET /api/billing/plans/carols, an account without every carol): bought from Carols alone. */
@@ -7550,7 +7765,7 @@
     // The one-song purchase, for a free account only; a failure there leaves Pro on sale.
     var ps = !(opts.single && !isPro()) ? Promise.resolve([])
       : singlePlansCache ? Promise.resolve(singlePlansCache)
-      : request("/api/billing/plans/single").then(function (list) { singlePlansCache = list || []; return singlePlansCache; }, function () { return []; });
+      : request("/api/billing/plans/single?packs=true").then(function (list) { singlePlansCache = list || []; return singlePlansCache; }, function () { return []; });
     // The offer's answer, when one is on its way, so the plans open at the prices that apply (offerSettled).
     Promise.all([p, pc, ps, offerSettled()]).then(function (all) {
       if (lastPlans && lastPlans.grid !== grid) return; // other plans were opened meanwhile
@@ -7558,8 +7773,12 @@
       grid.innerHTML = "";
       grid.classList.add("plan-picker");
       // An API from before the split still lists it in the main list; either way it is shown as one song.
-      var single = opts.single && !isPro() ? ((all[2] || []).find(isSinglePlan) || plans.find(isSinglePlan) || null) : null;
+      var single = opts.single && !isPro() ? ((all[2] || []).find(isOneSong) || plans.find(isOneSong) || null) : null;
+      // Pay per song: five songs at once, listed beside the one song (only while the server's switch is on).
+      var pack = opts.single && !isPro() ? ((all[2] || []).find(isSongPack) || null) : null;
       plans = plans.filter(function (x) { return !isSinglePlan(x); });
+      // Unlock this song: the one song chosen and the pack beside it, nothing else (Pro is the bar's own "or get Pro").
+      if (opts.unlockJobId) plans = [];
       if (!plans.length && !single && !choirPlans.length) {
         grid.textContent = "No plan is available for your region yet. Email ";
         var mail = document.createElement("a"); mail.href = "mailto:hello@notefusion.studio"; mail.textContent = "hello@notefusion.studio";
@@ -7575,6 +7794,7 @@
         ? window.NfProFirst.proFirst(plans.concat([single]), { monthlyAmountMinor: monthly ? offerFor(monthly) || 0 : 0 })
         : null;
       if (pf && !pf.applies) pf = null;
+      if (opts.unlockJobId) pf = null;
       if (pf) monthly = pf.monthly;
       var monthlyFirst = !!monthly && (!!pf || String(monthly.currency).toUpperCase() === "NGN");
       var ordered = plans.slice().sort(function (a, b) {
@@ -7585,7 +7805,8 @@
       // sale (or this page could not load pro-first.js).
       var singleShown = !!single && (!pf || String(opts.want || "") === String(single.id) || opts.want === single.code);
       if (single && singleShown) ordered.push(single);
-      var firstOwn = ordered.filter(function (x) { return x !== single; })[0];
+      if (pack && singleShown) ordered.push(pack);
+      var firstOwn = ordered.filter(function (x) { return x !== single && x !== pack; })[0];
       var chosen = pf ? pf.monthly : single && !plans.length ? single : (firstOwn || ordered[0]);
       if (pf) track("Pro first: shown");
       // From the offer (its email's button, Home's strip) Pro Monthly is the one chosen, at its offer price.
@@ -7604,7 +7825,7 @@
       if (wanted) { chosen = wanted; showingChoir = isChoirPlan(wanted); if (!showingChoir) ownChoice = wanted; }
       var options = document.createElement("div"); options.className = "plan-options"; options.setAttribute("role", "radiogroup"); options.setAttribute("aria-label", "Choose a plan");
       var cta = document.createElement("button"); cta.type = "button"; cta.className = "btn btn-primary btn-pay";
-      function label(plan) { return isChoirPlan(plan) ? (isYearly(plan) ? "Choir · Yearly" : "Choir · Monthly") : isSinglePlan(plan) ? "Just this song" : isLifetimePlan(plan) ? "Lifetime" : isYearly(plan) ? "Yearly" : "Monthly"; }
+      function label(plan) { return isChoirPlan(plan) ? (isYearly(plan) ? "Choir · Yearly" : "Choir · Monthly") : isSongPack(plan) ? plan.songs + " songs" : isSinglePlan(plan) ? "Just this song" : isLifetimePlan(plan) ? "Lifetime" : isYearly(plan) ? "Yearly" : "Monthly"; }
       function per(plan) { return isSinglePlan(plan) || isLifetimePlan(plan) ? "once" : isYearly(plan) ? "a year" : "a month"; }
       var fine = document.createElement("p"); fine.className = "pay-fine";
       // A checkout that will not open says so here, above the button, not in the page behind the dialog.
@@ -7626,6 +7847,8 @@
         var renewing = renewable(chosen), every = isYearly(chosen) ? "year" : "month";
         cta.appendChild(document.createTextNode(renewing
           ? "Subscribe — " + money(chosen) + " a " + every
+          : isSongPack(chosen)
+          ? "Buy " + chosen.songs + " songs — " + money(chosen)
           : isSinglePlan(chosen)
           ? "Buy this song — " + money(chosen)
           : isChoirPlan(chosen)
@@ -7636,6 +7859,10 @@
         var until = extendedEnd(chosen);
         fine.appendChild(document.createTextNode(renewing
           ? "Secure checkout. Renews automatically: your card is charged " + money(chosen) + " now and every " + every + " until you stop it in Account. We email you " + (isYearly(chosen) ? "7" : "3") + " days before each renewal, and stopping keeps the time you've paid for."
+          : isSongPack(chosen)
+          ? "Secure checkout. One payment, " + chosen.songs + " songs to unlock whenever you like" + (opts.unlockJobId ? ", this one first" : "") + ". They never expire."
+          : isSinglePlan(chosen) && (opts.unlockJobId || payPerSong())
+          ? "Secure checkout. One payment, " + (opts.unlockJobId ? "this song" : "one song to unlock") + " for good. It never expires."
           : isSinglePlan(chosen)
           ? "Secure checkout. One payment, one transcription that never expires."
           : until
@@ -7666,12 +7893,12 @@
         }
         ordered.forEach(addOption);
         // "Just this one song?": the song, asked for, joins the list under Pro (and is chosen), in a quieter style.
-        if (pf && !singleShown) {
+        if (pf && !singleShown && !opts.unlockJobId) {
           var reveal = document.createElement("button"); reveal.type = "button"; reveal.className = "btn-link plan-single-reveal";
           reveal.textContent = pf.revealLabel;
           reveal.addEventListener("click", function () {
             track("Pro first: single revealed");
-            singleShown = true; ordered.push(single); chosen = ownChoice = single;
+            singleShown = true; ordered.push(single); if (pack) ordered.push(pack); chosen = ownChoice = single;
             renderOptions(); renderCta();
             var on = options.querySelector(".plan-opt.on"); if (on) on.focus();
           });
@@ -7714,7 +7941,11 @@
         if (isSinglePlan(plan)) { var noSub = document.createElement("span"); noSub.className = "plan-opt-tag"; noSub.textContent = "No subscription"; top.appendChild(noSub); }
         else if (pf && plan === pf.monthly && !offered) { var rec = document.createElement("span"); rec.className = "plan-opt-tag"; rec.textContent = "Recommended"; top.appendChild(rec); }
         var note = document.createElement("span"); note.className = "plan-opt-note";
-        note.textContent = isSinglePlan(plan)
+        note.textContent = isSongPack(plan)
+          ? (opts.unlockJobId ? "This song, and " + (plan.songs - 1) + " more to unlock whenever you like" : plan.songs + " songs to unlock whenever you like")
+          : isSinglePlan(plan) && (opts.unlockJobId || payPerSong())
+          ? (opts.unlockJobId ? "The whole sheet, its playback and the parts" : "Unlock one song: the whole sheet, its playback and the parts")
+          : isSinglePlan(plan)
           ? "One more transcription, any recording or song link."
           : isChoirPlan(plan)
             ? "Pro for you and up to " + (plan.choirSeats || 25) + " singers, 60 songs a month shared, one library" + (isYearly(plan) ? ", paid once a year" : "")
@@ -7749,7 +7980,8 @@
       renderCta();
       cta.addEventListener("click", function () {
         if (pf && !isChoirPlan(chosen)) track(isSinglePlan(chosen) ? "Pro first: single bought" : "Pro first: pro");
-        checkout(chosen, cta, { autoRenew: renewable(chosen) });
+        if (opts.unlockJobId) track("Unlock: checkout", chosen.code || String(chosen.id));
+        checkout(chosen, cta, { autoRenew: renewable(chosen), unlockJobId: opts.unlockJobId && isSinglePlan(chosen) ? opts.unlockJobId : null });
       });
       // The price and the button stay at the bottom of the dialog while the plans scroll above them
       // (board l-ux-high/03b): on a phone Pay sat about a screen below the fold.
@@ -7825,6 +8057,8 @@
     var body = { planId: plan.id, client: "web" }, offerAsked = offerFor(plan) ? offerNow : null;
     if (offerAsked) body.offerKey = offerAsked.key;
     else if (opts.autoRenew) body.autoRenew = true;
+    // Unlock this song: the payment unlocks this job as it lands (the server checks it is this account's, locked).
+    if (opts.unlockJobId) body.unlockJobId = opts.unlockJobId;
     request("/api/billing/checkout", { method: "POST", body: body })
       .then(function (session) {
         if (!session || !trustedCheckout(session.checkoutUrl)) throw new ApiError(502, { code: "BILLING_CHECKOUT_URL" });
@@ -7846,7 +8080,9 @@
           // A Notes pack lands as Notes' count of credits bought moving on (its home's credits.boughtTotal), not on the plan.
           notes: isNotesPlan(plan), notesBought: opts.notesBought || 0,
           // The carol pack lands as the carols' access turning "owned" (GET /api/carols), not on the plan either.
-          carols: isCarolPlan(plan)
+          carols: isCarolPlan(plan),
+          // Bought from Unlock this song: the return reads that job until it is whole, then opens it.
+          unlockJobId: opts.unlockJobId || null
         });
         return trackNow("Checkout opened", provider).then(function () { location.assign(session.checkoutUrl); });
       })
@@ -7913,7 +8149,9 @@
     // The carol pack: the carols' access turns "owned" (`notes` holds GET /api/carols' answer for it).
     if (snap && snap.carols) return !!notes && (notes.access === "owned" || notes.access === "pro");
     // One song bought: the account's bought count moves on; Pro does not change.
-    if (s && snap && snap.single) return (s.boughtTranscriptionsTotal || 0) > (snap.bought || 0);
+    // From Unlock this song, the job itself turning whole says so too (`notes` holds the job read for it).
+    if (s && snap && snap.single) return (s.boughtTranscriptionsTotal || 0) > (snap.bought || 0) ||
+      (!!snap.unlockJobId && !!notes && !!notes.access && notes.access.state === "whole");
     // A choir plan: the choir's period end moves on (a director may hold Pro of their own beside it).
     if (s && snap && snap.choir) {
       var choirEnd = s.choirPeriodEndUtc ? Date.parse(s.choirPeriodEndUtc) : 0, choirBefore = snap.choirPeriodEnd ? Date.parse(snap.choirPeriodEnd) : 0;
@@ -7975,8 +8213,9 @@
       .then(function (s) {
         // A Notes pack is not on the plan: Notes' own home counts the credits bought (credits.boughtTotal). The carol pack
         // is not either: GET /api/carols says whether this account has every carol.
-        if (!s || !w.snap || !(w.snap.notes || w.snap.carols) || payWatch !== w) return [s, null];
-        return request(w.snap.carols ? "/api/carols" : "/api/assistant").then(function (h) { return [s, h]; }, function () { return [s, null]; });
+        if (!s || !w.snap || !(w.snap.notes || w.snap.carols || w.snap.unlockJobId) || payWatch !== w) return [s, null];
+        return request(w.snap.unlockJobId ? "/api/transcriptions/jobs/" + encodeURIComponent(w.snap.unlockJobId) + "?backing=false"
+          : w.snap.carols ? "/api/carols" : "/api/assistant").then(function (h) { return [s, h]; }, function () { return [s, null]; });
       })
       .then(function (got) {
         var s = got[0];
@@ -8023,11 +8262,11 @@
       var seconds = X.secondsOpen(snap.startedAt, Date.now());
       return Promise.all([
         request(exitPath, { method: "POST", body: { secondsOpen: seconds } }),
-        isPro() ? Promise.resolve([]) : request("/api/billing/plans/single").catch(function () { return []; }),
+        isPro() ? Promise.resolve([]) : request("/api/billing/plans/single?packs=true").catch(function () { return []; }),
         Promise.all(WHY_SHEET.map(loadAsset))
       ]).then(function (got) {
         lsSet(X.ASKED_KEY, JSON.stringify(X.rememberAsked(asked, snap.reference)));
-        var reply = got[0], song = (got[1] || []).filter(isSinglePlan)[0];
+        var reply = got[0], song = (got[1] || []).filter(isOneSong)[0];
         // Landed or stopped meanwhile, or the API says not to ask.
         if (!reply || !reply.ask || payWatch !== w) return;
         // The API has just read the page and nothing is paid or on its way: nothing is being confirmed.
@@ -8064,7 +8303,7 @@
   function paymentDone(s, snap) {
     if (snap && snap.carols) { carolsBought(s, snap); return; }
     if (snap && snap.notes) { notesBought(s, snap); return; }
-    if (snap && snap.single) { songBought(s, snap); return; }
+    if (snap && snap.single) { snap.unlockJobId ? unlockBought(s, snap) : songBought(s, snap); return; }
     if (snap && snap.choir) { choirBought(s, snap); return; }
     stopPaymentWatch(); clearCheckout();
     sub = s;
@@ -8080,6 +8319,18 @@
    * One song paid for: the counts move on everywhere they show, the link that was refused goes back in the
    * box, and the same pop-up says so in a sentence — nothing about Pro, which was not bought.
    */
+  function unlockBought(s, snap) {
+    stopPaymentWatch(); clearCheckout();
+    sub = s;
+    track("Unlock: paid");
+    track("Payment confirmed", snap && snap.planId ? String(snap.planId) : null);
+    renderWho();
+    if (!$("view-account").classList.contains("hidden")) renderAccount();
+    hide($("upgrade-panel")); hide($("app-alert"));
+    showToast("Your song is unlocked: the whole sheet, its playback and the parts.");
+    sfx.play("saved");
+    showUnlocked(snap.unlockJobId);
+  }
   function songBought(s, snap) {
     stopPaymentWatch(); clearCheckout();
     sub = s;
@@ -8096,6 +8347,7 @@
     $("pro-welcome-title").textContent = "Your song is paid for";
     $("pro-welcome-plan").textContent = relink
       ? "Your link is back in the box. Press Transcribe to write out the whole song."
+      : s && s.payPerSong ? "One more song to unlock: open any of your sheets and press Unlock this song."
       : "One more transcription is ready: record, upload, or paste a song link.";
     // The recording that was refused for want of it goes on with the button, not sung again.
     if (!relink) readKeptTake().then(function (k) {

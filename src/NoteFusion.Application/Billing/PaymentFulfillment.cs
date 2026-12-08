@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NoteFusion.Application.Choirs;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Core.Entities;
@@ -15,7 +17,7 @@ namespace NoteFusion.Application.Billing;
 /// the carols. Both the webhook worker and the
 /// reconciliation job call this, so a payment is fulfilled identically whether we heard about it by
 /// push (webhook) or by poll (reconciliation). It stages entity changes only — the caller commits them
-/// through <see cref="SaveAsync(IApplicationDbContext, IReadOnlyList{Fulfillment}, CancellationToken)"/>
+/// through <see cref="SaveAsync(IApplicationDbContext, IReadOnlyList{Fulfillment}, CancellationToken, ILogger)"/>
 /// so every write, plus the caller's own bookkeeping, commits in ONE transaction. A verified success on a
 /// row we had already failed reopens it first, so every path can rescue it. Fulfilling an
 /// already-completed payment is a safe no-op (it returns null); a truly concurrent double-apply is
@@ -223,8 +225,8 @@ internal static class PaymentFulfillment
     /// <summary>
     /// Commits the caller's unit of work, fulfilment included. See the list overload.
     /// </summary>
-    public static Task SaveAsync(IApplicationDbContext db, Fulfillment? fulfillment, CancellationToken ct)
-        => SaveAsync(db, fulfillment is null ? [] : [fulfillment], ct);
+    public static Task SaveAsync(IApplicationDbContext db, Fulfillment? fulfillment, CancellationToken ct, ILogger? logger = null)
+        => SaveAsync(db, fulfillment is null ? [] : [fulfillment], ct, logger);
 
     /// <summary>
     /// Commits the caller's unit of work, fulfilments included. When the save loses a race on a
@@ -234,7 +236,8 @@ internal static class PaymentFulfillment
     /// changes are still staged, and the ledger's unique index still refuses a second credit for one
     /// payment, so a retry can never fulfil the same payment twice.
     /// </summary>
-    public static async Task SaveAsync(IApplicationDbContext db, IReadOnlyList<Fulfillment> fulfillments, CancellationToken ct)
+    public static async Task SaveAsync(
+        IApplicationDbContext db, IReadOnlyList<Fulfillment> fulfillments, CancellationToken ct, ILogger? logger = null)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -269,9 +272,26 @@ internal static class PaymentFulfillment
         }
 
         // A take a payment opened: its sheets filed cut while the payment landed are opened too (SongUnlock.OpenSheetsAsync),
-        // after the commit, so a filing that missed the payment is seen here.
+        // after the commit, so a filing that missed the payment is seen here. The payment is already committed, so a failure
+        // here is logged and never stops the caller's receipt: the take reads whole all the same (SongView.OwnerAsync).
         foreach (var (userId, jobId) in fulfillments.Select(f => f.OpenedTake).OfType<(Guid, string)>())
-            await Transcriptions.SongUnlock.OpenSheetsAsync(db, userId, jobId, ct);
+        {
+            try
+            {
+                await Transcriptions.SongUnlock.OpenSheetsAsync(db, userId, jobId, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Not left staged for the caller's next save to trip over.
+                foreach (var sheet in db.Transcriptions.Local.ToList())
+                {
+                    if (db.Transcriptions.Entry(sheet).State == EntityState.Modified)
+                        db.Transcriptions.Entry(sheet).State = EntityState.Detached;
+                }
+                (logger ?? NullLogger.Instance).LogError(
+                    ex, "Payment committed, but opening the sheets of take {JobId} after it failed.", jobId);
+            }
+        }
     }
 }
 

@@ -51,6 +51,7 @@ import { onlySettingsCanGrant } from "../lib/micPermission";
 import { limitCopy, limitOffer, type LimitOffer } from "../lib/price";
 import { showProFirstSheet } from "../components/proFirstSheet";
 import { trialLine } from "../lib/freeWeek";
+import { freeTakeLine, lockedLimitLine } from "../lib/songAccess";
 import { billingApi, previewApi } from "../api/endpoints";
 import type { Plan } from "../api/types";
 import {
@@ -336,7 +337,14 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * takes Pro, the trial (everything Pro has) or a bought song. Known-and-free only, so a dropped
    * billing request fails open; the server decides anyway.
    */
-  const songNeedsCredit = known && !isPro && freeTrialRemaining <= 0 && boughtRemaining <= 0;
+  /**
+   * Pay per song (the server's `payPerSong`): a free account's every take is read whole, its first 30 seconds shown by
+   * the month's free take, the rest behind Unlock this song. Nothing here is metered then, so the week's gates below
+   * (the song's credit, the minute's stop, the allowance's block) stand aside and the server alone refuses a take past
+   * the day's locked ones (`BILLING_LOCKED_TAKES_LIMIT`, said in its own words).
+   */
+  const payPerSongFree = known && !isPro && !!subscription?.payPerSong;
+  const songNeedsCredit = known && !isPro && !payPerSongFree && freeTrialRemaining <= 0 && boughtRemaining <= 0;
   /**
    * "Watch an ad · fast lane" (lib/adRules `fastLaneUnit`, server FastLaneAds): offered before a take is begun, as a mic
    * take is sent the moment it stops and a picked file once it is said what it is, so there is no step between in which
@@ -357,8 +365,15 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
     onMoved: markFastLane,
   });
   /** The week's free one is next (the trial and Pro come first): the take stops at its minute. */
-  const freeWeekNext = known && !isPro && freeTrialRemaining <= 0 && freeRemaining > 0;
+  const freeWeekNext = known && !isPro && !payPerSongFree && freeTrialRemaining <= 0 && freeRemaining > 0;
   const recordCap = freeWeekNext ? FREE_TAKE_SECONDS : MAX_RECORD_SEC;
+  /** The pill's words under pay per song: the day's cap when it is met, else the songs held, else the month's free take. */
+  const payPerSongPill = payPerSongFree
+    ? lockedLimitLine(subscription) ??
+      ((subscription?.songCredits ?? 0) > 0
+        ? `${subscription!.songCredits} ${subscription!.songCredits === 1 ? "song" : "songs"} to unlock`
+        : freeTakeLine(subscription) ?? "Unlock any song you send")
+    : "";
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { width: windowWidth, fontScale } = useWindowDimensions();
@@ -550,6 +565,29 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
 
   // ── Navigate to Result ────────────────────────────────────────────────────
   useEffect(() => {
+    // Pay per song: a guest's take is read but shown only to an account (`hidden`, no sheet in the answer). It stays on
+    // the phone (the store keeps its job), and signing up or in claims it and opens it (lib/previewClaim).
+    if (state.status === "done" && guest && state.hidden) {
+      const pending = guestPending.current;
+      guestPending.current = null;
+      if (pending) void guestPreviewStore.save({ ...pending, result: null });
+      if (guestTake.current) deleteQuietly(guestTake.current.uri);
+      guestTake.current = null;
+      reset();
+      setPhase("ready");
+      setElapsed(0);
+      void logAnalyticsEvent("guest_preview_hidden");
+      showDialog({
+        title: "Your song is ready",
+        message: "Sign up free to see it. It's kept on this phone until you do.",
+        icon: "song",
+        actions: [
+          { label: "I have an account", style: "cancel", onPress: () => guestNav.navigate("Login") },
+          { label: "Create a free account", onPress: () => guestNav.navigate("Register") },
+        ],
+      });
+      return;
+    }
     if (state.status === "done" && state.result && guest) {
       // A guest's preview: kept on the phone with its sheet until an account keeps it, and opened in Result in
       // this one's place, so closing it goes back to Welcome.
@@ -586,9 +624,10 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
       void markPractisedToday();
       const proFeatures = state.proFeatures ?? undefined;
       const sent = sentInput.current ?? undefined;
-      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures, input: sent?.input, mode: sent?.mode });
+      const access = state.access ?? undefined;
+      nav.navigate("Result", { result, sourceJobId, fresh: true, savedId, title: savedTitle, proFeatures, access, input: sent?.input, mode: sent?.mode });
     }
-  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh, rememberSubmit, guest, guestNav]);
+  }, [state.status, state.result, state.hidden, state.jobId, state.savedId, state.savedTitle, state.proFeatures, state.access, nav, reset, refresh, rememberSubmit, guest, guestNav]);
 
   /** The Upgrade screen on a plan the limit sheet offered: the one-song purchase with `reason: "limit"`. */
   const openPlan = useCallback(
@@ -644,10 +683,10 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
    * microphone. Pro accounts are never metered.
    */
   const blockedByTrialLimit = useCallback((): boolean => {
-    if (isPro || !known || trialRemaining > 0) return false;
+    if (isPro || !known || payPerSongFree || trialRemaining > 0) return false;
     showTrialExhausted();
     return true;
-  }, [isPro, known, trialRemaining, showTrialExhausted]);
+  }, [isPro, known, payPerSongFree, trialRemaining, showTrialExhausted]);
 
   // A failed job must clear the uploading chrome, or the record button stays
   // disabled and the "Processing…" spinner renders on top of the error card,
@@ -901,6 +940,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
         freeRemaining,
         boughtRemaining,
         trialRemaining: freeTrialRemaining,
+        payPerSong: payPerSongFree,
+        songCredits: subscription?.songCredits ?? 0,
+        freeTakeAvailable: !!subscription?.freeTakeAvailable,
       }, { answered: fromMic ? false : importKindAnswered(), fromMic });
       showDialog({
         title: "What is this recording?",
@@ -1628,7 +1670,9 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                   // A one-line pill about 27 px tall: the slop makes it 44 to a thumb.
                   hitSlop={{ top: 9, bottom: 9, left: 8, right: 8 }}
                   accessibilityLabel={
-                    freeTrialRemaining > 0
+                    payPerSongFree
+                      ? `${payPerSongPill}. See Pro plans`
+                      : freeTrialRemaining > 0
                       ? `${trialLine(freeTrialRemaining, freeTrialTotal)}. See Pro plans`
                       : trialRemaining > 0
                         ? "See Pro plans"
@@ -1637,8 +1681,10 @@ export function RecordScreen({ guest = false }: { guest?: boolean }) {
                   accessibilityRole="button"
                 >
                   {/* Spent is said plainly, in the quiet pill: no lock, no red. */}
-                  <Text style={[styles.trialPillText, trialRemaining <= 0 && styles.trialPillTextSpent]}>
-                    {freeTrialRemaining > 0
+                  <Text style={[styles.trialPillText, !payPerSongFree && trialRemaining <= 0 && styles.trialPillTextSpent]}>
+                    {payPerSongFree
+                      ? payPerSongPill
+                      : freeTrialRemaining > 0
                       ? trialLine(freeTrialRemaining, freeTrialTotal)
                       : freeRemaining > 0
                         ? `${freeRemaining} of ${freePerWeek} free this week · first minute · back ${freeBack}`

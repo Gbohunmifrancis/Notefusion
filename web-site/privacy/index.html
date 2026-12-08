@@ -67,7 +67,7 @@
 </header>
 
 <main class="site-page-main">
-  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 6 December 2026</p></section>
+  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 8 December 2026</p></section>
 
   <div class="card">
     <h2>The short version</h2>
@@ -84,7 +84,7 @@
     <p>We do not sell your data, and we do not use your recordings or transcriptions to
     train machine-learning models. With <em>Help improve NoteFusion</em> on, the recordings it
     keeps are used only to test and tune our own transcription engine (below). Our public web pages show ads from Google, and the Android app shows them to
-    some free accounts once their free trial is used; Pro members, anyone who has paid and the signed-in
+    some free accounts once their free trial is used (from the day pay per song starts, to every free account); Pro members, anyone who has paid and the signed-in
     web app see none, and nothing you record, save or upload is used for advertising.</p>
   </div>
 
@@ -108,7 +108,7 @@
       <li>Your email address in a normalised form (lower case, without a <code>+tag</code>,
       and for Gmail without dots), so the free allowances are counted once per inbox.</li>
       <li>Your time zone, as your device or browser reports it, so reminders, tips and
-      the free week&rsquo;s reset arrive at a sensible hour in your own day.</li>
+      the free week&rsquo;s (or month&rsquo;s) reset arrive at a sensible hour in your own day.</li>
       <li>A password, stored only as a bcrypt hash. We never store, log, or transmit
       the password itself, and we cannot recover it.</li>
     </ul>
@@ -211,7 +211,8 @@
       that response and is not attached to an account.</li>
       <li>A device identifier, held as a one-way hash, together with the country it was
       first seen in. It exists so the free allowance (the first transcription, then
-      one a week) is counted per device as well as per account, which is what stops one
+      one a week; from the day pay per song starts, the month&rsquo;s free take and the locked
+      takes of the last day) is counted per device as well as per account, which is what stops one
       device claiming it over and over with new sign-ins. It is also used to check that
       an account you invited is a different person on a phone or browser of their own. It
       is not used for advertising and is not shared.</li>
@@ -224,14 +225,21 @@
       checks and may freeze an invite code that is being misused.</li>
       <li>For your first transcription (the free trial), your network address, held
       only as a one-way hash, so many new accounts on one connection cannot each take a
-      trial. It is not used for anything else.</li>
+      trial. It is not used for anything else. Once pay per song has started there is no
+      trial, and this is not collected.</li>
       <li>Each phone or browser your account signs up or signs in on, as that same one-way
       hash, so our team is told when one device is used by more than one account (often one
       person making accounts for more free transcriptions). Our team sees which accounts
       share a device; nobody else does.</li>
       <li>For the free 30-second preview on the website, a random identifier your browser
       keeps and your network address, so the preview is counted per browser and per
-      address. If you then create an account, the preview is attached to it. We also
+      address. If you then create an account, the preview is attached to it. From the day
+      pay per song starts (the app and website say when), a take you send on the website
+      without an account is transcribed in full and its result kept on our servers, hidden
+      from you, until you sign in or create an account; it then becomes that account&rsquo;s
+      take. If nobody claims it, its result is deleted 30 days after the transcription
+      finished; the record that a preview was made stays, so it is still counted. Its audio
+      is deleted when the transcription finishes, as always. We also
       record whether an account was created on the web or in the app, so we can see
       which parts of the service people find useful.</li>
       <li>For every email we send, its kind, the time and a one-way hash of the address it
@@ -305,7 +313,8 @@
     <p>You can message NoteFusion on WhatsApp. When you do, we receive what you send us there (your messages, voice notes,
     audio files, photos and PDFs) with your WhatsApp profile name and your WhatsApp number or, if you show a username
     instead, the id WhatsApp gives you for our business. Meta, which runs WhatsApp, carries these messages between you
-    and us under its own terms. A voice note, recording, photo or PDF is read by our own servers like any other upload,
+    and us under its own terms. From the day pay per song starts, a number not linked to a NoteFusion account is asked
+    to link one before anything it sends is transcribed. A voice note, recording, photo or PDF is read by our own servers like any other upload,
     and its audio is deleted when the transcription finishes, as always. We keep a log of the messages (what you wrote,
     what kind of file you sent and what became of it, and a note of each reply we sent), and, if you link WhatsApp to
     your NoteFusion account with the link we send in the chat, which account it is linked to: your sheets are then made
@@ -336,7 +345,9 @@
     themselves; we never see or store card numbers. They tell us whether the payment
     succeeded, and we keep that record so your plan is right. If you come back from a
     checkout without paying, we keep how long it was open and, if you answer it, the one-tap
-    reason you give to &ldquo;What stopped you?&rdquo;.</p>
+    reason you give to &ldquo;What stopped you?&rdquo;. From the day pay per song starts, a single
+    song or a pack of five buys song credits: we keep how many you bought and which of your
+    transcriptions each one unlocked.</p>
     <p>When a dollar Pro or choir plan renews automatically, Bachs keeps your card
     (with its own customer record for you) to charge each renewal; we still never see the card.
     Bachs tells us when a renewal is paid or fails and whether the renewal runs or has been
@@ -404,10 +415,11 @@
     accept or reject, and Adsterra may store cookies of its own for them. The banners and the native ad are loaded in separate frames from ads.notefusion.studio; the
     Social Bar runs on the page itself.</p>
     <p>The NoteFusion Android app shows ads served by Google AdMob to free accounts after their
-    free trial, never while a Pro membership or a choir&rsquo;s seat is running: a banner while a
+    free trial (from the day pay per song starts, to every free account), never while a Pro membership or a choir&rsquo;s seat is running: a banner while a
     transcription is being written, and, only if you tap
     <em>Watch an ad to play it</em> on a sheet, a short video that opens playback and Learn my part
-    on that sheet. In Practice, a free account can also choose to watch a short video for a practice
+    on that sheet (from the day pay per song starts, playback of the sheet&rsquo;s free first 30
+    seconds only). In Practice, a free account can also choose to watch a short video for a practice
     reward: a heart back, or double a take&rsquo;s XP; and before sending a recording, to send that
     transcription in the fast lane. When you watch such a video to its end, Google tells our server,
     with your account id and which sheet, heart, take or fast lane it was for, so we can give it; nothing else about you is sent to Google by us.
@@ -523,6 +535,9 @@
       <li><strong>Notes</strong>: a photo or PDF you add is deleted after 7 days. A conversation stays
       until you delete it (then only a record of each message&rsquo;s credits and outcome is kept, without
       its words) or close your account (then all of it goes).</li>
+      <li><strong>A take sent on the website without an account</strong> (once pay per song has
+      started): its result is kept hidden until you sign in, and deleted 30 days after it
+      finished if no account claims it.</li>
       <li><strong>WhatsApp messages</strong>: the log of what you sent us and what we replied stays with your WhatsApp
       number, not your account; closing your account unlinks it. Ask us and we will delete it.</li>
       <li><strong>Activity records</strong> (what you did in the app and on the website) are

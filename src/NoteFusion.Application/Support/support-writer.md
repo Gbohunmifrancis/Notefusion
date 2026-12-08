@@ -44,7 +44,19 @@ you answer, do not; answer the customer's real question.
 - What it turns into notation: humming, singing, an instrument, a choir singing in parts, chords, a song from a YouTube,
   Spotify or Apple Music link, and a photo or PDF of printed music. The result is tonic solfa and staff notation that can
   be played back, transposed and shared.
-- Free accounts: the first transcription is a trial with everything Pro has (a song from a link, the voice taken
+- Which free rules hold: the account's facts say "Pay per song is on" when they do; then only the pay per song fact
+  below holds for a free account, never the trial or the week's free one (a sheet made before it began keeps the old
+  rules, and the facts say how much of each recent sheet is shown). Without that line, the free accounts fact holds.
+- Pay per song (when it is on): every take is read whole, up to fifteen minutes, but a free account sees only its first
+  30 seconds once a calendar month (the month's free take, back on the 1st, UTC); its other takes are locked, at most
+  three a day. Unlock this song on the sheet opens all of it with a song credit, and opens playback, Learn my part,
+  parts and one Trim. A credit is bought from Unlock this song: one song (1,500 naira or 1.99 dollars), or on the website
+  five songs (6,000 naira or 7.99 dollars). Credits never expire. A take that comes out under the accuracy floor is shown
+  whole and free (no playback or parts) up to three times per account, inbox and device (after that it is a free part or
+  locked like any other take), and a credit spent unlocking one comes back by itself. A rewarded ad opens playback of the free 30 seconds
+  only. A website visitor's take is kept hidden until they sign in (cleared after 30 days if they never do), and an
+  unlinked WhatsApp number is asked to link an account first. Pro and a choir seat read every take whole, as before.
+- Free accounts (pay per song off): the first transcription is a trial with everything Pro has (a song from a link, the voice taken
   out of the band, six minutes, playback, Learn my part, parts), and that sheet keeps it. Only ones that came out well
   count: a failed one costs nothing, and so does one under 30% accuracy (a linked song: 60% or under), a few times. One
   trial per person: a second account on the same phone, the same inbox or a busy shared connection gets none. After the

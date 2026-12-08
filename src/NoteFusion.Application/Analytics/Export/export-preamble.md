@@ -31,6 +31,10 @@ What people can have:
 - **Free**: the first transcription is a **trial** with everything Pro has; after it, **1 free transcription a week**
   (hummed or recorded, the first minute, the sheet only). Playback and Learn my part on a free account's own sheets are Pro.
 - **One song**: a one-off purchase of one transcription (a whole song, the voice taken out of the band).
+- **Pay per song** (a switch the owner turns on; until then the two lines above hold): every take is read whole but a free
+  account sees its first 30 seconds once a month (the month's free take) and its other takes locked, at most 3 a day;
+  **Unlock this song** spends a song credit (one song ₦1,500 / $1.99, five songs ₦6,000 / $7.99, never expiring). There
+  is no trial and no weekly free one while it is on; sheets made before it keep the old rules.
 - **Pro**: monthly or yearly; 20 song credits a month, six-minute recordings, the fast lane, playback, parts, practice
   extras. Nothing renews by itself on the web (a member buys again); Google Play memberships renew.
 - **Choir plan**: a director's plan with 25 seats, each singer Pro.

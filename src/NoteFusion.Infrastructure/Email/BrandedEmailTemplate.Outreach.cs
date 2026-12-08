@@ -47,6 +47,18 @@ public sealed partial class BrandedEmailTemplate
                     "Just reply with a time that suits you this week.",
                 },
                 null),
+            OutreachSegment.TrialSpent when email.PayPerSong => (
+                "Your free take is done",
+                "Your free take is done: here's what comes next",
+                "The first 30 seconds are yours to keep.",
+                new[]
+                {
+                    $"{founder} here, I built NoteFusion. You've used this month's free take. I hope it came out well.",
+                    $"Its first {PayPerSong.FreeSeconds} seconds are yours to read and keep, and this month's free take comes back on the first of next month.",
+                    SongOffer(email),
+                    "And if something didn't come out right, just reply. I read every email.",
+                },
+                new CallToAction("Open NoteFusion", appUrl)),
             OutreachSegment.TrialSpent => (
                 "Your Pro transcription is done",
                 "Your trial is done: here's what you keep",
@@ -114,6 +126,18 @@ public sealed partial class BrandedEmailTemplate
         var lead = email.ProMonthlyPrice is { } p ? $"Pro is {p} a month:" : "Pro gives you";
         var song = email.SongPrice is { } s ? $" Or buy just one song for {s} when you need it." : " Or buy just one song when you need it.";
         return $"{lead} songs from YouTube and Spotify links, the voice taken out of a recording, six minutes, and playback and Learn my part on every sheet.{song}";
+    }
+
+    /// <summary>
+    /// Pay per song's offer: Unlock this song for one song's price, five songs for the pack's, or Pro, in the account's own
+    /// prices when known.
+    /// </summary>
+    private static string SongOffer(OutreachEmail email)
+    {
+        var song = email.SongPrice is { } s ? $" for {s}" : "";
+        var pack = email.PackPrice is { } k ? $" Or buy five songs for {k} and unlock them when you need them: song credits never expire." : "";
+        var pro = email.ProMonthlyPrice is { } p ? $"Pro is {p} a month" : "Pro";
+        return $"To read the whole song, tap Unlock this song{song}.{pack} {pro} opens every song you write out, with playback and Learn my part.";
     }
 
     private static string TriedOn(DateTime? utc)

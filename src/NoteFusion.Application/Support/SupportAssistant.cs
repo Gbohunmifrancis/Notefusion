@@ -86,11 +86,13 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
     private readonly IPushSender _push;
     private readonly IWebPushSender _webPush;
     private readonly IEmailSender? _email;
+    private readonly bool _payPerSong;
 
     public AnswerSupportWhileAwayCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, SupportAssistantSettings settings,
-        IJobEvents events, IPushSender push, IWebPushSender webPush, IEmailSender? email = null)
+        IJobEvents events, IPushSender push, IWebPushSender webPush, IEmailSender? email = null, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _email = email;
         _db = db;
         _clock = clock;
@@ -143,7 +145,7 @@ public sealed class AnswerSupportWhileAwayCommandHandler : IRequestHandler<Answe
                 continue;
             }
 
-            var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct);
+            var account = await SupportAccountFacts.ReadAsync(_db, _clock, c, ct, _payPerSong);
             var question = DraftSupportReplyCommandHandler.Question(thread, account, c.Source, c.Path, SupportRules.AnswerAlone);
             // The customer's open chat shows the assistant typing while it writes.
             SupportTyping.TellCustomer(_events, c.Id, SupportRules.AssistantName);
@@ -293,12 +295,14 @@ public sealed class FollowUpSupportCommandHandler : IRequestHandler<FollowUpSupp
     private readonly IEmailSender _email;
     private readonly IEmailQuota _quota;
     private readonly IProviderHealth _health;
+    private readonly bool _payPerSong;
 
     public FollowUpSupportCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, SupportAssistantSettings settings,
         IJobEvents events, IPushSender push, IWebPushSender webPush, IEmailSender email, IEmailQuota? quota = null,
-        IProviderHealth? health = null)
+        IProviderHealth? health = null, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -340,7 +344,7 @@ public sealed class FollowUpSupportCommandHandler : IRequestHandler<FollowUpSupp
 
             var thread = (await SupportRules.ThreadAsync(_db, c.Id, ct)).TakeLast(DraftSupportReplyCommandHandler.MessagesRead).ToList();
             var question = DraftSupportReplyCommandHandler.Question(
-                thread, await SupportAccountFacts.ReadAsync(_db, _clock, c, ct), c.Source, c.Path, SupportRules.StillOpen);
+                thread, await SupportAccountFacts.ReadAsync(_db, _clock, c, ct, _payPerSong), c.Source, c.Path, SupportRules.StillOpen);
             var answer = await _claude.AskAsync(new ClaudeAsk(SupportWriterPrompt.System, question, Schema(), Effort: "low", MaxTokens: 2000), ct);
             if (answer.IsFailure || Read(answer.Value) is not { } verdict)
                 continue;

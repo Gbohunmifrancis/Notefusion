@@ -335,6 +335,22 @@ public class SongViewTests
     }
 
     [Fact]
+    public async Task A_saved_sheet_names_its_job_to_its_owner_so_it_can_be_unlocked_from_the_Library()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        AddJob(h, user, "job-from-library", SongAccess.FreePart);
+        await JobGet(h, Api(), new StubCurrentUser(user.Id), "job-from-library"); // filed as it is read settled
+        var sheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-from-library");
+
+        var saved = (await new GetTranscriptionQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock)
+            .Handle(new GetTranscriptionQuery(sheet.Id), default)).Value;
+
+        Assert.Equal("freePart", saved.Access!.State);
+        Assert.Equal("job-from-library", saved.SourceJobId);
+    }
+
+    [Fact]
     public async Task Pro_reads_a_locked_job_whole_and_it_locks_again_after_the_membership_ends()
     {
         using var h = new TestHarness(Now);
@@ -447,6 +463,104 @@ public class SongViewTests
             .Handle(new UpdateTranscriptionNotesCommand(sheet.Id, [new NoteEventDto(61, 0, 4, 1, "de", "", 1)]), default);
 
         Assert.True(fixedNotes.IsSuccess, fixedNotes.IsFailure ? fixedNotes.Error.Code : "");
+    }
+
+    // ---------------------------------------------------------------- the song's extras and its one Trim (R19)
+
+    [Fact]
+    public async Task A_song_unlocked_with_a_credit_tells_its_owner_its_extras_and_its_trim_are_open()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        var job = AddJob(h, user, "job-bought", SongAccess.FreePart);
+        job.UnlockWithCredit(Now);
+        h.Db.SaveChanges();
+        var owner = new StubCurrentUser(user.Id);
+
+        var read = await JobGet(h, Api(), owner, "job-bought");
+        Assert.Equal(SongView.Whole, read.Access!.State);
+        Assert.True(read.Access.ExtrasOpen);
+        Assert.True(read.Access.TrimAvailable);
+
+        // Its saved sheet says the same to its owner.
+        var sheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-bought");
+        var saved = await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(sheet.Id), default);
+        Assert.True(saved.Value.Access!.ExtrasOpen);
+        Assert.True(saved.Value.Access.TrimAvailable);
+        var wire = JsonNode.Parse(Json(saved.Value))!["access"]!;
+        Assert.True(wire["extrasOpen"]!.GetValue<bool>());
+        Assert.True(wire["trimAvailable"]!.GetValue<bool>());
+    }
+
+    [Fact]
+    public async Task A_songs_one_trim_keeps_the_extras_and_spends_the_trim()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        var source = AddJob(h, user, "job-bought", SongAccess.FreePart);
+        source.UnlockWithCredit(Now);
+        var trimmed = TranscriptionJob.Record("job-trimmed", user.Id, Now.AddMinutes(-2), "phone-a");
+        trimmed.StampAccess(SongAccess.Locked);
+        trimmed.TrimOf(source, Now.AddMinutes(-2));
+        trimmed.Settle(TranscriptionResultCache.Serialize(Whole()), Now.AddMinutes(-1));
+        h.Db.TranscriptionJobs.Add(trimmed);
+        h.Db.SaveChanges();
+        var owner = new StubCurrentUser(user.Id);
+
+        var trim = await JobGet(h, Api(), owner, "job-trimmed");
+        Assert.Equal(SongView.Whole, trim.Access!.State);
+        Assert.True(trim.Access.ExtrasOpen);
+        Assert.False(trim.Access.TrimAvailable);
+        var trimSheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-trimmed");
+        var trimSaved = await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(trimSheet.Id), default);
+        Assert.True(trimSaved.Value.Access!.ExtrasOpen);
+        Assert.False(trimSaved.Value.Access.TrimAvailable);
+
+        // The source's Trim is spent; its extras stay.
+        var song = await JobGet(h, Api(), owner, "job-bought");
+        Assert.True(song.Access!.ExtrasOpen);
+        Assert.False(song.Access.TrimAvailable);
+    }
+
+    [Fact]
+    public async Task A_sheet_made_while_pro_keeps_todays_rules_once_the_member_lapsed()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h); // free now: the membership that made it whole has ended
+        AddJob(h, user, "job-pro-made", SongAccess.Whole);
+        var owner = new StubCurrentUser(user.Id);
+
+        var read = await JobGet(h, Api(), owner, "job-pro-made");
+        Assert.Equal(SongView.Whole, read.Access!.State);
+        Assert.False(read.Access.ExtrasOpen);
+        Assert.False(read.Access.TrimAvailable);
+        var sheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-pro-made");
+        var saved = await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(sheet.Id), default);
+        Assert.False(saved.Value.Access!.ExtrasOpen);
+        Assert.False(saved.Value.Access.TrimAvailable);
+    }
+
+    [Theory]
+    [InlineData(SongAccess.FreePart)]
+    [InlineData(SongAccess.Locked)]
+    [InlineData(SongAccess.Legacy)]
+    public async Task A_song_not_unlocked_has_neither(SongAccess access)
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        AddJob(h, user, "job-cut", access);
+        var owner = new StubCurrentUser(user.Id);
+
+        var read = await JobGet(h, Api(), owner, "job-cut");
+        Assert.False(read.Access!.ExtrasOpen);
+        Assert.False(read.Access.TrimAvailable);
+        var sheet = h.Db.Transcriptions.AsNoTracking().SingleOrDefault(t => t.SourceJobId == "job-cut");
+        if (sheet is not null)
+        {
+            var saved = await new GetTranscriptionQueryHandler(h.Db, owner, h.Clock).Handle(new GetTranscriptionQuery(sheet.Id), default);
+            Assert.False(saved.Value.Access!.ExtrasOpen);
+            Assert.False(saved.Value.Access.TrimAvailable);
+        }
     }
 
     // ---------------------------------------------------------------- assertions

@@ -89,11 +89,12 @@ export function indexOwner(raw: string | null | undefined): string | null {
 /**
  * What a list row says about a sheet. The list carries no "updated" time, but every edit the app
  * makes shows in one of these (a transpose moves the key and the opening notes; a correction moves
- * the opening notes or the solfa under them), so a changed signature means a changed sheet.
+ * the opening notes or the solfa under them; an unlock, or an ad that opens playback, moves its `access`), so a changed
+ * signature means a changed sheet.
  */
 export function rowSignature(item: SavedTranscription): string {
   const preview = (item.preview ?? []).map((n) => `${n.pitchMidi}@${n.startBeat}:${n.durBeats}`).join(",");
-  return JSON.stringify([
+  const row: unknown[] = [
     item.title,
     item.key,
     item.tempoBpm,
@@ -104,7 +105,13 @@ export function rowSignature(item: SavedTranscription): string {
     !!item.sharedWithChoir,
     item.hymn?.slug ?? null,
     preview,
-  ]);
+  ];
+  // Pay per song: an unlock or an ad's opened playback changes the sheet without moving anything above. Only a
+  // new-model sheet's access is added, so a sheet with none or a legacy one keeps the signature it always had and no
+  // copy already on a phone is downloaded again for it.
+  const s = item.access?.state;
+  if (s && s !== "legacy") row.push(s, !!item.access?.playbackOpen);
+  return JSON.stringify(row);
 }
 
 export function isKept(entry: CacheEntry, index: CacheIndex): boolean {

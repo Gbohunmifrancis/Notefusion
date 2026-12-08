@@ -32,7 +32,9 @@ public sealed record OutreachCandidate(Guid UserId, OutreachSegment Segment);
 /// to the seven-day spacing.</item>
 /// <item><see cref="OutreachSegment.TrialSpent"/>: not Pro and never paid, the trial transcription counted
 /// (<see cref="FreeTrial"/>), the last within <see cref="OutreachRules.TrialSpentWithin"/>: what the trial's sheets keep
-/// and what Pro and one song cost in the account's own prices. The one message an account younger than two days may get.</item>
+/// and what Pro and one song cost in the account's own prices. The one message an account younger than two days may get.
+/// While pay per song is on (<see cref="PricingSettings"/>) it follows the month's free take counted instead
+/// (<see cref="SongAccess.FreePart"/>), and says the month's take, Unlock this song and the one song's and the pack's price.</item>
 /// <item><see cref="OutreachSegment.ActiveUser"/>: not Pro, account a week old, and active on three or more
 /// days (WAT; a transcription, a saved sheet, a web-app event or a sign-in) or four finished transcriptions.</item>
 /// <item><see cref="OutreachSegment.TriedOnce"/>: not Pro, exactly one finished transcription, nothing for
@@ -62,6 +64,7 @@ public sealed class OutreachService
     private readonly IEmailUnsubscribeTokens _tokens;
     private readonly IProviderHealth _health;
     private readonly IEmailQuota _quota;
+    private readonly bool _payPerSong;
 
     /// <summary>Set once the quota held email in this run (a scope per run), so the rest of it asks no more.</summary>
     private bool _emailHeld;
@@ -74,7 +77,8 @@ public sealed class OutreachService
         OutreachSettings settings,
         IEmailUnsubscribeTokens tokens,
         IProviderHealth? health = null,
-        IEmailQuota? quota = null)
+        IEmailQuota? quota = null,
+        PricingSettings? pricing = null)
     {
         _db = db;
         _clock = clock;
@@ -84,6 +88,7 @@ public sealed class OutreachService
         _tokens = tokens;
         _health = health ?? ProviderHealth.AlwaysAvailable;
         _quota = quota ?? EmailBudget.Unlimited;
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
     }
 
     /// <summary>
@@ -145,7 +150,15 @@ public sealed class OutreachService
             .Select(g => new { UserId = g.Key, Last = g.Max(t => t.CreatedAtUtc) })
             .ToDictionaryAsync(x => x.UserId, x => x.Last, ct);
         var jobs = (await _db.TranscriptionJobs.AsNoTracking()
-                .Select(j => new { j.UserId, j.CreatedAtUtc, Done = j.ResultJson != null, TrialCounted = j.IsTrial ? j.TrialConsumedAtUtc : null })
+                .Select(j => new
+                {
+                    j.UserId,
+                    j.CreatedAtUtc,
+                    Done = j.ResultJson != null,
+                    TrialCounted = j.IsTrial ? j.TrialConsumedAtUtc : null,
+                    // Pay per song: the month's free take, counted (it came out well), is what the note follows.
+                    FreeTakeCounted = j.Access == SongAccess.FreePart ? j.TrialConsumedAtUtc : null,
+                })
                 .ToListAsync(ct))
             .ToLookup(j => j.UserId);
         var saves = (await _db.Transcriptions.AsNoTracking()
@@ -183,7 +196,9 @@ public sealed class OutreachService
                 .Concat(web[u.Id])
                 .Concat(u.Seen is { } seen ? new[] { seen } : Array.Empty<DateTime>());
 
-            var trialCounted = userJobs.Where(j => j.TrialCounted != null).Select(j => j.TrialCounted!.Value).ToList();
+            var trialCounted = _payPerSong
+                ? userJobs.Where(j => j.FreeTakeCounted != null).Select(j => j.FreeTakeCounted!.Value).ToList()
+                : userJobs.Where(j => j.TrialCounted != null).Select(j => j.TrialCounted!.Value).ToList();
             var young = u.CreatedAt > bornBy;
 
             bool Fits(OutreachSegment segment) => !alreadySent.Contains((u.Id, segment))
@@ -191,7 +206,7 @@ public sealed class OutreachService
             {
                 OutreachSegment.TrialSpent =>
                     !isPro && !paid.Contains(u.Id)
-                    && trialCounted.Count >= FreeTrial.Transcriptions
+                    && trialCounted.Count >= (_payPerSong ? 1 : FreeTrial.Transcriptions)
                     && trialCounted.Max() >= now - OutreachRules.TrialSpentWithin,
                 OutreachSegment.CheckoutAbandoned =>
                     !isPro && !paid.Contains(u.Id)
@@ -363,25 +378,6 @@ public sealed class OutreachService
         return user is not null && channels.Contains(message.Channel) && !notAttempted;
     }
 
-    /// <summary>
-    /// Pro's monthly price and one song's, as the account is offered them (<see cref="PlanEligibility"/>: its country's
-    /// set, the standard dollar set when unknown), the cheapest of each on sale; null for one that is not.
-    /// </summary>
-    private async Task<(string? Pro, string? Song)> PricesAsync(Guid userId, CancellationToken ct)
-    {
-        var country = await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
-        var plans = (await _db.Plans.AsNoTracking()
-                .Where(p => p.IsActive && p.ChoirSeats == null
-                            && (p.Interval == BillingInterval.Monthly || p.Interval == BillingInterval.Single))
-                .Select(p => new { p.Code, p.Currency, p.AmountMinor, p.Interval })
-                .ToListAsync(ct))
-            .Where(p => PlanEligibility.IsOffered(p.Code, p.Currency, country))
-            .ToList();
-        string? Cheapest(BillingInterval interval) => plans.Where(p => p.Interval == interval)
-            .OrderBy(p => p.AmountMinor).Select(p => PaymentPushCopy.Money(p.AmountMinor, p.Currency)).FirstOrDefault();
-        return (Cheapest(BillingInterval.Monthly), Cheapest(BillingInterval.Single));
-    }
-
     /// <summary>Whether the email quota is holding optional mail; once it has said so, for the rest of the run.</summary>
     private async Task<bool> EmailHeldAsync(CancellationToken ct)
         => _emailHeld = _emailHeld || !await _quota.AllowsOptionalAsync(EmailKind.Outreach, ct);
@@ -416,11 +412,12 @@ public sealed class OutreachService
                     .Select(j => (DateTime?)j.CreatedAtUtc)
                     .FirstOrDefaultAsync(ct)
                 : null;
-            var (pro, song) = segment == OutreachSegment.TrialSpent ? await PricesAsync(userId, ct) : (null, null);
+            var prices = segment == OutreachSegment.TrialSpent ? await AccountPrices.ReadAsync(_db, userId, ct) : null;
             var unsubscribeUrl = $"{_settings.ApiBaseUrl.TrimEnd('/')}/api/email/unsubscribe?token={_tokens.Create(userId)}";
             var result = await _email.SendOutreachAsync(
                 new EmailRecipient(email, fullName),
-                new OutreachEmail(segment, _settings.FounderName, _settings.ReplyTo, unsubscribeUrl, triedOn, pro, song),
+                new OutreachEmail(segment, _settings.FounderName, _settings.ReplyTo, unsubscribeUrl, triedOn,
+                    prices?.ProMonthly, prices?.Song, _payPerSong && segment == OutreachSegment.TrialSpent, prices?.Pack),
                 ct);
             // Refused unsent by the breaker, or held by the quota after the claim: neither is a spent try.
             return result.IsSuccess
@@ -430,7 +427,7 @@ public sealed class OutreachService
 
         try
         {
-            await _push.SendAsync([userId], OutreachPushCopy.For(segment), ct);
+            await _push.SendAsync([userId], OutreachPushCopy.For(segment, _payPerSong), ct);
             return (null, false);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

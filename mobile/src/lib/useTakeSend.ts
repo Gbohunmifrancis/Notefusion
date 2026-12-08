@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AxiosError } from "axios";
-import type { TranscriptionJob, TranscriptionResult, TranscriptionStatus } from "../api/types";
+import type { SongAccessDto, TranscriptionJob, TranscriptionResult, TranscriptionStatus } from "../api/types";
 import type { JobState } from "./useJobPolling";
 import { canRetry, isOffline, isStalled, markProgress, nextClockAt, normalizeStage, type ProgressMark } from "./jobProgress";
 import { watchJob } from "./jobStream";
@@ -49,6 +49,8 @@ const IDLE: TakeState = {
   savedId: null,
   savedTitle: null,
   proFeatures: null,
+  access: null,
+  hidden: false,
   takeId: null,
   kept: false,
   resending: null,
@@ -67,6 +69,7 @@ interface Finished {
   savedId: string | null;
   savedTitle: string | null;
   proFeatures: boolean | null;
+  access: SongAccessDto | null;
 }
 
 /**
@@ -165,6 +168,7 @@ export function useTakeSend() {
         savedId: done.savedId,
         savedTitle: done.savedTitle,
         proFeatures: done.proFeatures,
+        access: done.access,
         takeId: id,
       });
     },
@@ -196,7 +200,7 @@ export function useTakeSend() {
           failedPolls.current = 0;
           const status = normalizeStatus(job.status);
           if (status === "done" && job.result) {
-            result.current = { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null };
+            result.current = { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null, access: job.access ?? null };
             if (take.status === "done") finish(id, result.current);
             else settleTake(id, job); // → done → finish
             return;
@@ -262,7 +266,7 @@ export function useTakeSend() {
           superseded.current.delete(jobId);
           const id = watched.current;
           if (!id || status !== "done" || !job.result) return;
-          finish(id, { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null });
+          finish(id, { jobId, result: job.result, savedId: job.savedId ?? null, savedTitle: job.savedTitle ?? null, proFeatures: job.proFeatures ?? null, access: job.access ?? null });
         },
       });
       superseded.current.set(jobId, stop);

@@ -31,6 +31,7 @@ import type {
   CheckoutExit,
   CheckoutExitRequest,
   CheckoutSession,
+  ClaimedPreview,
   Choir,
   ChoirLeague,
   Drill,
@@ -393,6 +394,11 @@ export interface SubmitOptions {
    */
   startSeconds?: number;
   endSeconds?: number;
+  /**
+   * Pay per song: the take a free account is trimming, a song it unlocked with a credit, which gets one Trim
+   * (`access.trimAvailable`). Mirrors `SubmitTranscriptionRequest.TrimOfJobId`.
+   */
+  trimOfJobId?: string;
 }
 
 /** For `.then((r) => marked(r.data))`: a marked take earns XP and moves the streak, so Home reads the progress again. */
@@ -452,6 +458,7 @@ export const transcriptionsApi = {
     if (opts.startSeconds != null && opts.endSeconds != null) {
       form.append("startSeconds", String(opts.startSeconds));
       form.append("endSeconds", String(opts.endSeconds));
+      if (opts.trimOfJobId) form.append("trimOfJobId", opts.trimOfJobId);
     }
     // The app plays results with its own sampled piano, so the worker's rendered preview is never used.
     form.append("audioPreview", "false");
@@ -501,9 +508,10 @@ export const transcriptionsApi = {
   /**
    * Four-part harmony (Pro), written only when asked: the transcription is the one voice that
    * was heard, and parts under it are an arrangement. Nothing is stored; a saved sheet keeps
-   * them through `libraryApi.setParts`.
+   * them through `libraryApi.setParts`. `jobId` (pay per song) names the account's own song unlocked with a credit:
+   * its parts are written from the song's notes as the server holds them, and the one free harmony is not spent.
    */
-  harmonise: (body: { key: string; tempoBpm: number; timeSignature: string; notes: NoteEvent[] }) =>
+  harmonise: (body: { key: string; tempoBpm: number; timeSignature: string; notes: NoteEvent[]; jobId?: string | null }) =>
     api.post<HarmonisedSheet>("/api/transcriptions/harmonise", body, { timeout: 90_000 }).then((r) => r.data),
 
   /** Transposes a result that is not saved yet; the saved form is `libraryApi.transpose`. */
@@ -524,6 +532,16 @@ export const transcriptionsApi = {
   getJob: (jobId: string) =>
     api
       .get<TranscriptionJob>(`/api/transcriptions/jobs/${jobId}`, { params: { backing: false } })
+      .then((r) => r.data),
+
+  /**
+   * Pay per song: Unlock this song with one of the account's song credits, answered with the job as it now reads (whole).
+   * 403 `BILLING_NO_SONG_CREDITS` with none left, 409 `TRANS_JOB_NOT_DONE` before it has a sheet, 409
+   * `TRANS_PREVIEW_NOT_UNLOCKABLE` for a store preview, 404 for another account's. A take not locked spends nothing.
+   */
+  unlockSong: (jobId: string) =>
+    api
+      .post<TranscriptionJob>(`/api/transcriptions/jobs/${encodeURIComponent(jobId)}/unlock`)
       .then((r) => r.data),
 
   /**
@@ -622,9 +640,15 @@ export const previewApi = {
   getJob: (jobId: string) =>
     api.get<TranscriptionJob>(`/api/preview/jobs/${encodeURIComponent(jobId)}`).then((r) => r.data),
 
-  /** The signed-in account says the preview was theirs (the funnel's conversion). Idempotent. */
+  /**
+   * The signed-in account says the preview was theirs (the funnel's conversion). Idempotent. With pay per song the
+   * answer is the account's own job the take became (`{ jobId }`, opened as any job is); before it, 204 and null.
+   * 404 `PREVIEW_NO_LONGER_AVAILABLE` for a visitor's take kept too long.
+   */
   claim: (jobId: string) =>
-    api.post(`/api/preview/jobs/${encodeURIComponent(jobId)}/claim`).then(() => undefined),
+    api
+      .post<ClaimedPreview | "">(`/api/preview/jobs/${encodeURIComponent(jobId)}/claim`)
+      .then((r) => (r.data && typeof r.data === "object" && r.data.jobId ? { jobId: r.data.jobId } : null)),
 };
 
 /**
@@ -858,18 +882,21 @@ export const billingApi = {
 
   /**
    * The one-song purchase this account may buy (empty for a Pro member). Listed apart from `plans`
-   * because older app builds render every plan in that list as a month or year of Pro.
+   * because older app builds render every plan in that list as a month or year of Pro. `packs` lists the five-song
+   * pack beside it (pay per song; `Plan.songs` 5): asked only where the website's checkout sells, never on Google Play.
    */
-  singlePlans: () => api.get<Plan[]>("/api/billing/plans/single").then((r) => r.data),
+  singlePlans: (packs = false) =>
+    api.get<Plan[]>("/api/billing/plans/single", packs ? { params: { packs: true } } : undefined).then((r) => r.data),
 
   /**
    * Starts a hosted-checkout session for a plan. Returns the provider URL the app
    * opens in an external browser. Idempotent server-side: an in-flight checkout is
    * reused, so tapping "Upgrade" twice never opens a second charge.
    */
-  checkout: (planId: string) =>
+  checkout: (planId: string, unlockJobId?: string | null) =>
     api
-      .post<CheckoutSession>("/api/billing/checkout", { planId })
+      // Unlock this song: the payment unlocks this job as it lands (the server checks it is this account's, locked).
+      .post<CheckoutSession>("/api/billing/checkout", unlockJobId ? { planId, unlockJobId } : { planId })
       .then((r) => r.data),
 
   /**

@@ -71,7 +71,12 @@ public sealed record SavedTranscriptionDto(
     /// <summary>Who sang or wrote the song, as the sheet's PDF credits them; null when it names nobody.</summary>
     string? Artist = null,
     /// <summary>What of this sheet its owner may see now (pay per song, <c>SongView.OfSheet</c>).</summary>
-    SongAccessDto? Access = null);
+    SongAccessDto? Access = null,
+    /// <summary>
+    /// The job the sheet was filed from, on its owner's detail read: Unlock this song on a sheet opened from the Library
+    /// unlocks that job (<c>POST /api/transcriptions/jobs/{id}/unlock</c>). Null on list rows and hand-made sheets.
+    /// </summary>
+    string? SourceJobId = null);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows
@@ -153,7 +158,8 @@ public static class SavedTranscriptionMapper
             t.TransposedBy,
             SongView.OldClientsPlay(access),
             t.Artist,
-            access);
+            access,
+            includeNotes ? t.SourceJobId : null);
         return Shape(dto, facts, includeNotes);
     }
 

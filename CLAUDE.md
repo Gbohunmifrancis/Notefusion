@@ -365,7 +365,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   at most 8 a day an account; the code is never logged or stored.
   Held to the plan (`WhatsAppLimits.cs`, counted from existing rows; every refusal a plain line, nothing submitted or
   charged): the device is always "whatsapp:"+BSUID, so the trial, the week's free one and the preview are the number's
-  whatever account it is on; one job running per number (`WA_STILL_WRITING`); unlinked previews a rolling day in all
+  whatever account it is on (while `Pricing__PayPerSong` is on an unlinked number is asked to link an account,
+  `WhatsAppReplies.TakesNeedAccount`, `TRANSCRIPTION_NEEDS_ACCOUNT`, and gets no preview); one job running per number (`WA_STILL_WRITING`); unlinked previews a rolling day in all
   `WhatsApp__PreviewsPerDay` (100) and 4 at once (`WA_PREVIEWS_BUSY`; address rules do not apply, there is no address),
   none for a number that ever ran jobs; one number an account (`WhatsApp__MaxNumbersPerAccount` 1: a new number linked
   takes the old one's place in the same save, its reminders, codes and waiting link off; above 1 the next is refused
@@ -1069,7 +1070,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   tests. The Python worker, mobile `lib/solfa.ts` and web `assets/choir.js` mirror this engine —
   keep them in lock-step (see `server/app/pipeline` and its `_parse_key_override`; the shared
   table is `HymnBookSolfaTests` and its copies in each language's tests).
-- A free account's first transcription is a trial (`Common/FreeTrial.Transcriptions` 1): everything Pro has (a link's whole song, an upload
+- While `Pricing__PayPerSong` is off (today; on, the pay per song paragraph below replaces this one and the next), a free
+  account's first transcription is a trial (`Common/FreeTrial.Transcriptions` 1): everything Pro has (a link's whole song, an upload
   with the voice isolated, fifteen minutes, the fast lane, MIDI and parts kept), stamped `TranscriptionJob.IsTrial` at submit and
   spent before the week's one or a bought one; ever, per account, inbox and device (none without `X-Device-Id`; a free
   preview made before signing up is never it but the week's free one: `TrialUsage.CountUsedAsync`, and its sheet kept at
@@ -1081,7 +1083,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   trial's or bought one, for good, `Transcription.Unlocked`; every sheet made before the trial began, 4 Nov 2026, was unlocked by its migration) tell the clients (web `playLocked`, phone `lib/playbackLock`) to
   lock them, and `ProGate.For` strips MIDI and parts otherwise; a website visitor's preview is never locked.
   `SubscriptionDto.freeTrialRemaining`/`freeTrialTotal`.
-- After it, a free account gets 1 hummed or recorded transcription a week (`FreeTier`), the sheet alone: plain uploads and mic takes, any mode
+- After it (switch off), a free account gets 1 hummed or recorded transcription a week (`FreeTier`), the sheet alone: plain uploads and mic takes, any mode
   (melody, chords, choir), never a link or an upload with vocal isolation; it is read for its first minute (`FreeTier.UploadSeconds` 60;
   the phone's Record screen and Listen take stop there, `FREE_TAKE_SECONDS`, the web's recorder too, `freeWeekNext`), Pro's,
   a trial's and a bought one's for fifteen, as a linked song. The week turns every Friday 18:00 West Africa
@@ -1118,6 +1120,39 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `freeTranscriptionsPerWeek`/`freeResetsAtUtc` (clients show it in local time: `web-site/assets/freeweek.js`,
   mobile `lib/freeWeek.ts`) beside `boughtTranscriptionsRemaining`/`boughtTranscriptionsTotal`, and keeps
   `trialGenerations*` (week's free + bought) for shipped apps. `public-plans` carries the region's one-song `single` and its choir plans (`choir`: the home page's choir line prices them, and `/app?upgrade=choir` opens them; a sign-up from a plan is told which, at what price, and what opens next).
+- Pay per song (`Pricing__PayPerSong`, `PricingSettings`, `Common/PayPerSong`; deploy variable `PRICING_PAY_PER_SONG`,
+  `ops/env/api.map`, off until the owner sets it `true`, and `false` turns it back off): no trial and no week's free one.
+  Every take a free account sends (upload, mic take, link, page) is read whole, up to `SongCredits.ProMaxSeconds` (900 s),
+  and stamped at submit with `TranscriptionJob.Access` (`SongAccess`: `Whole` for Pro, a choir seat or a gift running;
+  `FreePart` for the month's free take, one a calendar month in UTC, `FreeTier.MonthStart`/`NextMonth`, counted per
+  account, inbox and device and never accruing, `TrialUsage.ReadFreeTakeAsync`; `Locked` past it, at most
+  `PayPerSong.LockedPerDay` 3 in a rolling 24 h, `BILLING_LOCKED_TAKES_LIMIT` past that, in the worker's `locked` lane
+  after `normal` and before `preview`); a job made before the switch (`Legacy`) keeps the old rules for good, whichever
+  way the switch stands later. The worker cuts the free part itself (`app/pipeline/free_part.py`, `free_part_seconds`,
+  `PayPerSong.FreeSeconds` 30; kept as `FreePartJson`), and `Transcriptions/SongView` is the one gate every route that
+  hands out notes reads through (the job's GET and push, the library, share and folder links, the choir, Notes' tools,
+  WhatsApp, the backing): what is not paid for never leaves the server, and a FreePart or Locked song with no cut shows
+  none. Job and sheet DTOs carry `access` (`SongAccessDto`: `state` whole|freePart|locked|rough|legacy, `freeSeconds`,
+  `hiddenSeconds`, `playbackOpen`, and to the owner `extrasOpen`/`trimAvailable`); `proFeatures` stays for shipped apps.
+  A rough take (under the accuracy floor, `FreeTrial.TooUnsure`, its 3 passes) is shown whole, uncharged, with no
+  playback, parts or backing. Unlock this song (`POST /api/transcriptions/jobs/{jobId}/unlock`, `UnlockSongCommand`,
+  `SongUnlock`) spends a song credit (`TrialUsage.CountSongCreditsAsync`, `SongCreditBalance`: bought per account, never
+  expiring; spent only with a result or while held running) and makes the job and its sheet whole, with the four
+  parts (`harmonise` with `jobId`), the rehearsal kit, backing, MIDI and MusicXML and one Trim (`trimOfJobId`,
+  `TrimOfJobId`/`TrimUsedAtUtc`); refusals `BILLING_NO_SONG_CREDITS`, `SONG_NOT_LOCKED`, `TRANS_JOB_NOT_DONE`,
+  `TRANS_PREVIEW_NOT_UNLOCKABLE` (a store preview standing in); edits of a cut sheet `SONG_LOCKED`. A checkout may name
+  the job (`InitiateCheckoutCommand.UnlockJobId`, wire `unlockJobId`) and its fulfilment unlocks it in the same save. A paid
+  unlock of a read under the floor stamps it rough and its credit comes back. Credits are a `BillingInterval.Single`
+  plan's `Plan.Songs` (`PlanDto.songs`): one song `one_song_usd` $1.99 and `one_song_ngn_v3` ₦1,500, five songs
+  `songs_5_usd` $7.99 and `songs_5_ngn` ₦6,000, the pack listed only to a client asking `GET /api/billing/plans/single?packs=true`
+  (web only; the phone's Play path sells no pack), and these sell only while the switch is on (switch off, `one_song_ngn_v2`
+  ₦3,000 as today); a refund takes back that purchase's unspent songs, newest purchase spent first. `SubscriptionDto` adds
+  `payPerSong`, `freeTakeAvailable`, `freeTakeResetsAtUtc`, `freeTakeSeconds`, `songCredits`, `lockedTakesLeftToday`.
+  Clients: web `assets/song-access.js` (`#r-unlock`), phone `lib/songAccess.ts` + `components/result/UnlockBar`; every
+  player on a free part or rough sheet plays at most `freeSeconds`. Words: Home's tip becomes the month's
+  (`month:yyyyMM`, the same push moment `TipPush.Week`), the founder's note after the free take, support's and the Advisor's
+  facts speak of the month's free take and song credits (`PricingSettings` passed to each; `AccountPrices` the account's
+  own prices), never the trial or the week; the privacy policy, terms §2, §6 and §8 and docs/STORE_LISTING.md say both.
 - Pro in sight for a free account (board t-pro-nudge), never blocking or covering anything: a Go Pro pill (blue, Pro's gold
   crown) in the web app's header and in every phone tab header but Home's (`components/GoProPill` in `TabHeader`), Go Pro
   with the month's price under the web sidebar's allowance, one slim Pro card above the web studio and under the phone
@@ -1127,7 +1162,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   words in mobile `lib/proNudge.ts` (tested), the price from `lib/useProOffer` (plans read once a session); web
   `app.js` `renderProNudges`. Pro members, guests and an account not yet read see none of it. Counted: web "Go Pro"
   (header, sidebar, home card) and "Pro card: hid"; phone `go_pro_tap`, `pro_card_tap`, `pro_card_hide`, `pro_line_tap`.
-- Fixing notes by hand is Pro's (`ProStatus`, a membership; a trial's or bought sheet is not enough): a tapped note, Edit notes,
+- Fixing notes by hand is Pro's (`ProStatus`, a membership; a trial's or bought sheet is not enough; under pay per song a
+  sheet whose `Access` is `Whole`, unlocked with a credit or made while Pro, may be fixed too): a tapped note, Edit notes,
   Fix a note in words and its Undo, and applying a change Notes offered, web and phone. The server refuses a free account
   403 `PRO_REQUIRED_FIX_NOTES` ("Fixing notes is part of Pro…") on `PUT /api/library/{id}/notes` and on a Save carrying a fix
   (`Library/NoteFixing.MayWriteAsync`), unless the notes are a version the job's banked result offered (as heard, a
@@ -1145,7 +1181,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   a page) and three tips. Counted web "Weak result: shown|Pro tapped|tips|Fix a note", phone `weak_result_shown|pro_tap|
   tips_tap|fix_tap`, `fix_note_pro_lock|pro_tap`.
 - Banner ads, phone only (AdMob; `Application/Ads/AppAds`): the server decides, `SubscriptionDto.showAds` + `adBannerUnitId`,
-  true for every free account after its trial (`FreeTrial`) while no membership runs (a past song buyer or lapsed member
+  true for every free account after its trial (`FreeTrial`; while `Pricing__PayPerSong` is on the trial reads as spent for
+  everyone) while no membership runs (a past song buyer or lapsed member
   is free; Pro, a choir seat or a gift running is not), not an admin (a team or test account sees them: it is only left out of the numbers), while `Ads__Enabled` and a banner
   unit (`Ads__AndroidBannerUnitId`) are set; the phone shows nothing it was not told to, nor before billing answers. The
   test ended 14 Nov 2026: the half (`AppAds.InTestGroup`, `Ads__SharePercent`) no longer decides, and Growth's Ads test
@@ -1171,7 +1208,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `Ads/RewardedAds`: ECDSA over the query under Google's `verifier-keys.json`, `OutboundResilience.AdMobKeys`, our two
   units only; `RewardedAdGrant` unique per transaction, a row kept granted or not): the account's own job
   (`TranscriptionJob.RewardUnlockedAtUtc`, so `Unlocked`) and its sheet (`Transcription.Unlock`), for good; the phone
-  re-reads the sheet or job until `proFeatures` says so. A PDF download, a hymn's or a transcription's, is after the same
+  re-reads the sheet or job until `proFeatures` says so. Under pay per song an ad on a `FreePart` (or rough) job stamps
+  only `PlaybackOpen`, playback of its free `freeSeconds`, never the rest, and a `Locked` one grants nothing (the clients
+  offer none there). A PDF download, a hymn's or a transcription's, is after the same
   rewarded ad for an account shown ads (`adRules.pdfAdUnit`, the Result's "Download PDF · watch an ad"; `customData` `pdf`,
   for which the server grants nothing and keeps the row, as the phone makes the PDF itself): watched to its end the PDF
   follows, closed early it does not, and when no ad could be shown it downloads all the same (`pdfAfterAd`); the web's
@@ -1201,7 +1240,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   recorder registers, `useRecorderWatched`, and Find the key counts; `watchRewardedAd` asks before loading and before
   showing and answers `blocked`; Record and the link card hold recording and picking while the fast-lane ad loads or
   shows), or as an interstitial or app-open ad.
-- Trim is Pro's (`Transcriptions/TrimWindow`): an upload's or a mic take's clean part transcribed again as a new job
+- Trim is Pro's (`Transcriptions/TrimWindow`; under pay per song a song unlocked with a credit gets one Trim of its own,
+  `trimOfJobId`, `access.trimAvailable`): an upload's or a mic take's clean part transcribed again as a new job
   (its own `Idempotency-Key`, charged as its kind is): `POST /api/transcriptions` takes `startSeconds`/`endSeconds` (more
   than 2 s apart, at most 15:00; a free account `PRO_REQUIRED_TRIM` 403, a page or score `TRANS_INVALID_TRIM`), passed on
   as the worker's `start_seconds`/`end_seconds` (`routes._trim_window`, ffmpeg `-ss` before the input under
@@ -1542,7 +1582,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   for an hour stops counting), past which the visitor is told `PREVIEW_BUSY` (502, not had: web `preview.js` offers the
   sign-up, the phone keeps the take), and a preview's file is 10 MB at most (an account's 25). Polled at
   `GET /api/preview/jobs/{id}` (and settled by the worker's webhook and the completion sweep,
-  `SettlePreviewJobCommand`, so a closed tab does not leave one running) and claimed by the account that signs up (`POST …/claim`). Users carry
+  `SettlePreviewJobCommand`, so a closed tab does not leave one running) and claimed by the account that signs up (`POST …/claim`).
+  While `Pricing__PayPerSong` is on a visitor's take is read whole and kept hidden until claimed (`PreviewJob.HiddenUntilClaimed`,
+  `hidden` on the DTO; nothing of its result reaches the visitor), the claim answers `{jobId}` and the take becomes the
+  account's, stamped as its own submit would be (the month's free part or locked; never refused by the day's cap), and an
+  unclaimed result is cleared `PreviewJob.KeepUnclaimedResultFor` (30 days) after it settled
+  (`ForgetUnclaimedPreviewResultsCommand`, the row kept for the counts; a later claim `PREVIEW_NO_LONGER_AVAILABLE` 404). Users carry
   a `SignupSource` ("web"/"mobile"), sheets count `ShareViews`, and `GetAnalyticsOverviewQuery`
   turns those rows into the admin dashboard's web funnel. Page views, clicks and web-app actions
   are first-party: `web-site/assets/track.js` batches them to the anonymous `POST /api/web/events`
@@ -1741,7 +1786,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   international price since 5 Dec 2026: the regional dollar set, codes carrying `_regional`, is retired in
   `BillingSeeder` and offered to no country, its rows kept for the payments made on them); an unknown country sees the standard
   dollar set only (filled in at the next sign-in or token refresh). Checkout refuses a plan from another set
-  (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99) listed
+  (`BILLING_PLAN_NOT_AVAILABLE_IN_REGION`). Each set has a one-song purchase (₦3,000 / $1.99; while pay per song is on
+  ₦1,500 / $1.99 as a song credit, with the five-song pack beside it for `?packs=true`) listed
   beside Pro for free accounts only (served apart at `GET /api/billing/plans/single`, never in `/plans` or
   `public-plans`, which older clients label as Pro; hidden for Pro, refused at checkout with `BILLING_SINGLE_NOT_NEEDED`); the
   clients lead with Pro wherever it is offered (Pro first, 26 Nov 2026: Pro Monthly chosen, its value set against the song's price,

@@ -275,6 +275,52 @@ public class UnlockSongTests
     }
 
     [Fact]
+    public async Task A_failed_reopen_of_the_sheet_after_the_payment_still_sends_the_receipt()
+    {
+        using var h = new TestHarness(Now);
+        var user = SeedUser(h);
+        // The race the second save is for: the take opened (a tap), its sheet filed cut, then the payment naming it lands.
+        AddJob(h, user, "job-b", SongAccess.Locked);
+        await JobGet(h, user, "job-b"); // filed cut
+        var plan = AddPlan(h, "one_song_ngn_v3", 150_000, songs: 1);
+        var tx = PaymentTransaction.Create(user.Id, plan.Id, PaymentProvider.Paystack, "checkout:NF_b", "NF_b", 150_000, "NGN", Now.AddMinutes(-5));
+        tx.AttachCheckout("ps_b", "https://checkout.paystack.com/b", "{}", Now.AddMinutes(-5));
+        tx.OpensJob("job-b");
+        h.Db.PaymentTransactions.Add(tx);
+        h.Db.TranscriptionJobs.Single(j => j.JobId == "job-b").UnlockWithCredit(Now);
+        var e = WebhookEvent.Receive(PaymentProvider.Paystack, "evt_NF_b", "charge.success", tx.Reference, "{}", Now);
+        h.Db.WebhookEvents.Add(e);
+        h.Db.SaveChanges();
+
+        // The payment commits; the sheet's own save after it fails.
+        await using var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>(h.Options)
+            .AddInterceptors(new FailSheetOnlySave()).Options);
+        var result = await new ProcessWebhookEventCommandHandler(db, new FakeGateway(Paid(150_000)), h.Clock, h.Email)
+            .Handle(new ProcessWebhookEventCommand(e.Id), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(PaymentStatus.Completed, h.Db.PaymentTransactions.AsNoTracking().Single().Status);
+        Assert.Single(h.Email.Receipts);
+        // R14: the take reads whole all the same.
+        Assert.Equal("whole", (await JobGet(h, user, "job-b")).Access!.State);
+    }
+
+    /// <summary>Fails a save that changes sheets and no payment: the reopen that runs after a payment's commit.</summary>
+    private sealed class FailSheetOnlySave : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var changed = eventData.Context!.ChangeTracker.Entries()
+                .Where(x => x.State is EntityState.Added or EntityState.Modified or EntityState.Deleted).ToList();
+            if (changed.Count > 0 && changed.All(x => x.Entity is Transcription))
+                throw new DbUpdateException("The database went away.");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task UnlockJobId_of_another_account_is_refused_at_checkout()
     {
         using var h = new TestHarness(Now);

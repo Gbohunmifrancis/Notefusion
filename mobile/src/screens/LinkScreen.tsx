@@ -345,10 +345,11 @@ export function LinkScreen() {
         fresh: true,
         savedId,
         proFeatures: state.proFeatures ?? undefined,
+        access: state.access ?? undefined,
         input: "link",
       });
     }
-  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, nav, reset, refresh]);
+  }, [state.status, state.result, state.jobId, state.savedId, state.savedTitle, state.proFeatures, state.access, nav, reset, refresh]);
 
   // A failed job costs nothing (a song YouTube refused, a link that broke): the credit or preview it held
   // comes back, so the count is read again rather than left showing it spent. Once per job: `refresh` is a

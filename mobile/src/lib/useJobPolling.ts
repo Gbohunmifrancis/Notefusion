@@ -14,6 +14,7 @@ import {
   type ProgressMark,
 } from "./jobProgress";
 import type {
+  SongAccessDto,
   TranscriptionJob,
   TranscriptionResult,
   TranscriptionSource,
@@ -53,6 +54,13 @@ export interface JobState {
   savedTitle: string | null;
   /** The finished job's `proFeatures` (playback and Learn my part, lib/playbackLock); null when the server did not say. */
   proFeatures: boolean | null;
+  /** Pay per song: how much of the song the finished job shows (`lib/songAccess`); null when the server did not say. */
+  access: SongAccessDto | null;
+  /**
+   * Pay per song: a website visitor's (here a guest's) take that finished with no sheet in the answer: it is shown to an
+   * account only, once claimed.
+   */
+  hidden: boolean;
 }
 
 const IDLE: JobState = {
@@ -71,6 +79,8 @@ const IDLE: JobState = {
   savedId: null,
   savedTitle: null,
   proFeatures: null,
+  access: null,
+  hidden: false,
 };
 
 const TERMINAL: TranscriptionStatus[] = ["done", "failed"];
@@ -174,6 +184,8 @@ export function useJobPolling() {
       savedId: typeof job.savedId === "string" ? job.savedId : null,
       savedTitle: typeof job.savedTitle === "string" ? job.savedTitle : null,
       proFeatures: typeof job.proFeatures === "boolean" ? job.proFeatures : null,
+      access: job.access ?? null,
+      hidden: job.hidden === true,
     });
   }, [stopFollowing, stopSuperseded]);
 

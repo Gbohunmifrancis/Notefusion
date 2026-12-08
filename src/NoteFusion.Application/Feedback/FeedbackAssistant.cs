@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Admin.Attention;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Support;
@@ -63,11 +64,13 @@ public sealed class AnswerFeedbackCommandHandler : IRequestHandler<AnswerFeedbac
     private readonly IPushSender _push;
     private readonly IWebPushSender _webPush;
     private readonly IEmailSender _email;
+    private readonly bool _payPerSong;
 
     public AnswerFeedbackCommandHandler(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, SupportAssistantSettings settings,
-        IJobEvents events, IPushSender push, IWebPushSender webPush, IEmailSender email)
+        IJobEvents events, IPushSender push, IWebPushSender webPush, IEmailSender email, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -115,7 +118,7 @@ public sealed class AnswerFeedbackCommandHandler : IRequestHandler<AnswerFeedbac
             Answer? answer = null;
             if (_claude.Ready && repliedToday < AnswerFeedbackCommand.MaxRepliesPerDay)
             {
-                var account = await SupportAccountFacts.AccountAsync(_db, _clock, f.UserId, ct);
+                var account = await SupportAccountFacts.AccountAsync(_db, _clock, f.UserId, ct, _payPerSong);
                 var asked = await _claude.AskAsync(
                     new ClaudeAsk(SupportWriterPrompt.System, Question(f, account), Schema(), Effort: "low", MaxTokens: 4000), ct);
                 answer = asked.IsSuccess ? Read(asked.Value) : null;

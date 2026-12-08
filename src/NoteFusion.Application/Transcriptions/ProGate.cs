@@ -22,7 +22,7 @@ public static class ProGate
     /// </summary>
     public static TranscriptionJobDto For(TranscriptionJobDto dto, TranscriptionJob job, bool isPro)
     {
-        var access = SongView.Of(job, isPro, dto.Result);
+        var access = SongView.ForOwner(SongView.Of(job, isPro, dto.Result), job);
         var result = dto.Result is null ? null : SongView.Result(dto.Result, job, isPro);
         return dto with { Result = result, ProFeatures = SongView.OldClientsPlay(access), Access = access };
     }

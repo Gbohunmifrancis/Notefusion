@@ -72,11 +72,13 @@ public sealed partial class AdvisorAskHandlers :
     private readonly AdvisorSettings _settings;
     private readonly AdvisorDriversCache _drivers;
     private readonly ISender _sender;
+    private readonly bool _payPerSong;
 
     public AdvisorAskHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, ICurrentUser currentUser,
-        AdvisorSettings settings, AdvisorDriversCache drivers, ISender sender)
+        AdvisorSettings settings, AdvisorDriversCache drivers, ISender sender, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _claude = claude;
@@ -116,7 +118,7 @@ public sealed partial class AdvisorAskHandlers :
 
         var b = new StringBuilder(AdvisorClaudeHandlers.DataBlocks(
             advisor.Value, growth.IsSuccess ? growth.Value : null, traffic.IsSuccess ? traffic.Value : null,
-            await AdvisorClaudeHandlers.FeedbackAsync(_db, now, ct), await AdvisorClaudeHandlers.SupportAsync(_db, now, ct), drivers));
+            await AdvisorClaudeHandlers.FeedbackAsync(_db, now, ct), await AdvisorClaudeHandlers.SupportAsync(_db, now, ct), drivers, _payPerSong));
         Block(b, "likely_to_pay", advisor.Value.LikelyToPay.Take(ListShown).Select(Row));
         Block(b, "members_at_risk", advisor.Value.AtRisk.Take(ListShown).Select(Row));
         if (advisor.Value.Alerts is { Count: > 0 } alerts)

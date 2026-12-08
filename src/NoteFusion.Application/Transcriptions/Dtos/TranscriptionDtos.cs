@@ -121,8 +121,8 @@ public enum TranscribePriority
     Preview = 2,
 
     /// <summary>
-    /// A free account's take over its day's quota of free parts (pay per song): read in full, but behind every normal
-    /// job and ahead of a visitor's preview. Wire value "locked".
+    /// A free account's locked take, sent once its month's free take is used (pay per song): read in full, but behind
+    /// every normal job and ahead of a visitor's preview. Wire value "locked".
     /// </summary>
     Locked = 3
 }

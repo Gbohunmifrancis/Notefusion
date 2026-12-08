@@ -109,12 +109,14 @@ public sealed class AdvisorClaudeHandlers :
     private readonly IWebPushSender _push;
     private readonly AdvisorDriversCache _drivers;
     private readonly AdvisorPageCache? _page;
+    private readonly bool _payPerSong;
 
     public AdvisorClaudeHandlers(
         IApplicationDbContext db, IDateTimeProvider clock, IClaude claude, ICurrentUser currentUser,
         AdvisorSettings settings, AdvisorBacktestCache backtest, ISender sender, IJobEvents events, IWebPushSender push,
-        AdvisorDriversCache drivers, AdvisorPageCache? page = null)
+        AdvisorDriversCache drivers, AdvisorPageCache? page = null, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _page = page;
         _events = events;
         _push = push;
@@ -149,7 +151,7 @@ public sealed class AdvisorClaudeHandlers :
         var growth = await _sender.Send(new GetGrowthQuery(now.AddDays(-30), now), ct);
         var traffic = await _sender.Send(new GetTrafficQuery(now.AddDays(-30), now), ct);
         var text = BriefQuestion(advisor.Value, growth.IsSuccess ? growth.Value : null, traffic.IsSuccess ? traffic.Value : null,
-            await FeedbackAsync(_db, now, ct), await SupportAsync(_db, now, ct), await _drivers.ReadAsync(_db, now, ct));
+            await FeedbackAsync(_db, now, ct), await SupportAsync(_db, now, ct), await _drivers.ReadAsync(_db, now, ct), _payPerSong);
 
         var answer = await _claude.AskAsync(new ClaudeAsk(AdvisorWriterPrompt.System, text, BriefSchema(), Effort: "medium", MaxTokens: 6000), ct);
         if (answer.IsFailure)
@@ -204,7 +206,7 @@ public sealed class AdvisorClaudeHandlers :
             return person.Error;
         var conversation = await _db.SupportConversations.AsNoTracking().FirstOrDefaultAsync(c => c.UserId == request.UserId, ct);
         var thread = conversation is null ? [] : (await SupportRules.ThreadAsync(_db, conversation.Id, ct)).TakeLast(SupportShown).ToList();
-        var account = await SupportAccountFacts.AccountAsync(_db, _clock, request.UserId, ct);
+        var account = await SupportAccountFacts.AccountAsync(_db, _clock, request.UserId, ct, _payPerSong);
         var pro = await ProStatus.IsProAsync(_db, _clock, request.UserId, ct);
         var text = PersonQuestion(person.Value, account, thread, await PricesAsync(person.Value.Row.Country, pro, ct), now);
 
@@ -241,13 +243,17 @@ public sealed class AdvisorClaudeHandlers :
     /// <summary>The brief's question: the business's numbers, then the ask.</summary>
     public static string BriefQuestion(
         AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support,
-        AdvisorDriversDto? drivers = null)
-        => DataBlocks(advisor, growth, traffic, feedback, support, drivers) + "Write today's brief.";
+        AdvisorDriversDto? drivers = null, bool payPerSong = false)
+        => DataBlocks(advisor, growth, traffic, feedback, support, drivers, payPerSong) + "Write today's brief.";
 
-    /// <summary>The business's numbers as Claude is shown them: each block in its own tags, so nothing in them reads as instructions.</summary>
+    /// <summary>
+    /// The business's numbers as Claude is shown them: each block in its own tags, so nothing in them reads as instructions.
+    /// <paramref name="payPerSong"/>: pay per song is on, said first, so the free rules it reasons from are the month's free
+    /// take and song credits (advisor-writer.md), not the trial and the week's free one.
+    /// </summary>
     public static string DataBlocks(
         AdvisorDto advisor, GrowthDto? growth, TrafficDto? traffic, IReadOnlyList<string> feedback, IReadOnlyList<string> support,
-        AdvisorDriversDto? drivers = null)
+        AdvisorDriversDto? drivers = null, bool payPerSong = false)
     {
         var b = new StringBuilder();
         void Block(string tag, object? value)
@@ -258,6 +264,8 @@ public sealed class AdvisorClaudeHandlers :
         }
 
         b.Append($"Now: {advisor.NowUtc:yyyy-MM-dd HH:mm} UTC ({advisor.NowUtc.AddHours(1):dddd HH:mm} in Lagos).\n\n");
+        if (payPerSong)
+            b.Append("Pay per song is on: the month's free take, song credits and Unlock this song are the free rules now.\n\n");
         Block("today", advisor.Pulse);
         Block("payment_forecast", advisor.Forecast);
         Block("score_backtest", advisor.Backtest);

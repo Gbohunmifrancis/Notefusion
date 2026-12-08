@@ -30,3 +30,28 @@ test("a guest's preview and the example always play", () => {
   assert.equal(playbackLocked({ ...FREE, proFeatures: false, guest: true }), false);
   assert.equal(playbackLocked({ ...FREE, proFeatures: false, example: true }), false);
 });
+
+// Pay per song: a new-model sheet's playback is the server's `access.playbackOpen`, never `proFeatures` (which an old
+// phone reads, and which stays false on a rough sheet an ad opened).
+const access = (state: "whole" | "freePart" | "locked" | "rough" | "legacy", playbackOpen: boolean) => ({
+  state,
+  freeSeconds: 30,
+  hiddenSeconds: 60,
+  playbackOpen,
+});
+
+test("a pay-per-song sheet plays when its access says so, whatever proFeatures says", () => {
+  assert.equal(playbackLocked({ ...FREE, proFeatures: false, access: access("rough", true) }), false);
+  assert.equal(playbackLocked({ ...FREE, proFeatures: false, access: access("rough", false) }), true);
+  assert.equal(playbackLocked({ ...FREE, proFeatures: false, access: access("freePart", false) }), true);
+  assert.equal(playbackLocked({ ...FREE, proFeatures: true, access: access("locked", false) }), true);
+  assert.equal(playbackLocked({ ...FREE, proFeatures: true, access: access("whole", true) }), false);
+});
+
+test("a legacy sheet keeps today's rule, and Pro, a guest and the unanswered account still play", () => {
+  assert.equal(playbackLocked({ ...FREE, proFeatures: false, access: access("legacy", false) }), true);
+  assert.equal(playbackLocked({ ...FREE, proFeatures: true, access: access("legacy", false) }), false);
+  assert.equal(playbackLocked({ known: true, isPro: true, access: access("freePart", false) }), false);
+  assert.equal(playbackLocked({ ...FREE, guest: true, access: access("freePart", false) }), false);
+  assert.equal(playbackLocked({ known: false, isPro: false, access: access("freePart", false) }), false);
+});

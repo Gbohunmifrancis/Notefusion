@@ -47,7 +47,13 @@ public sealed partial class BrandedEmailTemplate
 
     private readonly EmailSettings _settings;
 
-    public BrandedEmailTemplate(EmailSettings settings) => _settings = settings;
+    private readonly PricingSettings _pricing;
+
+    public BrandedEmailTemplate(EmailSettings settings, PricingSettings? pricing = null)
+    {
+        _settings = settings;
+        _pricing = pricing ?? new PricingSettings();
+    }
 
     public EmailMessage Welcome(EmailRecipient to)
     {
@@ -272,20 +278,23 @@ public sealed partial class BrandedEmailTemplate
 
     private EmailMessage OneTranscriptionReceipt(EmailRecipient to, SubscriptionReceipt receipt, string amount)
     {
-        // One song as it always read; a pack names its songs; a checkout that named a take says that song is open.
+        // One song as it always read (pay per song: a song credit, which unlocks a song); a pack, sold only with pay per song,
+        // names its song credits; a checkout that named a take says that song is open.
         var songs = Math.Max(1, receipt.Songs);
         var lead = (songs, receipt.SongUnlocked) switch
         {
+            (1, false) when _pricing.PayPerSong => "Thanks for your payment. One song credit is on your account. Use it to unlock the whole sheet of any song you send. It never expires.",
             (1, false) => "Thanks for your payment. One more transcription is on your account, ready for any recording or song link. It never expires.",
             (1, true) => "Thanks for your payment. The song you chose is unlocked, and its whole sheet is yours to keep.",
-            (_, false) => $"Thanks for your payment. {songs} songs are on your account, ready for any recording or song link. They never expire.",
-            (_, true) => $"Thanks for your payment. {songs} songs are on your account. The song you chose is unlocked with one of them, and the other {songs - 1} are ready for any recording or song link. They never expire.",
+            (_, false) => $"Thanks for your payment. {songs} song credits are on your account. Each one unlocks the whole sheet of a song you send. They never expire.",
+            (_, true) => $"Thanks for your payment. {songs} song credits are on your account. The song you chose is unlocked with one of them, and the other {songs - 1} are ready to unlock any song you send. They never expire.",
         };
         var preheader = (songs, receipt.SongUnlocked) switch
         {
             (_, true) => "The song you chose is unlocked.",
+            (1, false) when _pricing.PayPerSong => "One song credit is ready to use.",
             (1, false) => "One more transcription is ready to use.",
-            _ => $"{songs} songs are ready to use.",
+            _ => $"{songs} song credits are ready to use.",
         };
         const string closing = "Keep this email as your receipt. This was a one-off payment: there is no subscription and nothing will be charged again.";
 

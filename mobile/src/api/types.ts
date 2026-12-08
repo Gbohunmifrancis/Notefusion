@@ -1123,6 +1123,14 @@ export interface SongAccessDto {
    * rough song (a rough song shows every note; an ad plays its first 30 s). `proFeatures` stays false for a rough one.
    */
   playbackOpen: boolean;
+  /**
+   * Owner reads only (false or absent elsewhere, and from an older API): a free account's song unlocked with a credit, or
+   * the sheet its one Trim made, has its extras (four parts, the rehearsal kit, the backing, MIDI and MusicXML). A sheet
+   * whole for another reason (made while Pro, a trial, a bought take) keeps today's rules, so never read this off `state`.
+   */
+  extrasOpen?: boolean;
+  /** Owner reads only: that song's one Trim is still to be had; once used, Trim is Pro's as today. */
+  trimAvailable?: boolean;
 }
 
 // --- Library ------------------------------------------------------------
@@ -1190,6 +1198,8 @@ export interface SavedTranscription {
   proFeatures?: boolean;
   /** How much of this sheet its owner may see now (`SongView.OfSheet`); absent from an older server. */
   access?: SongAccessDto;
+  /** The job the sheet was filed from, on its owner's detail read (Unlock this song reaches it); null on list rows. */
+  sourceJobId?: string | null;
 }
 
 // --- Choirs -------------------------------------------------------------
