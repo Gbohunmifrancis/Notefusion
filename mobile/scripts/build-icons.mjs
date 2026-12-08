@@ -44,6 +44,7 @@ export const ICONS = {
   // Music
   transcribe: "nf:transcribe",
   song: "lucide:disc-3",
+  trim: "lucide:scissors",
   solfa: "nf:solfa",
   staff: "nf:staff",
   parts: "nf:parts",
