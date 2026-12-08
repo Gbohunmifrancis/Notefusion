@@ -113,7 +113,7 @@ public sealed class ProcessWebhookEventCommandHandler : IRequestHandler<ProcessW
         // ---- Fulfilment: a single unit of work. Every write below commits together or not at all. ----
         var fulfillment = await PaymentFulfillment.ApplyAsync(_db, tx, v, now, ct);
         e.MarkProcessed(now);
-        await PaymentFulfillment.SaveAsync(_db, fulfillment, ct);
+        await PaymentFulfillment.SaveAsync(_db, fulfillment, ct, _logger);
 
         // After the commit: a receipt sent for a fulfilment that then failed to save would be a lie.
         // The send is best-effort (IEmailSender never throws), so a mail outage cannot fail the webhook

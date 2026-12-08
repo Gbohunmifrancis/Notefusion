@@ -173,7 +173,7 @@ public sealed class ClearStalePaymentsCommandHandler
                 }
             }
 
-            await PaymentFulfillment.SaveAsync(_db, fulfillments, ct);
+            await PaymentFulfillment.SaveAsync(_db, fulfillments, ct, _logger);
 
             // Only after the commit: a receipt for a fulfilment that failed to save would be a lie.
             foreach (var receipt in fulfillments.Select(f => f.Receipt).OfType<FulfillmentReceipt>())
