@@ -64,3 +64,16 @@ test("an older API's totals are taken apart into the free ones", () => {
   assert.deepEqual({ ...free(sub) }, { left: 1, total: 3, back: FALLBACK });
   assert.equal(free(null), null);
 });
+
+// Pay per song: one free take a calendar month (UTC), back on the first.
+const MONTH = "2027-01-01T00:00:00Z";
+test("with pay per song, the free one is the month's take, said with the day it comes back", () => {
+  const sub = { payPerSong: true, freeTakeAvailable: true, freeTakeResetsAtUtc: MONTH, freeTranscriptionsRemaining: 1, freeTranscriptionsPerWeek: 1 };
+  assert.deepEqual({ ...inZone("Africa/Lagos", () => free(sub)) }, { left: 1, total: 1, back: "1 Jan, 1am", month: true });
+  assert.deepEqual({ ...inZone("America/New_York", () => free({ ...sub, freeTakeAvailable: false })) }, { left: 0, total: 1, back: "31 Dec, 7pm", month: true });
+});
+
+test("with pay per song and no moment from the API, the rule itself", () => {
+  const sub = { payPerSong: true, freeTakeAvailable: false, freeTakeResetsAtUtc: null };
+  assert.equal(free(sub).back, "the 1st of the month");
+});

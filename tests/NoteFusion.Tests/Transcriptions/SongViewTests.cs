@@ -335,6 +335,22 @@ public class SongViewTests
     }
 
     [Fact]
+    public async Task A_saved_sheet_names_its_job_to_its_owner_so_it_can_be_unlocked_from_the_Library()
+    {
+        using var h = new TestHarness(Now);
+        var user = Account(h);
+        AddJob(h, user, "job-from-library", SongAccess.FreePart);
+        await JobGet(h, Api(), new StubCurrentUser(user.Id), "job-from-library"); // filed as it is read settled
+        var sheet = h.Db.Transcriptions.AsNoTracking().Single(t => t.SourceJobId == "job-from-library");
+
+        var saved = (await new GetTranscriptionQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Clock)
+            .Handle(new GetTranscriptionQuery(sheet.Id), default)).Value;
+
+        Assert.Equal("freePart", saved.Access!.State);
+        Assert.Equal("job-from-library", saved.SourceJobId);
+    }
+
+    [Fact]
     public async Task Pro_reads_a_locked_job_whole_and_it_locks_again_after_the_membership_ends()
     {
         using var h = new TestHarness(Now);

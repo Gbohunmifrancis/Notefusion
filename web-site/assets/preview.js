@@ -1,6 +1,8 @@
 /* The try-it-free box on the home page and in the web app: paste a link, pick a file or record
- * up to thirty seconds, with no account. The API answers with a preview job; the result opens in the web
- * app as a guest (/app/?preview=<id>), where saving, parts and downloads ask for sign-up.
+ * up to thirty seconds, with no account. The API answers with a preview job; it opens in the web
+ * app as a guest (/app/?preview=<id>), where saving, parts and downloads ask for sign-up. With pay per song the
+ * take is written out but no sheet is shown before an account: the app says "Your song is ready. Sign up free to see
+ * it.", and this box, next time, "Sign up to see your song", back to that take.
  * Plain script, no build step. */
 (function () {
   "use strict";
@@ -168,7 +170,13 @@
   // A preview this browser already finished (app.js remembers it): said before anything is recorded or uploaded, not
   // after, since the API allows one per device.
   try {
-    if (localStorage.getItem("nf.web.previewUsed")) {
+    var hiddenTake = localStorage.getItem("nf.web.previewHidden");
+    if (hiddenTake) {
+      // Pay per song: the take is ready and kept for an account; no sheet is shown here.
+      say("Your song is ready. ", "info");
+      var see = document.createElement("a"); see.href = "/app/?preview=" + encodeURIComponent(hiddenTake); see.textContent = "Sign up to see your song";
+      status.appendChild(see);
+    } else if (localStorage.getItem("nf.web.previewUsed")) {
       say("You've had the free preview on this browser. ", "info");
       status.appendChild(signupLink());
       status.appendChild(document.createTextNode(": your first transcription has everything Pro has."));

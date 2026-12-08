@@ -1190,6 +1190,8 @@ export interface SavedTranscription {
   proFeatures?: boolean;
   /** How much of this sheet its owner may see now (`SongView.OfSheet`); absent from an older server. */
   access?: SongAccessDto;
+  /** The job the sheet was filed from, on its owner's detail read (Unlock this song reaches it); null on list rows. */
+  sourceJobId?: string | null;
 }
 
 // --- Choirs -------------------------------------------------------------

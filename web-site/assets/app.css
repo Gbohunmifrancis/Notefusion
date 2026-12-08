@@ -1250,3 +1250,34 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .fix-note.unsure { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
 .fix-note.picked { background: var(--blue); border-color: var(--blue); color: #fff; }
 .fix-syl { background: var(--wash); }
+
+/* ── Pay per song (app.js renderSongBar, assets/song-access.js) ── */
+/* Unlock this song: one bar after a cut sheet's last note; phone first, the button the width of the bar. */
+.unlock-bar { margin: 14px 0 0; padding: 16px; border-radius: 14px; background: var(--blue-tint); border: 1px solid var(--blue-soft); }
+.unlock-head { margin: 0; font-weight: 600; font-size: 1rem; color: var(--ink); overflow-wrap: anywhere; }
+.unlock-line { margin: 4px 0 12px; color: var(--ink); font-size: 0.95rem; line-height: 1.4; }
+.unlock-acts { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.unlock-acts .btn { width: 100%; min-height: 48px; }
+.unlock-pro { min-height: 44px; font-size: 0.95rem; }
+.unlock-note { margin: 6px 0 0; text-align: center; }
+.unlock-note:empty { display: none; }
+.unlock-note.is-error { color: var(--danger-text); }
+@media (min-width: 641px) {
+  .unlock-acts { flex-direction: row; align-items: center; gap: 16px; }
+  .unlock-acts .btn { width: auto; }
+  .unlock-note { text-align: left; }
+}
+/* A locked take: the bar alone, with its title and length (no sheet, tabs, play or tools until it is unlocked). */
+#result.is-song-locked :is(.result-head, #sheet-stage, #bk-wrap, .result-play, .result-actions, #r-play-locked, #r-verdict, #r-singing, #r-hymnbook, #r-doh) { display: none !important; }
+#result.is-song-locked .unlock-bar { margin-top: 4px; }
+/* Unlock this song's plans: the one song and the pack, without Pro's perks above them. */
+#upgrade-panel.is-unlock .pay-perks { display: none; }
+
+/* A visitor's take, ready and kept for an account: "Your song is ready. Sign up free to see it." */
+.hidden-ready { text-align: center; padding: 28px 18px; }
+.hidden-ready h2 { margin: 10px 0 6px; font-size: 1.25rem; line-height: 1.3; }
+.hidden-ready .card-lead { margin: 0 auto 18px; }
+.hidden-ready-mark { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue-soft); }
+.hidden-ready-mark .ic { width: 24px; height: 24px; color: var(--blue-dark); }
+.hidden-ready-acts { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0 auto; }
+.hidden-ready-acts .btn { min-height: 48px; }
