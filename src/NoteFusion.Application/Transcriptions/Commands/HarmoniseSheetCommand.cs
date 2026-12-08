@@ -97,9 +97,10 @@ public sealed class HarmoniseSheetCommandHandler : IRequestHandler<HarmoniseShee
     private sealed record Song(string Key, int TempoBpm, string TimeSignature, IReadOnlyList<NoteEventDto> Notes);
 
     /// <summary>
-    /// The caller's own new-model song opened with a song credit, as the server holds it: its saved sheet (edited, transposed)
-    /// when there is one, else the job's banked whole result. Null for anything else: another account's, a free part, a
-    /// locked or rough take not unlocked, a legacy job, or one with no notes.
+    /// The caller's own new-model song opened with a song credit, or the one Trim of such a song, as the server holds it: its
+    /// saved sheet (edited, transposed) when there is one, else the job's banked whole result. Null for anything else:
+    /// another account's, a free part, a locked or rough take not unlocked, a sheet whole for another reason (made while
+    /// Pro, a trial, a bought take), a legacy job, or one with no notes.
     /// </summary>
     private async Task<Song?> UnlockedSongAsync(Guid userId, string? jobId, CancellationToken ct)
     {
@@ -107,8 +108,18 @@ public sealed class HarmoniseSheetCommandHandler : IRequestHandler<HarmoniseShee
             return null;
         var job = await _db.TranscriptionJobs.AsNoTracking()
             .FirstOrDefaultAsync(j => j.JobId == jobId && j.UserId == userId, ct);
-        if (job is null || job.Access is not (SongAccess.FreePart or SongAccess.Locked) || job.CreditUnlockedAtUtc is null)
+        if (job is null || job.Access == SongAccess.Legacy || !SongView.ExtrasOpenOf(job.CreditUnlockedAtUtc, job.TrimOfJobId))
             return null;
+        // The sheet a song's one Trim made is harmonised from its own notes, as that song's: its source, the caller's own,
+        // opened with a credit (as TranscriptionJob.TrimOf required when it was sent).
+        if (job.CreditUnlockedAtUtc is null)
+        {
+            var source = job.TrimOfJobId!;
+            var opened = await _db.TranscriptionJobs.AsNoTracking()
+                .AnyAsync(j => j.JobId == source && j.UserId == userId && j.CreditUnlockedAtUtc != null, ct);
+            if (!opened)
+                return null;
+        }
 
         var sheet = await _db.Transcriptions.AsNoTracking()
             .FirstOrDefaultAsync(t => t.SourceJobId == jobId && t.UserId == userId, ct);

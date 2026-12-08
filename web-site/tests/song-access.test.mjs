@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const window = {};
 vm.runInNewContext(readFileSync(new URL("../assets/song-access.js", import.meta.url), "utf8"), { window, Date, String, Math, isNaN, Intl });
-const { state, clock, unlockLine, freeTakeLine, lockedLimitLine, isCut } = window.NfSongAccess;
+const { state, clock, unlockLine, freeTakeLine, lockedLimitLine, isCut, extrasOpen, trimAvailable } = window.NfSongAccess;
 
 const access = (s, free = 30, hidden = 112, playback = false) => ({ state: s, freeSeconds: free, hiddenSeconds: hidden, playbackOpen: playback });
 
@@ -84,4 +84,27 @@ test("the day's cap on locked takes is said only when it is reached", () => {
     "You've sent 3 songs to unlock today. Unlock one of them, or send more tomorrow");
   assert.equal(lockedLimitLine(sub({ lockedTakesLeftToday: 0, payPerSong: false })), null);
   assert.equal(lockedLimitLine(sub({ lockedTakesLeftToday: 0, isActive: true })), null);
+});
+
+test("a song's extras and its one Trim are the server's word, never read off a whole state", () => {
+  // Unlocked with a credit: the extras, and its Trim while unused.
+  assert.equal(extrasOpen({ ...access("whole"), extrasOpen: true, trimAvailable: true }), true);
+  assert.equal(trimAvailable({ ...access("whole"), extrasOpen: true, trimAvailable: true }), true);
+  // Its Trim used: the extras stay, Trim goes back to today's Pro lock.
+  assert.equal(extrasOpen({ ...access("whole"), extrasOpen: true, trimAvailable: false }), true);
+  assert.equal(trimAvailable({ ...access("whole"), extrasOpen: true, trimAvailable: false }), false);
+  // The sheet its Trim made: the extras, no Trim of its own.
+  assert.equal(extrasOpen({ ...access("whole"), extrasOpen: true }), true);
+  assert.equal(trimAvailable({ ...access("whole"), extrasOpen: true }), false);
+  // Whole for another reason (made while Pro by a member who lapsed, a trial, a bought take): today's rules.
+  assert.equal(extrasOpen(access("whole")), false);
+  assert.equal(trimAvailable(access("whole")), false);
+  assert.equal(extrasOpen({ ...access("whole"), extrasOpen: false, trimAvailable: false }), false);
+  // A cut, rough or legacy sheet, an older API's answer, or none.
+  for (const s of ["freePart", "locked", "rough", "legacy"]) {
+    assert.equal(extrasOpen(access(s)), false, s);
+    assert.equal(trimAvailable(access(s)), false, s);
+  }
+  assert.equal(extrasOpen(null), false);
+  assert.equal(trimAvailable(undefined), false);
 });

@@ -16,8 +16,14 @@ namespace NoteFusion.Application.Transcriptions;
 /// the cut leaves out. <see cref="PlaybackOpen"/>: the owner may hear what is shown of it (an ad opens a free part's, and
 /// a rough song's first <see cref="FreeSeconds"/> only: a rough song shows every note, and playback stops at
 /// <see cref="FreeSeconds"/>). The old <c>proFeatures</c> is <see cref="SongView.OldClientsPlay"/>.
+/// Owner reads only (a job's answer and its push, the owner's own sheet; false everywhere else):
+/// <see cref="ExtrasOpen"/>, a free account's song unlocked with a credit, or the sheet its one Trim made, opens the four
+/// parts, the rehearsal kit, the backing, MIDI and MusicXML (<see cref="SongView.ExtrasOpenOf"/>); a sheet whole for any
+/// other reason (made while Pro, a trial, a bought take) keeps today's rules. <see cref="TrimAvailable"/>: that song's one
+/// Trim is still to be had (<see cref="SongView.TrimAvailableOf"/>).
 /// </summary>
-public sealed record SongAccessDto(string State, double FreeSeconds, double HiddenSeconds, bool PlaybackOpen);
+public sealed record SongAccessDto(
+    string State, double FreeSeconds, double HiddenSeconds, bool PlaybackOpen, bool ExtrasOpen = false, bool TrimAvailable = false);
 
 /// <summary>
 /// What a saved sheet's cut reads, without its notes or scores (the library list projects these): its access, unlock,
@@ -37,7 +43,8 @@ public sealed record SheetFacts(
 /// watched for its free part), its job opened (a song credit, though the filed row missed it: a payment and the filing
 /// crossing, <see cref="SongUnlock"/>). <see cref="None"/> is a stranger, or a reader nothing is known of: it sees the cut.
 /// </summary>
-public sealed record SheetViewer(bool IsPro, bool Rough, bool PlaybackOpen, bool TakeOpened = false)
+public sealed record SheetViewer(
+    bool IsPro, bool Rough, bool PlaybackOpen, bool TakeOpened = false, bool ExtrasOpen = false, bool TrimAvailable = false)
 {
     public static readonly SheetViewer None = new(false, false, false);
 }
@@ -116,6 +123,26 @@ public static class SongView
         return shown with { FreePart = null };
     }
 
+    /// <summary>
+    /// A song whose extras a free account has (<see cref="SongAccessDto.ExtrasOpen"/>): opened with a song credit, or the
+    /// one Trim of such a song. <see cref="TranscriptionJob.TrimOf"/> sets <c>TrimOfJobId</c> only from a credit-unlocked
+    /// job of the same owner (the submit reads it owner-scoped), and a credit unlock is never taken back, so the trimmed
+    /// job's own column follows it to its source.
+    /// </summary>
+    public static bool ExtrasOpenOf(DateTime? creditUnlockedAtUtc, string? trimOfJobId)
+        => creditUnlockedAtUtc is not null || trimOfJobId is not null;
+
+    /// <summary>The song's one Trim is still to be had: opened with a credit, its Trim unsent (as the submit checks it).</summary>
+    public static bool TrimAvailableOf(DateTime? creditUnlockedAtUtc, DateTime? trimUsedAtUtc)
+        => creditUnlockedAtUtc is not null && trimUsedAtUtc is null;
+
+    /// <summary><paramref name="access"/> with the owner's two flags read off <paramref name="job"/>.</summary>
+    public static SongAccessDto ForOwner(SongAccessDto access, TranscriptionJob job) => access with
+    {
+        ExtrasOpen = ExtrasOpenOf(job.CreditUnlockedAtUtc, job.TrimOfJobId),
+        TrimAvailable = TrimAvailableOf(job.CreditUnlockedAtUtc, job.TrimUsedAtUtc),
+    };
+
     /// <summary>The cut states: the free part, a locked take and a rough one show neither backing nor its bytes.</summary>
     public static bool IsCut(string state) => state is FreePart or Locked or Rough;
 
@@ -148,7 +175,7 @@ public static class SongView
     {
         var v = viewer ?? SheetViewer.None;
         var length = SheetLength(sheet);
-        return SheetStateOf(sheet.Access, sheet.Unlocked, v) switch
+        SongAccessDto access = SheetStateOf(sheet.Access, sheet.Unlocked, v) switch
         {
             Legacy => new(Legacy, 0, 0, sheet.Unlocked),
             Whole => new(Whole, 0, 0, true),
@@ -158,6 +185,7 @@ public static class SongView
                 : new(FreePart, PayPerSong.FreeSeconds, Math.Max(0, length - PayPerSong.FreeSeconds), v.PlaybackOpen),
             _ => new(Locked, 0, length, v.PlaybackOpen),
         };
+        return access with { ExtrasOpen = v.ExtrasOpen, TrimAvailable = v.TrimAvailable };
     }
 
     /// <summary>A sheet's state for <paramref name="viewer"/> (see <see cref="StateOf"/>).</summary>
@@ -190,12 +218,27 @@ public static class SongView
     /// <summary>
     /// Who reads <paramref name="sheet"/> when its owner does: Pro now, and its job rough or its playback open. Only a
     /// FreePart or Locked sheet asks anything, and of its job only the columns those read; with no clock (a handler built
-    /// without one) the owner is not Pro.
+    /// without one) the owner is not Pro. The one sheet also carries its song's extras and Trim
+    /// (<see cref="SongAccessDto.ExtrasOpen"/>), read off its job; the library list does not (a sheet is opened before
+    /// either is used).
     /// </summary>
     public static async Task<SheetViewer> OwnerAsync(
         IApplicationDbContext db, IDateTimeProvider? clock, Transcription sheet, CancellationToken ct)
-        => (await OwnerAsync(db, clock, sheet.UserId, [(sheet.Id, sheet.Access, sheet.Unlocked, sheet.SourceJobId)], ct))
+    {
+        var viewer = (await OwnerAsync(db, clock, sheet.UserId, [(sheet.Id, sheet.Access, sheet.Unlocked, sheet.SourceJobId)], ct))
             .GetValueOrDefault(sheet.Id) ?? SheetViewer.None;
+        if (sheet.Access == SongAccess.Legacy || sheet.SourceJobId is null)
+            return viewer;
+        var job = await db.TranscriptionJobs.AsNoTracking()
+            .Where(j => j.UserId == sheet.UserId && j.JobId == sheet.SourceJobId)
+            .Select(j => new { j.CreditUnlockedAtUtc, j.TrimOfJobId, j.TrimUsedAtUtc })
+            .FirstOrDefaultAsync(ct);
+        return job is null ? viewer : viewer with
+        {
+            ExtrasOpen = ExtrasOpenOf(job.CreditUnlockedAtUtc, job.TrimOfJobId),
+            TrimAvailable = TrimAvailableOf(job.CreditUnlockedAtUtc, job.TrimUsedAtUtc),
+        };
+    }
 
     /// <summary><see cref="OwnerAsync"/> for many of one owner's sheets at once (the library list): one Pro read, one job read.</summary>
     public static async Task<IReadOnlyDictionary<Guid, SheetViewer>> OwnerAsync(

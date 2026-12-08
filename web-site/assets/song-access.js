@@ -76,6 +76,17 @@
     return "You've sent 3 songs to unlock today. Unlock one of them, or send more tomorrow";
   }
 
+  /**
+   * The song's extras are open to a free account (four parts, the rehearsal kit, the backing, MIDI and MusicXML): the
+   * owner's `access.extrasOpen`, true only for a song unlocked with a credit and the sheet its one Trim made. A sheet that
+   * is whole for any other reason (made while Pro, a trial, a bought take) keeps today's rules, so this is never read
+   * off the state.
+   */
+  function extrasOpen(access) { return !!(access && access.extrasOpen === true); }
+
+  /** The song's one Trim is still to be had (`access.trimAvailable`); once used, Trim is Pro's as today. */
+  function trimAvailable(access) { return !!(access && access.trimAvailable === true); }
+
   window.NfSongAccess = { state: state, isCut: isCut, clock: clock, unlockLine: unlockLine, moment: moment,
-    freeTakeLine: freeTakeLine, lockedLimitLine: lockedLimitLine };
+    freeTakeLine: freeTakeLine, lockedLimitLine: lockedLimitLine, extrasOpen: extrasOpen, trimAvailable: trimAvailable };
 })();

@@ -246,6 +246,68 @@ public class HarmoniseSheetTests
         Assert.Null(api.LastKey);
     }
 
+    [Fact]
+    public async Task The_sheet_an_unlocked_songs_one_trim_made_is_harmonised_from_its_own_notes()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        var source = AddSong(h, user, "job-unlocked", SongAccess.FreePart, unlocked: true);
+        var trimmed = AddTrim(h, user, source, "job-trimmed");
+        var api = new RecordingApi();
+
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "3/4", Twinkle, JobId: trimmed.JobId), default);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : "");
+        // The trimmed part's own notes, key and meter, not the source's and not the client's.
+        Assert.Equal("D major", api.LastKey);
+        Assert.Equal(70, api.LastTempo);
+        Assert.Equal("4/4", api.LastMeter);
+        Assert.Equal([62, 64], api.LastNotes!.Select(n => n.PitchMidi));
+        Assert.Equal(Now.AddDays(-2), h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    [Fact]
+    public async Task A_sheet_made_while_pro_keeps_todays_rules_once_the_member_lapsed()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        user.UseFreeHarmony(Now.AddDays(-2));
+        AddSong(h, user, "job-pro-made", SongAccess.Whole, unlocked: false);
+        var api = new RecordingApi();
+
+        var result = await Handler(h, user, api).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-pro-made"), default);
+
+        Assert.Equal("BILLING_PRO_REQUIRED", result.Error.Code);
+        Assert.Null(api.LastKey);
+    }
+
+    [Fact]
+    public async Task A_sheet_made_while_pro_spends_the_free_harmony_as_today()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        AddSong(h, user, "job-pro-made", SongAccess.Whole, unlocked: false);
+
+        var result = await Handler(h, user, new RecordingApi()).Handle(new HarmoniseSheetCommand("C major", 100, "4/4", Twinkle, JobId: "job-pro-made"), default);
+
+        Assert.True(result.IsSuccess);
+        Assert.NotNull(h.Db.Users.Single(u => u.Id == user.Id).FreeHarmonyUsedAtUtc);
+    }
+
+    /// <summary>The one Trim of <paramref name="source"/>: D major, 70 BPM, 4/4, two notes of its own.</summary>
+    private static TranscriptionJob AddTrim(TestHarness h, User user, TranscriptionJob source, string jobId)
+    {
+        var job = TranscriptionJob.Record(jobId, user.Id, Now.AddMinutes(-3), "phone-a");
+        job.StampAccess(SongAccess.Locked);
+        job.TrimOf(source, Now.AddMinutes(-3));
+        List<NoteEventDto> part = [new(62, 0, 1, 1, "d", "", 1), new(64, 1, 1, 2, "r", "", 1)];
+        job.Settle(TranscriptionResultCache.Serialize(new TranscriptionResultDto("D major", 0.9, 70, "4/4", "<part/>", "", part, ["Doh is D  4/4"], 0.9)), Now.AddMinutes(-1));
+        h.Db.TranscriptionJobs.Add(job);
+        h.Db.SaveChanges();
+        return job;
+    }
+
     private static TranscriptionJob AddSong(TestHarness h, User user, string jobId, SongAccess access, bool unlocked)
     {
         var job = TranscriptionJob.Record(jobId, user.Id, Now.AddMinutes(-5), "phone-a");

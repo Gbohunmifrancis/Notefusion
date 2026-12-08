@@ -2936,11 +2936,11 @@
    * "choir" (My choir's links) opens on the choir plans rather than on their folded row. `want` is a plan's id or code
    * picked on the pricing page: that plan is the one chosen here.
    */
-  var UPGRADE_LEAD = null;
+  // The plans' own lead, read once as the page loads: Unlock this song writes its own line there, and may open first.
+  var UPGRADE_LEAD = $("upgrade-lead") ? $("upgrade-lead").textContent : "";
   function openUpgrade(reason, why, want) {
     // The dialog as Unlock this song left it: back to the plans' own words.
-    if (UPGRADE_LEAD === null) UPGRADE_LEAD = $("upgrade-lead").textContent;
-    else if ($("upgrade-panel").classList.contains("is-unlock")) $("upgrade-lead").textContent = UPGRADE_LEAD;
+    if ($("upgrade-panel").classList.contains("is-unlock")) $("upgrade-lead").textContent = UPGRADE_LEAD;
     $("upgrade-panel").classList.remove("is-unlock");
     track("Opened plans");
     track("Plans viewed", "app"); // the checkout funnel's top step (CheckoutSteps in the API)
@@ -3140,8 +3140,14 @@
   function songState() { return window.NfSongAccess && current ? window.NfSongAccess.state({ access: current.access }) : "legacy"; }
   /** A sheet short of its song for this account: the month's free part or a locked take. */
   function songCut() { return !guest && !isPro() && (songState() === "freePart" || songState() === "locked"); }
-  /** A song this free account unlocked: its sheet opens the kit, Trim once, MIDI, MusicXML and the backing, for it alone. */
-  function songUnlocked() { return !guest && !isPro() && songState() === "whole"; }
+  /**
+   * A song this free account unlocked with a credit (or the sheet its one Trim made): its sheet opens the four parts, the
+   * kit, MIDI, MusicXML and the backing, for it alone. The server says so (access.extrasOpen); a sheet whole for another
+   * reason (made while Pro by a member who lapsed) keeps today's rules.
+   */
+  function songUnlocked() { return !guest && !isPro() && !!window.NfSongAccess && !!current && window.NfSongAccess.extrasOpen(current.access); }
+  /** That song's one Trim, while unused (access.trimAvailable); after it Trim is Pro's, as today. */
+  function songTrimOpen() { return !guest && !isPro() && !!window.NfSongAccess && !!current && window.NfSongAccess.trimAvailable(current.access); }
   /** No PDF of a cut or rough sheet (pay per song); a legacy sheet's PDF is free with the mark, as before. */
   function pdfLocked() { return songCut() || (!guest && !isPro() && songState() === "rough"); }
   /** Song credits held and not yet spent (bought one at a time or in fives). */
@@ -6103,7 +6109,7 @@
     $("tool-body").appendChild(panel);
     // The one free four-part harmony opens the real tool, not the locked preview.
     var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked())) && !(id === "sing" && learnMyPartTaste()) &&
-      !((id === "kit-section" || id === "trim-section") && songUnlocked());
+      !(id === "kit-section" && songUnlocked()) && !(id === "trim-section" && songTrimOpen());
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -6209,8 +6215,9 @@
         var lock = b.querySelector(".act-lock");
         if (lock) lock.classList.toggle("hidden", !locked);
       }
-      // The rehearsal kit and Trim are Pro's, and a song's that was unlocked (that sheet only).
-      if (id === "kit-section" || id === "trim-section") b.classList.toggle("act-pro", !songUnlocked());
+      // The rehearsal kit and Trim are Pro's; the kit a song unlocked with a credit too, and Trim while its one is unused.
+      if (id === "kit-section") b.classList.toggle("act-pro", !songUnlocked());
+      if (id === "trim-section") b.classList.toggle("act-pro", !songTrimOpen());
       // Mark my singing is Pro's, except the week's free session on the weekly free sheet.
       if (id === "sing") {
         var locked = !isPro() && !learnMyPartTaste();
@@ -6290,7 +6297,7 @@
     request("/api/transcriptions/jobs/" + encodeURIComponent(jobId) + "/unlock", { method: "POST" }).then(function (job) {
       track("Unlock: credit");
       sfx.play("saved");
-      showToast("Unlocked: the whole song, its playback and the parts.");
+      showToast("Unlocked: the whole song.");
       showUnlocked(jobId, job);
       refreshUsage();
     }, function (err) {
@@ -6877,7 +6884,7 @@
     form.append("startSeconds", String(win.start));
     form.append("endSeconds", String(win.end));
     // A song unlocked with a credit is trimmed once, free: the server checks it against this job.
-    if (songUnlocked()) form.append("trimOfJobId", jobId);
+    if (songTrimOpen()) form.append("trimOfJobId", jobId);
     var at = epoch;
     track("Trim: sent");
     return upload("/api/transcriptions", form, { headers: { "Idempotency-Key": window.NfTrimWindow.sendKey(jobId, win) } })
