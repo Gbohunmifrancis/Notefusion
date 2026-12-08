@@ -9,6 +9,7 @@ import { guestPreviewStore } from "./guestPreviewStore";
 import { watchJob } from "./jobStream";
 import { navigationRef } from "./notificationLink";
 import { recordedAt } from "./sendQueue";
+import { keepPendingPreview } from "./previewKeep";
 import { isTerminalStatus } from "./streamPolicy";
 import { showToast } from "./toast";
 
@@ -20,8 +21,10 @@ import { showToast } from "./toast";
  * saved now (no connection) waits on the phone for the next start; one the API no longer has, or that failed, is let go.
  *
  * Pay per song: the claim answers the account's own job the take became (`{ jobId }`: the month's free take, or locked),
- * filed by the server; that job's Result opens, as the website opens it. A visitor's take kept too long is gone
- * (`PREVIEW_NO_LONGER_AVAILABLE`), said in the API's words. Before pay per song (204) the old keep runs as it did.
+ * filed by the server; that job's Result opens, as the website opens it. A take still being read when the account was
+ * made (204, the preview hidden) is claimed again once it settles and opened then. A visitor's take kept too long is
+ * gone (`PREVIEW_NO_LONGER_AVAILABLE`), said in the API's words; any other refusal keeps it for the next start. Before
+ * pay per song (204, the preview not hidden) the old keep runs as it did. The rules are `lib/previewKeep` (tested).
  */
 export function usePreviewClaim(signedIn: boolean): void {
   useEffect(() => {
@@ -43,46 +46,32 @@ async function keepPreview(live: () => boolean): Promise<void> {
   try {
     const pending = await guestPreviewStore.read();
     if (!pending || !live()) return;
-    // The conversion is counted; with pay per song the answer is the account's job the take became.
-    let claimed: { jobId: string } | null = null;
-    try {
-      claimed = await previewApi.claim(pending.jobId);
-    } catch (e) {
-      const err = toApiError(e);
-      if (err.code === "PREVIEW_NO_LONGER_AVAILABLE") {
-        await guestPreviewStore.clear();
-        showDialog({ title: "That take has gone", message: err.message, icon: "about" });
-        return;
-      }
-      // No connection: kept on the phone for the next start. Anything else: kept as before, best effort.
-      if (err.code.startsWith("NETWORK_")) return;
-    }
-    if (!live()) return;
-    if (claimed) {
-      await openClaimed(claimed.jobId, live);
-      return;
-    }
-    // Closed before it finished: its sheet is read once the job is over.
-    const result = pending.result ?? (await finishedJob(pending.jobId, true))?.result ?? null;
-    if (!live()) return;
-    if (result === null) {
-      await guestPreviewStore.clear();
-      return;
-    }
-    await libraryApi.save({
-      title: previewTitle(result.hymnMatch?.title, recordedAt(pending.recordedAt)),
-      key: result.key,
-      tempoBpm: Math.round(result.tempo),
-      timeSignature: result.timeSignature,
-      musicXml: result.musicXml,
-      notes: result.notes,
-      overallConfidence: result.overallConfidence,
-      // Ties the sheet to its preview, as the website's save does.
-      sourceJobId: pending.jobId,
-      lyrics: (result.lyrics ?? "").trim(),
-      chords: result.chords ?? null,
+    const outcome = await keepPendingPreview(pending, {
+      // The conversion is counted; with pay per song the answer is the account's job the take became.
+      claim: (jobId) => previewApi.claim(jobId),
+      errorOf: toApiError,
+      finishedPreview: (jobId) => finishedJob(jobId, true),
+      openClaimed: (jobId) => openClaimed(jobId, live),
+      save: async (result) => {
+        await libraryApi.save({
+          title: previewTitle(result.hymnMatch?.title, recordedAt(pending.recordedAt)),
+          key: result.key,
+          tempoBpm: Math.round(result.tempo),
+          timeSignature: result.timeSignature,
+          musicXml: result.musicXml,
+          notes: result.notes,
+          overallConfidence: result.overallConfidence,
+          // Ties the sheet to its preview, as the website's save does.
+          sourceJobId: pending.jobId,
+          lyrics: (result.lyrics ?? "").trim(),
+          chords: result.chords ?? null,
+        });
+      },
+      clear: () => guestPreviewStore.clear(),
+      sayGone: (message) => showDialog({ title: "That take has gone", message, icon: "about" }),
+      live,
     });
-    await guestPreviewStore.clear();
+    if (outcome !== "saved") return;
     if (navigationRef.isReady()) navigationRef.navigate("Tabs", { screen: "Library" });
     showToast("Saved to your Library");
   } catch {
