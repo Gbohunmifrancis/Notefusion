@@ -29,6 +29,12 @@ public sealed record OutgoingLetter(EmailRecipient To, string FromLocal, string 
 /// A one-song purchase rather than Pro time: the receipt says one transcription was added, and nothing about
 /// a membership.
 /// </param>
+/// <param name="Songs">
+/// How many songs a song purchase bought: 1, or a pack's 5 (pay per song). The receipt names that many.
+/// </param>
+/// <param name="SongUnlocked">
+/// The purchase opened the take its checkout named with one of those songs: the receipt says that song is unlocked.
+/// </param>
 /// <param name="NotesCredits">
 /// A Notes pack rather than Pro time: the receipt says the credits (<paramref name="PlanName"/>, "100 Notes credits")
 /// were added, and nothing about a membership.
@@ -45,7 +51,9 @@ public sealed record SubscriptionReceipt(
     string Reference,
     bool OneTranscription = false,
     bool NotesCredits = false,
-    bool CarolPack = false);
+    bool CarolPack = false,
+    int Songs = 1,
+    bool SongUnlocked = false);
 
 /// <summary>
 /// The facts an "expiring soon" notice states. <paramref name="WillRenew"/> is the difference between

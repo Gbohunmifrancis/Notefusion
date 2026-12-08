@@ -204,6 +204,9 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
     {
         if (dto.Result is not { } result)
             return dto;
+        // A cut song (pay per song) has no backing to give: SongView took it out, and the sheet's is not offered either.
+        if (dto.Access is { } access && SongView.IsCut(access.State))
+            return dto with { Result = result with { HasBacking = false, BackingAudioBase64 = "" } };
         var hasBacking = !string.IsNullOrEmpty(result.BackingAudioBase64) || sheet is { HasBacking: true };
         return dto with
         {

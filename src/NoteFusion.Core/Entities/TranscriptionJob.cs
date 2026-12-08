@@ -114,6 +114,39 @@ public class TranscriptionJob : BaseEntity
         CreditUnlockedAtUtc ??= utcNow;
     }
 
+    /// <summary>
+    /// Opens the whole sheet with a song credit, as <see cref="UnlockWithCredit"/>, of a take whose whole read is under the
+    /// accuracy floor: it reads rough too, so the credit comes back by itself (a rough unlock is never counted spent). The
+    /// month's take it used, if it was the month's free part, stays used.
+    /// </summary>
+    public void UnlockRough(DateTime utcNow)
+    {
+        UnlockWithCredit(utcNow);
+        LowAccuracyWaivedAtUtc ??= utcNow;
+    }
+
+    /// <summary>
+    /// The job a free account trimmed this one from (pay per song: Trim, once, for a song it unlocked with a credit); null
+    /// for every other job. Such a job is read whole and costs nothing (<c>JobCharge</c>).
+    /// </summary>
+    public string? TrimOfJobId { get; private set; }
+
+    /// <summary>When this unlocked song's one Trim was sent (<see cref="TrimOfJobId"/> on the trimmed job); null until then.</summary>
+    public DateTime? TrimUsedAtUtc { get; private set; }
+
+    /// <summary>
+    /// Marks this job as the one Trim of <paramref name="source"/>, a song its owner unlocked with a credit, and spends that
+    /// song's Trim. Throws when the source was not unlocked with a credit or its Trim was used.
+    /// </summary>
+    public void TrimOf(TranscriptionJob source, DateTime utcNow)
+    {
+        if (source.CreditUnlockedAtUtc is null || source.TrimUsedAtUtc is not null)
+            throw new InvalidOperationException("Only a song unlocked with a credit is trimmed, and only once.");
+        TrimOfJobId = source.JobId;
+        source.TrimUsedAtUtc = utcNow;
+        Access = SongAccess.Whole;
+    }
+
     /// <summary>The take was too unsure of itself to cost anything (see <see cref="LowAccuracyWaivedAtUtc"/>).</summary>
     public bool Rough => LowAccuracyWaivedAtUtc is not null;
 
@@ -146,19 +179,33 @@ public class TranscriptionJob : BaseEntity
     /// transcription, or one its owner watched a rewarded ad for (<see cref="RewardUnlockedAtUtc"/>). A free week's one
     /// is the sheet alone.
     /// </summary>
-    public bool Unlocked => Access switch
-    {
-        SongAccess.Whole => true,
-        SongAccess.FreePart or SongAccess.Locked => CreditUnlockedAtUtc is not null,
-        _ => IsTrial || PaidByCredit || RewardUnlockedAtUtc is not null
-    };
+    public bool Unlocked => UnlockedOf(Access, CreditUnlockedAtUtc, IsTrial, PaidByCredit, RewardUnlockedAtUtc);
+
+    /// <summary><see cref="Unlocked"/> read off the columns alone, for a query that projects them rather than the row.</summary>
+    public static bool UnlockedOf(
+        SongAccess access, DateTime? creditUnlockedAtUtc, bool isTrial, bool paidByCredit, DateTime? rewardUnlockedAtUtc)
+        => access switch
+        {
+            SongAccess.Whole => true,
+            SongAccess.FreePart or SongAccess.Locked => creditUnlockedAtUtc is not null,
+            _ => isTrial || paidByCredit || rewardUnlockedAtUtc is not null
+        };
 
     /// <summary>
     /// Playback is open: the whole sheet is (<see cref="Unlocked"/>), or a rewarded ad was watched for a free part, or
     /// for a locked take that came out rough. The ad plays the part, never opens the rest.
     /// </summary>
-    public bool PlaybackOpen => Unlocked
-        || (Access is SongAccess.FreePart or SongAccess.Locked && (Rough || Access == SongAccess.FreePart) && RewardUnlockedAtUtc is not null);
+    public bool PlaybackOpen
+        => PlaybackOpenOf(Access, LowAccuracyWaivedAtUtc, CreditUnlockedAtUtc, IsTrial, PaidByCredit, RewardUnlockedAtUtc);
+
+    /// <summary><see cref="PlaybackOpen"/> read off the columns alone, for a query that projects them rather than the row.</summary>
+    public static bool PlaybackOpenOf(
+        SongAccess access, DateTime? lowAccuracyWaivedAtUtc, DateTime? creditUnlockedAtUtc, bool isTrial, bool paidByCredit,
+        DateTime? rewardUnlockedAtUtc)
+        => UnlockedOf(access, creditUnlockedAtUtc, isTrial, paidByCredit, rewardUnlockedAtUtc)
+           || (access is SongAccess.FreePart or SongAccess.Locked
+               && (lowAccuracyWaivedAtUtc is not null || access == SongAccess.FreePart)
+               && rewardUnlockedAtUtc is not null);
 
     /// <summary>
     /// When its owner watched a rewarded ad to its end for this job's sheet (AdMob's signed callback,
@@ -253,6 +300,28 @@ public class TranscriptionJob : BaseEntity
             WasPro = wasPro,
             ChoirId = wasPro ? choirId : null
         };
+
+    /// <summary>
+    /// Pay per song: a website visitor's finished take, now <paramref name="userId"/>'s. Settled at once with the result and
+    /// free part the preview kept, on the preview's browser, a <see cref="TranscriptionJobKind.Link"/> for a linked song and an
+    /// upload otherwise, shown as <paramref name="access"/> says. Charged after by <c>JobCharge</c>, like any finished job.
+    /// </summary>
+    public static TranscriptionJob FromPreview(Guid userId, PreviewJob preview, SongAccess access, DateTime utcNow)
+    {
+        Guard.NotNull(preview);
+        var job = new TranscriptionJob
+        {
+            Id = Guid.NewGuid(),
+            JobId = Guard.NotNullOrWhiteSpace(preview.JobId),
+            UserId = Guard.AgainstEmpty(userId),
+            CreatedAtUtc = utcNow,
+            DeviceFingerprint = preview.DeviceFingerprint,
+            Kind = preview.Kind == "link" ? TranscriptionJobKind.Link : TranscriptionJobKind.Upload,
+            Access = access
+        };
+        job.Settle(Guard.NotNullOrWhiteSpace(preview.ResultJson), utcNow, freePartJson: preview.FreePartJson);
+        return job;
+    }
 
     /// <summary>
     /// Why a job that settled without a result failed, as a stable code for clients: <see cref="LostCode"/> when

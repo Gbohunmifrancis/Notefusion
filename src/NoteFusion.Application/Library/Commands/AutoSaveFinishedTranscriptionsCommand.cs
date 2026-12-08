@@ -100,12 +100,9 @@ public sealed class AutoSaveFinishedTranscriptionsCommandHandler
                 continue;
             if (TranscriptionResultCache.Deserialize(job.ResultJson!) is not { } result)
                 continue;
-            if (!ProGate.Full(job, proUsers.Contains(job.UserId)))
-                result = ProGate.ForFree(result);
-            if (LibraryFiling.ToSheet(job, result, zones[job.UserId]) is not { } sheet)
+            // Pay per song: the whole sheet with its access and free part, read only through SongView (LibraryFiling.FileSheet).
+            if (LibraryFiling.FileSheet(job, result, proUsers.Contains(job.UserId), zones[job.UserId]) is not { } sheet)
                 continue;
-            if (job.Unlocked)
-                sheet.Unlock();
 
             _db.Transcriptions.Add(sheet);
             kept++;

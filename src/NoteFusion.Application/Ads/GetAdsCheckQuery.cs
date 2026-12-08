@@ -61,8 +61,11 @@ public sealed class GetAdsCheckQueryHandler : IRequestHandler<GetAdsCheckQuery, 
     private readonly IDateTimeProvider _clock;
     private readonly AdsSettings _ads;
 
-    public GetAdsCheckQueryHandler(IApplicationDbContext db, IDateTimeProvider clock, AdsSettings ads)
+    private readonly bool _payPerSong;
+
+    public GetAdsCheckQueryHandler(IApplicationDbContext db, IDateTimeProvider clock, AdsSettings ads, PricingSettings? pricing = null)
     {
+        _payPerSong = (pricing ?? new PricingSettings()).PayPerSong;
         _db = db;
         _clock = clock;
         _ads = ads;
@@ -112,7 +115,8 @@ public sealed class GetAdsCheckQueryHandler : IRequestHandler<GetAdsCheckQuery, 
             .Select(j => j.DeviceFingerprint)
             .FirstOrDefaultAsync(ct);
         var accounts = await TrialUsage.MailboxAccountsAsync(_db, user.Id, ct);
-        var trial = device is null ? 0 : await FreeTrial.RemainingAsync(_db, accounts, device, null, now, ct);
+        // Pay per song has no trial: the ads rule reads it as spent (GetMySubscriptionQuery).
+        var trial = _payPerSong || device is null ? 0 : await FreeTrial.RemainingAsync(_db, accounts, device, null, now, ct);
 
         var reasons = new List<string>();
         if (!_ads.Enabled) reasons.Add("Ads are switched off on the server (ADS_ENABLED).");

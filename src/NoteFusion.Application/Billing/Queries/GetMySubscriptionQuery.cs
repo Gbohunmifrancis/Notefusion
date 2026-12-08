@@ -27,6 +27,7 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
     private readonly IDeviceFingerprint _device;
     private readonly IClientIpAddress? _ip;
     private readonly AdsSettings _ads;
+    private readonly PricingSettings _pricing;
 
     public GetMySubscriptionQueryHandler(
         IApplicationDbContext db,
@@ -34,7 +35,8 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         IDateTimeProvider clock,
         IDeviceFingerprint device,
         IClientIpAddress? ip = null,
-        AdsSettings? ads = null)
+        AdsSettings? ads = null,
+        PricingSettings? pricing = null)
     {
         _db = db;
         _currentUser = currentUser;
@@ -42,9 +44,51 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         _device = device;
         _ip = ip;
         _ads = ads ?? new AdsSettings();
+        _pricing = pricing ?? new PricingSettings();
     }
 
     public async Task<Result<SubscriptionDto>> Handle(GetMySubscriptionQuery request, CancellationToken ct)
+    {
+        var read = await ReadAsync(ct);
+        if (read.IsFailure || !_pricing.PayPerSong || _currentUser.UserId is not { } userId)
+            return read;
+        return await WithPayPerSongAsync(read.Value, userId, ct);
+    }
+
+    /// <summary>
+    /// Pay per song: what a free account is told about its free take and credits, and the old fields as a shipped app reads
+    /// them (a free one a month, the credits as bought songs, no trial). Pro, a choir seat and a gift running are not metered:
+    /// they keep every old field as it was and read no more rows.
+    /// </summary>
+    private async Task<SubscriptionDto> WithPayPerSongAsync(SubscriptionDto dto, Guid userId, CancellationToken ct)
+    {
+        if (dto.IsActive)
+            return dto with { PayPerSong = true, LockedTakesLeftToday = Common.PayPerSong.LockedPerDay };
+
+        var now = _clock.UtcNow;
+        var accounts = await TrialUsage.MailboxAccountsAsync(_db, userId, ct);
+        var take = await TrialUsage.ReadFreeTakeAsync(_db, userId, _device.Current, now, ct, accounts);
+        var credits = await TrialUsage.CountSongCreditsAsync(_db, userId, now, ct);
+        var free = take.Available ? 1 : 0;
+        return dto with
+        {
+            PayPerSong = true,
+            FreeTakeAvailable = take.Available,
+            FreeTakeResetsAtUtc = take.ResetsAtUtc,
+            SongCredits = credits.Remaining,
+            LockedTakesLeftToday = Math.Max(0, Common.PayPerSong.LockedPerDay - take.LockedToday),
+            FreeTranscriptionsRemaining = free,
+            FreeTranscriptionsPerWeek = 1,
+            FreeResetsAtUtc = take.ResetsAtUtc,
+            BoughtTranscriptionsRemaining = credits.Remaining,
+            BoughtTranscriptionsTotal = credits.Bought,
+            FreeTrialRemaining = 0,
+            TrialGenerationsRemaining = free + credits.Remaining,
+            TrialGenerationsTotal = 1 + credits.Bought
+        };
+    }
+
+    private async Task<Result<SubscriptionDto>> ReadAsync(CancellationToken ct)
     {
         if (_currentUser.UserId is not { } userId)
             return BillingErrors.NotAuthenticated;
@@ -137,8 +181,9 @@ public sealed class GetMySubscriptionQueryHandler : IRequestHandler<GetMySubscri
         }
 
         // Banner ads for a free account (Ads/AppAds): decided here, where Pro and the trial are already known.
+        // Pay per song has no trial: it counts as spent for every account, so a free account is shown ads at once.
         bool AdsFor(bool pro) => account is not null
-            && AppAds.Show(_ads, pro, allowance.TrialRemaining, account.Role);
+            && AppAds.Show(_ads, pro, _pricing.PayPerSong ? 0 : allowance.TrialRemaining, account.Role);
 
         string? RewardedUnit() => string.IsNullOrWhiteSpace(_ads.AndroidRewardedUnitId) ? null : _ads.AndroidRewardedUnitId.Trim();
         // One unit per placement, so AdMob reports each apart; a banner placement without its own shows the shared one.

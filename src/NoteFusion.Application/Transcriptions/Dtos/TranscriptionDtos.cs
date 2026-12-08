@@ -348,9 +348,9 @@ public sealed record TranscriptionResultDto(
     /// <summary>
     /// Only when the submit asked for it (<see cref="TranscribeOptions.FreePartSeconds"/>) and a note starts inside it: the
     /// sheet cut to its free part. Banked on the job beside the result (<c>TranscriptionJob.FreePartJson</c>), never kept in
-    /// the cached whole result.
+    /// the cached whole result. Never sent to a client (<see cref="SongView"/> reads it off the job instead).
     /// </summary>
-    FreePartDto? FreePart = null);
+    [property: System.Text.Json.Serialization.JsonIgnore] FreePartDto? FreePart = null);
 
 /// <summary>
 /// A finished sheet cut to the notes that start before <see cref="Seconds"/> of the recording, in the result's own
@@ -483,4 +483,10 @@ public sealed record TranscriptionJobDto(
     [property: System.Text.Json.Serialization.JsonIgnore] string? FailureCode = null,
     // Playback, Learn my part, the parts and MIDI on this job's sheet: Pro's, or a free account's trial or bought one
     // (ProGate.For). The clients lock playback and Learn my part when false.
-    bool ProFeatures = false);
+    bool ProFeatures = false,
+    // What of this job's sheet its owner may see now (pay per song, SongView.Of); null only before it settles.
+    SongAccessDto? Access = null,
+    // Pay per song: a website visitor's take, whose sheet waits for an account to claim it (status, stage and place only).
+    // Left out of every other answer.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    bool? Hidden = null);

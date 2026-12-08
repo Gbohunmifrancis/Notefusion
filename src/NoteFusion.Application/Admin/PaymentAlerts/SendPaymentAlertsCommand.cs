@@ -176,7 +176,7 @@ public static class PaymentAlertFactsReader
                 t.CreatedAtUtc,
                 t.UpdatedAtUtc,
                 Plan = db.Plans.Where(p => p.Id == t.PlanId)
-                    .Select(p => new { p.Name, p.Interval, p.ChoirSeats })
+                    .Select(p => new { p.Name, p.Interval, p.ChoirSeats, p.Songs })
                     .FirstOrDefault(),
                 User = db.Users.Where(u => u.Id == t.UserId)
                     .Select(u => new { u.FullName, u.Country })
@@ -209,7 +209,8 @@ public static class PaymentAlertFactsReader
                 ProUntilUtc: r.Plan is { Interval: not (BillingInterval.Single or BillingInterval.NotesPack or BillingInterval.CarolPack), ChoirSeats: null }
                     ? r.ProUntil
                     : null,
-                PaidAtUtc: r.UpdatedAtUtc))
+                PaidAtUtc: r.UpdatedAtUtc,
+                Songs: r.Plan?.Songs ?? 1))
             .ToList();
     }
 }

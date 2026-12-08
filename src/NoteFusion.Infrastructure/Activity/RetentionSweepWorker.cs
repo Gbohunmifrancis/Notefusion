@@ -6,6 +6,7 @@ using NoteFusion.Application.Admin.Security;
 using NoteFusion.Application.Billing.Commands;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Commands;
+using NoteFusion.Application.Preview.Commands;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Infrastructure.Activity;
@@ -14,7 +15,8 @@ namespace NoteFusion.Infrastructure.Activity;
 /// Every ten minutes, the two sweeps that keep people coming back: finished transcriptions nobody saved
 /// go into their owner's library (<see cref="AutoSaveFinishedTranscriptionsCommand"/>), and a Pro
 /// checkout left unfinished gets one email (<see cref="RemindAbandonedCheckoutsCommand"/>); and an admin session's address
-/// and place are forgotten after 90 days (<see cref="ForgetOldAdminSessionPlacesCommand"/>). Each runs in
+/// and place are forgotten after 90 days (<see cref="ForgetOldAdminSessionPlacesCommand"/>), and a website visitor's hidden
+/// take nobody claimed loses its result after 30 days (<see cref="ForgetUnclaimedPreviewResultsCommand"/>). Each runs in
 /// its own scope, so one failing does not stop the other; a failed run is logged and tried again on the
 /// next tick.
 /// </summary>
@@ -60,6 +62,8 @@ internal sealed class RetentionSweepWorker : BackgroundService
                 n => $"Sent {n} checkout reminders", stoppingToken);
             await RunAsync("AdminSessionPlaces90d", new ForgetOldAdminSessionPlacesCommand(),
                 n => $"Forgot the address of {n} admin sessions", stoppingToken);
+            await RunAsync("UnclaimedPreviews30d", new ForgetUnclaimedPreviewResultsCommand(),
+                n => $"Cleared the result of {n} unclaimed previews", stoppingToken);
         }
     }
 

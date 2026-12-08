@@ -35,6 +35,11 @@ public static class JobCharge
         if (result is not null && StoodIn(result))
             return false;
 
+        // An unlocked song's one Trim (pay per song) was paid for by the unlock: nothing to charge, and not a finish of its
+        // own for a referral.
+        if (job.TrimOfJobId is not null)
+            return false;
+
         // Whether this call is the one that first settles the job: a repeat look (the other finish path a
         // moment later) must not pay the referral reward twice, and a job settled before referrals existed
         // is never re-charged, so its referrer earns nothing from history.

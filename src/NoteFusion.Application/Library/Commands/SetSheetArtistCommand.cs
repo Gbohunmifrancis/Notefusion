@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
@@ -28,9 +29,12 @@ public sealed class SetSheetArtistCommandHandler : IRequestHandler<SetSheetArtis
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    // Who reads the sheet (SongView): null in a test that does not care, which reads it as not Pro.
+    private readonly IDateTimeProvider? _clock;
 
-    public SetSheetArtistCommandHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public SetSheetArtistCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
     }
@@ -49,6 +53,6 @@ public sealed class SetSheetArtistCommandHandler : IRequestHandler<SetSheetArtis
         item.SetArtist(request.Artist);
         await _db.SaveChangesAsync(cancellationToken);
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: false);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: false, await SongView.OwnerAsync(_db, _clock, item, cancellationToken));
     }
 }

@@ -1,12 +1,14 @@
 using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
+using NoteFusion.Core.Enums;
 using NoteFusion.Core.Solfa;
 using NoteFusion.Shared.Results;
 
@@ -88,6 +90,19 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         var keyResult = KeyParser.Parse(request.Key);
         if (keyResult.IsFailure)
             return LibraryErrors.InvalidKey;
+        // Pay per song: a song its owner may see only part of (or a rough one) is not written over by a Save. Its filed
+        // copy keeps the whole sheet the worker read, cut on every read (SongView); the Save names it and opens it.
+        var song = string.IsNullOrWhiteSpace(request.SourceJobId) ? null
+            : await _db.TranscriptionJobs.AsNoTracking()
+                .FirstOrDefaultAsync(j => j.JobId == request.SourceJobId && j.UserId == userId, cancellationToken);
+        if (song is { Access: not SongAccess.Legacy }
+            && SongView.IsCut(SongView.StateOf(song, await ProStatus.IsProAsync(_db, _clock, userId, cancellationToken))))
+            return await KeepCutAsync(userId, song, request.Title, cancellationToken);
+        // A website visitor's take read for pay per song is filed only by its claim, as its account's take, never by a Save.
+        if (song is null && !string.IsNullOrWhiteSpace(request.SourceJobId)
+            && await _db.PreviewJobs.AnyAsync(p => p.JobId == request.SourceJobId && p.HiddenUntilClaimed, cancellationToken))
+            return LibraryErrors.SongLocked;
+
         // A fresh result's own fixes travel with its Save: fixing notes by hand is Pro's, the job's own versions free.
         if (!await NoteFixing.MayWriteAsync(_db, _clock, userId, request.SourceJobId, request.Notes, null, cancellationToken))
             return LibraryErrors.FixNotesProRequired;
@@ -146,8 +161,16 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
         // backing knows it no longer matches the notes; a client that does not say keeps what the filed copy knew.
         if (request.TransposedBy is int moved)
             transcription.RecordTransposedBy(moved);
+        // Pay per song: a song saved whole (by Pro, or paid for) keeps what its job allows, so it is cut again if the
+        // membership that showed it whole ends, and stays whole when a credit opened it or it was made while Pro.
+        if (song is { Access: not SongAccess.Legacy })
+        {
+            transcription.StampFreePart(song.Access, song.FreePartJson);
+            if (song.Unlocked)
+                transcription.Unlock();
+        }
         // A trial's or a bought transcription keeps Pro's features on the sheet saved from it, as on the filed copy.
-        if (!string.IsNullOrWhiteSpace(request.SourceJobId)
+        else if (!string.IsNullOrWhiteSpace(request.SourceJobId)
             && await _db.TranscriptionJobs.AnyAsync(
                 j => j.JobId == request.SourceJobId && j.UserId == userId && (j.IsTrial || j.PaidByCredit), cancellationToken))
             transcription.Unlock();
@@ -164,8 +187,26 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
 
         _db.Transcriptions.Add(transcription);
         await _db.SaveChangesAsync(cancellationToken);
+        // A payment that opened the take while this was written takes no save lease: look again now it is saved.
+        await Transcriptions.SongUnlock.OpenIfTakeOpenedAsync(_db, transcription, cancellationToken);
 
-        return SavedTranscriptionMapper.ToDto(transcription, includeNotes: true);
+        return SavedTranscriptionMapper.ToDto(transcription, includeNotes: true,
+            await SongView.OwnerAsync(_db, _clock, transcription, cancellationToken));
+    }
+
+    /// <summary>A Save of a cut song: its filed copy renamed and opened, as its owner may see it; nothing to keep without one.</summary>
+    private async Task<Result<SavedTranscriptionDto>> KeepCutAsync(Guid userId, TranscriptionJob song, string title, CancellationToken ct)
+    {
+        await using var lease = await _gate.AcquireAsync(QuotaGateExtensions.SaveKey(userId), ct);
+        var filed = await _db.Transcriptions
+            .FirstOrDefaultAsync(t => t.UserId == userId && t.SourceJobId == song.JobId, ct);
+        if (filed is null)
+            return LibraryErrors.SongLocked;
+        if (!string.IsNullOrWhiteSpace(title))
+            filed.Rename(title.Trim());
+        filed.MarkOpened(_clock.UtcNow);
+        await _db.SaveChangesAsync(ct);
+        return SavedTranscriptionMapper.ToDto(filed, includeNotes: true, await SongView.OwnerAsync(_db, _clock, filed, ct));
     }
 
     /// <summary>

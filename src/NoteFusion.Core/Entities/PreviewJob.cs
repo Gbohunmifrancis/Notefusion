@@ -48,6 +48,19 @@ public class PreviewJob : BaseEntity
     /// <summary>The job the claimed preview became in its new owner's account; null until claimed.</summary>
     public Guid? ClaimedJobId { get; private set; }
 
+    /// <summary>
+    /// Pay per song: the preview was sent while the switch was on, so its result is shown to nobody until an account
+    /// claims it, and then only as that account's take. Stamped at submit and kept, so turning the switch off later
+    /// never hands a whole sheet read for an account to a visitor.
+    /// </summary>
+    public bool HiddenUntilClaimed { get; private set; }
+
+    /// <summary>
+    /// How long a hidden preview nobody claimed keeps its result after it settled; then the result and free part are
+    /// cleared (the row stays, for the counts and limits that read it), and a claim finds nothing to file.
+    /// </summary>
+    public static readonly TimeSpan KeepUnclaimedResultFor = TimeSpan.FromDays(30);
+
     /// <summary>Keeps the finished preview's result and its free part, for a claim.</summary>
     public void KeepResult(string? resultJson, string? freePartJson)
     {
@@ -58,7 +71,9 @@ public class PreviewJob : BaseEntity
     /// <summary>Records the job the claim made.</summary>
     public void ClaimedAs(Guid jobId) => ClaimedJobId = Guard.AgainstEmpty(jobId);
 
-    public static PreviewJob Record(string jobId, string kind, string? deviceFingerprint, string? ip, DateTime utcNow)
+    /// <param name="hiddenUntilClaimed">Pay per song: see <see cref="HiddenUntilClaimed"/>.</param>
+    public static PreviewJob Record(
+        string jobId, string kind, string? deviceFingerprint, string? ip, DateTime utcNow, bool hiddenUntilClaimed = false)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -66,7 +81,8 @@ public class PreviewJob : BaseEntity
             Kind = kind == "link" ? "link" : "upload",
             DeviceFingerprint = string.IsNullOrWhiteSpace(deviceFingerprint) ? null : deviceFingerprint,
             Ip = string.IsNullOrWhiteSpace(ip) ? null : ip.Trim(),
-            CreatedAtUtc = utcNow
+            CreatedAtUtc = utcNow,
+            HiddenUntilClaimed = hiddenUntilClaimed
         };
 
     /// <summary>Idempotent: the first terminal observation wins.</summary>

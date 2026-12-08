@@ -2742,6 +2742,9 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.Property<string>("FreePartJson")
                         .HasColumnType("text");
 
+                    b.Property<bool>("HiddenUntilClaimed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Ip")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)");
@@ -3633,6 +3636,13 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)");
 
                     b.Property<DateTime?>("TrialConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TrimOfJobId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("TrimUsedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("UserId")

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Library.Queries;
@@ -14,9 +15,12 @@ public sealed class GetTranscriptionQueryHandler : IRequestHandler<GetTranscript
 {
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
+    // Who reads the sheet (SongView): null in a test that does not care, which reads it as not Pro.
+    private readonly IDateTimeProvider? _clock;
 
-    public GetTranscriptionQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    public GetTranscriptionQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
     }
@@ -35,6 +39,6 @@ public sealed class GetTranscriptionQueryHandler : IRequestHandler<GetTranscript
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: true);
+        return SavedTranscriptionMapper.ToDto(item, includeNotes: true, await SongView.OwnerAsync(_db, _clock, item, cancellationToken));
     }
 }

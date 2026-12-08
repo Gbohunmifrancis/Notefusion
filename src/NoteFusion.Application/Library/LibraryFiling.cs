@@ -72,19 +72,19 @@ public static class LibraryFiling
         Transcription? sheet = null;
         if (owner is not null)
         {
-            var kept = ProGate.Full(job, await ProStatus.IsProAsync(db, clock, job.UserId, ct)) ? result : ProGate.ForFree(result);
-            sheet = ToSheet(job, kept, PracticeTime.Resolve(owner.TimeZone));
+            var isPro = await ProStatus.IsProAsync(db, clock, job.UserId, ct);
+            sheet = FileSheet(job, result, isPro, PracticeTime.Resolve(owner.TimeZone));
             if (sheet is not null)
             {
-                // A trial's or a bought transcription keeps Pro's features on its sheet for good.
-                if (job.Unlocked)
-                    sheet.Unlock();
                 await KeepBackingAsync(backing, sheet, result, ct);
                 db.Transcriptions.Add(sheet);
             }
         }
 
         await db.SaveChangesAsync(ct);
+        // A payment that opened the take while this was written takes no save lease: look again now it is saved.
+        if (sheet is not null)
+            await Transcriptions.SongUnlock.OpenIfTakeOpenedAsync(db, sheet, ct);
         return (sheet, true);
     }
 
@@ -101,7 +101,30 @@ public static class LibraryFiling
     /// The sheet the result screen would have saved, marked as saved automatically; null for a result with nothing
     /// to write (no notes, no score, a key the solfa engine cannot read).
     /// </summary>
-    public static Transcription? ToSheet(TranscriptionJob job, TranscriptionResultDto result, TimeZoneInfo zone)
+    /// <summary>
+    /// The sheet a finished job is filed as. A job made before pay per song keeps what its owner was handed
+    /// (<see cref="ProGate.ForFree"/> unless it is unlocked or they are Pro). One made since keeps the whole sheet, with its
+    /// access and free part (<see cref="Transcription.StampFreePart"/>), so an unlock later opens it all, and is read only
+    /// through <see cref="SongView"/>; it is named only from what its owner may see (a cut sheet is not named after the
+    /// hymn it was heard as).
+    /// </summary>
+    public static Transcription? FileSheet(TranscriptionJob job, TranscriptionResultDto result, bool isPro, TimeZoneInfo zone)
+    {
+        var legacy = job.Access == SongAccess.Legacy;
+        var kept = !legacy || ProGate.Full(job, isPro) ? result : ProGate.ForFree(result);
+        var sheet = ToSheet(job, kept, zone, named: legacy ? null : SongView.Result(result, job, isPro));
+        if (sheet is null)
+            return null;
+        if (!legacy)
+            sheet.StampFreePart(job.Access, job.FreePartJson);
+        // A trial's or a bought transcription keeps Pro's features on its sheet for good.
+        if (job.Unlocked)
+            sheet.Unlock();
+        return sheet;
+    }
+
+    public static Transcription? ToSheet(TranscriptionJob job, TranscriptionResultDto result, TimeZoneInfo zone,
+        TranscriptionResultDto? named = null)
     {
         if (string.IsNullOrWhiteSpace(result.MusicXml) || result.Notes.Count == 0)
             return null;
@@ -120,7 +143,7 @@ public static class LibraryFiling
 
         var sheet = new Transcription(
             job.UserId,
-            TitleFor(job, result, zone),
+            TitleFor(job, named ?? result, zone),
             key.Value,
             Math.Clamp(result.Tempo, 20, 300),
             string.IsNullOrWhiteSpace(result.TimeSignature) ? "4/4" : result.TimeSignature,

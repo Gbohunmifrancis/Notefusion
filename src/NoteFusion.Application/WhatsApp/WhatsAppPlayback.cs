@@ -11,8 +11,14 @@ using NoteFusion.Core.Entities;
 
 namespace NoteFusion.Application.WhatsApp;
 
-/// <summary>A sheet sent back on WhatsApp: its title, its result, whether its owner may hear it played, and the account job behind it (null for a preview).</summary>
-public sealed record WhatsAppSheet(string Title, TranscriptionResultDto Result, bool Unlocked, string? AccountJobId);
+/// <summary>
+/// A sheet sent back on WhatsApp: its title, its result as its owner may see it, whether they may hear it played, the
+/// account job behind it (null for a preview) and what of it they may see (<see cref="SongView"/>'s state).
+/// </summary>
+/// <see cref="Plays"/> is what playback may play when that is less than what is shown (a rough song's free seconds).
+public sealed record WhatsAppSheet(
+    string Title, TranscriptionResultDto Result, bool Unlocked, string? AccountJobId, string State = SongView.Legacy,
+    TranscriptionResultDto? Plays = null);
 
 /// <summary>What a settled WhatsApp job came to, read off our own rows (an account's) or the worker (a preview's).</summary>
 public abstract record WhatsAppSheetRead
@@ -25,8 +31,9 @@ public abstract record WhatsAppSheetRead
 }
 
 /// <summary>
-/// Reads the sheet a WhatsApp job became, and whether its owner may hear it played: the app's own rule for playback
-/// (<see cref="ProGate.Full"/>, which the clients read as <c>proFeatures</c>): Pro or a choir seat now
+/// Reads the sheet a WhatsApp job became, as its owner may see it (<see cref="SongView"/>), and whether they may hear it
+/// played: the app's own rule for playback (<see cref="SongAccessDto.PlaybackOpen"/>; a rough song's ad plays its free seconds
+/// only, <see cref="WhatsAppSheet.Plays"/>): Pro or a choir seat now
 /// (<see cref="ProStatus"/>), or the job unlocked for good (the trial's, a bought one, a rewarded ad's,
 /// <see cref="TranscriptionJob.Unlocked"/>), or the sheet it was filed as unlocked (<see cref="Transcription.Unlocked"/>).
 /// The week's free sheet is locked. A preview (an unlinked number's one try) is the website visitor's preview, which is
@@ -48,8 +55,15 @@ public static class WhatsAppSheetReader
         // The name the library filed it under, unless that is only when it was sent.
         var sheet = await LibraryFiling.FindAsync(db, job.UserId, job.JobId, ct);
         var filed = sheet?.Title is { } t && !t.StartsWith("Recording · ", StringComparison.Ordinal) ? t : null;
-        var unlocked = await UnlockedAsync(db, clock, job, sheet, ct);
-        return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(result) ?? filed ?? "Your tune", result, unlocked, job.JobId));
+        // As its owner may see it (pay per song): a free part, nothing of a locked one, or the whole.
+        var isPro = await ProStatus.IsProAsync(db, clock, job.UserId, ct);
+        var access = SongView.Of(job, isPro, result);
+        var shown = SongView.Result(result, job, isPro);
+        var unlocked = sheet?.Unlocked == true || access.PlaybackOpen;
+        // A rough song shows every note, but an ad watched for it plays only its free seconds.
+        var plays = SongView.Playable(shown, access);
+        return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(shown) ?? filed ?? "Your tune", shown, unlocked, job.JobId, access.State,
+            ReferenceEquals(plays, shown) ? null : plays));
     }
 
     public static async Task<WhatsAppSheetRead> PreviewAsync(IApplicationDbContext db, ISender sender, string jobId, CancellationToken ct)
@@ -69,11 +83,6 @@ public static class WhatsAppSheetReader
         // A visitor's preview is never locked (the website plays it), so neither is the number's one try.
         return new WhatsAppSheetRead.Done(new WhatsAppSheet(Named(result) ?? preview.SourceTitle ?? "Your tune", result, true, null));
     }
-
-    /// <summary>Whether the job's owner may hear its sheet played: as the app decides <c>proFeatures</c>.</summary>
-    public static async Task<bool> UnlockedAsync(
-        IApplicationDbContext db, IDateTimeProvider clock, TranscriptionJob job, Transcription? sheet, CancellationToken ct)
-        => sheet?.Unlocked == true || ProGate.Full(job, !job.Unlocked && await ProStatus.IsProAsync(db, clock, job.UserId, ct));
 
     /// <summary>The hymn it was recognised as, else a linked song's title and artist.</summary>
     public static string? Named(TranscriptionResultDto result)
@@ -322,7 +331,8 @@ public sealed class WhatsAppPlayback
             return (WhatsAppPlaybackOutcome.Locked,
                 await _reply.TextAsync(contact, WhatsAppReplies.PlaybackLocked(_settings.Site), LockedKind, ct), null);
 
-        if (WhatsAppPlaybackRules.WantsMissingPart(sheet.Result, ask))
+        var plays = sheet.Plays ?? sheet.Result;
+        if (WhatsAppPlaybackRules.WantsMissingPart(plays, ask))
             return (WhatsAppPlaybackOutcome.NoParts, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackNoParts, NoPartsKind, ct), null);
 
         if (await DayCodeAsync(contact, ct) is { } dayCode)
@@ -333,7 +343,7 @@ public sealed class WhatsAppPlayback
             return (WhatsAppPlaybackOutcome.DayUsed, told, dayCode);
         }
 
-        if (WhatsAppPlaybackRules.Request(sheet.Result, ask) is not { } request)
+        if (WhatsAppPlaybackRules.Request(plays, ask) is not { } request)
             return (WhatsAppPlaybackOutcome.Failed, await _reply.TextAsync(contact, WhatsAppReplies.PlaybackFailed, FailedKind, ct), "NO_NOTES");
         if (WhatsAppPlaybackRules.TooLong(request))
         {
@@ -357,7 +367,7 @@ public sealed class WhatsAppPlayback
         if (sent.IsFailure)
             return (WhatsAppPlaybackOutcome.NotSent, sent, sent.Error.Code);
         var note = WhatsAppReplies.PlaybackNote(sheet.Title, WhatsAppReplies.Subtitle(sheet.Result),
-            WhatsAppPlaybackRules.VoiceLabel(ask), ask.Slow, WhatsAppPlaybackRules.HasParts(sheet.Result));
+            WhatsAppPlaybackRules.VoiceLabel(ask), ask.Slow, WhatsAppPlaybackRules.HasParts(plays));
         var line = await _reply.TextAsync(contact, note, NoteKind, ct);
         if (line.IsFailure)
             _logger.LogWarning("WhatsApp's playback line did not go: {Code}.", line.Error.Code);

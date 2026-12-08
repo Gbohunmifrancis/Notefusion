@@ -86,11 +86,17 @@ public sealed class PreviewController : ApiControllerBase
         CancellationToken ct)
         => StreamJobAsync(_sender, events, json.Value.JsonSerializerOptions, new GetJobWatchQuery(jobId, Preview: true), away, ct);
 
-    /// <summary>A signed-in account attributes its sign-up to this preview.</summary>
+    /// <summary>
+    /// A signed-in account attributes its sign-up to this preview. Pay per song: a finished preview becomes the account's
+    /// take, answered 200 with its job id; 204 otherwise, as before.
+    /// </summary>
     [Authorize]
     [HttpPost("jobs/{jobId}/claim")]
     public async Task<IActionResult> Claim(string jobId, CancellationToken ct)
-        => HandleNoContent(await _sender.Send(new ClaimPreviewCommand(jobId), ct));
+    {
+        var claimed = await _sender.Send(new ClaimPreviewCommand(jobId), ct);
+        return claimed is { IsSuccess: true, Value: null } ? NoContent() : HandleResult(claimed);
+    }
 
     public sealed class PreviewUploadRequest
     {

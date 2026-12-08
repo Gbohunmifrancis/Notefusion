@@ -38,7 +38,15 @@ namespace NoteFusion.Application.Billing.Commands;
 /// one-off. Only for the plans <see cref="BachsRenewals.Offered"/> names (dollar Pro and choir, standard prices), from the
 /// website, at the plan's own price (never an offer's), and never beside a plan of the same kind that already renews.
 /// </param>
-public sealed record InitiateCheckoutCommand(Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false)
+/// <param name="UnlockJobId">
+/// Pay per song: a song purchase (the one song or the pack) bought from a locked take's Unlock opens that take with one of
+/// its credits as the payment lands (<see cref="PaymentFulfillment"/>). Must be the caller's own free part or locked take,
+/// settled with its sheet, not open yet and not the store's preview standing in for the song (<c>TRANS_JOB_NOT_FOUND</c>,
+/// <c>TRANS_JOB_NOT_DONE</c>, <c>SONG_NOT_LOCKED</c>, <c>TRANS_PREVIEW_NOT_UNLOCKABLE</c>);
+/// ignored on any other plan, which opens no take.
+/// </param>
+public sealed record InitiateCheckoutCommand(
+    Guid PlanId, string? Client = null, string? OfferKey = null, bool AutoRenew = false, string? UnlockJobId = null)
     : IRequest<Result<CheckoutSessionDto>>;
 
 public sealed class InitiateCheckoutCommandValidator : AbstractValidator<InitiateCheckoutCommand>
@@ -113,6 +121,25 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         if (isPack && !await ProStatus.IsProAsync(_db, _clock, userId, ct))
             return BillingErrors.NotesPackProOnly;
 
+        // The take a song purchase opens as it lands: the caller's own, locked, with a sheet to open. Checked before any row
+        // is written, so a refused attempt leaves nothing to reconcile.
+        string? unlockJobId = null;
+        if (isSingle && !string.IsNullOrWhiteSpace(request.UnlockJobId))
+        {
+            var wanted = request.UnlockJobId.Trim();
+            var job = await _db.TranscriptionJobs.AsNoTracking()
+                .FirstOrDefaultAsync(j => j.JobId == wanted && j.UserId == userId, ct);
+            if (job is null)
+                return TranscriptionErrors.JobNotFound;
+            if (!Transcriptions.SongUnlock.IsLocked(job))
+                return BillingErrors.SongNotLocked;
+            if (!Transcriptions.SongUnlock.HasSheet(job))
+                return TranscriptionErrors.NothingToUnlockYet;
+            if (Transcriptions.SongUnlock.IsStandIn(job))
+                return TranscriptionErrors.PreviewNotUnlockable;
+            unlockJobId = job.JobId;
+        }
+
         // The carol pack is the other way round from a Notes pack: for an account without every carol. Bought once (a
         // second would buy nothing), on the website alone, and like a pack it buys no time.
         var isCarols = plan.Interval == BillingInterval.CarolPack;
@@ -179,7 +206,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
         }
 
         // Retry-safe: an existing in-flight checkout for this user+plan is reused, so tapping "Upgrade"
-        // twice returns the same session instead of opening a second charge. Only one opened at the same price:
+        // twice returns the same session instead of opening a second charge. Only one that opens the same take (or none):
+        // a song bought from one locked take is never handed out as the checkout for another. Only one opened at the same price:
         // a checkout at the offer's price and one at the plan's own are never handed out for each other, and one at
         // the offer's price is handed back even when the offer has ended since (it keeps its price for the window).
         var fromWeb = IsWebClient(request.Client);
@@ -188,6 +216,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                         && t.PlanId == plan.Id
                         && t.OfferId == offerId
                         && t.AutoRenew == autoRenew
+                        && t.UnlockJobId == unlockJobId
                         && t.Status == PaymentStatus.Processing
                         && t.CheckoutUrl != null)
             .OrderByDescending(t => t.CreatedAtUtc)
@@ -269,6 +298,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
                         && t.AmountMinor == amountMinor
                         && t.OfferId == offerId
                         && t.AutoRenew == autoRenew
+                        && t.UnlockJobId == unlockJobId
                         && t.Currency == plan.Currency);
         pending = fromWeb
             ? pending.Where(t => t.IdempotencyKey.EndsWith(WebKeySuffix))
@@ -278,7 +308,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             .FirstOrDefaultAsync(ct);
 
         if (transaction is null)
-            transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, now, ct);
+            transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, unlockJobId, now, ct);
 
         for (var attempt = 1; ; attempt++)
         {
@@ -323,7 +353,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             // the same two hours later, after refusing every attempt in between.)
             if (initiation.Error.Type == ErrorType.Conflict && attempt == 1)
             {
-                transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, _clock.UtcNow, ct);
+                transaction = await OpenRowAsync(userId, plan, gateway.Provider, amountMinor, fromWeb, offerId, autoRenew, unlockJobId, _clock.UtcNow, ct);
                 continue;
             }
 
@@ -344,7 +374,7 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
     /// </summary>
     private async Task<PaymentTransaction> OpenRowAsync(
         Guid userId, Plan plan, PaymentProvider provider, long amountMinor, bool fromWeb, Guid? offerId, bool autoRenew,
-        DateTime now, CancellationToken ct)
+        string? unlockJobId, DateTime now, CancellationToken ct)
     {
         var reference = $"NF_{Guid.NewGuid():N}";
         var transaction = PaymentTransaction.Create(
@@ -354,6 +384,8 @@ public sealed class InitiateCheckoutCommandHandler : IRequestHandler<InitiateChe
             fromWeb ? CheckoutClient.Web : CheckoutClient.Phone,
             offerId,
             autoRenew);
+        if (unlockJobId is not null)
+            transaction.OpensJob(unlockJobId);
 
         _db.PaymentTransactions.Add(transaction);
         await _db.SaveChangesAsync(ct);

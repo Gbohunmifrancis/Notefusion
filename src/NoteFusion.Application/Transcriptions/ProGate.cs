@@ -16,14 +16,15 @@ public static class ProGate
     /// <summary>Whether <paramref name="job"/>'s sheet has Pro's features for its owner now.</summary>
     public static bool Full(TranscriptionJob job, bool isPro) => isPro || job.Unlocked;
 
-    /// <summary>The job's answer as its owner may see it: whole, or <see cref="ForFree"/>, and saying which.</summary>
+    /// <summary>
+    /// The job's answer as its owner may see it, and saying what that is (<see cref="SongView"/>, the one gate): a job
+    /// made before pay per song whole or <see cref="ForFree"/>, as always; one made since cut to what is paid for.
+    /// </summary>
     public static TranscriptionJobDto For(TranscriptionJobDto dto, TranscriptionJob job, bool isPro)
     {
-        var full = Full(job, isPro);
-        var result = dto.Result is null || full ? dto.Result : ForFree(dto.Result);
-        // A low-accuracy pass is said on the sheet itself (audit M36): "this one didn't count".
-        if (result is not null && job.LowAccuracyWaivedAtUtc is not null) result = result with { NotCounted = true };
-        return dto with { Result = result, ProFeatures = full };
+        var access = SongView.Of(job, isPro, dto.Result);
+        var result = dto.Result is null ? null : SongView.Result(dto.Result, job, isPro);
+        return dto with { Result = result, ProFeatures = SongView.OldClientsPlay(access), Access = access };
     }
 
     public static TranscriptionResultDto ForFree(TranscriptionResultDto result)

@@ -35,7 +35,12 @@ namespace NoteFusion.Application.Billing.Queries;
 /// The Christmas carol pack (<see cref="BillingInterval.CarolPack"/>) instead of the Pro plans, and only to an account that
 /// does not have every carol already (<see cref="CarolAccess"/>). Listed apart (<c>GET api/billing/plans/carols</c>).
 /// </param>
-public sealed record GetPlansQuery(bool Choir = false, bool Single = false, bool Notes = false, bool Carols = false)
+/// <param name="Packs">
+/// With <paramref name="Single"/>: the song packs too (a Single plan of more than one song, the five-song pack). Only a
+/// client that asks (<c>GET api/billing/plans/single?packs=true</c>) is shown them: builds already in people's hands label
+/// every plan in that list "Just this song", so a pack there would read as a second one. Its checkout is open either way.
+/// </param>
+public sealed record GetPlansQuery(bool Choir = false, bool Single = false, bool Notes = false, bool Carols = false, bool Packs = false)
     : IRequest<Result<IReadOnlyList<PlanDto>>>;
 
 public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result<IReadOnlyList<PlanDto>>>
@@ -84,8 +89,9 @@ public sealed class GetPlansQueryHandler : IRequestHandler<GetPlansQuery, Result
             .Where(p => (p.Interval == BillingInterval.Single) == (request.Single && !request.Choir))
             .Where(p => (p.Interval == BillingInterval.NotesPack) == notes)
             .Where(p => (p.Interval == BillingInterval.CarolPack) == carols)
+            .Where(p => p.Interval != BillingInterval.Single || p.Songs == 1 || request.Packs)
             .OrderBy(p => p.AmountMinor)
-            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats))
+            .Select(p => new PlanDto(p.Id, p.Code, p.Name, p.AmountMinor, p.Currency, p.Interval, p.ChoirSeats, null, false, p.Songs))
             .ToListAsync(ct);
 
         // Filtered here rather than in the query: the rule is a shared predicate the checkout handler also

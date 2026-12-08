@@ -48,6 +48,9 @@ public static class WhatsAppReplies
     public const string FreeTryUsed = "You've had your free try here.";
     public const string PagesNeedAccount = "Reading sheet music needs a free NoteFusion account.";
 
+    /// <summary>Pay per song: an unlinked number's recording or song link. Sheets are written for an account only.</summary>
+    public const string TakesNeedAccount = "Writing out a tune or a song needs a free NoteFusion account.";
+
     /// <summary>An unlinked number's free try, while WhatsApp's free tries for the day are all taken.</summary>
     public const string PreviewsBusy = "The free tries here are all taken for now.";
 
@@ -161,6 +164,10 @@ public static class WhatsAppReplies
 
     public static string AccountLinkLine(string site, string jobId) =>
         $"Hear it played, see the staff, fix notes and save it:\n{site}/app?job={Uri.EscapeDataString(jobId)}";
+
+    /// <summary>A locked song (pay per song): ready, and where to unlock it; nothing of its notes.</summary>
+    public static string LockedSong(string site, string jobId) =>
+        $"This song is ready. Unlock it in the app: {site}/app?job={Uri.EscapeDataString(jobId)}";
 
     public static string PreviewLinkLine(string site) =>
         $"Create a free account at {site}/app, then send *link* here, and your next ones are kept in your library.";

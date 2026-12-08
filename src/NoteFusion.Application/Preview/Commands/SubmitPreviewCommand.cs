@@ -81,7 +81,19 @@ internal static class PreviewThrottle
         return null;
     }
 
-    public static TranscribeOptions Options => new() { MaxSeconds = PreviewLimits.Seconds, Priority = TranscribePriority.Preview };
+    /// <summary>
+    /// What the worker is asked for: the head of the clip, in the visitors' lane. Pay per song (<paramref name="hidden"/>):
+    /// read whole, as an account's take is, with its free part cut beside it, as the sheet waits for the account that
+    /// claims it (<see cref="PreviewJob.HiddenUntilClaimed"/>).
+    /// </summary>
+    public static TranscribeOptions Options(bool hidden) => hidden
+        ? new()
+        {
+            MaxSeconds = SongCredits.ProMaxSeconds,
+            FreePartSeconds = PayPerSong.FreeSeconds,
+            Priority = TranscribePriority.Preview
+        }
+        : new() { MaxSeconds = PreviewLimits.Seconds, Priority = TranscribePriority.Preview };
 
     /// <summary>
     /// Locks the browser and the address for the length of one preview submit, from the check to the
@@ -103,9 +115,13 @@ public sealed class SubmitPreviewCommandHandler : IRequestHandler<SubmitPreviewC
     private readonly IClientIpAddress _ip;
     private readonly Activity.ActivityRecorder _activity;
     private readonly IQuotaGate _gate;
+    private readonly bool _hidden;
 
-    public SubmitPreviewCommandHandler(ITranscriptionApi api, IApplicationDbContext db, IDateTimeProvider clock, IDeviceFingerprint device, IClientIpAddress ip, Activity.ActivityRecorder activity, IQuotaGate gate)
+    public SubmitPreviewCommandHandler(
+        ITranscriptionApi api, IApplicationDbContext db, IDateTimeProvider clock, IDeviceFingerprint device, IClientIpAddress ip,
+        Activity.ActivityRecorder activity, IQuotaGate gate, PricingSettings? pricing = null)
     {
+        _hidden = (pricing ?? new PricingSettings()).PayPerSong;
         _api = api;
         _db = db;
         _clock = clock;
@@ -143,7 +159,7 @@ public sealed class SubmitPreviewCommandHandler : IRequestHandler<SubmitPreviewC
         if (await PreviewThrottle.CheckAsync(_db, device, ip, _clock.UtcNow, cancellationToken) is { } refused)
             return refused;
 
-        var options = PreviewThrottle.Options with
+        var options = PreviewThrottle.Options(_hidden) with
         {
             Mode = request.Mode,
             Separate = request.Separate,
@@ -155,7 +171,7 @@ public sealed class SubmitPreviewCommandHandler : IRequestHandler<SubmitPreviewC
         if (submitted.IsFailure)
             return submitted;
 
-        _db.PreviewJobs.Add(PreviewJob.Record(submitted.Value, "upload", device, ip, _clock.UtcNow));
+        _db.PreviewJobs.Add(PreviewJob.Record(submitted.Value, "upload", device, ip, _clock.UtcNow, _hidden));
         await _db.SaveChangesAsync(cancellationToken);
         return submitted;
     }
@@ -170,9 +186,13 @@ public sealed class SubmitPreviewLinkCommandHandler : IRequestHandler<SubmitPrev
     private readonly IClientIpAddress _ip;
     private readonly Activity.ActivityRecorder _activity;
     private readonly IQuotaGate _gate;
+    private readonly bool _hidden;
 
-    public SubmitPreviewLinkCommandHandler(ITranscriptionApi api, IApplicationDbContext db, IDateTimeProvider clock, IDeviceFingerprint device, IClientIpAddress ip, Activity.ActivityRecorder activity, IQuotaGate gate)
+    public SubmitPreviewLinkCommandHandler(
+        ITranscriptionApi api, IApplicationDbContext db, IDateTimeProvider clock, IDeviceFingerprint device, IClientIpAddress ip,
+        Activity.ActivityRecorder activity, IQuotaGate gate, PricingSettings? pricing = null)
     {
+        _hidden = (pricing ?? new PricingSettings()).PayPerSong;
         _api = api;
         _db = db;
         _clock = clock;
@@ -214,11 +234,12 @@ public sealed class SubmitPreviewLinkCommandHandler : IRequestHandler<SubmitPrev
         if (await PreviewThrottle.CheckAsync(_db, device, ip, _clock.UtcNow, cancellationToken) is { } refused)
             return refused;
 
-        var section = await SongSections.ChooseAsync(_api, url, request.StartSeconds, request.EndSeconds, PreviewLimits.Seconds, cancellationToken);
+        var section = await SongSections.ChooseAsync(
+            _api, url, request.StartSeconds, request.EndSeconds, _hidden ? SongCredits.ProMaxSeconds : PreviewLimits.Seconds, cancellationToken);
         if (section.IsFailure)
             return Result.Failure<string>(section.Error);
 
-        var options = PreviewThrottle.Options with
+        var options = PreviewThrottle.Options(_hidden) with
         {
             AudioPreview = request.AudioPreview,
             KeyboardTranspose = request.KeyboardTranspose,
@@ -230,7 +251,7 @@ public sealed class SubmitPreviewLinkCommandHandler : IRequestHandler<SubmitPrev
         if (submitted.IsFailure)
             return submitted;
 
-        _db.PreviewJobs.Add(PreviewJob.Record(submitted.Value, "link", device, ip, _clock.UtcNow));
+        _db.PreviewJobs.Add(PreviewJob.Record(submitted.Value, "link", device, ip, _clock.UtcNow, _hidden));
         await _db.SaveChangesAsync(cancellationToken);
         return submitted;
     }

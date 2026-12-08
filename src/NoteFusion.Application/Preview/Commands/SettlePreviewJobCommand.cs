@@ -1,8 +1,10 @@
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Activity;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -31,9 +33,15 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
     private readonly ITranscriptionApi _api;
     private readonly IDateTimeProvider _clock;
     private readonly IJobEvents _events;
+    private readonly IQuotaGate? _gate;
+    private readonly IBackingStorage? _backing;
 
-    public SettlePreviewJobCommandHandler(IApplicationDbContext db, ITranscriptionApi api, IDateTimeProvider clock, IJobEvents events)
+    public SettlePreviewJobCommandHandler(
+        IApplicationDbContext db, ITranscriptionApi api, IDateTimeProvider clock, IJobEvents events,
+        IQuotaGate? gate = null, IBackingStorage? backing = null)
     {
+        _gate = gate;
+        _backing = backing;
         _db = db;
         _api = api;
         _clock = clock;
@@ -49,6 +57,8 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
             return Result.Success();
 
         await SettleAsync(preview, ct);
+        // Pay per song: a take its account claimed while it ran is that account's now, before the watcher asks.
+        await PreviewClaims.FileIfClaimedAsync(_db, _gate, _clock, _backing, preview, ct);
         if (preview.CompletedAtUtc is not null)
             _events.Publish(preview.JobId, new JobEvent(JobEvent.Ended));
         return Result.Success();
@@ -82,8 +92,11 @@ public sealed class SettlePreviewJobCommandHandler : IRequestHandler<SettlePrevi
         var job = poll.Value;
         if (job.Status is TranscriptionStatus.Done or TranscriptionStatus.Failed)
             await PreviewOutcome.RecordAsync(_db, preview, job, job.Error, now, ct);
-        else if (expired)
-            await PreviewOutcome.RecordAsync(_db, preview, null, PreviewOutcome.ExpiredReason, now, ct);
+        else if (preview.HiddenUntilClaimed
+                     ? now - preview.CreatedAtUtc > PreviewOutcome.HiddenHeldFor
+                     : expired)
+            await PreviewOutcome.RecordAsync(_db, preview, null,
+                preview.HiddenUntilClaimed ? PreviewOutcome.HiddenExpiredReason : PreviewOutcome.ExpiredReason, now, ct);
     }
 }
 
@@ -97,8 +110,21 @@ public static class PreviewOutcome
     public const string ExpiredReason = "No result after 30 minutes; the preview was given up on.";
 
     /// <summary>
+    /// Pay per song: how long a hidden preview (<see cref="PreviewJob.HiddenUntilClaimed"/>) the worker still reports queued
+    /// or running is waited for. It is read whole in the visitors' lane, behind every account's take, so a busy queue is
+    /// not a lost job: it is held as an account's job is (<see cref="TrialUsage.HeldFor"/>), not the 30 minutes of a
+    /// thirty-second preview. With no answer from the worker it is still given up at 30 minutes, and at once on its 404.
+    /// </summary>
+    public static readonly TimeSpan HiddenHeldFor = TrialUsage.HeldFor;
+
+    /// <summary>A hidden preview still not finished at <see cref="HiddenHeldFor"/>.</summary>
+    public const string HiddenExpiredReason = "Still not finished after 4 hours; the preview was given up on.";
+
+    /// <summary>
     /// Completes <paramref name="preview"/> from the worker's terminal answer, or as failed when
-    /// <paramref name="job"/> is null, logs it, and commits. A no-op on a preview already completed.
+    /// <paramref name="job"/> is null, logs it, and commits. A no-op on a preview already completed. A pay-per-song
+    /// preview (<see cref="PreviewJob.HiddenUntilClaimed"/>) keeps its whole result and free part for the account that
+    /// claims it.
     /// </summary>
     public static async Task<bool> RecordAsync(
         IApplicationDbContext db, PreviewJob preview, TranscriptionJobDto? job, string? reason, DateTime now, CancellationToken ct)
@@ -107,6 +133,9 @@ public static class PreviewOutcome
         if (!preview.Complete(succeeded, job?.Result?.Source?.Title ?? job?.Source?.Title, now))
             return false;
 
+        if (succeeded && preview.HiddenUntilClaimed)
+            preview.KeepResult(
+                TranscriptionResultCache.Serialize(job!.Result!), TranscriptionResultCache.SerializeFreePart(job.Result!));
         if (succeeded)
             await ActivityRecorder.FinishAsync(db, preview.JobId, job!.Result!, now, ct);
         else

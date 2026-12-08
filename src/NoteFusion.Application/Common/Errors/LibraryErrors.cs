@@ -46,4 +46,11 @@ public static class LibraryErrors
     /// </summary>
     public static readonly Error BackingNotFound =
         Error.NotFound("BACKING_NOT_FOUND", "There is no backing track to play for this.");
+
+    /// <summary>
+    /// The sheet shows only its free part, or none, or is rough (pay per song): its notes, key, tempo, meter, lyrics and
+    /// parts stay as they are until it is unlocked. Its title, folder, share and delete stay free.
+    /// </summary>
+    public static readonly Error SongLocked =
+        Error.Forbidden("SONG_LOCKED", "Unlock this song to change it.");
 }

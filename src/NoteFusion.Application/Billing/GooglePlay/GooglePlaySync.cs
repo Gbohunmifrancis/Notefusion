@@ -349,8 +349,9 @@ public sealed class GooglePlaySync
                       ?? await _db.Users.Where(u => u.Id == userId).Select(u => u.Country).FirstOrDefaultAsync(ct);
         var tier = string.IsNullOrWhiteSpace(country) ? PlanEligibility.Tier.Naira : PlanEligibility.TierFor(country);
 
+        // Play's one_song is one song: never the five-song pack, which is a Single plan too (pay per song).
         var plans = (await _db.Plans.Where(p => p.IsActive && p.Interval == interval).ToListAsync(ct))
-            .Where(p => p.IsChoir == choir)
+            .Where(p => p.IsChoir == choir && (interval != BillingInterval.Single || p.Songs == 1))
             .OrderBy(p => p.Code, StringComparer.Ordinal)
             .ToList();
         return plans.FirstOrDefault(p => PlanEligibility.TierOf(p.Code, p.Currency) == tier) ?? plans.FirstOrDefault();

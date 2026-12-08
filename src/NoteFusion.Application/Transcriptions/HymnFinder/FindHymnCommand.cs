@@ -7,6 +7,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Ai;
 using NoteFusion.Application.Common.Errors;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 
 using NoteFusion.Shared.Results;
@@ -52,9 +53,11 @@ public sealed class FindHymnCommandHandler : IRequestHandler<FindHymnCommand, Re
     private readonly IApplicationDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IClaude _claude;
+    private readonly IDateTimeProvider? _clock;
 
-    public FindHymnCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IClaude claude)
+    public FindHymnCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, IClaude claude, IDateTimeProvider? clock = null)
     {
+        _clock = clock;
         _db = db;
         _currentUser = currentUser;
         _claude = claude;
@@ -66,11 +69,12 @@ public sealed class FindHymnCommandHandler : IRequestHandler<FindHymnCommand, Re
             return UserErrors.NotFound;
         if (!_claude.Ready)
             return AiErrors.Off;
-        var json = await _db.TranscriptionJobs.AsNoTracking()
-            .Where(j => j.JobId == request.JobId && j.UserId == userId && j.ResultJson != null)
-            .Select(j => j.ResultJson)
-            .FirstOrDefaultAsync(ct);
-        var settings = json is null ? null : TranscriptionResultCache.Deserialize(json)?.HymnMatch?.Settings;
+        var job = await _db.TranscriptionJobs.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.JobId == request.JobId && j.UserId == userId && j.ResultJson != null, ct);
+        var whole = job is null ? null : TranscriptionResultCache.Deserialize(job.ResultJson!);
+        // As its owner may see it (pay per song): a song shown only in part names no hymn.
+        var isPro = _clock is not null && await ProStatus.IsProAsync(_db, _clock, userId, ct);
+        var settings = whole is null ? null : SongView.Result(whole, job!, isPro).HymnMatch?.Settings;
         if (settings is not { Count: > 0 })
             return HymnFinderErrors.NothingToChoose;
 

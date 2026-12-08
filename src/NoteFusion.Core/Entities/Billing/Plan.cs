@@ -26,7 +26,10 @@ public class Plan : BaseEntity
     /// </summary>
     public int? ChoirSeats { get; private set; }
 
-    /// <summary>Songs a one-song purchase buys (1 for every <see cref="BillingInterval.Single"/> plan); meaningless for the others.</summary>
+    /// <summary>
+    /// Song credits a <see cref="BillingInterval.Single"/> purchase buys: 1 for the one song, 5 for the pack; meaningless for
+    /// the others.
+    /// </summary>
     public int Songs { get; private set; } = 1;
 
     /// <summary>True for a choir plan (see <see cref="ChoirSeats"/>).</summary>
@@ -34,9 +37,10 @@ public class Plan : BaseEntity
 
     public static Plan Create(
         Guid id, string code, string name, long amountMinor, string currency, BillingInterval interval,
-        int? choirSeats = null)
+        int? choirSeats = null, int songs = 1)
         => new()
         {
+            Songs = songs > 0 ? songs : throw new ArgumentOutOfRangeException(nameof(songs), songs, "A plan buys at least one song."),
             Id = id == Guid.Empty ? Guid.NewGuid() : id,
             Code = Guard.NotNullOrWhiteSpace(code),
             Name = Guard.NotNullOrWhiteSpace(name),
@@ -58,4 +62,10 @@ public class Plan : BaseEntity
     /// it, since both filter on <see cref="IsActive"/>.
     /// </summary>
     public void Retire() => IsActive = false;
+
+    /// <summary>
+    /// Puts a plan taken off sale back on it: only the song purchases whose sale follows pay per song's switch
+    /// (<c>Pricing__PayPerSong</c>) ever go off and on again, at the seeder's word.
+    /// </summary>
+    public void PutOnSale() => IsActive = true;
 }

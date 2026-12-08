@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Choirs;
+using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Dtos;
 using NoteFusion.Application.Transcriptions;
@@ -33,7 +34,8 @@ public sealed class SheetTools(IApplicationDbContext db, IDateTimeProvider clock
         var list = new JsonArray();
         foreach (var t in rows)
         {
-            var bars = SheetSummary.BarsOf(SolfaLabels.Label(t.Notes, t.Key), t.TimeSignature, null);
+            // Its opening as its owner may see it (pay per song): a locked song's is none.
+            var bars = SheetSummary.FromSheet(t, await SongView.OwnerAsync(db, clock, t, ct)).Bars;
             list.Add(new JsonObject
             {
                 ["id"] = t.Id.ToString(),
@@ -60,7 +62,8 @@ public sealed class SheetTools(IApplicationDbContext db, IDateTimeProvider clock
             var sheet = await db.Transcriptions.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id, ct);
             if (sheet is null || (sheet.UserId != userId && !await InCallersChoirAsync(userId, sheet.ChoirId, sheet.UserId, ct)))
                 return AssistantErrors.NotFound;
-            return SheetSummary.FromSheet(sheet);
+            // As its owner may see it (pay per song); anyone else in the choir sees what a stranger does.
+            return SheetSummary.FromSheet(sheet, sheet.UserId == userId ? await SongView.OwnerAsync(db, clock, sheet, ct) : null);
         }
 
         if (string.IsNullOrWhiteSpace(jobId))
@@ -71,7 +74,7 @@ public sealed class SheetTools(IApplicationDbContext db, IDateTimeProvider clock
         var result = job.ResultJson is null ? null : TranscriptionResultCache.Deserialize(job.ResultJson);
         if (result is null)
             return job.SettledAtUtc is null ? AssistantErrors.StillReading : AssistantErrors.NotRead;
-        return SheetSummary.FromJob(job, result);
+        return SheetSummary.FromJob(job, SongView.Result(result, job, await ProStatus.IsProAsync(db, clock, userId, ct)));
     }
 
     public async Task<Result<JsonNode>> GetSheetAsync(Guid userId, Guid sheetId, CancellationToken ct = default)

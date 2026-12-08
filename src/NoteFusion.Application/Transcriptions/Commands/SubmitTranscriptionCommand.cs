@@ -58,7 +58,12 @@ public sealed record SubmitTranscriptionCommand(
     /// </summary>
     double? StartSeconds = null,
     /// <summary>...to here. Both null reads the recording from its start, as always.</summary>
-    double? EndSeconds = null) : IRequest<Result<string>>;
+    double? EndSeconds = null,
+    /// <summary>
+    /// Pay per song: the take a free account trims (its own, unlocked with a song credit), which gets one Trim: the trimmed
+    /// job is read whole and costs nothing. Ignored for Pro.
+    /// </summary>
+    string? TrimOfJobId = null) : IRequest<Result<string>>;
 
 public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTranscriptionCommand, Result<string>>
 {
@@ -259,13 +264,27 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
         }
 
         // Trim is Pro's (a choir seat included, as ProStatus reads it); a free account is shown the lock before it gets here.
+        // Pay per song gives one more: a free account trims a song it unlocked with a credit, once (TrimUsedAtUtc), read
+        // under this lease so two at once cannot both be it, and spent in the save that records the trimmed job.
+        TranscriptionJob? trimOf = null;
         if (trimmed && access is not { IsPro: true })
-            return (TranscriptionErrors.TrimProRequired, false);
+        {
+            if (_currentUser.UserId is { } trimmer && !string.IsNullOrWhiteSpace(request.TrimOfJobId))
+            {
+                var source = request.TrimOfJobId.Trim();
+                trimOf = await _db.TranscriptionJobs.FirstOrDefaultAsync(
+                    j => j.UserId == trimmer && j.JobId == source && j.CreditUnlockedAtUtc != null && j.TrimUsedAtUtc == null,
+                    cancellationToken);
+            }
+            if (trimOf is null)
+                return (TranscriptionErrors.TrimProRequired, false);
+        }
 
         if (_currentUser.UserId is { } userId)
         {
             isPro = access!.IsPro;
-            metered = !isPro;
+            // A song's one Trim is paid for by its unlock: no allowance is counted or spent (JobCharge charges it nothing).
+            metered = !isPro && trimOf is null;
 
             if (metered && payPerSong)
             {
@@ -345,12 +364,14 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                     }
                 }
             }
-            else if (request.Separate && !isScore)
+            else if (request.Separate && !isScore && trimOf is null)
             {
                 // A whole song with the voice isolated is the work a song credit pays for, whether the song
                 // arrived as a link or as a file. Same gate as the link submit, so "N of 20 songs" counts
                 // every song and the twenty-first is refused the same way. A score file has no voice to
-                // isolate, so it is neither gated nor charged as a song whatever the form said.
+                // isolate, so it is neither gated nor charged as a song whatever the form said. A free account's
+                // Trim of a song it unlocked (pay per song) is paid for by the unlock: no song credit, pool or
+                // running-songs place (it is recorded as an upload, which none of them count).
                 var pool = await SongGate.CheckAsync(_db, access, userId, _clock.UtcNow, cancellationToken);
                 if (pool.IsFailure)
                     return (Result.Failure<string>(pool.Error), false);
@@ -395,7 +416,7 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
             // Pro reads the whole file up to fifteen minutes, as it does a linked song, and so do a trial transcription and one
             // paid for with a bought transcription; the week's free one reads its first minute.
             // Pay per song reads every take whole too: what is shown of it is decided after.
-            MaxSeconds = isPro || trial || paidByCredit || partOnly ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
+            MaxSeconds = isPro || trial || paidByCredit || partOnly || trimOf is not null ? SongCredits.ProMaxSeconds : FreeTier.UploadSeconds,
             // Pro work goes to the front of the worker's queue and takes its fast lane, and so does a trial's, and a free
             // one a fast-lane ad was watched for. A locked take waits behind every other account's.
             Priority = isPro || trial || fastLane is not null ? TranscribePriority.High
@@ -472,6 +493,9 @@ public sealed class SubmitTranscriptionCommandHandler : IRequestHandler<SubmitTr
                 row.StartTrial(trialAddress);
             if (songAccess is { } stamp)
                 row.StampAccess(stamp);
+            // The unlocked song's one Trim, spent in this same save: the trimmed job is whole and names its source.
+            if (trimOf is not null)
+                row.TrimOf(trimOf, _clock.UtcNow);
             row.KeyBy(idempotencyKey);
             // A page by its printed title; an uploaded song by its file's name until its tags (read by the worker) say better.
             row.NameFromPage(isScore ? pageTitle : Library.SongNames.FromFileName(request.FileName));

@@ -257,9 +257,9 @@ public class PreviewTests
         h.Db.Users.AddRange(user, other);
         h.Db.SaveChanges();
 
-        var first = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(user.Id), h.Clock).Handle(new ClaimPreviewCommand(submitted.Value), default);
-        var second = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(other.Id), h.Clock).Handle(new ClaimPreviewCommand(submitted.Value), default);
-        var unknown = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(other.Id), h.Clock).Handle(new ClaimPreviewCommand("old-tab"), default);
+        var first = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(user.Id), h.Clock, h.QuotaGate, h.Backing).Handle(new ClaimPreviewCommand(submitted.Value), default);
+        var second = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(other.Id), h.Clock, h.QuotaGate, h.Backing).Handle(new ClaimPreviewCommand(submitted.Value), default);
+        var unknown = await new ClaimPreviewCommandHandler(h.Db, new StubCurrentUser(other.Id), h.Clock, h.QuotaGate, h.Backing).Handle(new ClaimPreviewCommand("old-tab"), default);
 
         Assert.True(first.IsSuccess && second.IsSuccess && unknown.IsSuccess);
         Assert.Equal(user.Id, h.Db.PreviewJobs.Single().ClaimedByUserId);

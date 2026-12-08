@@ -14,9 +14,12 @@ namespace NoteFusion.Application.Billing.Dtos;
 /// The website may offer "Renew automatically" for this plan (a card subscription Bachs charges every cycle); false
 /// everywhere else, and always in the public pricing.
 /// </param>
+/// <param name="Songs">
+/// Song credits a song purchase buys (pay per song): 1 for the one song, 5 for the pack; 1 on every other plan.
+/// </param>
 public sealed record PlanDto(
     Guid Id, string Code, string Name, long AmountMinor, string Currency, BillingInterval Interval, int? ChoirSeats = null,
-    int? SongsPerMonth = null, bool AutoRenew = false)
+    int? SongsPerMonth = null, bool AutoRenew = false, int Songs = 1)
 {
     /// <summary>The plan with <see cref="SongsPerMonth"/> filled in for Pro's monthly and yearly plans.</summary>
     public PlanDto WithSongs() =>
@@ -190,7 +193,22 @@ public sealed record SubscriptionDto(
     string? AdHymnBannerUnitId = null,
     /// <summary>The native ad unit for the Library and Hymns lists, only beside <see cref="ShowAds"/>; null while none is set.</summary>
     string? AdNativeUnitId = null,
-    string? AdRewardedInterstitialUnitId = null);
+    string? AdRewardedInterstitialUnitId = null,
+    /// <summary>Pay per song is on (<c>Pricing:PayPerSong</c>): a free account gets one free take a month, the rest locked behind a song credit.</summary>
+    bool PayPerSong = false,
+    /// <summary>With pay per song on, a free account's month's free take is still to be had. False on Pro and with the switch off.</summary>
+    bool FreeTakeAvailable = false,
+    /// <summary>When the month's free take comes back (<c>FreeTier.NextMonth</c>); null on Pro and with the switch off.</summary>
+    DateTime? FreeTakeResetsAtUtc = null,
+    /// <summary>How much of the free take is shown, in seconds (<c>PayPerSong.FreeSeconds</c>).</summary>
+    int FreeTakeSeconds = Common.PayPerSong.FreeSeconds,
+    /// <summary>Song credits left (bought, not yet spent); 0 on Pro and with the switch off.</summary>
+    int SongCredits = 0,
+    /// <summary>
+    /// Locked takes this free account may still send today (<c>PayPerSong.LockedPerDay</c> less the last day's). Pro is never
+    /// locked, so it says the full day's number; 0 with the switch off, where nothing is locked.
+    /// </summary>
+    int LockedTakesLeftToday = 0);
 
 /// <summary>A balance derived by summing the immutable ledger — never read from a stored column.</summary>
 public sealed record LedgerBalanceDto(

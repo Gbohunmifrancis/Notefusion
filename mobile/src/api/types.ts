@@ -1095,6 +1095,34 @@ export interface TranscriptionJob {
    * one (`ProGate.For`). The clients lock playback and Learn my part when false; absent from an older server.
    */
   proFeatures?: boolean;
+  /** How much of this song its owner may see now (`SongView`); absent from an older server. */
+  access?: SongAccessDto;
+  /**
+   * Pay per song: a website visitor's take whose sheet waits for an account to claim it (status, stage and place only,
+   * `result` null). Present only then.
+   */
+  hidden?: boolean;
+}
+
+/** `POST /api/preview/jobs/{id}/claim` with pay per song: the account's job the claimed preview became (else 204). */
+export interface ClaimedPreview {
+  jobId: string;
+}
+
+/**
+ * How much of a song its owner may see (C# `SongAccessDto`, `Transcriptions/SongView`). `whole`: everything;
+ * `freePart`: the first `freeSeconds` only, `hiddenSeconds` more behind the unlock; `locked`: nothing but the header;
+ * `rough`: every note, no parts or backing; `legacy`: a job from before pay per song, read as it always was.
+ */
+export interface SongAccessDto {
+  state: "whole" | "freePart" | "locked" | "rough" | "legacy";
+  freeSeconds: number;
+  hiddenSeconds: number;
+  /**
+   * Playback is open for what is shown, but only of the notes that start inside `freeSeconds` on a free part or a
+   * rough song (a rough song shows every note; an ad plays its first 30 s). `proFeatures` stays false for a rough one.
+   */
+  playbackOpen: boolean;
 }
 
 // --- Library ------------------------------------------------------------
@@ -1160,6 +1188,8 @@ export interface SavedTranscription {
    * owner has them on every sheet; the clients lock them when neither holds. Absent from an older server.
    */
   proFeatures?: boolean;
+  /** How much of this sheet its owner may see now (`SongView.OfSheet`); absent from an older server. */
+  access?: SongAccessDto;
 }
 
 // --- Choirs -------------------------------------------------------------
@@ -1317,6 +1347,8 @@ export interface Plan {
   songsPerMonth?: number | null;
   /** "Renew automatically" may be ticked at this plan's website checkout (standard dollar Pro and choir). */
   autoRenew?: boolean;
+  /** Song credits a song purchase buys (pay per song): 1 for the one song, 5 for the pack; 1 elsewhere, absent from an older API. */
+  songs?: number;
 }
 
 /** Anonymous, location-resolved pricing used by the public website. */
@@ -1337,6 +1369,8 @@ export interface PublicPricing {
 export interface CheckoutRequest {
   planId: string;
   client?: string;
+  /** Pay per song: a song purchase bought from a locked take's Unlock opens that take (its job id) as the payment lands. */
+  unlockJobId?: string;
 }
 
 /**
@@ -1495,6 +1529,18 @@ export interface Subscription {
   adNativeUnitId?: string | null;
   /** The rewarded interstitial unit (Practice's break, a waiting job's fast lane), beside `showAds` only. */
   adRewardedInterstitialUnitId?: string | null;
+  /** Pay per song is on (server's `Pricing:PayPerSong`): one free take a month, the rest locked behind a song credit. Absent or false from an older server. */
+  payPerSong?: boolean;
+  /** With `payPerSong`, the month's free take is still to be had. False on Pro. */
+  freeTakeAvailable?: boolean;
+  /** When the month's free take comes back; null on Pro or with the switch off. */
+  freeTakeResetsAtUtc?: string | null;
+  /** How much of the free take is shown, in seconds (30). */
+  freeTakeSeconds?: number;
+  /** Song credits left (bought, not yet spent); 0 on Pro. */
+  songCredits?: number;
+  /** Locked takes a free account may still send today (3 a rolling day); Pro is never locked and says 3. */
+  lockedTakesLeftToday?: number;
 }
 
 // --- App release --------------------------------------------------------
