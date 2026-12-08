@@ -92,7 +92,8 @@ account, as `AssistantCommands` does) the allowance is read again and a `MusicSo
 `MUSIC_DEVICE_REQUIRED` (free, no `X-Device-Id`). Answers `{ id }`.
 
 **Allowance** (`MusicAllowance.ReadAsync`, modelled on `AssistantCredits.ReadAsync`): rows not `Failed` count, in
-flight included; Pro: this UTC month's rows of the account; free: any row ever of the account, any account on the
+flight included, so a song or groove that fails at any stage costs the person nothing (as a failed transcription
+costs nothing); the day cap and the two-in-flight limit bound what failures can spend; Pro: this UTC month's rows of the account; free: any row ever of the account, any account on the
 same inbox (`TrialUsage.MailboxAccountsAsync`), or the same device fingerprint. Grooves the same with `MusicGroove`
 rows. `GET /api/music` returns `{ enabled, pro, songsLeft, songsPerMonth, groovesLeft, groovesPerMonth, trialSong,
 trialGroove, resetsAtUtc, presets, grooveFeels, languages, allowDownload }`.
@@ -119,17 +120,24 @@ a stalled row released after 15 min). Per song, one claimed step per run, each s
    `SubmitTranscriptionCommand`) creates the `TranscriptionJob` for the owner (kind Song, `MusicSongId` set,
    `TitleHint` = the title, `Access` Whole, never charged: `JobCharge` skips a job with `MusicSongId`, so no
    trial, free one, song credit or pay-per-song state is touched) and sends the worker the mp3 with
-   `separate=true`, `harmony=true`, `priority=high`, `tempo` = the planned bpm is **not** sent (the engine found it on
-   its own in the tests) and a new field `known_words` (the word timings as JSON).
+   `separate=true`, `harmony=true`, `priority=high`, `time_signature` = the planned meter (a time signature given
+   always wins in the engine, so a 3/4 song gets 3/4 bar lines), and a new field `known_words` (the word timings as
+   JSON). Neither the tempo nor the key is sent: the engine found both on its own in the tests, and a `key` given
+   relabels what was heard. Written-song jobs are left out of every song-credit count (`SongCredits`, its
+   three-running limit) as well as `JobCharge`.
+   *Builder's call:* nothing is regenerated for a missed key, tempo or a thin sheet: the sheet is filed as read, with
+   the result screen's usual confidence and the doh question when unsure. Only `bad_prompt` gets its one retry.
 4. **Done**: the job's normal completion files the sheet (`LibraryFiling`; `TitleFor` puts a written song's
    `TitleHint` before a hymn match), keeps the separated band as its backing (as for any upload), and the row
-   takes the job's `SavedId`. A failed job → the row `Failed` with the job's code; the song still counts unless it
-   failed before Compose finished (a song ElevenLabs made is paid for).
+   takes the job's `SavedId`. A failed job → the row `Failed` with the job's code (and so not counted).
 
 The client follows `IJobEvents` `music:{id}` (stages: writing the words, composing, reading the notes, ready) and
 `GET /api/music/songs/{id}` (`{ id, status, stage, title, jobId, savedId, error, createdAtUtc }`);
-`GET /api/music/songs` lists the account's last 30. `GET /api/music/songs/{id}/audio` streams the full recording to
-its owner (download allowed only while `Music__AllowDownload`).
+`GET /api/music/songs` lists the account's last 30. `GET /api/music/songs/{id}/audio` serves the full recording to
+its owner for playing in the app. *Builder's call:* `Music__AllowDownload` off means no download control for anything
+ElevenLabs made: the recording, a written song's band backing ("Backing track (MP3)" hidden and its route refusing a
+`?download=1` for a written song) and a groove; playing them in the app is allowed either way (distribution through
+our own product). The rehearsal kit's tracks are our piano and unaffected.
 
 **Worker change** — `/v1/transcribe` takes `known_words` (JSON list of `{word, start_ms, end_ms}`, ≤ 2000 words).
 With it, `lyrics` skips Whisper and LRCLIB and builds the lines from those words (`lyrics.from_known`, `source`
@@ -138,13 +146,16 @@ With it, `lyrics` skips Whisper and LRCLIB and builds the lines from those words
 ### B. Practice grooves
 
 `POST /api/library/{id}/groove { feel: preset id | "custom", feelText?: ≤ 200 }` on the owner's saved sheet (any
-source: a groove is ours, so a link's sheet may have one), meter 4/4 or 3/4 only (`MUSIC_GROOVE_METER`). Same lease,
+source: a groove is ours, so a link's sheet may have one) whose playback is open (`proFeatures`/`Unlocked`, or
+`access.playbackOpen`: so a free account's one groove goes on its free written song or another unlocked sheet; a
+groove made by a member keeps playing after Pro lapses only where the sheet's playback is still open), meter 4/4 or
+3/4 only (`MUSIC_GROOVE_METER`). Same lease,
 allowance (`MusicGroove` rows) and refusals. The worker: the prompt from the feel (presets in code: Highlife,
 Afrobeats, Afro gospel, Jùjú, Church 3/4, Simple kit, Brushes ballad; custom text through Claude with the same
 rules), always `instrumental only, percussion only, no melody, no chords, no bass, no vocals, exactly {bpm} BPM,
 {meter}, starts on beat one, no intro, no fade`, 30 s, `force_instrumental=true`. Then the worker's new
 `POST /v1/groove/fit` (`app/pipeline/groove.py`; audio + tempo + meter): tracks the beats, refuses a loop more than
-8% off the asked tempo (`groove_off_tempo`: one more generation, then `Failed`), stretches it to the exact tempo
+8% off the asked tempo (`groove_off_tempo`: one more generation, then `Failed`, not counted), stretches it to the exact tempo
 (ffmpeg `atempo`, under `INPUT_GUARD`), cuts it to a whole number of bars from its first downbeat, and returns the
 mp3 and `bars`. Kept on the sheet as its own field, not the backing: `Transcription.GrooveKey`, `GrooveFeel`,
 `GrooveBars`, `GrooveBpm` (a new groove replaces and deletes the old file; `BackingCleanupInterceptor` deletes it
