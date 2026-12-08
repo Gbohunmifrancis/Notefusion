@@ -313,6 +313,13 @@ public static class SongView
         };
     }
 
+    /// <summary>
+    /// <paramref name="job"/>'s free part as banked, its notes checked against <paramref name="whole"/>'s clock (as
+    /// <see cref="Result"/> cuts it); null when there is none.
+    /// </summary>
+    public static FreePartDto? JobPart(TranscriptionJob job, TranscriptionResultDto whole)
+        => Trusted(PartOf(job.FreePartJson), beat => TimeOfBeat(whole, beat));
+
     /// <summary>The banked free part, or null when there is none or it cannot be read (an empty part, never the whole).</summary>
     public static FreePartDto? PartOf(string? json)
     {

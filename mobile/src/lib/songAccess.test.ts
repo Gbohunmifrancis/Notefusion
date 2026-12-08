@@ -11,6 +11,7 @@ import {
   learnPartOpen,
   lockedLimitLine,
   notesWithin,
+  partsToRead,
   playableNotes,
   playUpToSeconds,
   rewardOffered,
@@ -211,4 +212,14 @@ test("Learn my part and Sing it back: closed on a free part, a rough sheet and a
   assert.equal(learnPartOpen(access("whole")), true);
   assert.equal(learnPartOpen(access("legacy")), true);
   assert.equal(learnPartOpen(null), true);
+});
+
+test("the month's free take comes with its parts to read, never to hear; no other cut take does", () => {
+  assert.equal(partsToRead(access("freePart")), true);
+  assert.equal(partsToRead(access("freePart", 30, 112, true)), true);
+  assert.equal(partsToRead(access("locked")), false);
+  assert.equal(partsToRead(access("rough")), false);
+  assert.equal(partsToRead(access("whole")), false);
+  assert.equal(partsToRead(access("legacy")), false);
+  assert.equal(partsToRead(null), false);
 });

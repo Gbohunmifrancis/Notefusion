@@ -127,7 +127,7 @@ import { instrumentsLine, singingLine, startingLyrics, unheardNote, wordLines } 
 import * as haptics from "../lib/haptics";
 import { PLAYBACK_LOCK_LINE, PLAYBACK_LOCK_WHY, playbackLocked } from "../lib/playbackLock";
 import { PRO_LINE } from "../lib/proNudge";
-import { extrasOpen, isCut, learnPartOpen, playableNotes, rewardOffered, trimAvailable, unlockLine } from "../lib/songAccess";
+import { extrasOpen, isCut, learnPartOpen, partsToRead, playableNotes, rewardOffered, trimAvailable, unlockLine } from "../lib/songAccess";
 import { savedSheetParams } from "../lib/openSheet";
 import { UnlockBar } from "../components/result/UnlockBar";
 import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD, REWARD_OPENED, hymnBannerUnit, pdfAdUnit, pdfAfterAd, rewardTarget, rewardWait, rewardedUnit } from "../lib/adRules";
@@ -359,6 +359,8 @@ export function ResultScreen({ route, navigation }: Props) {
   const songLocked = songCut && access?.state === "locked";
   const songRough = ownFree && access?.state === "rough";
   const songExtras = ownFree && extrasOpen(access);
+  /** The month's free take: its four parts written under the free part, to read and never to hear. */
+  const freeTakeParts = ownFree && partsToRead(access);
   const songTrimOnce = ownFree && trimAvailable(access);
   /** The job Unlock this song unlocks: the fresh result's, or the saved sheet's own (`sourceJobId` on its detail read). */
   const unlockJobId = sourceJobId ?? savedUnlockJobId;
@@ -981,7 +983,7 @@ export function ResultScreen({ route, navigation }: Props) {
   // The rehearsal mix: the tune plus whichever parts are switched on, re-rendered when
   // any of them changes. Without parts the player keeps the melody preview above.
   useEffect(() => {
-    if (!hasParts || !parts) return;
+    if (!hasParts || !parts || freeTakeParts) return;
     if (practising) {
       // My part at its own level, the others by the balance; slower is the notes played slower.
       const lv = levels(partsOf(parts), practicePart, practiceBalance);
@@ -1002,7 +1004,7 @@ export function ResultScreen({ route, navigation }: Props) {
       voices.push({ notes: onSongClock(playable(parts[name].notes), timingClock), gain: 0.8 });
     }
     setPreview(voicesSource(voices, tempo));
-  }, [hasParts, parts, voiceOn, view.notes, tempo, practising, practicePart, practiceBalance, practiceSpeed, timingClock, playable]);
+  }, [hasParts, parts, freeTakeParts, voiceOn, view.notes, tempo, practising, practicePart, practiceBalance, practiceSpeed, timingClock, playable]);
 
   // The cut follows the access: an ad that opens a free part's or rough sheet's playback (or an unlock) remakes the
   // tune's recipe from the notes now on screen. The parts' mix above remakes itself on `playable`.
@@ -1011,7 +1013,7 @@ export function ResultScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (playKeySeen.current === playKey) return;
     playKeySeen.current = playKey;
-    if (!hasParts) setPreview(renderMelody(view.notes, tempo));
+    if (!hasParts || freeTakeParts) setPreview(renderMelody(view.notes, tempo));
     // Only when the access moves: every edit sets its own recipe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playKey]);
@@ -1865,7 +1867,8 @@ export function ResultScreen({ route, navigation }: Props) {
         tempoBpm: Math.round(tempo),
         timeSignature,
         notes: view.notes,
-        ...(songExtras && unlockJobId ? { jobId: unlockJobId } : {}),
+        // So does the month's free take: its parts are written under the free part the server holds, to read.
+        ...((songExtras || freeTakeParts) && unlockJobId ? { jobId: unlockJobId } : {}),
       });
       if (!written.parts) {
         showDialog({ title: "Nothing to harmonise yet", message: "The tune needs a few notes before parts can be written under it.", icon: "about" });
@@ -1873,7 +1876,8 @@ export function ResultScreen({ route, navigation }: Props) {
       }
       // A saved sheet keeps its parts on the server first: showing them before they are kept would
       // let them vanish when the sheet is reopened.
-      if (savedId) {
+      // A cut sheet keeps no parts (the server refuses them): the free take's are written again when it is opened.
+      if (savedId && !freeTakeParts) {
         try {
           await libraryApi.setParts(savedId, written.parts, written.partsMusicXml ?? null);
         } catch (e) {
@@ -1894,7 +1898,7 @@ export function ResultScreen({ route, navigation }: Props) {
       setPartsMusicXml(written.partsMusicXml ?? "");
       haptics.play("success");
       // The free one is spent: re-read so the next sheet offers the plans instead (an unlocked song spends none).
-      if (!isPro && !songExtras) void refreshSubscription(false);
+      if (!isPro && !songExtras && !freeTakeParts) void refreshSubscription(false);
     } catch (e) {
       failedWithRetry("Could not write the parts", e, () => void writeParts());
     } finally {
@@ -2482,7 +2486,7 @@ export function ResultScreen({ route, navigation }: Props) {
         timeSignature,
         solfaLines: activeSolfaLines,
         hymn: hasLyrics ? hymn : undefined,
-        parts: partsView?.filter((p) => p.name !== "soprano").map((p) => ({ name: p.name, lines: p.lines })),
+        parts: freeTakeParts ? undefined : partsView?.filter((p) => p.name !== "soprano").map((p) => ({ name: p.name, lines: p.lines })),
         watermark: !isPro,
       });
       if (outcome.ok) void logExport("pdf");
@@ -3531,7 +3535,7 @@ export function ResultScreen({ route, navigation }: Props) {
               {/* One name each (audit M30): "Parts" for the four voices (it was SATB here and "Four-part harmony" in its
                   panel), and "Sing back" for a take marked note by note, apart from the dock's Practise (Learn my part). */}
               {/* A cut sheet's parts come with the song: Unlock this song. */}
-              <Action icon="parts" label="Parts" active={panel === "parts"} onPress={() => (songCut ? startUnlock() : togglePanel("parts"))} />
+              <Action icon="parts" label="Parts" active={panel === "parts"} onPress={() => (songCut && !freeTakeParts ? startUnlock() : togglePanel("parts"))} />
               <Action icon="sing" label="Sing back" active={panel === "sing"} onPress={() => togglePanel("sing")} />
               {/* The example: no Export and no ⋯ (board n-ux-low Q4j). */}
               {example ? null : (
@@ -3592,9 +3596,11 @@ export function ResultScreen({ route, navigation }: Props) {
                 <Text style={styles.panelTitle} accessibilityRole="header">
                   {result.partsSource === "heard" ? "The four parts, as sung" : "Parts"}
                 </Text>
-                {!isPro && !partsView && !freeHarmony && !songExtras ? <ProPriceTag price={proPrice} /> : null}
+                {!isPro && !partsView && !freeHarmony && !songExtras && !freeTakeParts ? <ProPriceTag price={proPrice} /> : null}
               </View>
-              {partsView && locked ? (
+              {partsView && freeTakeParts ? (
+                <Text style={styles.panelHint}>Hear the parts and learn yours when you unlock this song.</Text>
+              ) : partsView && locked ? (
                 <>
                   <Button
                     label="Learn my part"
@@ -3623,15 +3629,17 @@ export function ResultScreen({ route, navigation }: Props) {
                     </ScrollView>
                   </View>
                 ))
-              ) : isPro || songExtras || (freeHarmony && !songRough) ? (
+              ) : isPro || songExtras || freeTakeParts || (freeHarmony && !songRough) ? (
                 <>
                   <Text style={styles.panelHint}>
-                    {freeHarmony && !isPro && !songExtras
+                    {freeTakeParts
+                      ? "Your free take comes with its four parts: alto, tenor and bass written under it the way a hymn arranger would, to read. Hear them when you unlock this song."
+                      : freeHarmony && !isPro && !songExtras
                       ? "Try it once, free: alto, tenor and bass written under this tune the way a hymn arranger would. Pro writes parts for every sheet."
                       : "The sheet shows the voice we heard. When you want a choir arrangement, alto, tenor and bass are written under it the way a hymn arranger would."}
                   </Text>
                   <Button
-                    label={freeHarmony && !songExtras ? "Write alto, tenor and bass · 1 free" : "Write alto, tenor and bass"}
+                    label={freeHarmony && !songExtras && !freeTakeParts ? "Write alto, tenor and bass · 1 free" : "Write alto, tenor and bass"}
                     variant="secondary"
                     icon="parts"
                     loading={harmonising}
@@ -4040,7 +4048,7 @@ export function ResultScreen({ route, navigation }: Props) {
         subtitle={subtitle}
         thumbnailUrl={result.source?.thumbnailUrl}
         doh={doh}
-        voices={hasParts ? VOICES.filter((v) => v === "soprano" || parts?.[v]).map((v) => ({ name: v, on: voiceOn[v] })) : undefined}
+        voices={hasParts && !freeTakeParts ? VOICES.filter((v) => v === "soprano" || parts?.[v]).map((v) => ({ name: v, on: voiceOn[v] })) : undefined}
         onToggleVoice={(v) => setVoiceOn((s) => ({ ...s, [v]: !s[v] }))}
         backing={backingControl}
       />

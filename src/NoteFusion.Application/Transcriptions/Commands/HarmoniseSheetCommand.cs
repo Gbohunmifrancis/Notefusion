@@ -78,6 +78,11 @@ public sealed class HarmoniseSheetCommandHandler : IRequestHandler<HarmoniseShee
         if (!isPro && await UnlockedSongAsync(userId, request.JobId, cancellationToken) is { } song)
             return await _api.HarmoniseAsync(song.Key, song.TempoBpm, song.TimeSignature, song.Notes, cancellationToken);
 
+        // The month's free take comes with its parts, to read (they are never played): written under the free part the
+        // server holds, never the rest of the song, and the free harmony is left for another sheet.
+        if (!isPro && await FreeTakeAsync(userId, request.JobId, cancellationToken) is { } take)
+            return await _api.HarmoniseAsync(take.Key, take.TempoBpm, take.TimeSignature, take.Notes, cancellationToken);
+
         // A free account's one try is read here and spent after the worker answers, so two requests at
         // once would both find it unspent. Held until the spend is saved (see IQuotaGate).
         await using var lease = isPro ? null : await _gate.AcquireAsync(QuotaGateExtensions.UserKey(userId), cancellationToken);
@@ -92,6 +97,23 @@ public sealed class HarmoniseSheetCommandHandler : IRequestHandler<HarmoniseShee
             await _db.SaveChangesAsync(cancellationToken);
         }
         return written;
+    }
+
+    /// <summary>
+    /// The caller's own month's free take (pay per song's free part, not unlocked, not rough) as its free part: the
+    /// banked part's notes in the song's key, tempo and meter. Null for anything else, or a take with no free part banked.
+    /// </summary>
+    private async Task<Song?> FreeTakeAsync(Guid userId, string? jobId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(jobId))
+            return null;
+        var job = await _db.TranscriptionJobs.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.JobId == jobId && j.UserId == userId, ct);
+        if (job is null || SongView.StateOf(job, isPro: false) != SongView.FreePart || job.ResultJson is null)
+            return null;
+        var whole = TranscriptionResultCache.Deserialize(job.ResultJson);
+        var part = whole is null ? null : SongView.JobPart(job, whole);
+        return part is null || part.Notes.Count == 0 ? null : new Song(whole!.Key, whole.Tempo, whole.TimeSignature, part.Notes);
     }
 
     private sealed record Song(string Key, int TempoBpm, string TimeSignature, IReadOnlyList<NoteEventDto> Notes);

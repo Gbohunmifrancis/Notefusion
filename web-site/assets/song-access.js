@@ -94,7 +94,14 @@
    */
   function playsFree(access) { return !!access && access.state === "freePart"; }
 
+  /**
+   * The month's free take comes with its four parts, written under the free part by the server: read in solfa and on the
+   * staff, never played (its tune plays; the parts and Learn my part come with Unlock this song). A locked or rough take
+   * keeps today's rules.
+   */
+  function partsToRead(access) { return !!access && access.state === "freePart"; }
+
   window.NfSongAccess = { state: state, isCut: isCut, clock: clock, unlockLine: unlockLine, moment: moment,
     freeTakeLine: freeTakeLine, lockedLimitLine: lockedLimitLine, extrasOpen: extrasOpen, trimAvailable: trimAvailable,
-    playsFree: playsFree };
+    playsFree: playsFree, partsToRead: partsToRead };
 })();

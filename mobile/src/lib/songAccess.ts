@@ -123,6 +123,15 @@ export function extrasOpen(access: Access): boolean {
   return !!(access && access.extrasOpen === true);
 }
 
+/**
+ * The month's free take comes with its four parts, written under the free part by the server: read in solfa, never
+ * played (its tune plays after an ad; the parts and Learn my part come with Unlock this song). A locked or rough take
+ * keeps today's rules. The web's `partsToRead`.
+ */
+export function partsToRead(access: Access): boolean {
+  return !!access && access.state === "freePart";
+}
+
 /** The song's one Trim is still to be had (`access.trimAvailable`); once used, Trim is Pro's as today. */
 export function trimAvailable(access: Access): boolean {
   return !!(access && access.trimAvailable === true);

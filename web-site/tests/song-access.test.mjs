@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const window = {};
 vm.runInNewContext(readFileSync(new URL("../assets/song-access.js", import.meta.url), "utf8"), { window, Date, String, Math, isNaN, Intl });
-const { state, clock, unlockLine, freeTakeLine, lockedLimitLine, isCut, extrasOpen, trimAvailable, playsFree } = window.NfSongAccess;
+const { state, clock, unlockLine, freeTakeLine, lockedLimitLine, isCut, extrasOpen, trimAvailable, playsFree, partsToRead } = window.NfSongAccess;
 
 const access = (s, free = 30, hidden = 112, playback = false) => ({ state: s, freeSeconds: free, hiddenSeconds: hidden, playbackOpen: playback });
 
@@ -118,4 +118,14 @@ test("the web plays the free part as it is (its notes stop at the cut); a locked
   assert.equal(playsFree(access("legacy")), false);
   assert.equal(playsFree(null), false);
   assert.equal(playsFree(undefined), false);
+});
+
+test("the month's free take comes with its parts to read, never to hear; no other cut take does", () => {
+  assert.equal(partsToRead(access("freePart")), true);
+  assert.equal(partsToRead(access("freePart", 30, 112, true)), true);
+  assert.equal(partsToRead(access("locked")), false);
+  assert.equal(partsToRead(access("rough")), false);
+  assert.equal(partsToRead(access("whole")), false);
+  assert.equal(partsToRead(access("legacy")), false);
+  assert.equal(partsToRead(null), false);
 });
