@@ -15,6 +15,9 @@ public enum SongAccess
     /// <summary>A free account's sheet: its first seconds (the free part) until a song credit opens the rest.</summary>
     FreePart = 2,
 
-    /// <summary>A free account's sheet over its day's quota of free parts: nothing is shown until a credit is spent.</summary>
+    /// <summary>
+    /// A free account's take once its month's free take is used: nothing is shown until a song credit is spent. At most
+    /// <c>PayPerSong.LockedPerDay</c> locked takes may be sent in a rolling day.
+    /// </summary>
     Locked = 3
 }
