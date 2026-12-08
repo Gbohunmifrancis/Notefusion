@@ -1149,7 +1149,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   ₦3,000 as today); a refund takes back that purchase's unspent songs, newest purchase spent first. `SubscriptionDto` adds
   `payPerSong`, `freeTakeAvailable`, `freeTakeResetsAtUtc`, `freeTakeSeconds`, `songCredits`, `lockedTakesLeftToday`.
   Clients: web `assets/song-access.js` (`#r-unlock`), phone `lib/songAccess.ts` + `components/result/UnlockBar`; every
-  player on a free part or rough sheet plays at most `freeSeconds`. Words: Home's tip becomes the month's
+  player on a free part or rough sheet plays at most `freeSeconds`; the web plays a free part with no ad (`playsFree`, owner's
+  call 8 Dec 2026: the web shows no ads), the phone after one. Words: Home's tip becomes the month's
   (`month:yyyyMM`, the same push moment `TipPush.Week`), the founder's note after the free take, support's and the Advisor's
   facts speak of the month's free take and song credits (`PricingSettings` passed to each; `AccountPrices` the account's
   own prices), never the trial or the week; the privacy policy, terms §2, §6 and §8 and docs/STORE_LISTING.md say both.
