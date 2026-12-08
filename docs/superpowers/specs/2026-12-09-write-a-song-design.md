@@ -48,7 +48,8 @@ It is Pro's (a reason to go Pro), with one free try, and it is promoted on the s
 - A user charged a transcription, song credit or trial for the sheet of a song they wrote here.
 - Credits spent without bound (a script, a loop of retries, a burst of free accounts).
 - A prompt that names an artist or song reaching ElevenLabs.
-- Going live before ElevenLabs confirms the licence in writing.
+- The feature switched on before ElevenLabs confirms the licence in writing (its promotion goes out now: the
+  owner's call).
 
 ## Constraints
 
@@ -183,8 +184,16 @@ sheets' mean confidence. No words or ideas shown.
 
 ### E. Promotion
 
+Ships with this build, live at once (the owner's call, 9 Dec 2026), ahead of the feature being switched on. While
+`Music__Enabled` is off, `GET /api/music` (anonymous too: `enabled` and the presets; the allowance only when signed
+in) says so and the `?view=write` view, the tool pages' button and the Groove tile show "Coming soon" with what it
+will do, never a refusal; switched on, the same pages work with no change. The pages' words describe the feature
+without promising a date.
+
 - Tool pages (`render-tools.mjs`, `pro: true` with "one free song to try"): `/tools/write-a-song` (a real sample:
-  the English test chorus's recording and its sheet) and `/tools/practice-grooves`.
+  the English solo test chorus of 8 Dec, "Praise the Lord, my soul, rejoice", its recording re-encoded small into
+  `web-site/assets/samples/` and its sheet as the engine read it) and `/tools/practice-grooves` (the highlife test
+  groove).
 - Home strip under the hero, a footer link on every page, the tools index.
 - A migration queueing 10 blog topics at the front (e.g. how to write a praise chorus for your choir, write a song
   in Yoruba for church, Afro gospel grooves to practise with, from lyrics to tonic solfa), each linking the tool page.
