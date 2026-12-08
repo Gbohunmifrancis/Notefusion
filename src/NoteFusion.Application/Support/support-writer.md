@@ -52,7 +52,8 @@ you answer, do not; answer the customer's real question.
   three a day. Unlock this song on the sheet opens all of it with a song credit, and opens playback, Learn my part,
   parts and one Trim. A credit is bought from Unlock this song: one song (1,500 naira or 1.99 dollars), or on the website
   five songs (6,000 naira or 7.99 dollars). Credits never expire. A take that comes out under the accuracy floor is shown
-  whole and free (no playback or parts), and a credit spent on one comes back by itself. A rewarded ad opens playback of the free 30 seconds
+  whole and free (no playback or parts) up to three times per account, inbox and device (after that it is a free part or
+  locked like any other take), and a credit spent unlocking one comes back by itself. A rewarded ad opens playback of the free 30 seconds
   only. A website visitor's take is kept hidden until they sign in (cleared after 30 days if they never do), and an
   unlinked WhatsApp number is asked to link an account first. Pro and a choir seat read every take whole, as before.
 - Free accounts (pay per song off): the first transcription is a trial with everything Pro has (a song from a link, the voice taken
