@@ -7,6 +7,10 @@ import { fonts, type Palette } from "../../design/theme";
 import { useColors, useThemedStyles } from "../../lib/theme";
 import { BACKING_WORDS, backToLabel, type BackingRows } from "../../lib/backingSync";
 import { BalanceSlider } from "./BalanceSlider";
+import { Chip } from "../Chip";
+
+/** What plays under the solfa: the song's own band with the voice taken out, or the sheet's practice groove. */
+export type Band = "backing" | "groove";
 
 export interface BackingControlProps {
   /** What there is to say about the song's backing (lib/backingSync `backingRows`). */
@@ -22,6 +26,11 @@ export interface BackingControlProps {
   onBack: () => void;
   /** The way back is being taken (the transposition is on its way to the server). */
   backBusy?: boolean;
+  /** What plays: the song's backing (the default) or the sheet's practice groove, which plays in any key. */
+  band?: Band;
+  /** The bands this sheet has, for the chooser (shown with two). */
+  bands?: Band[];
+  onBand?: (band: Band) => void;
 }
 
 /**
@@ -39,10 +48,35 @@ export function BackingControl({
   onBalance,
   onBack,
   backBusy = false,
+  band = "backing",
+  bands = [],
+  onBand,
 }: BackingControlProps & { place: "dock" | "rehearse" }) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
   const rehearse = place === "rehearse";
+  const groove = band === "groove";
+  const label = groove ? "Practice groove" : BACKING_WORDS.label;
+  const chooser =
+    bands.length > 1 && onBand ? (
+      <View style={styles.bands} accessibilityRole="radiogroup" accessibilityLabel="What plays under the sheet">
+        {bands.map((b) => (
+          <Chip key={b} label={b === "groove" ? "Groove" : "Song backing"} selected={band === b} onPress={() => onBand(b)} />
+        ))}
+      </View>
+    ) : null;
+
+  if (groove) {
+    return (
+      <View key="groove" style={rehearse ? styles.card : styles.hairline}>
+        <SwitchRow on={on} onToggle={onToggle} label={label} />
+        <Fold on={on}>
+          <BalanceSlider value={balance} onChange={(v) => onBalance(v, false)} onCommit={(v) => onBalance(v, true)} />
+          {chooser}
+        </Fold>
+      </View>
+    );
+  }
 
   if (rows.kind === "none") return null;
   if (rows.kind === "linkLater") {
@@ -60,8 +94,9 @@ export function BackingControl({
   if (rows.kind === "transposed") {
     return (
       <View key="transposed" style={box}>
-        <SwitchRow on={false} dim onToggle={onToggle} />
+        <SwitchRow on={false} dim onToggle={onToggle} label={label} />
         <Text style={styles.note}>{BACKING_WORDS.transposed}</Text>
+        {chooser}
         <View style={styles.back}>
           <Button
             label={backToLabel(rows.backTo)}
@@ -78,9 +113,10 @@ export function BackingControl({
 
   return (
     <View key="playable" style={box}>
-      <SwitchRow on={on} onToggle={onToggle} />
+      <SwitchRow on={on} onToggle={onToggle} label={label} />
       <Fold on={on}>
         <BalanceSlider value={balance} onChange={(v) => onBalance(v, false)} onCommit={(v) => onBalance(v, true)} />
+        {chooser}
         {rehearse ? (
           <Text style={styles.hint}>{BACKING_WORDS.rehearse}</Text>
         ) : rows.freshLink ? (
@@ -105,14 +141,24 @@ function Fold({ on, children }: { on: boolean; children: React.ReactNode }) {
 function noop() {}
 
 /** "Song backing": the song icon (the credit's own), the label, the app's switch; greyed and off while it sits out. */
-function SwitchRow({ on, dim = false, onToggle }: { on: boolean; dim?: boolean; onToggle: (on: boolean) => void }) {
+function SwitchRow({
+  on,
+  dim = false,
+  onToggle,
+  label,
+}: {
+  on: boolean;
+  dim?: boolean;
+  onToggle: (on: boolean) => void;
+  label: string;
+}) {
   const c = useColors();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.switchRow}>
       <Icon name="song" size={18} color={dim ? c.textFaint : c.icon} />
       <Text style={[styles.label, dim && styles.labelDim]} numberOfLines={1}>
-        {BACKING_WORDS.label}
+        {label}
       </Text>
       <Switch
         value={on}
@@ -121,7 +167,7 @@ function SwitchRow({ on, dim = false, onToggle }: { on: boolean; dim?: boolean; 
         trackColor={{ false: c.grabber, true: c.primary }}
         thumbColor="#FFFFFF"
         ios_backgroundColor={c.grabber}
-        accessibilityLabel={BACKING_WORDS.label}
+        accessibilityLabel={label}
         accessibilityHint={dim ? BACKING_WORDS.transposed : undefined}
       />
     </View>
@@ -160,5 +206,6 @@ const makeStyles = (c: Palette) =>
       borderTopWidth: 1,
       borderTopColor: c.border,
     },
+    bands: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, marginBottom: 4 },
     muteText: { flex: 1, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18, color: c.textMuted },
   });

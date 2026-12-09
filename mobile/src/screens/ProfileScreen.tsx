@@ -25,6 +25,7 @@ import { notificationsValue } from "../lib/pushStatus";
 import { useFeedback } from "../lib/feedback";
 import { useAdminLock } from "../lib/adminLockRuntime";
 import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
+import { useMusicHome } from "../lib/musicHome";
 import { Icon } from "../components/Icon";
 import { fonts, radii, spacing, type Palette } from "../design/theme";
 import { useColors, useThemedStyles } from "../lib/theme";
@@ -53,6 +54,7 @@ export function ProfileScreen() {
   const { openFeedback } = useFeedback();
   const picture = useProfilePicture(user?.id);
   const notesOn = useAssistantAvailable(user?.id).available;
+  const musicOn = useMusicHome(user?.id)?.enabled === true;
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -264,9 +266,15 @@ export function ProfileScreen() {
       ) : null}
 
       {/* Notes, the music assistant: only while the API lets this account in (lib/assistantAvailable). */}
-      {notesOn ? (
+      {notesOn || musicOn ? (
         <Group style={styles.gap}>
-          <Row icon={NOTES_ICON} label="Notes" hint="Our music assistant" chevron onPress={() => nav.navigate("Assistant")} />
+          {notesOn ? (
+            <Row icon={NOTES_ICON} label="Notes" hint="Our music assistant" chevron onPress={() => nav.navigate("Assistant")} />
+          ) : null}
+          {/* Write a song: only while GET /api/music says it is on (lib/musicHome). */}
+          {musicOn ? (
+            <Row icon="music" label="Write a song" hint="Your words, sung and written in solfa" chevron onPress={() => nav.navigate("WriteSong")} />
+          ) : null}
         </Group>
       ) : null}
 

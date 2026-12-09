@@ -1,4 +1,4 @@
-import type { SavedTranscription, SongAccessDto, TranscriptionResult } from "../api/types";
+import type { SavedTranscription, SheetGroove, SongAccessDto, TranscriptionResult } from "../api/types";
 import { deriveSolfa } from "./solfa";
 import { hymnSheet, type PackHymn } from "./hymnPack";
 import { EXAMPLE_HYMN } from "./exampleSheet";
@@ -48,6 +48,7 @@ export function savedSheetParams(full: SavedTranscription): {
   access?: SongAccessDto;
   unlockJobId?: string;
   writtenSong?: boolean;
+  groove?: SheetGroove | null;
 } {
   return {
     result: resultFromSaved(full),
@@ -63,6 +64,8 @@ export function savedSheetParams(full: SavedTranscription): {
     unlockJobId: full.sourceJobId ?? undefined,
     // Write a song's sheet: its band is never offered as a file (lib/backingSync backingDownloadable).
     writtenSong: full.writtenSong === true,
+    // Its practice groove, played under it (Result's band chooser).
+    groove: full.groove ?? null,
   };
 }
 

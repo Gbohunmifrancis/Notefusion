@@ -25,6 +25,7 @@ import { WelcomePaywallScreen } from '../screens/WelcomePaywallScreen';
 import { LinkScreen } from '../screens/LinkScreen';
 import { ListenScreen } from '../screens/ListenScreen';
 import { ChoirScreen } from '../screens/ChoirScreen';
+import { WriteSongScreen } from '../screens/WriteSongScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { PracticeModeScreen } from '../screens/practice/PracticeModeScreen';
@@ -246,6 +247,11 @@ export function RootNavigator() {
             <Stack.Screen
               name="Choir"
               component={ChoirScreen}
+              options={{ animation: 'slide_from_right' }}
+            />
+            <Stack.Screen
+              name="WriteSong"
+              component={WriteSongScreen}
               options={{ animation: 'slide_from_right' }}
             />
             <Stack.Screen

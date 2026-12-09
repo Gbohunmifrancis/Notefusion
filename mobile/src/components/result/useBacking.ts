@@ -32,6 +32,15 @@ function read<T>(get: () => T, fallback: T): T {
 }
 
 /**
+ * How far `sec` is ahead of `target` on a loop `wrap` seconds long, taking the short way round: -wrap/2 to wrap/2. A
+ * loop just past its end and a target just before it are a moment apart, not a whole pass.
+ */
+function aheadOnLoop(sec: number, target: number, wrap: number): number {
+  const d = (((sec - target) % wrap) + wrap) % wrap;
+  return d > wrap / 2 ? d - wrap : d;
+}
+
+/**
  * The song's backing as a second player kept in step with the solfa's (boards o-backing O1b, O2b). One clock: the
  * solfa's player leads, and the backing goes where the solfa says it should be (`positionOf`, from lib/backingClock).
  *
@@ -47,6 +56,9 @@ function read<T>(get: () => T, fallback: T): T {
  *   after its end it waits, silent.
  * - Its rate follows the solfa's speed with the pitch kept (expo-audio's pitch correction: ExoPlayer on Android, the
  *   spectral time-pitch on iOS), so half speed is still in the song's key; outside 0.5–2 it sits out.
+ * - A practice groove (`wrapSec`, its file's length) loops natively and has no end: `positionOf` then gives the loop's
+ *   own time unwrapped (lib/groove `grooveAt`), the player is put at that time on the loop, and the drift is measured
+ *   the short way round it. Before bar 1 (a pickup) `positionOf` is below 0 and the groove waits, silent.
  */
 export function useBacking({
   uri,
@@ -56,6 +68,7 @@ export function useBacking({
   main,
   mainPlaying,
   positionOf,
+  wrapSec = 0,
 }: {
   /** The backing's file; null until it is on the phone. */
   uri: string | null;
@@ -71,14 +84,16 @@ export function useBacking({
   mainPlaying: boolean;
   /** Where the backing should be, in seconds of the recording, when the solfa's clip is at `clipSec`. */
   positionOf: (clipSec: number) => number;
+  /** A loop's length in seconds (a practice groove): looped natively, placed on the loop, never ending. 0: a song. */
+  wrapSec?: number;
 }) {
   const player = useAudioPlayer(uri ? { uri } : undefined, { updateInterval: SYNC_TICK_MS });
   const status = usePlayerStatus(player);
   const loaded = !!uri && status.isLoaded;
   const usable = active && loaded && rateKeepsBacking(rate);
 
-  const live = useRef({ usable, rate, positionOf });
-  live.current = { usable, rate, positionOf };
+  const live = useRef({ usable, rate, positionOf, wrapSec });
+  live.current = { usable, rate, positionOf, wrapSec };
   const sync = useRef({ seeking: false, quietUntil: 0, seekSec: FIRST_SEEK_GUESS_SEC });
   /** The drift while both play: how long it has been past the limit, and when it last moved the backing. */
   const drift = useRef(NEW_DRIFT_WATCH);
@@ -101,6 +116,10 @@ export function useBacking({
     if (!uri) return;
     player.volume = active ? Math.min(1, Math.max(0, volume)) : 0;
   }, [player, uri, active, volume]);
+  useEffect(() => {
+    if (!uri) return;
+    player.loop = wrapSec > 0;
+  }, [player, uri, wrapSec]);
 
   /** The backing's own end, or 0 while it is not known. */
   const end = () => read(() => player.duration || 0, 0);
@@ -131,8 +150,18 @@ export function useBacking({
    */
   const place = useCallback(
     (clipSec: number, playing: boolean, lead: boolean) => {
-      const { positionOf: at, rate: r } = live.current;
+      const { positionOf: at, rate: r, wrapSec: wrap } = live.current;
       const to = at(clipSec) + (lead ? sync.current.seekSec * r : 0);
+      if (wrap > 0) {
+        if (to < 0) {
+          // A pickup: the groove waits at its start for bar 1.
+          if (backingPlaying()) player.pause();
+          if (read(() => player.currentTime, 0) > 0.01) void player.seekTo(0).catch(() => undefined);
+          return false;
+        }
+        seek(to % wrap, playing && !backingPlaying());
+        return true;
+      }
       const length = end();
       if (to < 0 || (length > 0 && to >= length - 0.05)) {
         if (backingPlaying()) player.pause();
@@ -161,6 +190,13 @@ export function useBacking({
     intent.current = true;
     if (!live.current.usable) return;
     const to = live.current.positionOf(read(() => main.currentTime, 0));
+    const wrap = live.current.wrapSec;
+    if (wrap > 0) {
+      if (to < 0) return;
+      if (needsResync(aheadOnLoop(read(() => player.currentTime, -1), to, wrap), 0)) seek(to % wrap, true);
+      else player.play();
+      return;
+    }
     const length = end();
     if (to < 0 || (length > 0 && to >= length - 0.05)) return;
     if (needsResync(read(() => player.currentTime, -1), to)) seek(to, true);
@@ -204,15 +240,18 @@ export function useBacking({
         place(after, true, true);
         return;
       }
+      const wrap = live.current.wrapSec;
       const length = end();
-      if (length > 0 && live.current.positionOf(after) >= length - 0.05) {
+      if (wrap > 0 ? live.current.positionOf(after) < 0 : length > 0 && live.current.positionOf(after) >= length - 0.05) {
         player.pause();
         return;
       }
       // The main thread was busy between the reads: they cannot be compared, and the next tick reads again.
       const clip = solfaAtBackingRead(before, after);
       if (clip === null) return;
-      const step = watchDrift(drift.current, at - live.current.positionOf(clip), Date.now());
+      const target = live.current.positionOf(clip);
+      const ahead = wrap > 0 ? aheadOnLoop(at, target, wrap) : at - target;
+      const step = watchDrift(drift.current, ahead, Date.now());
       drift.current = step.watch;
       if (step.pull) place(after, true, true);
     }, SYNC_TICK_MS);

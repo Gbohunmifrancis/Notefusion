@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { PracticeGameId, PracticeModeId, PracticeTrack, SongAccessDto, TranscriptionResult } from '../api/types';
+import type { PracticeGameId, PracticeModeId, PracticeTrack, SheetGroove, SongAccessDto, TranscriptionResult } from '../api/types';
 import type { SeasonName } from '../lib/season';
 
 /** Central navigation type map — every screen's params in one place. */
@@ -43,6 +43,8 @@ export type ResultParams = {
   fromLink?: boolean;
   /** A sheet read from a song NoteFusion wrote (Write a song): its band is never offered as a file. */
   writtenSong?: boolean;
+  /** The practice groove the saved sheet keeps (Write a song's grooves), played under it in the backing's place. */
+  groove?: SheetGroove | null;
   /** Who a saved song is by, as the sheet keeps it: its PDF prints "By …" (`lib/pdfCredit`). */
   artist?: string | null;
   /**
@@ -204,6 +206,12 @@ export type RootStackParams = {
    * join field (notefusion://join/CODE); joining is still a tap.
    */
   Choir: { code?: string } | undefined;
+  /**
+   * Write a song (lib/writeSong): describe a song or bring its words, and NoteFusion writes it, sings it over a band and
+   * reads it into a sheet, opened in Result when ready. Reached from Home's chip and Profile's row while
+   * `GET /api/music` says it is on.
+   */
+  WriteSong: undefined;
   /**
    * The phone admin (board f-admin): a stack of its own with its own bottom bar, behind the admin lock. Registered
    * only for an admin (the role the server's profile reports), so for anyone else it does not exist: no row, no

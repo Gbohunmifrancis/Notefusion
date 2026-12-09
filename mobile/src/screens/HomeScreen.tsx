@@ -45,6 +45,7 @@ import { exampleResult, savedSheetParams } from '../lib/openSheet';
 import { EXAMPLE_HYMN, offerExample } from '../lib/exampleSheet';
 import { useOpening } from '../lib/useOpening';
 import { useAuth } from '../lib/auth';
+import { useMusicHome } from '../lib/musicHome';
 import { showDialog } from '../lib/dialog';
 import { withBusy } from '../lib/busy';
 import * as haptics from '../lib/haptics';
@@ -117,6 +118,7 @@ export function HomeScreen({ navigation }: Props) {
   useWelcomePaywall();
   useWhatsNew();
   const { user } = useAuth();
+  const musicOn = useMusicHome(user?.id)?.enabled === true;
   const { isPro, known, subscription, freeRemaining, boughtRemaining, freeTrialRemaining, refresh: refreshSubscription } = useSubscription();
   const focused = useIsFocused();
   /** The whole library as last read: Recent shows its newest, and the folder choices come from all of it. */
@@ -725,6 +727,19 @@ export function HomeScreen({ navigation }: Props) {
                   <Icon name="link" size={18} color={colors.icon} />
                   <Text style={styles.chipLabel}>Paste link</Text>
                 </Touchable>
+                {/* Write a song: only while GET /api/music says it is on (lib/musicHome). */}
+                {musicOn ? (
+                  <Touchable
+                    onPress={() => rootNav.navigate('WriteSong')}
+                    style={styles.chip}
+                    radius={radii.pill}
+                    hitSlop={4}
+                    accessibilityLabel="Write a song"
+                  >
+                    <Icon name="music" size={18} color={colors.icon} />
+                    <Text style={styles.chipLabel}>Write a song</Text>
+                  </Touchable>
+                ) : null}
                 {/* The season's one chip: its songs on top of Hymns (a pine or pumpkin tint, never a second accent). */}
                 {season && tint ? (
                   <Touchable
