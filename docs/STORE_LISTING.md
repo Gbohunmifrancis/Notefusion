@@ -94,6 +94,22 @@ counterpart below, and leave the rest as it is (the length stays under Play's 4,
   ([STORE_LISTING_CHRISTMAS.md](STORE_LISTING_CHRISTMAS.md), [STORE_LISTING_CUSTOM.md](STORE_LISTING_CUSTOM.md)) are
   read for the same lines.
 
+## Write a song and practice grooves (web only for now)
+
+Not in the Play description: the Android app does not write songs or make grooves yet (a later update; all JS, so an
+OTA), and the feature stays "Coming soon" until `MUSIC_ENABLED` is set (after ElevenLabs confirms the licence in
+writing). Play's policy is that the listing describes what the app does, so nothing goes in until both hold. Then add
+these two lines under **Pro** (about 170 characters, still under 4,000), and nothing else:
+
+```text
+• Write a song: describe it or bring your words, in English or Yoruba; one voice sings it and NoteFusion writes its solfa, staff and SATB parts (10 a month; one free to try)
+• Practice grooves: a drum loop in the feel you choose, locked to your sheet's beats (30 a month)
+```
+
+Before that release, read Play's AI-generated content policy against the feature (it asks apps that generate content
+for a way to report offensive output in the app). Never an artist's name, and never a date. On the web the
+promotion is live: `/tools/write-a-song`, `/tools/practice-grooves`, the home page's strip and every footer.
+
 ## Elsewhere in the listing
 
 - **App category:** Music & Audio. **Tags** (Store settings › App tags, up to 5, from Play's own list): the closest to

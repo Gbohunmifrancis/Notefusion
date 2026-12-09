@@ -2353,7 +2353,7 @@
         : soon !== null ? " " + (soon < 1 ? "That's today" : soon === 1 ? "That's tomorrow" : "That's in " + soon + " days") + ": add time to keep it."
         : " Nothing renews by itself; add time whenever you like.")
       : play ? playLine()
-      : (ended ? "Your Pro ended on " + longDate(ended) + ". " : "") + "Pro adds 20 songs a month, full songs up to six minutes, four-part harmony and every download format.";
+      : (ended ? "Your Pro ended on " + longDate(ended) + ". " : "") + "Pro adds 20 songs a month, full songs up to six minutes, four-part harmony, every download format, and 10 songs a month written for you.";
     webRenews() ? show($("acct-stop-renew")) : hide($("acct-stop-renew"));
     $("acct-upgrade-label").textContent = play ? (sub.paymentIssue ? "Fix it in Google Play" : "Manage in Google Play")
       : isPro() ? (sub && (sub.isLifetime || sub.isGift) ? "My membership" : "Add another month") : "See the plans";

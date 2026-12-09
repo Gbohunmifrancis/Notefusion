@@ -34,6 +34,8 @@ Free and paid:
 - [Tonic Solfa of worship songs](https://notefusion.studio/tools/tonic-solfa-of-worship-songs): worship songs and hymns in solfa, with parts.
 - [Backing track maker (Pro)](https://notefusion.studio/tools/backing-track-maker): remove vocals from a song for rehearsal.
 - [Live Tonic Solfa (Pro)](https://notefusion.studio/tools/live-tonic-solfa): see each sung note in Tonic Solfa live.
+- [Write a song (Pro)](https://notefusion.studio/tools/write-a-song): describe a song or give its words; one voice sings it and NoteFusion writes its solfa, staff and SATB parts.
+- [Practice grooves (Pro)](https://notefusion.studio/tools/practice-grooves): a percussion loop locked to the beats of any sheet.
 
 ## Guides to Tonic Solfa
 

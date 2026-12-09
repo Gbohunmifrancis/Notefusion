@@ -270,6 +270,7 @@
       featureList([
         "Whole songs from a link: up to six minutes, twenty a month",
         "Alto, tenor and bass written under any tune, when you ask",
+        "Write 10 songs a month, and 30 practice grooves",
         "Sing-along marking, note by note",
         "Clean PDF, MusicXML and MIDI downloads",
         "Fast lane: never queued behind anyone",
@@ -378,6 +379,7 @@
       featureList([
         "Whole songs: up to six minutes, twenty a month",
         "Alto, tenor and bass written under any tune, when you ask",
+        "Write 10 songs a month, and 30 practice grooves",
         "Sing-along marking, note by note",
         "Clean PDF, MusicXML and MIDI downloads",
         "Fast lane: never queued behind anyone",

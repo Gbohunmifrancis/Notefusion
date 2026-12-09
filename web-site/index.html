@@ -37,7 +37,7 @@
 <!-- The interface font, fetched alongside the CSS rather than after it: the first screen's text is set in it. -->
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site-pages.css?v=7">
-<link rel="stylesheet" href="/assets/home.css?v=9">
+<link rel="stylesheet" href="/assets/home.css?v=10">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 
@@ -232,6 +232,20 @@
   <p class="yule-strip-title"><a href="/hymns/occasions/christmas" data-track="Yule strip (home): all carols">Christmas Carols &amp; Yuletide Choir Solfa →</a></p>
   <ul><li><a href="/hymns/joy-to-the-world" data-track="Yule strip (home): Joy to the World">Joy to the World</a></li><li><a href="/hymns/silent-night" data-track="Yule strip (home): Silent Night">Silent Night</a></li><li><a href="/hymns/away-in-a-manger" data-track="Yule strip (home): Away in a Manger">Away in a Manger</a></li><li><a href="/hymns/the-first-noel" data-track="Yule strip (home): The First Noel">The First Noel</a></li><li><a href="/hymns/once-in-royal-davids-city" data-track="Yule strip (home): Once in Royal David’s City">Once in Royal David’s City</a></li><li><a href="/hymns/hark-the-herald-angels-sing" data-track="Yule strip (home): Hark! The Herald Angels Sing">Hark! The Herald Angels Sing</a></li></ul>
 </nav>
+
+<!-- Write a song: the strip under the hero (the same markup as tools/blog/lib/render-tools.mjs writeStrip; styled in
+     home.css). It leads to the two Pro tool pages, which say what it is. -->
+<section class="write-strip" aria-labelledby="write-strip-title">
+  <div class="wrap write-strip-inner">
+    <p class="write-strip-kicker"><svg class="ic ic-16" aria-hidden="true"><use href="/assets/icons.svg#i-crown"/></svg>With Pro · one free song to try</p>
+    <h2 id="write-strip-title">Write a song for your choir</h2>
+    <p>Describe a song or bring your own words, in English or Yorùbá. NoteFusion writes it, has one voice sing it over a band, and gives you its Tonic Solfa, staff and alto, tenor and bass parts.</p>
+    <div class="write-strip-actions">
+      <a class="btn btn-secondary" href="/tools/write-a-song" data-track="Write a song strip (home)"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg>Write a song</a>
+      <a class="text-link" href="/tools/practice-grooves" data-track="Practice grooves strip (home)">Practice grooves <svg class="ic ic-16" aria-hidden="true"><use href="/assets/icons.svg#i-arrow-right"/></svg></a>
+    </div>
+  </div>
+</section>
 
 <!-- NoteFusion on WhatsApp: the chat in one line, a key into it and /whatsapp (the same markup as
      tools/blog/lib/render-whatsapp.mjs whatsAppStrip; styled in home.css). Link and QR only: the number is never printed.
@@ -477,6 +491,7 @@
         <li><a href="/tools/hum-to-sheet-music">Hum to sheet music</a></li>
         <li><a href="/tools/youtube-to-sheet-music">YouTube to sheet music</a></li>
         <li><a href="/tools/live-tonic-solfa">Live Tonic Solfa</a></li>
+        <li><a href="/tools/write-a-song">Write a song</a></li>
         <li><a href="/tools">All free tools</a></li>
         <li><a href="/guides">Tonic Solfa guides</a></li>
         <li><a href="mailto:hello@notefusion.studio">Contact</a></li>
@@ -515,7 +530,7 @@
 <script src="/assets/meter.js?v=1" defer></script>
 <script src="/assets/preview.js?v=23" defer></script>
 <script src="/assets/freeweek.js?v=4" defer></script>
-<script src="/assets/pricing.js?v=23" defer></script>
+<script src="/assets/pricing.js?v=24" defer></script>
 <script src="/assets/landing.js?v=12" defer></script>
 <script src="/assets/site-theme.js?v=3" defer></script>
 <script src="/assets/season.js?v=6" defer></script>

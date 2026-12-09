@@ -13,7 +13,7 @@ import { SAMPLE_HYMN } from "./render-home.mjs";
 export const GUIDES_PATH = "/guides";
 export const GUIDES_PUBLISHED = "2026-11-17";
 /** The day the guides last changed: their sitemap date and dateModified. */
-export const GUIDES_UPDATED = "2026-11-29";
+export const GUIDES_UPDATED = "2026-12-09";
 
 /** "2,500": the hymns we hold, rounded down to the hundred, so a page never claims one more than the site has. */
 const hymnsOver = (n) => (Math.floor(n / 100) * 100).toLocaleString("en-GB");
@@ -186,6 +186,9 @@ ${table(["App", "Made by", "Tonic Solfa", "Made for"], [
 <h2>What NoteFusion writes</h2>
 <p>Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.</p>
 
+<h2>An app that writes a new song into solfa</h2>
+<p>The apps above write down music that already exists. NoteFusion can also <a href="/tools/write-a-song">write a new song</a>: describe it or bring your own words, in English or Yorùbá, and it has one solo voice sing it over a band (the music is made with AI, by ElevenLabs Music), then writes that song down in Tonic Solfa and staff notation with alto, tenor and bass under the tune. It is part of Pro, with one free song to try, and Pro adds <a href="/tools/practice-grooves">practice grooves</a>: a percussion loop locked to the beats of any sheet.</p>
+
 <h2>Without an app: Tonic Solfa on WhatsApp</h2>
 <p>NoteFusion also answers on WhatsApp, on any phone. <a href="${WHATSAPP_PATH}">Send the NoteFusion chat</a> a voice note of a tune, a photo or PDF of sheet music, a YouTube, Spotify or Apple Music link, or a hymn's name, and it sends the Tonic Solfa back in the chat with a PDF of the sheet and a link to the full result. Type a voice part and a carol, such as “alto Silent Night”, and it sends that part as a practice track.</p>`,
     faq: [
@@ -348,6 +351,8 @@ export function llmsFull({ hymnCount, tuneCount, tools }) {
 - For choirs: alto, tenor and bass written under a tune on request, or a choir recording read part by part; "Learn my part" plays your line loud and the others soft.
 - Hymns: ${hymnsOver(hymnCount)}+ public-domain hymns and ${hymnsOver(tuneCount)}+ hymn tunes written out in Tonic Solfa with staff notation and words at ${ORIGIN}/hymns, each with a free PDF, and a "hum to find a hymn" search at ${ORIGIN}/hymns/identify.
 - Christmas carols: free Tonic Solfa, staff notation, words and printable PDFs at ${ORIGIN}/hymns/occasions/christmas (including Silent Night, Joy to the World, Hark! The Herald Angels Sing, O Come All Ye Faithful, Away in a Manger, The First Noel). Silent Night's soprano, alto, tenor and bass parts are free; the Christmas carol pack holds SATB parts and part-highlighted rehearsal tracks for 20 carols at ${ORIGIN}/app?view=carols.
+- Write a song (Pro, ${ORIGIN}/tools/write-a-song): describe a song or give its words, in English or Yoruba, choose a style, voice, pace, length and 4/4 or 3/4; it is sung by one solo voice over a band (made with AI, by ElevenLabs Music; Claude drafts the words when none are given), and NoteFusion writes it down in Tonic Solfa and staff with soprano, alto, tenor and bass, the band kept as its backing. Pro: 10 songs a month; a free account: one song to try, once. In the web app; it says "Coming soon" until it is switched on there.
+- Practice grooves (Pro, ${ORIGIN}/tools/practice-grooves): a percussion-only loop in a chosen feel (Highlife, Afrobeats, Afro gospel, Jùjú, Church 3/4, Simple kit, Brushes ballad, or described), made at a sheet's tempo, cut to whole bars and played on the sheet's own beats. Pro: 30 a month; a free account: one to try, once.
 - Practice: a sight-singing path, scales, intervals, rhythm and pitch matching, with singing marked note by note.
 - Free: the first 30 seconds on the website need no account. A free account gets 1 transcription with everything Pro has, then 1 a week of anything recorded or uploaded (its first minute), with no card.
 - Paid: Pro (monthly or yearly) for whole songs from links, six-minute recordings, parts, every export and playback; one song can be bought on its own; a choir plan covers a director and 25 singers.

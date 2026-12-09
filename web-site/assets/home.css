@@ -88,6 +88,11 @@ html { scroll-padding-top: 80px; }
 .home .sheet-meta { display: flex; gap: 0; color: var(--page-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .sheet-meta span:first-child { color: var(--page-navy); font-weight: 600; }  /* the doh: bold, not link blue (it is not a link) */
 .sheet-meta span + span::before { content: "·"; margin: 0 8px; color: var(--page-line-strong); }
+/* A sample with sound (the Pro tool pages' song and groove): the recording under the heading, full width on a phone. */
+.sheet-audio { padding: 12px 16px; border-bottom: 1px solid var(--page-line); background: var(--page-wash); }
+.sheet-audio-label { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--page-navy); font-size: 14px; font-weight: 600; }
+.sheet-audio audio { display: block; width: 100%; height: 44px; }
+.sheet-audio + .sheet-foot { border-top: 0; }
 .sheet-solfa { padding: 16px 16px 8px; }
 .sheet-staff { padding: 16px; border-top: 1px solid var(--page-line); background: #fffdf8; }  /* the staff is engraved on paper in both themes, as on the hymn pages */
 .sheet-staff img { display: block; width: 100%; height: auto; }
@@ -123,6 +128,14 @@ html { scroll-padding-top: 80px; }
 .wa-strip-qr { display: none; flex: none; margin: 0; text-align: center; }
 .wa-strip-qr img { display: block; margin: 0 auto; border-radius: 8px; background: #fff; }
 .wa-strip-qr figcaption { margin-top: 8px; color: var(--page-muted); font-size: 13px; }
+/* Write a song, under the hero (tools/blog/lib/render-tools.mjs writeStrip): one quiet panel leading to the Pro tool pages. */
+.write-strip { padding: 32px 0 0; border-top: 1px solid var(--page-line); }
+.write-strip + .wa-strip { border-top: 0; }
+.write-strip-inner { padding: 20px; border: 1px solid var(--page-line); border-radius: var(--r-md); background: var(--page-wash); }
+.write-strip-kicker { display: flex; align-items: center; gap: 6px; color: var(--page-blue-dark); font-size: 13px; font-weight: 600; }
+.home .write-strip h2 { margin-top: 4px; font-size: 24px; }
+.write-strip-inner > p:not(.write-strip-kicker) { margin-top: 8px; max-width: 40em; color: var(--page-text-2); font-size: 16px; line-height: 1.55; }
+.write-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 16px; }
 .section-head { max-width: 760px; margin-bottom: 40px; }
 .section-head--row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; max-width: none; margin-bottom: 32px; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }

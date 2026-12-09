@@ -4,15 +4,21 @@
 // own try box (assets/preview.js and its helpers, the same element ids), a 30-second preview with no account, and the
 // home page's real sample sheet; then how it works, what it writes, honest limits and the questions people ask.
 // A page for something that is Pro's (`pro: true`, the backing track maker) has no try box, as 30 seconds on the page
-// cannot show it: one button into the app instead, the kicker says "With Pro", and the index lists it apart.
+// cannot show it: one button into the app instead, the kicker says "With Pro", and the index lists it apart. Write a
+// song and Practice grooves are such pages, each with its own real sample in place of the hymn (`t.sample`): the
+// English test chorus and its sheet as the engine read it, and the highlife test groove (web-site/assets/samples/).
 //
 // The searches they answer were read off Google's suggestions and Play's results in October 2026 (docs/STORE_LISTING.md
 // keeps the store side). A free tool page carries one native ad under its sample, below the fold, and nothing else
 // (`page({ ads: "native" })`, assets/site-ads.js); the Pro tools, comparisons and index none: they are the site's front doors, and the
 // apps beside us are rated down for ads. What /compare says of another app comes from its own store listing and
 // website, as each page says; never its price, which changes, and never a rating of it.
-import { ORIGIN, ASSET_VERSION, WHATSAPP_CHAT_URL, WHATSAPP_PATH } from "./site.mjs";
+import fs from "node:fs";
+import path from "node:path";
+import { ORIGIN, ASSET_VERSION, WHATSAPP_CHAT_URL, WHATSAPP_PATH, SITE_DIR } from "./site.mjs";
 import { escapeHtml } from "./util.mjs";
+import { engineGrid, toLines } from "./solfa.mjs";
+import { gridHtml } from "./grid-html.mjs";
 import { page, breadcrumbs, breadcrumbLd, ctaBox, icon, adSlot, yuleStrip } from "./layout.mjs";
 
 /** The tool pages that carry the Christmas carols link strip under their converter while the season is on. */
@@ -37,7 +43,7 @@ import { sheetFigure, SAMPLE_HYMN } from "./render-home.mjs";
 
 export const TOOLS_PATH = "/tools";
 /** The pages' own date for the sitemap: change it when the words change, so a rebuild stays byte-for-byte the same. */
-export const TOOLS_UPDATED = "2026-11-29";
+export const TOOLS_UPDATED = "2026-12-09";
 
 const PLAY_URL = "https://play.google.com/store/apps/details?id=com.notefusion.com";
 
@@ -91,6 +97,58 @@ function openBox(t) {
 export function sample(hymn) {
   return `<div class="home tool-sample">
 ${sheetFigure(hymn, { id: "sheet-title", staff: "/assets/sample-staff.svg", staffHeight: 236, open: "Open the whole hymn" })}
+</div>`;
+}
+
+/** The Write a song sample (web-site/assets/samples/write-a-song-chorus.json): the engine's own read of the test chorus. */
+export const CHORUS_SAMPLE = "write-a-song-chorus.json";
+export function chorusSample() {
+  return JSON.parse(fs.readFileSync(path.join(SITE_DIR, "assets", "samples", CHORUS_SAMPLE), "utf8"));
+}
+
+/**
+ * The chorus's opening bars as a NoteFusion sheet: the engine's notes labelled by the solfa engine (the whole song, so
+ * the octave marks are the song's), its first `bars` in lines of four, the staff engraved from the engine's MusicXML,
+ * and the recording itself to play. No words under the notes: the sample's words came with the song, and the bars are
+ * shown exactly as read.
+ */
+export function chorusFigure(s = chorusSample()) {
+  const g = engineGrid({ notes: s.notes.map(({ pitchMidi, startBeat, durBeats }) => ({ pitchMidi, startBeat, durBeats })), time: s.time, pickup: 0 }, { key: s.key });
+  const lines = toLines(g.bars.slice(0, s.bars), { lineBars: 4 });
+  return `<div class="home tool-sample">
+<figure class="sheet" aria-labelledby="sheet-title-song">
+  <div class="sheet-head">
+    <p class="sheet-title" id="sheet-title-song">${escapeHtml(s.title)}</p>
+    <p class="sheet-meta"><span>${escapeHtml(g.header)}</span><span>${escapeHtml(s.key)}</span><span>${escapeHtml(s.time)}</span><span>${s.tempo} BPM</span></p>
+  </div>
+  <div class="sheet-audio">
+    <p class="sheet-audio-label">${icon("play", "ic-16")}Hear the song</p>
+    <audio controls preload="none" controlslist="nodownload" src="${s.recording}" data-track="Tool: write-a-song sample played"></audio>
+  </div>
+  <div class="sheet-solfa">
+${gridHtml(lines, { words: false })}
+  </div>
+  <div class="sheet-staff"><img src="${s.staff}" width="${s.staffWidth}" height="${s.staffHeight}" loading="lazy" alt="${escapeHtml(`The same ${s.bars} bars on the treble staff in ${s.key}, with the chords NoteFusion heard in the band`)}"></div>
+  <figcaption class="sheet-foot"><span>The first ${s.bars} bars, as NoteFusion read the song: solfa above, staff below, nothing corrected by hand. The words: “${escapeHtml(s.words.join(" / "))}”.</span></figcaption>
+</figure>
+</div>`;
+}
+
+/** The Practice grooves sample: the highlife test groove, fitted by the worker to whole bars at 100 BPM. */
+export const GROOVE_SAMPLE = { src: "/assets/samples/practice-groove-highlife.mp3", feel: "Highlife", bpm: 100, time: "4/4", bars: 11 };
+export function grooveFigure(gr = GROOVE_SAMPLE) {
+  return `<div class="home tool-sample">
+<figure class="sheet" aria-labelledby="sheet-title-groove">
+  <div class="sheet-head">
+    <p class="sheet-title" id="sheet-title-groove">${escapeHtml(gr.feel)} practice groove</p>
+    <p class="sheet-meta"><span>${gr.bpm} BPM</span><span>${escapeHtml(gr.time)}</span><span>${gr.bars} bars</span></p>
+  </div>
+  <div class="sheet-audio">
+    <p class="sheet-audio-label">${icon("play", "ic-16")}Hear the groove</p>
+    <audio controls loop preload="none" controlslist="nodownload" src="${gr.src}" data-track="Tool: practice-grooves sample played"></audio>
+  </div>
+  <figcaption class="sheet-foot"><span>Percussion only, made for a sheet at ${gr.bpm} BPM and cut to whole bars so it loops from bar one. Under a sheet it follows the sheet’s own beats.</span></figcaption>
+</figure>
 </div>`;
 }
 
@@ -437,6 +495,111 @@ ${WORSHIP_HYMNS.map((slug) => {
     ],
     guides: ["how-to-teach-a-choir-a-new-song", "how-to-transcribe-a-song-into-tonic-solfa"],
   },
+  {
+    slug: "write-a-song",
+    name: "Write a song",
+    pro: true,
+    title: "Write a Song for Your Choir, in Tonic Solfa | NoteFusion",
+    description: "Describe a song or bring your own words, in English or Yoruba. NoteFusion writes it, has one voice sing it, and gives you its Tonic Solfa, staff and SATB parts.",
+    h1: "Write a song, and get its sheet in Tonic Solfa",
+    dek: "Describe the song you need, or bring your own words, in English or Yorùbá. NoteFusion writes it, has one solo voice sing it over a band, then writes the song down for you: Tonic Solfa, staff notation, and alto, tenor and bass under the tune. Part of Pro, with one free song to try.",
+    summary: "Your words or your idea, sung and written out in solfa with four parts. Pro, one free song to try.",
+    open: "Write a song in the app",
+    openPath: "/app?view=write",
+    openIcon: "music",
+    openNote: `Writing songs is part of <a href="/app?upgrade=1">Pro</a>: 10 songs a month, and a free account gets one song to try. It opens in the NoteFusion web app; until it is switched on there, the app says Coming soon.`,
+    sample: () => chorusFigure(),
+    body: () => `<h2>How to write a song with NoteFusion</h2>
+<ol>
+  <li><strong>Say what the song is for.</strong> A line is enough: “a joyful praise chorus for our harvest thanksgiving”, “a gentle song about God's faithfulness for the youth choir”.</li>
+  <li><strong>Bring your words, or let us write them.</strong> Paste your own lyrics and they are sung exactly as you wrote them, only split into verses and chorus. Leave them out and NoteFusion writes words from your idea, in English or Yorùbá.</li>
+  <li><strong>Choose how it sounds.</strong> A style (Afro gospel, Highlife, Hymn with organ, Worship ballad, Afrobeats, Jùjú or Choir anthem feel, or describe your own), a female or male voice, slow, medium or lively, a short song or a full one, and four or three beats in a bar.</li>
+  <li><strong>Wait a few minutes.</strong> The app shows each step: writing the words, composing the song, reading the notes.</li>
+  <li><strong>Learn it.</strong> The song opens as a sheet in your library: the recording to listen to, the tune in Tonic Solfa and on the staff, the words under the notes, and the band kept as its backing to sing over.</li>
+</ol>
+
+<h2>What you get</h2>
+<ul>
+  <li><strong>The recording:</strong> one clear solo voice singing your words over a band in the style you chose.</li>
+  <li><strong>The sheet:</strong> the tune written out by NoteFusion's own engine in movable-doh Tonic Solfa and staff notation, with the doh, the time and the words under the notes.</li>
+  <li><strong>Four parts:</strong> alto, tenor and bass written under the tune the way a hymn book prints them, so your choir can learn it in parts with Learn my part.</li>
+  <li><strong>The band as a backing:</strong> it plays under the solfa while you rehearse, with the same Solfa and Backing balance as any song.</li>
+</ul>
+
+<h2>Why one voice</h2>
+<p>A song sung by a whole choir is hard to write down: the voices blur and the sheet comes out thin. So every song is sung by one solo voice, one syllable to a note, with no backing singers or extra words. That is what lets NoteFusion read every note back and give your choir a sheet they can trust, and the four parts are then written for them.</p>
+
+<h2>Honest limits</h2>
+<ul>
+  <li><strong>The music is made with AI.</strong> The song is composed and sung by ElevenLabs Music, an AI music model, from your words or idea and the style you chose. Claude, Anthropic's AI model, drafts the words when you give none and plans the song.</li>
+  <li><strong>English and Yorùbá</strong> for now, and four or three beats in a bar only.</li>
+  <li><strong>The sheet is read, not dictated.</strong> NoteFusion writes the song down the way it writes any recording, so check it by ear; when it is unsure of the doh it asks you.</li>
+  <li><strong>No covers.</strong> Describe a style in your own words; a request to sound like a named singer, band or song is not passed on.</li>
+  <li><strong>Played in NoteFusion.</strong> The recording and its band play in the app and in your library; for now they are not offered as downloads. The sheet, its PDF and its parts are yours to print and share.</li>
+</ul>
+
+<h2>What is free and what is Pro</h2>
+<p>A free account writes one song, once, to try it, with its sheet and parts. Pro members write 10 songs a month and make 30 <a href="/tools/practice-grooves">practice grooves</a>. A song that fails at any step does not count.</p>`,
+    faq: [
+      { q: "Can NoteFusion write a song for my choir?", a: "Yes. Describe the song or paste your own words, choose a style, a voice and the pace, and NoteFusion writes it, has one solo voice sing it over a band, and gives you its sheet in Tonic Solfa and staff notation with alto, tenor and bass under the tune." },
+      { q: "Is it free?", a: "A free account writes one song to try, once. Writing songs is part of Pro, which includes 10 songs a month. A song that fails does not count." },
+      { q: "Can I use my own lyrics?", a: "Yes. Your words are sung exactly as you write them, split only into verses and chorus. If you give none, NoteFusion writes words from your idea." },
+      { q: "Can it write a song in Yoruba?", a: "Yes. Songs can be in English or Yorùbá, with your own words or words written from your idea." },
+      { q: "Is the music made with AI?", a: "Yes. The song is composed and sung by ElevenLabs Music, an AI music model, and Claude, an AI model by Anthropic, drafts the words when you give none. NoteFusion's own engine then writes the song down as Tonic Solfa and staff notation and writes the four parts." },
+      { q: "Can it sound like a famous singer or song?", a: "No. Describe the style in your own words, such as joyful Afro gospel with talking drum; requests to copy a named artist or song are not passed on." },
+      { q: "Can I download the recording?", a: "For now the recording and its band play in NoteFusion, in the app and your library, and are not offered as downloads. The sheet, its PDF and its parts can be printed and shared." },
+    ],
+    guides: ["how-to-teach-a-choir-a-new-song", "satb-parts-explained", "how-to-read-tonic-solfa"],
+  },
+  {
+    slug: "practice-grooves",
+    name: "Practice grooves",
+    pro: true,
+    title: "Practice Grooves: Drum Loops in Time With Your Sheet | NoteFusion",
+    description: "A percussion loop in the feel you choose, Highlife, Afrobeats, Jùjú or a church 3/4, locked to the beats of any sheet in your NoteFusion library. Part of Pro.",
+    h1: "Practise over a groove that keeps your sheet's time",
+    dek: "Pick a feel, Highlife, Afrobeats, Afro gospel, Jùjú, a church 3/4 or a plain kit, and NoteFusion makes a percussion loop for one of your sheets, cut to whole bars and locked to its beats, so you can sing or play the solfa over a steady groove. Part of Pro, with one free groove to try.",
+    summary: "A drum loop locked to the beats of any sheet, in the feel you choose. Pro, one free groove to try.",
+    open: "Open your library",
+    openPath: "/app?view=library",
+    openIcon: "music",
+    openNote: `Practice grooves are part of <a href="/app?upgrade=1">Pro</a>: 30 a month, and a free account gets one groove to try. Open a sheet in your library and choose Practice groove; until grooves are switched on in the web app, it says Coming soon.`,
+    sample: () => grooveFigure(),
+    body: () => `<h2>How to add a groove to a sheet</h2>
+<ol>
+  <li><strong>Open a sheet</strong> in your NoteFusion library: a song or hymn you transcribed, a song you wrote, or any sheet whose playback is open to you, in four or three beats in a bar.</li>
+  <li><strong>Choose Practice groove</strong> under the sheet, and pick a feel: Highlife, Afrobeats, Afro gospel, Jùjú, Church 3/4, Simple kit or Brushes ballad, or describe one in your own words.</li>
+  <li><strong>Wait a minute or two.</strong> NoteFusion makes a percussion loop at the sheet's tempo, checks that it keeps time, and cuts it to whole bars from its first downbeat.</li>
+  <li><strong>Press Play.</strong> The groove loops under the solfa with bar one on bar one, follows the sheet's own beats, and slows down with it. The Solfa and Backing balance sets how loud it is; on a song that also has its band, the Band switch picks Backing, Groove or Off.</li>
+</ol>
+
+<h2>What it is good for</h2>
+<ul>
+  <li><strong>Keeping time</strong> while a choir or a section learns a new song from the solfa.</li>
+  <li><strong>Practising a hymn in another feel,</strong> a highlife or jùjú lilt under a tune your church already sings.</li>
+  <li><strong>Rehearsing at home</strong> without a drummer, at half speed when a passage is hard.</li>
+</ul>
+
+<h2>Honest limits</h2>
+<ul>
+  <li><strong>Percussion only:</strong> no chords, bass or melody, so it never clashes with the tune.</li>
+  <li><strong>Four or three beats in a bar.</strong> A sheet in 6/8 or another time cannot have a groove yet.</li>
+  <li><strong>The music is made with AI.</strong> Each loop is made by ElevenLabs Music, an AI music model, from the feel you chose; a loop that does not keep the sheet's time is made again or refused, never kept.</li>
+  <li><strong>Kept with its sheet.</strong> A sheet has one groove at a time; making a new one replaces it, and it goes when the sheet does. It plays in NoteFusion and is not offered as a download for now.</li>
+</ul>
+
+<h2>What is free and what is Pro</h2>
+<p>A free account makes one groove to try, once. Pro members make 30 grooves a month, and <a href="/tools/write-a-song">write 10 songs</a>. A groove that fails does not count.</p>`,
+    faq: [
+      { q: "What is a practice groove?", a: "A percussion loop in a feel you choose, made for one of your NoteFusion sheets at its tempo and cut to whole bars, that plays under the solfa in time with the sheet so you can rehearse over a steady beat." },
+      { q: "Is it free?", a: "A free account makes one groove to try, once. Practice grooves are part of Pro, which includes 30 a month. A groove that fails does not count." },
+      { q: "Which feels can I choose?", a: "Highlife, Afrobeats, Afro gospel, Jùjú, Church 3/4, Simple kit and Brushes ballad, or a feel you describe in your own words." },
+      { q: "Will it stay in time with my sheet?", a: "Yes. It is checked to keep the sheet's tempo, cut to whole bars from its first downbeat, and played on the sheet's own beats, bar one on bar one, slowing down with the sheet when you practise slowly." },
+      { q: "Does it work in 6/8?", a: "Not yet. Grooves are made for sheets in four or three beats in a bar." },
+      { q: "Is the groove made with AI?", a: "Yes. Each loop is made by ElevenLabs Music, an AI music model, from the feel you chose, and then fitted to your sheet by NoteFusion." },
+    ],
+    guides: ["time-signatures-for-choir-singers", "how-to-teach-a-choir-a-new-song"],
+  },
 ];
 
 /** The hymns the worship-songs page lists, in the order people sing them most; every one must be published. */
@@ -594,7 +757,7 @@ function renderTool(t, { hymnsBySlug, postsBySlug }) {
 ${t.pro ? openBox(t) : tryBox({ linkFirst: t.linkFirst })}
 ${whatsAppLine(t.slug)}
 ${YULE_STRIP_TOOLS.includes(t.slug) ? yuleStrip(`tool-${t.slug}`) : ""}
-${sample(hymnsBySlug.get(SAMPLE_HYMN))}
+${t.sample ? t.sample() : sample(hymnsBySlug.get(SAMPLE_HYMN))}
 ${t.pro ? "" : adSlot("native")}
   <div class="post-body">
 ${t.body({ hymnsBySlug })}
@@ -743,6 +906,24 @@ export function toolSitemapEntries() {
 
 /** The tool pages' paths, for the footers' links. */
 export const TOOL_LINKS = TOOLS.map((t) => [`${TOOLS_PATH}/${t.slug}`, t.name]);
+
+/**
+ * The home page's Write a song strip, under the hero (web-site/index.html carries it exactly; styled in home.css). The
+ * tool pages say what it is and that it is Pro's; the strip only leads there.
+ */
+export function writeStrip() {
+  return `<section class="write-strip" aria-labelledby="write-strip-title">
+  <div class="wrap write-strip-inner">
+    <p class="write-strip-kicker">${icon("crown", "ic-16")}With Pro · one free song to try</p>
+    <h2 id="write-strip-title">Write a song for your choir</h2>
+    <p>Describe a song or bring your own words, in English or Yorùbá. NoteFusion writes it, has one voice sing it over a band, and gives you its Tonic Solfa, staff and alto, tenor and bass parts.</p>
+    <div class="write-strip-actions">
+      <a class="btn btn-secondary" href="/tools/write-a-song" data-track="Write a song strip (home)">${icon("music")}Write a song</a>
+      <a class="text-link" href="/tools/practice-grooves" data-track="Practice grooves strip (home)">Practice grooves ${icon("arrow-right", "ic-16")}</a>
+    </div>
+  </div>
+</section>`;
+}
 
 /** The same, saying which are Pro's (for llms-full.txt). */
 export const TOOL_ENTRIES = TOOLS.map((t) => ({ path: `${TOOLS_PATH}/${t.slug}`, name: t.name, pro: !!t.pro }));

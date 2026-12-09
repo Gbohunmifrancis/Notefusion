@@ -67,7 +67,7 @@
 </header>
 
 <main class="site-page-main">
-  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 8 December 2026</p></section>
+  <section class="site-page-intro"><p class="site-page-kicker">Privacy</p><h1>Privacy Policy</h1><p>Last updated 9 December 2026</p></section>
 
   <div class="card">
     <h2>The short version</h2>
@@ -309,6 +309,22 @@
     look into misuse; every time they do is logged. Our team may also pause or switch off Notes on an account. Beyond
     declined requests, our team does not read your Notes conversations.</p>
 
+    <h3>Write a song and practice grooves</h3>
+    <p>When you ask NoteFusion to write a song, we keep your request: the idea you describe, any words you give, and
+    the language, style, voice, pace, length and beats in a bar you choose. Anthropic&rsquo;s Claude reads that request
+    to draft the words (when you give none) and plan the song; it is told nothing about who you are. ElevenLabs, whose
+    AI music model composes and sings the song, then receives the plan: the words to be sung and the style in words.
+    Neither of them receives a recording of you, your voice, your email address or your account. The song ElevenLabs
+    sends back is kept on our storage and read by our own engine into a sheet in your library, with its band kept as the
+    sheet&rsquo;s backing, as for any song you upload. A practice groove works the same way: ElevenLabs receives the
+    feel you chose (a feel you describe in your own words is first read by Claude to put it into plain style words), the
+    sheet&rsquo;s tempo and its beats in a bar, never the sheet&rsquo;s notes or words, and the loop it makes is kept with
+    that sheet.</p>
+    <p>The recording of a song you wrote, and your request for it, stay in your account (so the app can list and play
+    your songs) until you close the account. A groove stays until you delete its sheet, make a new groove for it, or
+    close your account. Our team&rsquo;s figures on these features count songs, styles and
+    languages, never the ideas or words you gave.</p>
+
     <h3>WhatsApp</h3>
     <p>You can message NoteFusion on WhatsApp. When you do, we receive what you send us there (your messages, voice notes,
     audio files, photos and PDFs) with your WhatsApp profile name and your WhatsApp number or, if you show a username
@@ -486,12 +502,17 @@
       our assistant).</li>
       <li><strong>Anthropic</strong>: its Claude model reads what you write in the phone app&rsquo;s support chat and in feedback, with
       the account summary described above, to answer you (see Support chat, feedback and our assistant). It also reads
-      a photo or PDF of a tonic solfa page you send to be transcribed when our own reader is unsure of it, the words you type to find a hymn on a result,
+      a photo or PDF of a tonic solfa page you send to be transcribed when our own reader is unsure of it, your request to write a song (the idea, any words and the choices you made) to draft its words and plan it, and a
+      groove&rsquo;s feel when you describe it in your own words (see Write a song and practice grooves), the words you type to find a hymn on a result,
       the marks of a practice take (never its audio) to write Doh&rsquo;s tip, what you write and add in Notes with
       the sheets it looks up for you (see Notes, our music assistant), your recent WhatsApp messages to write a chat reply
       (see WhatsApp), and, when our team asks, the account
       summary described in How we decide whom to write to. Anthropic processes it on our
       behalf under its commercial terms, which do not let it train its models on it.</li>
+      <li><strong>ElevenLabs</strong>: when you write a song or make a practice groove, the words to be sung and the
+      style, or the groove&rsquo;s feel, tempo and beats in a bar, from our server, to compose it (see Write a song and
+      practice grooves); never a recording of you, your account or your email address. ElevenLabs processes them under
+      its terms for its API.</li>
       <li><strong>Google</strong> (Gemini): when Claude is not available, Google&rsquo;s Gemini model writes the WhatsApp
       chat replies described in WhatsApp from your recent messages there and, if linked, your first name and plan;
       never your email address or phone number. Google processes them under its paid API terms.</li>
@@ -538,6 +559,9 @@
       <li><strong>A take sent on the website without an account</strong> (once pay per song has
       started): its result is kept hidden until you sign in, and deleted 30 days after it
       finished if no account claims it.</li>
+      <li><strong>Songs you wrote and practice grooves</strong>: the recording of a song you wrote, and your request for
+      it, stay until you close your account; a groove stays until you delete its sheet, replace
+      the groove, or close your account.</li>
       <li><strong>WhatsApp messages</strong>: the log of what you sent us and what we replied stays with your WhatsApp
       number, not your account; closing your account unlinks it. Ask us and we will delete it.</li>
       <li><strong>Activity records</strong> (what you did in the app and on the website) are
@@ -637,6 +661,7 @@
     <a href="/">Back to notefusion.studio</a> &nbsp;&middot;&nbsp;
     <a href="/terms">Terms of service</a> &nbsp;&middot;&nbsp;
     <a href="/whatsapp">NoteFusion on WhatsApp</a> &nbsp;&middot;&nbsp;
+    <a href="/tools/write-a-song">Write a song</a> &nbsp;&middot;&nbsp;
     <a href="/privacy#cookies" data-consent-open>Cookie settings</a> &nbsp;&middot;&nbsp;
     <a href="mailto:privacy@notefusion.studio">privacy@notefusion.studio</a>
   </p>
