@@ -65,6 +65,10 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
                 t.Artist,
                 t.Access,
                 t.SourceJobId,
+                t.GrooveKey,
+                t.GrooveFeel,
+                t.GrooveBars,
+                t.GrooveBpm,
             })
             .ToListAsync(cancellationToken);
 
@@ -142,7 +146,8 @@ public sealed class GetLibraryQueryHandler : IRequestHandler<GetLibraryQuery, Re
                 TransposedBy: r.TransposedBy,
                 ProFeatures: SongView.OldClientsPlay(access),
                 Artist: r.Artist,
-                Access: access);
+                Access: access,
+                Groove: SavedTranscriptionMapper.GrooveOf(r.GrooveKey, r.GrooveFeel, r.GrooveBars, r.GrooveBpm));
             return SavedTranscriptionMapper.Shape(row, facts, includeNotes: false);
         }).ToList();
     }

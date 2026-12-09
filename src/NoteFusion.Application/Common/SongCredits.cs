@@ -49,6 +49,7 @@ public static class SongCredits
         return db.TranscriptionJobs.CountAsync(
             j => j.UserId == userId
                  && j.ChoirId == null
+                 && j.MusicSongId == null
                  && (j.Kind == TranscriptionJobKind.Link || j.Kind == TranscriptionJobKind.Song)
                  && j.SongCreditConsumedAtUtc != null
                  && j.SongCreditConsumedAtUtc >= monthStart
@@ -69,12 +70,14 @@ public static class SongCredits
 
         var charged = await db.TranscriptionJobs.CountAsync(
             j => j.ChoirId == choirId
+                 && j.MusicSongId == null
                  && j.SongCreditConsumedAtUtc != null
                  && j.SongCreditConsumedAtUtc >= monthStart
                  && j.SongCreditConsumedAtUtc < monthEnd,
             ct);
         var running = await db.TranscriptionJobs.CountAsync(
             j => j.ChoirId == choirId
+                 && j.MusicSongId == null
                  && j.WasPro
                  && j.SettledAtUtc == null
                  && j.SongCreditConsumedAtUtc == null
@@ -121,6 +124,7 @@ public static class SongCredits
         var since = utcNow - TrialUsage.HeldFor;
         var running = db.TranscriptionJobs.Where(
             j => j.UserId == userId
+                 && j.MusicSongId == null // a written song is never a song credit's, so it holds no place among the three running
                  && (j.Kind == TranscriptionJobKind.Link || j.Kind == TranscriptionJobKind.Song)
                  && j.WasPro
                  && j.SettledAtUtc == null
@@ -141,7 +145,8 @@ public static class SongCredits
         IReadOnlyCollection<Guid>? accounts = null)
     {
         var spent = db.TranscriptionJobs.Where(
-            j => j.Kind == TranscriptionJobKind.Link && j.Access == SongAccess.Legacy && j.SongCreditConsumedAtUtc != null && !j.WasPro);
+            j => j.Kind == TranscriptionJobKind.Link && j.MusicSongId == null && j.Access == SongAccess.Legacy
+                 && j.SongCreditConsumedAtUtc != null && !j.WasPro);
         accounts ??= await TrialUsage.MailboxAccountsAsync(db, userId, ct);
         var charged = deviceFingerprint is null
             ? await spent.CountAsync(j => accounts.Contains(j.UserId), ct)

@@ -40,6 +40,11 @@ public static class JobCharge
         if (job.TrimOfJobId is not null)
             return false;
 
+        // A written song (Write a song) is paid for by its own allowance, counted from its row: it touches no trial, free week,
+        // song credit or pay-per-song state, and it is not a finish for a referral.
+        if (job.MusicSongId is not null)
+            return false;
+
         // Whether this call is the one that first settles the job: a repeat look (the other finish path a
         // moment later) must not pay the referral reward twice, and a job settled before referrals existed
         // is never re-charged, so its referrer earns nothing from history.
@@ -95,6 +100,8 @@ public static class JobCharge
     public static void Apply(TranscriptionJob job, TranscriptionResultDto? result, bool isPro, DateTime utcNow)
     {
         if (result is not null && StoodIn(result))
+            return;
+        if (job.MusicSongId is not null)
             return;
         if (job.IsSong)
         {

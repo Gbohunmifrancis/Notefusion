@@ -292,6 +292,21 @@ internal static class OutboundResilience
         BusyCountsAsFailure = false,
     };
 
+    /// <summary>
+    /// ElevenLabs' music (<c>POST /v1/music/detailed</c>): a song takes a minute or more and every send is paid for, so one
+    /// attempt, never repeated, with 180 s to answer. A 429 is it being busy, not broken.
+    /// </summary>
+    public static readonly OutboundResilienceOptions ElevenLabs = new()
+    {
+        Provider = OutboundProviders.ElevenLabs,
+        AttemptTimeout = TimeSpan.FromSeconds(180),
+        TotalTimeout = TimeSpan.FromSeconds(180),
+        MaxRetryAttempts = 0,
+        MinimumThroughput = 3,
+        BreakDuration = TimeSpan.FromMinutes(1),
+        BusyCountsAsFailure = false,
+    };
+
     public static readonly OutboundResilienceOptions SentryApi = new()
     {
         Provider = OutboundProviders.SentryApi,

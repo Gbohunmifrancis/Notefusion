@@ -1,4 +1,5 @@
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Music;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
@@ -76,7 +77,9 @@ public sealed record SavedTranscriptionDto(
     /// The job the sheet was filed from, on its owner's detail read: Unlock this song on a sheet opened from the Library
     /// unlocks that job (<c>POST /api/transcriptions/jobs/{id}/unlock</c>). Null on list rows and hand-made sheets.
     /// </summary>
-    string? SourceJobId = null);
+    string? SourceJobId = null,
+    /// <summary>The practice groove kept with the sheet (<c>GET api/library/{id}/groove</c>), or null.</summary>
+    GrooveDto? Groove = null);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows
@@ -159,9 +162,14 @@ public static class SavedTranscriptionMapper
             SongView.OldClientsPlay(access),
             t.Artist,
             access,
-            includeNotes ? t.SourceJobId : null);
+            includeNotes ? t.SourceJobId : null,
+            GrooveOf(t.GrooveKey, t.GrooveFeel, t.GrooveBars, t.GrooveBpm));
         return Shape(dto, facts, includeNotes);
     }
+
+    /// <summary>The sheet's groove for the wire: null while it keeps none.</summary>
+    public static GrooveDto? GrooveOf(string? key, string? feel, int? bars, double? bpm)
+        => key is null || feel is null || bars is null || bpm is null ? null : new GrooveDto(feel, bars.Value, bpm.Value);
 
     /// <summary>
     /// <paramref name="dto"/> (the whole sheet's row, its <see cref="SavedTranscriptionDto.Access"/> set) cut to what that

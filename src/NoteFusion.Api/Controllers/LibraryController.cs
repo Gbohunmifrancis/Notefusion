@@ -1,8 +1,11 @@
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using NoteFusion.Api.Common;
+using NoteFusion.Api.RateLimiting;
 using NoteFusion.Application.Library.Commands;
+using NoteFusion.Application.Music;
 using NoteFusion.Application.Library.Queries;
 using NoteFusion.Application.Transcriptions.Dtos;
 
@@ -144,6 +147,27 @@ public sealed class LibraryController : ApiControllerBase
     [HttpGet("{id:guid}/backing")]
     public async Task<IActionResult> GetBacking(Guid id, CancellationToken ct)
         => Backing(await _sender.Send(new GetSheetBackingQuery(id), ct));
+
+    /// <summary>
+    /// <c>{ feel, feelText? }</c>: asks for a practice groove (a percussion loop to rehearse over) on the caller's own sheet; 202
+    /// with <c>{ id }</c>, the row the worker makes it from. 403 <c>MUSIC_GROOVE_LOCKED</c> for a sheet whose playback is not open,
+    /// 422 <c>MUSIC_GROOVE_METER</c> for a meter other than 4/4 or 3/4, and the music allowance's refusals.
+    /// </summary>
+    [HttpPost("{id:guid}/groove")]
+    [EnableRateLimiting(AuthRateLimiting.Submit)]
+    public async Task<IActionResult> RequestGroove(Guid id, GrooveRequestDto body, CancellationToken ct)
+    {
+        var asked = await _sender.Send(new RequestGrooveCommand(id, body.Feel, body.FeelText), ct);
+        return asked.IsSuccess ? Accepted(new MusicIdDto(asked.Value)) : HandleResult(asked);
+    }
+
+    /// <summary>
+    /// The groove kept with the sheet, as <c>audio/mpeg</c> played inline, for its owner only; <c>?download=1</c> is refused
+    /// unless downloads are allowed. 404 <c>MUSIC_GROOVE_NOT_FOUND</c> for a sheet that keeps none.
+    /// </summary>
+    [HttpGet("{id:guid}/groove")]
+    public async Task<IActionResult> GetGroove(Guid id, [FromQuery] int download, CancellationToken ct)
+        => MusicFile(await _sender.Send(new GetSheetGrooveQuery(id, download == 1), ct), "groove.mp3");
 
     /// <summary>Marks a sheet opened: one saved automatically is no longer shown as unopened.</summary>
     [HttpPost("{id:guid}/opened")]

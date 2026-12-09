@@ -64,6 +64,20 @@ public abstract class ApiControllerBase : ControllerBase
         return File(result.Value, "audio/mpeg", enableRangeProcessing: true);
     }
 
+    /// <summary>
+    /// Something ElevenLabs made (a written song's recording, a practice groove) for its owner: <c>audio/mpeg</c>, seekable by
+    /// range, played inline in the app, kept by the browser or phone for this person only. Only an allowed download
+    /// (<c>Music__AllowDownload</c>) is sent as an attachment.
+    /// </summary>
+    protected IActionResult MusicFile(Result<NoteFusion.Application.Music.MusicAudio> result, string fileName)
+    {
+        if (result.IsFailure)
+            return Problem(result.Error);
+        Response.Headers.CacheControl = "private, max-age=86400";
+        Response.Headers.ContentDisposition = result.Value.Download ? $"attachment; filename=\"{fileName}\"" : "inline";
+        return File(result.Value.Mp3, "audio/mpeg", enableRangeProcessing: true);
+    }
+
     private IActionResult Problem(Error error)
     {
         var status = StatusFor(error.Type);

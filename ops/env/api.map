@@ -82,6 +82,10 @@ Anthropic__ApiKey                      ANTHROPIC_API_KEY
 Anthropic__Model                       ANTHROPIC_MODEL
 Anthropic__Effort                      ANTHROPIC_EFFORT
 Exa__ApiKey                            EXA_API_KEY
+ElevenLabs__ApiKey                     ELEVENLABS_API_KEY
+Music__Model                           MUSIC_MODEL
+Music__Enabled                         MUSIC_ENABLED
+Music__AllowDownload                   MUSIC_ALLOW_DOWNLOAD
 Assistant__Enabled                     ASSISTANT_ENABLED
 Assistant__AdminsOnly                  ASSISTANT_ADMINS_ONLY
 Pricing__PayPerSong                    PRICING_PAY_PER_SONG
