@@ -1512,6 +1512,7 @@
    */
   function offerNewsCard() {
     if (guest || !me || !window.NfNewsCard || typeof window.NfNewsCard.offer !== "function") return;
+    if (typeof window.NfNewsCard.worthAsking === "function" && !window.NfNewsCard.worthAsking()) return; // spent or offered: no request
     var at = epoch;
     musicHome().then(function (h) {
       if (at !== epoch) return;

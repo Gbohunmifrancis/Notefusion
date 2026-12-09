@@ -1,8 +1,9 @@
-/* news-card.css: the launch card for Write a song (assets/news-card.js). A phone gets it across the bottom inside the
+/* news-card.css: the launch card for Write a song (assets/news-card.js). z-index 40: over the page and the web app's tab
+   bar (25), under its toasts (45) and dialogs (50), so nothing the app says is ever covered. A phone gets it across the bottom inside the
    16 px gutters, as the install nudge is drawn; a wider screen in the bottom-left corner, as Intercom's launcher has the
    right. It rises in once; never with reduced motion. */
 .nf-news {
-  position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 80;
+  position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
   max-width: 420px; margin: 0 auto; box-sizing: border-box;
   display: flex; gap: 12px; align-items: flex-start;
   background: #fff; color: #0f172a; border: 1px solid #dbe4f0; border-radius: 16px;
@@ -33,7 +34,9 @@
 }
 /* The web app: above the phone's tab bar, and on a wide screen in the bottom-right corner, clear of the sidebar. Where the
    card reaches the chat button's corner, the button steps up over it (support.js). */
-body.has-tabbar .nf-news { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 640px) {
+  body.has-tabbar .nf-news { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
 @media (min-width: 768px) {
   body:has(.side) .nf-news { left: auto; right: 24px; }
 }

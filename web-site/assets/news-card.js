@@ -67,9 +67,30 @@
     };
   }
 
+  /** Nothing left to show on this browser (said no, three views, or past the end): the API is not even asked. */
+  function spent(stored, now) { return stored.done || stored.views >= MAX_VIEWS || now >= ENDS_AT; }
+
+  /** Whether this browser keeps what it is told. One that cannot would show the card after every no, so it gets none. */
+  function storable(storage) {
+    if (!storage) return false;
+    var probe = KEY + ".probe";
+    try {
+      storage.setItem(probe, "1");
+      var kept = storage.getItem(probe) === "1";
+      try { if (typeof storage.removeItem === "function") storage.removeItem(probe); } catch (e) { /* left behind */ }
+      return kept;
+    } catch (e) { return false; }
+  }
+
+  /** A browser signed in to the web app (it keeps nf.web.account): the home page leaves the card to /app, which knows the account. */
+  function signedInHere(storage) {
+    try { return !!(storage && storage.getItem("nf.web.account")); } catch (e) { return false; }
+  }
+
   var api = {
     KEY: KEY, MAX_VIEWS: MAX_VIEWS, SHOW_AFTER_MS: SHOW_AFTER_MS, ENDS_AT: ENDS_AT, PAGE: PAGE,
     read: read, seen: seen, done: done, madeOne: madeOne, due: due, words: words,
+    spent: spent, storable: storable, signedInHere: signedInHere,
   };
   window.NfNewsCard = api;
 
@@ -87,11 +108,15 @@
     try { return window.localStorage; } catch (e) { return null; }
   }
 
-  /** Nothing else floats: the cookie notice answered and gone, no install nudge, no open chat or dialog. */
+  /**
+   * Nothing else floats: the cookie notice answered and gone, no install nudge, no open chat, dialog or recorder. The card
+   * itself does not count, so the same test tells a shown card when to step aside.
+   */
   function calm() {
     try {
       if (window.NfConsent && typeof window.NfConsent.state === "function" && window.NfConsent.state() === "unset") return false;
-      if (document.querySelector(".nf-consent, .nf-install, .nf-news, dialog[open]")) return false;
+      if (document.querySelector(".nf-consent, .nf-install, dialog[open]")) return false;
+      if (document.documentElement.classList.contains("nf-rec-open")) return false;
       if (window.NfIntercom && typeof window.NfIntercom.isOpen === "function" && window.NfIntercom.isOpen()) return false;
       return true;
     } catch (e) { return false; }
@@ -107,7 +132,7 @@
     }, 200);
   }
 
-  function show(home, onTry) {
+  function show(home, onTry, stillOk) {
     var w = words(home);
     var card = document.createElement("div");
     card.className = "nf-news";
@@ -136,6 +161,15 @@
     document.body.classList.add("nf-news-on");
     seen(store());
     track("Write a song card: shown");
+    // Once shown it keeps watching: a dialog, the recorder, the chat or another screen (stillOk) sends it away, unanswered,
+    // so it never sits over them; it may come back on a later page view, within the three.
+    if (typeof MutationObserver === "function") {
+      var watch = new MutationObserver(function () {
+        if (!card.parentNode || card.classList.contains("nf-news-out")) { watch.disconnect(); return; }
+        if (!calm() || (stillOk && !stillOk())) { watch.disconnect(); remove(card); }
+      });
+      watch.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["class", "hidden", "open"] });
+    }
   }
 
   /**
@@ -143,19 +177,33 @@
    * onTry (what Try it does), stillOk (optional: the page's own word that the moment is still right) }.
    */
   api.offer = function (opts) {
-    if (offered || !opts || !opts.home || opts.home.enabled !== true) return;
+    if (offered || !opts || !opts.home || opts.home.enabled !== true || !storable(store())) return;
     offered = true;
-    setTimeout(function () {
+    // The six seconds count only while the page is in sight: a tab left in the background spends no view.
+    function wait() {
+      if (!document.hidden) { setTimeout(fire, SHOW_AFTER_MS); return; }
+      document.addEventListener("visibilitychange", function again() {
+        if (document.hidden) return;
+        document.removeEventListener("visibilitychange", again);
+        setTimeout(fire, SHOW_AFTER_MS);
+      });
+    }
+    function fire() {
+      if (document.hidden) { wait(); return; }
       if (opts.stillOk && !opts.stillOk()) return;
-      var ok = due({ now: Date.now(), home: opts.home, stored: read(store()), path: location.pathname, calm: calm() });
-      if (ok) show(opts.home, opts.onTry);
-    }, SHOW_AFTER_MS);
+      var ok = due({ now: Date.now(), home: opts.home, stored: read(store()), path: location.pathname, calm: calm() && !document.querySelector(".nf-news") });
+      if (ok) show(opts.home, opts.onTry, opts.stillOk);
+    }
+    wait();
   };
+
+  /** Whether /app need ask the API at all: not once the card is spent here or offered on this page. */
+  api.worthAsking = function () { return !offered && storable(store()) && !spent(read(store()), Date.now()); };
 
   // The home page: data-auto asks GET /api/music itself (anonymous), and Try it goes to the tool page.
   if (me && me.hasAttribute("data-auto") && window.fetch) {
     var base = location.hostname === "localhost" ? "http://localhost:5080" : "https://api.notefusion.studio";
-    if (read(store()).done) return;
+    if (spent(read(store()), Date.now()) || signedInHere(store()) || !storable(store())) return;
     fetch(base + "/api/music", { method: "GET", headers: { Accept: "application/json" }, credentials: "omit", cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (home) {

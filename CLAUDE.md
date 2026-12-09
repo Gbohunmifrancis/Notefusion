@@ -2002,9 +2002,11 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   an artist). The launch card (`assets/news-card.js` + `.css`, `tests/news-card.test.mjs`; spec
   `docs/superpowers/specs/2026-12-09-write-a-song-news-card-design.md`): "New: Write a song" once, 6 s in, on the home page
   (`data-auto`, Try it to the tool page) and /app Home (app.js `offerNewsCard`, Try it opens the write view), while
-  `GET /api/music` says open, never over the cookie notice, the install nudge, a dialog or an open chat (`NfIntercom.isOpen`;
-  the chat button steps up over it, support.js `place`), gone after Try it or ×, at most 3 page views (`nf.news.writeASong`),
-  not to an account that has made a song, none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone: not yet.
+  `GET /api/music` says open, never over the cookie notice, the install nudge, a dialog, the recorder or an open chat
+  (`NfIntercom.isOpen`; checked again while shown, and it steps away unanswered; the chat button steps up over it, support.js
+  `place`; z-index 40, under /app's toasts and dialogs), gone after Try it or ×, at most 3 page views in sight
+  (`nf.news.writeASong`; none where storage cannot keep a no), not to an account that has made a song (the home page leaves
+  a browser signed in to /app), none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone: not yet.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.

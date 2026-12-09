@@ -96,3 +96,27 @@ test("the Pro words follow the allowance the server names", () => {
   const pro = N.words(Object.assign({}, OPEN, { signedIn: true, pro: true, songsPerMonth: 12 }));
   assert.match(pro.body, /12 songs a month/);
 });
+
+test("spent: nothing left to show, so nothing is asked of the API", () => {
+  const fresh = memory();
+  assert.equal(N.spent(N.read(fresh), NOW), false);
+  N.done(fresh);
+  assert.equal(N.spent(N.read(fresh), NOW), true, "after Try it or the cross");
+  const used = memory(JSON.stringify({ done: false, views: 3 }));
+  assert.equal(N.spent(N.read(used), NOW), true, "after three views");
+  assert.equal(N.spent(N.read(memory()), Date.UTC(2027, 1, 1)), true, "after the end");
+});
+
+test("storable: a browser that cannot keep the answer gets no card, as it could not keep a no", () => {
+  assert.equal(N.storable(memory()), true);
+  assert.equal(N.storable(null), false);
+  assert.equal(N.storable({ getItem: () => null, setItem() { throw new Error("blocked"); }, removeItem() {} }), false);
+  assert.equal(N.storable({ getItem: () => null, setItem() { /* drops it */ }, removeItem() {} }), false);
+});
+
+test("the home page leaves a browser that is signed in to the web app, which tells it there", () => {
+  assert.equal(N.signedInHere(memory()), false);
+  const s = memory(); s.setItem("nf.web.account", "{\"sub\":\"x\"}");
+  assert.equal(N.signedInHere(s), true);
+  assert.equal(N.signedInHere(null), false);
+});
