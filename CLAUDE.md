@@ -1800,6 +1800,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   tests) and show the song only after "Just this one song?" or a limit sheet's "Not now" (counted: web "Pro first: …", phone
   `pro_first_*`). It is revenue collected on the dashboard, never
   run-rate/MRR (those read memberships, and a single purchase starts none).
+  A web checkout on Bachs's live checkout opens over the page, Bachs's overlay (`assets/bachs-overlay.js`, tested; bachs.js from `https://checkout.bachs.io`, allowed in `_headers`), in /app (app.js `checkout`) and the home pricing (`pricing.js`): paid in it, the page confirms with the API as on the provider's return (`watchPayment`; the home goes to `/app?paid=1`), closed unpaid it asks as Back does ("What stopped you?"), and Paystack, Flutterwave, Bachs's sandbox or an overlay that cannot open are followed as before; its events only steer the page, fulfilment stays the webhooks'.
   `BillingReadiness` logs at startup if a plan on sale has no live provider. Provider and server
   error text never reaches a screen: the API returns plain sentences for checkout failures, and the
   web (`friendlyMessage`) and mobile (`toApiError`, `safeReason`) clients replace anything technical.
