@@ -27,6 +27,12 @@ public class MusicGroove : BaseEntity
     public string Meter { get; private set; } = "4/4";
     public MusicStatus Status { get; private set; }
     public int Attempts { get; private set; }
+
+    /// <summary>ElevenLabs generations sent for this groove, counted and saved before each send (an off-tempo second loop counts again; a send that never left is taken back).</summary>
+    public int Generations { get; private set; }
+
+    /// <summary>Asked as a free account's one try (stamped at the request), whatever the account is later.</summary>
+    public bool Trial { get; private set; }
     public string? AudioKey { get; private set; }
     public int? Bars { get; private set; }
     public string? FailureCode { get; private set; }
@@ -34,7 +40,7 @@ public class MusicGroove : BaseEntity
     public DateTime? CompletedAtUtc { get; private set; }
 
     public static MusicGroove Queue(Guid userId, Guid transcriptionId, string feel, string? feelText, int bpm, string meter,
-        string? deviceFingerprint, DateTime utcNow)
+        string? deviceFingerprint, DateTime utcNow, bool trial = false)
     {
         var text = feelText?.Trim();
         return new MusicGroove
@@ -49,6 +55,7 @@ public class MusicGroove : BaseEntity
             DeviceFingerprint = deviceFingerprint,
             Status = MusicStatus.Queued,
             CreatedAtUtc = utcNow,
+            Trial = trial,
         };
     }
 

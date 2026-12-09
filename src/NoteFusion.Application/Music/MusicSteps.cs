@@ -139,7 +139,7 @@ public sealed class MusicSteps(
             return await FailAsync(song, MusicErrors.Failed, ct);
 
         // The claim is saved: from here a stop or crash fails this song, never sends it again.
-        var made = await ComposeOnceAsync(song.Id, plan, ct);
+        var made = await ComposeOnceAsync(song.Id, plan, grooveRow: false, ct);
         if (made.IsFailure)
         {
             if (NothingLanded(made.Error))
@@ -248,7 +248,7 @@ public sealed class MusicSteps(
         FittedGroove? fitted = null;
         for (var loop = 0; loop < 2 && fitted is null; loop++)
         {
-            var made = await ComposeOnceAsync(groove.Id, plan, ct);
+            var made = await ComposeOnceAsync(groove.Id, plan, grooveRow: true, ct);
             if (made.IsFailure)
             {
                 // Released only while nothing has landed in this step; a second loop's busy answer ends it.
@@ -450,9 +450,9 @@ public sealed class MusicSteps(
     /// One compose, and when ElevenLabs refuses it with a suggestion, exactly one more with that suggestion's styles (our words and
     /// lengths kept). A refusal with no usable suggestion, or a second refusal, is <c>MUSIC_REFUSED</c>.
     /// </summary>
-    private async Task<Result<ComposedMusic>> ComposeOnceAsync(Guid rowId, MusicPlan plan, CancellationToken ct)
+    private async Task<Result<ComposedMusic>> ComposeOnceAsync(Guid rowId, MusicPlan plan, bool grooveRow, CancellationToken ct)
     {
-        var made = await generator.ComposeAsync(plan, ct);
+        var made = await SendAsync(rowId, plan, grooveRow, ct);
         if (made.IsSuccess || made.Error.Code != "MUSIC_REFUSED")
             return made;
         var suggested = Suggested(plan, made.Error.Cause);
@@ -462,9 +462,27 @@ public sealed class MusicSteps(
             return MusicErrors.Refused(null);
         }
         logger.LogInformation("Music {RowId}: refused; composing once more with the suggested styles", rowId);
-        var again = await generator.ComposeAsync(suggested, ct);
+        var again = await SendAsync(rowId, suggested, grooveRow, ct);
         return again.IsFailure && again.Error.Code == "MUSIC_REFUSED" ? MusicErrors.Refused(null) : again;
     }
+
+    /// <summary>
+    /// One send to ElevenLabs, counted first: the row's <c>Generations</c> goes up and is saved before the call, so a crash after
+    /// the save still shows the send. A send that provably never left (busy or off) is taken back.
+    /// </summary>
+    private async Task<Result<ComposedMusic>> SendAsync(Guid rowId, MusicPlan plan, bool grooveRow, CancellationToken ct)
+    {
+        await CountSendAsync(rowId, grooveRow, 1, ct);
+        var made = await generator.ComposeAsync(plan, ct);
+        if (made.IsFailure && NothingLanded(made.Error))
+            await CountSendAsync(rowId, grooveRow, -1, CancellationToken.None);
+        return made;
+    }
+
+    private Task<int> CountSendAsync(Guid rowId, bool grooveRow, int by, CancellationToken ct)
+        => grooveRow
+            ? db.MusicGrooves.Where(g => g.Id == rowId).ExecuteUpdateAsync(u => u.SetProperty(g => g.Generations, g => g.Generations + by), ct)
+            : db.MusicSongs.Where(s => s.Id == rowId).ExecuteUpdateAsync(u => u.SetProperty(s => s.Generations, s => s.Generations + by), ct);
 
     /// <summary>
     /// The plan as ElevenLabs suggested it (a <c>composition_plan_suggestion</c> with <c>chunks</c>): each of our sections keeps its

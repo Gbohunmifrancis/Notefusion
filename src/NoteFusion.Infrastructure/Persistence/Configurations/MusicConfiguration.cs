@@ -19,6 +19,8 @@ public sealed class MusicSongConfiguration : IEntityTypeConfiguration<MusicSong>
         builder.Property(s => s.JobId).HasMaxLength(MusicSong.CodeMaxLength);
         builder.Property(s => s.FailureCode).HasMaxLength(MusicSong.CodeMaxLength);
         builder.Property(s => s.DeviceFingerprint).HasMaxLength(200);
+        builder.Property(s => s.Generations).HasDefaultValue(0);
+        builder.Property(s => s.Trial).HasDefaultValue(false);
         builder.Property(s => s.Status).HasConversion<int>().IsConcurrencyToken();
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.UserId, s.CreatedAtUtc });
@@ -42,6 +44,8 @@ public sealed class MusicGrooveConfiguration : IEntityTypeConfiguration<MusicGro
         builder.Property(g => g.AudioKey).HasMaxLength(Transcription.BackingKeyMaxLength);
         builder.Property(g => g.FailureCode).HasMaxLength(100);
         builder.Property(g => g.DeviceFingerprint).HasMaxLength(200);
+        builder.Property(g => g.Generations).HasDefaultValue(0);
+        builder.Property(g => g.Trial).HasDefaultValue(false);
         builder.Property(g => g.Status).HasConversion<int>().IsConcurrencyToken();
         builder.HasOne<User>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
         // No foreign key to the sheet: the row is the account's count of grooves made and outlives the sheet (a delete, a Save

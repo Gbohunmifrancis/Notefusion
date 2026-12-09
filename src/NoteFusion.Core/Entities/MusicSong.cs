@@ -51,10 +51,16 @@ public class MusicSong : BaseEntity
     public Guid? SavedId { get; private set; }
     public string? FailureCode { get; private set; }
     public int Attempts { get; private set; }
+
+    /// <summary>ElevenLabs generations sent for this song, counted and saved before each send (a refusal's retry counts again; a send that never left is taken back).</summary>
+    public int Generations { get; private set; }
+
+    /// <summary>Asked as a free account's one try (stamped at the request), whatever the account is later.</summary>
+    public bool Trial { get; private set; }
     public DateTime? ClaimedAtUtc { get; private set; }
     public DateTime? CompletedAtUtc { get; private set; }
 
-    public static MusicSong Queue(Guid userId, string requestJson, string? deviceFingerprint, DateTime utcNow)
+    public static MusicSong Queue(Guid userId, string requestJson, string? deviceFingerprint, DateTime utcNow, bool trial = false)
         => new()
         {
             Id = Guid.NewGuid(),
@@ -63,6 +69,7 @@ public class MusicSong : BaseEntity
             DeviceFingerprint = deviceFingerprint,
             Status = MusicStatus.Queued,
             CreatedAtUtc = utcNow,
+            Trial = trial,
         };
 
     public void Plan(string planJson, string title)

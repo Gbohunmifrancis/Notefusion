@@ -162,6 +162,30 @@ public class MusicRequestTests
         Assert.Equal(MusicStatus.Failed, failed.Status);
     }
 
+    [Fact]
+    public async Task A_free_request_is_stamped_Trial_and_a_Pro_one_is_not()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var bola = rig.Member("bola@example.com");
+        rig.GoPro(bola);
+        var freeSheet = rig.Sheet(ada, whole: true);
+        var proSheet = rig.Sheet(bola, whole: true);
+
+        var song = await rig.As(ada).SongAsync(Song());
+        var groove = await rig.As(ada).GrooveAsync(freeSheet.Id, "highlife");
+        var proSong = await rig.As(bola).SongAsync(Song());
+        var proGroove = await rig.As(bola).GrooveAsync(proSheet.Id, "highlife");
+
+        Assert.True(rig.H.Db.MusicSongs.Single(s => s.Id == song.Value).Trial);
+        Assert.True(rig.H.Db.MusicGrooves.Single(g => g.Id == groove.Value).Trial);
+        Assert.False(rig.H.Db.MusicSongs.Single(s => s.Id == proSong.Value).Trial);
+        Assert.False(rig.H.Db.MusicGrooves.Single(g => g.Id == proGroove.Value).Trial);
+        // The stamp is the request's: going Pro later changes nothing.
+        rig.GoPro(ada);
+        Assert.True(rig.H.Db.MusicSongs.Single(s => s.Id == song.Value).Trial);
+    }
+
     // ── A free account's one try ───────────────────────────────────────────────────────────────────────────────
 
     [Fact]

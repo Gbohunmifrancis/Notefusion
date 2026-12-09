@@ -77,13 +77,13 @@ function UseSection({ d }: { d: MusicAnalytics }) {
     <Section
       id="use"
       title="Use"
-      description="Songs and grooves asked for each reporting day (WAT). Credits are read from how far each row got, so a failed one still counts if it reached ElevenLabs."
+      description="Songs and grooves asked for each reporting day (WAT). Credits count every send to ElevenLabs, so a failed row still counts if it was sent."
     >
       <MetricRow
         items={[
-          { label: "Songs", value: formatCount(d.songs), note: `${formatCount(d.proSongs)} Pro · ${formatCount(d.trialSongs)} trial`, info: "Songs asked for in these dates. Pro and trial are the owner's membership now (the rows do not record which it was): anyone not on Pro is counted as the free try." },
+          { label: "Songs", value: formatCount(d.songs), note: `${formatCount(d.proSongs)} Pro · ${formatCount(d.trialSongs)} trial`, info: "Songs asked for in these dates. Trial is a free account's one try, as it was when asked; Pro is everything else." },
           { label: "Grooves", value: formatCount(d.grooves), info: "Practice grooves asked for in these dates." },
-          { label: "Credits spent", value: formatCount(d.creditsSpent), note: `${formatCount(d.generations)} generations`, info: "ElevenLabs credits at 2,292 a generation, for each generation the rows show was sent: a song's compose (two when refused and tried again) and a groove's (two when it came back off tempo twice). A groove's second loop that then fitted leaves no trace, so this is a close estimate." },
+          { label: "Credits spent", value: formatCount(d.creditsSpent), note: `${formatCount(d.generations)} generations`, info: "ElevenLabs credits at 2,292 a generation. Each row counts every send to ElevenLabs, saved before the call: a refusal's retry and a groove's off-tempo second loop count again, and a send that never left does not." },
           { label: "Failed", value: formatCount(failed), share: failed ? formatPercent(failed / (d.songs + d.grooves), 0) : null, info: "Songs and grooves that ended failed." },
           { label: "Mean confidence", value: d.meanConfidence == null ? UNKNOWN : formatPercent(d.meanConfidence, 0), info: "The mean confidence of the sheets finished songs were read into." },
         ]}

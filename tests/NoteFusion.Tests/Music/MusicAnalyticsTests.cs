@@ -35,9 +35,10 @@ public class MusicAnalyticsTests
     }
 
     private static MusicSong Song(TestHarness h, User u, DateTime at, string language, string style, MusicStatus reach, double? confidence = null,
-        string? failCode = null)
+        string? failCode = null, int generations = 0, bool trial = false)
     {
-        var song = MusicSong.Queue(u.Id, Request(language, style), "dev", at);
+        var song = MusicSong.Queue(u.Id, Request(language, style), "dev", at, trial);
+        Set(song, generations);
         if ((reach >= MusicStatus.Planned && reach != MusicStatus.Failed) || failCode == "MUSIC_REFUSED")
             song.Plan("{}", "A private title");
         if (reach is MusicStatus.Composed or MusicStatus.Reading or MusicStatus.Done)
@@ -58,9 +59,15 @@ public class MusicAnalyticsTests
         return song;
     }
 
-    private static void Groove(TestHarness h, User u, DateTime at, string feel, string? failCode = null, string? text = null)
+    /// <summary>The count the worker saved before each send (the rows' own setter is private).</summary>
+    private static void Set(object row, int generations)
+        => row.GetType().GetProperty("Generations")!.SetValue(row, generations);
+
+    private static void Groove(TestHarness h, User u, DateTime at, string feel, string? failCode = null, string? text = null,
+        int generations = 0, bool trial = false)
     {
-        var groove = MusicGroove.Queue(u.Id, Guid.NewGuid(), feel, text, 96, "4/4", "dev", at);
+        var groove = MusicGroove.Queue(u.Id, Guid.NewGuid(), feel, text, 96, "4/4", "dev", at, trial);
+        Set(groove, generations);
         if (failCode is null)
             groove.Finish("backing/g.mp3", 4, at.AddMinutes(1));
         else
@@ -81,42 +88,44 @@ public class MusicAnalyticsTests
         var d1 = Now.AddDays(-1); // 8 Dec
         var d2 = Now.AddHours(-2); // 9 Dec
 
-        Song(h, ada, d1, "en", "highlife", MusicStatus.Done, 0.8);                 // 1 generation
-        Song(h, ada, d2, "yo", "afrobeats", MusicStatus.Done, 0.6);                // 1
-        Song(h, bola, d2, "en", "highlife", MusicStatus.Failed, failCode: "MUSIC_REFUSED"); // planned, composed twice: 2
-        Song(h, ada, d2, "en", "custom", MusicStatus.Failed, failCode: "AI_DECLINED");      // never planned: 0
-        Song(h, ada, d2, "en", "highlife", MusicStatus.Planned);                  // not composed yet: 0
-        Song(h, ada, Now.AddDays(-90), "en", "highlife", MusicStatus.Done, 0.1);   // outside the window
+        // Ada was on her free try when she asked the first; she is Pro now, and the row still says Trial.
+        Song(h, ada, d1, "en", "highlife", MusicStatus.Done, 0.8, generations: 1, trial: true);
+        Song(h, ada, d2, "yo", "afrobeats", MusicStatus.Done, 0.6, generations: 2);                       // refused, then made
+        Song(h, bola, d2, "en", "highlife", MusicStatus.Failed, failCode: "MUSIC_REFUSED", generations: 2, trial: true);
+        Song(h, ada, d2, "en", "custom", MusicStatus.Failed, failCode: "AI_DECLINED");                    // never sent
+        Song(h, ada, d2, "en", "highlife", MusicStatus.Planned);                                          // not sent yet
+        Song(h, ada, d2, "en", "highlife", MusicStatus.Failed, failCode: "MUSIC_TIMED_OUT");              // timed out, never sent
+        Song(h, ada, Now.AddDays(-90), "en", "highlife", MusicStatus.Done, 0.1, generations: 1);          // outside the window
 
-        Groove(h, ada, d1, "highlife");                                            // 1
-        Groove(h, ada, d2, "highlife", "MUSIC_GROOVE_OFF_TEMPO");                  // off tempo twice: 2
-        Groove(h, ada, d2, "custom", "MUSIC_SHEET_GONE", text: Secret);            // nothing sent: 0
-        Groove(h, bola, d2, "afrobeat", "MUSIC_STALLED");                          // 1
+        Groove(h, ada, d1, "highlife", generations: 1);
+        Groove(h, ada, d2, "highlife", "MUSIC_GROOVE_OFF_TEMPO", generations: 2);                         // off tempo twice
+        Groove(h, ada, d2, "custom", "MUSIC_SHEET_GONE", text: Secret);                                   // never sent
+        Groove(h, bola, d2, "afrobeat", "MUSIC_STALLED", generations: 1, trial: true);
 
         var r = await Query(h);
 
         Assert.True(r.IsSuccess);
         var d = r.Value;
-        Assert.Equal(5, d.Songs);
+        Assert.Equal(6, d.Songs);
         Assert.Equal(4, d.Grooves);
-        Assert.Equal(8, d.Generations);
+        Assert.Equal(9, d.Generations);
         Assert.Equal(2_292, MusicAnalytics.CreditsPerGeneration);
-        Assert.Equal(8L * 2_292, d.CreditsSpent);
-        Assert.Equal(1, d.TrialSongs);
+        Assert.Equal(9L * 2_292, d.CreditsSpent);
+        Assert.Equal(2, d.TrialSongs);
         Assert.Equal(4, d.ProSongs);
         Assert.Equal(0.7, d.MeanConfidence!.Value, 3);
 
-        Assert.Equal([("highlife", 3), ("afrobeats", 1), ("custom", 1)], d.ByPreset.Select(p => (p.Id, p.Count)));
-        Assert.Equal([("en", 4), ("yo", 1)], d.ByLanguage.Select(p => (p.Id, p.Count)));
+        Assert.Equal([("highlife", 4), ("afrobeats", 1), ("custom", 1)], d.ByPreset.Select(p => (p.Id, p.Count)));
+        Assert.Equal([("en", 5), ("yo", 1)], d.ByLanguage.Select(p => (p.Id, p.Count)));
         Assert.Equal(("highlife", 2), (d.ByFeel[0].Id, d.ByFeel[0].Count));
-        Assert.Equal(5, d.Failures.Sum(f => f.Count));
+        Assert.Equal(6, d.Failures.Sum(f => f.Count));
         Assert.Equal(1, d.Failures.Single(f => f.Code == "MUSIC_REFUSED").Count);
         Assert.Equal(1, d.Failures.Single(f => f.Code == "MUSIC_GROOVE_OFF_TEMPO").Count);
 
         var eighth = d.Days.Single(x => x.Date == "2026-12-08");
         Assert.Equal((1, 1, 0), (eighth.Songs, eighth.Grooves, eighth.Failed));
         var ninth = d.Days.Single(x => x.Date == "2026-12-09");
-        Assert.Equal((4, 3, 5), (ninth.Songs, ninth.Grooves, ninth.Failed));
+        Assert.Equal((5, 3, 6), (ninth.Songs, ninth.Grooves, ninth.Failed));
         Assert.Equal(30 + 1, d.Days.Count);
     }
 

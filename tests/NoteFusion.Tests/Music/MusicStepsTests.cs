@@ -60,6 +60,8 @@ public sealed class MusicStepsTests
         Assert.Equal(MusicStatus.Composed, composed.Status);
         Assert.StartsWith($"backing/{ada.Id:N}/", composed.AudioKey);
         Assert.Equal(Rig.Mp3, rig.Backing.Files[composed.AudioKey!]);
+        Assert.Equal(0, planned.Generations);
+        Assert.Equal(1, composed.Generations);
         Assert.Equal("el-song-1", composed.ProviderSongId);
         Assert.Null(composed.ClaimedAtUtc);
         var plan = Assert.Single(rig.Generator.Plans);
@@ -275,6 +277,7 @@ public sealed class MusicStepsTests
         Assert.Equal(MusicStatus.Failed, rig.Row(id).Status);
         Assert.Equal("MUSIC_REFUSED", rig.Row(id).FailureCode);
         Assert.Equal(2, rig.Generator.Plans.Count);
+        Assert.Equal(2, rig.Row(id).Generations);
         var (ours, theirs) = (rig.Generator.Plans[0], rig.Generator.Plans[1]);
         // The suggestion's styles, our words and lengths.
         Assert.Equal(["gentle highlife", "clean guitar"], theirs.Chunks[0].Positive);
@@ -297,6 +300,7 @@ public sealed class MusicStepsTests
 
         Assert.Equal(MusicStatus.Composed, rig.Row(id).Status);
         Assert.Equal(2, rig.Generator.Plans.Count);
+        Assert.Equal(2, rig.Row(id).Generations);
     }
 
     [Fact]
@@ -311,6 +315,7 @@ public sealed class MusicStepsTests
 
         Assert.Equal("MUSIC_REFUSED", rig.Row(id).FailureCode);
         Assert.Single(rig.Generator.Plans);
+        Assert.Equal(1, rig.Row(id).Generations);
     }
 
     [Fact]
@@ -325,10 +330,12 @@ public sealed class MusicStepsTests
         var waiting = rig.Row(id);
         Assert.Equal(MusicStatus.Planned, waiting.Status);
         Assert.Null(waiting.ClaimedAtUtc);
+        Assert.Equal(0, waiting.Generations); // busy before the send: nothing counted
 
         Assert.Equal(MusicStepOutcome.Moved, await rig.Step(id));
         Assert.Equal(MusicStatus.Composed, rig.Row(id).Status);
         Assert.Equal(2, rig.Generator.Plans.Count);
+        Assert.Equal(1, rig.Row(id).Generations);
     }
 
     [Fact]
@@ -413,6 +420,8 @@ public sealed class MusicStepsTests
         Assert.Equal(MusicStatus.Failed, rig.Row(id).Status);
         Assert.Equal("MUSIC_STALLED", rig.Row(id).FailureCode);
         Assert.Single(rig.Generator.Plans);
+        // A crash after the count was saved but with no answer still shows the send.
+        Assert.Equal(1, rig.Row(id).Generations);
     }
 
     [Fact]
@@ -465,6 +474,7 @@ public sealed class MusicStepsTests
         var groove = await db.MusicGrooves.SingleAsync();
         var kept = await db.Transcriptions.SingleAsync();
         Assert.Equal(MusicStatus.Done, groove.Status);
+        Assert.Equal(1, groove.Generations);
         Assert.Equal(8, groove.Bars);
         Assert.StartsWith($"backing/{ada.Id:N}/", groove.AudioKey);
         Assert.Equal(groove.AudioKey, kept.GrooveKey);
@@ -489,7 +499,11 @@ public sealed class MusicStepsTests
         Assert.Equal(MusicStepOutcome.Ended, await rig.GrooveStep(once));
         Assert.Equal(2, rig.Generator.Plans.Count);
         using (var db = rig.Db())
-            Assert.Equal(MusicStatus.Done, (await db.MusicGrooves.SingleAsync(g => g.Id == once)).Status);
+        {
+            var done = await db.MusicGrooves.SingleAsync(g => g.Id == once);
+            Assert.Equal(MusicStatus.Done, done.Status);
+            Assert.Equal(2, done.Generations);
+        }
 
         var twice = rig.Groove(ada, rig.Sheet(ada));
         rig.Api.Fits.Enqueue(MusicErrors.GrooveOffTempo);
@@ -502,6 +516,7 @@ public sealed class MusicStepsTests
             var failed = await db.MusicGrooves.SingleAsync(g => g.Id == twice);
             Assert.Equal(MusicStatus.Failed, failed.Status);
             Assert.Equal("MUSIC_GROOVE_OFF_TEMPO", failed.FailureCode);
+            Assert.Equal(2, failed.Generations);
         }
         Assert.Equal(MusicStepOutcome.None, await rig.GrooveStep(twice));
         Assert.Equal(4, rig.Generator.Plans.Count);
@@ -523,6 +538,7 @@ public sealed class MusicStepsTests
             var failed = await db.MusicGrooves.SingleAsync(g => g.Id == id);
             Assert.Equal(MusicStatus.Failed, failed.Status);
             Assert.Null(failed.ClaimedAtUtc);
+            Assert.Equal(1, failed.Generations); // the busy second loop never left
         }
 
         Assert.Equal(MusicStepOutcome.None, await rig.GrooveStep(id));
