@@ -149,29 +149,45 @@ internal sealed class ElevenLabsMusicClient : IMusicGenerator
         => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>
-    /// The request body: <c>model_id</c> and the plan's <c>chunks</c>. <c>force_instrumental</c> only for an instrumental plan.
+    /// The request body: <c>model_id</c> and the plan's <c>chunks</c>. <c>force_instrumental</c> is never sent (ElevenLabs allows it
+    /// with a prompt only, not a composition plan): an instrumental plan says so in its styles instead, with no lyric text.
     /// </summary>
     internal static JsonObject Body(MusicPlan plan, string model)
     {
         var chunks = new JsonArray();
         foreach (var c in plan.Chunks)
         {
+            var positive = c.Positive;
+            var negative = c.Negative;
+            var text = c.Text;
+            if (plan.Instrumental)
+            {
+                positive = With(positive, "instrumental");
+                negative = With(negative, "vocals", "singing", "lyrics");
+                text = "";
+            }
             chunks.Add(new JsonObject
             {
-                ["text"] = c.Text,
+                ["text"] = text,
                 ["duration_ms"] = c.DurationMs,
-                ["positive_styles"] = new JsonArray(c.Positive.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
-                ["negative_styles"] = new JsonArray(c.Negative.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
+                ["positive_styles"] = new JsonArray(positive.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
+                ["negative_styles"] = new JsonArray(negative.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
             });
         }
-        var body = new JsonObject
+        return new JsonObject
         {
             ["model_id"] = model,
             ["composition_plan"] = new JsonObject { ["chunks"] = chunks },
         };
-        if (plan.Instrumental)
-            body["force_instrumental"] = true;
-        return body;
+    }
+
+    private static List<string> With(IReadOnlyList<string> styles, params string[] add)
+    {
+        var all = styles.ToList();
+        foreach (var a in add)
+            if (!all.Any(x => x.Equals(a, StringComparison.OrdinalIgnoreCase)))
+                all.Add(a);
+        return all;
     }
 
     /// <summary>The answer: multipart/mixed (a JSON part and an audio part), or bare audio. Null when there is no audio.</summary>

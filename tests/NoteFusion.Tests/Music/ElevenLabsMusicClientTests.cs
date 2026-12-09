@@ -72,14 +72,30 @@ public class ElevenLabsMusicClientTests
     }
 
     [Fact]
-    public async Task An_instrumental_plan_sets_force_instrumental()
+    public async Task An_instrumental_plan_says_so_in_its_styles_and_never_sends_force_instrumental()
     {
         var (client, http) = Make(new StubHttpMessageHandler((_, _) => Answer(Multipart("b0"), "multipart/mixed; boundary=b0")));
+        var plan = new MusicPlan(
+            [new MusicChunk("[Verse] words", 30000, ["Instrumental", "funk"], ["Vocals", "rock"]), new MusicChunk("more words", 20000, [], [])],
+            Instrumental: true);
 
-        await client.ComposeAsync(Plan with { Instrumental = true }, default);
+        await client.ComposeAsync(plan, default);
 
         using var body = JsonDocument.Parse(http.Requests[0].Body!);
-        Assert.True(body.RootElement.GetProperty("force_instrumental").GetBoolean());
+        Assert.False(body.RootElement.TryGetProperty("force_instrumental", out _));
+        var chunks = body.RootElement.GetProperty("composition_plan").GetProperty("chunks");
+        string[] List(JsonElement c, string name) => c.GetProperty(name).EnumerateArray().Select(e => e.GetString()!).ToArray();
+        foreach (var c in chunks.EnumerateArray())
+        {
+            Assert.Equal("", c.GetProperty("text").GetString());
+            var pos = List(c, "positive_styles");
+            var neg = List(c, "negative_styles");
+            Assert.Single(pos, p => p.Equals("instrumental", StringComparison.OrdinalIgnoreCase));
+            foreach (var v in new[] { "vocals", "singing", "lyrics" })
+                Assert.Single(neg, n => n.Equals(v, StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.Equal(["Instrumental", "funk"], List(chunks[0], "positive_styles"));
+        Assert.Equal(["Vocals", "rock", "singing", "lyrics"], List(chunks[0], "negative_styles"));
     }
 
     [Theory]
