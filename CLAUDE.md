@@ -2006,7 +2006,13 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   (`NfIntercom.isOpen`; checked again while shown, and it steps away unanswered; the chat button steps up over it, support.js
   `place`; z-index 40, under /app's toasts and dialogs), gone after Try it or ×, at most 3 page views in sight
   (`nf.news.writeASong`; none where storage cannot keep a no), not to an account that has made a song (the home page leaves
-  a browser signed in to /app), none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone: not yet.
+  a browser signed in to /app), none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone (JS only, an
+  OTA; spec `docs/superpowers/specs/2026-12-09-phone-write-a-song-design.md`): `screens/WriteSongScreen` (route `WriteSong`,
+  the web's rules in `lib/writeSong`, same tests; a song on its way read every 5 s while in front, ready opens its sheet,
+  Your songs plays a recording from a cache file), Home's "Write a song" chip and Profile's row while `GET /api/music` says
+  on (`lib/musicHome`); Result › More "Practice groove" (`components/result/GrooveSheet`) makes one, and the groove plays in
+  the backing's place on the second player (`useBacking` `wrapSec`: looped natively, placed by `lib/groove` `grooveAt`, the
+  drift measured round the loop; Song backing · Groove chips when a sheet has both, the groove in any key), no launch card.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.
