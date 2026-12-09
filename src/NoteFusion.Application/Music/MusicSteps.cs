@@ -81,7 +81,8 @@ public sealed class MusicSteps(
             .Where(s => s.Id == songId)
             .Select(s => new { s.Status, s.ClaimedAtUtc })
             .FirstOrDefaultAsync(ct);
-        if (row is null || row.ClaimedAtUtc is not null)
+        // A row claimed already is left by the claim below (ClaimSongAsync), the one gate two workers cannot both pass.
+        if (row is null)
             return MusicStepOutcome.None;
         if (row.Status == MusicStatus.Reading)
             return await WrittenSongs.FollowAsync(db, songId, events, clock.UtcNow, ct) ? MusicStepOutcome.Ended : MusicStepOutcome.None;
@@ -558,12 +559,24 @@ public sealed class MusicSteps(
         }
     }
 
-    /// <summary>The sung words as the worker reads them (<c>known_words</c>): <c>[{word, start_ms, end_ms}]</c>.</summary>
+    /// <summary>The most sung words the worker takes (<c>routes._known_words</c> refuses more).</summary>
+    internal const int MaxSungWords = 2000;
+
+    /// <summary>
+    /// The sung words as the worker reads them (<c>known_words</c>): <c>[{word, start_ms, end_ms}]</c>, made safe for its check,
+    /// which refuses the whole job otherwise: a negative time read as 0, an empty word or one ending before it starts left out,
+    /// and at most <see cref="MaxSungWords"/>, in the order they came.
+    /// </summary>
     internal static string WordsJson(IReadOnlyList<SungWord> words)
-        => JsonSerializer.Serialize(words.Select(w => new Dictionary<string, object>
-        {
-            ["word"] = w.Word,
-            ["start_ms"] = w.StartMs,
-            ["end_ms"] = w.EndMs,
-        }));
+        => JsonSerializer.Serialize(words
+            .Where(w => !string.IsNullOrWhiteSpace(w.Word))
+            .Select(w => (w.Word, Start: Math.Max(0, w.StartMs), End: Math.Max(0, w.EndMs)))
+            .Where(w => w.End >= w.Start)
+            .Take(MaxSungWords)
+            .Select(w => new Dictionary<string, object>
+            {
+                ["word"] = w.Word,
+                ["start_ms"] = w.Start,
+                ["end_ms"] = w.End,
+            }));
 }

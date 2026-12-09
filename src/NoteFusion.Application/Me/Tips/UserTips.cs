@@ -217,7 +217,8 @@ public static class UserTipFacts
         string? whatsAppChat = null, bool payPerSong = false)
     {
         var now = clock.UtcNow;
-        var last = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId)
+        // A written song's reading (MusicSongId) is not a take they sent: its failure has no recording tips.
+        var last = await db.TranscriptionJobs.AsNoTracking().Where(j => j.UserId == userId && j.MusicSongId == null)
             .OrderByDescending(j => j.CreatedAtUtc)
             .Select(j => new { j.JobId, j.CreatedAtUtc, j.FailureCode, Failed = j.SettledAtUtc != null && j.ResultJson == null })
             .FirstOrDefaultAsync(ct);

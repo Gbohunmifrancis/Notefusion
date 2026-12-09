@@ -64,6 +64,12 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["Sentry:Dsn"]))
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+// A stop waits for a song's compose on the wire (paid, up to 180 s) rather than throw it away: MusicWorker.
+builder.Services.Configure<HostOptions>(o =>
+{
+    if (o.ShutdownTimeout < NoteFusion.Infrastructure.Music.MusicWork.ShutdownTimeout)
+        o.ShutdownTimeout = NoteFusion.Infrastructure.Music.MusicWork.ShutdownTimeout;
+});
 
 // Ambient caller identity resolved from the JWT.
 builder.Services.AddHttpContextAccessor();

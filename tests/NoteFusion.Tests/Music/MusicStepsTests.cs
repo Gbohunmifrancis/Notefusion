@@ -178,6 +178,88 @@ public sealed class MusicStepsTests
         Assert.Equal(MusicStatus.Reading, rig.Row(id).Status);
     }
 
+    [Fact]
+    public async Task A_job_under_the_songs_key_that_is_not_the_songs_is_never_taken_as_its_reading()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var unmarked = rig.Song(ada);
+        var others = rig.Song(ada);
+        await rig.StepTo(unmarked, MusicStatus.Composed);
+        await rig.StepTo(others, MusicStatus.Composed);
+        using (var db = rig.Db())
+        {
+            // A job under "music:"+id that no song marked, and one marked as another song's.
+            var stray = TranscriptionJob.Record("w-stray", ada.Id, Now, "device-1");
+            stray.KeyBy(WrittenSongs.IdempotencyKey(unmarked));
+            var foreign = TranscriptionJob.Record("w-foreign", ada.Id, Now, "device-1");
+            foreign.MarkMusicSong(Guid.NewGuid());
+            foreign.KeyBy(WrittenSongs.IdempotencyKey(others));
+            db.TranscriptionJobs.AddRange(stray, foreign);
+            await db.SaveChangesAsync();
+        }
+
+        foreach (var id in new[] { unmarked, others })
+        {
+            Assert.Equal(MusicStepOutcome.Ended, await rig.Step(id));
+            var failed = rig.Row(id);
+            Assert.Equal(MusicStatus.Failed, failed.Status);
+            Assert.Equal("MUSIC_JOB_MISMATCH", failed.FailureCode);
+            Assert.Null(failed.JobId);
+        }
+        Assert.Empty(rig.Api.Submits);
+    }
+
+    [Fact]
+    public async Task The_sung_words_are_made_safe_for_the_workers_check_before_they_are_sent()
+    {
+        await using var rig = new Rig();
+        var id = rig.Song(rig.Member("ada@example.com"), planned: true);
+        var words = new List<SungWord>
+        {
+            new("", 0, 100),
+            new("   ", 100, 200),
+            new("Lord", -50, 300),
+            new("backwards", 500, 400),
+        };
+        words.AddRange(Enumerable.Range(0, 2005).Select(i => new SungWord($"w{i}", 1000 + i * 10, 1005 + i * 10)));
+        rig.Generator.Then(_ => new ComposedMusic(Rig.Mp3, words, "el-song-1", null));
+
+        await rig.StepTo(id, MusicStatus.Reading);
+
+        using var sent = JsonDocument.Parse(Assert.Single(rig.Api.Submits).KnownWords!);
+        var list = sent.RootElement.EnumerateArray().ToList();
+        Assert.Equal(2000, list.Count);
+        Assert.Equal(("Lord", 0, 300), (list[0].GetProperty("word").GetString(), list[0].GetProperty("start_ms").GetInt32(), list[0].GetProperty("end_ms").GetInt32()));
+        Assert.Equal(["w0", "w1", "w1997", "w1998"], new[] { list[1], list[2], list[^2], list[^1] }.Select(w => w.GetProperty("word").GetString()));
+        Assert.All(list, w =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(w.GetProperty("word").GetString()));
+            Assert.True(w.GetProperty("start_ms").GetInt32() >= 0);
+            Assert.True(w.GetProperty("end_ms").GetInt32() >= w.GetProperty("start_ms").GetInt32());
+        });
+    }
+
+    [Fact]
+    public async Task Two_workers_on_one_planned_song_compose_it_once()
+    {
+        await using var rig = new Rig();
+        var id = rig.Song(rig.Member("ada@example.com"), planned: true);
+        rig.Generator.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = Task.Run(() => rig.Step(id));
+        await rig.Generator.WaitForInFlight(1);
+        // The second reads the row as it stood before the claim showed (Planned) and goes on to claim it: the claim is the gate.
+        var second = Task.Run(() => rig.Step(id));
+        await Task.WhenAny(second, Task.Delay(500));
+        rig.Generator.Hold.SetResult();
+
+        Assert.Equal(MusicStepOutcome.None, await second);
+        Assert.Equal(MusicStepOutcome.Moved, await first);
+        Assert.Single(rig.Generator.Plans);
+        Assert.Equal(MusicStatus.Composed, rig.Row(id).Status);
+    }
+
     // ── Review Focus 3: the money rule ──────────────────────────────────────────────────────────────────────────────
 
     [Fact]
@@ -426,6 +508,49 @@ public sealed class MusicStepsTests
     }
 
     [Fact]
+    public async Task A_busy_answer_to_the_second_loop_fails_the_groove_and_it_is_never_composed_again()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Member("ada@example.com", pro: true);
+        var id = rig.Groove(ada, rig.Sheet(ada));
+        rig.Generator.Then(_ => new ComposedMusic(Rig.Mp3, [], "el-loop-1", null)).Then(_ => MusicErrors.Busy);
+        rig.Api.Fits.Enqueue(MusicErrors.GrooveOffTempo);
+
+        Assert.Equal(MusicStepOutcome.Ended, await rig.GrooveStep(id));
+        Assert.Equal(2, rig.Generator.Plans.Count);
+        using (var db = rig.Db())
+        {
+            var failed = await db.MusicGrooves.SingleAsync(g => g.Id == id);
+            Assert.Equal(MusicStatus.Failed, failed.Status);
+            Assert.Null(failed.ClaimedAtUtc);
+        }
+
+        Assert.Equal(MusicStepOutcome.None, await rig.GrooveStep(id));
+        await rig.SweepAsync();
+        Assert.Equal(MusicStepOutcome.None, await rig.GrooveStep(id));
+        Assert.Equal(2, rig.Generator.Plans.Count);
+    }
+
+    [Fact]
+    public async Task Two_workers_on_one_groove_compose_it_once()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Member("ada@example.com", pro: true);
+        var id = rig.Groove(ada, rig.Sheet(ada));
+        rig.Generator.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var first = Task.Run(() => rig.GrooveStep(id));
+        await rig.Generator.WaitForInFlight(1);
+        var second = Task.Run(() => rig.GrooveStep(id));
+        await Task.WhenAny(second, Task.Delay(500));
+        rig.Generator.Hold.SetResult();
+
+        Assert.Equal(MusicStepOutcome.None, await second);
+        Assert.Equal(MusicStepOutcome.Ended, await first);
+        Assert.Single(rig.Generator.Plans);
+    }
+
+    [Fact]
     public async Task A_busy_maker_leaves_the_groove_queued_and_a_stale_groove_claim_fails_it()
     {
         await using var rig = new Rig();
@@ -507,6 +632,31 @@ public sealed class MusicStepsTests
         Assert.Equal(2, rig.Generator.MaxInFlight);
         Assert.Equal(4, rig.Generator.Plans.Count);
         Assert.All(songs, id => Assert.Equal(MusicStatus.Composed, rig.Row(id).Status));
+    }
+
+    [Fact]
+    public async Task Stopping_the_worker_lets_a_compose_on_the_wire_land_and_takes_no_new_row()
+    {
+        await using var rig = new Rig(atOnce: 1);
+        var ada = rig.Member("ada@example.com", pro: true);
+        var onTheWire = rig.Song(ada, planned: true);
+        var next = rig.Song(ada, planned: true);
+        rig.Generator.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var stopping = new CancellationTokenSource();
+
+        var run = MusicWork.RunDueAsync(rig.Scopes, rig.Settings, stopping.Token);
+        await rig.Generator.WaitForInFlight(1);
+        stopping.Cancel();
+        await Task.Delay(200);
+        rig.Generator.Hold.SetResult();
+        var done = await run;
+
+        Assert.Equal(1, done.Ran);
+        Assert.Equal(MusicStatus.Composed, rig.Row(onTheWire).Status);
+        Assert.Null(rig.Row(onTheWire).ClaimedAtUtc);
+        var waiting = rig.Row(next);
+        Assert.Equal((MusicStatus.Planned, (DateTime?)null, 0), (waiting.Status, waiting.ClaimedAtUtc, waiting.Attempts));
+        Assert.Single(rig.Generator.Plans);
     }
 
     // ── The engine's client ─────────────────────────────────────────────────────────────────────────────────────────

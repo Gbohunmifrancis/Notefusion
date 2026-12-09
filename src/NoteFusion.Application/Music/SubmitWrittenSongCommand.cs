@@ -78,12 +78,16 @@ public static class WrittenSongs
         CancellationToken ct)
     {
         var key = IdempotencyKey(song.Id);
-        var started = await db.TranscriptionJobs
+        var found = await db.TranscriptionJobs
             .Where(j => j.UserId == song.UserId && j.IdempotencyKey == key)
-            .Select(j => j.JobId)
+            .Select(j => new { j.JobId, j.MusicSongId })
             .FirstOrDefaultAsync(ct);
-        if (started is not null)
+        if (found is not null)
         {
+            // Only this song's own job is its reading: any other under the key would be followed for ever and never filed.
+            if (found.MusicSongId != song.Id)
+                return MusicErrors.JobMismatch;
+            var started = found.JobId;
             if (song.Status == MusicStatus.Composed)
             {
                 song.Read(started);

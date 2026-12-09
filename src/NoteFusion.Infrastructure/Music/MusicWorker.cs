@@ -26,11 +26,23 @@ public static class MusicWork
     private enum Kind { Song, Groove }
 
     /// <summary>
+    /// How long the host waits for running work on a stop: past ElevenLabs' 180 s answer (<c>OutboundResilience.ElevenLabs</c>)
+    /// with room to store the song and save its row. The Api raises the host's <c>HostOptions.ShutdownTimeout</c> to this
+    /// when the host's own is shorter.
+    /// </summary>
+    public static readonly TimeSpan ShutdownTimeout = TimeSpan.FromMinutes(4);
+
+    /// <summary>
     /// Runs the due steps, each in its own scope, until none runs and none is due: songs to plan, compose or send to be read, and
     /// grooves, oldest first. A compose (a Queued or Planned song, a groove) is taken only while the maker is set up; nothing at all
     /// while music is off. A step that throws or runs past <paramref name="stepDeadline"/> is abandoned
     /// (<see cref="MusicSteps.AbandonSongAsync"/>), never sent again.
     /// </summary>
+    /// <remarks>
+    /// <paramref name="ct"/> (the host stopping) stops new rows being taken, never a step already running: a compose is paid
+    /// for, and cutting it off would throw its song away. A running step ends on its own deadline, and the host waits for it
+    /// (<see cref="ShutdownTimeout"/>), so a deploy lets a compose on the wire land.
+    /// </remarks>
     public static async Task<MusicRun> RunDueAsync(
         IServiceScopeFactory scopes, MusicSettings settings, CancellationToken ct, TimeSpan? stepDeadline = null)
     {
@@ -57,7 +69,7 @@ public static class MusicWork
                     foreach (var (kind, id) in await DueAsync(scopes, settings.AtOnce - running.Count, tried, ct))
                     {
                         tried.Add(id);
-                        running.Add(Task.Run(() => RunOneAsync(scopes, kind, id, deadline, ct), CancellationToken.None));
+                        running.Add(Task.Run(() => RunOneAsync(scopes, kind, id, deadline), CancellationToken.None));
                         ran++;
                     }
                 }
@@ -68,7 +80,7 @@ public static class MusicWork
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            // Shutdown: each running step abandons its own row.
+            // Stopping: nothing new is taken; the steps already running are waited for below.
         }
         finally
         {
@@ -111,10 +123,10 @@ public static class MusicWork
 
     /// <summary>One step in a scope of its own, stopped at <paramref name="deadline"/>. Never throws.</summary>
     private static async Task<MusicStepOutcome> RunOneAsync(
-        IServiceScopeFactory scopes, Kind kind, Guid id, TimeSpan deadline, CancellationToken ct)
+        IServiceScopeFactory scopes, Kind kind, Guid id, TimeSpan deadline)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(deadline);
+        // Its own deadline only, never the host's stopping: a stop lets a paid compose finish rather than throw it away.
+        using var timeout = new CancellationTokenSource(deadline);
         try
         {
             await using var scope = scopes.CreateAsyncScope();
@@ -126,9 +138,7 @@ public static class MusicWork
         catch (Exception ex)
         {
             var logger = Logger(scopes);
-            if (ex is OperationCanceledException && ct.IsCancellationRequested)
-                logger.LogInformation("Music {Kind} {Id}: its step was stopped by shutdown", kind, id);
-            else if (ex is OperationCanceledException && timeout.IsCancellationRequested)
+            if (ex is OperationCanceledException && timeout.IsCancellationRequested)
                 logger.LogWarning("Music {Kind} {Id}: its step ran past its {Deadline} deadline", kind, id, deadline);
             else if (ex is DbUpdateConcurrencyException)
                 logger.LogWarning("Music {Kind} {Id}: the row was changed while its step ran", kind, id);

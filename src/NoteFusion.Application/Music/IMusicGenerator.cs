@@ -50,6 +50,9 @@ public static class MusicErrors
     /// <summary>A written song's reading failed without a code of its own.</summary>
     public static readonly Error ReadFailed = Error.Failure("MUSIC_READ_FAILED", "The song couldn't be written down.");
 
+    /// <summary>The song's submit key names a job that is not this song's: never taken as its reading.</summary>
+    public static readonly Error JobMismatch = Error.Failure("MUSIC_JOB_MISMATCH", "The song couldn't be written down.");
+
     /// <summary>A step was asked of a song that is not at that step.</summary>
     public static readonly Error NotReady = Error.Conflict("MUSIC_NOT_READY", "That song isn't ready for this yet.");
 
