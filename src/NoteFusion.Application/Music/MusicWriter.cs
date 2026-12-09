@@ -113,7 +113,7 @@ public sealed class MusicWriter
     public static bool SameWords(SongDraft draft, string words)
         => Normalise(string.Join(" ", draft.Sections.SelectMany(s => s.Lines))) == Normalise(words);
 
-    private static string Normalise(string text) => Spaces.Replace(text, " ").Trim();
+    private static string Normalise(string text) => Spaces.Replace(text.Normalize(NormalizationForm.FormC), " ").Trim();
 
     private static JsonObject SongSchema() => new()
     {

@@ -14,7 +14,7 @@ public sealed record SongSection(string Name, IReadOnlyList<string> Lines);
 public static class MusicPlanner
 {
     public const int ShortMs = 60_000, FullMs = 150_000, MaxTotalMs = 180_000, GrooveMs = 30_000;
-    public const int MinChunkMs = 3_000, MaxChunkMs = 120_000, MaxChunks = 30, MaxStyleLength = 60;
+    public const int MaxCharsPerSecond = 14, MinChunkMs = 3_000, MaxChunkMs = 120_000, MaxChunks = 30, MaxStyleLength = 60;
 
     public static readonly string[] SongNegatives =
         ["choir", "backing vocals", "harmonies", "ad-libs", "extra lyrics", "swing", "triplet feel"];
@@ -23,7 +23,7 @@ public static class MusicPlanner
 
     // Names of artists are never sent (the licence forbids them): comparisons and "in the style of" are dropped.
     private static readonly Regex Denied = new(
-        @"(in\s+the\s+(style|manner|voice|vein)\s+of)|(\bstyle\s+of\b)|(sounds?\s+like)|(inspired\s+by)|(reminiscent\s+of)|(à\s+la\b)|(\bfeat\.?\b)|(\bfeaturing\b)|(\bcover\s+of\b)|(\bremix\s+of\b)",
+        @"(in\s+the\s+(style|manner|voice|vein)\s+of)|(\bstyle\s+of\b)|(type\s+beat)|(vibes?\s+of)|([A-ZÀ-Ý][\w']*\s+style\b)|(sounds?\s+like)|(inspired)|(reminiscent\s+of)|(à\s+la\b)|(\bfeat\.?\b)|(\bfeaturing\b)|(\bcover\s+of\b)|(\bremix\s+of\b)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     // "like Wizkid", "by Fela": a capitalised word after like or by (case-sensitive, so "like rain" is kept).
@@ -32,21 +32,23 @@ public static class MusicPlanner
     public static MusicPlan Song(SongDraft draft, SongRequestDto req)
     {
         var bpm = ClampBpm(draft.Bpm, req.Pace);
-        var key = string.IsNullOrWhiteSpace(draft.Key) ? "C major" : draft.Key.Trim();
+        var key = CleanKey(draft.Key);
         var preset = req.Style == MusicPresets.Custom ? null : MusicPresets.Song(req.Style);
         var styles = Clean(preset is not null ? preset.Styles : draft.Styles);
-        if (preset is null && !string.IsNullOrWhiteSpace(req.StyleText) && styles.Count == 0)
-            styles = Clean([req.StyleText]);
 
         var positive = styles.Concat(
         [
             $"solo {req.Voice} vocalist", "one syllable per note", "clear simple melody", $"straight {req.Meter} at {bpm} BPM", key,
         ]).ToList();
 
+        var sections = draft.Sections.Select(s => s.Lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList())
+            .Where(l => l.Count > 0).ToList();
+        var chars = sections.Sum(s => s.Sum(l => l.Length));
         var total = req.Length == "full" ? FullMs : ShortMs;
-        var texts = Merge(draft.Sections.Select(s => s.Lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList())
-            .Where(l => l.Count > 0).ToList(), Math.Min(MaxChunks, total / MinChunkMs));
-        var durations = Durations(texts.Select(t => t.Count).ToList(), total);
+        // The words must fit the time: past 14 characters a second the song is stretched, up to 180 s.
+        total = Math.Min(MaxTotalMs, Math.Max(total, (int)Math.Ceiling(chars / (double)MaxCharsPerSecond) * 1000));
+        var texts = Merge(sections, Math.Min(MaxChunks, total / MinChunkMs));
+        var durations = Durations(texts.Select(t => Math.Max(1, t.Sum(l => l.Length))).ToList(), total);
         var chunks = texts.Select((lines, i) => new MusicChunk(string.Join("\n", lines), durations[i], positive, SongNegatives)).ToList();
         return new MusicPlan(chunks, Instrumental: false);
     }
@@ -55,7 +57,7 @@ public static class MusicPlanner
     {
         var positive = Clean(feelStyles).Concat(
         [
-            "percussion only", "no melody", "no chords", "no bass", $"exactly {bpm} BPM", meter, "starts on beat one", "no intro", "no fade",
+            "instrumental only", "percussion only", "no melody", "no chords", "no bass", "no vocals", $"exactly {bpm} BPM", meter, "starts on beat one", "no intro", "no fade",
         ]).ToList();
         return new MusicPlan([new MusicChunk("", GrooveMs, positive, GrooveNegatives)], Instrumental: true);
     }
@@ -64,6 +66,15 @@ public static class MusicPlanner
     {
         var (lo, hi) = pace switch { "slow" => (60, 80), "lively" => (110, 130), _ => (85, 105) };
         return Math.Clamp(bpm, Math.Max(lo, 60), Math.Min(hi, 150));
+    }
+
+    private static readonly Regex KeyName = new(@"^[A-G][#♯♭b]?\s+(major|minor)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    /// <summary>A pitch name and "major" or "minor", else "C major".</summary>
+    public static string CleanKey(string? key)
+    {
+        var k = key?.Trim();
+        return k is { Length: <= 20 } && KeyName.IsMatch(k) ? k : "C major";
     }
 
     /// <summary>Style strings fit to send: trimmed, unique, at most 60 characters, naming no artist, song or "style of".</summary>

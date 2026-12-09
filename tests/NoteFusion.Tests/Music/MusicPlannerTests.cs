@@ -93,7 +93,7 @@ public class MusicPlannerTests
         var c = Assert.Single(plan.Chunks);
         Assert.Equal(30000, c.DurationMs);
         Assert.Contains("Afrobeats drum pattern", c.Positive);
-        foreach (var w in new[] { "percussion only", "no melody", "no chords", "no bass", "exactly 100 BPM", "3/4", "starts on beat one", "no intro", "no fade" })
+        foreach (var w in new[] { "instrumental only", "percussion only", "no melody", "no chords", "no bass", "no vocals", "exactly 100 BPM", "3/4", "starts on beat one", "no intro", "no fade" })
             Assert.Contains(w, c.Positive);
     }
 
@@ -117,5 +117,60 @@ public class MusicPlannerTests
         var plan = MusicPlanner.Song(Draft(styles: ["in the style of Burna Boy", "gentle guitar"]), Req(style: "custom"));
         Assert.DoesNotContain(plan.Chunks[0].Positive, p => p.Contains("Burna"));
         Assert.Contains("gentle guitar", plan.Chunks[0].Positive);
+    }
+
+    [Fact]
+    public void Custom_style_text_never_reaches_the_plan_raw()
+    {
+        var req = Req(style: "custom") with { StyleText = "Burna Boy type beat" };
+        var plan = MusicPlanner.Song(Draft(styles: ["Burna Boy inspired", "in the style of Fela"]), req);
+        Assert.DoesNotContain(plan.Chunks[0].Positive, p => p.Contains("Burna") || p.Contains("Fela"));
+        Assert.Equal(5, plan.Chunks[0].Positive.Count);
+    }
+
+    [Fact]
+    public void Clean_drops_type_beat_and_inspired_and_keeps_every_preset_word()
+    {
+        Assert.Empty(MusicPlanner.Clean(["Burna Boy type beat", "Burna Boy inspired", "Fela style", "vibe of a market"]));
+        foreach (var p in MusicPresets.SongStyles.Concat(MusicPresets.GrooveFeels))
+            Assert.Equal(p.Styles, MusicPlanner.Clean(p.Styles));
+    }
+
+    [Theory]
+    [InlineData("G major", "G major")]
+    [InlineData("Bb minor", "Bb minor")]
+    [InlineData("F# Minor", "F# Minor")]
+    [InlineData("G major, in the style of X", "C major")]
+    [InlineData("", "C major")]
+    public void Key_is_a_pitch_name_and_a_mode(string key, string expected)
+    {
+        var plan = MusicPlanner.Song(Draft(key: key), Req());
+        Assert.Contains(expected, plan.Chunks[0].Positive);
+    }
+
+    [Fact]
+    public void A_long_key_becomes_c_major()
+    {
+        Assert.Contains("C major", MusicPlanner.Song(Draft(key: new string('G', 200) + " major"), Req()).Chunks[0].Positive);
+    }
+
+    [Fact]
+    public void Many_words_stretch_a_short_song_up_to_180_seconds()
+    {
+        var d = new SongDraft("T", Enumerable.Range(0, 20).Select(i => new SongSection("S", [new string('a', 100)])).ToList(), 100, "C major", []);
+        var plan = MusicPlanner.Song(d, Req());
+        var total = plan.Chunks.Sum(c => c.DurationMs);
+        Assert.InRange(total, 60001, 180000);
+        Assert.All(plan.Chunks, c => Assert.InRange(c.DurationMs, 3000, 120000));
+    }
+
+    [Fact]
+    public void Few_words_stay_at_the_asked_length_and_durations_follow_characters()
+    {
+        var d = new SongDraft("T", [new SongSection("A", [new string('a', 30)]), new SongSection("B", [new string('b', 90)])], 100, "C major", []);
+        var plan = MusicPlanner.Song(d, Req());
+        Assert.Equal(60000, plan.Chunks.Sum(c => c.DurationMs));
+        Assert.Equal(15000, plan.Chunks[0].DurationMs);
+        Assert.Equal(45000, plan.Chunks[1].DurationMs);
     }
 }

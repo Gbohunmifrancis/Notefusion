@@ -130,4 +130,14 @@ public class MusicWriterTests
         var r = await new MusicWriter(new FakeClaude(_ => AiErrors.Declined)).GrooveStylesAsync("x feel", default);
         Assert.Equal("AI_DECLINED", r.Error.Code);
     }
+
+    [Fact]
+    public async Task Nfd_words_echoed_in_nfc_pass()
+    {
+        var nfc = "Ọlọ́run mi";
+        var nfd = nfc.Normalize(System.Text.NormalizationForm.FormD);
+        Assert.NotEqual(nfc, nfd);
+        var r = await new MusicWriter(new FakeClaude(Json("T", [[nfc]]))).DraftSongAsync(Req(nfd, "", "yo"), default);
+        Assert.True(r.IsSuccess);
+    }
 }
