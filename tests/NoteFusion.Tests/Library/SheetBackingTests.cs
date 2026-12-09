@@ -8,6 +8,7 @@ using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Commands;
 using NoteFusion.Application.Library.Queries;
 using NoteFusion.Application.Me.Commands;
+using NoteFusion.Application.Music;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
@@ -442,6 +443,46 @@ public class SheetBackingTests
     }
 
     [Fact]
+    public async Task Deleting_a_written_songs_sheet_deletes_its_recording_and_keeps_the_songs_row()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        var sheet = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
+        var recording = song.AudioKey!;
+        Assert.True((await SongAudio(h, user, song.Id)).IsSuccess);
+        h.Db.ChangeTracker.Clear(); // the filing moved the song on in the database (ExecuteUpdate); a request starts afresh
+
+        var deleted = await new DeleteTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id))
+            .Handle(new DeleteTranscriptionCommand(sheet.Id), default);
+
+        Assert.True(deleted.IsSuccess);
+        Assert.Contains(recording, h.Backing.Deleted);
+        Assert.False(h.Backing.Files.ContainsKey(recording));
+        var kept = await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id);
+        Assert.Null(kept.AudioKey);
+        Assert.Equal(MusicStatus.Done, kept.Status); // still counted
+        Assert.Equal("MUSIC_NOT_FOUND", (await SongAudio(h, user, song.Id)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_save_replacing_a_written_songs_filed_sheet_keeps_its_recording()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        h.Db.ChangeTracker.Clear();
+
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
+            new SaveTranscriptionCommand("Praise the Lord", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
+                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95), new NoteEventDto(69, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
+
+        Assert.True(saved.IsSuccess);
+        Assert.NotNull((await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).AudioKey);
+        Assert.True((await SongAudio(h, user, song.Id)).IsSuccess);
+    }
+
+    [Fact]
     public async Task Closing_the_account_deletes_every_backing_it_kept()
     {
         using var h = new TestHarness();
@@ -510,6 +551,24 @@ public class SheetBackingTests
         await h.Db.SaveChangesAsync();
         return (user, job);
     }
+
+    /// <summary>A song NoteFusion wrote, composed (its recording stored) and being read as <c>job-1</c>.</summary>
+    private static async Task<(User User, TranscriptionJob Job, MusicSong Song)> SeedWrittenSongAsync(TestHarness h)
+    {
+        var (user, job) = await SeedAsync(h, TranscriptionJobKind.Song);
+        var song = MusicSong.Queue(user.Id, "{\"idea\":\"praise\"}", "phone-a", h.Clock.UtcNow);
+        song.Plan("{}", "Praise the Lord");
+        song.Compose((await h.Backing.SaveAsync(user.Id, Mp3, default)).Value, "[]", null);
+        song.Read(job.JobId);
+        h.Db.MusicSongs.Add(song);
+        job.MarkMusicSong(song.Id);
+        await h.Db.SaveChangesAsync();
+        return (user, job, song);
+    }
+
+    private static Task<Result<MusicAudio>> SongAudio(TestHarness h, User user, Guid songId)
+        => new GetMusicAudioQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Backing, new MusicSettings { Enabled = true })
+            .Handle(new GetMusicAudioQuery(songId, false), default);
 
     private static ITranscriptionApi Worker(TranscriptionJob job, TranscriptionResultDto result)
     {

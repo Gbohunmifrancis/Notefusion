@@ -776,7 +776,7 @@ public sealed class MusicConcurrentRequestTests : IDisposable
     private readonly FixedClock _clock = new(Now);
     private readonly InProcessQuotaGate _gate = new();
     private readonly User _ada, _alias, _chi;
-    private readonly Guid _sheet;
+    private readonly Guid _sheet, _otherSheet;
 
     public MusicConcurrentRequestTests()
     {
@@ -788,9 +788,13 @@ public sealed class MusicConcurrentRequestTests : IDisposable
         var sheet = new Transcription(_ada.Id, "Song", new MusicalKey(7, KeyMode.Major), 96, "4/4", "<score/>",
             [new NoteEvent { PitchMidi = 67, StartBeat = 0, DurationBeats = 1, Confidence = 0.9 }], 0.8);
         sheet.StampFreePart(SongAccess.Whole, null);
-        db.Transcriptions.Add(sheet);
+        var other = new Transcription(_ada.Id, "Another song", new MusicalKey(0, KeyMode.Major), 80, "3/4", "<score/>",
+            [new NoteEvent { PitchMidi = 60, StartBeat = 0, DurationBeats = 1, Confidence = 0.9 }], 0.8);
+        other.StampFreePart(SongAccess.Whole, null);
+        db.Transcriptions.AddRange(sheet, other);
         db.SaveChanges();
         _sheet = sheet.Id;
+        _otherSheet = other.Id;
     }
 
     private static User Add(ApplicationDbContext db, string email)
@@ -813,11 +817,11 @@ public sealed class MusicConcurrentRequestTests : IDisposable
             new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestSongCommand(Song()), default);
     }
 
-    private async Task<Result<Guid>> GrooveAsync(User user, string device)
+    private async Task<Result<Guid>> GrooveAsync(User user, string device, Guid? sheet = null)
     {
         await using var db = Open();
         return await new RequestGrooveCommandHandler(db, new StubCurrentUser(user.Id), _clock, new StubDeviceFingerprint(device), _gate,
-            new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestGrooveCommand(_sheet, "highlife", null), default);
+            new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestGrooveCommand(sheet ?? _sheet, "highlife", null), default);
     }
 
     private static async Task<Result<Guid>[]> Together(params Func<Task<Result<Guid>>>[] requests)
@@ -862,10 +866,28 @@ public sealed class MusicConcurrentRequestTests : IDisposable
         Assert.Equal(1, await db.MusicSongs.CountAsync());
     }
 
+    /// <summary>
+    /// The same sheet asked for twice at once: the one in flight is handed to the second ask (the same id), or the
+    /// second is refused if it looked before the first was saved; either way one groove is made.
+    /// </summary>
     [Fact]
-    public async Task Two_simultaneous_free_grooves_leave_one_winner()
+    public async Task Two_simultaneous_free_grooves_on_one_sheet_make_one_groove()
     {
-        AssertOneWinner(await Together(() => GrooveAsync(_ada, "phone-e"), () => GrooveAsync(_ada, "phone-e")));
+        var results = await Together(() => GrooveAsync(_ada, "phone-e"), () => GrooveAsync(_ada, "phone-e"));
+        var won = results.Where(r => r.IsSuccess).Select(r => r.Value).ToArray();
+        Assert.NotEmpty(won);
+        if (won.Length == 2)
+            Assert.Equal(won[0], won[1]);
+        else
+            Assert.Equal("MUSIC_PRO_ONLY", results.Single(r => r.IsFailure).Error.Code);
+        await using var db = Open();
+        Assert.Equal(1, await db.MusicGrooves.CountAsync());
+    }
+
+    [Fact]
+    public async Task Two_simultaneous_free_grooves_on_two_sheets_leave_one_winner()
+    {
+        AssertOneWinner(await Together(() => GrooveAsync(_ada, "phone-f", _sheet), () => GrooveAsync(_ada, "phone-f", _otherSheet)));
         await using var db = Open();
         Assert.Equal(1, await db.MusicGrooves.CountAsync());
     }

@@ -31,6 +31,14 @@ public sealed class DeleteTranscriptionCommandHandler : IRequestHandler<DeleteTr
             return LibraryErrors.NotOwnedByUser;
 
         _db.Transcriptions.Remove(item);
+        // A song NoteFusion wrote: its recording goes with its sheet, in the same save (the file once it commits,
+        // BackingCleanupInterceptor); the song's row stays for the counts. A Save replacing the filed copy keeps the job,
+        // and so the recording, on the new copy: only this delete lets it go.
+        if (item.SourceJobId is { } jobId
+            && await _db.TranscriptionJobs.Where(j => j.JobId == jobId && j.UserId == userId).Select(j => j.MusicSongId)
+                .FirstOrDefaultAsync(cancellationToken) is { } songId
+            && await _db.MusicSongs.FirstOrDefaultAsync(s => s.Id == songId && s.UserId == userId, cancellationToken) is { AudioKey: not null } song)
+            song.ForgetAudio();
         await _db.SaveChangesAsync(cancellationToken);
 
         return Result.Success();

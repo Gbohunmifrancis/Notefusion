@@ -53,3 +53,11 @@ export const WHATSAPP_PATH = "/whatsapp";
 
 /** The call to action every post and hymn page ends with. */
 export const APP_URL = "/app";
+
+/**
+ * Whether Write a song and Practice grooves are open (the API's `Music__Enabled`, deploy variable `MUSIC_ENABLED`). The
+ * static pages cannot ask the API, so every line they print about them (the tool pages and their FAQ, the home strip, the
+ * guide, llms-full.txt) says "coming soon to Pro" while this is false, never a date. Switching on is `MUSIC_ENABLED=true`
+ * and this set to true, then a rebuild; the web app's lines ask `GET /api/music` themselves.
+ */
+export const MUSIC_OPEN = false;

@@ -1490,6 +1490,22 @@
       return h;
     });
   }
+  /** Whether GET /api/music has said Write a song is open (unread, or read for another account: not yet). */
+  function musicOpen() { return music.epoch === epoch && !!(music.home && music.home.enabled === true); }
+  /**
+   * Pro's music perk (the plans, the member's list, the Pro card, the account note) says "coming soon" until GET /api/music
+   * says it is open, so nobody pays for what Pro does not yet do. Read through musicHome's own minute's cache.
+   */
+  function applyMusicPerks() {
+    var open = musicOpen();
+    document.querySelectorAll("[data-music-perk]").forEach(function (el) { el.textContent = el.getAttribute(open ? "data-open" : "data-soon"); });
+  }
+  function musicPerks() {
+    applyMusicPerks();
+    if (musicOpen()) return;
+    var at = epoch;
+    musicHome().then(function () { if (at === epoch && musicOpen()) { applyMusicPerks(); if (!$("view-account").classList.contains("hidden")) renderAccount(); } }, function () { /* unread: still coming soon */ });
+  }
   function openWriteView() {
     writeViewOpen = true;
     var at = epoch, root = $("write-root");
@@ -2333,6 +2349,7 @@
   }
 
   function renderAccount() {
+    musicPerks();
     renderNotifySettings();
     $("acct-name").textContent = me ? (me.fullName || "—") : "—";
     setAvatar($("acct-avatar"), me);
@@ -2353,7 +2370,8 @@
         : soon !== null ? " " + (soon < 1 ? "That's today" : soon === 1 ? "That's tomorrow" : "That's in " + soon + " days") + ": add time to keep it."
         : " Nothing renews by itself; add time whenever you like.")
       : play ? playLine()
-      : (ended ? "Your Pro ended on " + longDate(ended) + ". " : "") + "Pro adds 20 songs a month, full songs up to six minutes, four-part harmony, every download format, and 10 songs a month written for you.";
+      : (ended ? "Your Pro ended on " + longDate(ended) + ". " : "") + "Pro adds 20 songs a month, full songs up to six minutes, four-part harmony, every download format, and " +
+        (musicOpen() ? "10 songs a month written for you." : "songs written for you (coming soon).");
     webRenews() ? show($("acct-stop-renew")) : hide($("acct-stop-renew"));
     $("acct-upgrade-label").textContent = play ? (sub.paymentIssue ? "Fix it in Google Play" : "Manage in Google Play")
       : isPro() ? (sub && (sub.isLifetime || sub.isGift) ? "My membership" : "Add another month") : "See the plans";
@@ -3055,6 +3073,7 @@
     if ($("upgrade-panel").classList.contains("is-unlock")) $("upgrade-lead").textContent = UPGRADE_LEAD;
     $("upgrade-panel").classList.remove("is-unlock");
     track("Opened plans");
+    musicPerks();
     track("Plans viewed", "app"); // the checkout funnel's top step (CheckoutSteps in the API)
     // A refusal's own sentence ("back Friday at 6pm…") heads the dialog; the sales line steps aside for it.
     var said = (reason === "limit" || reason === "locked") && why;
@@ -7979,6 +7998,7 @@
   function proFree() { return !guest && !!tokens() && !!sub && !isPro(); }
   function proCardHiddenUntil() { try { return Number(localStorage.getItem(PRO_CARD_KEY)) || 0; } catch (e) { return 0; } }
   function renderProNudges() {
+    musicPerks();
     if (instVoices && instVoices.length) { applyInstruments(); renderInstruments(); }
     var free = proFree();
     ["topbar-go-pro", "head-go-pro", "side-go-pro"].forEach(function (id) { free ? show($(id)) : hide($(id)); });

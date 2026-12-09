@@ -119,11 +119,28 @@
     return svg;
   }
 
+  // Write a song and practice grooves are on Pro's list, "coming soon" until GET /api/music (anonymous) says they are
+  // open: unread or off, the card never sells what Pro does not do yet.
+  var MUSIC_PERK = { open: "Write 10 songs a month, and 30 practice grooves", soon: "Write songs and practice grooves (coming soon)" };
+  var musicOpen = false;
+  function readMusic() {
+    if (!window.fetch) return;
+    fetch(api + "/api/music", { method: "GET", headers: { Accept: "application/json" }, credentials: "omit", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (home) {
+        if (!home || home.enabled !== true || musicOpen) return;
+        musicOpen = true;
+        Array.prototype.forEach.call(container.querySelectorAll("[data-music-perk]"), function (el) { el.textContent = MUSIC_PERK.open; });
+      })
+      .catch(function () { /* unread: still coming soon */ });
+  }
+
   function featureList(items) {
     var list = document.createElement("ul");
     items.forEach(function (item) {
       var row = document.createElement("li");
       var copy = document.createElement("span");
+      if (item === MUSIC_PERK) { copy.setAttribute("data-music-perk", ""); item = musicOpen ? MUSIC_PERK.open : MUSIC_PERK.soon; }
       copy.textContent = item;
       row.appendChild(checkIcon());
       row.appendChild(copy);
@@ -270,7 +287,7 @@
       featureList([
         "Whole songs from a link: up to six minutes, twenty a month",
         "Alto, tenor and bass written under any tune, when you ask",
-        "Write 10 songs a month, and 30 practice grooves",
+        MUSIC_PERK,
         "Sing-along marking, note by note",
         "Clean PDF, MusicXML and MIDI downloads",
         "Fast lane: never queued behind anyone",
@@ -379,7 +396,7 @@
       featureList([
         "Whole songs: up to six minutes, twenty a month",
         "Alto, tenor and bass written under any tune, when you ask",
-        "Write 10 songs a month, and 30 practice grooves",
+        MUSIC_PERK,
         "Sing-along marking, note by note",
         "Clean PDF, MusicXML and MIDI downloads",
         "Fast lane: never queued behind anyone",
@@ -518,6 +535,7 @@
       : null;
 
     var offerAsked = readOffer();
+    readMusic();
     fetch(pricingApi, {
       method: "GET",
       headers: { Accept: "application/json" },

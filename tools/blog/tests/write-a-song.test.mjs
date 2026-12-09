@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chorusSample, chorusFigure, grooveFigure, writeStrip, TOOL_ENTRIES, GROOVE_SAMPLE } from "../lib/render-tools.mjs";
+import { chorusSample, chorusFigure, grooveFigure, writeStrip, TOOL_ENTRIES, GROOVE_SAMPLE, writeASongTool, practiceGroovesTool, musicToolPage } from "../lib/render-tools.mjs";
+import { musicGuideSection, musicFacts } from "../lib/guides.mjs";
+import { MUSIC_OPEN } from "../lib/site.mjs";
 import { engineGrid } from "../lib/solfa.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../web-site");
@@ -33,17 +35,62 @@ test("the groove sample loops", () => {
   assert.match(grooveFigure(), /<audio controls loop preload="none" controlslist="nodownload" src="\/assets\/samples\/practice-groove-highlife\.mp3"/);
 });
 
-test("both pages are Pro's, built, and say one free to try", () => {
+test("both pages are Pro's, built as MUSIC_OPEN says, made with AI, with their questions", () => {
   for (const slug of ["write-a-song", "practice-grooves"]) {
     assert.ok(TOOL_ENTRIES.some((t) => t.path === `/tools/${slug}` && t.pro), slug);
     const html = fs.readFileSync(path.join(SITE, "tools", slug, "index.html"), "utf8");
+    assert.equal(html, musicToolPage(slug, MUSIC_OPEN), `${slug} is built from the constant`);
     assert.match(html, /With Pro/);
-    assert.match(html, /one free/i);
+    assert.match(html, /one (song|groove),? (once,? )?to try|one free (song|groove)/i);
     assert.match(html, /made with AI/i);
     assert.match(html, /"@type": ?"FAQPage"/);
   }
   const write = fs.readFileSync(path.join(SITE, "tools/write-a-song/index.html"), "utf8");
   assert.match(write, /href="\/app\?view=write&utm_source=tool-write-a-song"/);
+});
+
+/** Every line a tool's entry prints about what you can do (the page's own words, its FAQ and so its JSON-LD). */
+const said = (t) => [t.description, t.dek, t.summary, t.open, t.openNote, t.body(), ...t.faq.map((f) => f.a)].join("\n");
+
+test("while MUSIC_OPEN is false every static line says coming soon to Pro, never a date or an internal note", () => {
+  for (const t of [writeASongTool(false), practiceGroovesTool(false)]) {
+    for (const line of [t.description, t.dek, t.summary, t.openNote]) assert.match(line, /coming soon to/i, `${t.slug}: ${line}`);
+    assert.match(t.body(), /Coming soon to Pro/);
+    const free = t.faq.find((f) => f.q === "Is it free?");
+    assert.match(free.a, /^It is not open yet\./);
+    assert.doesNotMatch(said(t), /switched on|until it is|20\d\d|January|February|March|April|June|July|August|September|October|November|December/, t.slug);
+    const ld = musicToolPage(t.slug, false);
+    assert.match(ld, /"text": ?"It is not open yet\./, `${t.slug}: the FAQPage markup says so too`);
+  }
+  assert.match(writeASongTool(false).faq[0].a, /^Soon: Write a song is coming soon to Pro and is not open yet\./);
+  assert.match(writeStrip(false), /Coming soon to Pro/);
+  assert.match(writeStrip(false), /See how it works/);
+  assert.match(musicGuideSection(false), /Coming soon to Pro, NoteFusion will also/);
+  assert.match(musicGuideSection(false), /not open yet/);
+  for (const line of musicFacts(false).split("\n")) assert.match(line, /coming soon to Pro, not open yet/);
+});
+
+test("once MUSIC_OPEN is true each line says it as it is", () => {
+  for (const t of [writeASongTool(true), practiceGroovesTool(true)]) {
+    assert.doesNotMatch(said(t), /soon|not open yet|once it opens|when it opens/i, t.slug);
+    assert.match(t.dek, /Part of Pro, with one free (song|groove) to try\./);
+  }
+  assert.match(writeASongTool(true).faq[0].a, /^Yes\./);
+  assert.equal(writeASongTool(true).open, "Write a song in the app");
+  assert.doesNotMatch(writeStrip(true) + musicGuideSection(true) + musicFacts(true), /soon|not open yet/i);
+  assert.match(writeStrip(true), /With Pro · one free song to try/);
+});
+
+test("the web app's own lines start as coming soon and name both words for GET /api/music to pick", () => {
+  const app = fs.readFileSync(path.join(SITE, "app/index.html"), "utf8");
+  const perks = [...app.matchAll(/<span data-music-perk data-open="([^"]+)" data-soon="([^"]+)">([^<]+)<\/span>/g)];
+  assert.equal(perks.length, 3);
+  for (const [, open, soon, shown] of perks) {
+    assert.equal(shown, soon);
+    assert.match(soon, /\(coming soon\)$/);
+    assert.doesNotMatch(open, /soon/);
+  }
+  assert.match(fs.readFileSync(path.join(SITE, "assets/pricing.js"), "utf8"), /soon: "Write songs and practice grooves \(coming soon\)"/);
 });
 
 test("the home page carries the strip exactly, and every footer links the page", () => {

@@ -1974,6 +1974,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   `MusicController` `api/music`, `MusicSong`/`MusicGroove` rows, gone with the account): off until `Music__Enabled`
   (deploy variable `MUSIC_ENABLED`, `ops/env/api.map`; every route `MUSIC_OFF` but the anonymous status, and the clients
   say Coming soon) and `ElevenLabs__ApiKey`; nothing ElevenLabs made is downloadable while `Music__AllowDownload` is off.
+  Switching on is `MUSIC_ENABLED=true` and `MUSIC_OPEN = true` (`tools/blog/lib/site.mjs`) with a rebuild, the home strip
+  pasted again and `llms.txt` by hand (docs/DEPLOYMENT.md §3.7): every static line (the tool pages, their FAQ and JSON-LD,
+  the home strip, the guide, llms-full) says "coming soon to Pro" while the constant is false, never a date, and the web
+  app's (Pro's lists in `pricing.js` and /app, the account note: `data-music-perk`) read `GET /api/music` `enabled`.
   A song: words or an idea, a style (`MusicPresets`, never an artist, song, album or label), English or Yoruba, 4/4 or 3/4,
   one solo voice; Claude drafts the words when none are given and plans it (`MusicWriter`, `music-writer.md`; the plan
   built in code, `MusicPlanner`), `MusicWorker` (`MusicSteps`, each paid step claimed first, two at once) has ElevenLabs
@@ -1981,7 +1985,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   as a song is read (the words sent as `known_words`), so it is filed as a sheet with solfa, staff, SATB parts and the band
   kept as its backing. A groove: a percussion-only loop in a feel (`MusicPresets.GrooveFeels`, or custom words) fitted to a
   sheet's tempo in whole bars by the worker (`POST /v1/groove/fit`, `app/pipeline/groove.py`, 422 `groove_off_tempo`) and
-  played under it (`POST|GET /api/library/{id}/groove`, one a sheet). Allowance (`MusicAllowance`): Pro 10 songs and 30
+  played under it (`POST|GET /api/library/{id}/groove`, one a sheet). A song's recording goes when its owner deletes its
+  sheet (`DeleteTranscriptionCommand`, `MusicSong.ForgetAudio`, the file by `BackingCleanupInterceptor`; the row kept for
+  the counts; a Save replacing the filed copy keeps it) or with the account. Allowance (`MusicAllowance`): Pro 10 songs and 30
   grooves a UTC month, a free account one song and one groove ever (per account, inbox and device), 2 in the making an
   account, `Music__SongsPerDay` (300) in all, failures free, never a transcription's charge. Web `/app?view=write`
   (`assets/write-song-view.js`, `write-song.js` + `.css`) and the sheet's "Practice groove" tile (`assets/groove.js`); the
@@ -1989,9 +1995,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   and `/tools/practice-grooves` (With Pro pages, `render-tools.mjs`; samples in `web-site/assets/samples/`: an English solo
   chorus read by the real engine with its solfa, staff and recording, and a highlife groove), the home strip
   (`writeStrip`) and every footer, the apps guide's section, Pro's lists (`pricing.js`, /app), privacy ("Write a song and
-  practice grooves": the words, idea and style go to ElevenLabs, never a recording of the person; the request to Anthropic),
+  practice grooves": the words, idea and style go to ElevenLabs, never a recording of the person; the request to Anthropic;
+  the recording kept until its sheet is deleted or 30 days after the account closes),
   terms §5, §6, §10, §14, §16 (made with AI by ElevenLabs Music), docs/STORE_LISTING.md, and ten blog topics (migration
-  `QueueWriteASongBlogTopics`). Phone: not yet.
+  `QueueWriteASongBlogTopics`, every angle told it is not open yet: no date, no artist). Phone: not yet.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.

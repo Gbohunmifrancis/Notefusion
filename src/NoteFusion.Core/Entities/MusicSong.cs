@@ -37,7 +37,10 @@ public class MusicSong : BaseEntity
     public string? Title { get; private set; }
     public string? PlanJson { get; private set; }
 
-    /// <summary>The written song's audio in the file store (an unguessable path, never handed to a client); deleted with this row.</summary>
+    /// <summary>
+    /// The written song's audio in the file store (an unguessable path, never handed to a client); deleted with this row, or
+    /// let go when its owner deletes the song's sheet (<see cref="ForgetAudio"/>).
+    /// </summary>
     public string? AudioKey { get; private set; }
 
     /// <summary>The words as written (JSON).</summary>
@@ -119,6 +122,12 @@ public class MusicSong : BaseEntity
         ClaimedAtUtc = null;
         CompletedAtUtc = utcNow;
     }
+
+    /// <summary>
+    /// The song's sheet was deleted by its owner: the recording goes with it (BackingCleanupInterceptor deletes the file once
+    /// this commits), and the row stays for the counts.
+    /// </summary>
+    public void ForgetAudio() => AudioKey = null;
 
     /// <summary>A worker takes the song for one more try.</summary>
     public void Claim(DateTime utcNow)
