@@ -85,8 +85,9 @@ public sealed class NotifyTranscriptionReadyCommandHandler
 
     public NotifyTranscriptionReadyCommandHandler(
         IApplicationDbContext db, ITranscriptionApi api, IDateTimeProvider clock, IPushSender push,
-        ITranscriptionNotifier notifier, IWebPushSender webPush, IQuotaGate gate, IBackingStorage backing)
+        ITranscriptionNotifier notifier, IWebPushSender webPush, IQuotaGate gate, IBackingStorage backing, IJobEvents? events = null)
     {
+        _events = events;
         _db = db;
         _api = api;
         _clock = clock;
@@ -96,6 +97,9 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         _gate = gate;
         _backing = backing;
     }
+
+    /// <summary>For a written song's stages (<see cref="Music.MusicEvents"/>); none in a test that does not watch them.</summary>
+    private readonly IJobEvents? _events;
 
     public async Task<Result> Handle(NotifyTranscriptionReadyCommand request, CancellationToken ct)
     {
@@ -185,7 +189,7 @@ public sealed class NotifyTranscriptionReadyCommandHandler
 
         // Filed in the owner's library now, before anyone is told: the push opens a sheet that is already theirs.
         // An upload's backing is kept with the sheet here, while the worker's answer still carries it.
-        var sheet = await Library.LibraryFiling.FileAsync(_db, _gate, _clock, _backing, job, result, ct);
+        var sheet = await Library.LibraryFiling.FileAsync(_db, _gate, _clock, _backing, job, result, ct, _events);
 
         return await TellDoneAsync(job, result, sheet, isPro, now, ct);
     }
@@ -212,7 +216,7 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         if (result is null)
             return Result.Success();
 
-        var (sheet, filedNow) = await Library.LibraryFiling.FileOnceAsync(_db, _gate, _clock, _backing, job, result, ct);
+        var (sheet, filedNow) = await Library.LibraryFiling.FileOnceAsync(_db, _gate, _clock, _backing, job, result, ct, _events);
         // Filed while this waited, by the client's own GET: they have it in hand.
         if (!filedNow)
             return Result.Success();
@@ -283,6 +287,8 @@ public sealed class NotifyTranscriptionReadyCommandHandler
         await Activity.ActivityRecorder.FailAsync(
             _db, job.JobId, reason ?? "No result by the deadline; the job was lost.", now, ct, stage, cause);
         await _db.SaveChangesAsync(ct);
+        // A written song read by this job fails with it.
+        await Music.WrittenSongs.FollowAsync(_db, job, _events, now, ct);
 
         // A job from days ago that a sweep is only now clearing (a backlog the sweep could not close before)
         // is closed quietly: "your transcription failed" about something the user has long forgotten is noise.

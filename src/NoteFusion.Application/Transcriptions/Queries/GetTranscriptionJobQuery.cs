@@ -58,8 +58,10 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         ICurrentUser currentUser,
         IDateTimeProvider clock,
         IQuotaGate gate,
-        IBackingStorage backing)
+        IBackingStorage backing,
+        IJobEvents? events = null)
     {
+        _events = events;
         _api = api;
         _db = db;
         _currentUser = currentUser;
@@ -67,6 +69,9 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
         _gate = gate;
         _backing = backing;
     }
+
+    /// <summary>For a written song's stages (<see cref="Music.MusicEvents"/>).</summary>
+    private readonly IJobEvents? _events;
 
     public async Task<Result<TranscriptionJobDto>> Handle(
         GetTranscriptionJobQuery request, CancellationToken cancellationToken)
@@ -115,6 +120,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
                     await ActivityRecorder.FailAsync(_db, request.JobId, "The transcription service restarted and lost the job.", _clock.UtcNow, cancellationToken,
                         stage: "worker", code: "job_lost");
                     await _db.SaveChangesAsync(cancellationToken);
+                    await Music.WrittenSongs.FollowAsync(_db, job, _events, _clock.UtcNow, cancellationToken);
                     return Lost(request.JobId);
                 }
                 return result;
@@ -134,6 +140,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
             await ActivityRecorder.FailAsync(_db, request.JobId, result.Value.Error, _clock.UtcNow, cancellationToken,
                 result.Value.FailureStage, result.Value.FailureCode);
             await _db.SaveChangesAsync(cancellationToken);
+            await Music.WrittenSongs.FollowAsync(_db, job, _events, _clock.UtcNow, cancellationToken);
             return result;
         }
 
@@ -192,7 +199,7 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
     private async Task<TranscriptionJobDto> FiledAsync(
         TranscriptionJob job, TranscriptionResultDto finished, TranscriptionJobDto shown, bool includeBacking, CancellationToken ct)
     {
-        var sheet = await LibraryFiling.FileAsync(_db, _gate, _clock, _backing, job, finished, ct);
+        var sheet = await LibraryFiling.FileAsync(_db, _gate, _clock, _backing, job, finished, ct, _events);
         return LibraryFiling.WithSheet(WithBacking(shown, sheet, includeBacking), sheet);
     }
 

@@ -40,15 +40,30 @@ public static class LibraryFiling
     /// </summary>
     public static async Task<Transcription?> FileAsync(
         IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, TranscriptionJob job,
-        TranscriptionResultDto result, CancellationToken ct)
-        => (await FileOnceAsync(db, gate, clock, backing, job, result, ct)).Sheet;
+        TranscriptionResultDto result, CancellationToken ct, IJobEvents? events = null)
+        => (await FileOnceAsync(db, gate, clock, backing, job, result, ct, events)).Sheet;
 
     /// <summary>
     /// <see cref="FileAsync"/>, and whether this call was the one that filed the job: false when it was filed (or
     /// saved by hand) before, which is how the completion step, finishing a job it finds settled, knows that someone
     /// else already has the result in hand.
     /// </summary>
+    /// <remarks>
+    /// A written song's job (<see cref="TranscriptionJob.MusicSongId"/>) also moves its song on, to Done with the sheet or Failed
+    /// when nothing was filed (<see cref="Music.WrittenSongs.FollowAsync(IApplicationDbContext, TranscriptionJob, IJobEvents?, DateTime, CancellationToken)"/>),
+    /// and tells <paramref name="events"/>.
+    /// </remarks>
     public static async Task<(Transcription? Sheet, bool FiledNow)> FileOnceAsync(
+        IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, TranscriptionJob job,
+        TranscriptionResultDto result, CancellationToken ct, IJobEvents? events = null)
+    {
+        var filed = await FileOnceUnderLeaseAsync(db, gate, clock, backing, job, result, ct);
+        if (job.MusicSongId is not null)
+            await Music.WrittenSongs.FollowAsync(db, job, events, clock.UtcNow, ct);
+        return filed;
+    }
+
+    private static async Task<(Transcription? Sheet, bool FiledNow)> FileOnceUnderLeaseAsync(
         IApplicationDbContext db, IQuotaGate gate, IDateTimeProvider clock, IBackingStorage backing, TranscriptionJob job,
         TranscriptionResultDto result, CancellationToken ct)
     {

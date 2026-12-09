@@ -101,6 +101,12 @@ public sealed record TranscribeOptions
     /// </summary>
     public double? PageConfidence { get; init; }
 
+    /// <summary>
+    /// A written song's words as they were sung (JSON list of <c>{word, start_ms, end_ms}</c>), laid under the notes in place of
+    /// the words the worker would hear: sent as <c>known_words</c>. Null for anything else.
+    /// </summary>
+    public string? KnownWords { get; init; }
+
     /// <summary>The furthest a keyboard's transpose setting goes either way, in semitones.</summary>
     public const int MaxKeyboardTranspose = 11;
 

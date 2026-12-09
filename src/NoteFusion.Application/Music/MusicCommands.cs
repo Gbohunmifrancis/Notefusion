@@ -27,6 +27,19 @@ internal static class MusicRequests
 
     public static string Serialize(SongRequestDto request) => JsonSerializer.Serialize(request, Json);
 
+    /// <summary>A stored request read back; null for one that no longer reads.</summary>
+    public static SongRequestDto? Read(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SongRequestDto>(json, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Off while the switch is off or ElevenLabs is not set up, for any caller: the same answer for the signed-in and the not.
     /// </summary>

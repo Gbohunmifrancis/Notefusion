@@ -45,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<Admin.Security.AdminLockdown>();
         services.AddScoped<Blog.Publishing.BlogSitePublisher>();
         services.AddScoped<Billing.GooglePlay.GooglePlaySync>();
+        // Write a song and practice grooves: Claude's drafting and the worker's steps (Music/MusicSteps).
+        services.AddScoped<Music.MusicWriter>();
+        services.AddScoped<Music.MusicSteps>();
 
         return services;
     }
