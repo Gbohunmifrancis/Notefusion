@@ -268,7 +268,9 @@ public sealed class MusicSteps(
         var key = await StoreAsync(groove.UserId, fitted!.Mp3, groove.Id, ct);
         if (key is null)
             return await FailAsync(groove, MusicErrors.NotStored, ct);
-        var sheet = await db.Transcriptions.FirstOrDefaultAsync(t => t.Id == groove.TranscriptionId && t.UserId == groove.UserId, ct);
+        // Read the sheet's id afresh: a Save that replaced the filed copy while the loop was made handed this row to the kept sheet.
+        var sheetId = await db.MusicGrooves.AsNoTracking().Where(g => g.Id == groove.Id).Select(g => g.TranscriptionId).FirstAsync(ct);
+        var sheet = await db.Transcriptions.FirstOrDefaultAsync(t => t.Id == sheetId && t.UserId == groove.UserId, ct);
         if (sheet is null)
         {
             await backing.DeleteAsync([key], CancellationToken.None);

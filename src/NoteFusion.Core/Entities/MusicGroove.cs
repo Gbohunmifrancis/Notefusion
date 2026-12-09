@@ -89,4 +89,7 @@ public class MusicGroove : BaseEntity
     }
 
     public void Release() => ClaimedAtUtc = null;
+
+    /// <summary>The sheet it was made for was replaced by a Save (<see cref="Transcription.TakePlaybackFrom"/>): it belongs to the kept one.</summary>
+    public void MoveTo(Guid transcriptionId) => TranscriptionId = Guard.AgainstEmpty(transcriptionId);
 }

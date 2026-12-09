@@ -602,6 +602,39 @@ public sealed class MusicStepsTests
     }
 
     [Fact]
+    public async Task A_groove_whose_sheet_a_save_replaced_while_it_was_made_is_kept_on_the_new_sheet()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Member("ada@example.com", pro: true);
+        var filed = rig.Sheet(ada);
+        var id = rig.Groove(ada, filed);
+        rig.Generator.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var step = Task.Run(() => rig.GrooveStep(id));
+        await rig.Generator.WaitForInFlight(1);
+        // The owner's Save replaces the filed copy and hands its groove row to the kept sheet (SaveTranscriptionCommand).
+        var kept = rig.Sheet(ada);
+        using (var db = rig.Db())
+        {
+            db.Transcriptions.Remove(await db.Transcriptions.SingleAsync(t => t.Id == filed.Id));
+            (await db.MusicGrooves.SingleAsync(g => g.Id == id)).MoveTo(kept.Id);
+            await db.SaveChangesAsync();
+        }
+        rig.Generator.Hold.SetResult();
+
+        Assert.Equal(MusicStepOutcome.Ended, await step);
+        using (var db = rig.Db())
+        {
+            var groove = await db.MusicGrooves.SingleAsync();
+            Assert.Equal(MusicStatus.Done, groove.Status);
+            Assert.Equal(kept.Id, groove.TranscriptionId);
+            var sheet = await db.Transcriptions.SingleAsync();
+            Assert.Equal(groove.AudioKey, sheet.GrooveKey);
+            Assert.True(rig.Backing.Files.ContainsKey(groove.AudioKey!));
+        }
+    }
+
+    [Fact]
     public async Task A_busy_maker_leaves_the_groove_queued_and_a_stale_groove_claim_fails_it()
     {
         await using var rig = new Rig();

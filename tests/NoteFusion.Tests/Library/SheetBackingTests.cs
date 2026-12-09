@@ -483,6 +483,49 @@ public class SheetBackingTests
     }
 
     [Fact]
+    public async Task A_save_replacing_the_filed_copy_keeps_its_groove_and_the_rows_follow_the_kept_sheet()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        h.Db.ChangeTracker.Clear();
+        // A groove made on the fresh result's filed copy (the web's "Practice groove" before Save), paid for and counted.
+        var filed = await h.Db.Transcriptions.SingleAsync(t => t.UserId == user.Id);
+        var grooveKey = (await h.Backing.SaveAsync(user.Id, Mp3, default)).Value;
+        filed.KeepGroove(grooveKey, "highlife", 4, 96);
+        var groove = MusicGroove.Queue(user.Id, filed.Id, "highlife", null, 96, "4/4", "phone-a", h.Clock.UtcNow);
+        groove.Claim(h.Clock.UtcNow);
+        groove.Finish(grooveKey, 4, h.Clock.UtcNow);
+        h.Db.MusicGrooves.Add(groove);
+        await h.Db.SaveChangesAsync();
+        Assert.Equal(filed.Id, (await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).SavedId);
+        h.Db.ChangeTracker.Clear();
+
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
+            new SaveTranscriptionCommand("Praise the Lord", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
+                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95), new NoteEventDto(69, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
+
+        Assert.True(saved.IsSuccess);
+        var sheet = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
+        Assert.NotEqual(filed.Id, sheet.Id);
+        Assert.Equal(grooveKey, sheet.GrooveKey);
+        Assert.Equal("highlife", sheet.GrooveFeel);
+        Assert.Equal(4, sheet.GrooveBars);
+        Assert.Equal(96, sheet.GrooveBpm);
+        Assert.DoesNotContain(grooveKey, h.Backing.Deleted);
+        Assert.True(h.Backing.Files.ContainsKey(grooveKey));
+        Assert.Equal(sheet.Id, (await h.Db.MusicGrooves.AsNoTracking().SingleAsync(g => g.Id == groove.Id)).TranscriptionId);
+        Assert.Equal(sheet.Id, (await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).SavedId);
+
+        // Deleting the kept sheet now lets the song's recording and the groove go with it.
+        h.Db.ChangeTracker.Clear();
+        Assert.True((await new DeleteTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id))
+            .Handle(new DeleteTranscriptionCommand(sheet.Id), default)).IsSuccess);
+        Assert.Contains(grooveKey, h.Backing.Deleted);
+        Assert.Contains(song.AudioKey!, h.Backing.Deleted);
+    }
+
+    [Fact]
     public async Task Closing_the_account_deletes_every_backing_it_kept()
     {
         using var h = new TestHarness();

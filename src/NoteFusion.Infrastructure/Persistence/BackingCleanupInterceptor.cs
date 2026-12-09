@@ -11,7 +11,7 @@ namespace NoteFusion.Infrastructure.Persistence;
 /// owner's delete, a Save replacing the filed copy, an account closing), its stored backing is deleted once that
 /// delete commits; and a closed account's whole backing folder goes with the <see cref="User"/>, a file whose own
 /// delete once failed included. One place, as <see cref="WorkSignalInterceptor"/> is for the loops, so no delete path
-/// can forget it. A backing a Save hands over to the new copy (<see cref="Transcription.TakePlaybackFrom"/>) is no
+/// can forget it. A backing or groove a Save hands over to the new copy (<see cref="Transcription.TakePlaybackFrom"/>) is no
 /// longer the old row's, and stays.
 /// </summary>
 /// <remarks>

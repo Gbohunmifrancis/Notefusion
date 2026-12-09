@@ -129,6 +129,14 @@ public class MusicSong : BaseEntity
     /// </summary>
     public void ForgetAudio() => AudioKey = null;
 
+    /// <summary>The song's filed sheet was replaced by its owner's Save: the kept sheet is the song's now.</summary>
+    public void MoveSaved(Guid savedId)
+    {
+        if (SavedId is null)
+            throw new InvalidOperationException("A song with no sheet has none to move.");
+        SavedId = Guard.AgainstEmpty(savedId);
+    }
+
     /// <summary>A worker takes the song for one more try.</summary>
     public void Claim(DateTime utcNow)
     {
