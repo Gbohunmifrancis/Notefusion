@@ -939,3 +939,63 @@ async def submit_score_transcription(
         tmp_path.unlink(missing_ok=True)
         raise
     return SubmitResponse(job_id=job_id)
+
+
+GROOVE_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+@router.post("/groove/fit", summary="Fit a generated percussion loop to an exact tempo, in whole bars, as an MP3")
+async def fit_groove(audio: UploadFile = File(...), tempo: int = Form(...), meter: str = Form("4/4")):
+    """Synchronous and in the threadpool, like ``/identify`` (it shares its slots): the loop's beats are tracked, a
+    loop more than 8% off ``tempo`` is a 422 ``{"code": "groove_off_tempo"}``, else ``atempo`` stretches it to exactly
+    ``tempo`` and it is cut from the first downbeat to a whole number of bars (``app/pipeline/groove.py``)."""
+    from fastapi.responses import JSONResponse, Response
+
+    from app.pipeline import groove
+
+    if not 40 <= tempo <= 220:
+        raise HTTPException(422, "tempo must be between 40 and 220.")
+    if meter not in groove.BEATS_PER_BAR:
+        raise HTTPException(422, "meter must be 4/4 or 3/4.")
+    suffix = Path(audio.filename or "loop.mp3").suffix.lower()
+    if suffix not in ACCEPTED_SUFFIXES:
+        raise HTTPException(415, f"Unsupported audio format '{suffix}'.")
+    with tempfile.NamedTemporaryFile(prefix=TEMP_PREFIX, suffix=suffix, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+        written = 0
+        while chunk := await audio.read(1024 * 1024):
+            written += len(chunk)
+            if written > GROOVE_MAX_UPLOAD_BYTES:
+                tmp.close()
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(413, "That loop is too large.")
+            tmp.write(chunk)
+    if written == 0:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(422, "Empty audio upload.")
+    try:
+        try:
+            fitted = await run_in_threadpool(_fit_groove, tmp_path, tempo, meter)
+        except _IdentifyBusy:
+            raise HTTPException(503, IDENTIFY_BUSY_MESSAGE, headers={"Retry-After": str(IDENTIFY_BUSY_RETRY_SECONDS)})
+        except groove.OffTempo as ex:
+            logger.info("groove_fit outcome=off_tempo measured=%.1f asked=%d", ex.measured, tempo)
+            return JSONResponse({"code": "groove_off_tempo", "measured": round(ex.measured, 1)}, status_code=422)
+        except groove.GrooveError as ex:
+            return JSONResponse({"code": "groove_unreadable", "message": str(ex)}, status_code=422)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return Response(content=fitted.mp3, media_type="audio/mpeg", headers={
+        "X-Groove-Bars": str(fitted.bars), "X-Groove-Seconds": f"{fitted.seconds:.4f}",
+        "X-Groove-Measured-Bpm": f"{fitted.measured_bpm:.2f}"})
+
+
+def _fit_groove(path: Path, tempo: int, meter: str):
+    from app.pipeline import groove
+
+    if not _identify_slots.acquire(timeout=settings.identify_wait_seconds):
+        raise _IdentifyBusy()
+    try:
+        return groove.fit(str(path), tempo, meter)
+    finally:
+        _identify_slots.release()
