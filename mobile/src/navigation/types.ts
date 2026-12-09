@@ -41,6 +41,8 @@ export type ResultParams = {
    * fresh result knows it from `result.source`.
    */
   fromLink?: boolean;
+  /** A sheet read from a song NoteFusion wrote (Write a song): its band is never offered as a file. */
+  writtenSong?: boolean;
   /** Who a saved song is by, as the sheet keeps it: its PDF prints "By …" (`lib/pdfCredit`). */
   artist?: string | null;
   /**

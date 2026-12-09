@@ -303,6 +303,9 @@ public static class MusicDependencyInjection
         services.AddSingleton(ElevenLabsSettings.Resolve(configuration));
         services.AddSingleton(MusicSettingsResolver.Resolve(configuration));
         services.AddHttpClient<IMusicGenerator, ElevenLabsMusicClient>().AddOutboundResilience(OutboundResilience.ElevenLabs);
+        // The worker that carries each song and groove through its paid steps (MusicWork); idle while music is off. A stop
+        // waits for a compose on the wire (the Api raises the host's ShutdownTimeout to MusicWork.ShutdownTimeout).
+        services.AddHostedService<MusicWorker>();
         return services;
     }
 }

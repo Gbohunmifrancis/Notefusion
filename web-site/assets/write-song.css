@@ -1,0 +1,54 @@
+/* Write a song (/app?view=write; assets/write-song-view.js). Phone first, in the app's own tokens (light and dark). */
+#write-root { display: grid; gap: 16px; }
+.ws-gate h2, .ws-stages h2 { margin: 0 0 8px; font-size: 1.125rem; }
+.ws-gate p { margin: 0; color: var(--copy); line-height: 1.55; }
+.ws-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.ws-actions .btn { min-height: 44px; }
+
+.ws-form { display: grid; gap: 4px; }
+.ws-form textarea, .ws-form input[type=text] { width: 100%; font-size: 16px; }
+.ws-allowance { margin: 0 0 10px; display: inline-flex; align-self: start; justify-self: start; padding: 4px 10px; border-radius: 999px; background: var(--wash); font-size: 0.85rem; font-weight: 600; color: var(--copy); }
+.ws-words { margin: 6px 0 2px; }
+.ws-words summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--blue); }
+.ws-words textarea { margin-top: 4px; }
+.ws-row { display: grid; gap: 6px; margin-top: 12px; }
+.ws-label { font-size: 0.875rem; font-weight: 600; color: var(--ink); }
+.ws-seg { display: flex; width: 100%; }
+.ws-seg button { flex: 1; min-height: 44px; padding: 0 6px; }
+.ws-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--copy); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.ws-chip[aria-pressed=true] { border-color: var(--blue); background: var(--blue); color: #fff; }
+.ws-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ws-style-text { margin-top: 4px; }
+.ws-alert { margin-top: 12px; }
+.ws-send { width: 100%; min-height: 48px; margin-top: 18px; }
+.ws-note { margin: 10px 0 0; font-size: 0.875rem; line-height: 1.45; color: var(--muted); }
+
+.ws-steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.ws-steps li { position: relative; padding-left: 30px; min-height: 22px; line-height: 22px; color: var(--muted); }
+.ws-steps li::before { content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line-strong); box-sizing: border-box; }
+.ws-steps li.is-done { color: var(--copy); }
+.ws-steps li.is-done::before { border-color: var(--success); background: var(--success); }
+.ws-steps li.is-now { color: var(--ink); font-weight: 600; }
+.ws-steps li.is-now::before { border-color: var(--blue); border-top-color: transparent; animation: ws-spin 0.9s linear infinite; }
+@keyframes ws-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ws-steps li.is-now::before { animation: none; border-top-color: var(--blue); } }
+.ws-stages.is-failed p { margin: 0; color: var(--copy); line-height: 1.55; }
+
+.ws-songs h2 { margin: 4px 2px 8px; font-size: 0.8125rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ws-song-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.ws-song-list li { display: flex; align-items: center; gap: 8px; padding-right: 14px; border-top: 1px solid var(--line); }
+.ws-song-list li:first-child { border-top: 0; }
+.ws-song { flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.ws-song.is-static { display: flex; align-items: center; cursor: default; color: var(--copy); }
+.ws-song-stage { flex: none; font-size: 0.8125rem; color: var(--muted); }
+
+@media (min-width: 641px) {
+  .ws-row { grid-template-columns: 140px 1fr; align-items: center; }
+  .ws-row-wrap { align-items: start; }
+  .ws-row-wrap .ws-label { padding-top: 12px; }
+  .ws-style-text { grid-column: 2; }
+  .ws-seg { width: auto; display: inline-flex; justify-self: start; }
+  .ws-seg button { flex: none; padding: 0 14px; }
+  .ws-send { width: auto; justify-self: start; padding: 0 24px; }
+}

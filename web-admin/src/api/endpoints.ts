@@ -80,6 +80,7 @@ import type {
   WhatsAppThreadMessage,
   ActivityFeedFilters,
   ActivityInsights,
+  MusicAnalytics,
   NotesAnalytics,
   NotesDeclined,
   NotesFlag,
@@ -640,6 +641,10 @@ export const getGrowth = (from?: string, to?: string, signal?: AbortSignal) =>
 /** The Unpaid checkouts page: every checkout opened and not paid, with the person, what the page saw and their answer. */
 export const getUnpaidCheckouts = (from?: string, to?: string, signal?: AbortSignal) =>
   request<UnpaidCheckouts>(`/api/admin/analytics/unpaid-checkouts${query({ from, to })}`, signal ? { signal } : {});
+
+/** The Music page: songs and grooves a day, by style and language, failures, ElevenLabs credits, trial against Pro (aggregates only). */
+export const getMusicAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>
+  request<MusicAnalytics>(`/api/admin/analytics/music${query({ from, to })}`, signal ? { signal } : {});
 
 /** The Notes page: conversations, turns, credits, token cost and cost per credit over a window (numbers only). */
 export const getNotesAnalytics = (from?: string, to?: string, signal?: AbortSignal) =>

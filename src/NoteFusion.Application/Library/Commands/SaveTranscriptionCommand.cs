@@ -156,6 +156,19 @@ public sealed class SaveTranscriptionCommandHandler : IRequestHandler<SaveTransc
             else
                 await KeepRecordingFactsAsync(transcription, userId, request.SourceJobId, cancellationToken);
             _db.Transcriptions.RemoveRange(kept);
+            // A groove made (or being made) for the filed copy, and the written song it was filed for, belong to this one now:
+            // the groove's step keeps it on this sheet, and deleting this sheet takes the song's recording.
+            if (kept.Count > 0)
+            {
+                var replaced = kept.Select(k => k.Id).ToList();
+                foreach (var groove in await _db.MusicGrooves
+                             .Where(g => g.UserId == userId && replaced.Contains(g.TranscriptionId)).ToListAsync(cancellationToken))
+                    groove.MoveTo(transcription.Id);
+                foreach (var written in await _db.MusicSongs
+                             .Where(s => s.UserId == userId && s.SavedId != null && replaced.Contains(s.SavedId.Value))
+                             .ToListAsync(cancellationToken))
+                    written.MoveSaved(transcription.Id);
+            }
         }
         // A result transposed in the client before this Save (the stateless transpose) says how far it moved, so the
         // backing knows it no longer matches the notes; a client that does not say keeps what the filed copy knew.

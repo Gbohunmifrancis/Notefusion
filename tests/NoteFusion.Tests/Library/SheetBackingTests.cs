@@ -8,6 +8,7 @@ using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library.Commands;
 using NoteFusion.Application.Library.Queries;
 using NoteFusion.Application.Me.Commands;
+using NoteFusion.Application.Music;
 using NoteFusion.Application.Transcriptions;
 using NoteFusion.Application.Transcriptions.Commands;
 using NoteFusion.Application.Transcriptions.Dtos;
@@ -65,6 +66,30 @@ public class SheetBackingTests
             .Handle(new GetLibraryQuery(), default)).Value);
         Assert.True(row.HasBacking);
         Assert.Null(row.BeatTimesSec);
+    }
+
+    [Fact]
+    public async Task A_written_songs_job_and_sheet_say_so_with_the_song_and_an_uploads_do_not()
+    {
+        using var h = new TestHarness();
+        var (user, job) = await SeedAsync(h, TranscriptionJobKind.Song);
+        var songId = Guid.NewGuid();
+        job.MarkMusicSong(songId);
+        await h.Db.SaveChangesAsync();
+
+        // Write a song's reading: its band and recording are the music partner's, which the clients never hand out unasked.
+        var read = await Poll(h, user, Worker(job, Result()), job);
+        Assert.Equal((true, (Guid?)songId), (read.Value.WrittenSong, read.Value.MusicSongId));
+        var sheet = await GetSheet(h, user, read.Value.SavedId!.Value);
+        Assert.Equal((true, (Guid?)songId), (sheet.WrittenSong, sheet.MusicSongId));
+
+        // Anyone's own upload is not one.
+        using var other = new TestHarness();
+        var (ada, upload) = await SeedAsync(other, TranscriptionJobKind.Song);
+        var plain = await Poll(other, ada, Worker(upload, Result()), upload);
+        Assert.Equal((false, (Guid?)null), (plain.Value.WrittenSong, plain.Value.MusicSongId));
+        var plainSheet = await GetSheet(other, ada, plain.Value.SavedId!.Value);
+        Assert.Equal((false, (Guid?)null), (plainSheet.WrittenSong, plainSheet.MusicSongId));
     }
 
     [Fact]
@@ -418,6 +443,89 @@ public class SheetBackingTests
     }
 
     [Fact]
+    public async Task Deleting_a_written_songs_sheet_deletes_its_recording_and_keeps_the_songs_row()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        var sheet = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
+        var recording = song.AudioKey!;
+        Assert.True((await SongAudio(h, user, song.Id)).IsSuccess);
+        h.Db.ChangeTracker.Clear(); // the filing moved the song on in the database (ExecuteUpdate); a request starts afresh
+
+        var deleted = await new DeleteTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id))
+            .Handle(new DeleteTranscriptionCommand(sheet.Id), default);
+
+        Assert.True(deleted.IsSuccess);
+        Assert.Contains(recording, h.Backing.Deleted);
+        Assert.False(h.Backing.Files.ContainsKey(recording));
+        var kept = await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id);
+        Assert.Null(kept.AudioKey);
+        Assert.Equal(MusicStatus.Done, kept.Status); // still counted
+        Assert.Equal("MUSIC_NOT_FOUND", (await SongAudio(h, user, song.Id)).Error.Code);
+    }
+
+    [Fact]
+    public async Task A_save_replacing_a_written_songs_filed_sheet_keeps_its_recording()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        h.Db.ChangeTracker.Clear();
+
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
+            new SaveTranscriptionCommand("Praise the Lord", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
+                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95), new NoteEventDto(69, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
+
+        Assert.True(saved.IsSuccess);
+        Assert.NotNull((await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).AudioKey);
+        Assert.True((await SongAudio(h, user, song.Id)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_save_replacing_the_filed_copy_keeps_its_groove_and_the_rows_follow_the_kept_sheet()
+    {
+        using var h = new TestHarness();
+        var (user, job, song) = await SeedWrittenSongAsync(h);
+        await Poll(h, user, Worker(job, Result()), job);
+        h.Db.ChangeTracker.Clear();
+        // A groove made on the fresh result's filed copy (the web's "Practice groove" before Save), paid for and counted.
+        var filed = await h.Db.Transcriptions.SingleAsync(t => t.UserId == user.Id);
+        var grooveKey = (await h.Backing.SaveAsync(user.Id, Mp3, default)).Value;
+        filed.KeepGroove(grooveKey, "highlife", 4, 96);
+        var groove = MusicGroove.Queue(user.Id, filed.Id, "highlife", null, 96, "4/4", "phone-a", h.Clock.UtcNow);
+        groove.Claim(h.Clock.UtcNow);
+        groove.Finish(grooveKey, 4, h.Clock.UtcNow);
+        h.Db.MusicGrooves.Add(groove);
+        await h.Db.SaveChangesAsync();
+        Assert.Equal(filed.Id, (await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).SavedId);
+        h.Db.ChangeTracker.Clear();
+
+        var saved = await new SaveTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id), h.QuotaGate, h.Clock).Handle(
+            new SaveTranscriptionCommand("Praise the Lord", "G major", 96, "4/4", "<score-partwise version=\"4.0\" />",
+                [new NoteEventDto(67, 0, 1, 1, "d", "", 0.95), new NoteEventDto(69, 1, 1, 2, "r", "", 0.95)], 0.9, job.JobId), default);
+
+        Assert.True(saved.IsSuccess);
+        var sheet = await h.Db.Transcriptions.AsNoTracking().SingleAsync(t => t.UserId == user.Id);
+        Assert.NotEqual(filed.Id, sheet.Id);
+        Assert.Equal(grooveKey, sheet.GrooveKey);
+        Assert.Equal("highlife", sheet.GrooveFeel);
+        Assert.Equal(4, sheet.GrooveBars);
+        Assert.Equal(96, sheet.GrooveBpm);
+        Assert.DoesNotContain(grooveKey, h.Backing.Deleted);
+        Assert.True(h.Backing.Files.ContainsKey(grooveKey));
+        Assert.Equal(sheet.Id, (await h.Db.MusicGrooves.AsNoTracking().SingleAsync(g => g.Id == groove.Id)).TranscriptionId);
+        Assert.Equal(sheet.Id, (await h.Db.MusicSongs.AsNoTracking().SingleAsync(s => s.Id == song.Id)).SavedId);
+
+        // Deleting the kept sheet now lets the song's recording and the groove go with it.
+        h.Db.ChangeTracker.Clear();
+        Assert.True((await new DeleteTranscriptionCommandHandler(h.Db, new StubCurrentUser(user.Id))
+            .Handle(new DeleteTranscriptionCommand(sheet.Id), default)).IsSuccess);
+        Assert.Contains(grooveKey, h.Backing.Deleted);
+        Assert.Contains(song.AudioKey!, h.Backing.Deleted);
+    }
+
+    [Fact]
     public async Task Closing_the_account_deletes_every_backing_it_kept()
     {
         using var h = new TestHarness();
@@ -486,6 +594,24 @@ public class SheetBackingTests
         await h.Db.SaveChangesAsync();
         return (user, job);
     }
+
+    /// <summary>A song NoteFusion wrote, composed (its recording stored) and being read as <c>job-1</c>.</summary>
+    private static async Task<(User User, TranscriptionJob Job, MusicSong Song)> SeedWrittenSongAsync(TestHarness h)
+    {
+        var (user, job) = await SeedAsync(h, TranscriptionJobKind.Song);
+        var song = MusicSong.Queue(user.Id, "{\"idea\":\"praise\"}", "phone-a", h.Clock.UtcNow);
+        song.Plan("{}", "Praise the Lord");
+        song.Compose((await h.Backing.SaveAsync(user.Id, Mp3, default)).Value, "[]", null);
+        song.Read(job.JobId);
+        h.Db.MusicSongs.Add(song);
+        job.MarkMusicSong(song.Id);
+        await h.Db.SaveChangesAsync();
+        return (user, job, song);
+    }
+
+    private static Task<Result<MusicAudio>> SongAudio(TestHarness h, User user, Guid songId)
+        => new GetMusicAudioQueryHandler(h.Db, new StubCurrentUser(user.Id), h.Backing, new MusicSettings { Enabled = true })
+            .Handle(new GetMusicAudioQuery(songId, false), default);
 
     private static ITranscriptionApi Worker(TranscriptionJob job, TranscriptionResultDto result)
     {

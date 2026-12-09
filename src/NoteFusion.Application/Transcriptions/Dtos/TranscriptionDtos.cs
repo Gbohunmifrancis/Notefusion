@@ -101,6 +101,12 @@ public sealed record TranscribeOptions
     /// </summary>
     public double? PageConfidence { get; init; }
 
+    /// <summary>
+    /// A written song's words as they were sung (JSON list of <c>{word, start_ms, end_ms}</c>), laid under the notes in place of
+    /// the words the worker would hear: sent as <c>known_words</c>. Null for anything else.
+    /// </summary>
+    public string? KnownWords { get; init; }
+
     /// <summary>The furthest a keyboard's transpose setting goes either way, in semitones.</summary>
     public const int MaxKeyboardTranspose = 11;
 
@@ -489,4 +495,9 @@ public sealed record TranscriptionJobDto(
     // Pay per song: a website visitor's take, whose sheet waits for an account to claim it (status, stage and place only).
     // Left out of every other answer.
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    bool? Hidden = null);
+    bool? Hidden = null,
+    // Write a song: the job read a song NoteFusion wrote (TranscriptionJob.MusicSongId), whose recording and band are the
+    // music partner's, never handed out as files unless GET /api/music says allowDownload. MusicSongId names the song
+    // (its recording: GET /api/music/songs/{id}/audio). Set on the owner's job read only.
+    bool WrittenSong = false,
+    Guid? MusicSongId = null);

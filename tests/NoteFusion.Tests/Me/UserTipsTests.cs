@@ -224,6 +224,24 @@ public class UserTipsTests
         Assert.Equal((true, later.Key), (on.Enabled, on.Tip!.Key));
     }
 
+    [Fact]
+    public async Task A_written_songs_failed_reading_is_never_the_failed_take_tip()
+    {
+        using var h = new TestHarness(Now);
+        var ada = User.Create("Ada Obi", "ada@example.com", "hash", Now.AddDays(-20));
+        h.Db.Users.Add(ada);
+        var take = TranscriptionJob.Record("job-take", ada.Id, Now.AddHours(-3), "phone-a");
+        take.Settle("{}", Now.AddHours(-3));
+        var reading = TranscriptionJob.Record("job-song", ada.Id, Now.AddHours(-1), "phone-a");
+        reading.MarkMusicSong(Guid.NewGuid());
+        reading.Settle(null, Now.AddHours(-1), "MUSIC_READ_FAILED");
+        h.Db.TranscriptionJobs.AddRange(take, reading);
+        await h.Db.SaveChangesAsync();
+
+        var tip = (await Tips(h, ada).Handle(new GetMyTipQuery(), default)).Value.Tip;
+        Assert.False(tip?.Key.StartsWith("failed:", StringComparison.Ordinal) ?? false);
+    }
+
     private static UserTipHandlers Tips(TestHarness h, User user, WhatsAppSettings? whatsApp = null)
         => new(h.Db, new StubCurrentUser(user.Id, UserRole.User), h.Clock, new StubDeviceFingerprint(StubDeviceFingerprint.OwnPhone(user.Id)),
             new AdvisorDriversCache(), whatsApp ?? WhatsAppOn);

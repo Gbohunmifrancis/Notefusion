@@ -99,6 +99,27 @@ public class FailedTranscriptionEmailTests
     }
 
     [Fact]
+    public async Task A_written_songs_failed_reading_is_not_a_recording_and_gets_no_tips()
+    {
+        using var h = new TestHarness(Now);
+        var user = Seed(h);
+        var reading = TranscriptionJob.Record("job-song", user.Id, Now);
+        reading.MarkMusicSong(Guid.NewGuid());
+        reading.Settle(null, Now.AddMinutes(1));
+        h.Db.TranscriptionJobs.Add(reading);
+        h.Db.SaveChanges();
+
+        h.Clock.UtcNow = Now.AddHours(1);
+        Assert.Equal(0, await Run(h));
+        Assert.Empty(h.Email.Sent);
+
+        // Their own recording failing is still told.
+        Job(h, user, Now.AddHours(1), failed: true);
+        h.Clock.UtcNow = Now.AddHours(2);
+        Assert.Equal(1, await Run(h));
+    }
+
+    [Fact]
     public async Task A_pro_account_is_told_its_allowance_is_untouched()
     {
         using var h = new TestHarness(Now);

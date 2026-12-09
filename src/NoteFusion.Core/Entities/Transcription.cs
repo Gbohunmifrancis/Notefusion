@@ -248,8 +248,9 @@ public class Transcription : BaseEntity
 
     /// <summary>
     /// Takes over what the copy the server filed for the same job knew of the recording — its beat clock, whether it
-    /// came from a link, how far it has been transposed, and its backing, which moves here: the filed copy is about
-    /// to be replaced by this one (a Save), and the backing must outlive it.
+    /// came from a link, how far it has been transposed, and its backing and practice groove, which move here: the filed
+    /// copy is about to be replaced by this one (a Save), and both files must outlive it (they were made, and the groove
+    /// paid for). The filed copy is left naming neither, so its delete takes neither file.
     /// </summary>
     public void TakePlaybackFrom(Transcription filed)
     {
@@ -261,6 +262,11 @@ public class Transcription : BaseEntity
         Artist ??= filed.Artist;
         BackingKey = filed.BackingKey;
         filed.BackingKey = null;
+        if (filed.GrooveKey is not null)
+        {
+            (GrooveKey, GrooveFeel, GrooveBars, GrooveBpm) = (filed.GrooveKey, filed.GrooveFeel, filed.GrooveBars, filed.GrooveBpm);
+            (filed.GrooveKey, filed.GrooveFeel, filed.GrooveBars, filed.GrooveBpm) = (null, null, null, null);
+        }
     }
 
     public void SetLyrics(string lyrics) => Lyrics = Guard.NotNull(lyrics).Trim();

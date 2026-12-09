@@ -38,7 +38,7 @@ export const OSMD = {
 /** Cache-busting versions for the hand-written assets the generated pages load (/assets is cached a week). */
 export const ASSET_VERSION = { siteAds: 2, blogCss: 16, sitePagesCss: 7, hymnJs: 3, hymnsIndexJs: 6, choirJs: 8, track: 10, consentJs: 2, supportJs: 11, themeBoot: 3, siteTheme: 3, keysCss: 1, blogJs: 1, blogTrack: 2, recorderJs: 10, backJs: 1, recorderCss: 5, hymnIdentifyJs: 6, hymnIdentifyCss: 4, seasonJs: 6,
   // The home page's try box on the tool pages (lib/render-tools.mjs): the same files at the same versions as web-site/index.html loads.
-  homeCss: 9, previewJs: 23, songlinkJs: 10, rangepickerJs: 1, rangepickerCss: 4, meterJs: 1, toolsCss: 3 };
+  homeCss: 10, previewJs: 23, songlinkJs: 10, rangepickerJs: 1, rangepickerCss: 4, meterJs: 1, toolsCss: 3 };
 
 /**
  * NoteFusion's WhatsApp chat (Meta's Cloud API; the API's Application/WhatsApp answers it). The owner's rule: link and QR
@@ -53,3 +53,11 @@ export const WHATSAPP_PATH = "/whatsapp";
 
 /** The call to action every post and hymn page ends with. */
 export const APP_URL = "/app";
+
+/**
+ * Whether Write a song and Practice grooves are open (the API's `Music__Enabled`, deploy variable `MUSIC_ENABLED`). The
+ * static pages cannot ask the API, so every line they print about them (the tool pages and their FAQ, the home strip, the
+ * guide, llms-full.txt) says "coming soon to Pro" while this is false, never a date. Switching on is `MUSIC_ENABLED=true`
+ * and this set to true, then a rebuild; the web app's lines ask `GET /api/music` themselves.
+ */
+export const MUSIC_OPEN = false;

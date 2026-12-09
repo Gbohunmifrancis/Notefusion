@@ -107,12 +107,23 @@ public interface ITranscriptionApi
     /// </summary>
     Task<Result<RenderedAudio>> RenderPartAsync(PartRenderRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult<Result<RenderedAudio>>(Errors.TranscriptionErrors.ServiceUnavailable);
+
+    /// <summary>
+    /// POST /v1/groove/fit: a generated percussion loop stretched to exactly <paramref name="bpm"/> and cut to whole bars of
+    /// <paramref name="meter"/>. A loop more than 8% off is <see cref="Music.MusicErrors.GrooveOffTempo"/>, one the worker cannot
+    /// read <see cref="Music.MusicErrors.GrooveUnreadable"/>; a worker that does not answer is a network error.
+    /// </summary>
+    Task<Result<FittedGroove>> FitGrooveAsync(byte[] mp3, int bpm, string meter, CancellationToken ct)
+        => Task.FromResult<Result<FittedGroove>>(Errors.TranscriptionErrors.ServiceUnavailable);
 }
 
 /// <summary>
 /// What <see cref="ITranscriptionApi.RenderPartAsync"/> plays: each voice's notes as <c>[pitchMidi, startBeat, durBeats]</c>
 /// rows, each voice's level (0–1; a voice left out is silent), the count-in, and the speed (1 or 0.75 as the web's tracks).
 /// </summary>
+/// <summary>A practice groove fitted to its tempo: the MP3, its whole bars and its length.</summary>
+public sealed record FittedGroove(byte[] Mp3, int Bars, double Seconds);
+
 public sealed record PartRenderRequest(
     int Tempo,
     string TimeSignature,

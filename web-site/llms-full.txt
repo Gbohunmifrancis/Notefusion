@@ -12,9 +12,11 @@
 - For choirs: alto, tenor and bass written under a tune on request, or a choir recording read part by part; "Learn my part" plays your line loud and the others soft.
 - Hymns: 2,500+ public-domain hymns and 500+ hymn tunes written out in Tonic Solfa with staff notation and words at https://notefusion.studio/hymns, each with a free PDF, and a "hum to find a hymn" search at https://notefusion.studio/hymns/identify.
 - Christmas carols: free Tonic Solfa, staff notation, words and printable PDFs at https://notefusion.studio/hymns/occasions/christmas (including Silent Night, Joy to the World, Hark! The Herald Angels Sing, O Come All Ye Faithful, Away in a Manger, The First Noel). Silent Night's soprano, alto, tenor and bass parts are free; the Christmas carol pack holds SATB parts and part-highlighted rehearsal tracks for 20 carols at https://notefusion.studio/app?view=carols.
+- Write a song (coming soon to Pro, not open yet, https://notefusion.studio/tools/write-a-song): describe a song or give its words, in English or Yoruba, choose a style, voice, pace, length and 4/4 or 3/4; it is sung by one solo voice over a band (made with AI, by ElevenLabs Music; Claude drafts the words when none are given), and NoteFusion writes it down in Tonic Solfa and staff with soprano, alto, tenor and bass, the band kept as its backing. When it opens: Pro 10 songs a month; a free account one song to try, once. No date is set.
+- Practice grooves (coming soon to Pro, not open yet, https://notefusion.studio/tools/practice-grooves): a percussion-only loop in a chosen feel (Highlife, Afrobeats, Afro gospel, Jùjú, Church 3/4, Simple kit, Brushes ballad, or described), made at a sheet's tempo, cut to whole bars and played on the sheet's own beats. When it opens: Pro 30 a month; a free account one to try, once.
 - Practice: a sight-singing path, scales, intervals, rhythm and pitch matching, with singing marked note by note.
 - Free: the first 30 seconds on the website need no account. A free account gets 1 transcription with everything Pro has, then 1 a week of anything recorded or uploaded (its first minute), with no card.
-- Paid: Pro (monthly or yearly) for whole songs from links, fifteen-minute recordings, parts, every export and playback; one song can be bought on its own; a choir plan covers a director and 25 singers.
+- Paid: Pro (monthly or yearly) for whole songs from links, six-minute recordings, parts, every export and playback; one song can be bought on its own; a choir plan covers a director and 25 singers.
 - Made for: choir directors, worship teams, music teachers, singers and instrumentalists who read Tonic Solfa, notably church choirs in Nigeria, Ghana and across Africa, and in the UK.
 - Contact: hello@notefusion.studio. On X: @NoteFusion.
 
@@ -27,6 +29,8 @@
 - Sheet music to Tonic Solfa (free): https://notefusion.studio/tools/sheet-music-to-tonic-solfa
 - Tonic Solfa of worship songs (free): https://notefusion.studio/tools/tonic-solfa-of-worship-songs
 - Backing track maker (Pro): https://notefusion.studio/tools/backing-track-maker
+- Write a song (Pro): https://notefusion.studio/tools/write-a-song
+- Practice grooves (Pro): https://notefusion.studio/tools/practice-grooves
 
 ## What is Tonic Solfa?
 https://notefusion.studio/guides/what-is-tonic-solfa
@@ -166,6 +170,8 @@ What this table says of each other app comes from its own listing or website (Si
 Side by side, one at a time: NoteFusion and Sing2Notes (https://notefusion.studio/compare/sing2notes-alternative), NoteFusion and Melody Scanner (https://notefusion.studio/compare/melody-scanner-alternative), NoteFusion and ScoreCloud (https://notefusion.studio/compare/scorecloud-alternative).
 What NoteFusion writes
 Every transcription comes back in movable-doh Tonic Solfa as a hymn book prints it, with the doh named (“Doh is G”), bars and beats, octave marks and chromatics, the staff notation under it, and a piano to play it back. It also holds public-domain hymns already written out in solfa with their words, writes alto, tenor and bass under a tune, and marks a singer's part as they sing it back.
+An app that writes a new song into solfa
+The apps above write down music that already exists. Coming soon to Pro, NoteFusion will also write a new song (https://notefusion.studio/tools/write-a-song): describe it or bring your own words, in English or Yorùbá, and it has one solo voice sing it over a band (the music is made with AI, by ElevenLabs Music), then writes that song down in Tonic Solfa and staff notation with alto, tenor and bass under the tune. It is not open yet; when it opens, a free account gets one song to try, and Pro also gets practice grooves (https://notefusion.studio/tools/practice-grooves): a percussion loop locked to the beats of any sheet.
 Without an app: Tonic Solfa on WhatsApp
 NoteFusion also answers on WhatsApp, on any phone. Send the NoteFusion chat (https://notefusion.studio/whatsapp) a voice note of a tune, a photo or PDF of sheet music, a YouTube, Spotify or Apple Music link, or a hymn's name, and it sends the Tonic Solfa back in the chat with a PDF of the sheet and a link to the full result. Type a voice part and a carol, such as “alto Silent Night”, and it sends that part as a practice track.
 

@@ -318,6 +318,7 @@ export function ResultScreen({ route, navigation }: Props) {
     guest,
     example,
     fromLink: savedFromLink,
+    writtenSong,
     artist: savedArtist,
     transposedBy: savedTransposedBy,
     openedFrom,
@@ -604,6 +605,7 @@ export function ResultScreen({ route, navigation }: Props) {
         title: committedTitle ?? initialTitle,
         proFeatures: j.proFeatures,
         access: j.access,
+        writtenSong: j.writtenSong === true || writtenSong || undefined,
         unsaved: awaitingSave || undefined,
         input: sentInput,
         mode: sentMode,
@@ -1091,7 +1093,7 @@ export function ResultScreen({ route, navigation }: Props) {
   const rows = backingRows({ ...backingFacts, gone: backingFile.state === "gone" });
   /** Export's "Download backing track": the account's own sheet that keeps one, never a guest's preview or the example. */
   const canDownloadBacking =
-    !guest && !example && backingDownloadable({ ...backingFacts, gone: backingFile.state === "gone" });
+    !guest && !example && backingDownloadable({ ...backingFacts, gone: backingFile.state === "gone", writtenSong: !!writtenSong });
   const retryBacking = backingFile.retry;
   const song: SongBacking | null = useMemo(
     () =>

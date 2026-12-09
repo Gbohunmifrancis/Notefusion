@@ -66,7 +66,8 @@ public sealed class EmailFailedTranscriptionTipsCommandHandler
         // so an old job a sweep only now closes is not news. A job that finished, or is still running, is not
         // a failure.
         var failures = await _db.TranscriptionJobs
-            .Where(j => j.ResultJson == null && j.SettledAtUtc != null && j.SettledAtUtc >= since && j.CreatedAtUtc >= since)
+            .Where(j => j.ResultJson == null && j.SettledAtUtc != null && j.SettledAtUtc >= since && j.CreatedAtUtc >= since
+                        && j.MusicSongId == null)
             .GroupBy(j => j.UserId)
             .Select(g => new { UserId = g.Key, FailedAt = g.Max(j => j.SettledAtUtc!.Value) })
             .ToListAsync(ct);

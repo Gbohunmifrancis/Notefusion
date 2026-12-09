@@ -792,6 +792,24 @@ seat or the pack's owner. At most 10 tracks a number a day, and each message cou
 the web's: the part asked for loud with the others at 0.3 (or all four even), after a bar of clicks, in the book's key
 at full speed, Ogg Opus 32 kbps mono (MP3, sent as an audio file, if the worker's ffmpeg had no Opus encoder).
 
+### 3.7 Write a song and practice grooves (ElevenLabs Music)
+
+Off until the owner switches it on, after ElevenLabs has confirmed the licence in writing. While it is off the API answers
+`MUSIC_OFF` on every route but the anonymous `GET /api/music` (`enabled: false`), the web app says "Coming soon", and every
+page and list that names it says "coming soon to Pro", never a date.
+
+To switch it on, all three, in this order:
+
+1. GitHub secret `ELEVENLABS_API_KEY` (`ElevenLabs__ApiKey`) set, and the repository variable `MUSIC_ENABLED=true`
+   (`Music__Enabled`, `ops/env/api.map`); deploy the API (`railway-deploy.yml` copies the settings).
+2. In the code, `MUSIC_OPEN = true` in `tools/blog/lib/site.mjs`, then `node tools/blog/build.mjs` and paste the home
+   strip again (`writeStrip()` into `web-site/index.html`; `tools/blog/tests/write-a-song.test.mjs` fails until they
+   match), and `web-site/llms.txt`'s two lines by hand. Deploy the website.
+3. Nothing for the web app's own lines (Pro's lists in `pricing.js` and `/app`, the account note): they read
+   `GET /api/music` and drop "coming soon" by themselves.
+
+`MUSIC_ALLOW_DOWNLOAD` stays off unless the licence allows handing the files out.
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

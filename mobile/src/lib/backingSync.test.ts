@@ -212,6 +212,9 @@ test("the backing downloads only from a sheet that keeps it: the owner's own upl
   assert.equal(backingDownloadable({ ...UPLOAD, fromLink: true, reopened: true }), false);
   assert.equal(backingDownloadable({ ...UPLOAD, available: false }), false);
   assert.equal(backingDownloadable({ ...UPLOAD, gone: true }), false);
+  // A written song's band (Write a song) is the music partner's: never a file on the phone.
+  assert.equal(backingDownloadable({ ...UPLOAD, writtenSong: true }), false);
+  assert.equal(backingDownloadable({ ...UPLOAD, writtenSong: false }), true);
 });
 
 test("the Transpose panel warns before moving a sheet with backing, but not on the way back to its key", () => {

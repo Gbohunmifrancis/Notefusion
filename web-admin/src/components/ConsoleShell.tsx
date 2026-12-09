@@ -75,6 +75,7 @@ const NAV_GROUPS: { key: string; label: string; items: NavEntry[] }[] = [
       { to: "/listen", label: "Listen anywhere" },
       { to: "/whatsapp", label: "WhatsApp" },
       { to: "/notes", label: "Notes" },
+      { to: "/music", label: "Music" },
       { to: "/engine", label: "Engine feedback" },
       { to: "/hymns", label: "Hymns recognised" },
     ],

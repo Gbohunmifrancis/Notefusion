@@ -3,12 +3,12 @@ using NoteFusion.Core.Entities;
 namespace NoteFusion.Application.Music;
 
 /// <summary>
-/// <c>POST /api/music/songs</c>: what to write. <c>Words</c> (at most 2,000 characters) or the idea is enough; with no words Claude
-/// writes them from <c>Idea</c> (3 to 500 characters) in <c>Language</c> ("en" or "yo"). <c>Style</c> is a preset id
+/// <c>POST /api/music/songs</c>: what to write. <c>Words</c> (at most 2,000 characters) or the idea is enough, so either may be left
+/// out (null reads as ""); with no words Claude writes them from <c>Idea</c> (3 to 500 characters) in <c>Language</c> ("en" or "yo"). <c>Style</c> is a preset id
 /// (<see cref="MusicPresets.SongStyles"/>) or "custom" with <c>StyleText</c> (at most 200 characters).
 /// </summary>
 public sealed record SongRequestDto(
-    string? Words, string Idea, string Language, string Style, string? StyleText, string Voice, string Pace, string Length, string Meter)
+    string? Words, string? Idea, string Language, string Style, string? StyleText, string Voice, string Pace, string Length, string Meter)
 {
     public const int WordsMax = 2000, IdeaMin = 3, IdeaMax = 500, StyleTextMax = 200;
 
@@ -62,6 +62,23 @@ public sealed record MusicSongDto(
         MusicStatus.Composed or MusicStatus.Reading => "reading",
         MusicStatus.Done => "ready",
         _ => "failed",
+    };
+}
+
+/// <summary>
+/// A groove as its owner follows it (<c>GET /api/music/grooves/{id}</c>): <c>Stage</c> is making, ready or failed; <c>Error</c> the
+/// code a failed one gave. Once ready, the sheet's own read carries the groove.
+/// </summary>
+public sealed record MusicGrooveDto(Guid Id, string Status, string Stage, string? Error)
+{
+    public static MusicGrooveDto Of(MusicGroove groove) => new(
+        groove.Id, groove.Status.ToString().ToLowerInvariant(), StageOf(groove.Status), groove.FailureCode);
+
+    public static string StageOf(MusicStatus status) => status switch
+    {
+        MusicStatus.Done => "ready",
+        MusicStatus.Failed => "failed",
+        _ => "making",
     };
 }
 

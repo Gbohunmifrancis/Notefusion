@@ -18,12 +18,15 @@ public sealed record MusicAudio(byte[] Mp3, bool Download);
 public sealed record GetMusicHomeQuery : IRequest<Result<MusicHomeDto>>;
 
 public sealed class GetMusicHomeQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings)
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings,
+    IMusicGenerator generator)
     : IRequestHandler<GetMusicHomeQuery, Result<MusicHomeDto>>
 {
     public async Task<Result<MusicHomeDto>> Handle(GetMusicHomeQuery request, CancellationToken ct)
     {
-        var enabled = MusicRequests.ReadOff(settings) is null;
+        // Open only while a request could be taken (the switch on and ElevenLabs set up), so the clients say Coming soon
+        // rather than show a form Send would refuse; what was made still plays through the read routes (ReadOff).
+        var enabled = MusicRequests.OffFor(settings, generator) is null;
         var pro = false;
         MusicBalance? balance = null;
         if (enabled && user.UserId is { } userId)
@@ -65,6 +68,24 @@ public sealed class GetMusicSongQueryHandler(
             return MusicRefusals.NotFound;
         var song = await db.MusicSongs.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.Id && s.UserId == userId, ct);
         return song is null ? MusicRefusals.NotFound : MusicSongDto.Of(song);
+    }
+}
+
+/// <summary><c>GET /api/music/grooves/{id}</c>: one of the caller's grooves, while it is made and after.</summary>
+public sealed record GetMusicGrooveQuery(Guid Id) : IRequest<Result<MusicGrooveDto>>;
+
+public sealed class GetMusicGrooveQueryHandler(
+    IApplicationDbContext db, ICurrentUser user, MusicSettings settings)
+    : IRequestHandler<GetMusicGrooveQuery, Result<MusicGrooveDto>>
+{
+    public async Task<Result<MusicGrooveDto>> Handle(GetMusicGrooveQuery request, CancellationToken ct)
+    {
+        if (MusicRequests.ReadOff(settings) is { } off)
+            return off;
+        if (user.UserId is not { } userId)
+            return MusicRefusals.NotFound;
+        var groove = await db.MusicGrooves.AsNoTracking().FirstOrDefaultAsync(g => g.Id == request.Id && g.UserId == userId, ct);
+        return groove is null ? MusicRefusals.NotFound : MusicGrooveDto.Of(groove);
     }
 }
 

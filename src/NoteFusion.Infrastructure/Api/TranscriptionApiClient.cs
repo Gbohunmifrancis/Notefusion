@@ -451,6 +451,9 @@ internal sealed partial class TranscriptionApiClient(
             form.Add(new StringContent("true"), "no_voice_as_chords");
         if (withMode && options.Instruments)
             form.Add(new StringContent("true"), "instruments");
+        // A written song's words, known exactly: the worker lays them under the notes instead of hearing them.
+        if (withMode && !string.IsNullOrWhiteSpace(options.KnownWords))
+            form.Add(new StringContent(options.KnownWords), "known_words");
         // The settings tuned from what users correct (EngineTuner); none until the first tuning, and the worker clamps them.
         if (withMode && tuning?.Current is { Count: > 0 } tuned)
             form.Add(new StringContent(System.Text.Json.JsonSerializer.Serialize(tuned)), "tuning");
@@ -699,6 +702,76 @@ internal sealed partial class TranscriptionApiClient(
         catch (Exception ex) when (OutboundFailure.IsUnanswered(ex, cancellationToken))
         {
             return Unreachable("Api.RenderPart", ex);
+        }
+    }
+
+    /// <summary>The largest fitted loop read back (a 30-second loop is well under 1 MB).</summary>
+    internal const int MaxGrooveBytes = 10 * 1024 * 1024;
+
+    public async Task<Result<FittedGroove>> FitGrooveAsync(byte[] mp3, int bpm, string meter, CancellationToken ct)
+    {
+        // A 30-second loop is decoded, measured and stretched in a few seconds; far longer is not answering.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(90));
+        try
+        {
+            using var form = new MultipartFormDataContent();
+            var audio = new ByteArrayContent(mp3);
+            audio.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("audio/mpeg");
+            form.Add(audio, "audio", "loop.mp3");
+            form.Add(new StringContent(bpm.ToString(System.Globalization.CultureInfo.InvariantCulture)), "tempo");
+            form.Add(new StringContent(meter), "meter");
+            using var response = await http.PostAsync("v1/groove/fit", form, timeout.Token);
+            if (response.StatusCode == System.Net.HttpStatusCode.UnprocessableEntity
+                && GrooveRefusal(await response.Content.ReadAsStringAsync(timeout.Token)) is { } refused)
+            {
+                logger.LogInformation("Groove fit refused: {Code}", refused.Code);
+                return refused;
+            }
+            if (!response.IsSuccessStatusCode)
+                return await RejectedAsync("Api.GrooveFit", response, ct);
+            if (response.Content.Headers.ContentLength > MaxGrooveBytes)
+                return TranscriptionErrors.ServiceUnavailable;
+            var bytes = await response.Content.ReadAsByteArrayAsync(timeout.Token);
+            if (bytes.Length == 0 || bytes.Length > MaxGrooveBytes
+                || !int.TryParse(Header(response, "X-Groove-Bars"), System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out var bars) || bars <= 0)
+                return TranscriptionErrors.ServiceUnavailable;
+            var seconds = double.TryParse(Header(response, "X-Groove-Seconds"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : 0;
+            return new FittedGroove(bytes, bars, seconds);
+        }
+        catch (HttpRequestException ex)
+        {
+            return Unreachable("Api.GrooveFit", ex);
+        }
+        catch (Exception ex) when (OutboundFailure.IsUnanswered(ex, ct))
+        {
+            return Unreachable("Api.GrooveFit", ex);
+        }
+    }
+
+    private static string? Header(HttpResponseMessage response, string name)
+        => response.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
+
+    /// <summary>The worker's <c>groove_off_tempo</c> or <c>groove_unreadable</c> answer as ours; null for any other 422.</summary>
+    internal static Error? GrooveRefusal(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("code", out var code))
+                return null;
+            return code.ValueKind != JsonValueKind.String ? null : code.GetString() switch
+            {
+                "groove_off_tempo" => NoteFusion.Application.Music.MusicErrors.GrooveOffTempo,
+                "groove_unreadable" => NoteFusion.Application.Music.MusicErrors.GrooveUnreadable,
+                _ => null,
+            };
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 

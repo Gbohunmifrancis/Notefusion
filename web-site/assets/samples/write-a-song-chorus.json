@@ -1,0 +1,232 @@
+{
+ "about": "The website's Write a song sample: an English chorus from NoteFusion's 8 December 2026 test, one solo voice made with ElevenLabs Music, read by NoteFusion's own engine (melody mode, voice separated from the band) on 9 December 2026. Notes, key, tempo and meter are the engine's, unedited; render-tools.mjs labels them with the solfa engine and shows the first 'bars'. The staff is the engine's MusicXML for those bars, engraved by the web app's OSMD (write-a-song-chorus-staff.svg).",
+ "title": "Praise the Lord, my soul, rejoice",
+ "words": [
+  "Praise the Lord, my soul, rejoice",
+  "Lift your hands and raise your voice"
+ ],
+ "recording": "/assets/samples/write-a-song-chorus.mp3",
+ "recordingSeconds": 50,
+ "staff": "/assets/samples/write-a-song-chorus-staff.svg",
+ "staffWidth": 613,
+ "staffHeight": 254,
+ "bars": 8,
+ "key": "G major",
+ "keyConfidence": 0.8,
+ "tempo": 96,
+ "time": "4/4",
+ "pickupBeats": 0.0,
+ "confidence": 0.73,
+ "notes": [
+  {
+   "pitchMidi": 67,
+   "startBeat": 0.0,
+   "durBeats": 3.0,
+   "solfa": "d",
+   "conf": 0.75
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 3.0,
+   "durBeats": 1.0,
+   "solfa": "d",
+   "conf": 0.94
+  },
+  {
+   "pitchMidi": 64,
+   "startBeat": 4.0,
+   "durBeats": 1.0,
+   "solfa": "l,",
+   "conf": 0.81
+  },
+  {
+   "pitchMidi": 64,
+   "startBeat": 6.75,
+   "durBeats": 0.5,
+   "solfa": "l,",
+   "conf": 0.66
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 7.25,
+   "durBeats": 0.75,
+   "solfa": "d",
+   "conf": 0.91
+  },
+  {
+   "pitchMidi": 62,
+   "startBeat": 8.0,
+   "durBeats": 3.25,
+   "solfa": "s,",
+   "conf": 0.93
+  },
+  {
+   "pitchMidi": 64,
+   "startBeat": 11.25,
+   "durBeats": 0.75,
+   "solfa": "l,",
+   "conf": 0.93
+  },
+  {
+   "pitchMidi": 62,
+   "startBeat": 12.0,
+   "durBeats": 1.25,
+   "solfa": "s,",
+   "conf": 0.81
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 16.0,
+   "durBeats": 3.0,
+   "solfa": "d",
+   "conf": 0.74
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 19.0,
+   "durBeats": 1.0,
+   "solfa": "d",
+   "conf": 0.77
+  },
+  {
+   "pitchMidi": 64,
+   "startBeat": 20.0,
+   "durBeats": 1.75,
+   "solfa": "l,",
+   "conf": 0.63
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 23.0,
+   "durBeats": 1.0,
+   "solfa": "d",
+   "conf": 0.86
+  },
+  {
+   "pitchMidi": 62,
+   "startBeat": 24.0,
+   "durBeats": 2.75,
+   "solfa": "s,",
+   "conf": 0.93
+  },
+  {
+   "pitchMidi": 64,
+   "startBeat": 26.75,
+   "durBeats": 1.0,
+   "solfa": "l,",
+   "conf": 0.56
+  },
+  {
+   "pitchMidi": 62,
+   "startBeat": 28.0,
+   "durBeats": 1.25,
+   "solfa": "s,",
+   "conf": 0.76
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 32.0,
+   "durBeats": 3.0,
+   "solfa": "d",
+   "conf": 0.81
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 35.0,
+   "durBeats": 1.0,
+   "solfa": "d",
+   "conf": 0.83
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 40.0,
+   "durBeats": 3.25,
+   "solfa": "d",
+   "conf": 0.8
+  },
+  {
+   "pitchMidi": 69,
+   "startBeat": 43.25,
+   "durBeats": 0.75,
+   "solfa": "r",
+   "conf": 0.86
+  },
+  {
+   "pitchMidi": 71,
+   "startBeat": 44.0,
+   "durBeats": 1.0,
+   "solfa": "m",
+   "conf": 0.92
+  },
+  {
+   "pitchMidi": 69,
+   "startBeat": 47.5,
+   "durBeats": 1.0,
+   "solfa": "r",
+   "conf": 0.77
+  },
+  {
+   "pitchMidi": 71,
+   "startBeat": 48.5,
+   "durBeats": 1.5,
+   "solfa": "m",
+   "conf": 0.85
+  },
+  {
+   "pitchMidi": 69,
+   "startBeat": 50.25,
+   "durBeats": 1.25,
+   "solfa": "r",
+   "conf": 0.69
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 51.5,
+   "durBeats": 0.5,
+   "solfa": "d",
+   "conf": 0.61
+  },
+  {
+   "pitchMidi": 69,
+   "startBeat": 52.0,
+   "durBeats": 1.75,
+   "solfa": "r",
+   "conf": 0.59
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 54.0,
+   "durBeats": 2.0,
+   "solfa": "d",
+   "conf": 0.68
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 56.0,
+   "durBeats": 3.25,
+   "solfa": "d",
+   "conf": 0.61
+  },
+  {
+   "pitchMidi": 69,
+   "startBeat": 59.25,
+   "durBeats": 0.5,
+   "solfa": "r",
+   "conf": 0.75
+  },
+  {
+   "pitchMidi": 67,
+   "startBeat": 60.0,
+   "durBeats": 1.0,
+   "solfa": "d",
+   "conf": 0.65
+  }
+ ],
+ "solfaLines": [
+  "Doh is G",
+  "| d - - - - - - - - - - - d - - - | l, - - - _ _ _ _ _ _ _ l, - d - - | s, - - - - - - - - - - - - l, - - | s, - - - - _ _ _ _ _ _ _ _ _ _ _ |",
+  "| d - - - - - - - - - - - d - - - | l, - - - - - - _ _ _ _ _ d - - - | s, - - - - - - - - - - l, - - - _ | s, - - - - _ _ _ _ _ _ _ _ _ _ _ |",
+  "| d - - - - - - - - - - - d - - - | _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ | d - - - - - - - - - - - - r - - | m - - - _ _ _ _ _ _ _ _ _ _ r - |",
+  "| - - m - - - - - _ r - - - - d - | r - - - - - - _ d - - - - - - - | d - - - - - - - - - - - - r - _ | d - - - _ _ _ _ _ _ _ _ _ _ _ _ |"
+ ]
+}

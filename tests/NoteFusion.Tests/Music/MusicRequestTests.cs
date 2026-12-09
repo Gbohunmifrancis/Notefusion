@@ -50,6 +50,31 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_words_only_request_without_an_idea_binds_and_is_taken()
+    {
+        // MVC answers 400 "required" for a missing field typed as a non-nullable reference; an idea is optional with words.
+        var nullability = new System.Reflection.NullabilityInfoContext();
+        Assert.Equal(System.Reflection.NullabilityState.Nullable,
+            nullability.Create(typeof(SongRequestDto).GetProperty(nameof(SongRequestDto.Idea))!).ReadState);
+        Assert.Equal(System.Reflection.NullabilityState.Nullable,
+            nullability.Create(typeof(SongRequestDto).GetConstructors().Single().GetParameters().Single(p => p.Name == "Idea")).WriteState);
+        var body = JsonSerializer.Deserialize<SongRequestDto>(
+            """{"words":"Praise Him","language":"en","style":"highlife","voice":"female","pace":"medium","length":"short","meter":"4/4"}""",
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Null(body.Idea);
+
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+        var asked = await rig.As(ada).SongAsync(body);
+
+        Assert.True(asked.IsSuccess, asked.IsFailure ? asked.Error.Message : null);
+        using var json = JsonDocument.Parse((await rig.H.Db.MusicSongs.AsNoTracking().SingleAsync()).RequestJson);
+        Assert.Equal("", json.RootElement.GetProperty("idea").GetString());
+        Assert.Equal("Describe the song.", (await rig.As(ada).SongAsync(body with { Words = null })).Error.Message);
+    }
+
+    [Fact]
     public async Task A_request_queues_a_row_holding_the_phone_and_what_was_asked()
     {
         using var rig = new Rig();
@@ -160,6 +185,30 @@ public class MusicRequestTests
         await rig.H.Db.SaveChangesAsync();
         Assert.True((await rig.As(ada).SongAsync(Song())).IsSuccess);
         Assert.Equal(MusicStatus.Failed, failed.Status);
+    }
+
+    [Fact]
+    public async Task A_free_request_is_stamped_Trial_and_a_Pro_one_is_not()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var bola = rig.Member("bola@example.com");
+        rig.GoPro(bola);
+        var freeSheet = rig.Sheet(ada, whole: true);
+        var proSheet = rig.Sheet(bola, whole: true);
+
+        var song = await rig.As(ada).SongAsync(Song());
+        var groove = await rig.As(ada).GrooveAsync(freeSheet.Id, "highlife");
+        var proSong = await rig.As(bola).SongAsync(Song());
+        var proGroove = await rig.As(bola).GrooveAsync(proSheet.Id, "highlife");
+
+        Assert.True(rig.H.Db.MusicSongs.Single(s => s.Id == song.Value).Trial);
+        Assert.True(rig.H.Db.MusicGrooves.Single(g => g.Id == groove.Value).Trial);
+        Assert.False(rig.H.Db.MusicSongs.Single(s => s.Id == proSong.Value).Trial);
+        Assert.False(rig.H.Db.MusicGrooves.Single(g => g.Id == proGroove.Value).Trial);
+        // The stamp is the request's: going Pro later changes nothing.
+        rig.GoPro(ada);
+        Assert.True(rig.H.Db.MusicSongs.Single(s => s.Id == song.Value).Trial);
     }
 
     // ── A free account's one try ───────────────────────────────────────────────────────────────────────────────
@@ -292,6 +341,31 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_groove_asked_again_while_one_is_being_made_for_the_sheet_is_that_one_and_no_second_row()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+        var sheet = rig.Sheet(ada);
+        var other = rig.Sheet(ada);
+
+        var first = await rig.As(ada).GrooveAsync(sheet.Id, "highlife");
+        // A dropped answer, a reload, another feel: the groove on its way is the answer, and nothing more is written.
+        var again = await rig.As(ada).GrooveAsync(sheet.Id, "afrobeats");
+
+        Assert.True(first.IsSuccess && again.IsSuccess);
+        Assert.Equal(first.Value, again.Value);
+        Assert.Equal(1, await rig.H.Db.MusicGrooves.CountAsync(g => g.TranscriptionId == sheet.Id));
+        // Another sheet gets its own; once the first is done (or failed), the sheet may have a new one.
+        Assert.NotEqual(first.Value, (await rig.As(ada).GrooveAsync(other.Id, "highlife")).Value);
+        rig.SettleAll();
+        var next = await rig.As(ada).GrooveAsync(sheet.Id, "afrobeats");
+        Assert.True(next.IsSuccess);
+        Assert.NotEqual(first.Value, next.Value);
+        Assert.Equal(2, await rig.H.Db.MusicGrooves.CountAsync(g => g.TranscriptionId == sheet.Id));
+    }
+
+    [Fact]
     public async Task A_groove_has_its_own_count_Pro_thirty_a_month_and_a_free_account_one_ever()
     {
         using var rig = new Rig();
@@ -393,7 +467,8 @@ public class MusicRequestTests
 
         Assert.True((await calls.GrooveAsync(sheet.Id, "custom", "  slow reggae with rim clicks ")).IsSuccess);
         Assert.Equal("slow reggae with rim clicks", (await rig.H.Db.MusicGrooves.AsNoTracking().SingleAsync()).FeelText);
-        // A preset's own words are never taken from the request.
+        // A preset's own words are never taken from the request (the first made, so the sheet may have another).
+        rig.SettleAll();
         Assert.True((await calls.GrooveAsync(sheet.Id, "highlife", "ignored")).IsSuccess);
         Assert.Null((await rig.H.Db.MusicGrooves.AsNoTracking().SingleAsync(g => g.Feel == "highlife")).FeelText);
 
@@ -499,6 +574,34 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_groove_is_followed_by_its_owner_alone_from_making_to_ready_or_failed()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var chi = rig.Member("chi@example.com");
+        var sheet = rig.Sheet(ada, whole: true);
+        var making = rig.Groove(ada, sheet.Id, MusicStatus.Queued, Now);
+        var done = rig.Groove(ada, sheet.Id, MusicStatus.Done, Now);
+        var failed = rig.Groove(ada, sheet.Id, MusicStatus.Failed, Now);
+        var on = new MusicSettings { Enabled = true };
+
+        Task<Result<MusicGrooveDto>> Read(Guid id, User who, MusicSettings? settings = null) => new GetMusicGrooveQueryHandler(
+            rig.H.Db, new StubCurrentUser(who.Id, who.Role, who.Email, who.FullName), settings ?? on).Handle(new GetMusicGrooveQuery(id), default);
+
+        var first = (await Read(making.Id, ada)).Value;
+        Assert.Equal((making.Id, "queued", "making", (string?)null), (first.Id, first.Status, first.Stage, first.Error));
+        var ready = (await Read(done.Id, ada)).Value;
+        Assert.Equal(("done", "ready"), (ready.Status, ready.Stage));
+        var lost = (await Read(failed.Id, ada)).Value;
+        Assert.Equal(("failed", "failed", "MUSIC_FAILED"), (lost.Status, lost.Stage, lost.Error));
+
+        // Anyone else's groove is as missing as none, and the switch off says so.
+        Assert.Equal("MUSIC_NOT_FOUND", (await Read(making.Id, chi)).Error.Code);
+        Assert.Equal("MUSIC_NOT_FOUND", (await Read(Guid.NewGuid(), ada)).Error.Code);
+        Assert.Equal("MUSIC_OFF", (await Read(making.Id, ada, new MusicSettings())).Error.Code);
+    }
+
+    [Fact]
     public async Task With_the_key_missing_what_was_made_still_plays_and_only_a_new_request_is_MUSIC_OFF()
     {
         using var rig = new Rig();
@@ -519,6 +622,14 @@ public class MusicRequestTests
         var calls = rig.As(ada, generatorReady: false);
         Assert.Equal("MUSIC_OFF", (await calls.SongAsync(Song())).Error.Code);
         Assert.Equal("MUSIC_OFF", (await calls.GrooveAsync(sheet.Id, "highlife")).Error.Code);
+
+        // The home says it is not open, so the clients say Coming soon rather than show a form Send would refuse.
+        Task<Result<MusicHomeDto>> Home(bool ready) => new GetMusicHomeQueryHandler(
+                rig.H.Db, me, rig.H.Clock, new StubDeviceFingerprint("own"), on, new FakeGenerator(ready))
+            .Handle(new GetMusicHomeQuery(), default);
+        Assert.False((await Home(ready: false)).Value.Enabled);
+        Assert.Null((await Home(ready: false)).Value.SongsLeft);
+        Assert.True((await Home(ready: true)).Value.Enabled);
 
         // Switched off, every read says so too.
         var off = new MusicSettings();
@@ -698,7 +809,7 @@ public sealed class MusicConcurrentRequestTests : IDisposable
     private readonly FixedClock _clock = new(Now);
     private readonly InProcessQuotaGate _gate = new();
     private readonly User _ada, _alias, _chi;
-    private readonly Guid _sheet;
+    private readonly Guid _sheet, _otherSheet;
 
     public MusicConcurrentRequestTests()
     {
@@ -710,9 +821,13 @@ public sealed class MusicConcurrentRequestTests : IDisposable
         var sheet = new Transcription(_ada.Id, "Song", new MusicalKey(7, KeyMode.Major), 96, "4/4", "<score/>",
             [new NoteEvent { PitchMidi = 67, StartBeat = 0, DurationBeats = 1, Confidence = 0.9 }], 0.8);
         sheet.StampFreePart(SongAccess.Whole, null);
-        db.Transcriptions.Add(sheet);
+        var other = new Transcription(_ada.Id, "Another song", new MusicalKey(0, KeyMode.Major), 80, "3/4", "<score/>",
+            [new NoteEvent { PitchMidi = 60, StartBeat = 0, DurationBeats = 1, Confidence = 0.9 }], 0.8);
+        other.StampFreePart(SongAccess.Whole, null);
+        db.Transcriptions.AddRange(sheet, other);
         db.SaveChanges();
         _sheet = sheet.Id;
+        _otherSheet = other.Id;
     }
 
     private static User Add(ApplicationDbContext db, string email)
@@ -735,11 +850,11 @@ public sealed class MusicConcurrentRequestTests : IDisposable
             new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestSongCommand(Song()), default);
     }
 
-    private async Task<Result<Guid>> GrooveAsync(User user, string device)
+    private async Task<Result<Guid>> GrooveAsync(User user, string device, Guid? sheet = null)
     {
         await using var db = Open();
         return await new RequestGrooveCommandHandler(db, new StubCurrentUser(user.Id), _clock, new StubDeviceFingerprint(device), _gate,
-            new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestGrooveCommand(_sheet, "highlife", null), default);
+            new MusicSettings { Enabled = true }, new ReadyGenerator()).Handle(new RequestGrooveCommand(sheet ?? _sheet, "highlife", null), default);
     }
 
     private static async Task<Result<Guid>[]> Together(params Func<Task<Result<Guid>>>[] requests)
@@ -784,10 +899,28 @@ public sealed class MusicConcurrentRequestTests : IDisposable
         Assert.Equal(1, await db.MusicSongs.CountAsync());
     }
 
+    /// <summary>
+    /// The same sheet asked for twice at once: the one in flight is handed to the second ask (the same id), or the
+    /// second is refused if it looked before the first was saved; either way one groove is made.
+    /// </summary>
     [Fact]
-    public async Task Two_simultaneous_free_grooves_leave_one_winner()
+    public async Task Two_simultaneous_free_grooves_on_one_sheet_make_one_groove()
     {
-        AssertOneWinner(await Together(() => GrooveAsync(_ada, "phone-e"), () => GrooveAsync(_ada, "phone-e")));
+        var results = await Together(() => GrooveAsync(_ada, "phone-e"), () => GrooveAsync(_ada, "phone-e"));
+        var won = results.Where(r => r.IsSuccess).Select(r => r.Value).ToArray();
+        Assert.NotEmpty(won);
+        if (won.Length == 2)
+            Assert.Equal(won[0], won[1]);
+        else
+            Assert.Equal("MUSIC_PRO_ONLY", results.Single(r => r.IsFailure).Error.Code);
+        await using var db = Open();
+        Assert.Equal(1, await db.MusicGrooves.CountAsync());
+    }
+
+    [Fact]
+    public async Task Two_simultaneous_free_grooves_on_two_sheets_leave_one_winner()
+    {
+        AssertOneWinner(await Together(() => GrooveAsync(_ada, "phone-f", _sheet), () => GrooveAsync(_ada, "phone-f", _otherSheet)));
         await using var db = Open();
         Assert.Equal(1, await db.MusicGrooves.CountAsync());
     }

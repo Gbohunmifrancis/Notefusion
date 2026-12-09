@@ -27,6 +27,19 @@ internal static class MusicRequests
 
     public static string Serialize(SongRequestDto request) => JsonSerializer.Serialize(request, Json);
 
+    /// <summary>A stored request read back; null for one that no longer reads.</summary>
+    public static SongRequestDto? Read(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SongRequestDto>(json, Json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Off while the switch is off or ElevenLabs is not set up, for any caller: the same answer for the signed-in and the not.
     /// </summary>
@@ -44,7 +57,7 @@ internal static class MusicRequests
     /// row before disposing the lease. <paramref name="pro"/> and <paramref name="fingerprint"/> are read once, so the lease and the
     /// count name the same phone.
     /// </summary>
-    public static async Task<(IAsyncDisposable? Lease, Error? Refusal)> EnterAsync(
+    public static async Task<(IAsyncDisposable? Lease, Error? Refusal, bool Trial)> EnterAsync(
         IApplicationDbContext db, IDateTimeProvider clock, IQuotaGate gate, MusicSettings settings, Guid userId, string? fingerprint,
         bool grooves, CancellationToken ct)
     {
@@ -52,7 +65,7 @@ internal static class MusicRequests
         // A free account's one try is counted per phone as well as per account and inbox: with no phone named only the inbox
         // could be, and every new account would bring its own.
         if (!pro && fingerprint is null)
-            return (null, MusicRefusals.DeviceRequired);
+            return (null, MusicRefusals.DeviceRequired, false);
 
         var mailbox = pro ? null : await TrialUsage.MailboxOfAsync(db, userId, ct);
         var lease = await gate.AcquireAllAsync(
@@ -64,7 +77,7 @@ internal static class MusicRequests
                 return await Refused(lease, pro ? MusicRefusals.MonthUsed : MusicRefusals.ProOnly);
             if (await MusicAllowance.BusyAsync(db, clock, settings, userId, ct) is { } busy)
                 return await Refused(lease, busy);
-            return (lease, null);
+            return (lease, null, !pro);
         }
         catch
         {
@@ -73,10 +86,10 @@ internal static class MusicRequests
         }
     }
 
-    private static async Task<(IAsyncDisposable?, Error?)> Refused(IAsyncDisposable lease, Error error)
+    private static async Task<(IAsyncDisposable?, Error?, bool)> Refused(IAsyncDisposable lease, Error error)
     {
         await lease.DisposeAsync();
-        return (null, error);
+        return (null, error, false);
     }
 
     /// <summary>The text trimmed, or null when there is none.</summary>
@@ -99,12 +112,12 @@ public sealed class RequestSongCommandHandler(
 
         var request = Tidy(command.Request);
         var fingerprint = device.Current;
-        var (lease, refusal) = await MusicRequests.EnterAsync(db, clock, gate, settings, userId, fingerprint, grooves: false, ct);
+        var (lease, refusal, trial) = await MusicRequests.EnterAsync(db, clock, gate, settings, userId, fingerprint, grooves: false, ct);
         if (lease is null)
             return refusal!;
         await using (lease)
         {
-            var song = MusicSong.Queue(userId, MusicRequests.Serialize(request), fingerprint, clock.UtcNow);
+            var song = MusicSong.Queue(userId, MusicRequests.Serialize(request), fingerprint, clock.UtcNow, trial);
             db.MusicSongs.Add(song);
             await db.SaveChangesAsync(ct);
             return song.Id;
@@ -195,17 +208,35 @@ public sealed class RequestGrooveCommandHandler(
         if (!pro && !SongView.OfSheet(sheet, await SongView.OwnerAsync(db, clock, sheet, ct)).PlaybackOpen)
             return MusicRefusals.GrooveLocked;
 
+        // One groove in the making a sheet: asked again (a dropped answer, a reload), the one on its way is the answer, and
+        // nothing more is written or counted. Read before the lease (a busy account is not refused for it) and under it.
+        if (await InFlightAsync(userId, sheet.Id, ct) is { } making)
+            return making;
+
         var fingerprint = device.Current;
-        var (lease, refusal) = await MusicRequests.EnterAsync(db, clock, gate, settings, userId, fingerprint, grooves: true, ct);
+        var (lease, refusal, trial) = await MusicRequests.EnterAsync(db, clock, gate, settings, userId, fingerprint, grooves: true, ct);
         if (lease is null)
             return refusal!;
         await using (lease)
         {
+            if (await InFlightAsync(userId, sheet.Id, ct) is { } raced)
+                return raced;
             var groove = MusicGroove.Queue(
-                userId, sheet.Id, command.Feel, feelText, sheet.TempoBpm, sheet.TimeSignature, fingerprint, clock.UtcNow);
+                userId, sheet.Id, command.Feel, feelText, sheet.TempoBpm, sheet.TimeSignature, fingerprint, clock.UtcNow, trial);
             db.MusicGrooves.Add(groove);
             await db.SaveChangesAsync(ct);
             return groove.Id;
         }
+    }
+
+    /// <summary>The id of the sheet's groove still being made (neither done nor failed), or null.</summary>
+    private async Task<Guid?> InFlightAsync(Guid userId, Guid sheetId, CancellationToken ct)
+    {
+        var id = await db.MusicGrooves.AsNoTracking()
+            .Where(g => g.UserId == userId && g.TranscriptionId == sheetId && g.Status != MusicStatus.Done && g.Status != MusicStatus.Failed)
+            .OrderByDescending(g => g.CreatedAtUtc)
+            .Select(g => g.Id)
+            .FirstOrDefaultAsync(ct);
+        return id == Guid.Empty ? null : id;
     }
 }
