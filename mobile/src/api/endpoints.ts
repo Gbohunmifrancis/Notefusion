@@ -85,6 +85,12 @@ import type {
   AssistantHome,
   AssistantThread,
   AssistantTurn,
+  GrooveRequest,
+  MusicGrooveStatus,
+  MusicHome,
+  MusicId,
+  MusicSong,
+  SongRequest,
 } from "./types";
 
 /** Typed wrappers over the C# Web API endpoints. One function per route. */
@@ -861,6 +867,30 @@ export const libraryApi = {
    * `BACKING_NOT_FOUND` when there is none.
    */
   backing: (id: string) => getAudio(`/api/library/${encodeURIComponent(id)}/backing`),
+
+  /**
+   * A practice groove asked for on the caller's own sheet: 202 with `{ id }`, followed at `musicApi.groove`. 403
+   * `MUSIC_GROOVE_LOCKED` while the sheet's playback is not open, 422 `MUSIC_GROOVE_METER`, and the allowance's refusals.
+   */
+  askGroove: (id: string, body: GrooveRequest) =>
+    api.post<MusicId>(`/api/library/${encodeURIComponent(id)}/groove`, body).then((r) => r.data),
+
+  /** The groove kept with a saved sheet (`audio/mpeg`, the owner's only); 404 `MUSIC_GROOVE_NOT_FOUND` when there is none. */
+  groove: (id: string) => getAudio(`/api/library/${encodeURIComponent(id)}/groove`),
+};
+
+/** Write a song and practice grooves (C# `MusicController`, `api/music`). */
+export const musicApi = {
+  /** Whether it is on, the presets and, signed in, the caller's allowance. Anonymous. */
+  home: () => api.get<MusicHome>("/api/music").then((r) => r.data),
+  /** A song asked for: 202 with `{ id }`. */
+  ask: (body: SongRequest) => api.post<MusicId>("/api/music/songs", body).then((r) => r.data),
+  /** The caller's last 30 songs, newest first. */
+  songs: () => api.get<MusicSong[]>("/api/music/songs").then((r) => r.data),
+  song: (id: string) => api.get<MusicSong>(`/api/music/songs/${encodeURIComponent(id)}`).then((r) => r.data),
+  groove: (id: string) => api.get<MusicGrooveStatus>(`/api/music/grooves/${encodeURIComponent(id)}`).then((r) => r.data),
+  /** A written song's recording (`audio/mpeg`), its owner's only. */
+  audio: (id: string) => getAudio(`/api/music/songs/${encodeURIComponent(id)}/audio`),
 };
 
 /**

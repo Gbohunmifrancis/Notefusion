@@ -88,14 +88,15 @@ export function fill(
 ): { passes: GroovePass[]; next: number | null } {
   const L = loopBeats(opts);
   const passes: GroovePass[] = [];
-  if (next == null || !(L > 0)) return { passes, next: next == null ? null : next };
-  while (next < stopBeat - EPS && next < untilBeat - EPS) {
-    const pass = loopStarts({ ...opts, fromBeat: next, toBeat: next + 1e-3 })[0];
+  if (next == null || !(L > 0)) return { passes, next };
+  let at: number = next;
+  while (at < stopBeat - EPS && at < untilBeat - EPS) {
+    const pass: GroovePass | undefined = loopStarts({ ...opts, fromBeat: at, toBeat: at + 1e-3 })[0];
     if (!pass) return { passes, next: null };
     passes.push(pass);
-    next = pass.beat + L;
+    at = pass.beat + L;
   }
-  return { passes, next };
+  return { passes, next: at };
 }
 
 /**

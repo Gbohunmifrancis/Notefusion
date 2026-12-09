@@ -205,6 +205,12 @@ export type RootStackParams = {
    */
   Choir: { code?: string } | undefined;
   /**
+   * Write a song (lib/writeSong): describe a song or bring its words, and NoteFusion writes it, sings it over a band and
+   * reads it into a sheet, opened in Result when ready. Reached from Home's chip and Profile's row while
+   * `GET /api/music` says it is on.
+   */
+  WriteSong: undefined;
+  /**
    * The phone admin (board f-admin): a stack of its own with its own bottom bar, behind the admin lock. Registered
    * only for an admin (the role the server's profile reports), so for anyone else it does not exist: no row, no
    * route, no deep link or push can open it. Every admin endpoint checks the role in the database regardless.
