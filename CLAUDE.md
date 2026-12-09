@@ -1998,8 +1998,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   practice grooves": the words, idea and style go to ElevenLabs, never a recording of the person; the request to Anthropic;
   the recording kept until its sheet is deleted or 30 days after the account closes),
   terms §5, §6, §10, §14, §16 (made with AI by ElevenLabs Music), docs/STORE_LISTING.md, and ten blog topics (migration
-  `QueueWriteASongBlogTopics`, told it was open by `OpenWriteASongBlogTopics`, which put two launch topics in front: never
-  an artist). The launch card (`assets/news-card.js` + `.css`, `tests/news-card.test.mjs`; spec
+  `QueueWriteASongBlogTopics`, told it was open by `OpenWriteASongBlogTopics`, which put two launch topics in front, and ten
+  more by `MoreWriteASongBlogTopics`, a song for an occasion or a way to write one: never an artist). The launch card (`assets/news-card.js` + `.css`, `tests/news-card.test.mjs`; spec
   `docs/superpowers/specs/2026-12-09-write-a-song-news-card-design.md`): "New: Write a song" once, 6 s in, on the home page
   (`data-auto`, Try it to the tool page) and /app Home (app.js `offerNewsCard`, Try it opens the write view), while
   `GET /api/music` says open, never over the cookie notice, the install nudge, a dialog, the recorder or an open chat
