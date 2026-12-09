@@ -166,6 +166,10 @@ public interface IApplicationDbContext
     DbSet<AssistantTurn> AssistantTurns { get; }
     DbSet<AssistantProposal> AssistantProposals { get; }
 
+    /// <summary>Songs asked of ElevenLabs Music, and the practice grooves made for saved sheets (rows outlive their sheet).</summary>
+    DbSet<MusicSong> MusicSongs { get; }
+    DbSet<MusicGroove> MusicGrooves { get; }
+
     /// <summary>Accounts an admin blocked from Notes, or whose automatic pause an admin cleared.</summary>
     DbSet<AssistantRestriction> AssistantRestrictions { get; }
 

@@ -260,7 +260,8 @@ public static class LibraryFiling
     }
 
     /// <summary>
-    /// The hymn the job recognised; else "Song — Artist" for a linked song; else an uploaded song's own title and
+    /// A written song's own title (<see cref="TranscriptionJob.TitleHint"/> of a job with a <see cref="TranscriptionJob.MusicSongId"/>);
+    /// else the hymn the job recognised; else "Song — Artist" for a linked song; else an uploaded song's own title and
     /// artist tags (<see cref="TranscriptionResultDto.FileTags"/>, tidied by <see cref="SongNames"/>); else the title
     /// printed on a page that was read or an uploaded song's file name (<see cref="TranscriptionJob.TitleHint"/>); else
     /// when it was sent in the owner's time zone, e.g. "Recording · Sun 17:10", which tells an afternoon's takes apart.
@@ -268,7 +269,10 @@ public static class LibraryFiling
     public static string TitleFor(TranscriptionJob job, TranscriptionResultDto result, TimeZoneInfo zone)
     {
         var src = result.Source;
-        var title = result.HymnMatch is { } hymn && !string.IsNullOrWhiteSpace(hymn.ShownTitle())
+        // A song we wrote is called what we titled it, before any hymn its tune happened to match.
+        var title = job.MusicSongId is not null && !string.IsNullOrWhiteSpace(job.TitleHint)
+            ? job.TitleHint.Trim()
+            : result.HymnMatch is { } hymn && !string.IsNullOrWhiteSpace(hymn.ShownTitle())
             ? hymn.ShownTitle().Trim()
             : src is not null && !string.IsNullOrWhiteSpace(src.Title)
                 ? src.Title.Trim() + (string.IsNullOrWhiteSpace(src.Artist) ? "" : " — " + src.Artist.Trim())

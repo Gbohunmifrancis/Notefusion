@@ -1200,6 +1200,15 @@ export interface SavedTranscription {
   access?: SongAccessDto;
   /** The job the sheet was filed from, on its owner's detail read (Unlock this song reaches it); null on list rows. */
   sourceJobId?: string | null;
+  /** The practice groove kept with the sheet (`GET /api/library/{id}/groove`), or null; absent from an older server. */
+  groove?: SheetGroove | null;
+}
+
+/** C# `GrooveDto`: a sheet's practice groove, the feel it was made in, its length in bars and the tempo it was fitted to. */
+export interface SheetGroove {
+  feel: string;
+  bars: number;
+  bpm: number;
 }
 
 // --- Choirs -------------------------------------------------------------
@@ -2547,4 +2556,72 @@ export interface AssistantHome {
 export interface AssistantThread {
   conversation: AssistantConversation;
   turns: AssistantTurn[];
+}
+
+// --- Write a song and practice grooves ----------------------------------
+// Mirrors src/NoteFusion.Application/Music/MusicDtos.cs.
+
+/** C# `SongRequestDto` (`POST /api/music/songs`): `style` a preset id or "custom" with `styleText`; words or an idea is enough. */
+export interface SongRequest {
+  words?: string | null;
+  idea: string;
+  language: "en" | "yo";
+  style: string;
+  styleText?: string | null;
+  voice: "female" | "male";
+  pace: "slow" | "medium" | "lively";
+  length: "short" | "full";
+  meter: "4/4" | "3/4";
+}
+
+/** C# `GrooveRequestDto` (`POST /api/library/{id}/groove`): a preset's id or "custom" with `feelText`. */
+export interface GrooveRequest {
+  feel: string;
+  feelText?: string | null;
+}
+
+/** C# `MusicIdDto`: a song or groove asked for (202), the row to follow. */
+export interface MusicId {
+  id: string;
+}
+
+export interface MusicOption {
+  id: string;
+  name: string;
+}
+
+/**
+ * C# `MusicHomeDto` (`GET /api/music`, anonymous). The counts and trial flags are null for a visitor; `songsPerMonth` and
+ * `groovesPerMonth` are what Pro gets. `trialSong`/`trialGroove`: a free account whose one try of that kind is still to be had.
+ */
+export interface MusicHome {
+  enabled: boolean;
+  signedIn: boolean;
+  pro: boolean;
+  songsLeft: number | null;
+  songsPerMonth: number;
+  groovesLeft: number | null;
+  groovesPerMonth: number;
+  trialSong: boolean | null;
+  trialGroove: boolean | null;
+  resetsAtUtc: string | null;
+  presets: MusicOption[];
+  grooveFeels: MusicOption[];
+  languages: MusicOption[];
+  allowDownload: boolean;
+}
+
+export type MusicStatus = "queued" | "planned" | "composed" | "reading" | "done" | "failed";
+export type MusicStage = "writing" | "composing" | "reading" | "ready" | "failed";
+
+/** C# `MusicSongDto` (`GET /api/music/songs[/{id}]`): `error` is the code a failed song gave. */
+export interface MusicSong {
+  id: string;
+  status: MusicStatus;
+  stage: MusicStage;
+  title: string | null;
+  jobId: string | null;
+  savedId: string | null;
+  error: string | null;
+  createdAtUtc: string;
 }

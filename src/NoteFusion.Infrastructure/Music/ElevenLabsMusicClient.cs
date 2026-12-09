@@ -297,10 +297,11 @@ internal static class MultipartMixed
 
 public static class MusicDependencyInjection
 {
-    /// <summary>ElevenLabs' music on <see cref="OutboundResilience.ElevenLabs"/>; never ready without <c>ElevenLabs__ApiKey</c>.</summary>
+    /// <summary>ElevenLabs' music on <see cref="OutboundResilience.ElevenLabs"/>, with the music settings; never ready without <c>ElevenLabs__ApiKey</c>.</summary>
     public static IServiceCollection AddMusicGenerator(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton(ElevenLabsSettings.Resolve(configuration));
+        services.AddSingleton(MusicSettingsResolver.Resolve(configuration));
         services.AddHttpClient<IMusicGenerator, ElevenLabsMusicClient>().AddOutboundResilience(OutboundResilience.ElevenLabs);
         return services;
     }
