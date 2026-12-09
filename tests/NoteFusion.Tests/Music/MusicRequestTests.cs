@@ -523,6 +523,34 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_groove_is_followed_by_its_owner_alone_from_making_to_ready_or_failed()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var chi = rig.Member("chi@example.com");
+        var sheet = rig.Sheet(ada, whole: true);
+        var making = rig.Groove(ada, sheet.Id, MusicStatus.Queued, Now);
+        var done = rig.Groove(ada, sheet.Id, MusicStatus.Done, Now);
+        var failed = rig.Groove(ada, sheet.Id, MusicStatus.Failed, Now);
+        var on = new MusicSettings { Enabled = true };
+
+        Task<Result<MusicGrooveDto>> Read(Guid id, User who, MusicSettings? settings = null) => new GetMusicGrooveQueryHandler(
+            rig.H.Db, new StubCurrentUser(who.Id, who.Role, who.Email, who.FullName), settings ?? on).Handle(new GetMusicGrooveQuery(id), default);
+
+        var first = (await Read(making.Id, ada)).Value;
+        Assert.Equal((making.Id, "queued", "making", (string?)null), (first.Id, first.Status, first.Stage, first.Error));
+        var ready = (await Read(done.Id, ada)).Value;
+        Assert.Equal(("done", "ready"), (ready.Status, ready.Stage));
+        var lost = (await Read(failed.Id, ada)).Value;
+        Assert.Equal(("failed", "failed", "MUSIC_FAILED"), (lost.Status, lost.Stage, lost.Error));
+
+        // Anyone else's groove is as missing as none, and the switch off says so.
+        Assert.Equal("MUSIC_NOT_FOUND", (await Read(making.Id, chi)).Error.Code);
+        Assert.Equal("MUSIC_NOT_FOUND", (await Read(Guid.NewGuid(), ada)).Error.Code);
+        Assert.Equal("MUSIC_OFF", (await Read(making.Id, ada, new MusicSettings())).Error.Code);
+    }
+
+    [Fact]
     public async Task With_the_key_missing_what_was_made_still_plays_and_only_a_new_request_is_MUSIC_OFF()
     {
         using var rig = new Rig();

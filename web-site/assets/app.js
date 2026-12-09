@@ -633,7 +633,8 @@
     stopFollowing();
     current = null; keepPreviewJob = null; submitting = false; transposing = false;
     whatsApp = null; if (waWatchStop) waWatchStop(); // the next account reads its own
-    if (player) { player.stop(); player.setBacking(null); }
+    if (player) { player.stop(); player.setBacking(null); player.setGroove(null); }
+    music.home = null; music.songs = null; grooveRun = null; // the next account reads its own
     cancelSinging(); cancelPracticeTake();
     closeTool(); closeFull();
     hide($("result")); hide($("progress"));
@@ -1225,11 +1226,11 @@
       name === "transcribe" ? url.searchParams.delete("view") : url.searchParams.set("view", name);
       history.replaceState(history.state, "", url.pathname + url.search + url.hash);
     } catch (e) { /* the address keeps the old view; nothing depends on it */ }
-    ["transcribe", "library", "practice", "assistant", "carols", "live", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
+    ["transcribe", "library", "practice", "assistant", "carols", "live", "write", "account"].forEach(function (v) { v === name ? show($("view-" + v)) : hide($("view-" + v)); });
     // A sheet Notes changed while it was out of sight is drawn now, in a frame the engraver can measure.
     if (name === "transcribe" && current && current.redraw) { current.redraw = false; showResult(current.result); }
     // A phone's top bar names the section (app.css, under 641 px); Home keeps the logo's name.
-    var section = { library: "Library", practice: "Practice", assistant: "Notes", carols: "Carols", live: "Live solfa", account: "Account" }[name] || "";
+    var section = { library: "Library", practice: "Practice", assistant: "Notes", carols: "Carols", live: "Live solfa", write: "Write", account: "Account" }[name] || "";
     $("topbar-title").textContent = section;
     $("topbar-title").parentNode.classList.toggle("has-title", !!section);
     // The nav says where you are, to the eye and to a screen reader; Search lights itself, not Library.
@@ -1246,6 +1247,7 @@
     name === "assistant" ? openAssistantView() : leaveAssistantView();
     name === "carols" ? openCarolsView() : leaveCarolsView();
     name === "live" ? openLiveView() : leaveLiveView();
+    name === "write" ? openWriteView() : leaveWriteView();
     closeDrawer(); closeUserMenu();
     window.scrollTo({ top: 0, behavior: viewGliding ? "auto" : glide() }); // under a view transition the new page is simply at its top
   }
@@ -1470,6 +1472,122 @@
     liveViewOpen = false;
     if (window.NfLiveSolfaView) window.NfLiveSolfaView.leave();
   }
+
+  // ── Write a song (assets/write-song-view.js; /app?view=write, the sidebar and Home's chip) ──
+  // Describe a song (or bring its words) and it is written, sung over a band and read into a sheet (api/music). Switched
+  // off it says "Coming soon" and sends nothing. A ready song opens as its saved sheet, its recording above it. The files
+  // load on first open.
+  var WRITE_ASSETS = ["/assets/write-song.css?v=1", "/assets/write-song-view.js?v=1"];
+  var writeViewOpen = false;
+  /** GET /api/music (on or off, the allowance, the presets) and the account's songs, kept a minute for this account. */
+  var music = { home: null, at: 0, epoch: -1, songs: null, songsAt: 0 };
+  function musicHome(fresh) {
+    if (music.epoch !== epoch) { music.home = null; music.songs = null; music.epoch = epoch; }
+    if (!fresh && music.home && Date.now() - music.at < 60000) return Promise.resolve(music.home);
+    var at = epoch;
+    return request("/api/music").then(function (h) {
+      if (at === epoch) { music.home = h; music.at = Date.now(); music.epoch = epoch; }
+      return h;
+    });
+  }
+  function openWriteView() {
+    writeViewOpen = true;
+    var at = epoch, root = $("write-root");
+    var go = function () {
+      if (at !== epoch || !writeViewOpen) return;
+      window.NfWriteSongView.open(root, {
+        request: request, stream: openEventStream, track: track,
+        guest: function () { return guest || !tokens(); },
+        signIn: function () { openAuth("login"); },
+        signUp: function () { openAuth("register"); },
+        upgrade: function (why) { openUpgrade("locked", why); },
+        onHome: function (h) { music.home = h; music.at = Date.now(); music.epoch = epoch; music.songs = null; },
+        openSheet: function (savedId, songId) { openSaved(savedId, { songId: songId }); }
+      });
+    };
+    if (window.NfWriteSongView) { go(); return; }
+    Promise.all(WRITE_ASSETS.map(loadAsset)).then(go, function () {
+      if (at !== epoch || !writeViewOpen) return;
+      root.innerHTML = "";
+      var card = document.createElement("div"); card.className = "card";
+      var p = document.createElement("p"); p.textContent = "Write a song didn't load. Check your connection and try again.";
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn btn-ghost"; label(b, "restart", "Try again");
+      b.addEventListener("click", openWriteView);
+      card.appendChild(p); card.appendChild(b); root.appendChild(card);
+    });
+  }
+  function leaveWriteView() {
+    writeViewOpen = false;
+    if (window.NfWriteSongView) window.NfWriteSongView.leave();
+  }
+  /** The written song a sheet was read from (its recording, above the sheet), or null: looked up once a sheet. */
+  function findWrittenSong() {
+    if (!current || current.musicChecked || current.musicLooking) return;
+    var sheetId = resultSheetId(), owner = current;
+    if (current.musicSongId || !sheetId) { current.musicChecked = true; renderRecording(); renderBackingDownload(); return; }
+    current.musicLooking = true;
+    function done(id) {
+      owner.musicLooking = false; owner.musicChecked = true;
+      if (id) owner.musicSongId = id;
+      if (current !== owner) return;
+      renderRecording(); renderBackingDownload(); syncActions(); // the groove tile's lock comes with the music API's answer
+    }
+    musicHome().then(function (h) {
+      if (!h.enabled || !h.signedIn) return null;
+      var list = music.songs && Date.now() - music.songsAt < 60000 ? Promise.resolve(music.songs)
+        : request("/api/music/songs").then(function (l) { music.songs = l || []; music.songsAt = Date.now(); return music.songs; });
+      return list.then(function (songs) {
+        var hit = songs.filter(function (s) { return s.savedId === sheetId; })[0];
+        return hit ? hit.id : null;
+      });
+    }).then(done, function () { done(null); });
+  }
+  /** Whether what NoteFusion's music partner made may be handed out as a file (the API says; off by default). */
+  function musicDownloads() { return !!(music.home && music.home.allowDownload); }
+  /** The written song's recording, above its sheet: played here; a file only when downloads are allowed. */
+  var recording = { songId: null, url: null, loading: false };
+  function renderRecording() {
+    var box = $("r-recording"), audio = $("r-recording-audio"), id = current && current.musicSongId;
+    if (!id || guest) { hide(box); if (!audio.paused) audio.pause(); return; }
+    show(box);
+    if (recording.songId !== id) {
+      if (recording.url) URL.revokeObjectURL(recording.url);
+      recording = { songId: id, url: null, loading: false };
+      audio.removeAttribute("src");
+    }
+    if (recording.url) { hide($("r-recording-play")); show(audio); if (audio.getAttribute("src") !== recording.url) audio.src = recording.url; }
+    else { show($("r-recording-play")); hide(audio); }
+    $("r-recording-play").disabled = recording.loading;
+    (musicDownloads() ? show : hide)($("r-recording-download"));
+  }
+  $("r-recording-audio").addEventListener("contextmenu", function (e) { if (!musicDownloads()) e.preventDefault(); });
+  $("r-recording-audio").addEventListener("play", function () { if (player) player.pause(); });
+  $("r-recording-play").addEventListener("click", function () {
+    var id = current && current.musicSongId, at = epoch;
+    if (!id || recording.loading) return;
+    recording.loading = true; renderRecording();
+    requestBytes("/api/music/songs/" + encodeURIComponent(id) + "/audio").then(function (bytes) {
+      if (recording.songId !== id) return;
+      recording.loading = false;
+      recording.url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+      if (at !== epoch) return;
+      renderRecording();
+      var audio = $("r-recording-audio"), p = audio.play();
+      if (p && p.catch) p.catch(function () { /* the controls are there to press */ });
+    }, function (err) {
+      if (recording.songId === id) recording.loading = false;
+      if (at !== epoch) return;
+      renderRecording();
+      showToast((err && err.message) || "The recording didn't load. Check your connection and try again.");
+    });
+  });
+  $("r-recording-download").addEventListener("click", function () {
+    var id = current && current.musicSongId;
+    if (!id || !musicDownloads()) return;
+    requestBytes("/api/music/songs/" + encodeURIComponent(id) + "/audio?download=1").then(function (bytes) {
+      download(safeName($("r-title").textContent) + ".mp3", new Blob([bytes], { type: "audio/mpeg" }));
+    }, function (err) { showToast((err && err.message) || "The recording didn't download. Try again."); });
+  });
   /** The ways in (the sidebar's Carols, Home's pine line): while the Christmas season is on for this page. */
   function showCarolsWay() {
     var on = !!(window.NfSeason && window.NfSeason.christmas);
@@ -2191,7 +2309,8 @@
   });
   $("lib-search").addEventListener("input", filterLibrary);
   /** A saved sheet, opened into the same result view a fresh transcription uses. */
-  function openSaved(id) {
+  /** opts.songId: the written song the sheet was read from (Write a song), so its recording shows above it at once. */
+  function openSaved(id, opts) {
     stopFollowing(); rememberJob(null);
     var at = epoch;
     request("/api/library/" + id).then(function (t) {
@@ -2202,14 +2321,17 @@
         chords: t.chords || null, chordsSource: t.chords && t.chords.length ? "heard" : null,
         solfaLines: C.renderLines(t.notes || [], C.keyHeader(t.key), t.timeSignature), source: null, hymn: t.hymn || null,
         // The song's backing, kept with an upload's sheet (fetched apart: loadBacking); where its beats fall in it.
-        hasBacking: t.hasBacking === true, beatOriginSec: t.beatOriginSec || 0, beatTimesSec: t.beatTimesSec || null
+        hasBacking: t.hasBacking === true, beatOriginSec: t.beatOriginSec || 0, beatTimesSec: t.beatTimesSec || null,
+        // A practice groove made for this sheet ({feel, bars, bpm}; its audio fetched apart: loadGroove).
+        groove: t.groove || null
       };
       current = { jobId: null, kind: "library", source: null, result: result, startedAt: Date.now(), savedId: t.id, title: t.title, shareToken: t.shareToken || null, lyrics: t.lyrics || "", semitones: 0,
         transposedBy: t.transposedBy || 0, fromLink: t.fromLink === true, proFeatures: t.proFeatures,
         // Pay per song: what of it shows, and the job Unlock this song unlocks (never current.jobId: that is a running job's).
         access: t.access || null, unlockJobId: t.sourceJobId || null,
         // Who the song is by (the PDF's "By …"): kept on the sheet, or typed here this session before the PUT landed.
-        artist: t.artist || pdfArtistAsked[t.id] || null };
+        artist: t.artist || pdfArtistAsked[t.id] || null,
+        musicSongId: (opts && opts.songId) || null };
       resultReturnView = viewNow;
       track("Opened saved sheet");
       setView("transcribe");
@@ -3309,7 +3431,7 @@
         (assistantCheck || checkAssistant()).then(function (on) { if (on && viewNow === "transcribe") setView("assistant"); });
         return;
       }
-      if (["library", "practice", "carols", "live", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
+      if (["library", "practice", "carols", "live", "write", "account"].indexOf(viewToOpen) !== -1) setView(viewToOpen);
     }
     // The account as this browser last saw it paints the shell now, instead of a skeleton until /api/me and the
     // subscription answer. It is shown, not acted on: a Pro copy is held (holdShell) and everything below that
@@ -4038,6 +4160,7 @@
       var way = b.getAttribute("data-way");
       track("Home way: " + way);
       if (way === "upload") { $("file-input").click(); return; }
+      if (way === "write") { goView("write"); return; }
       selectSource(way);
       if (way === "link") $("link-url").focus();
     });
@@ -4769,6 +4892,7 @@
     });
     hasParts ? hide($("harmony")) : show($("harmony"));
     trimmable() ? show($("trim-section")) : hide($("trim-section"));
+    grooveAvailable() ? show($("groove-section")) : hide($("groove-section"));
     hide($("harmony-alert"));
     renderHarmonyOffer();
     if ($("r-staff").classList.contains("hidden") && $("r-solfa").classList.contains("hidden")) document.querySelector('.result-tabs [data-view="staff"]').click();
@@ -4786,6 +4910,8 @@
     guest ? show($("guest-cta")) : hide($("guest-cta"));
     if (guest) { hide($("r-upgrade")); show($("r-watermark")); }
 
+    renderRecording();
+    findWrittenSong();
     show($("result"));
     rise($("result"));
     engrave(result.musicXml);
@@ -5101,6 +5227,8 @@
           track("Played sheet");
           // A backing held back for Data saver or a slow connection (loadBacking) is asked for on the first Play.
           if (current && current.backing && current.backing.waiting) loadBacking(current.result, true);
+          if (current && current.grooveAudio && current.grooveAudio.waiting) loadGroove(current.result, true);
+          if (groovePlays()) track("Groove: played");
         }
         wasPlaying = !!t.playing;
         [$("play"), $("rehearse-play")].forEach(function (b) { label(b, t.playing ? "pause" : playLocked() ? "lock" : "play", t.playing ? "Pause" : "Play"); });
@@ -5118,6 +5246,7 @@
     // The beats placed in the song's recording, so its backing and the notes keep one clock (assets/backing-clock.js).
     player.load({ voices: voices, tempoBpm: result.tempo, timeSignature: result.timeSignature, beatOriginSec: result.beatOriginSec, beatTimesSec: result.beatTimesSec });
     loadBacking(result);
+    loadGroove(result);
     if (roll) { endAlong(); roll.set({ voices: voices, timeSignature: result.timeSignature, key: result.key }); }
     var bars = C.barCount(result.notes || [], result.timeSignature);
     $("loop-from").max = bars; $("loop-to").max = bars; $("loop-to").value = Math.min(4, bars); $("loop-from").value = 1; $("loop-on").checked = false;
@@ -5267,7 +5396,8 @@
     var p = null;
     try { p = JSON.parse(localStorage.getItem(BACKING_KEY) || "null"); } catch (e) { p = null; }
     var balance = p && typeof p.balance === "number" && p.balance >= 0 && p.balance <= 100 ? Math.round(p.balance) : BALANCE_DEFAULT;
-    backingPref = { on: !(p && p.on === false), balance: balance };
+    // band: which plays on a sheet with both its song's backing and a practice groove ("backing" or "groove").
+    backingPref = { on: !(p && p.on === false), balance: balance, band: p && p.band === "groove" ? "groove" : "backing" };
     return backingPref;
   }
   function setBackingPrefs(change) {
@@ -5335,7 +5465,10 @@
    */
   function backingDownloadable() {
     var r = current && current.result;
-    return !!r && backingHeld(r) && backingPaths().length > 0 && !current.fromLink && !(r.source || current.source);
+    // A written song's band is never a file unless the music API allows downloads, and is not offered until the sheet is
+    // known not to be one (findWrittenSong).
+    var written = !current.musicChecked || (!!current.musicSongId && !musicDownloads());
+    return !!r && backingHeld(r) && backingPaths().length > 0 && !current.fromLink && !(r.source || current.source) && !written;
   }
   function renderBackingDownload() { (backingDownloadable() ? show : hide)($("dl-backing")); }
   /** "none", "unkept" (a link's: said in one line), "on" (the strip), or "out" (transposed: greyed, with the way back). */
@@ -5366,26 +5499,210 @@
     renderBackingDownload();
     if (!current || !current.result || !player) return;
     var state = backingState(), p = backingPrefs(), wrap = $("bk-wrap"), twin = $("backing-group"), line = $("bk-line");
-    if (state === "none") { hide(wrap); hide(twin); player.setBackingOn(false); return; }
+    // A practice groove is a band too: alone it takes the backing's control; beside one, Band: Backing · Groove · Off.
+    var hasGroove = grooveHeld(current.result), hasBand = state === "on" || state === "out";
+    if (state === "none" && !hasGroove) { hide(wrap); hide(twin); player.setBackingOn(false); player.setGrooveOn(false); return; }
     show(wrap);
-    if (state === "unkept") {
+    if (state === "unkept" && !hasGroove) {
       hide($("bk-strip")); hide(twin);
       $("bk-line-text").textContent = "Songs from a link don’t keep their backing.";
       show($("bk-line-icon")); line.classList.add("is-alone"); show(line);
-      player.setBackingOn(false);
+      player.setBackingOn(false); player.setGrooveOn(false);
       return;
     }
-    var out = state === "out", on = !out && p.on;
+    var both = hasGroove && hasBand;
+    var band = both ? p.band : hasGroove ? "groove" : "backing";
+    var out = band === "backing" && state === "out", on = !out && p.on;
     var backKey = C.shiftKeyName(current.result.key, -(current.transposedBy || 0));
-    [$("bk-strip"), twin].forEach(function (box) { drawBackingControl(box, out, on, p.balance, backKey); show(box); });
+    var name = both ? "Band" : band === "groove" ? "Practice groove" : "Song backing";
+    [$("bk-strip"), twin].forEach(function (box) {
+      drawBackingControl(box, out, on, p.balance, backKey);
+      box.classList.toggle("has-band", both);
+      var seg = box.querySelector(".bk-band");
+      (both ? show : hide)(seg);
+      seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-band") === (p.on ? band : "off"))); });
+      box.querySelector(".bk-name-text").textContent = name;
+      box.querySelector(".bk-end-backing").textContent = band === "groove" ? "Groove" : "Backing";
+      show(box);
+    });
     // A song from a link: its backing plays while the page is open and is never kept.
-    if (current.result.source || current.source) {
+    if (band === "backing" && (current.result.source || current.source)) {
       $("bk-line-text").textContent = "Plays while this page is open. Songs from a link don’t keep their backing.";
       hide($("bk-line-icon")); line.classList.remove("is-alone"); show(line);
     } else hide(line);
     player.setBalance(p.balance / 100);
-    player.setBackingOn(on);
+    player.setBackingOn(on && band === "backing");
+    player.setGrooveOn(on && band === "groove");
   }
+  document.querySelectorAll(".bk-band button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!current) return;
+      var band = b.getAttribute("data-band");
+      setBackingPrefs(band === "off" ? { on: false } : { on: true, band: band });
+      renderBacking();
+      track("Song backing", band);
+    });
+  });
+  // ── A practice groove (Write a song's grooves; the tool below, choir.js plays it on assets/groove.js) ──
+  // A drum loop of whole bars made for a saved sheet at its tempo, kept with it and looped under it with bar 1 on the
+  // sheet's bar 1. Fetched apart, once (Data saver or a slow connection: on the first Play), and never offered as a file.
+  function grooveHeld(result) {
+    return !!result && !!result.groove && !!resultSheetId() && !(current.grooveAudio && current.grooveAudio.gone);
+  }
+  function loadGroove(result, played) {
+    if (!player) return;
+    var g = current.grooveAudio || (current.grooveAudio = { bytes: null, loading: false, gone: false, waiting: false });
+    if (!grooveHeld(result)) { player.setGroove(null); return; }
+    var shape = { bars: result.groove.bars, bpm: result.groove.bpm };
+    if (g.bytes) { player.setGroove(g.bytes, shape); return; }
+    player.setGroove(null);
+    if (g.loading) return;
+    g.waiting = !played && savingData();
+    if (g.waiting) return;
+    g.loading = true;
+    var owner = current, at = epoch;
+    requestBytes("/api/library/" + encodeURIComponent(resultSheetId()) + "/groove").then(function (bytes) {
+      g.loading = false; g.bytes = bytes;
+      if (at !== epoch || current !== owner || current.grooveAudio !== g) return;
+      player.setGroove(bytes, shape);
+      renderBacking();
+    }, function () {
+      g.loading = false; g.gone = true; // gone or out of reach: the sheet plays as before
+      if (at === epoch && current === owner) renderBacking();
+    });
+  }
+  /** The groove is what the band plays now (on, and picked over a backing). */
+  function groovePlays() {
+    if (!current || !current.result || !grooveHeld(current.result)) return false;
+    var p = backingPrefs(), state = backingState();
+    return p.on && (!(state === "on" || state === "out") || p.band === "groove");
+  }
+  /** The Practice groove tile: a signed-in owner's saved sheet (a fresh job's once filed), never an example or preview. */
+  function grooveAvailable() {
+    return !!current && !guest && !current.preview && current.kind !== "example" && !!resultSheetId();
+  }
+  function grooveLockedNow() { return !!music.home && window.NfWriteSong.grooveLocked(music.home); }
+  /** A groove being made, followed while this page is open: { sheetId, id, error }. */
+  var grooveRun = null, groovePick = { feel: "", feelText: "" };
+  function renderGroove() {
+    var body = $("groove-body"), at = epoch, owner = current;
+    if (!body || !current) return;
+    if (!music.home) { body.innerHTML = ""; var wait = document.createElement("p"); wait.className = "gv-line"; wait.textContent = "Loading…"; body.appendChild(wait); }
+    else drawGroove(music.home);
+    musicHome(true).then(function (h) {
+      if (at !== epoch || current !== owner || openToolId !== "groove-section") return;
+      syncActions();
+      drawGroove(h);
+    }, function (err) {
+      if (at !== epoch || current !== owner || openToolId !== "groove-section" || music.home) return;
+      body.innerHTML = "";
+      var p = document.createElement("p"); p.className = "gv-line"; p.textContent = (err && err.message) || "Practice grooves didn't load. Try again.";
+      body.appendChild(p);
+    });
+  }
+  function drawGroove(h) {
+    var W = window.NfWriteSong, body = $("groove-body"), r = current.result, sheetId = resultSheetId();
+    body.innerHTML = "";
+    function para(text, cls) { var p = document.createElement("p"); p.className = cls || "gv-line"; p.textContent = text; body.appendChild(p); return p; }
+    function actions() { var d = document.createElement("div"); d.className = "gv-actions"; body.appendChild(d); return d; }
+    function btn(cls, text, go) { var b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.addEventListener("click", go); return b; }
+    // Switched off: what it is, and nothing to ask for (Review Focus 5).
+    if (!h.enabled) { para("Coming soon: a drum loop made for this sheet in its own tempo and bars, to rehearse over.", "card-lead"); return; }
+    if (W.grooveLocked(h)) {
+      para("Practice grooves are part of Pro.", "card-lead");
+      actions().appendChild(btn("btn btn-primary", "See Pro", function () { track("Groove: locked"); closeTool(); openUpgrade("locked", "Practice grooves are part of Pro."); }));
+      return;
+    }
+    if (!W.grooveFits(r.timeSignature)) { para("Grooves are made for sheets in 4/4 or 3/4. This sheet is in " + (r.timeSignature || "another time") + "."); return; }
+    if (grooveRun && grooveRun.sheetId === sheetId && !grooveRun.error) {
+      para("Making your groove… It takes a minute or two. You can keep reading the sheet; it joins in when it's ready.");
+      return;
+    }
+    if (grooveRun && grooveRun.sheetId === sheetId && grooveRun.error) para(grooveRun.error, "field-error");
+    if (r.groove) {
+      var feelName = ((h.grooveFeels || []).filter(function (f) { return f.id === r.groove.feel; })[0] || {}).name;
+      var both = backingState() === "on" || backingState() === "out";
+      para("This sheet has " + (feelName ? (/^[aeiou]/i.test(feelName) ? "an " : "a ") + feelName + " groove" : "a groove") + "." +
+        (both ? " Pick Groove beside Band, then press Play to hear it under the sheet." : " Press Play to hear it under the sheet."));
+    }
+    var feels = (h.grooveFeels || []).concat([{ id: W.CUSTOM, name: "Something else" }]);
+    if (!groovePick.feel || !feels.some(function (f) { return f.id === groovePick.feel; })) groovePick.feel = feels[0].id;
+    var chips = document.createElement("div"); chips.className = "gv-feels"; chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Feel");
+    var text = document.createElement("input"); text.type = "text"; text.className = "gv-text"; text.maxLength = W.LIMITS.FEEL_TEXT_MAX;
+    text.placeholder = "Afrobeat with shakers"; text.setAttribute("aria-label", "Describe the feel"); text.value = groovePick.feelText;
+    text.addEventListener("input", function () { groovePick.feelText = text.value; });
+    feels.forEach(function (f) {
+      var b = btn("gv-feel", f.name, function () {
+        groovePick.feel = f.id;
+        chips.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        (f.id === W.CUSTOM ? show : hide)(text);
+        if (f.id === W.CUSTOM) text.focus();
+      });
+      b.setAttribute("aria-pressed", String(groovePick.feel === f.id));
+      chips.appendChild(b);
+    });
+    body.appendChild(chips);
+    (groovePick.feel === W.CUSTOM ? show : hide)(text);
+    body.appendChild(text);
+    var err = para("", "field-error hidden"); err.setAttribute("role", "alert");
+    para(W.grooveLine(h));
+    var make = btn("btn btn-primary", r.groove ? "Make a new groove" : "Make a groove", function () {
+      var check = W.validateFeel(groovePick);
+      if (!check.ok) { err.textContent = check.errors.feelText || check.errors.feel; show(err); return; }
+      hide(err);
+      var go = function () { askGroove(make, err); };
+      if (r.groove) confirmDialog("Make a new groove?", "The new one takes this one's place and counts as one of your grooves.", "Make it", go, true);
+      else go();
+    });
+    actions().appendChild(make);
+  }
+  function askGroove(make, err) {
+    var sheetId = resultSheetId(), owner = current, at = epoch;
+    if (!sheetId || make.disabled) return;
+    make.disabled = true; make.textContent = "Sending…";
+    var body = { feel: groovePick.feel, feelText: groovePick.feel === window.NfWriteSong.CUSTOM ? groovePick.feelText.trim() : null };
+    request("/api/library/" + encodeURIComponent(sheetId) + "/groove", { method: "POST", body: body }).then(function (res) {
+      if (at !== epoch) return;
+      grooveRun = { sheetId: sheetId, id: res.id, error: null };
+      musicHome(true).catch(function () { /* the line is read again next time */ });
+      followGroove(grooveRun, owner);
+      if (current === owner && openToolId === "groove-section") drawGroove(music.home);
+    }, function (e) {
+      if (at !== epoch) return;
+      make.disabled = false; make.textContent = owner.result.groove ? "Make a new groove" : "Make a groove";
+      err.textContent = (e && e.message) || "That didn't send. Check your connection and try again."; show(err);
+    });
+  }
+  /** Read the groove every 4 s until it is ready (the sheet read again for it, and it plays) or failed. */
+  function followGroove(run, owner) {
+    var at = epoch;
+    setTimeout(function () {
+      if (at !== epoch || grooveRun !== run) return;
+      request("/api/music/grooves/" + encodeURIComponent(run.id)).then(function (g) {
+        if (at !== epoch || grooveRun !== run) return;
+        if (g.stage === "failed") {
+          run.error = window.NfWriteSong.grooveFailureWords(g.error);
+          if (current && resultSheetId() === run.sheetId && openToolId === "groove-section") drawGroove(music.home);
+          return;
+        }
+        if (g.stage !== "ready") { followGroove(run, owner); return; }
+        return request("/api/library/" + encodeURIComponent(run.sheetId)).then(function (t) {
+          if (at !== epoch || grooveRun !== run) return;
+          grooveRun = null;
+          track("Groove: made", t.groove ? t.groove.feel : "");
+          if (!current || resultSheetId() !== run.sheetId) return;
+          current.result.groove = t.groove || null;
+          current.grooveAudio = null;
+          setBackingPrefs({ on: true, band: "groove" });
+          loadGroove(current.result);
+          renderBacking();
+          if (openToolId === "groove-section") drawGroove(music.home);
+          showToast("Your practice groove is ready. Press Play to hear it.");
+        });
+      }).catch(function () { if (at === epoch && grooveRun === run) followGroove(run, owner); });
+    }, 4000);
+  }
+
   document.querySelectorAll(".bk-on").forEach(function (sw) {
     sw.addEventListener("click", function () {
       if (sw.disabled || !current) return;
@@ -6106,6 +6423,7 @@
     "kit-section": ["The rehearsal kit is Pro", "All four parts, a practice track for every voice to send on WhatsApp, the lead sheet and the parts PDF, and one link where each singer learns their part."],
     "trim-section": ["Trim the recording to the clean part with Pro", "Pick where the good part starts and ends, and just that part is transcribed again. No coughs, no count-in, no need to sing it twice."],
     // Every way of fixing notes by hand is Pro's, a visitor's preview included (the API refuses PRO_REQUIRED_FIX_NOTES).
+    "groove-section": ["Practice grooves are Pro", "A drum loop made for your sheet, in its own tempo and bars, played under it while you rehearse."],
     "fix-section": ["Fixing notes is Pro", "Correct any wrong note, by tapping it or in words, and trim the recording to its clean part with Pro."]
   };
   var openToolId = null, toolReturn = null;
@@ -6117,6 +6435,8 @@
     // The one free four-part harmony opens the real tool, not the locked preview.
     var locked = !!TOOL_LOCKS[id] && (!guest || id === "fix-section") && !isPro() && !(id === "harmony" && (freeHarmonyLeft() || songUnlocked() || freeTakeParts())) && !(id === "sing" && learnMyPartTaste()) &&
       !(id === "kit-section" && songUnlocked()) && !(id === "trim-section" && songTrimOpen());
+    // A practice groove: locked only once the music API says so (one free try, then Pro; switched off it says so inside).
+    if (id === "groove-section") locked = grooveLockedNow();
     $("tool-modal").querySelector(".tool-card").classList.toggle("is-locked", locked);
     if (locked) { $("tool-lock-title").textContent = TOOL_LOCKS[id][0]; $("tool-lock-text").textContent = TOOL_LOCKS[id][1]; show($("tool-lock")); }
     else hide($("tool-lock"));
@@ -6126,6 +6446,7 @@
     if (id === "practice") enterPractice();
     if (id === "kit-section" && !locked) openKit();
     if (id === "trim-section" && !locked) openTrim();
+    if (id === "groove-section") locked ? track("Groove: locked") : renderGroove();
     var first = locked ? $("tool-unlock") : panel.querySelector("button:not([disabled]), input, select, textarea");
     (first || $("tool-close")).focus();
     track("Tool: " + id + (locked ? " (locked)" : ""));
@@ -6226,6 +6547,11 @@
       // The rehearsal kit and Trim are Pro's; the kit a song unlocked with a credit too, and Trim while its one is unused.
       if (id === "kit-section") b.classList.toggle("act-pro", !songUnlocked());
       if (id === "trim-section") b.classList.toggle("act-pro", !songTrimOpen());
+      if (id === "groove-section") {
+        var gLocked = grooveLockedNow();
+        b.classList.toggle("act-pro", gLocked);
+        b.querySelector(".act-lock").classList.toggle("hidden", !gLocked);
+      }
       // Mark my singing is Pro's, except the week's free session on the weekly free sheet.
       if (id === "sing") {
         var locked = !isPro() && !learnMyPartTaste();

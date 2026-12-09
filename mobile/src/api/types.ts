@@ -2614,6 +2614,14 @@ export interface MusicHome {
 export type MusicStatus = "queued" | "planned" | "composed" | "reading" | "done" | "failed";
 export type MusicStage = "writing" | "composing" | "reading" | "ready" | "failed";
 
+/** C# `MusicGrooveDto` (`GET /api/music/grooves/{id}`): `stage` making, ready or failed; `error` the code a failed one gave. */
+export interface MusicGrooveStatus {
+  id: string;
+  status: "queued" | "done" | "failed";
+  stage: "making" | "ready" | "failed";
+  error: string | null;
+}
+
 /** C# `MusicSongDto` (`GET /api/music/songs[/{id}]`): `error` is the code a failed song gave. */
 export interface MusicSong {
   id: string;

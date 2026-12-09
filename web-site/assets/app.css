@@ -1281,3 +1281,27 @@ body.auth-only .foot, .nf-boot:not(.nf-in) .foot { display: none; }
 .hidden-ready-mark .ic { width: 24px; height: 24px; color: var(--blue-dark); }
 .hidden-ready-acts { display: flex; flex-direction: column; gap: 8px; max-width: 360px; margin: 0 auto; }
 .hidden-ready-acts .btn { min-height: 48px; }
+
+/* The written song's recording, above its sheet (app.js renderRecording). */
+.r-recording { display: grid; gap: 8px; margin: 14px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--wash); }
+.r-recording-head { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
+.r-recording-head .ic { width: 18px; height: 18px; color: var(--copy); }
+.r-recording audio { width: 100%; }
+.r-recording .btn { min-height: 44px; justify-self: start; }
+.r-recording .btn-link { justify-self: start; }
+
+/* A sheet with both its song's band and a practice groove: one Band switch, Backing · Groove · Off (app.js renderBacking). */
+.bk-band { flex: 1 1 100%; margin: 6px 0 2px; }
+.bk-band button { flex: 1; }
+.bk-strip.has-band > .switch, #player .bk-group.has-band .bk-top > .switch { display: none; }
+@media (min-width: 641px) { .bk-strip > .bk-band { flex: 0 0 auto; margin-left: auto; } }
+
+/* The practice groove tool (app.js renderGroove). */
+.gv-feels { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.gv-feel { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--copy); font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.gv-feel[aria-pressed=true] { border-color: var(--blue); background: var(--blue); color: #fff; }
+.gv-feel:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.gv-line { margin: 10px 0 0; font-size: 0.875rem; color: var(--muted); }
+.gv-text { width: 100%; margin-top: 10px; font-size: 16px; }
+.gv-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.gv-actions .btn { min-height: 44px; }

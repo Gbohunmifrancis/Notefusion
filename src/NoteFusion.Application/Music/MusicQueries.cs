@@ -68,6 +68,24 @@ public sealed class GetMusicSongQueryHandler(
     }
 }
 
+/// <summary><c>GET /api/music/grooves/{id}</c>: one of the caller's grooves, while it is made and after.</summary>
+public sealed record GetMusicGrooveQuery(Guid Id) : IRequest<Result<MusicGrooveDto>>;
+
+public sealed class GetMusicGrooveQueryHandler(
+    IApplicationDbContext db, ICurrentUser user, MusicSettings settings)
+    : IRequestHandler<GetMusicGrooveQuery, Result<MusicGrooveDto>>
+{
+    public async Task<Result<MusicGrooveDto>> Handle(GetMusicGrooveQuery request, CancellationToken ct)
+    {
+        if (MusicRequests.ReadOff(settings) is { } off)
+            return off;
+        if (user.UserId is not { } userId)
+            return MusicRefusals.NotFound;
+        var groove = await db.MusicGrooves.AsNoTracking().FirstOrDefaultAsync(g => g.Id == request.Id && g.UserId == userId, ct);
+        return groove is null ? MusicRefusals.NotFound : MusicGrooveDto.Of(groove);
+    }
+}
+
 /// <summary><c>GET /api/music/songs</c>: the caller's last 30 songs, newest first.</summary>
 public sealed record ListMusicSongsQuery : IRequest<Result<IReadOnlyList<MusicSongDto>>>
 {

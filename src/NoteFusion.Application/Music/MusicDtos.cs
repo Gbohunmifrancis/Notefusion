@@ -65,5 +65,22 @@ public sealed record MusicSongDto(
     };
 }
 
+/// <summary>
+/// A groove as its owner follows it (<c>GET /api/music/grooves/{id}</c>): <c>Stage</c> is making, ready or failed; <c>Error</c> the
+/// code a failed one gave. Once ready, the sheet's own read carries the groove.
+/// </summary>
+public sealed record MusicGrooveDto(Guid Id, string Status, string Stage, string? Error)
+{
+    public static MusicGrooveDto Of(MusicGroove groove) => new(
+        groove.Id, groove.Status.ToString().ToLowerInvariant(), StageOf(groove.Status), groove.FailureCode);
+
+    public static string StageOf(MusicStatus status) => status switch
+    {
+        MusicStatus.Done => "ready",
+        MusicStatus.Failed => "failed",
+        _ => "making",
+    };
+}
+
 /// <summary>A saved sheet's practice groove: the feel it was made in, its length in bars and the tempo it was fitted to.</summary>
 public sealed record GrooveDto(string Feel, int Bars, double Bpm);

@@ -49,6 +49,11 @@ public sealed class MusicController : ApiControllerBase
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new GetMusicSongQuery(id), ct));
 
+    /// <summary>One groove asked for on a sheet: making, ready or failed (with its code). The web asks it every few seconds while one is made.</summary>
+    [HttpGet("grooves/{id:guid}")]
+    public async Task<IActionResult> GetGroove(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetMusicGrooveQuery(id), ct));
+
     /// <summary>
     /// The written song's recording for its owner, <c>audio/mpeg</c> played inline; <c>?download=1</c> is refused (403
     /// <c>MUSIC_DOWNLOAD_OFF</c>) unless downloads are allowed.

@@ -476,6 +476,10 @@
       beatAt: beatAt,
       audioAt: audioAt,
       rateAt: function (t) { return anchorAt(t).rate; },
+      /** When beat `beat` sounds on the anchor in force at time `t` (a practice groove's next pass). */
+      timeOfBeat: function (beat, t) { return timeOf(beat, anchorAt(t)); },
+      /** The time of the newest anchor (a start, a wrap, a new speed or a loop moved). */
+      lastAnchorTime: function () { return anchors.length ? anchors[anchors.length - 1].time : 0; },
       /** The anchor that takes over after time `t` ({time, jump}), or null. */
       nextChange: function (t) { for (var i = 0; i < anchors.length; i++) if (anchors[i].time > t + T_EPS) return anchors[i]; return null; },
       /** Forgets the anchors time `t` has left behind. */
@@ -536,6 +540,11 @@
    * audio is time-stretched, so nothing here learns from it beyond putting right a drift that holds.
    */
   var ELEMENT_LAG_SEC = 0.03;
+  // A sheet's practice groove (a percussion loop of whole bars, Write a song's "Practice grooves") plays in the backing's
+  // place: decoded into the context and each pass started on its bar line on the notes' own clock (assets/groove.js), read
+  // at the speed the sheet gives those bars times the player's speed (so it is pitched with the speed, as a loop on a
+  // sampler is). A wrap, a new speed or a loop moved starts it again from where the music then is.
+  var GROOVE_LEVEL = 0.85;
   function balanceGains(balance) {
     var BC = typeof window !== "undefined" ? window.NfBackingClock : null;
     return BC ? BC.balanceGains(balance) : { solfa: 1, backing: 1 };
@@ -552,6 +561,7 @@
       drift: { overSince: null, lastPullAt: null },
       settleUntil: 0, waitTimer: null, changeTimer: null, changeAt: null, endTimer: null
     };
+    var groove = { bytes: null, buffer: null, bars: 0, bpm: 0, on: false, gain: null, sources: [], next: null, segT: 0, token: 0 };
 
     function ensure() {
       if (ctx) return;
@@ -588,9 +598,10 @@
       for (var i = 0; i < due.length; i++) {
         var d = due[i];
         if (d.kind === "note") { if (voices[d.event.voice].on) strike(d.event, Math.max(d.when, now)); }
-        else if (d.kind === "end") { finish(d.when); return; }
+        else if (d.kind === "end") { followGroove(now); grooveStop(d.when); finish(d.when); return; }
       }
       followBacking(now);
+      followGroove(now);
       if (tickCb) tickCb({ beat: nowBeat(), playing: true });
     }
     /** The end of the piece: the last notes ring on, and the backing stops where they end. */
@@ -600,6 +611,69 @@
       if (tickCb) tickCb({ beat: 0, playing: false });
     }
     function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
+
+    // ── The practice groove ──
+    function grooveLive() { return groove.on && !!groove.buffer && typeof window !== "undefined" && !!window.NfGroove; }
+    function grooveOpts(from, to) {
+      return { tempo: clock.tempo, beatOriginSec: clock.beatOriginSec, beatTimesSec: clock.beatTimesSec, meter: ts,
+        bars: groove.bars, grooveBpm: groove.bpm, fromBeat: from, toBeat: to };
+    }
+    /** Every pass started or waiting stops at `at` (now, the end of the piece, a wrap). */
+    function grooveStop(at) {
+      groove.sources.forEach(function (src) { try { src.stop(Math.max(at, ctx.currentTime)); } catch (e) { /* already stopped */ } });
+      groove.sources = [];
+    }
+    /** One pass of the loop from `offset` seconds into it, sounding at `when`. */
+    function startPass(pass, when, offset) {
+      var loopSec = (window.NfGroove.loopBeats(grooveOpts()) * 60) / groove.bpm;
+      var length = Math.min(loopSec, groove.buffer.duration) - offset;
+      if (!(length > 0.005)) return;
+      var src = ctx.createBufferSource();
+      src.buffer = groove.buffer;
+      src.playbackRate.value = pass.rate * transport.rateAt(when);
+      src.connect(groove.gain);
+      src.onended = function () { var i = groove.sources.indexOf(src); if (i >= 0) groove.sources.splice(i, 1); };
+      src.start(Math.max(when, ctx.currentTime), offset, length);
+      groove.sources.push(src);
+    }
+    /** From time `t` on (an anchor of the transport): the pass the music is then in, from where it is in it. */
+    function grooveRestart(t) {
+      grooveStop(t);
+      groove.segT = t; groove.next = null;
+      if (!playing || !grooveLive()) return;
+      var G = window.NfGroove, b = transport.beatAt(t);
+      var first = G.loopStarts(grooveOpts(b, Math.max(b, 0) + 1e-3))[0];
+      if (!first) return;
+      if (first.beat <= b) startPass(first, t, G.offsetIn(first, transport.audioAt(t)));
+      else startPass(first, transport.timeOfBeat(first.beat, t), 0); // after a pickup: from bar 1
+      groove.next = first.beat + G.loopBeats(grooveOpts());
+    }
+    /** The passes due before the next anchor or the look-ahead, each on its bar line. */
+    function grooveFill(now) {
+      if (!playing || !grooveLive() || groove.next == null) return;
+      var G = window.NfGroove, limit = now + LOOKAHEAD + 0.1, change = transport.nextChange(groove.segT);
+      if (change) limit = Math.min(limit, change.time);
+      var stopBeat = loop ? loop.end : endBeat;
+      while (groove.next != null) {
+        if (groove.next >= stopBeat - 1e-6) { groove.next = null; break; }
+        var when = transport.timeOfBeat(groove.next, groove.segT);
+        if (when >= limit) break;
+        var pass = G.loopStarts(grooveOpts(groove.next, groove.next + 1e-3))[0];
+        if (!pass) { groove.next = null; break; }
+        startPass(pass, when, 0);
+        groove.next = pass.beat + G.loopBeats(grooveOpts());
+      }
+    }
+    /** Every tick and after a change of speed or loop: the passes due, and each anchor since followed in turn. */
+    function followGroove(now) {
+      if (!playing) return;
+      var change;
+      grooveFill(now);
+      while ((change = transport.nextChange(groove.segT))) {
+        grooveRestart(change.time);
+        grooveFill(now);
+      }
+    }
     /** Resolves once the piano and every voice's instrument can play; an instrument that will not load is played by the piano. */
     function soundsReady() {
       return loadPiano(ctx).then(function () {
@@ -631,9 +705,10 @@
     function backingLive() { return backing.on && backing.ready; }
     function applyGains() {
       if (!ctx) return;
-      var g = balanceGains(backing.balance), live = backingLive(), t = ctx.currentTime;
-      master.gain.setTargetAtTime(live ? g.solfa : 1, t, 0.03);
+      var g = balanceGains(backing.balance), live = backingLive(), grooving = grooveLive(), t = ctx.currentTime;
+      master.gain.setTargetAtTime(live || grooving ? g.solfa : 1, t, 0.03);
       if (backing.gain) backing.gain.gain.setTargetAtTime(live ? g.backing * BACKING_LEVEL : 0, t, 0.03);
+      if (groove.gain) groove.gain.gain.setTargetAtTime(grooving ? g.backing * GROOVE_LEVEL : 0, t, 0.03);
     }
     function pauseBacking() { if (backing.el && !backing.el.paused) backing.el.pause(); }
     function clearBackingTimers() {
@@ -733,6 +808,7 @@
           clearBackingTimers();
           startBeat = transport.start(startBeat, ctx.currentTime + 0.05);
           playing = true;
+          grooveRestart(transport.lastAnchorTime());
           stopTimer(); timer = setInterval(schedule, INTERVAL); schedule();
         }, function () { if (pendingPlay === mine) pendingPlay = null; if (tickCb) tickCb({ beat: startBeat, playing: false }); });
       },
@@ -740,10 +816,12 @@
         pendingPlay = null;
         if (!playing) return;
         startBeat = nowBeat(); playing = false; transport.stop(); stopTimer(); clearBackingTimers(); pauseBacking();
+        if (ctx) grooveStop(ctx.currentTime);
         if (tickCb) tickCb({ beat: startBeat, playing: false });
       },
       stop: function () {
         pendingPlay = null; playing = false; transport.stop(); stopTimer(); clearBackingTimers(); pauseBacking();
+        if (ctx) grooveStop(ctx.currentTime);
         startBeat = loop ? loop.start : 0;
         if (tickCb) tickCb({ beat: startBeat, playing: false });
       },
@@ -758,7 +836,7 @@
       setRate: function (r) {
         rate = Math.min(2, Math.max(0.5, r));
         transport.setRate(rate);
-        if (playing) followBacking(ctx.currentTime);
+        if (playing) { followBacking(ctx.currentTime); followGroove(ctx.currentTime); }
       },
       /**
        * The song's instrumental as encoded audio bytes (an ArrayBuffer of MP3); null clears it. The same bytes again
@@ -784,6 +862,40 @@
       /** The balance: 0 the solfa alone, 1 the backing alone (0.4 by default). Only heard while the backing plays. */
       setBalance: function (b) { backing.balance = Math.min(1, Math.max(0, Number(b) || 0)); applyGains(); },
       hasBacking: function () { return backing.ready; },
+      /**
+       * The sheet's practice groove as encoded audio bytes (an ArrayBuffer of MP3) and its shape ({ bars, bpm }: whole bars
+       * fitted to that tempo); null clears it. The same bytes again change nothing. Heard while setGrooveOn(true), at the
+       * backing's balance.
+       */
+      setGroove: function (bytes, shape) {
+        if (shape) { groove.bars = Number(shape.bars) || 0; groove.bpm = Number(shape.bpm) || 0; }
+        if ((bytes || null) === groove.bytes) return;
+        var token = ++groove.token;
+        groove.bytes = bytes || null; groove.buffer = null;
+        if (ctx) grooveStop(ctx.currentTime);
+        applyGains();
+        if (!bytes) return;
+        ensure();
+        if (!groove.gain) { groove.gain = ctx.createGain(); groove.gain.gain.value = 0; groove.gain.connect(master.limiterInput || ctx.destination); }
+        var copy = bytes.slice(0); // decodeAudioData takes the buffer it is given
+        var done = function (buffer) {
+          if (token !== groove.token) return;
+          groove.buffer = buffer; applyGains();
+          if (playing && groove.on) grooveRestart(ctx.currentTime + 0.05);
+        };
+        try {
+          var p = ctx.decodeAudioData(copy, done, function () { /* an unreadable groove: the sheet plays without it */ });
+          if (p && p.catch) p.catch(function () { /* likewise */ });
+        } catch (e) { /* likewise */ }
+      },
+      setGrooveOn: function (on) {
+        on = !!on;
+        if (on === groove.on) return;
+        groove.on = on; applyGains();
+        if (!ctx || !playing) return;
+        if (on) grooveRestart(ctx.currentTime + 0.05); else { grooveStop(ctx.currentTime); groove.next = null; }
+      },
+      hasGroove: function () { return !!groove.buffer; },
       getRate: function () { return rate; },
       /** Bars are 1-based and inclusive; null clears the passage. */
       setLoopBars: function (from, to) {
@@ -794,7 +906,7 @@
           if (loop.end <= loop.start + 1e-6) loop = null;
         }
         transport.setLoop(loop ? loop.start : null, loop ? loop.end : null);
-        if (playing) followBacking(ctx.currentTime);
+        if (playing) { followBacking(ctx.currentTime); followGroove(ctx.currentTime); }
       },
       setVoiceOn: function (name, on) { voices.forEach(function (v) { if (v.name === name) { v.on = on; v.gainNode.gain.setTargetAtTime(on ? v.full * v.level : 0, ctx.currentTime, 0.02); } }); },
       /** A voice's loudness against its own (1 = as loaded, 0.25 = soft under another part), mid-note. */

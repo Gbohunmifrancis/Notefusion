@@ -30,7 +30,7 @@
 <link rel="preload" href="/assets/fonts/geist-v5-latin.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
-<link rel="stylesheet" href="/assets/app.css?v=60">
+<link rel="stylesheet" href="/assets/app.css?v=61">
 <link rel="stylesheet" href="/assets/night.css?v=25">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
@@ -71,6 +71,8 @@
       <button class="nav-item nav-new top-link on" type="button" data-view="transcribe"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-plus"/></svg><span>New transcription</span></button>
       <button class="nav-item top-link" type="button" data-view="library"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-music"/></svg><span>Library</span></button>
       <button class="nav-item top-link" type="button" data-view="practice"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sing"/></svg><span>Practice</span></button>
+      <!-- Write a song (/app?view=write; assets/write-song-view.js): a song written, sung and read into a sheet. -->
+      <button class="nav-item top-link" type="button" data-view="write"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sparkle"/></svg><span>Write a song</span></button>
       <!-- The Christmas carol pack: shown while the season is on (app.js showCarolsWay). -->
       <button class="nav-item top-link hidden" type="button" data-view="carols"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-snowflake"/></svg><span>Carols</span></button>
       <!-- Notes: shown only once GET /api/assistant answers (app.js checkAssistant); its own mark, a bubble holding a quaver. -->
@@ -543,6 +545,7 @@
         <button class="home-way" type="button" data-way="upload"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-upload"/></svg>Upload</button>
         <button class="home-way" type="button" data-way="link"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-link"/></svg>Song link</button>
         <button class="home-way" type="button" data-way="sheet"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-camera"/></svg>Sheet music</button>
+        <button class="home-way" type="button" data-way="write"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sparkle"/></svg>Write a song</button>
       </div>
       <button class="btn-link src-back" id="src-back" type="button" hidden><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-back"/></svg>Back to Record</button>
 
@@ -672,6 +675,14 @@
           <button class="btn btn-ghost btn-icon" id="r-expand" type="button" aria-label="Show the sheet full screen" aria-pressed="false" title="Full screen"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-expand"/></svg></button>
         </div>
       </div>
+      <!-- A written song's recording (Write a song), above its sheet: played here, never offered as a file unless the music
+           API allows downloads (app.js renderRecording). -->
+      <div class="r-recording hidden" id="r-recording" role="group" aria-labelledby="r-recording-name">
+        <span class="r-recording-head" id="r-recording-name"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-sparkle"/></svg>Your song’s recording</span>
+        <button class="btn btn-ghost" id="r-recording-play" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-play"/></svg><span>Play the recording</span></button>
+        <audio class="hidden" id="r-recording-audio" controls controlslist="nodownload noplaybackrate" preload="none"></audio>
+        <button class="btn-link hidden" id="r-recording-download" type="button">Download the recording (MP3)</button>
+      </div>
       <div id="r-truncated" class="alert alert-info hidden"></div>
       <div id="r-confidence" class="alert alert-info hidden"></div>
       <!-- A sheet that did not come out clearly (assets/weak-result.js): what in the recording held it back, the way to fix
@@ -772,8 +783,9 @@
            from a link says in one line that its backing is not kept. -->
       <div class="bk-wrap hidden" id="bk-wrap">
         <div class="bk-strip" id="bk-strip" role="group" aria-labelledby="bk-name">
-          <span class="bk-name" id="bk-name"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-disc"/></svg>Song backing</span>
+          <span class="bk-name" id="bk-name"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-disc"/></svg><span class="bk-name-text">Song backing</span></span>
           <button class="switch bk-on" type="button" role="switch" aria-checked="true" aria-labelledby="bk-name" aria-describedby="bk-why"></button>
+          <div class="pr-seg bk-band hidden" role="group" aria-label="Band"><button type="button" data-band="backing">Backing</button><button type="button" data-band="groove">Groove</button><button type="button" data-band="off">Off</button></div>
           <span class="bk-bal"><span class="bk-end bk-end-solfa">Solfa</span><span class="bk-rail"><input class="bk-balance" type="range" min="0" max="100" step="1" value="40" aria-label="Balance between the solfa and the backing"></span><span class="bk-end bk-end-backing">Backing</span></span>
           <span class="bk-why hidden" id="bk-why">The backing plays in the song’s own key — it’s off while the sheet is transposed.</span>
           <button class="btn btn-ghost btn-sm bk-back hidden" type="button"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span class="bk-back-label">Back to the song’s key</span></button>
@@ -796,6 +808,7 @@
         <button class="act" type="button" data-tool="downloads-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-download"/></svg><span>Download</span></button>
         <button class="act" type="button" data-tool="transpose-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-shift"/></svg><span>Transpose</span></button>
         <button class="act act-pro" type="button" data-tool="trim-section" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg><span>Trim recording</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
+        <button class="act act-pro" type="button" data-tool="groove-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg><span>Practice groove</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
         <button class="act" type="button" data-tool="lyrics-section"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-text"/></svg><span>Add lyrics</span></button>
         <button class="act" type="button" data-tool="chords-card"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-keys"/></svg><span>See chords</span></button>
         <button class="act act-pro" type="button" data-tool="harmony" data-pro="1"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-choir"/></svg><span>Add parts</span><svg class="ic act-lock" role="img" aria-label="Pro"><use href="/assets/icons.svg#i-lock"/></svg></button>
@@ -842,9 +855,10 @@
           <!-- The song's backing, the same setting as the strip above Play (board o-backing O4a). -->
           <div class="group bk-group hidden" id="backing-group" role="group" aria-labelledby="bk-name2">
             <div class="bk-top">
-              <span class="bk-name" id="bk-name2"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-disc"/></svg>Song backing</span>
+              <span class="bk-name" id="bk-name2"><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-disc"/></svg><span class="bk-name-text">Song backing</span></span>
               <button class="switch bk-on" type="button" role="switch" aria-checked="true" aria-labelledby="bk-name2" aria-describedby="bk-why2"></button>
             </div>
+            <div class="pr-seg bk-band hidden" role="group" aria-label="Band"><button type="button" data-band="backing">Backing</button><button type="button" data-band="groove">Groove</button><button type="button" data-band="off">Off</button></div>
             <span class="bk-bal"><span class="bk-end bk-end-solfa">Solfa</span><span class="bk-rail"><input class="bk-balance" type="range" min="0" max="100" step="1" value="40" aria-label="Balance between the solfa and the backing"></span><span class="bk-end bk-end-backing">Backing</span></span>
             <p class="bk-hint">It follows the loop and the speed, and stays in the song’s key.</p>
             <p class="bk-why hidden" id="bk-why2">The backing plays in the song’s own key — it’s off while the sheet is transposed.</p>
@@ -905,6 +919,13 @@
       </div>
 
       <!-- Trim (assets/trim.js, loaded on first open; app.js openTrim): the recording's clean part, transcribed again. Pro. -->
+      <!-- A practice groove: a drum loop made for this sheet, looped under it in time (app.js renderGroove). -->
+      <div class="section hidden" id="groove-section">
+        <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-wave"/></svg>Practice groove</h2>
+        <p class="card-lead">A drum loop made for this sheet, played under it in time, so you can rehearse with a band feel.</p>
+        <div id="groove-body"></div>
+      </div>
+
       <div class="section hidden" id="trim-section">
         <h2><svg class="ic" aria-hidden="true"><use href="/assets/icons.svg#i-scissors"/></svg>Trim the recording <span class="pill pill-pro gate">Pro</span></h2>
         <div id="trim-root"></div>
@@ -1141,6 +1162,15 @@
         <p>Rehearsal tracks for every part, in your choir's key.</p>
       </div>
       <div id="carols-root"></div>
+    </div>
+
+    <!-- ── Write a song: describe it (or bring its words) and get it sung and written down (assets/write-song-view.js) ── -->
+    <div id="view-write" class="hidden">
+      <div class="page-head">
+        <h1>Write a song</h1>
+        <p>Describe a song, and get it sung, played and written in Tonic Solfa.</p>
+      </div>
+      <div id="write-root"></div>
     </div>
 
     <!-- ── Live Tonic Solfa (Pro): every note named as it is sung (assets/live-solfa-view.js, loaded when opened) ── -->
@@ -1499,7 +1529,9 @@
 <!-- The engraver (once the app is open) and the PDF library (on the first PDF) are loaded by app.js from pinned,
      integrity-checked CDN URLs. -->
 <script src="/assets/backing-clock.js?v=3" defer></script>
-<script src="/assets/choir.js?v=11" defer></script>
+<script src="/assets/choir.js?v=12" defer></script>
+<script src="/assets/groove.js?v=1" defer></script>
+<script src="/assets/write-song.js?v=1" defer></script>
 <script src="/assets/referral.js?v=2" defer></script>
 <script src="/assets/chords.js?v=2" defer></script>
 <script src="/assets/songlink.js?v=10" defer></script>
@@ -1532,7 +1564,7 @@
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
 <script src="/assets/song-access.js?v=4" defer></script>
-<script src="/assets/app.js?v=160" defer></script>
+<script src="/assets/app.js?v=161" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=11" defer></script>
