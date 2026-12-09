@@ -598,6 +598,14 @@ public class MusicRequestTests
         Assert.Equal("MUSIC_OFF", (await calls.SongAsync(Song())).Error.Code);
         Assert.Equal("MUSIC_OFF", (await calls.GrooveAsync(sheet.Id, "highlife")).Error.Code);
 
+        // The home says it is not open, so the clients say Coming soon rather than show a form Send would refuse.
+        Task<Result<MusicHomeDto>> Home(bool ready) => new GetMusicHomeQueryHandler(
+                rig.H.Db, me, rig.H.Clock, new StubDeviceFingerprint("own"), on, new FakeGenerator(ready))
+            .Handle(new GetMusicHomeQuery(), default);
+        Assert.False((await Home(ready: false)).Value.Enabled);
+        Assert.Null((await Home(ready: false)).Value.SongsLeft);
+        Assert.True((await Home(ready: true)).Value.Enabled);
+
         // Switched off, every read says so too.
         var off = new MusicSettings();
         Assert.Equal("MUSIC_OFF", (await new GetMusicAudioQueryHandler(rig.H.Db, me, rig.Storage, off).Handle(new GetMusicAudioQuery(song.Id, false), default)).Error.Code);

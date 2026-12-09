@@ -18,12 +18,15 @@ public sealed record MusicAudio(byte[] Mp3, bool Download);
 public sealed record GetMusicHomeQuery : IRequest<Result<MusicHomeDto>>;
 
 public sealed class GetMusicHomeQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings)
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings,
+    IMusicGenerator generator)
     : IRequestHandler<GetMusicHomeQuery, Result<MusicHomeDto>>
 {
     public async Task<Result<MusicHomeDto>> Handle(GetMusicHomeQuery request, CancellationToken ct)
     {
-        var enabled = MusicRequests.ReadOff(settings) is null;
+        // Open only while a request could be taken (the switch on and ElevenLabs set up), so the clients say Coming soon
+        // rather than show a form Send would refuse; what was made still plays through the read routes (ReadOff).
+        var enabled = MusicRequests.OffFor(settings, generator) is null;
         var pro = false;
         MusicBalance? balance = null;
         if (enabled && user.UserId is { } userId)
