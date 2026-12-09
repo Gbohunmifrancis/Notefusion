@@ -1970,7 +1970,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account or a visitor is shown what it is and Pro. Ways in: Practice's "Live Tonic Solfa" tile (a Pro chip for a free
   account) and the tool page `/tools/live-tonic-solfa`, now a With Pro page (`pro: true`, `openPath`) with one button into
   the view; the home page's and every page's footer link that page.
-- Write a song and Practice grooves (9 Dec 2026; `Application/Music`, `Infrastructure/Music`,
+- Write a song and Practice grooves (9 Dec 2026, opened the same day; `Application/Music`, `Infrastructure/Music`,
   `MusicController` `api/music`, `MusicSong`/`MusicGroove` rows, gone with the account): off until `Music__Enabled`
   (deploy variable `MUSIC_ENABLED`, `ops/env/api.map`; every route `MUSIC_OFF` but the anonymous status, and the clients
   say Coming soon) and `ElevenLabs__ApiKey`; nothing ElevenLabs made is downloadable while `Music__AllowDownload` is off.
@@ -1991,14 +1991,22 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   grooves a UTC month, a free account one song and one groove ever (per account, inbox and device), 2 in the making an
   account, `Music__SongsPerDay` (300) in all, failures free, never a transcription's charge. Web `/app?view=write`
   (`assets/write-song-view.js`, `write-song.js` + `.css`) and the sheet's "Practice groove" tile (`assets/groove.js`); the
-  console's Music page (`/music`, `GET /api/admin/analytics/music`). Promotion (live while still off): `/tools/write-a-song`
+  console's Music page (`/music`, `GET /api/admin/analytics/music`). Promotion: `/tools/write-a-song`
   and `/tools/practice-grooves` (With Pro pages, `render-tools.mjs`; samples in `web-site/assets/samples/`: an English solo
   chorus read by the real engine with its solfa, staff and recording, and a highlife groove), the home strip
   (`writeStrip`) and every footer, the apps guide's section, Pro's lists (`pricing.js`, /app), privacy ("Write a song and
   practice grooves": the words, idea and style go to ElevenLabs, never a recording of the person; the request to Anthropic;
   the recording kept until its sheet is deleted or 30 days after the account closes),
   terms §5, §6, §10, §14, §16 (made with AI by ElevenLabs Music), docs/STORE_LISTING.md, and ten blog topics (migration
-  `QueueWriteASongBlogTopics`, every angle told it is not open yet: no date, no artist). Phone: not yet.
+  `QueueWriteASongBlogTopics`, told it was open by `OpenWriteASongBlogTopics`, which put two launch topics in front: never
+  an artist). The launch card (`assets/news-card.js` + `.css`, `tests/news-card.test.mjs`; spec
+  `docs/superpowers/specs/2026-12-09-write-a-song-news-card-design.md`): "New: Write a song" once, 6 s in, on the home page
+  (`data-auto`, Try it to the tool page) and /app Home (app.js `offerNewsCard`, Try it opens the write view), while
+  `GET /api/music` says open, never over the cookie notice, the install nudge, a dialog, the recorder or an open chat
+  (`NfIntercom.isOpen`; checked again while shown, and it steps away unanswered; the chat button steps up over it, support.js
+  `place`; z-index 40, under /app's toasts and dialogs), gone after Try it or ×, at most 3 page views in sight
+  (`nf.news.writeASong`; none where storage cannot keep a no), not to an account that has made a song (the home page leaves
+  a browser signed in to /app), none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone: not yet.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.

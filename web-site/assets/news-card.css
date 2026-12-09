@@ -1,0 +1,47 @@
+/* news-card.css: the launch card for Write a song (assets/news-card.js). z-index 40: over the page and the web app's tab
+   bar (25), under its toasts (45) and dialogs (50), so nothing the app says is ever covered. A phone gets it across the bottom inside the
+   16 px gutters, as the install nudge is drawn; a wider screen in the bottom-left corner, as Intercom's launcher has the
+   right. It rises in once; never with reduced motion. */
+.nf-news {
+  position: fixed; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  max-width: 420px; margin: 0 auto; box-sizing: border-box;
+  display: flex; gap: 12px; align-items: flex-start;
+  background: #fff; color: #0f172a; border: 1px solid #dbe4f0; border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18); padding: 14px 8px 14px 14px;
+  animation: nf-news-in 260ms ease-out both;
+}
+.nf-news-out { opacity: 0; transform: translateY(8px); transition: opacity 180ms ease-in, transform 180ms ease-in; }
+.nf-news-mark {
+  flex: 0 0 auto; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+  background: #eff6ff; color: #1d4ed8;
+}
+.nf-news-mark .ic { width: 22px; height: 22px; }
+.nf-news-text { flex: 1 1 auto; min-width: 0; }
+.nf-news-title { margin: 0; font-weight: 700; font-size: 0.95rem; }
+.nf-news-body { margin: 4px 0 10px; font-size: 0.875rem; line-height: 1.4; color: #475569; }
+.nf-news .nf-news-try { min-height: 44px; padding: 0 18px; border-radius: 12px; font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
+.nf-news-close {
+  flex: 0 0 auto; width: 44px; height: 44px; margin: -10px -4px 0 0; background: none; border: 0; color: #64748b;
+  font: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; border-radius: 12px;
+}
+.nf-news-close:focus-visible, .nf-news .nf-news-try:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+:root[data-theme="dark"] .nf-news { background: #111827; color: #f1f5f9; border-color: #1e293b; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+:root[data-theme="dark"] .nf-news-mark { background: rgba(47, 123, 255, 0.16); color: #93c5fd; }
+:root[data-theme="dark"] .nf-news-body { color: #94a3b8; }
+:root[data-theme="dark"] .nf-news-close { color: #94a3b8; }
+@media (min-width: 768px) {
+  .nf-news { right: auto; left: 24px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 360px; margin: 0; }
+}
+/* The web app: above the phone's tab bar, and on a wide screen in the bottom-right corner, clear of the sidebar. Where the
+   card reaches the chat button's corner, the button steps up over it (support.js). */
+@media (max-width: 640px) {
+  body.has-tabbar .nf-news { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 768px) {
+  body:has(.side) .nf-news { left: auto; right: 24px; }
+}
+@keyframes nf-news-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .nf-news { animation: none; }
+  .nf-news-out { transition: none; }
+}
