@@ -60,4 +60,4 @@ export const APP_URL = "/app";
  * guide, llms-full.txt) says "coming soon to Pro" while this is false, never a date. Switching on is `MUSIC_ENABLED=true`
  * and this set to true, then a rebuild; the web app's lines ask `GET /api/music` themselves.
  */
-export const MUSIC_OPEN = false;
+export const MUSIC_OPEN = true;
