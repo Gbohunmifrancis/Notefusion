@@ -617,7 +617,8 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   runaway decode stopped by `token_cap`, Whisper leaving it `NF_SHEETSAGE_THREADS` (4) cores, `oom_score_adj` 1000;
   songs over `NF_SHEETSAGE_MAX_SECONDS` (420) are not heard. Never a voice alone (an 18 s hum decoded to its token
   limit), a choir, chords or every-note mode, an instrument's line, a page, a visitor's preview, or a sheet asked for
-  with a tempo, parts or a keyboard transpose. About 4 GB and 60 to 130 s of 4 cores a song, some 70 s of it fixed (a
+  with a tempo or a keyboard transpose; a sheet asked for with parts (a written song) is heard, and its parts are
+  written again under the line it ends with (`queue._parts_under`, `harmonise_sheet`). About 4 GB and 60 to 130 s of 4 cores a song, some 70 s of it fixed (a
   21 s clip: 95 s in all, 27 s without). The image recipe (`server/sheetsage/`, Dockerfile `ARG NF_SHEETSAGE`) pins both
   repositories by revision and checks every file fetched, code included (`files.sha256`). Bench
   `python -m tests.accuracy.sheetsage_songs` (ours, fused, theirs; the weights are never committed). Measured on the 24
@@ -1982,7 +1983,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   one solo voice; Claude drafts the words when none are given and plans it (`MusicWriter`, `music-writer.md`; the plan
   built in code, `MusicPlanner`), `MusicWorker` (`MusicSteps`, each paid step claimed first, two at once) has ElevenLabs
   Music compose it (`ElevenLabsMusicClient` over `OutboundResilience.ElevenLabs`), and `SubmitWrittenSongCommand` reads it
-  as a song is read (the words sent as `known_words`), so it is filed as a sheet with solfa, staff, SATB parts and the band
+  as a song is read (the words sent as `known_words`, ElevenLabs' `words_timestamps`, which it returns only when asked: `with_timestamps`), so it is filed as a sheet with solfa, staff, SATB parts and the band
   kept as its backing. A groove: a percussion-only loop in a feel (`MusicPresets.GrooveFeels`, or custom words) fitted to a
   sheet's tempo in whole bars by the worker (`POST /v1/groove/fit`, `app/pipeline/groove.py`, 422 `groove_off_tempo`) and
   played under it (`POST|GET /api/library/{id}/groove`, one a sheet). A song's recording goes when its owner deletes its

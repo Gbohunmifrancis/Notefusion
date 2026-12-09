@@ -61,6 +61,9 @@ public class ElevenLabsMusicClientTests
         var root = body.RootElement;
         Assert.Equal("music_v2_5", root.GetProperty("model_id").GetString());
         Assert.False(root.TryGetProperty("force_instrumental", out _));
+        // The sung words' times come back only when asked (ElevenLabs' default is off): without them the worker heard the
+        // words with Whisper instead of laying the written ones under the notes.
+        Assert.True(root.GetProperty("with_timestamps").GetBoolean());
         var chunks = root.GetProperty("composition_plan").GetProperty("chunks");
         Assert.Equal(2, chunks.GetArrayLength());
         var first = chunks[0];
@@ -83,6 +86,7 @@ public class ElevenLabsMusicClientTests
 
         using var body = JsonDocument.Parse(http.Requests[0].Body!);
         Assert.False(body.RootElement.TryGetProperty("force_instrumental", out _));
+        Assert.False(body.RootElement.TryGetProperty("with_timestamps", out _), "a groove has no words to time");
         var chunks = body.RootElement.GetProperty("composition_plan").GetProperty("chunks");
         string[] List(JsonElement c, string name) => c.GetProperty(name).EnumerateArray().Select(e => e.GetString()!).ToArray();
         foreach (var c in chunks.EnumerateArray())
