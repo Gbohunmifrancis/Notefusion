@@ -97,6 +97,11 @@ public sealed class TranscriptionConfiguration : IEntityTypeConfiguration<Transc
         builder.Property(t => t.TransposedBy).HasColumnName("transposed_by").HasDefaultValue(0);
         builder.Property(t => t.BackingKey).HasColumnName("backing_key").HasMaxLength(Transcription.BackingKeyMaxLength);
         builder.Ignore(t => t.HasBacking);
+        // The practice groove, its own file beside the backing (deleted with the sheet).
+        builder.Property(t => t.GrooveKey).HasColumnName("groove_key").HasMaxLength(Transcription.BackingKeyMaxLength);
+        builder.Property(t => t.GrooveFeel).HasColumnName("groove_feel").HasMaxLength(MusicGroove.FeelTextMaxLength);
+        builder.Property(t => t.GrooveBars).HasColumnName("groove_bars");
+        builder.Property(t => t.GrooveBpm).HasColumnName("groove_bpm");
 
         // Movable-do key as flattened columns on the same table.
         builder.OwnsOne(t => t.Key, key =>
