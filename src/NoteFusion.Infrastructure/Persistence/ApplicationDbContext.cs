@@ -92,6 +92,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<AssistantTurn> AssistantTurns => Set<AssistantTurn>();
     public DbSet<AssistantProposal> AssistantProposals => Set<AssistantProposal>();
     public DbSet<AssistantRestriction> AssistantRestrictions => Set<AssistantRestriction>();
+    public DbSet<MusicSong> MusicSongs => Set<MusicSong>();
+    public DbSet<MusicGroove> MusicGrooves => Set<MusicGroove>();
     public DbSet<WhatsAppContact> WhatsAppContacts => Set<WhatsAppContact>();
     public DbSet<WhatsAppMessage> WhatsAppMessages => Set<WhatsAppMessage>();
     public DbSet<WhatsAppControl> WhatsAppControls => Set<WhatsAppControl>();

@@ -181,6 +181,34 @@ public class Transcription : BaseEntity
 
     public const int BackingKeyMaxLength = 200;
 
+    /// <summary>The practice groove's file in the store (its own field, not the backing), or null when the sheet has none.</summary>
+    public string? GrooveKey { get; private set; }
+
+    /// <summary>The preset id (or "custom") the groove was made in.</summary>
+    public string? GrooveFeel { get; private set; }
+
+    /// <summary>How many bars the groove loop is.</summary>
+    public int? GrooveBars { get; private set; }
+
+    /// <summary>The tempo the groove was fitted to.</summary>
+    public double? GrooveBpm { get; private set; }
+
+    /// <summary>
+    /// Keeps a new practice groove with this sheet and returns the key of the one it replaces (for the caller to delete), or null.
+    /// </summary>
+    public string? KeepGroove(string key, string feel, int bars, double bpm)
+    {
+        var name = Guard.NotNullOrWhiteSpace(key);
+        if (name.Length > BackingKeyMaxLength)
+            throw new ArgumentException($"A groove key is at most {BackingKeyMaxLength} characters.", nameof(key));
+        var replaced = GrooveKey;
+        GrooveKey = name;
+        GrooveFeel = Guard.NotNullOrWhiteSpace(feel);
+        GrooveBars = bars;
+        GrooveBpm = bpm;
+        return replaced;
+    }
+
     /// <summary>Keeps the job's beat clock: where beat 0 is, and each beat's time when the worker tracked them.</summary>
     public void KeepTiming(double beatOriginSec, IEnumerable<double>? beatTimesSec)
     {

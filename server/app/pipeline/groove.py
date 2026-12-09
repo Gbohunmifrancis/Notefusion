@@ -22,6 +22,9 @@ from app.pipeline.ffmpeg_input import INPUT_GUARD
 
 SAMPLE_RATE = 22050
 HOP = 128
+N_FFT = 1024
+#: The kick's band, read off the STFT directly.
+LOW_FMAX = 250
 #: A loop whose measured tempo (after folding) is further than this from the asked one is refused.
 MAX_OFF = 0.08
 MP3_BITRATE = "128k"
@@ -97,9 +100,12 @@ def fit(path: str, tempo: int, meter: str) -> Fitted:
         measured = _fold(tracked, tempo)
         if abs(measured / tempo - 1.0) > MAX_OFF:
             raise OffTempo(measured, tempo)
-        beat = 60.0 / measured                      # seconds a beat lasts in the loop as generated
-        # Every beat position on the fitted grid, snapped to the nearest onset, scored by its low-end accent.
-        down = _first_downbeat(y, env, times, beat, beats_per_bar)
+        # The tracker's line is good to a fraction of a percent, which over 30 s is a tenth of a second: the period
+        # is settled finally by the comb of beats gathering most onset, searched within 1.5% of it.
+        env_lin, low_lin = _flux(y)
+        beat, offset = _refine(env_lin, 60.0 / measured)
+        measured = 60.0 / beat
+        down = _first_downbeat(len(y) / SAMPLE_RATE, env_lin, low_lin, offset, beat, beats_per_bar)
         factor = tempo / measured                   # atempo: > 1 plays faster
         ratio = measured / tempo                    # a loop second becomes this many seconds
         bar_out = beats_per_bar * 60.0 / tempo
@@ -119,30 +125,58 @@ def fit(path: str, tempo: int, meter: str) -> Fitted:
         return Fitted(mp3=out.read_bytes(), bars=bars, seconds=round(seconds, 4), measured_bpm=round(measured, 2))
 
 
-def _first_downbeat(y: np.ndarray, env: np.ndarray, times: np.ndarray, beat: float, beats_per_bar: int) -> float:
-    """The loop second of the first downbeat: among the first ``beats_per_bar`` beat positions on the fitted grid, the
-    phase whose beats (every bar) carry the most low-end energy, snapped to the onset beside it."""
+def _flux(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Linear spectral flux (all bands, and below ``LOW_FMAX``) per hop. Linear, not the log-mel envelope the tempo is
+    tracked on: the log makes a quiet hat's onset as big as a kick's, and the accents are what tell the downbeat."""
     import librosa
 
-    low = librosa.onset.onset_strength(y=librosa.effects.preemphasis(y, coef=0.0), sr=SAMPLE_RATE, hop_length=HOP,
-                                       fmax=250)
+    mag = np.abs(librosa.stft(y, n_fft=N_FFT, hop_length=HOP))
+    rise = np.maximum(np.diff(mag, axis=1, prepend=mag[:, :1]), 0.0)
+    return rise.sum(axis=0), rise[:int(LOW_FMAX * N_FFT / SAMPLE_RATE) + 1].sum(axis=0)
+
+
+def _refine(env: np.ndarray, beat: float) -> tuple[float, float]:
+    """(period, offset in seconds) of the beat comb that gathers most onset, the period within 1.5% of ``beat``."""
+    frame = HOP / SAMPLE_RATE
+    positions = np.arange(len(env)) * frame
+    best = (-1.0, beat, 0.0)
+    for period in np.linspace(beat * 0.985, beat * 1.015, 121):
+        for offset in np.arange(0.0, period, frame):
+            ticks = np.arange(offset, positions[-1], period)
+            score = float(np.interp(ticks, positions, env).sum())
+            if score > best[0]:
+                best = (score, float(period), float(offset))
+    return best[1], best[2]
+
+
+def _first_downbeat(duration: float, env: np.ndarray, low: np.ndarray, offset: float, beat: float,
+                    beats_per_bar: int) -> float:
+    """The loop second of the first downbeat. The beats are the comb (``offset``, ``beat``); each beat's place in the
+    bar is scored by its low-end energy (the kick), with a little of the whole onset beside it, and the phase scoring
+    highest is bar 1: a groove that kicks on 1 and 3 is told apart by its stronger 1, and phases within 2% of each
+    other (a true tie) go to the earliest."""
     n = len(env)
-    # a fitted grid through the beats found, extended back to the start of the sound
-    first = float(times[0]) % beat
-    duration = len(y) / SAMPLE_RATE
-    grid = np.arange(first, duration, beat)
+    grid = np.arange(offset, duration, beat)
 
     def at(t: float, curve: np.ndarray) -> float:
         f = int(round(t * SAMPLE_RATE / HOP))
         lo, hi = max(0, f - 3), min(n, f + 4)
         return float(curve[lo:hi].max()) if hi > lo else 0.0
 
+    scale_low, scale_all = max(float(low.max()), 1e-9), max(float(env.max()), 1e-9)
     scores = []
     for phase in range(beats_per_bar):
         beats = grid[phase::beats_per_bar]
-        scores.append(sum(at(t, low) for t in beats) / max(1, len(beats)))
-    phase = int(np.argmax(scores))
+        k = max(1, len(beats))
+        scores.append(sum(at(t, low) / scale_low + 0.1 * at(t, env) / scale_all for t in beats) / k)
+    best = max(scores)
+    phase = next(p for p, sc in enumerate(scores) if sc >= best * 0.98)
     start = float(grid[phase])
+    # not in the silence before the loop's first hit: move on by whole bars
+    heard = np.nonzero(env > 0.2 * env.max())[0]
+    first_hit = float(heard[0]) * HOP / SAMPLE_RATE if heard.size else 0.0
+    while start < first_hit - 0.1 * beat:
+        start += beats_per_bar * beat
     # snap to the strongest onset within a quarter beat, where the hit really begins
     f0 = int(round(start * SAMPLE_RATE / HOP))
     reach = int(0.25 * beat * SAMPLE_RATE / HOP)

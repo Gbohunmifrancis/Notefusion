@@ -131,6 +131,15 @@ public class TranscriptionJob : BaseEntity
     /// </summary>
     public string? TrimOfJobId { get; private set; }
 
+    /// <summary>
+    /// The written song (<see cref="MusicSong"/>) this job reads; null for every other job. Such a job is read whole and never
+    /// charged: the song already cost the account its allowance.
+    /// </summary>
+    public Guid? MusicSongId { get; private set; }
+
+    /// <summary>Marks this job as the reading of a written song.</summary>
+    public void MarkMusicSong(Guid songId) => MusicSongId = Guard.AgainstEmpty(songId);
+
     /// <summary>When this unlocked song's one Trim was sent (<see cref="TrimOfJobId"/> on the trimmed job); null until then.</summary>
     public DateTime? TrimUsedAtUtc { get; private set; }
 

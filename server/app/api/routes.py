@@ -962,17 +962,19 @@ async def fit_groove(audio: UploadFile = File(...), tempo: int = Form(...), mete
         raise HTTPException(415, f"Unsupported audio format '{suffix}'.")
     with tempfile.NamedTemporaryFile(prefix=TEMP_PREFIX, suffix=suffix, delete=False) as tmp:
         tmp_path = Path(tmp.name)
+    try:
         written = 0
-        while chunk := await audio.read(1024 * 1024):
-            written += len(chunk)
-            if written > GROOVE_MAX_UPLOAD_BYTES:
-                tmp.close()
-                tmp_path.unlink(missing_ok=True)
-                raise HTTPException(413, "That loop is too large.")
-            tmp.write(chunk)
-    if written == 0:
+        with open(tmp_path, "wb") as out:
+            while chunk := await audio.read(1024 * 1024):
+                written += len(chunk)
+                if written > GROOVE_MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "That loop is too large.")
+                out.write(chunk)
+        if written == 0:
+            raise HTTPException(422, "Empty audio upload.")
+    except BaseException:
         tmp_path.unlink(missing_ok=True)
-        raise HTTPException(422, "Empty audio upload.")
+        raise
     try:
         try:
             fitted = await run_in_threadpool(_fit_groove, tmp_path, tempo, meter)

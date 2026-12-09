@@ -7,7 +7,7 @@ using NoteFusion.Core.Entities;
 namespace NoteFusion.Infrastructure.Persistence;
 
 /// <summary>
-/// A sheet's backing lives exactly as long as the sheet: whichever command deletes a <see cref="Transcription"/> (the
+/// A sheet's backing (and its practice groove, and a written song's audio; a groove row's own key is the sheet's, so only the sheet deletes it) lives exactly as long as the sheet: whichever command deletes a <see cref="Transcription"/> (the
 /// owner's delete, a Save replacing the filed copy, an account closing), its stored backing is deleted once that
 /// delete commits; and a closed account's whole backing folder goes with the <see cref="User"/>, a file whose own
 /// delete once failed included. One place, as <see cref="WorkSignalInterceptor"/> is for the loops, so no delete path
@@ -76,8 +76,14 @@ public sealed class BackingCleanupInterceptor : SaveChangesInterceptor
                 continue;
             switch (entry.Entity)
             {
-                case Transcription { BackingKey: { } key } sheet:
-                    staged.Sheets.Add((sheet.UserId, key));
+                case Transcription sheet:
+                    if (sheet.BackingKey is { } key)
+                        staged.Sheets.Add((sheet.UserId, key));
+                    if (sheet.GrooveKey is { } groove)
+                        staged.Sheets.Add((sheet.UserId, groove));
+                    break;
+                case MusicSong { AudioKey: { } song } written:
+                    staged.Sheets.Add((written.UserId, song));
                     break;
                 case User user:
                     staged.Accounts.Add(user.Id);
@@ -97,7 +103,7 @@ public sealed class BackingCleanupInterceptor : SaveChangesInterceptor
         Pending.Remove(context);
 
         // A closed account's folder sweep takes its sheets' files with it.
-        var keys = staged.Sheets.Where(s => !staged.Accounts.Contains(s.UserId)).Select(s => s.Key).ToList();
+        var keys = staged.Sheets.Where(s => !staged.Accounts.Contains(s.UserId)).Select(s => s.Key).Distinct().ToList();
         if (keys.Count > 0)
             await _storage.DeleteAsync(keys, CancellationToken.None);
         foreach (var account in staged.Accounts)

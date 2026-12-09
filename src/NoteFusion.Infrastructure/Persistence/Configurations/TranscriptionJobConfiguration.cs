@@ -41,6 +41,8 @@ public sealed class TranscriptionJobConfiguration : IEntityTypeConfiguration<Tra
         builder.Property(j => j.Access).HasDefaultValue(Core.Enums.SongAccess.Legacy);
         // Trim, once, for a song a free account unlocked with a credit: the trimmed job names its source (a JobId).
         builder.Property(j => j.TrimOfJobId).HasMaxLength(100);
+        // The written song this job reads (Write a song): none for every other job; the song may go first.
+        builder.Property(j => j.MusicSongId);
         builder.Property(j => j.TrialAddress).HasMaxLength(TranscriptionJob.TrialAddressMaxLength);
         builder.HasIndex(j => j.TrialAddress).HasFilter("\"TrialAddress\" IS NOT NULL");
         builder.HasIndex(j => new { j.UserId, j.Kind, j.SongCreditConsumedAtUtc });

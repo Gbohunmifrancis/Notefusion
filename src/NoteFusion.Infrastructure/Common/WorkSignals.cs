@@ -44,6 +44,9 @@ public enum Work
     /// for another account on it.
     /// </summary>
     SharedDevices,
+
+    /// <summary>A member asked for a song or a practice groove (<see cref="MusicSong"/>, <see cref="MusicGroove"/>): the music worker starts it at once.</summary>
+    Music,
 }
 
 /// <summary>
