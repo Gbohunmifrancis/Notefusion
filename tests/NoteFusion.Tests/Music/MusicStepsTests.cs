@@ -279,9 +279,19 @@ public sealed class MusicStepsTests
         Assert.Equal(2, rig.Generator.Plans.Count);
         Assert.Equal(2, rig.Row(id).Generations);
         var (ours, theirs) = (rig.Generator.Plans[0], rig.Generator.Plans[1]);
-        // The suggestion's styles, our words and lengths.
-        Assert.Equal(["gentle highlife", "clean guitar"], theirs.Chunks[0].Positive);
-        Assert.Equal(["heavy drums"], theirs.Chunks[0].Negative);
+        // The suggestion's styles, then our fixed ones (one lead voice, its meter, tempo and key; no choir, no harmonies, no
+        // extra lyrics), our words and lengths.
+        Assert.Equal(["gentle highlife", "clean guitar"], theirs.Chunks[0].Positive.Take(2));
+        Assert.Equal(["heavy drums"], theirs.Chunks[0].Negative.Take(1));
+        foreach (var chunk in theirs.Chunks)
+        {
+            Assert.Contains("solo female vocalist", chunk.Positive);
+            Assert.Contains("one syllable per note", chunk.Positive);
+            Assert.Contains("straight 4/4 at 95 BPM", chunk.Positive);
+            Assert.Contains("G major", chunk.Positive);
+            Assert.DoesNotContain("warm band", chunk.Positive);
+            Assert.All(MusicPlanner.SongNegatives, n => Assert.Contains(n, chunk.Negative));
+        }
         Assert.Equal(ours.Chunks.Select(c => c.Text), theirs.Chunks.Select(c => c.Text));
         Assert.Equal(ours.Chunks.Select(c => c.DurationMs), theirs.Chunks.Select(c => c.DurationMs));
         Assert.Equal(MusicStepOutcome.None, await rig.Step(id));
@@ -316,6 +326,31 @@ public sealed class MusicStepsTests
         Assert.Equal("MUSIC_REFUSED", rig.Row(id).FailureCode);
         Assert.Single(rig.Generator.Plans);
         Assert.Equal(1, rig.Row(id).Generations);
+    }
+
+    [Fact]
+    public async Task A_refused_groove_is_composed_again_still_percussion_only_at_the_sheets_tempo()
+    {
+        await using var rig = new Rig();
+        var ada = rig.Member("ada@example.com", pro: true);
+        var id = rig.Groove(ada, rig.Sheet(ada));
+        // The suggestion repeats a fixed style in other case, asks for what a groove leaves out, and leans away from its tempo.
+        const string suggestion = """{"chunks":[{"positive_styles":["gentle highlife","Percussion Only","bass"],"negative_styles":["heavy drums","exactly 96 BPM"]}]}""";
+        rig.Generator.Then(_ => MusicErrors.Refused(suggestion));
+
+        Assert.Equal(MusicStepOutcome.Ended, await rig.GrooveStep(id));
+
+        Assert.Equal(2, rig.Generator.Plans.Count);
+        var retry = Assert.Single(rig.Generator.Plans[1].Chunks);
+        Assert.Equal("gentle highlife", retry.Positive[0]);
+        foreach (var fixedStyle in new[] { "instrumental only", "percussion only", "no bass", "no chords", "no vocals", "exactly 96 BPM", "4/4" })
+            Assert.Contains(fixedStyle, retry.Positive, StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(1, retry.Positive.Count(p => p.Equals("percussion only", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain("bass", retry.Positive);
+        Assert.Contains("heavy drums", retry.Negative);
+        Assert.DoesNotContain("exactly 96 BPM", retry.Negative);
+        Assert.All(MusicPlanner.GrooveNegatives, n => Assert.Contains(n, retry.Negative));
+        Assert.True(rig.Generator.Plans[1].Instrumental);
     }
 
     [Fact]

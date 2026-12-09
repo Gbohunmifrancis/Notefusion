@@ -11,8 +11,11 @@ public interface IMusicGenerator
     Task<Result<ComposedMusic>> ComposeAsync(MusicPlan plan, CancellationToken ct);
 }
 
-/// <summary>What to make: sections in order, and whether it has no singing.</summary>
-public sealed record MusicPlan(IReadOnlyList<MusicChunk> Chunks, bool Instrumental);
+/// <summary>
+/// What to make: sections in order, and whether it has no singing. <paramref name="FixedStyles"/> are the planner's own words among
+/// each section's styles (one lead voice, the meter, tempo and key; a groove's percussion only), kept on a refusal's retry.
+/// </summary>
+public sealed record MusicPlan(IReadOnlyList<MusicChunk> Chunks, bool Instrumental, IReadOnlyList<string>? FixedStyles = null);
 
 /// <summary>One section: its words or direction, its length, and the styles to lean toward and away from.</summary>
 public sealed record MusicChunk(string Text, int DurationMs, IReadOnlyList<string> Positive, IReadOnlyList<string> Negative);

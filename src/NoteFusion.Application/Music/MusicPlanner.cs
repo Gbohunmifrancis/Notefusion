@@ -36,10 +36,8 @@ public static class MusicPlanner
         var preset = req.Style == MusicPresets.Custom ? null : MusicPresets.Song(req.Style);
         var styles = Clean(preset is not null ? preset.Styles : draft.Styles);
 
-        var positive = styles.Concat(
-        [
-            $"solo {req.Voice} vocalist", "one syllable per note", "clear simple melody", $"straight {req.Meter} at {bpm} BPM", key,
-        ]).ToList();
+        var fixedStyles = SongFixed(req.Voice, req.Meter, bpm, key);
+        var positive = styles.Concat(fixedStyles).ToList();
 
         var sections = draft.Sections.Select(s => s.Lines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList())
             .Where(l => l.Count > 0).ToList();
@@ -50,17 +48,27 @@ public static class MusicPlanner
         var texts = Merge(sections, Math.Min(MaxChunks, total / MinChunkMs));
         var durations = Durations(texts.Select(t => Math.Max(1, t.Sum(l => l.Length))).ToList(), total);
         var chunks = texts.Select((lines, i) => new MusicChunk(string.Join("\n", lines), durations[i], positive, SongNegatives)).ToList();
-        return new MusicPlan(chunks, Instrumental: false);
+        return new MusicPlan(chunks, Instrumental: false, fixedStyles);
     }
 
     public static MusicPlan Groove(IReadOnlyList<string> feelStyles, int bpm, string meter)
     {
-        var positive = Clean(feelStyles).Concat(
-        [
-            "instrumental only", "percussion only", "no melody", "no chords", "no bass", "no vocals", $"exactly {bpm} BPM", meter, "starts on beat one", "no intro", "no fade",
-        ]).ToList();
-        return new MusicPlan([new MusicChunk("", GrooveMs, positive, GrooveNegatives)], Instrumental: true);
+        var fixedStyles = GrooveFixed(bpm, meter);
+        var positive = Clean(feelStyles).Concat(fixedStyles).ToList();
+        return new MusicPlan([new MusicChunk("", GrooveMs, positive, GrooveNegatives)], Instrumental: true, fixedStyles);
     }
+
+    /// <summary>The styles every song is sent with, whatever its feel: one lead voice, one syllable a note, its meter, tempo and key.</summary>
+    public static IReadOnlyList<string> SongFixed(string voice, string meter, int bpm, string key)
+        => [$"solo {voice} vocalist", "one syllable per note", "clear simple melody", $"straight {meter} at {bpm} BPM", key];
+
+    /// <summary>The styles every groove is sent with, whatever its feel: percussion alone, at the sheet's tempo and meter.</summary>
+    public static IReadOnlyList<string> GrooveFixed(int bpm, string meter)
+        =>
+        [
+            "instrumental only", "percussion only", "no melody", "no chords", "no bass", "no vocals", $"exactly {bpm} BPM", meter,
+            "starts on beat one", "no intro", "no fade",
+        ];
 
     public static int ClampBpm(int bpm, string pace)
     {

@@ -486,8 +486,10 @@ public sealed class MusicSteps(
 
     /// <summary>
     /// The plan as ElevenLabs suggested it (a <c>composition_plan_suggestion</c> with <c>chunks</c>): each of our sections keeps its
-    /// words and length and takes the suggested chunk's styles at its place (the last one past the end), cleaned as ours are.
-    /// Null when the suggestion is no such object or carries no usable styles.
+    /// words and length and takes the suggested chunk's styles at its place (the last one past the end), cleaned as ours are, with
+    /// the plan's fixed styles (<see cref="MusicPlan.FixedStyles"/>) and our negatives after them, each once whatever its case. A
+    /// suggested style our negatives turn away ("bass" for a groove) is dropped, as is a suggested negative one of the fixed styles
+    /// asks for. Null when the suggestion is no such object or carries no usable styles.
     /// </summary>
     internal static MusicPlan? Suggested(MusicPlan plan, string? suggestion)
     {
@@ -500,17 +502,20 @@ public sealed class MusicSteps(
                 || chunks.ValueKind != JsonValueKind.Array || chunks.GetArrayLength() == 0)
                 return null;
             var suggestedChunks = chunks.EnumerateArray().ToList();
+            var fixedStyles = plan.FixedStyles ?? [];
             var any = false;
             var rewritten = plan.Chunks.Select((ours, i) =>
             {
                 var theirs = suggestedChunks[Math.Min(i, suggestedChunks.Count - 1)];
-                var positive = MusicPlanner.Clean(Strings(theirs, "positive_styles", "positiveStyles"));
-                var negative = MusicPlanner.Clean(Strings(theirs, "negative_styles", "negativeStyles"));
+                var positive = MusicPlanner.Clean(Strings(theirs, "positive_styles", "positiveStyles"))
+                    .Where(p => !ours.Negative.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
+                var negative = MusicPlanner.Clean(Strings(theirs, "negative_styles", "negativeStyles"))
+                    .Where(n => !fixedStyles.Contains(n, StringComparer.OrdinalIgnoreCase)).ToList();
                 any |= positive.Count > 0;
                 return ours with
                 {
-                    Positive = positive.Count > 0 ? positive : ours.Positive,
-                    Negative = positive.Count > 0 ? negative : ours.Negative,
+                    Positive = positive.Count > 0 ? Joined(positive, fixedStyles) : ours.Positive,
+                    Negative = positive.Count > 0 ? Joined(negative, ours.Negative) : ours.Negative,
                 };
             }).ToList();
             return any ? plan with { Chunks = rewritten } : null;
@@ -519,6 +524,13 @@ public sealed class MusicSteps(
         {
             return null;
         }
+    }
+
+    /// <summary><paramref name="first"/>, then each of <paramref name="then"/> not already there (whatever its case).</summary>
+    private static List<string> Joined(IEnumerable<string> first, IEnumerable<string> then)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return first.Concat(then).Where(seen.Add).ToList();
     }
 
     private static IEnumerable<string> Strings(JsonElement chunk, params string[] names)
