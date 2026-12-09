@@ -2578,7 +2578,7 @@ export interface AssistantThread {
 /** C# `SongRequestDto` (`POST /api/music/songs`): `style` a preset id or "custom" with `styleText`; words or an idea is enough. */
 export interface SongRequest {
   words?: string | null;
-  idea: string;
+  idea?: string | null;
   language: "en" | "yo";
   style: string;
   styleText?: string | null;

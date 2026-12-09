@@ -50,6 +50,31 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_words_only_request_without_an_idea_binds_and_is_taken()
+    {
+        // MVC answers 400 "required" for a missing field typed as a non-nullable reference; an idea is optional with words.
+        var nullability = new System.Reflection.NullabilityInfoContext();
+        Assert.Equal(System.Reflection.NullabilityState.Nullable,
+            nullability.Create(typeof(SongRequestDto).GetProperty(nameof(SongRequestDto.Idea))!).ReadState);
+        Assert.Equal(System.Reflection.NullabilityState.Nullable,
+            nullability.Create(typeof(SongRequestDto).GetConstructors().Single().GetParameters().Single(p => p.Name == "Idea")).WriteState);
+        var body = JsonSerializer.Deserialize<SongRequestDto>(
+            """{"words":"Praise Him","language":"en","style":"highlife","voice":"female","pace":"medium","length":"short","meter":"4/4"}""",
+            new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Null(body.Idea);
+
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+        var asked = await rig.As(ada).SongAsync(body);
+
+        Assert.True(asked.IsSuccess, asked.IsFailure ? asked.Error.Message : null);
+        using var json = JsonDocument.Parse((await rig.H.Db.MusicSongs.AsNoTracking().SingleAsync()).RequestJson);
+        Assert.Equal("", json.RootElement.GetProperty("idea").GetString());
+        Assert.Equal("Describe the song.", (await rig.As(ada).SongAsync(body with { Words = null })).Error.Message);
+    }
+
+    [Fact]
     public async Task A_request_queues_a_row_holding_the_phone_and_what_was_asked()
     {
         using var rig = new Rig();

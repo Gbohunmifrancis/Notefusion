@@ -3,12 +3,12 @@ using NoteFusion.Core.Entities;
 namespace NoteFusion.Application.Music;
 
 /// <summary>
-/// <c>POST /api/music/songs</c>: what to write. <c>Words</c> (at most 2,000 characters) or the idea is enough; with no words Claude
-/// writes them from <c>Idea</c> (3 to 500 characters) in <c>Language</c> ("en" or "yo"). <c>Style</c> is a preset id
+/// <c>POST /api/music/songs</c>: what to write. <c>Words</c> (at most 2,000 characters) or the idea is enough, so either may be left
+/// out (null reads as ""); with no words Claude writes them from <c>Idea</c> (3 to 500 characters) in <c>Language</c> ("en" or "yo"). <c>Style</c> is a preset id
 /// (<see cref="MusicPresets.SongStyles"/>) or "custom" with <c>StyleText</c> (at most 200 characters).
 /// </summary>
 public sealed record SongRequestDto(
-    string? Words, string Idea, string Language, string Style, string? StyleText, string Voice, string Pace, string Length, string Meter)
+    string? Words, string? Idea, string Language, string Style, string? StyleText, string Voice, string Pace, string Length, string Meter)
 {
     public const int WordsMax = 2000, IdeaMin = 3, IdeaMax = 500, StyleTextMax = 200;
 
