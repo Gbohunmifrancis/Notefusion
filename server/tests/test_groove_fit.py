@@ -4,7 +4,6 @@ and cut from its first downbeat to a whole number of bars, as an MP3. Loops here
 import shutil
 import subprocess
 
-import librosa
 import numpy as np
 import pytest
 import soundfile as sf
@@ -19,9 +18,13 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg n
 SR = 22050
 
 
-def loop(bpm: float, beats_per_bar: int = 4, seconds: float = 30.0, lead: float = 0.9) -> np.ndarray:
-    """A kick on every downbeat, a noise 'snare' on the other beats and a soft hat between them; ``lead`` s of silence."""
+def loop(bpm: float, beats_per_bar: int = 4, seconds: float = 30.0, lead: float = 0.9, phase: int = 0,
+         kicks: dict | None = None, backbeat: bool = False) -> np.ndarray:
+    """Percussion with ``lead`` s of silence: a kick (amplitude per bar position in ``kicks``, default 1 on the
+    downbeat), a noise 'snare' on the other beats (or only the even positions when ``backbeat``), a soft hat between.
+    The file starts on bar position ``phase`` (0 = the downbeat)."""
     rng = np.random.default_rng(1)
+    kicks = {0: 1.0} if kicks is None else kicks
     out = np.zeros(int(seconds * SR))
     beat = 60.0 / bpm
     t = np.arange(int(0.15 * SR)) / SR
@@ -31,14 +34,14 @@ def loop(bpm: float, beats_per_bar: int = 4, seconds: float = 30.0, lead: float 
     hat = rng.standard_normal(nt.size) * np.exp(-nt * 150)
     i = 0
     while True:
-        at = lead + i * beat / 2
-        s = int(at * SR)
+        s = int((lead + i * beat / 2) * SR)
         if s + kick.size >= out.size:
             break
         if i % 2 == 0:
-            if (i // 2) % beats_per_bar == 0:
-                out[s:s + kick.size] += kick
-            else:
+            pos = (i // 2 + phase) % beats_per_bar
+            if pos in kicks:
+                out[s:s + kick.size] += kicks[pos] * kick
+            elif not backbeat or pos % 2 == 1:
                 out[s:s + snare.size] += 0.5 * snare
         else:
             out[s:s + hat.size] += 0.12 * hat
@@ -46,16 +49,19 @@ def loop(bpm: float, beats_per_bar: int = 4, seconds: float = 30.0, lead: float 
     return out
 
 
-def write(tmp_path, bpm, beats_per_bar=4, name="loop.wav") -> str:
+def write(tmp_path, bpm, beats_per_bar=4, name="loop.wav", **kw) -> str:
     path = tmp_path / name
-    sf.write(path, loop(bpm, beats_per_bar), SR)
+    sf.write(path, loop(bpm, beats_per_bar, **kw), SR)
     return str(path)
 
 
 def decode(mp3: bytes, tmp_path):
     path = tmp_path / "out.mp3"
     path.write_bytes(mp3)
-    y, _ = librosa.load(str(path), sr=SR, mono=True)
+    wav = tmp_path / "out.wav"
+    subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(path), "-ac", "1", "-ar", str(SR), str(wav)],
+                   check=True)
+    y, _ = sf.read(str(wav), dtype="float32")
     return y
 
 
@@ -81,6 +87,34 @@ def test_the_fitted_tempo_is_the_asked_one(tmp_path):
         assert np.abs(low[max(0, at - int(0.02 * SR)):at + int(0.04 * SR)]).max() > 0.3, k
         beat2 = at + int(0.6 * SR)
         assert np.abs(low[beat2 - int(0.02 * SR):beat2 + int(0.04 * SR)]).max() < 0.15, k
+
+
+def _low(y):
+    return np.convolve(y, np.ones(40) / 40, mode="same")
+
+
+def _peak(low, t, before=0.02, after=0.04):
+    at = int(t * SR)
+    return np.abs(low[max(0, at - int(before * SR)):at + int(after * SR)]).max()
+
+
+@pytest.mark.parametrize("phase", [0, 1, 2, 3])
+def test_a_groove_kicking_on_one_and_three_starts_on_the_true_one(tmp_path, phase):
+    path = write(tmp_path, 100, phase=phase, kicks={0: 1.0, 2: 0.7}, backbeat=True)
+    fitted = groove.fit(path, 100, "4/4")
+    low = _low(decode(fitted.mp3, tmp_path))
+    for k in range(fitted.bars - 1):
+        bar_start = k * 2.4
+        assert _peak(low, bar_start) > 1.2 * _peak(low, bar_start + 1.2), (phase, k)
+
+
+@pytest.mark.parametrize("phase", [0, 1, 2])
+def test_a_three_four_groove_with_one_kick_starts_on_it_wherever_the_file_starts(tmp_path, phase):
+    fitted = groove.fit(write(tmp_path, 100, 3, phase=phase), 100, "3/4")
+    low = _low(decode(fitted.mp3, tmp_path))
+    for k in range(fitted.bars - 1):
+        assert _peak(low, k * 1.8) > 0.3, (phase, k)
+        assert _peak(low, k * 1.8 + 0.6) < 0.15, (phase, k)
 
 
 def test_half_and_double_readings_are_folded(tmp_path):
