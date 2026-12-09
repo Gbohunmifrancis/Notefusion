@@ -1506,6 +1506,25 @@
     var at = epoch;
     musicHome().then(function () { if (at === epoch && musicOpen()) { applyMusicPerks(); if (!$("view-account").classList.contains("hidden")) renderAccount(); } }, function () { /* unread: still coming soon */ });
   }
+  /**
+   * The launch card for Write a song (assets/news-card.js): once, on Home with no sheet or dialog open, for a signed-in
+   * account; Try it opens the write view here. The card's own rules decide whether it is due (open, unseen, calm).
+   */
+  function offerNewsCard() {
+    if (guest || !me || !window.NfNewsCard || typeof window.NfNewsCard.offer !== "function") return;
+    var at = epoch;
+    musicHome().then(function (h) {
+      if (at !== epoch) return;
+      window.NfNewsCard.offer({
+        home: h,
+        onTry: function () { goView("write"); },
+        stillOk: function () {
+          return at === epoch && viewNow === "transcribe" && !document.body.classList.contains("is-focus") &&
+            !document.querySelector(".modal:not(.hidden), .onb:not(.hidden)");
+        },
+      });
+    }, function () { /* unread: no card */ });
+  }
   function openWriteView() {
     writeViewOpen = true;
     var at = epoch, root = $("write-root");
@@ -3357,6 +3376,7 @@
     $("menu-plans-label").textContent = isPro() ? "My membership" : "Plans & billing";
     renderOfferBanner(); // free accounts only: it goes the moment the account is Pro
     renderProNudges();
+    offerNewsCard();
     if (current && current.result && !$("result").classList.contains("hidden")) renderWeak(current.result);
     // Until a kind is picked, the picker shows what the tab showing would send (defaultKind).
     if (!guest && !chosenKind()) selectKind(defaultKind(sourceShowing()));

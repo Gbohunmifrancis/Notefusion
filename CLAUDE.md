@@ -1999,7 +1999,12 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   the recording kept until its sheet is deleted or 30 days after the account closes),
   terms §5, §6, §10, §14, §16 (made with AI by ElevenLabs Music), docs/STORE_LISTING.md, and ten blog topics (migration
   `QueueWriteASongBlogTopics`, told it was open by `OpenWriteASongBlogTopics`, which put two launch topics in front: never
-  an artist). Phone: not yet.
+  an artist). The launch card (`assets/news-card.js` + `.css`, `tests/news-card.test.mjs`; spec
+  `docs/superpowers/specs/2026-12-09-write-a-song-news-card-design.md`): "New: Write a song" once, 6 s in, on the home page
+  (`data-auto`, Try it to the tool page) and /app Home (app.js `offerNewsCard`, Try it opens the write view), while
+  `GET /api/music` says open, never over the cookie notice, the install nudge, a dialog or an open chat (`NfIntercom.isOpen`;
+  the chat button steps up over it, support.js `place`), gone after Try it or ×, at most 3 page views (`nf.news.writeASong`),
+  not to an account that has made a song, none after 31 Jan 2027; counted "Write a song card: shown|tap|hide". Phone: not yet.
 - Seasonal offers (board p-halloween-offer; `Application/Offers`, `Infrastructure/Offers`): an `Offer` row (template
   `halloween`/`christmas`/`blackfriday`, percent, Pro Monthly/Yearly, `StartsAtUtc`, `LastDay`, the email's words with `{pct}`) is a lower
   Pro price on the web only — dollar plans, never naira, choir, one song or Google Play.

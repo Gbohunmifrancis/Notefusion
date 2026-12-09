@@ -217,13 +217,17 @@
     btn.querySelector(".nf-chat-dot").hidden = !unread;
   }
 
-  /** Above the web app's tab bar and the blog's mini player; out of the way of the keys and a game on a phone. */
+  /**
+   * Above the web app's tab bar and the blog's mini player, and above the Write a song card (news-card.js) where it reaches
+   * the button's corner; out of the way of the keys and a game on a phone.
+   */
   function place() {
     var lift = 20;
-    var bars = document.querySelectorAll(".tabbar, .mini-player, .result-play");
+    var bars = document.querySelectorAll(".tabbar, .mini-player, .result-play, .nf-news");
     for (var i = 0; i < bars.length; i++) {
       var r = bars[i].getBoundingClientRect(), pos = getComputedStyle(bars[i]).position;
-      if (r.height > 0 && (pos === "fixed" || pos === "sticky") && r.bottom >= window.innerHeight - 2) lift = Math.max(lift, window.innerHeight - r.top + 12);
+      var low = bars[i].classList.contains("nf-news") ? r.right > window.innerWidth - BUTTON - 2 * EDGE : r.bottom >= window.innerHeight - 2;
+      if (r.height > 0 && (pos === "fixed" || pos === "sticky") && low) lift = Math.max(lift, window.innerHeight - r.top + 12);
     }
     var b = document.body;
     var stepAside = (window.innerWidth <= 640 && !!b && (b.classList.contains("nf-at-keys") || b.classList.contains("nf-in-game")))
@@ -242,6 +246,8 @@
   api.identify = function () { return boot(); };
   api.signedOut = function () { bootedAs = bootedAs === undefined ? undefined : "?"; return boot(); };
   api.open = function () { window.Intercom("showNewMessage"); };
+  /** Whether the Messenger is open now (news-card.js waits for it to close). */
+  api.isOpen = function () { return messengerOpen; };
   /** Whether the chat button shows on this browser (Account › Chat button). */
   api.buttonShown = function () { return !hiddenByOwner(); };
   api.setButton = function (on) { keep(HIDDEN_KEY, on ? null : "1"); draw(); };
