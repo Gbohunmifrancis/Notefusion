@@ -97,7 +97,23 @@
         openedHere = true;
         var provider = "";
         try { provider = new URL(session.checkoutUrl).hostname; } catch (e) { /* ignore */ }
-        trackThenGo("Checkout opened", provider, session.checkoutUrl);
+        // A dollar checkout on Bachs opens over this page; anything else, or an overlay that cannot open, is followed.
+        if (!/(^|\.)bachs\.io$/i.test(provider)) { trackThenGo("Checkout opened", provider, session.checkoutUrl); return; }
+        var go = function () { window.location.href = session.checkoutUrl; };
+        track("Checkout opened", provider + " · overlay");
+        return loadAsset(BACHS_OVERLAY).then(function () {
+          var O = window.NfBachsOverlay;
+          if (!O.opensHere(session.checkoutUrl)) { go(); return; }
+          return O.open(session.checkoutUrl, {
+            load: loadAsset,
+            track: track,
+            // Paid: /app confirms it with the API and shows the welcome, as on the provider's own return.
+            paid: function () { window.location.href = "/app?paid=1"; },
+            // Closed unpaid: the same question as Back from the payment page.
+            left: backFromCheckout,
+            failed: go
+          });
+        }, go);
       })
       .catch(function (err) {
         // An expired session, a plan the account cannot buy, or a provider hiccup: the app sorts it out.
@@ -490,7 +506,8 @@
     }
   }
 
-  /** Loads a stylesheet or script once (the offer's files, "What stopped you?"'s). */
+  /** Loads a stylesheet or script once (the offer's files, "What stopped you?"'s, Bachs's overlay checkout). */
+  var BACHS_OVERLAY = "/assets/bachs-overlay.js?v=1";
   var assetLoads = {};
   function loadAsset(url) {
     if (!assetLoads[url]) {

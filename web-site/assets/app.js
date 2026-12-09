@@ -1362,6 +1362,8 @@
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
   var PRACTICE_ASSETS = ["/assets/practice-view.css?v=23", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1"]
     .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=32"]);
+  // Bachs's overlay checkout (dollar plans), loaded on a checkout's first open; it loads bachs.js itself.
+  var BACHS_OVERLAY = "/assets/bachs-overlay.js?v=1";
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -8453,7 +8455,28 @@
           // Bought from Unlock this song: the return reads that job until it is whole, then opens it.
           unlockJobId: opts.unlockJobId || null
         });
-        return trackNow("Checkout opened", provider).then(function () { location.assign(session.checkoutUrl); });
+        var go = function () { location.assign(session.checkoutUrl); };
+        // A dollar checkout on Bachs opens over this page (its own checkout in Bachs's frame); anything else, or an
+        // overlay that cannot open, is followed as before.
+        var overlay = /(^|\.)bachs\.io$/i.test(provider);
+        return trackNow("Checkout opened", overlay ? provider + " · overlay" : provider).then(function () {
+          if (!overlay) { go(); return; }
+          return loadAsset(BACHS_OVERLAY).then(function () {
+            var O = window.NfBachsOverlay;
+            if (!O.opensHere(session.checkoutUrl)) { go(); return; }
+            var settle = function () { btn.innerHTML = label; btn.disabled = false; if (note) hide(note); };
+            return O.open(session.checkoutUrl, {
+              load: loadAsset,
+              track: track,
+              shown: settle,
+              // Paid in the overlay: the plans step aside and the page confirms with the API, as on the provider's return.
+              paid: function () { settle(); hide($("upgrade-panel")); watchPayment(false, false); },
+              // Closed unpaid: the API looks again and may ask "What stopped you?", as on Back from the provider's page.
+              left: function () { settle(); watchPayment(true, true); },
+              failed: go
+            });
+          }, go);
+        });
       })
       .catch(function (err) {
         btn.innerHTML = label; // the page stays, so the button reads as it did (on success the page is leaving)
