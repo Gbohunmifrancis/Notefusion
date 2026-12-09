@@ -5,6 +5,7 @@
 """
 
 import logging
+import json
 import math
 import re
 import tempfile
@@ -141,8 +142,10 @@ async def submit_transcription(
     start_seconds: float | None = Form(None, description="Pro's Trim: transcribe the recording from this point (seconds)"),
     end_seconds: float | None = Form(None, description="...up to this point (seconds); more than 2 s after the start, within the cap"),
     free_part_seconds: float | None = Form(None, description="Also return the sheet cut to the notes that start before this many seconds of the recording (a free account's part)"),
+    known_words: str | None = Form(None, description="JSON list of {word, start_ms, end_ms}: the song's words, known exactly (a written song sung by a model). They are laid under the notes in place of Whisper's and a lyrics lookup; words.source is 'written'"),
 ) -> SubmitResponse:
     mode = _mode(mode)
+    words_known = _known_words(known_words)
     keyboard_transpose = _keyboard_transpose(keyboard_transpose)
     priority = _priority(priority)
     free_part_seconds = _free_part_seconds(free_part_seconds)
@@ -206,7 +209,7 @@ async def submit_transcription(
                               harmony=harmony, keyboard_transpose=keyboard_transpose,
                               no_voice_as_chords=no_voice_as_chords and mode == "melody",
                               tuning=engine_tuning.clean(tuning), file_tags=tags, instruments=instruments,
-                              free_part_seconds=free_part_seconds)
+                              free_part_seconds=free_part_seconds, known_words=words_known)
     except QueueFull:
         tmp_path.unlink(missing_ok=True)
         raise _queue_full()
@@ -214,6 +217,33 @@ async def submit_transcription(
         tmp_path.unlink(missing_ok=True)
         raise
     return SubmitResponse(job_id=job_id)
+
+
+#: The most known words a submit may carry.
+MAX_KNOWN_WORDS = 2000
+
+
+def _known_words(raw: str | None) -> list[dict] | None:
+    """``known_words`` (a JSON list of ``{"word": str, "start_ms": int, "end_ms": int}``) checked, or None when none
+    was given; anything else is a client input error."""
+    if raw is None or not raw.strip():
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        raise HTTPException(422, "known_words must be JSON.")
+    if not isinstance(data, list):
+        raise HTTPException(422, "known_words must be a list.")
+    if len(data) > MAX_KNOWN_WORDS:
+        raise HTTPException(422, f"known_words may hold at most {MAX_KNOWN_WORDS} words.")
+    out = []
+    for item in data:
+        ok = (isinstance(item, dict) and isinstance(item.get("word"), str)
+              and all(isinstance(item.get(k), int) and not isinstance(item.get(k), bool) for k in ("start_ms", "end_ms")))
+        if not ok or item["start_ms"] < 0 or item["end_ms"] < item["start_ms"]:
+            raise HTTPException(422, "Each known word needs a word, a start_ms and an end_ms (0 or more, the end not before the start).")
+        out.append({"word": item["word"], "start_ms": item["start_ms"], "end_ms": item["end_ms"]})
+    return out or None
 
 
 #: Pro's Trim: the shortest part of a recording that may be chosen is more than this (seconds).
@@ -909,3 +939,63 @@ async def submit_score_transcription(
         tmp_path.unlink(missing_ok=True)
         raise
     return SubmitResponse(job_id=job_id)
+
+
+GROOVE_MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+@router.post("/groove/fit", summary="Fit a generated percussion loop to an exact tempo, in whole bars, as an MP3")
+async def fit_groove(audio: UploadFile = File(...), tempo: int = Form(...), meter: str = Form("4/4")):
+    """Synchronous and in the threadpool, like ``/identify`` (it shares its slots): the loop's beats are tracked, a
+    loop more than 8% off ``tempo`` is a 422 ``{"code": "groove_off_tempo"}``, else ``atempo`` stretches it to exactly
+    ``tempo`` and it is cut from the first downbeat to a whole number of bars (``app/pipeline/groove.py``)."""
+    from fastapi.responses import JSONResponse, Response
+
+    from app.pipeline import groove
+
+    if not 40 <= tempo <= 220:
+        raise HTTPException(422, "tempo must be between 40 and 220.")
+    if meter not in groove.BEATS_PER_BAR:
+        raise HTTPException(422, "meter must be 4/4 or 3/4.")
+    suffix = Path(audio.filename or "loop.mp3").suffix.lower()
+    if suffix not in ACCEPTED_SUFFIXES:
+        raise HTTPException(415, f"Unsupported audio format '{suffix}'.")
+    with tempfile.NamedTemporaryFile(prefix=TEMP_PREFIX, suffix=suffix, delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+        written = 0
+        while chunk := await audio.read(1024 * 1024):
+            written += len(chunk)
+            if written > GROOVE_MAX_UPLOAD_BYTES:
+                tmp.close()
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(413, "That loop is too large.")
+            tmp.write(chunk)
+    if written == 0:
+        tmp_path.unlink(missing_ok=True)
+        raise HTTPException(422, "Empty audio upload.")
+    try:
+        try:
+            fitted = await run_in_threadpool(_fit_groove, tmp_path, tempo, meter)
+        except _IdentifyBusy:
+            raise HTTPException(503, IDENTIFY_BUSY_MESSAGE, headers={"Retry-After": str(IDENTIFY_BUSY_RETRY_SECONDS)})
+        except groove.OffTempo as ex:
+            logger.info("groove_fit outcome=off_tempo measured=%.1f asked=%d", ex.measured, tempo)
+            return JSONResponse({"code": "groove_off_tempo", "measured": round(ex.measured, 1)}, status_code=422)
+        except groove.GrooveError as ex:
+            return JSONResponse({"code": "groove_unreadable", "message": str(ex)}, status_code=422)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+    return Response(content=fitted.mp3, media_type="audio/mpeg", headers={
+        "X-Groove-Bars": str(fitted.bars), "X-Groove-Seconds": f"{fitted.seconds:.4f}",
+        "X-Groove-Measured-Bpm": f"{fitted.measured_bpm:.2f}"})
+
+
+def _fit_groove(path: Path, tempo: int, meter: str):
+    from app.pipeline import groove
+
+    if not _identify_slots.acquire(timeout=settings.identify_wait_seconds):
+        raise _IdentifyBusy()
+    try:
+        return groove.fit(str(path), tempo, meter)
+    finally:
+        _identify_slots.release()

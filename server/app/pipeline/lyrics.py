@@ -400,6 +400,58 @@ def note_seconds(result) -> list[float]:
     return out
 
 
+#: A silence this long (seconds) between two known words starts a new line.
+KNOWN_LINE_GAP_SECONDS = 1.2
+
+
+def _known_text(text: str, in_tag: bool) -> tuple[str, bool, bool]:
+    """``text`` of a known word with any ``[Section]`` tag (which may be opened in one word and closed in a later one)
+    cut out and the punctuation round it dropped: (the word, still inside a tag, a tag was met)."""
+    out, tagged = [], in_tag
+    for ch in text:
+        if ch == "[":
+            in_tag = tagged = True
+        elif ch == "]":
+            in_tag = False
+        elif not in_tag:
+            out.append(ch)
+    word = "".join(out).strip()
+    start, end = 0, len(word)
+    while start < end and not word[start].isalpha():
+        start += 1
+    while end > start and not word[end - 1].isalpha():
+        end -= 1
+    return word[start:end], in_tag, tagged
+
+
+def from_known(words: list[dict]) -> list[Line]:
+    """The lines of words we already know, each with the time it was sung (``{"word", "start_ms", "end_ms"}``, the
+    order sung): a new line on a gap of ``KNOWN_LINE_GAP_SECONDS`` or on a section tag; a tag (``[Verse]``) and the
+    punctuation round a word are never part of one, and an entry with no letter in it is dropped."""
+    lines: list[Line] = []
+    current: list[Word] = []
+
+    def close() -> None:
+        nonlocal current
+        if current:
+            lines.append(Line(current[0].start, current[-1].end, tuple(current)))
+        current = []
+
+    in_tag = False
+    for entry in words:
+        text, in_tag, tagged = _known_text(str(entry["word"]), in_tag)
+        if tagged:
+            close()
+        if not text:
+            continue
+        start, end = entry["start_ms"] / 1000.0, entry["end_ms"] / 1000.0
+        if current and start - current[-1].end >= KNOWN_LINE_GAP_SECONDS - 1e-9:
+            close()
+        current.append(Word(start, end, text, 1.0))
+    close()
+    return lines
+
+
 def underlay(note_times: list[float], words: list[Word]) -> str:
     """The sung ``words`` laid one syllable a note in start order, in the clients' format: each
     word on the notes that start while it is sung, its last syllable held (``_``) over any extra
