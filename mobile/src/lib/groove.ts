@@ -11,7 +11,7 @@
  * The web starts each pass on its bar line; the phone loops the file natively and keeps it where `grooveAt` says
  * (components/result/useBacking with `wrapSec`), moving its rate pass by pass on a song that keeps its beat times.
  */
-import { audioTimeOfBeat, beatOfAudioTime, type BeatClock } from "./backingClock";
+import { audioTimeOfBeat, beatOfAudioTime, type BeatClock } from "./backingClock.ts";
 
 const EPS = 1e-9;
 
