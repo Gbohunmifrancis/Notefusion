@@ -128,6 +128,10 @@ class Job:
     #: Asked at submit: the sheet also comes back cut to the notes that start before this many seconds of the
     #: recording (``result.free_part``, ``app.pipeline.free_part``); None for a job that is shown whole.
     free_part_seconds: float | None = None
+    #: Words known exactly (a written song sung by a model that reported each word's time): a list of
+    #: ``{"word", "start_ms", "end_ms"}``.  The job lays them under the notes (``lyrics.from_known``) and never
+    #: starts Whisper or looks the song up; ``words.source`` is "written".
+    known_words: list[dict] | None = None
     #: An upload's own title and artist tags (``file_tags``) and, when the route kept only its head, the whole
     #: file's length: what its published lyrics are looked up by (``_song_for_words``).
     file_tags: dict | None = None
@@ -268,17 +272,20 @@ class JobQueue:
                tuning: dict[str, float] | None = None,
                file_tags: dict | None = None,
                instruments: bool = False,
-               free_part_seconds: float | None = None) -> str:
+               free_part_seconds: float | None = None,
+               known_words: list[dict] | None = None) -> str:
         job = self._new_job(correlation_id, callback_url, priority)
         job.instruments = instruments
         job.free_part_seconds = free_part_seconds
+        job.known_words = known_words or None
         if self._journal is not None:
             audio_path = self._journal.keep(job.id, audio_path)
         self._journal_write(job, kind="upload", audio=str(audio_path), mode=mode, key=key, tempo=tempo,
                             time_signature=time_signature, song_seconds=song_seconds, separate=separate,
                             audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose,
                             no_voice_as_chords=no_voice_as_chords, tuning=tuning or None, file_tags=file_tags,
-                            instruments=instruments, free_part_seconds=free_part_seconds)
+                            instruments=instruments, free_part_seconds=free_part_seconds,
+                            known_words=known_words or None)
         logger.info("Job %s queued: mode=%s key=%s tempo=%s meter=%s priority=%s separate=%s harmony=%s transpose=%d%s%s",
                     job.id[:8], mode, key or "auto", tempo or "auto", time_signature or "auto",
                     job.priority, separate, harmony, keyboard_transpose,
@@ -518,6 +525,7 @@ class JobQueue:
         kind = record.get("kind")
         job.instruments = bool(record.get("instruments", False))
         job.free_part_seconds = record.get("free_part_seconds")
+        job.known_words = record.get("known_words") or None
         if kind == "link":
             return lambda: self._run_link(
                 job, str(record.get("url") or ""), record.get("mode") or "melody", record.get("key"), record.get("tempo"),
@@ -835,7 +843,8 @@ class JobQueue:
         # a band, which is what it is for, and the separation is done (the two at once starve each other).
         if separated and _wants_second_sheet(job, mode, tempo, harmony, keyboard_transpose):
             second.start()
-        hearing = _start_hearing(job, vocals, beside=second.threads) if separated and not job.instruments else None
+        hearing = (_start_hearing(job, vocals, beside=second.threads)
+                   if separated and not job.instruments and not job.known_words else None)
         try:
             return self._read_separated(job, wav, vocals, separated, backing, mode, mixture_mode, key, tempo,
                                         time_signature, audio_preview, harmony, keyboard_transpose, song_start,
@@ -1403,17 +1412,21 @@ def _hear_words(job: Job, vocals: Path, result: TranscriptionResult, hearing=Non
     """
     from app.pipeline import lyrics
 
-    if hearing is None and not lyrics.available():
+    if not job.known_words and hearing is None and not lyrics.available():
         return
     with _clocked(job, "lyrics"):
         try:
-            heard = hearing.lines() if hearing is not None else lyrics.hear(vocals)
-            if hearing is not None:
-                logger.info("Job %s: words heard beside the notes in %.1fs", job.id[:8], hearing.seconds)
-            clip_seconds = _seconds_of(vocals)
-            lines, source = lyrics.published_or_heard(
-                heard, _song_for_words(job, clip_seconds), clip_seconds,
-                log=lambda line: logger.info("Job %s: %s", job.id[:8], line))
+            if job.known_words:
+                # Words we wrote ourselves: nothing is heard or looked up.
+                lines, source = lyrics.from_known(job.known_words), "written"
+            else:
+                heard = hearing.lines() if hearing is not None else lyrics.hear(vocals)
+                if hearing is not None:
+                    logger.info("Job %s: words heard beside the notes in %.1fs", job.id[:8], hearing.seconds)
+                clip_seconds = _seconds_of(vocals)
+                lines, source = lyrics.published_or_heard(
+                    heard, _song_for_words(job, clip_seconds), clip_seconds,
+                    log=lambda line: logger.info("Job %s: %s", job.id[:8], line))
             result.words = lyrics.build(lines, result, (result.singing or {}).get("sections"), source=source)
             if result.words and result.words.get("underlay"):
                 underlay = result.words["underlay"]
