@@ -5,6 +5,7 @@ import type { VoicesSource } from "../../lib/melodySource";
 import { logAppEvent } from "../../lib/appEvents";
 import { beatSecOf } from "../../lib/synth";
 import { backingTarget, beatOfClipSec, clipSecOfBeat, onSongClock, type BeatClock } from "../../lib/backingClock";
+import { grooveAt, loopSeconds } from "../../lib/groove";
 import { balanceVolumes } from "../../lib/backingSync";
 import type { NoteEvent } from "../../api/types";
 import type { BackingFollow, BackingSyncProps } from "./useBacking";
@@ -51,6 +52,11 @@ export interface SongBacking {
   balance: number;
   /** Every press of Play: on Data saver the first one fetches the backing, and a failed fetch is tried again. */
   onPlay?: () => void;
+  /**
+   * The band is the sheet's practice groove, not the song's backing: a loop of `bars` bars made at `grooveBpm`, laid on
+   * `clock` bar 1 on bar 1 (lib/groove), looped natively and read at each pass's own rate.
+   */
+  groove?: { meter: string; bars: number; grooveBpm: number } | null;
 }
 
 /**
@@ -125,11 +131,26 @@ export function usePractice(
   const barAt = useCallback((sec: number) => Math.floor(barsAt(sec) + 1e-6) + 1, [barsAt]);
 
   // ── The backing's player ─────────────────────────────────────────────────
-  const backingRate = clock ? backingTarget(0, clock, beatSec, rate).rate : rate;
-  const positionOf = useCallback(
+  const groove = song?.groove ?? null;
+  const grooveOpts = useMemo(
+    () => (groove && clock ? { ...clock, meter: groove.meter, bars: groove.bars, grooveBpm: groove.grooveBpm } : null),
+    [groove, clock],
+  );
+  const audioOf = useCallback(
     (clipSec: number) => (clock ? backingTarget(clipSec, clock, beatSec, 1).sec : clipSec),
     [clock, beatSec],
   );
+  // A groove's pass may run faster or slower than its file (a tempo edit, a band that drifts): its rate on top.
+  const passRate = grooveOpts ? grooveAt(Math.max(0, audioOf(position)), grooveOpts)?.rate ?? 1 : 1;
+  const backingRate = (clock ? backingTarget(0, clock, beatSec, rate).rate : rate) * passRate;
+  const positionOf = useCallback(
+    (clipSec: number) => {
+      if (!grooveOpts) return audioOf(clipSec);
+      return grooveAt(audioOf(clipSec), grooveOpts)?.sec ?? -1;
+    },
+    [audioOf, grooveOpts],
+  );
+  const wrapSec = grooveOpts ? loopSeconds(grooveOpts) : 0;
   const backingSync: BackingSyncProps | null =
     song && clock && song.uri
       ? {
@@ -140,6 +161,7 @@ export function usePractice(
           main: player.audio,
           mainPlaying: isPlaying,
           positionOf,
+          wrapSec,
           link: backingLink,
           onReady: setBackingReady,
         }

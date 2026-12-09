@@ -134,6 +134,11 @@ import { PDF_AD_BUTTON, PDF_TARGET, REWARD_BUTTON, REWARD_NOT_YET, REWARD_NO_AD,
 import { StripBanner } from "../components/ads/StripBanner";
 import { adsInstalled, watchRewardedAd } from "../lib/ads";
 import { useAuth } from "../lib/auth";
+import { refreshMusicHome, useMusicHome } from "../lib/musicHome";
+import { useGrooveFile } from "../lib/grooveAudio";
+import { GrooveSheet } from "../components/result/GrooveSheet";
+import type { Band } from "../components/result/BackingControl";
+import type { SheetGroove } from "../api/types";
 import { NOTES_ICON, useAssistantAvailable } from "../lib/assistantAvailable";
 import { libraryChanged, onSheetEvent, sheetSaved } from "../lib/sheetEvents";
 import type { AuthStackParams, RootStackParams } from "../navigation/types";
@@ -319,6 +324,7 @@ export function ResultScreen({ route, navigation }: Props) {
     example,
     fromLink: savedFromLink,
     writtenSong,
+    groove: initialGroove,
     artist: savedArtist,
     transposedBy: savedTransposedBy,
     openedFrom,
@@ -1095,9 +1101,47 @@ export function ResultScreen({ route, navigation }: Props) {
   const canDownloadBacking =
     !guest && !example && backingDownloadable({ ...backingFacts, gone: backingFile.state === "gone", writtenSong: !!writtenSong });
   const retryBacking = backingFile.retry;
+
+  // ── The practice groove (Write a song's grooves) ─────────────────────────
+  /** A loop made for this saved sheet, played in the backing's place (lib/groove); null when it keeps none. */
+  const [groove, setGroove] = useState<SheetGroove | null>(initialGroove ?? null);
+  /** Bumped when a new groove is made, so its new file is fetched. */
+  const [grooveVersion, setGrooveVersion] = useState(0);
+  const [band, setBand] = useState<Band>(initialGroove ? "groove" : "backing");
+  const [grooveOpen, setGrooveOpen] = useState(false);
+  const musicHome = useMusicHome(guest || example ? null : user?.id);
+  const grooveMeterFits = timeSignature === "4/4" || timeSignature === "3/4";
+  const grooveBand = band === "groove" && !!groove && grooveMeterFits;
+  const grooveFile = useGrooveFile(
+    savedId,
+    groove ? String(grooveVersion) : null,
+    // As the backing: on Data saver it is fetched on the first Play.
+    grooveBand && backingPrefs.on && (backingLoadsBeforePlay(dataSaver) || playedOnce),
+  );
+  /** Without the song's own clock the groove keeps the sheet's tempo from its first bar line. */
+  const grooveClock = useMemo<BeatClock>(() => timingClock ?? { tempo, beatOriginSec: 0 }, [timingClock, tempo]);
+  const onGrooveMade = useCallback((g: SheetGroove) => {
+    setGroove(g);
+    setGrooveVersion((v) => v + 1);
+    setBand("groove");
+    backingPrefs.setOn(true);
+    setGrooveOpen(false);
+    showToast("Your groove is ready. Press play.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const song: SongBacking | null = useMemo(
     () =>
-      timingClock
+      grooveBand && groove
+        ? {
+            clock: grooveClock,
+            uri: grooveFile.uri,
+            active: backingPrefs.on,
+            balance: backingPrefs.balance,
+            groove: { meter: timeSignature, bars: groove.bars, grooveBpm: groove.bpm },
+            onPlay: () => setPlayedOnce(true),
+          }
+        : timingClock
         ? {
             clock: timingClock,
             uri: backingFile.uri,
@@ -1109,7 +1153,19 @@ export function ResultScreen({ route, navigation }: Props) {
             },
           }
         : null,
-    [timingClock, backingFile.uri, backingPrefs.on, backingPrefs.balance, rows.kind, retryBacking],
+    [
+      timingClock,
+      backingFile.uri,
+      backingPrefs.on,
+      backingPrefs.balance,
+      rows.kind,
+      retryBacking,
+      grooveBand,
+      groove,
+      grooveClock,
+      grooveFile.uri,
+      timeSignature,
+    ],
   );
 
   // One player for the dock and Rehearse; the note it reports drives the sheet's
@@ -2594,8 +2650,13 @@ export function ResultScreen({ route, navigation }: Props) {
    * The song's backing on the dock and in Rehearse: one setting, the switch and the balance remembered on the phone.
    * Shown once the remembered choice is read, so a switch left off never appears on and folds away.
    */
+  /** The bands this sheet can play: the song's backing (when it has one to say anything about) and its groove. */
+  const bands: Band[] = [
+    ...(showsBackingRows(rows) ? (["backing"] as const) : []),
+    ...(groove && grooveMeterFits ? (["groove"] as const) : []),
+  ];
   const backingControl: BackingControlProps | undefined =
-    backingPrefs.ready && showsBackingRows(rows)
+    backingPrefs.ready && bands.length
       ? {
           rows,
           on: backingPrefs.on,
@@ -2604,6 +2665,12 @@ export function ResultScreen({ route, navigation }: Props) {
           onBalance: backingPrefs.setBalance,
           onBack: () => void applyTranspose(-transposedBy),
           backBusy: transposing,
+          band: grooveBand ? "groove" : "backing",
+          bands,
+          onBand: (b: Band) => {
+            if (practice.isPlaying) practice.pause();
+            setBand(b);
+          },
         }
       : undefined;
   /** The sheet's end leaves room for the taller dock, as tall as it is laid out (DOCK_CLEARANCE + 101 with the balance). */
@@ -2834,6 +2901,10 @@ export function ResultScreen({ route, navigation }: Props) {
                 trimOfJobId: songTrimOnce ? unlockJobId : undefined,
               }),
       });
+    }
+    // Practice groove (Write a song's grooves): a loop to rehearse over, made for this saved sheet while it is on.
+    if (!guest && !example && savedId && musicHome?.enabled) {
+      actions.push({ label: groove ? "Practice groove · new feel" : "Practice groove", icon: "rhythm", onPress: () => setGrooveOpen(true) });
     }
     // Notes: a new conversation about this sheet as the Library has it (a fresh result's filed copy too), a change
     // still held behind its Undo sent first.
@@ -4087,6 +4158,24 @@ export function ResultScreen({ route, navigation }: Props) {
 
       {/* ── Trim (Pro): the recording's clean part, transcribed again ──────── */}
       {guest || example ? null : <TrimSheet />}
+
+      {/* ── Practice groove: a loop made for this sheet, played in the backing's place ── */}
+      {!guest && !example && savedId ? (
+        <GrooveSheet
+          visible={grooveOpen}
+          onClose={() => setGrooveOpen(false)}
+          savedId={savedId}
+          meter={timeSignature}
+          home={musicHome}
+          current={groove}
+          onMade={onGrooveMade}
+          onUpgrade={() => {
+            setGrooveOpen(false);
+            navigation.navigate("Upgrade");
+          }}
+          onRefreshHome={() => void refreshMusicHome(user?.id)}
+        />
+      ) : null}
 
       {/* ── "Who is this song by?", before a song's PDF ───────────────────── */}
       {guest ? null : (

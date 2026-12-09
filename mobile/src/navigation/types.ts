@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { PracticeGameId, PracticeModeId, PracticeTrack, SongAccessDto, TranscriptionResult } from '../api/types';
+import type { PracticeGameId, PracticeModeId, PracticeTrack, SheetGroove, SongAccessDto, TranscriptionResult } from '../api/types';
 import type { SeasonName } from '../lib/season';
 
 /** Central navigation type map — every screen's params in one place. */
@@ -43,6 +43,8 @@ export type ResultParams = {
   fromLink?: boolean;
   /** A sheet read from a song NoteFusion wrote (Write a song): its band is never offered as a file. */
   writtenSong?: boolean;
+  /** The practice groove the saved sheet keeps (Write a song's grooves), played under it in the backing's place. */
+  groove?: SheetGroove | null;
   /** Who a saved song is by, as the sheet keeps it: its PDF prints "By …" (`lib/pdfCredit`). */
   artist?: string | null;
   /**
