@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common.Interfaces;
 using NoteFusion.Application.Library;
 using NoteFusion.Application.Music;
+using NoteFusion.Application.Library.Dtos;
 using NoteFusion.Application.Transcriptions.Dtos;
 using NoteFusion.Core.Entities;
 using NoteFusion.Core.Entities.Billing;
@@ -453,9 +454,112 @@ public class MusicRequestTests
 
     // ── The rig ────────────────────────────────────────────────────────────────────────────────────────────────
 
+    // ── Words or an idea; reads that outlive the key ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Words_alone_or_an_idea_alone_is_enough_and_neither_is_refused()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+
+        var wordsOnly = await rig.As(ada).SongAsync(Song() with { Words = "Praise Him", Idea = null! });
+        Assert.True(wordsOnly.IsSuccess, wordsOnly.IsFailure ? wordsOnly.Error.Message : null);
+        Assert.True((await rig.As(ada).SongAsync(Song("a harvest thanksgiving"))).IsSuccess);
+
+        var neither = await rig.As(ada).SongAsync(Song() with { Words = "  ", Idea = "" });
+        Assert.Equal(ErrorType.Validation, neither.Error.Type);
+        Assert.Equal(2, await rig.H.Db.MusicSongs.CountAsync());
+        // An idea that is given keeps its length, words or not.
+        Assert.Equal(ErrorType.Validation, (await rig.As(ada).SongAsync(Song("ab") with { Words = "Praise Him" })).Error.Type);
+    }
+
+    [Fact]
+    public async Task A_groove_keeps_playing_only_while_the_sheets_playback_is_open()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");   // Pro has lapsed: no subscription
+        var locked = rig.WithGroove(rig.Sheet(ada, access: SongAccess.Locked));
+        var freePart = rig.WithGroove(rig.Sheet(ada, access: SongAccess.FreePart));
+        var whole = rig.WithGroove(rig.Sheet(ada, whole: true));
+        var none = rig.Sheet(ada, whole: true);
+        var storage = rig.Storage;
+
+        Task<Result<MusicAudio>> Play(Guid id, User? who = null) => new GetSheetGrooveQueryHandler(
+            rig.H.Db, new StubCurrentUser((who ?? ada).Id, (who ?? ada).Role, (who ?? ada).Email, (who ?? ada).FullName), rig.H.Clock, storage,
+            new MusicSettings { Enabled = true }).Handle(new GetSheetGrooveQuery(id, false), default);
+
+        Assert.Equal("MUSIC_GROOVE_LOCKED", (await Play(locked.Id)).Error.Code);
+        Assert.Equal("MUSIC_GROOVE_LOCKED", (await Play(freePart.Id)).Error.Code);
+        Assert.Equal(new byte[] { 1, 2, 3 }, (await Play(whole.Id)).Value.Mp3);
+        Assert.Equal("MUSIC_GROOVE_NOT_FOUND", (await Play(none.Id)).Error.Code);
+
+        rig.GoPro(ada);
+        Assert.True((await Play(locked.Id)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task With_the_key_missing_what_was_made_still_plays_and_only_a_new_request_is_MUSIC_OFF()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+        var sheet = rig.WithGroove(rig.Sheet(ada, whole: true));
+        var song = rig.Song(ada, MusicStatus.Done, Now.AddDays(-1));
+        var on = new MusicSettings { Enabled = true };
+        var me = new StubCurrentUser(ada.Id, ada.Role, ada.Email, ada.FullName);
+
+        // No generator is handed to a read at all; only the request below is held to the key.
+        var audio = await new GetMusicAudioQueryHandler(rig.H.Db, me, rig.Storage, on).Handle(new GetMusicAudioQuery(song.Id, false), default);
+        Assert.Equal(new byte[] { 1, 2, 3 }, audio.Value.Mp3);
+        Assert.True((await new GetMusicSongQueryHandler(rig.H.Db, me, on).Handle(new GetMusicSongQuery(song.Id), default)).IsSuccess);
+        Assert.Single((await new ListMusicSongsQueryHandler(rig.H.Db, me, on).Handle(new ListMusicSongsQuery(), default)).Value);
+        Assert.True((await new GetSheetGrooveQueryHandler(rig.H.Db, me, rig.H.Clock, rig.Storage, on).Handle(new GetSheetGrooveQuery(sheet.Id, false), default)).IsSuccess);
+
+        var calls = rig.As(ada, generatorReady: false);
+        Assert.Equal("MUSIC_OFF", (await calls.SongAsync(Song())).Error.Code);
+        Assert.Equal("MUSIC_OFF", (await calls.GrooveAsync(sheet.Id, "highlife")).Error.Code);
+
+        // Switched off, every read says so too.
+        var off = new MusicSettings();
+        Assert.Equal("MUSIC_OFF", (await new GetMusicAudioQueryHandler(rig.H.Db, me, rig.Storage, off).Handle(new GetMusicAudioQuery(song.Id, false), default)).Error.Code);
+        Assert.Equal("MUSIC_OFF", (await new GetSheetGrooveQueryHandler(rig.H.Db, me, rig.H.Clock, rig.Storage, off).Handle(new GetSheetGrooveQuery(sheet.Id, false), default)).Error.Code);
+    }
+
+    [Fact]
+    public async Task While_Music_is_off_a_sheets_groove_is_null_in_every_library_answer()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        var sheet = rig.WithGroove(rig.Sheet(ada, whole: true));
+        var dto = SavedTranscriptionMapper.ToDto(sheet, includeNotes: false);
+        Assert.NotNull(dto.Groove);
+
+        static Task<Result<T>> Through<T>(MusicSettings? settings, T value) => new GrooveHiddenWhileOffBehavior<object, Result<T>>(settings)
+            .Handle(new object(), () => Task.FromResult(Result.Success(value)), default);
+
+        Assert.Null((await Through(new MusicSettings(), dto)).Value.Groove);
+        Assert.Null((await Through(null, dto)).Value.Groove);
+        Assert.Null((await Through<IReadOnlyList<SavedTranscriptionDto>>(new MusicSettings(), [dto])).Value.Single().Groove);
+        Assert.NotNull((await Through(new MusicSettings { Enabled = true }, dto)).Value.Groove);
+        Assert.NotNull((await Through<IReadOnlyList<SavedTranscriptionDto>>(new MusicSettings { Enabled = true }, [dto])).Value.Single().Groove);
+    }
+
     private sealed class Rig : IDisposable
     {
         public Rig() => Gate = new KeyRecordingGate(H.QuotaGate);
+
+        public RecordingBackingStorage Storage { get; } = new();
+
+        /// <summary>Keeps a groove with the sheet and its file in the store (bytes 1, 2, 3).</summary>
+        public Transcription WithGroove(Transcription sheet)
+        {
+            Storage.SaveAsync(sheet.UserId, [1, 2, 3], default).GetAwaiter().GetResult();
+            var stored = Storage.Files.Keys.Last();
+            sheet.KeepGroove(stored, "highlife", 8, 96);
+            H.Db.SaveChanges();
+            return sheet;
+        }
 
         public TestHarness H { get; } = new(Now);
         public KeyRecordingGate Gate { get; }
@@ -504,7 +608,7 @@ public class MusicRequestTests
             if (status >= MusicStatus.Planned && status != MusicStatus.Failed)
                 song.Plan("{}", "A song");
             if (status >= MusicStatus.Composed && status != MusicStatus.Failed)
-                song.Compose("backing/x/a.mp3", "[]", null);
+                song.Compose(Storage.SaveAsync(user.Id, [1, 2, 3], default).GetAwaiter().GetResult().Value, "[]", null);
             if (status >= MusicStatus.Reading && status != MusicStatus.Failed)
                 song.Read("job-1");
             if (status == MusicStatus.Done)

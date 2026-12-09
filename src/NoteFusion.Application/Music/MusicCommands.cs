@@ -34,6 +34,12 @@ internal static class MusicRequests
         => settings.Enabled && generator.Ready ? null : MusicErrors.Off;
 
     /// <summary>
+    /// Reads answer on the switch alone: with the key missing a person still plays what they already made, and only a new request
+    /// (<see cref="OffFor"/>) needs ElevenLabs.
+    /// </summary>
+    public static Error? ReadOff(MusicSettings settings) => settings.Enabled ? null : MusicErrors.Off;
+
+    /// <summary>
     /// Takes the lease, then checks the allowance (<paramref name="grooves"/> picks which count) and the limits. The caller saves its
     /// row before disposing the lease. <paramref name="pro"/> and <paramref name="fingerprint"/> are read once, so the lease and the
     /// count name the same phone.
@@ -108,8 +114,11 @@ public sealed class RequestSongCommandHandler(
     /// <summary>The request's own rules, or null when it keeps them.</summary>
     private static Error? Check(SongRequestDto r)
     {
+        // Words or an idea is enough; an idea, when given, keeps its length.
         var idea = r.Idea?.Trim() ?? "";
-        if (idea.Length is < SongRequestDto.IdeaMin or > SongRequestDto.IdeaMax)
+        if (idea.Length == 0 && MusicRequests.Trimmed(r.Words) is null)
+            return MusicRefusals.Invalid("Describe the song.");
+        if (idea.Length > 0 && idea.Length is < SongRequestDto.IdeaMin or > SongRequestDto.IdeaMax)
             return MusicRefusals.Invalid($"Describe the song in {SongRequestDto.IdeaMin} to {SongRequestDto.IdeaMax} characters.");
         if (r.Words is { Length: > SongRequestDto.WordsMax })
             return MusicRefusals.Invalid($"Words are at most {SongRequestDto.WordsMax:N0} characters.");
@@ -140,7 +149,7 @@ public sealed class RequestSongCommandHandler(
     private static SongRequestDto Tidy(SongRequestDto r) => r with
     {
         Words = MusicRequests.Trimmed(r.Words),
-        Idea = r.Idea.Trim(),
+        Idea = (r.Idea ?? "").Trim(),
         StyleText = r.Style == MusicPresets.Custom ? MusicRequests.Trimmed(r.StyleText) : null,
     };
 }

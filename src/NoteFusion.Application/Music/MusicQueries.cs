@@ -3,13 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using NoteFusion.Application.Common;
 using NoteFusion.Application.Common.Errors;
 using NoteFusion.Application.Common.Interfaces;
+using NoteFusion.Application.Transcriptions;
 using NoteFusion.Core.Entities;
 using NoteFusion.Shared.Results;
 
 namespace NoteFusion.Application.Music;
 
-// Write a song's and Practice grooves' reads. Every one but the home answers MUSIC_OFF while the switch is off (or ElevenLabs is
-// not set up), and each reads only what the caller owns: anything else is as missing as nothing.
+// Write a song's and Practice grooves' reads. Every one but the home answers MUSIC_OFF while the switch is off (the key's absence does not lock a person out), and each reads only what the caller owns: anything else is as missing as nothing.
 
 /// <summary>A recording or groove's file, and whether it was asked for as a download.</summary>
 public sealed record MusicAudio(byte[] Mp3, bool Download);
@@ -18,13 +18,12 @@ public sealed record MusicAudio(byte[] Mp3, bool Download);
 public sealed record GetMusicHomeQuery : IRequest<Result<MusicHomeDto>>;
 
 public sealed class GetMusicHomeQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings,
-    IMusicGenerator generator)
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IDeviceFingerprint device, MusicSettings settings)
     : IRequestHandler<GetMusicHomeQuery, Result<MusicHomeDto>>
 {
     public async Task<Result<MusicHomeDto>> Handle(GetMusicHomeQuery request, CancellationToken ct)
     {
-        var enabled = MusicRequests.OffFor(settings, generator) is null;
+        var enabled = MusicRequests.ReadOff(settings) is null;
         var pro = false;
         MusicBalance? balance = null;
         if (enabled && user.UserId is { } userId)
@@ -55,12 +54,12 @@ public sealed class GetMusicHomeQueryHandler(
 public sealed record GetMusicSongQuery(Guid Id) : IRequest<Result<MusicSongDto>>;
 
 public sealed class GetMusicSongQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, MusicSettings settings, IMusicGenerator generator)
+    IApplicationDbContext db, ICurrentUser user, MusicSettings settings)
     : IRequestHandler<GetMusicSongQuery, Result<MusicSongDto>>
 {
     public async Task<Result<MusicSongDto>> Handle(GetMusicSongQuery request, CancellationToken ct)
     {
-        if (MusicRequests.OffFor(settings, generator) is { } off)
+        if (MusicRequests.ReadOff(settings) is { } off)
             return off;
         if (user.UserId is not { } userId)
             return MusicRefusals.NotFound;
@@ -76,12 +75,12 @@ public sealed record ListMusicSongsQuery : IRequest<Result<IReadOnlyList<MusicSo
 }
 
 public sealed class ListMusicSongsQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, MusicSettings settings, IMusicGenerator generator)
+    IApplicationDbContext db, ICurrentUser user, MusicSettings settings)
     : IRequestHandler<ListMusicSongsQuery, Result<IReadOnlyList<MusicSongDto>>>
 {
     public async Task<Result<IReadOnlyList<MusicSongDto>>> Handle(ListMusicSongsQuery request, CancellationToken ct)
     {
-        if (MusicRequests.OffFor(settings, generator) is { } off)
+        if (MusicRequests.ReadOff(settings) is { } off)
             return off;
         if (user.UserId is not { } userId)
             return MusicRefusals.NotFound;
@@ -101,12 +100,12 @@ public sealed class ListMusicSongsQueryHandler(
 public sealed record GetMusicAudioQuery(Guid Id, bool Download) : IRequest<Result<MusicAudio>>;
 
 public sealed class GetMusicAudioQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IBackingStorage storage, MusicSettings settings, IMusicGenerator generator)
+    IApplicationDbContext db, ICurrentUser user, IBackingStorage storage, MusicSettings settings)
     : IRequestHandler<GetMusicAudioQuery, Result<MusicAudio>>
 {
     public async Task<Result<MusicAudio>> Handle(GetMusicAudioQuery request, CancellationToken ct)
     {
-        if (MusicRequests.OffFor(settings, generator) is { } off)
+        if (MusicRequests.ReadOff(settings) is { } off)
             return off;
         if (user.UserId is not { } userId)
             return MusicRefusals.NotFound;
@@ -130,23 +129,24 @@ public sealed class GetMusicAudioQueryHandler(
 public sealed record GetSheetGrooveQuery(Guid Id, bool Download) : IRequest<Result<MusicAudio>>;
 
 public sealed class GetSheetGrooveQueryHandler(
-    IApplicationDbContext db, ICurrentUser user, IBackingStorage storage, MusicSettings settings, IMusicGenerator generator)
+    IApplicationDbContext db, ICurrentUser user, IDateTimeProvider clock, IBackingStorage storage, MusicSettings settings)
     : IRequestHandler<GetSheetGrooveQuery, Result<MusicAudio>>
 {
     public async Task<Result<MusicAudio>> Handle(GetSheetGrooveQuery request, CancellationToken ct)
     {
-        if (MusicRequests.OffFor(settings, generator) is { } off)
+        if (MusicRequests.ReadOff(settings) is { } off)
             return off;
         if (user.UserId is not { } userId)
             return LibraryErrors.NotFound;
         if (request.Download && !settings.AllowDownload)
             return MusicRefusals.DownloadOff;
-        var key = await db.Transcriptions.AsNoTracking()
-            .Where(t => t.Id == request.Id && t.UserId == userId)
-            .Select(t => t.GrooveKey)
-            .FirstOrDefaultAsync(ct);
-        if (key is null)
+        var sheet = await db.Transcriptions.AsNoTracking().FirstOrDefaultAsync(t => t.Id == request.Id && t.UserId == userId, ct);
+        if (sheet?.GrooveKey is not { } key)
             return MusicRefusals.GrooveNotFound;
+        // Kept playing only while the sheet's playback is open (the rule a request is held to): a lapsed member's locked sheet is not.
+        if (!await ProStatus.IsProAsync(db, clock, userId, ct)
+            && !SongView.OfSheet(sheet, await SongView.OwnerAsync(db, clock, sheet, ct)).PlaybackOpen)
+            return MusicRefusals.GrooveLocked;
         var mp3 = await storage.ReadAsync(key, ct);
         return mp3.IsFailure ? MusicRefusals.GrooveNotFound : new MusicAudio(mp3.Value, request.Download);
     }
