@@ -75,6 +75,8 @@ public class MusicGroove : BaseEntity
 
     public void Claim(DateTime utcNow)
     {
+        if (Status != MusicStatus.Queued)
+            throw new InvalidOperationException($"A {Status} groove cannot be claimed.");
         ClaimedAtUtc = utcNow;
         Attempts++;
     }

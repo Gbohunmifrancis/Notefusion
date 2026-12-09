@@ -28,7 +28,7 @@ public sealed class MusicSongConfiguration : IEntityTypeConfiguration<MusicSong>
     }
 }
 
-/// <summary>Maps <see cref="MusicGroove"/>: gone with its sheet and with the account.</summary>
+/// <summary>Maps <see cref="MusicGroove"/>: gone with the account only; it outlives its sheet.</summary>
 public sealed class MusicGrooveConfiguration : IEntityTypeConfiguration<MusicGroove>
 {
     public void Configure(EntityTypeBuilder<MusicGroove> builder)
@@ -44,7 +44,8 @@ public sealed class MusicGrooveConfiguration : IEntityTypeConfiguration<MusicGro
         builder.Property(g => g.DeviceFingerprint).HasMaxLength(200);
         builder.Property(g => g.Status).HasConversion<int>().IsConcurrencyToken();
         builder.HasOne<User>().WithMany().HasForeignKey(g => g.UserId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<Transcription>().WithMany().HasForeignKey(g => g.TranscriptionId).OnDelete(DeleteBehavior.Cascade);
+        // No foreign key to the sheet: the row is the account's count of grooves made and outlives the sheet (a delete, a Save
+        // replacing the filed copy); it goes with the account.
         builder.HasIndex(g => new { g.UserId, g.CreatedAtUtc });
         builder.HasIndex(g => new { g.Status, g.CreatedAtUtc });
         builder.HasIndex(g => g.TranscriptionId);

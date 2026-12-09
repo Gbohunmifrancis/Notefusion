@@ -116,6 +116,8 @@ public class MusicSong : BaseEntity
     /// <summary>A worker takes the song for one more try.</summary>
     public void Claim(DateTime utcNow)
     {
+        if (Status is MusicStatus.Done or MusicStatus.Failed)
+            throw new InvalidOperationException($"A {Status} song cannot be claimed.");
         ClaimedAtUtc = utcNow;
         Attempts++;
     }

@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace NoteFusion.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(ApplicationDbContext))]
-    [Migration("20261209002328_AddMusic")]
+    [Migration("20261209003243_AddMusic")]
     partial class AddMusic
     {
         /// <inheritdoc />
@@ -5051,12 +5051,6 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NoteFusion.Core.Entities.MusicGroove", b =>
                 {
-                    b.HasOne("NoteFusion.Core.Entities.Transcription", null)
-                        .WithMany()
-                        .HasForeignKey("TranscriptionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

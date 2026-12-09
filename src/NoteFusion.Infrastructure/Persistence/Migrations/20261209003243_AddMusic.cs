@@ -68,12 +68,6 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_music_grooves", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_music_grooves_transcriptions_TranscriptionId",
-                        column: x => x.TranscriptionId,
-                        principalTable: "transcriptions",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                    table.ForeignKey(
                         name: "FK_music_grooves_users_UserId",
                         column: x => x.UserId,
                         principalTable: "users",

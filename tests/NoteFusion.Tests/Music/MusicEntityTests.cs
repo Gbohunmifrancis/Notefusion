@@ -66,6 +66,7 @@ public class MusicEntityTests
         done.Read("job");
         done.Finish(Guid.NewGuid(), Now);
         Assert.Throws<InvalidOperationException>(() => done.Fail("X", Now));
+        Assert.Throws<InvalidOperationException>(() => done.Claim(Now));
     }
 
     [Fact]
@@ -90,6 +91,7 @@ public class MusicEntityTests
         Assert.Equal(1, groove.Attempts);
 
         groove.Finish("backing/x/g.mp3", 4, Now);
+        Assert.Throws<InvalidOperationException>(() => groove.Claim(Now));
         Assert.Equal(MusicStatus.Done, groove.Status);
         Assert.Equal(4, groove.Bars);
         Assert.Equal("backing/x/g.mp3", groove.AudioKey);
@@ -116,7 +118,7 @@ public class MusicEntityTests
     }
 
     [Fact]
-    public async Task Deleting_a_sheet_deletes_its_groove_file_and_its_groove_row()
+    public async Task Deleting_a_sheet_deletes_its_groove_file_once_and_keeps_the_groove_row()
     {
         using var h = new TestHarness();
         var user = User.Create("Ada Obi", "ada@example.com", "hash", Now);
@@ -132,8 +134,8 @@ public class MusicEntityTests
         h.Db.Transcriptions.Remove(sheet);
         await h.Db.SaveChangesAsync();
 
-        Assert.Contains($"backing/{user.Id:N}/g.mp3", h.Backing.Deleted);
-        Assert.False(await h.Db.MusicGrooves.AnyAsync());
+        Assert.Equal([$"backing/{user.Id:N}/g.mp3"], h.Backing.Deleted);
+        Assert.True(await h.Db.MusicGrooves.AnyAsync(g => g.Id == groove.Id));
     }
 
     [Fact]
