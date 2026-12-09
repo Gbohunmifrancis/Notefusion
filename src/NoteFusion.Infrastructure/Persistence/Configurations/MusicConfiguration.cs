@@ -21,6 +21,7 @@ public sealed class MusicSongConfiguration : IEntityTypeConfiguration<MusicSong>
         builder.Property(s => s.DeviceFingerprint).HasMaxLength(200);
         builder.Property(s => s.Generations).HasDefaultValue(0);
         builder.Property(s => s.Trial).HasDefaultValue(false);
+        builder.Property(s => s.StepErrors).HasDefaultValue(0);
         builder.Property(s => s.Status).HasConversion<int>().IsConcurrencyToken();
         builder.HasOne<User>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(s => new { s.UserId, s.CreatedAtUtc });

@@ -36,7 +36,7 @@ public static class MusicWork
     /// Runs the due steps, each in its own scope, until none runs and none is due: songs to plan, compose or send to be read, and
     /// grooves, oldest first. A compose (a Queued or Planned song, a groove) is taken only while the maker is set up; nothing at all
     /// while music is off. A step that throws or runs past <paramref name="stepDeadline"/> is abandoned
-    /// (<see cref="MusicSteps.AbandonSongAsync"/>), never sent again.
+    /// (<see cref="MusicSteps.AbandonSongAsync"/>): a compose is never sent again, and a song is not taken again before its wait.
     /// </summary>
     /// <remarks>
     /// <paramref name="ct"/> (the host stopping) stops new rows being taken, never a step already running: a compose is paid
@@ -96,9 +96,10 @@ public static class MusicWork
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<IApplicationDbContext>();
         var composing = scope.ServiceProvider.GetRequiredService<IMusicGenerator>().Ready;
+        var now = scope.ServiceProvider.GetRequiredService<IDateTimeProvider>().UtcNow;
 
         var songs = await db.MusicSongs.AsNoTracking()
-            .Where(s => s.ClaimedAtUtc == null && !tried.Contains(s.Id)
+            .Where(s => s.ClaimedAtUtc == null && !tried.Contains(s.Id) && (s.RetryAtUtc == null || s.RetryAtUtc <= now)
                         && (s.Status == MusicStatus.Composed
                             || (composing && (s.Status == MusicStatus.Queued || s.Status == MusicStatus.Planned))))
             .OrderBy(s => s.CreatedAtUtc)

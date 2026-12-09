@@ -2427,12 +2427,20 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("RetryAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("SavedId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
+
+                    b.Property<int>("StepErrors")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("Title")
                         .HasMaxLength(200)

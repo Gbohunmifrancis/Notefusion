@@ -55,6 +55,12 @@ public class MusicSong : BaseEntity
     public string? FailureCode { get; private set; }
     public int Attempts { get; private set; }
 
+    /// <summary>Steps that stopped on an error (or whose claim went stale) before it moved on: the worker waits longer after each, then gives up.</summary>
+    public int StepErrors { get; private set; }
+
+    /// <summary>After a step stopped on an error, not tried again before this.</summary>
+    public DateTime? RetryAtUtc { get; private set; }
+
     /// <summary>ElevenLabs generations sent for this song, counted and saved before each send (a refusal's retry counts again; a send that never left is taken back).</summary>
     public int Generations { get; private set; }
 

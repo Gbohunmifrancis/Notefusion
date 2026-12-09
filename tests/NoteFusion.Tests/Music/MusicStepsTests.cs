@@ -460,6 +460,61 @@ public sealed class MusicStepsTests
     }
 
     [Fact]
+    public async Task A_step_that_keeps_throwing_after_its_paid_call_waits_longer_each_time_then_fails_uncounted()
+    {
+        await using var rig = new Rig();
+        var id = rig.Song(rig.Member("ada@example.com"));
+        // Claude is asked (and paid), then the step stops on an error, as a save failing after the draft would.
+        rig.ClaudeAnswer = _ => throw new InvalidOperationException("the database went away");
+
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        Assert.Single(rig.Claude.Asks);
+        var first = rig.Row(id);
+        Assert.Equal(MusicStatus.Queued, first.Status);
+        Assert.Null(first.ClaimedAtUtc);
+        Assert.Equal(1, first.StepErrors);
+
+        // Not again at once, nor on the next run before its wait is up.
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        Assert.Equal(MusicStepOutcome.None, await rig.Step(id));
+        Assert.Single(rig.Claude.Asks);
+
+        rig.Clock.UtcNow = first.RetryAtUtc!.Value;
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        Assert.Equal(2, rig.Claude.Asks.Count);
+        var second = rig.Row(id);
+        Assert.True(second.RetryAtUtc - rig.Clock.UtcNow > first.RetryAtUtc - Now);
+
+        rig.Clock.UtcNow = second.RetryAtUtc!.Value;
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        Assert.Equal(MusicSteps.MaxStepErrors, rig.Claude.Asks.Count);
+        var failed = rig.Row(id);
+        Assert.Equal(MusicStatus.Failed, failed.Status);
+        Assert.Equal("MUSIC_FAILED", failed.FailureCode);
+        Assert.Equal(0, failed.Generations);
+
+        rig.Clock.UtcNow += TimeSpan.FromHours(1);
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        Assert.Equal(MusicSteps.MaxStepErrors, rig.Claude.Asks.Count);
+    }
+
+    [Fact]
+    public async Task A_planned_songs_step_that_throws_is_still_failed_stalled_never_sent_again()
+    {
+        await using var rig = new Rig();
+        var id = rig.Song(rig.Member("ada@example.com"));
+        await rig.StepTo(id, MusicStatus.Planned);
+        rig.Generator.Then(_ => throw new HttpRequestException("connection reset"));
+
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+        rig.Clock.UtcNow += TimeSpan.FromHours(1);
+        await MusicWork.RunDueAsync(rig.Scopes, rig.Settings, default);
+
+        Assert.Equal("MUSIC_STALLED", rig.Row(id).FailureCode);
+        Assert.Single(rig.Generator.Plans);
+    }
+
+    [Fact]
     public async Task Claude_busy_leaves_the_song_queued_and_a_declined_one_fails()
     {
         await using var rig = new Rig();

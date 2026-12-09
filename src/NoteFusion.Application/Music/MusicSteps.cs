@@ -59,6 +59,12 @@ public sealed class MusicSteps(
     /// <summary>The fitter's tempo range.</summary>
     public const int MinGrooveBpm = 40, MaxGrooveBpm = 220;
 
+    /// <summary>A song whose step stops on an error this many times is failed, uncounted, rather than tried (and Claude paid) again.</summary>
+    public const int MaxStepErrors = 3;
+
+    /// <summary>The wait before a song whose step stopped on an error is tried again, after the first error and the second.</summary>
+    public static readonly IReadOnlyList<TimeSpan> StepErrorWaits = [TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(15)];
+
     /// <summary>Tries to keep a made song's audio (it was paid for).</summary>
     public const int StoreTries = 3;
 
@@ -105,7 +111,8 @@ public sealed class MusicSteps(
     /// <summary>Claims an unclaimed song at <paramref name="status"/>, written to the database at once: true when this call took it.</summary>
     private async Task<bool> ClaimSongAsync(Guid songId, MusicStatus status, CancellationToken ct)
         => await db.MusicSongs
-            .Where(s => s.Id == songId && s.Status == status && s.ClaimedAtUtc == null)
+            .Where(s => s.Id == songId && s.Status == status && s.ClaimedAtUtc == null
+                        && (s.RetryAtUtc == null || s.RetryAtUtc <= clock.UtcNow))
             .ExecuteUpdateAsync(u => u
                 .SetProperty(s => s.ClaimedAtUtc, (DateTime?)clock.UtcNow)
                 .SetProperty(s => s.Attempts, s => s.Attempts + 1), ct) == 1;
@@ -392,15 +399,18 @@ public sealed class MusicSteps(
     }
 
     /// <summary>
-    /// A claimed song whose step did not finish (it threw, was stopped, or its claim went stale). Queued (only Claude was asked) and
-    /// Composed (the submit is idempotent) are released for the next run; Planned may have sent its compose, so it is failed
-    /// <see cref="MusicErrors.Stalled"/> and never sent again. True when it changed the row.
+    /// A claimed song whose step did not finish (it threw, was stopped, or its claim went stale). Planned may have sent its compose,
+    /// so it is failed <see cref="MusicErrors.Stalled"/> and never sent again. Queued (only Claude was asked) and Composed (the
+    /// submit is idempotent) are released, but each such stop is counted (<see cref="MusicSong.StepErrors"/>): the song is not tried
+    /// again before its wait (<see cref="StepErrorWaits"/>), and the <see cref="MaxStepErrors"/>th fails it
+    /// <see cref="MusicErrors.Failed"/>, uncounted, so a step that keeps stopping after its paid Claude call is not paid for again
+    /// and again. True when it changed the row.
     /// </summary>
     public async Task<bool> AbandonSongAsync(Guid songId, CancellationToken ct)
     {
         var row = await db.MusicSongs.AsNoTracking()
             .Where(s => s.Id == songId && s.ClaimedAtUtc != null)
-            .Select(s => new { s.Status })
+            .Select(s => new { s.Status, s.StepErrors })
             .FirstOrDefaultAsync(ct);
         if (row is null)
             return false;
@@ -421,9 +431,31 @@ public sealed class MusicSteps(
                 }
                 break;
             case MusicStatus.Queued or MusicStatus.Composed or MusicStatus.Reading:
-                changed = await mine.ExecuteUpdateAsync(u => u.SetProperty(s => s.ClaimedAtUtc, (DateTime?)null), ct);
+                var errors = row.StepErrors + 1;
+                mine = mine.Where(s => s.StepErrors == row.StepErrors);
+                if (errors >= MaxStepErrors)
+                {
+                    changed = await mine.ExecuteUpdateAsync(u => u
+                        .SetProperty(s => s.Status, MusicStatus.Failed)
+                        .SetProperty(s => s.FailureCode, MusicErrors.Failed.Code)
+                        .SetProperty(s => s.StepErrors, errors)
+                        .SetProperty(s => s.ClaimedAtUtc, (DateTime?)null)
+                        .SetProperty(s => s.CompletedAtUtc, clock.UtcNow), ct);
+                    if (changed == 1)
+                    {
+                        logger.LogWarning("Music song {SongId} failed: {Code} after {Errors} steps stopped on an error",
+                            songId, MusicErrors.Failed.Code, errors);
+                        MusicEvents.Tell(events, songId, MusicStatus.Failed);
+                    }
+                    break;
+                }
+                var retryAt = clock.UtcNow + StepErrorWaits[Math.Min(errors, StepErrorWaits.Count) - 1];
+                changed = await mine.ExecuteUpdateAsync(u => u
+                    .SetProperty(s => s.ClaimedAtUtc, (DateTime?)null)
+                    .SetProperty(s => s.StepErrors, errors)
+                    .SetProperty(s => s.RetryAtUtc, retryAt), ct);
                 if (changed == 1)
-                    logger.LogInformation("Music song {SongId} released at {Status}", songId, row.Status);
+                    logger.LogInformation("Music song {SongId} released at {Status}; tried again from {RetryAt}", songId, row.Status, retryAt);
                 break;
             default:
                 return false;
