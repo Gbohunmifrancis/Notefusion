@@ -52,6 +52,8 @@ public static class OutboundProviders
     public const string Wikimedia = "wikimedia";
     /// <summary>Exa's web search: Notes' <c>web_search</c>, the blog writer's research and the topic planner's look at what people ask.</summary>
     public const string Exa = "exa";
+    /// <summary>ElevenLabs' music: Write a song's composing, one costly send that is never repeated.</summary>
+    public const string ElevenLabs = "elevenlabs";
     /// <summary>The file store (R2) the backings kept with sheets live in.</summary>
     public const string FileStore = "file-store";
 
