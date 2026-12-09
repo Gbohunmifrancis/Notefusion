@@ -209,11 +209,32 @@ def test_when_neither_reading_makes_a_sheet_the_job_fails_as_it_did(monkeypatch,
     assert "nothing clear enough" in job.error
 
 
-@pytest.mark.parametrize("submit", [{"tempo": 96}, {"harmony": True}, {"keyboard_transpose": -2},
-                                    {"time_signature": "3/4"}])
+@pytest.mark.parametrize("submit", [{"tempo": 96}, {"keyboard_transpose": -2}, {"time_signature": "3/4"}])
 def test_a_sheet_asked_for_in_a_way_only_ours_writes_stays_ours(monkeypatch, second, submit):
     _audio, job = _run(monkeypatch, **submit)
     assert job.result.musicxml == "<score/>"
+
+
+def test_a_sheet_with_parts_takes_the_second_line_and_its_parts_are_written_under_that_line(monkeypatch, second):
+    # A written song asks for four parts. Its tune is the second reading's line all the same, and the parts written
+    # under our own line are replaced by parts under the one the sheet ends with (their extra note included).
+    stale = {"soprano": {"notes": [], "solfa_lines": []}}
+    _audio, job = _run(monkeypatch, transcribe=lambda path, **kw: _ours(parts=stale, parts_source="written"),
+                       harmony=True)
+    result = job.result
+    assert [n.pitch_midi for n in result.notes] == [*PITCHES, 64]
+    assert result.parts is not stale and result.parts_source == "written"
+    assert set(result.parts) == {"soprano", "alto", "tenor", "bass"}
+    assert len(result.parts["soprano"]["notes"]) == len(result.notes)
+    assert result.parts_musicxml
+
+
+def test_a_sheet_with_parts_whose_second_line_is_not_used_keeps_its_own_parts(monkeypatch, second):
+    second.answer = None
+    kept = {"soprano": {"notes": [], "solfa_lines": []}}
+    _audio, job = _run(monkeypatch, transcribe=lambda path, **kw: _ours(parts=kept, parts_source="written"),
+                       harmony=True)
+    assert job.result.parts is kept
 
 
 def test_a_key_that_was_given_is_kept(monkeypatch, second):

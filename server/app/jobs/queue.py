@@ -907,6 +907,7 @@ class JobQueue:
                     result, separated = mixture, False
             return result
 
+        theirs = False
         try:
             result = read_song()
         except LowConfidenceError:
@@ -914,10 +915,17 @@ class JobQueue:
             result = _second_sheet(job, second, None, audio_preview, key, time_signature)
             if result is None:
                 raise
+            theirs = True
         else:
             # The stem's sheet only: a song given up for its mixture is not the voice the second line is checked on.
             if separated and not result.read_as_chords:
-                result = _second_sheet(job, second, result, audio_preview, key, time_signature) or result
+                fused = _second_sheet(job, second, result, audio_preview, key, time_signature)
+                if fused is not None:
+                    result, theirs = fused, True
+        if theirs and harmony:
+            # Parts were asked for (a written song): ours were written under our own line, so they are written again
+            # under the line the sheet now carries.
+            _parts_under(job, result)
         result.separated = separated
         if separated:
             result.backing_audio_base64 = _encode_backing(backing)
@@ -1294,10 +1302,30 @@ def _clocked(job: Job, name: str):
 def _wants_second_sheet(job: Job, mode: str, tempo: int | None, harmony: bool, keyboard_transpose: int) -> bool:
     """Whether a song's sheet may be made with its second reading (``_second_sheet``): a voice's tune written as it
     was heard.  Not the chords and every-note modes (they read the mixture their own way), an instrument's line, a
-    sheet with parts or for a transposed keyboard, a tempo that was given (only our own reading writes to one), or
-    a visitor's preview (its minute of four cores is an account's)."""
-    return (mode == "melody" and not job.instruments and not harmony and keyboard_transpose == 0 and tempo is None
+    sheet for a transposed keyboard, a tempo that was given (only our own reading writes to one), or a visitor's
+    preview (its minute of four cores is an account's).  A sheet asked for with parts (``harmony``, a written song)
+    may: its parts are written again under the line the sheet ends with (``_parts_under``)."""
+    return (mode == "melody" and not job.instruments and keyboard_transpose == 0 and tempo is None
             and job.priority != PRIORITY_PREVIEW)
+
+
+def _parts_under(job: Job, result: TranscriptionResult) -> None:
+    """Alto, tenor and bass written under ``result``'s own tune (``transcriber.harmonise_sheet``, as the harmonise
+    endpoint writes them), in place of parts written under another reading's line.  A failure leaves the sheet with
+    no parts, never the old ones under the wrong tune: the parts are an extra, the job is the tune."""
+    from dataclasses import asdict
+
+    from app.pipeline.transcriber import harmonise_sheet
+
+    result.parts, result.parts_musicxml, result.parts_source = None, "", None
+    try:
+        parts, parts_musicxml = harmonise_sheet(
+            result.key, int(result.tempo), result.time_signature, [asdict(n) for n in result.notes])
+    except Exception as exc:  # noqa: BLE001 - the parts are an extra
+        logger.warning("Job %s: parts under the second reading's line failed: %r", job.id[:8], exc)
+        return
+    if parts:
+        result.parts, result.parts_musicxml, result.parts_source = parts, parts_musicxml, "written"
 
 
 class _SecondReading:

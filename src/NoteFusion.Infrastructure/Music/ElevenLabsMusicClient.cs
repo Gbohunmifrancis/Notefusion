@@ -149,7 +149,7 @@ internal sealed class ElevenLabsMusicClient : IMusicGenerator
         => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
     /// <summary>
-    /// The request body: <c>model_id</c> and the plan's <c>chunks</c>. <c>force_instrumental</c> is never sent (ElevenLabs allows it
+    /// The request body: <c>model_id</c>, the plan's <c>chunks</c> and, for a sung song, <c>with_timestamps</c>. <c>force_instrumental</c> is never sent (ElevenLabs allows it
     /// with a prompt only, not a composition plan): an instrumental plan says so in its styles instead, with no lyric text.
     /// </summary>
     internal static JsonObject Body(MusicPlan plan, string model)
@@ -174,11 +174,16 @@ internal sealed class ElevenLabsMusicClient : IMusicGenerator
                 ["negative_styles"] = new JsonArray(negative.Select(s => (JsonNode?)JsonValue.Create(s)).ToArray()),
             });
         }
-        return new JsonObject
+        var body = new JsonObject
         {
             ["model_id"] = model,
             ["composition_plan"] = new JsonObject { ["chunks"] = chunks },
         };
+        // The sung words' times (the answer's words_timestamps) come back only when asked; ElevenLabs' default is off. They
+        // are the words the worker lays under the notes (known_words): without them it heard the words with Whisper.
+        if (!plan.Instrumental)
+            body["with_timestamps"] = true;
+        return body;
     }
 
     private static List<string> With(IReadOnlyList<string> styles, params string[] add)
