@@ -35,6 +35,7 @@ const KEYS_FOR: Partial<Record<LiveEvent, readonly string[]>> = {
     "engagement",
     "waitlist",
     "listen",
+    "music",
     "practice-analytics",
     "notes-flags",
     "whatsapp-analytics",

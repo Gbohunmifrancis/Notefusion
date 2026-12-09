@@ -1968,6 +1968,46 @@ export interface ListenAnalytics {
   days: ListenDay[];
 }
 
+// ── Music (GET /api/admin/analytics/music; mirrors MusicAnalyticsDto) ───────────────────────────────
+
+export interface MusicDay {
+  /** "2026-12-09", a reporting day (WAT). */
+  date: string;
+  songs: number;
+  grooves: number;
+  failed: number;
+}
+
+export interface MusicCount {
+  id: string;
+  count: number;
+}
+
+export interface MusicFailure {
+  code: string;
+  count: number;
+}
+
+export interface MusicAnalytics {
+  fromUtc: string;
+  toUtc: string;
+  days: MusicDay[];
+  /** Songs by style preset id ("custom" for typed styles). */
+  byPreset: MusicCount[];
+  byLanguage: MusicCount[];
+  /** Grooves by feel id. */
+  byFeel: MusicCount[];
+  failures: MusicFailure[];
+  songs: number;
+  grooves: number;
+  generations: number;
+  creditsSpent: number;
+  trialSongs: number;
+  proSongs: number;
+  /** 0 to 1; null while no song has finished. */
+  meanConfidence: number | null;
+}
+
 // ── Notes (GET /api/admin/analytics/assistant; mirrors AssistantAnalyticsDto) ──────────────────────
 
 export interface NotesCount {

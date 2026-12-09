@@ -91,6 +91,14 @@ public sealed class AnalyticsController : ApiControllerBase
         => HandleResult(await _sender.Send(new GetListenAnalyticsQuery(from, to), ct));
 
     /// <summary>
+    /// The Music page: songs and practice grooves a day, by style and language, failures by code, ElevenLabs credits spent, trial
+    /// against Pro and the sheets' mean confidence. Aggregates only (see <see cref="GetMusicAnalyticsQuery"/>).
+    /// </summary>
+    [HttpGet("music")]
+    public async Task<IActionResult> Music([FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct)
+        => HandleResult(await _sender.Send(new GetMusicAnalyticsQuery(from, to), ct));
+
+    /// <summary>
     /// The Notes page: conversations, turns, credits by pool, packs bought, token cost and cost per credit, failures by code,
     /// tool use and proposals. Numbers only, never conversation text (see <see cref="GetAssistantAnalyticsQuery"/>).
     /// </summary>

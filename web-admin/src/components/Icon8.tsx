@@ -94,6 +94,7 @@ export const PAGE_ICONS: Record<string, Icon8Name> = {
   "/listen": "radio",
   "/whatsapp": "whatsapp",
   "/notes": "notepad",
+  "/music": "musical-notes",
   "/engine": "control-panel",
   "/hymns": "music-library",
   "/payments": "bank-card-back-side",
