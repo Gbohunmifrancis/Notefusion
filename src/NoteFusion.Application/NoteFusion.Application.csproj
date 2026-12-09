@@ -25,6 +25,7 @@
     <EmbeddedResource Include="Admin\ChoirLeads\choir-leads.json" LogicalName="NoteFusion.Admin.ChoirLeads.json" />
     <EmbeddedResource Include="Assistant\notes-writer.md" LogicalName="NoteFusion.Assistant.Writer.md" />
     <EmbeddedResource Include="Practice\Coach\coach-writer.md" LogicalName="NoteFusion.CoachWriter.md" />
+    <EmbeddedResource Include="Music\music-writer.md" LogicalName="NoteFusion.MusicWriter.md" />
     <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.md" LogicalName="NoteFusion.SolfaReader.md" />
     <EmbeddedResource Include="Transcriptions\SolfaPages\solfa-reader.schema.json" LogicalName="NoteFusion.SolfaReader.schema.json" />
     <EmbeddedResource Include="..\..\docs\marketing\brand-brief.md" LogicalName="NoteFusion.BrandBrief.md" Link="Social\Drafting\brand-brief.md" />
