@@ -208,17 +208,35 @@ public sealed class RequestGrooveCommandHandler(
         if (!pro && !SongView.OfSheet(sheet, await SongView.OwnerAsync(db, clock, sheet, ct)).PlaybackOpen)
             return MusicRefusals.GrooveLocked;
 
+        // One groove in the making a sheet: asked again (a dropped answer, a reload), the one on its way is the answer, and
+        // nothing more is written or counted. Read before the lease (a busy account is not refused for it) and under it.
+        if (await InFlightAsync(userId, sheet.Id, ct) is { } making)
+            return making;
+
         var fingerprint = device.Current;
         var (lease, refusal, trial) = await MusicRequests.EnterAsync(db, clock, gate, settings, userId, fingerprint, grooves: true, ct);
         if (lease is null)
             return refusal!;
         await using (lease)
         {
+            if (await InFlightAsync(userId, sheet.Id, ct) is { } raced)
+                return raced;
             var groove = MusicGroove.Queue(
                 userId, sheet.Id, command.Feel, feelText, sheet.TempoBpm, sheet.TimeSignature, fingerprint, clock.UtcNow, trial);
             db.MusicGrooves.Add(groove);
             await db.SaveChangesAsync(ct);
             return groove.Id;
         }
+    }
+
+    /// <summary>The id of the sheet's groove still being made (neither done nor failed), or null.</summary>
+    private async Task<Guid?> InFlightAsync(Guid userId, Guid sheetId, CancellationToken ct)
+    {
+        var id = await db.MusicGrooves.AsNoTracking()
+            .Where(g => g.UserId == userId && g.TranscriptionId == sheetId && g.Status != MusicStatus.Done && g.Status != MusicStatus.Failed)
+            .OrderByDescending(g => g.CreatedAtUtc)
+            .Select(g => g.Id)
+            .FirstOrDefaultAsync(ct);
+        return id == Guid.Empty ? null : id;
     }
 }

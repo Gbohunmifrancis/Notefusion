@@ -101,6 +101,7 @@ export async function openTranscriptionFromNotification(jobId: string): Promise<
       title: job.savedTitle ?? undefined,
       proFeatures: job.proFeatures,
       access: job.access,
+      writtenSong: job.writtenSong === true,
     });
     return true;
   } catch (e) {

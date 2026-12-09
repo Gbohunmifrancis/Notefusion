@@ -47,6 +47,7 @@ export function savedSheetParams(full: SavedTranscription): {
   proFeatures?: boolean;
   access?: SongAccessDto;
   unlockJobId?: string;
+  writtenSong?: boolean;
 } {
   return {
     result: resultFromSaved(full),
@@ -60,6 +61,8 @@ export function savedSheetParams(full: SavedTranscription): {
     // Pay per song: how much of the song it shows, and the job Unlock this song unlocks (owner reads only).
     access: full.access ?? undefined,
     unlockJobId: full.sourceJobId ?? undefined,
+    // Write a song's sheet: its band is never offered as a file (lib/backingSync backingDownloadable).
+    writtenSong: full.writtenSong === true,
   };
 }
 

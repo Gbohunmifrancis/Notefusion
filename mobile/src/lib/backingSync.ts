@@ -191,8 +191,11 @@ export function backingRows(f: BackingFacts): BackingRows {
  * own upload. Never a link's, which plays while its sheet is open and is not ours to hand out. A transposed sheet's
  * and the hymnbook version's still download: the file is the song as it was sung.
  */
-export function backingDownloadable(f: Pick<BackingFacts, "available" | "gone" | "fromLink">): boolean {
-  return f.available && !f.gone && !f.fromLink;
+export function backingDownloadable(
+  f: Pick<BackingFacts, "available" | "gone" | "fromLink"> & { writtenSong?: boolean },
+): boolean {
+  // A written song's band (Write a song) is the music partner's: the phone never hands it out as a file.
+  return f.available && !f.gone && !f.fromLink && !f.writtenSong;
 }
 
 /** True when the rows say anything at all: the dock grows only on these sheets. */

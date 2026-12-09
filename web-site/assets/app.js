@@ -634,7 +634,7 @@
     current = null; keepPreviewJob = null; submitting = false; transposing = false;
     whatsApp = null; if (waWatchStop) waWatchStop(); // the next account reads its own
     if (player) { player.stop(); player.setBacking(null); player.setGroove(null); }
-    music.home = null; music.songs = null; grooveRun = null; // the next account reads its own
+    music.home = null; grooveRun = null; // the next account reads its own
     cancelSinging(); cancelPracticeTake();
     closeTool(); closeFull();
     hide($("result")); hide($("progress"));
@@ -1479,10 +1479,10 @@
   // load on first open.
   var WRITE_ASSETS = ["/assets/write-song.css?v=1", "/assets/write-song-view.js?v=1"];
   var writeViewOpen = false;
-  /** GET /api/music (on or off, the allowance, the presets) and the account's songs, kept a minute for this account. */
-  var music = { home: null, at: 0, epoch: -1, songs: null, songsAt: 0 };
+  /** GET /api/music (on or off, the allowance, the presets, allowDownload), kept a minute for this account. */
+  var music = { home: null, at: 0, epoch: -1 };
   function musicHome(fresh) {
-    if (music.epoch !== epoch) { music.home = null; music.songs = null; music.epoch = epoch; }
+    if (music.epoch !== epoch) { music.home = null; music.epoch = epoch; }
     if (!fresh && music.home && Date.now() - music.at < 60000) return Promise.resolve(music.home);
     var at = epoch;
     return request("/api/music").then(function (h) {
@@ -1501,7 +1501,7 @@
         signIn: function () { openAuth("login"); },
         signUp: function () { openAuth("register"); },
         upgrade: function (why) { openUpgrade("locked", why); },
-        onHome: function (h) { music.home = h; music.at = Date.now(); music.epoch = epoch; music.songs = null; },
+        onHome: function (h) { music.home = h; music.at = Date.now(); music.epoch = epoch; },
         openSheet: function (savedId, songId) { openSaved(savedId, { songId: songId }); }
       });
     };
@@ -1520,34 +1520,24 @@
     writeViewOpen = false;
     if (window.NfWriteSongView) window.NfWriteSongView.leave();
   }
-  /** The written song a sheet was read from (its recording, above the sheet), or null: looked up once a sheet. */
-  function findWrittenSong() {
-    if (!current || current.musicChecked || current.musicLooking) return;
-    var sheetId = resultSheetId(), owner = current;
-    if (current.musicSongId || !sheetId) { current.musicChecked = true; renderRecording(); renderBackingDownload(); return; }
-    current.musicLooking = true;
-    function done(id) {
-      owner.musicLooking = false; owner.musicChecked = true;
-      if (id) owner.musicSongId = id;
+  /**
+   * A written song's sheet (the API's writtenSong): its recording shows above it, and whether its files may be handed out
+   * waits on GET /api/music's allowDownload, read once here (until it answers, they may not: fail closed).
+   */
+  function readMusicFor() {
+    if (!current || !current.writtenSong || guest) return;
+    var owner = current;
+    musicHome().then(function () {
       if (current !== owner) return;
-      renderRecording(); renderBackingDownload(); syncActions(); // the groove tile's lock comes with the music API's answer
-    }
-    musicHome().then(function (h) {
-      if (!h.enabled || !h.signedIn) return null;
-      var list = music.songs && Date.now() - music.songsAt < 60000 ? Promise.resolve(music.songs)
-        : request("/api/music/songs").then(function (l) { music.songs = l || []; music.songsAt = Date.now(); return music.songs; });
-      return list.then(function (songs) {
-        var hit = songs.filter(function (s) { return s.savedId === sheetId; })[0];
-        return hit ? hit.id : null;
-      });
-    }).then(done, function () { done(null); });
+      renderRecording(); renderBackingDownload(); syncActions();
+    }, function () { /* unread: allowDownload stays off */ });
   }
   /** Whether what NoteFusion's music partner made may be handed out as a file (the API says; off by default). */
-  function musicDownloads() { return !!(music.home && music.home.allowDownload); }
+  function musicDownloads() { return music.epoch === epoch && !!(music.home && music.home.allowDownload === true); }
   /** The written song's recording, above its sheet: played here; a file only when downloads are allowed. */
   var recording = { songId: null, url: null, loading: false };
   function renderRecording() {
-    var box = $("r-recording"), audio = $("r-recording-audio"), id = current && current.musicSongId;
+    var box = $("r-recording"), audio = $("r-recording-audio"), id = current && current.writtenSong ? current.musicSongId : null;
     if (!id || guest) { hide(box); if (!audio.paused) audio.pause(); return; }
     show(box);
     if (recording.songId !== id) {
@@ -2331,7 +2321,7 @@
         access: t.access || null, unlockJobId: t.sourceJobId || null,
         // Who the song is by (the PDF's "By …"): kept on the sheet, or typed here this session before the PUT landed.
         artist: t.artist || pdfArtistAsked[t.id] || null,
-        musicSongId: (opts && opts.songId) || null };
+        writtenSong: t.writtenSong === true || !!(opts && opts.songId), musicSongId: t.musicSongId || (opts && opts.songId) || null };
       resultReturnView = viewNow;
       track("Opened saved sheet");
       setView("transcribe");
@@ -4719,6 +4709,8 @@
         current.result = job.result;
         current.proFeatures = job.proFeatures;
         current.access = job.access || null;
+        // Write a song's reading: the API says so (its band and recording stay in the app unless allowDownload).
+        current.writtenSong = job.writtenSong === true; current.musicSongId = job.musicSongId || null;
         // Filed in the Library the moment it finished (LibraryFiling): the page says so, and Save keeps the edits made
         // here by replacing that copy. Seeing it counts as opening it, as on the phone.
         if (!guest && job.savedId) {
@@ -4911,7 +4903,7 @@
     if (guest) { hide($("r-upgrade")); show($("r-watermark")); }
 
     renderRecording();
-    findWrittenSong();
+    readMusicFor();
     show($("result"));
     rise($("result"));
     engrave(result.musicXml);
@@ -5465,10 +5457,9 @@
    */
   function backingDownloadable() {
     var r = current && current.result;
-    // A written song's band is never a file unless the music API allows downloads, and is not offered until the sheet is
-    // known not to be one (findWrittenSong).
-    var written = !current.musicChecked || (!!current.musicSongId && !musicDownloads());
-    return !!r && backingHeld(r) && backingPaths().length > 0 && !current.fromLink && !(r.source || current.source) && !written;
+    // A written song's band is never a file unless GET /api/music says allowDownload (unread or unanswered: not).
+    return !!r && backingHeld(r) && backingPaths().length > 0 && !current.fromLink && !(r.source || current.source)
+      && window.NfWriteSong.filesOpen({ writtenSong: current.writtenSong === true, allowDownload: musicDownloads() });
   }
   function renderBackingDownload() { (backingDownloadable() ? show : hide)($("dl-backing")); }
   /** "none", "unkept" (a link's: said in one line), "on" (the strip), or "out" (transposed: greyed, with the way back). */

@@ -89,3 +89,25 @@ test("nothing for a groove that cannot be placed", () => {
   assert.deepEqual(G.loopStarts({ tempo: 100, meter: "4/4", bars: 4, grooveBpm: 0, fromBeat: 0, toBeat: 8 }), []);
   assert.deepEqual(G.loopStarts({ tempo: 100, meter: "4/4", bars: 4, grooveBpm: 100, fromBeat: 8, toBeat: 8 }), []);
 });
+
+test("the loop's end moving on while it plays carries the groove on from the next pass, bar 1 still on bar 1", () => {
+  // Four bars of 4/4 (16 beats) under a sheet looped on its first two bars (beats 0–8): nothing more is due before 8,
+  // and the next pass, at 16, is kept rather than dropped.
+  const opts = { tempo: 120, beatOriginSec: 0.5, meter: "4/4", bars: 4, grooveBpm: 120 };
+  const looped = G.fill(opts, 16, 8, 12);
+  assert.deepEqual(looped.passes, []);
+  assert.equal(looped.next, 16);
+  // Loop bars turned off (the end is the song's, beat 64): the pass at 16 starts on its bar line, then 32.
+  const off = G.fill(opts, looped.next, 64, 20);
+  assert.deepEqual(off.passes.map((p) => p.beat), [16]);
+  near(off.passes[0].atSec, 0.5 + 16 * 0.5);
+  assert.equal(off.next, 32);
+  // Made longer instead (to beat 48): the same pass, and none at or past the new end.
+  const longer = G.fill(opts, 16, 48, 100);
+  assert.deepEqual(longer.passes.map((p) => p.beat), [16, 32]);
+  assert.equal(longer.next, 48);
+  // Shorter than the pass waiting: nothing starts, the pass is kept for when the loop wraps or opens again.
+  assert.deepEqual(G.fill(opts, 32, 24, 40), { passes: [], next: 32 });
+  // Nothing to carry: nothing due.
+  assert.deepEqual(G.fill(opts, null, 64, 64), { passes: [], next: null });
+});

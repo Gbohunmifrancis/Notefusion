@@ -1102,6 +1102,13 @@ export interface TranscriptionJob {
    * `result` null). Present only then.
    */
   hidden?: boolean;
+  /**
+   * C# `WrittenSong`: the job read a song NoteFusion wrote (Write a song), whose band and recording are the music
+   * partner's and are never offered as files on the phone. Absent from an older server.
+   */
+  writtenSong?: boolean;
+  /** C# `MusicSongId`: that song, for its recording (`GET /api/music/songs/{id}/audio`); null otherwise. */
+  musicSongId?: string | null;
 }
 
 /** `POST /api/preview/jobs/{id}/claim` with pay per song: the account's job the claimed preview became (else 204). */
@@ -1202,6 +1209,13 @@ export interface SavedTranscription {
   sourceJobId?: string | null;
   /** The practice groove kept with the sheet (`GET /api/library/{id}/groove`), or null; absent from an older server. */
   groove?: SheetGroove | null;
+  /**
+   * C# `WrittenSong`: the sheet was read from a song NoteFusion wrote (Write a song), on its owner's detail read; its
+   * band is never offered as a file on the phone. Absent from an older server.
+   */
+  writtenSong?: boolean;
+  /** C# `MusicSongId`: that song, for its recording; null otherwise. */
+  musicSongId?: string | null;
 }
 
 /** C# `GrooveDto`: a sheet's practice groove, the feel it was made in, its length in bars and the tempo it was fitted to. */

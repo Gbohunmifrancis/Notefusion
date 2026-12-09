@@ -316,6 +316,31 @@ public class MusicRequestTests
     }
 
     [Fact]
+    public async Task A_groove_asked_again_while_one_is_being_made_for_the_sheet_is_that_one_and_no_second_row()
+    {
+        using var rig = new Rig();
+        var ada = rig.Member("ada@example.com");
+        rig.GoPro(ada);
+        var sheet = rig.Sheet(ada);
+        var other = rig.Sheet(ada);
+
+        var first = await rig.As(ada).GrooveAsync(sheet.Id, "highlife");
+        // A dropped answer, a reload, another feel: the groove on its way is the answer, and nothing more is written.
+        var again = await rig.As(ada).GrooveAsync(sheet.Id, "afrobeats");
+
+        Assert.True(first.IsSuccess && again.IsSuccess);
+        Assert.Equal(first.Value, again.Value);
+        Assert.Equal(1, await rig.H.Db.MusicGrooves.CountAsync(g => g.TranscriptionId == sheet.Id));
+        // Another sheet gets its own; once the first is done (or failed), the sheet may have a new one.
+        Assert.NotEqual(first.Value, (await rig.As(ada).GrooveAsync(other.Id, "highlife")).Value);
+        rig.SettleAll();
+        var next = await rig.As(ada).GrooveAsync(sheet.Id, "afrobeats");
+        Assert.True(next.IsSuccess);
+        Assert.NotEqual(first.Value, next.Value);
+        Assert.Equal(2, await rig.H.Db.MusicGrooves.CountAsync(g => g.TranscriptionId == sheet.Id));
+    }
+
+    [Fact]
     public async Task A_groove_has_its_own_count_Pro_thirty_a_month_and_a_free_account_one_ever()
     {
         using var rig = new Rig();
@@ -417,7 +442,8 @@ public class MusicRequestTests
 
         Assert.True((await calls.GrooveAsync(sheet.Id, "custom", "  slow reggae with rim clicks ")).IsSuccess);
         Assert.Equal("slow reggae with rim clicks", (await rig.H.Db.MusicGrooves.AsNoTracking().SingleAsync()).FeelText);
-        // A preset's own words are never taken from the request.
+        // A preset's own words are never taken from the request (the first made, so the sheet may have another).
+        rig.SettleAll();
         Assert.True((await calls.GrooveAsync(sheet.Id, "highlife", "ignored")).IsSuccess);
         Assert.Null((await rig.H.Db.MusicGrooves.AsNoTracking().SingleAsync(g => g.Feel == "highlife")).FeelText);
 

@@ -39,6 +39,12 @@ public sealed class GetTranscriptionQueryHandler : IRequestHandler<GetTranscript
         if (item.UserId != userId)
             return LibraryErrors.NotOwnedByUser;
 
-        return SavedTranscriptionMapper.ToDto(item, includeNotes: true, await SongView.OwnerAsync(_db, _clock, item, cancellationToken));
+        var dto = SavedTranscriptionMapper.ToDto(item, includeNotes: true, await SongView.OwnerAsync(_db, _clock, item, cancellationToken));
+        // Written by Write a song: the job it was filed from was the song's reading.
+        if (item.SourceJobId is { } jobId
+            && await _db.TranscriptionJobs.AsNoTracking().Where(j => j.JobId == jobId && j.UserId == userId).Select(j => j.MusicSongId)
+                .FirstOrDefaultAsync(cancellationToken) is { } songId)
+            dto = dto with { WrittenSong = true, MusicSongId = songId };
+        return dto;
     }
 }

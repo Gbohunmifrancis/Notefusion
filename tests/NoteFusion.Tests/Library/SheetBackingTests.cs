@@ -68,6 +68,30 @@ public class SheetBackingTests
     }
 
     [Fact]
+    public async Task A_written_songs_job_and_sheet_say_so_with_the_song_and_an_uploads_do_not()
+    {
+        using var h = new TestHarness();
+        var (user, job) = await SeedAsync(h, TranscriptionJobKind.Song);
+        var songId = Guid.NewGuid();
+        job.MarkMusicSong(songId);
+        await h.Db.SaveChangesAsync();
+
+        // Write a song's reading: its band and recording are the music partner's, which the clients never hand out unasked.
+        var read = await Poll(h, user, Worker(job, Result()), job);
+        Assert.Equal((true, (Guid?)songId), (read.Value.WrittenSong, read.Value.MusicSongId));
+        var sheet = await GetSheet(h, user, read.Value.SavedId!.Value);
+        Assert.Equal((true, (Guid?)songId), (sheet.WrittenSong, sheet.MusicSongId));
+
+        // Anyone's own upload is not one.
+        using var other = new TestHarness();
+        var (ada, upload) = await SeedAsync(other, TranscriptionJobKind.Song);
+        var plain = await Poll(other, ada, Worker(upload, Result()), upload);
+        Assert.Equal((false, (Guid?)null), (plain.Value.WrittenSong, plain.Value.MusicSongId));
+        var plainSheet = await GetSheet(other, ada, plain.Value.SavedId!.Value);
+        Assert.Equal((false, (Guid?)null), (plainSheet.WrittenSong, plainSheet.MusicSongId));
+    }
+
+    [Fact]
     public async Task The_completion_step_keeps_it_too_for_a_free_accounts_song_upload()
     {
         using var h = new TestHarness();

@@ -79,7 +79,14 @@ public sealed record SavedTranscriptionDto(
     /// </summary>
     string? SourceJobId = null,
     /// <summary>The practice groove kept with the sheet (<c>GET api/library/{id}/groove</c>), or null.</summary>
-    GrooveDto? Groove = null);
+    GrooveDto? Groove = null,
+    /// <summary>
+    /// The sheet was read from a song NoteFusion wrote (Write a song: its job's <c>MusicSongId</c>), on its owner's detail
+    /// read: its recording and band are the music partner's, never offered as files unless <c>GET /api/music</c> says
+    /// <c>allowDownload</c>. <see cref="MusicSongId"/> names the song, for its recording.
+    /// </summary>
+    bool WrittenSong = false,
+    Guid? MusicSongId = null);
 
 /// <summary>
 /// The hymn a sheet is the hymnbook version of: its title, its page and the credit line that page shows

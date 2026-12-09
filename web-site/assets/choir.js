@@ -648,21 +648,18 @@
       else startPass(first, transport.timeOfBeat(first.beat, t), 0); // after a pickup: from bar 1
       groove.next = first.beat + G.loopBeats(grooveOpts());
     }
-    /** The passes due before the next anchor or the look-ahead, each on its bar line. */
+    /**
+     * The passes due before the next anchor or the look-ahead, each on its bar line (assets/groove.js fill). The pass after
+     * them is kept even at the loop's end, so a loop turned off or made longer while playing carries the groove on.
+     */
     function grooveFill(now) {
       if (!playing || !grooveLive() || groove.next == null) return;
-      var G = window.NfGroove, limit = now + LOOKAHEAD + 0.1, change = transport.nextChange(groove.segT);
+      var limit = now + LOOKAHEAD + 0.1, change = transport.nextChange(groove.segT);
       if (change) limit = Math.min(limit, change.time);
-      var stopBeat = loop ? loop.end : endBeat;
-      while (groove.next != null) {
-        if (groove.next >= stopBeat - 1e-6) { groove.next = null; break; }
-        var when = transport.timeOfBeat(groove.next, groove.segT);
-        if (when >= limit) break;
-        var pass = G.loopStarts(grooveOpts(groove.next, groove.next + 1e-3))[0];
-        if (!pass) { groove.next = null; break; }
-        startPass(pass, when, 0);
-        groove.next = pass.beat + G.loopBeats(grooveOpts());
-      }
+      var untilBeat = transport.beatAt(Math.max(groove.segT, limit - 1e-4));
+      var due = window.NfGroove.fill(grooveOpts(), groove.next, loop ? loop.end : endBeat, untilBeat);
+      due.passes.forEach(function (pass) { startPass(pass, transport.timeOfBeat(pass.beat, groove.segT), 0); });
+      groove.next = due.next;
     }
     /** Every tick and after a change of speed or loop: the passes due, and each anchor since followed in turn. */
     function followGroove(now) {

@@ -133,3 +133,13 @@ test("the practice groove: its allowance, its lock and the meters it is made for
   assert.ok(W.validateFeel({ feel: "custom", feelText: "x".repeat(201) }).errors.feelText);
   assert.ok(W.validateFeel({ feel: "" }).errors.feel);
 });
+
+test("a written song's band is a file only while the API said allowDownload; unread or unanswered is off", () => {
+  assert.equal(W.filesOpen({ writtenSong: false, allowDownload: false }), true);
+  assert.equal(W.filesOpen({ writtenSong: false }), true);
+  assert.equal(W.filesOpen({ writtenSong: true, allowDownload: true }), true);
+  assert.equal(W.filesOpen({ writtenSong: true, allowDownload: false }), false);
+  assert.equal(W.filesOpen({ writtenSong: true }), false);
+  assert.equal(W.filesOpen({ writtenSong: true, allowDownload: null }), false);
+  assert.equal(W.filesOpen({ writtenSong: true, allowDownload: "true" }), false);
+});

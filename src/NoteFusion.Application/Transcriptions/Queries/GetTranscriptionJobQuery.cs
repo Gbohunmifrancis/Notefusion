@@ -76,6 +76,18 @@ public sealed class GetTranscriptionJobQueryHandler : IRequestHandler<GetTranscr
     public async Task<Result<TranscriptionJobDto>> Handle(
         GetTranscriptionJobQuery request, CancellationToken cancellationToken)
     {
+        var read = await ReadAsync(request, cancellationToken);
+        // A written song's job says so on every answer (the clients keep its band and recording from being saved).
+        if (read.IsSuccess && read.Value.Hidden is null
+            && await _db.TranscriptionJobs.AsNoTracking().Where(j => j.JobId == request.JobId).Select(j => j.MusicSongId)
+                .FirstOrDefaultAsync(cancellationToken) is { } songId)
+            return read.Value with { WrittenSong = true, MusicSongId = songId };
+        return read;
+    }
+
+    private async Task<Result<TranscriptionJobDto>> ReadAsync(
+        GetTranscriptionJobQuery request, CancellationToken cancellationToken)
+    {
         var job = await _db.TranscriptionJobs
             .FirstOrDefaultAsync(j => j.JobId == request.JobId, cancellationToken);
 

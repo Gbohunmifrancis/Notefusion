@@ -45,7 +45,25 @@
   /** How far into the loop's file a pass is when the song is at `audioSec`. */
   function offsetIn(pass, audioSec) { return Math.max(0, (audioSec - pass.atSec) * pass.rate); }
 
-  var api = { beatsPerBar: beatsPerBar, loopBeats: loopBeats, loopStarts: loopStarts, offsetIn: offsetIn };
+  /**
+   * The passes due to start from beat `next` (a bar line where a pass begins) before `untilBeat` (how far ahead the player
+   * schedules) and before `stopBeat` (the loop's end, or the song's), and the beat of the pass after them. `next` is kept,
+   * never dropped, at `stopBeat`: the loop's end can move later (the loop turned off or made longer while playing), and the
+   * groove carries on from that pass with bar 1 still on bar 1. Null `next`: nothing to start.
+   */
+  function fill(opts, next, stopBeat, untilBeat) {
+    var L = loopBeats(opts), passes = [];
+    if (next == null || !(L > 0)) return { passes: passes, next: next == null ? null : next };
+    while (next < stopBeat - EPS && next < untilBeat - EPS) {
+      var pass = loopStarts(Object.assign({}, opts, { fromBeat: next, toBeat: next + 1e-3 }))[0];
+      if (!pass) return { passes: passes, next: null };
+      passes.push(pass);
+      next = pass.beat + L;
+    }
+    return { passes: passes, next: next };
+  }
+
+  var api = { beatsPerBar: beatsPerBar, loopBeats: loopBeats, loopStarts: loopStarts, offsetIn: offsetIn, fill: fill };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NfGroove = api;
 })(typeof window !== "undefined" ? window : this);

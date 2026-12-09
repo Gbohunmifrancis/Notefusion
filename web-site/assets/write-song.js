@@ -130,11 +130,19 @@
     return { ok: Object.keys(errors).length === 0, errors: errors };
   }
 
+  /**
+   * Whether a sheet's band backing (and its recording) may be offered as a file: always, unless the API says the sheet is a
+   * written song (`writtenSong`), whose audio is the music partner's: then only while GET /api/music said allowDownload.
+   * Unread, unanswered or anything but true is off (fail closed).
+   */
+  function filesOpen(f) { return !(f && f.writtenSong === true) || f.allowDownload === true; }
+
   var api = {
     LIMITS: LIMITS, CUSTOM: CUSTOM, CHOICES: CHOICES, STAGES: STAGES,
     validate: validate, requestBody: requestBody, gate: gate, canSend: canSend, allowanceLine: allowanceLine,
     stageWords: stageWords, failureWords: failureWords, grooveFailureWords: grooveFailureWords,
-    grooveLine: grooveLine, grooveLocked: grooveLocked, grooveFits: grooveFits, validateFeel: validateFeel
+    grooveLine: grooveLine, grooveLocked: grooveLocked, grooveFits: grooveFits, validateFeel: validateFeel,
+    filesOpen: filesOpen
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NfWriteSong = api;
