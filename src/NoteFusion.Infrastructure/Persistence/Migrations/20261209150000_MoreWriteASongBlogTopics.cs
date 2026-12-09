@@ -1,0 +1,59 @@
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace NoteFusion.Infrastructure.Persistence.Migrations
+{
+    /// <summary>
+    /// Write a song (9 Dec 2026): ten more searches for the blog writer, each a song for an occasion or a way of writing one
+    /// (a Christmas song, a Bible verse, a hymn, a school anthem, a wedding, the new year, a church anniversary, Sunday
+    /// school, call and response, a memorial), told the feature is open, the music made with AI by ElevenLabs, never an
+    /// artist, and linking only pages the site has (the writer drops any it does not). They go in front of every topic
+    /// waiting, behind the two launch topics, the Christmas one first while the season is on. A slug that already has a
+    /// topic or a post is left alone. Down removes those still unused.
+    /// </summary>
+    public partial class MoreWriteASongBlogTopics : Migration
+    {
+        /// <inheritdoc />
+        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("""
+                WITH base AS (SELECT COALESCE(MIN("Position"), 0) AS p FROM blog_topics),
+                t(i, slug, keyword, intent, angle, links) AS (VALUES
+                    (1, 'write-a-christmas-song-for-your-choir', 'write a christmas song for choir', 'A choir director or church musician wants a new Christmas song for this year''s carol service, not another old carol.', 'What a new Christmas song needs: the story or a single image (a manger, a star, Emmanuel), a chorus the congregation can join, a gentle 3/4 or a joyful 4/4, and a range a choir can sing. Writing the words, then the tune in solfa from doh, then four parts. Then NoteFusion''s Write a song: give the words or the idea, pick a style, and one voice sings it while NoteFusion writes the Tonic Solfa, staff and SATB parts in time for rehearsals. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns/occasions/christmas", "/blog/carol-service-songs-list"]'),
+                    (2, 'turn-a-bible-verse-into-a-song', 'turn a bible verse into a song', 'A worship leader, Sunday school teacher or choir member wants to set a Bible verse to music so people can sing it and remember it.', 'Choosing a verse that sings (short, a clear phrase that can repeat), keeping the words exactly as the Bible has them or shaping them into lines, finding the stressed syllables, and a tune that rises to the key word. Then NoteFusion''s Write a song, which sings your words exactly as written and writes the solfa, staff and four parts. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/guides/what-is-tonic-solfa", "/hymns"]'),
+                    (3, 'how-to-write-a-hymn', 'how to write a hymn', 'Someone wants to write a new hymn for church: words in verses and a tune the congregation can sing.', 'How hymns are built: metres (8.6.8.6 common metre, 8.7.8.7 and others) and why a regular metre lets one tune carry every verse; rhyme and the stressed syllables; a tune in four lines with a small range; then harmony in four parts as hymn books print it. Show a short example of a metre counted out. Then NoteFusion''s Write a song as one way to hear the words sung and get the solfa, staff and SATB parts written. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns", "/guides/what-is-tonic-solfa"]'),
+                    (4, 'how-to-write-a-school-anthem', 'how to write a school anthem', 'A teacher, music director or old students'' association wants a school anthem or wants to update one.', 'What a school anthem says (the school''s name, motto, values, a call to its students), a stately tempo and a march or hymn style, a range a whole school can sing, and how anthems are taught and printed in Tonic Solfa in schools in Nigeria and Ghana. Then NoteFusion''s Write a song: give the words, pick a stately style, and get the sung anthem with its solfa, staff and four parts for the school choir. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/guides/what-is-tonic-solfa"]'),
+                    (5, 'write-a-wedding-song-for-church', 'write a wedding song for church', 'A couple, a church choir or a musician wants a new song for a church wedding.', 'What a wedding song can say (love, vows, God''s blessing on the home), the moments it can serve (the bride''s entrance, the signing, the thanksgiving), a warm style and a duet or choir setting, and writing it from the couple''s own story. Then NoteFusion''s Write a song: the couple''s words or idea, sung by one voice, with the solfa, staff and SATB parts for the choir. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns/occasions/wedding"]'),
+                    (6, 'write-a-new-year-thanksgiving-song', 'new year thanksgiving song for church', 'A church preparing its crossover night or first Sunday of the year wants a new thanksgiving song.', 'Thanking God for the year past and asking for the year ahead: themes and short lines, a joyful highlife or Afro gospel style or a hymn style, a chorus to repeat at midnight, and teaching it quickly in four parts. Then NoteFusion''s Write a song to make a new one in time. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns/occasions/thanksgiving", "/blog/crossover-night-service-songs"]'),
+                    (7, 'write-a-church-anniversary-song', 'church anniversary song', 'A church choir or anniversary committee wants a new song for the church''s anniversary or harvest and anniversary service.', 'What an anniversary song carries (the church''s name and story, the founders, God''s faithfulness through the years), a stately or joyful style, a chorus for the congregation, and getting it to the choir in solfa with four parts. Then NoteFusion''s Write a song: the words or the story, sung by one voice, written in solfa, staff and SATB. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns/occasions/thanksgiving", "/hymns"]'),
+                    (8, 'songs-for-sunday-school-children', 'write a song for sunday school children', 'A Sunday school teacher wants a new, simple song to teach children a Bible story or a lesson.', 'What makes a children''s song work: a few short lines, actions, repetition, a tune of five or six notes in a small range (doh to lah), and teaching it by ear and in solfa with hand signs. Then NoteFusion''s Write a song to make one about this week''s lesson, sung by one voice with its solfa. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/guides/what-is-tonic-solfa", "/blog/christmas-songs-for-children-in-tonic-solfa"]'),
+                    (9, 'write-a-call-and-response-song', 'call and response song for choir', 'A choir director or worship leader wants a call and response song, the leader singing a line and the choir answering.', 'How call and response works in African church music and gospel: the lead''s line and the choir''s answer, short repeated responses, room for the leader to change lines, and writing the response in four parts. Then NoteFusion''s Write a song, which can sing a call and response chorus and write it out in solfa, staff and SATB. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/tools/practice-grooves", "/blog/how-to-teach-a-choir-a-new-song"]'),
+                    (10, 'write-a-song-for-a-memorial-service', 'write a song for a memorial service', 'A family, a choir or a church musician wants a new song to remember someone at a funeral, memorial or thanksgiving service for a life.', 'With care: a song that names the person and what they meant, comfort and hope rather than only grief, a gentle hymn style, a tune the family can join, and writing it in four parts for the choir. Then NoteFusion''s Write a song: the family''s words, sung by one voice, with the solfa, staff and SATB parts. Keep the tone gentle and respectful throughout. It is open now on notefusion.studio/app: Pro has 10 songs a month and every account one free song to try; say so plainly and send readers there. The music is made with AI by ElevenLabs, sung by one voice; say so plainly. Never name an artist or imitate one.', '["/tools/write-a-song", "/hymns/occasions/funeral"]')
+                )
+                INSERT INTO blog_topics ("Id", "Slug", "Keyword", "Intent", "Angle", "links_json", "Status", "Position", "PostId", "CreatedAtUtc", "UpdatedAtUtc")
+                SELECT gen_random_uuid(), t.slug, t.keyword, t.intent, t.angle, t.links, 'Unused', base.p - 10 * (11 - t.i), NULL, now(), now()
+                FROM t CROSS JOIN base
+                WHERE NOT EXISTS (SELECT 1 FROM blog_posts p WHERE p."Slug" = t.slug)
+                ON CONFLICT ("Slug") DO NOTHING;
+                """);
+
+            // The two launch topics stay first.
+            migrationBuilder.Sql("""
+                WITH front AS (SELECT COALESCE(MIN("Position"), 0) AS p FROM blog_topics)
+                UPDATE blog_topics SET "Position" = front.p - CASE "Slug" WHEN 'write-a-song-and-get-the-tonic-solfa' THEN 20 ELSE 10 END,
+                    "UpdatedAtUtc" = now()
+                FROM front
+                WHERE "Status" = 'Unused' AND "Slug" IN ('write-a-song-and-get-the-tonic-solfa', 'drum-loops-for-choir-practice');
+                """);
+        }
+
+        /// <inheritdoc />
+        protected override void Down(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.Sql("""
+                DELETE FROM blog_topics WHERE "Status" = 'Unused' AND "Slug" IN ('write-a-christmas-song-for-your-choir', 'turn-a-bible-verse-into-a-song', 'how-to-write-a-hymn', 'how-to-write-a-school-anthem', 'write-a-wedding-song-for-church', 'write-a-new-year-thanksgiving-song', 'write-a-church-anniversary-song', 'songs-for-sunday-school-children', 'write-a-call-and-response-song', 'write-a-song-for-a-memorial-service');
+                """);
+        }
+    }
+}
