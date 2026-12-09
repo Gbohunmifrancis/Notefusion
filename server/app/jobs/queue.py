@@ -707,6 +707,10 @@ class JobQueue:
                         progress=lambda fraction: setattr(job, "progress", done + (1.0 - done) * fraction),
                         fast=job.priority == PRIORITY_HIGH,
                         audio_preview=audio_preview, harmony=harmony, keyboard_transpose=keyboard_transpose)
+                if job.known_words and not job.instruments and result.words is None:
+                    # Words we wrote come from what was sung, not from hearing: laid whatever road the read took
+                    # (the voice alone, a stem given up for the mixture), as a separated song's are.
+                    _hear_words(job, audio_path, result)
                 job.result = result
                 # The file's own title and artist, to name the sheet by (and as words that may name its hymn).
                 job.result.file_tags = file_tags or None

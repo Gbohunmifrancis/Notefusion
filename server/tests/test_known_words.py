@@ -82,13 +82,20 @@ def _post(client, known_words):
     return client.post("/v1/transcribe", files=files, data=data)
 
 
-def test_the_route_refuses_bad_known_words_with_422(monkeypatch):
+def test_the_route_refuses_bad_known_words_with_422_and_passes_good_ones_on(monkeypatch):
     from fastapi.testclient import TestClient
 
     from app.jobs import queue as queue_mod
     from app.main import app
 
-    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
+    seen = []
+
+    def fake_submit(self, audio_path, *a, **kw):
+        seen.append(kw.get("known_words"))
+        audio_path.unlink(missing_ok=True)
+        return "job-1"
+
+    monkeypatch.setattr(queue_mod.JobQueue, "submit", fake_submit)
     too_many = json.dumps([w("la", i, i + 1) for i in range(2001)])
     bad = ["{not json", "{}", json.dumps(["la"]), json.dumps([{"word": "la"}]),
            json.dumps([{"word": 5, "start_ms": 0, "end_ms": 1}]),
@@ -97,8 +104,76 @@ def test_the_route_refuses_bad_known_words_with_422(monkeypatch):
     with TestClient(app) as client:
         for payload in bad:
             assert _post(client, payload).status_code == 422, payload[:40]
-        assert _post(client, json.dumps([w("la", 0, 300)] * 2000)).status_code == 202
+        assert seen == []
+        good = [w("la", 0, 300)] * 2000
+        assert _post(client, json.dumps(good)).status_code == 202
         assert _post(client, "[]").status_code == 202
+        assert _post(client, None).status_code == 202
+    assert seen == [good, None, None]
+
+
+def test_known_words_are_journaled_and_restored(monkeypatch, tmp_path):
+    import threading
+
+    from app.jobs import queue as queue_mod
+    from app.jobs.journal import JobJournal
+    from app.jobs.queue import JobQueue
+
+    gate = threading.Event()
+    monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kw: gate.wait(5))
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
+    words = [w("la", 0, 300)]
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF")
+    first = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(tmp_path / "journal"))
+    try:
+        jid = first.submit(audio, "melody", None, None, known_words=words)
+        record = json.loads((tmp_path / "journal" / f"{jid}.json").read_text())
+        assert record["known_words"] == words
+        assert first.get(jid).known_words == words
+    finally:
+        gate.set()
+        first.shutdown(wait=True, timeout=2)
+    journal = JobJournal(tmp_path / "journal2")
+    kept = journal.dir / "bbbb.wav"
+    kept.write_bytes(b"RIFF")
+    journal.write("bbbb", {**{k: v for k, v in record.items() if k != "audio"}, "id": "bbbb", "audio": str(kept), "attempts": 1})
+    gate.clear()
+    second = JobQueue(workers=1, pro_lane_workers=0, job_dir=str(tmp_path / "journal2"))
+    try:
+        assert second.recover() == 1
+        assert second.get("bbbb").known_words == words
+    finally:
+        gate.set()
+        second.shutdown(wait=True, timeout=2)
+
+
+def test_a_voice_alone_job_with_known_words_still_says_written(monkeypatch, tmp_path):
+    import time
+
+    from app.jobs import queue as queue_mod
+    from app.jobs.queue import JobQueue
+    from tests.test_free_part import _result
+
+    base = _result(with_words=False)
+    monkeypatch.setattr(queue_mod, "transcribe", lambda path, **kw: _result(with_words=False))
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
+    monkeypatch.setattr(lyrics, "hear", lambda *a, **k: (_ for _ in ()).throw(AssertionError("Whisper")))
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF")
+    q = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        jid = q.submit(audio, "melody", None, None, known_words=[w("Father", 0, 700), w("forgive", 800, 1500)])
+        deadline = time.monotonic() + 5
+        while q.get(jid).status != "done" and time.monotonic() < deadline:
+            time.sleep(0.02)
+        job = q.get(jid)
+        assert job.status == "done", job.error
+        assert not job.result.separated
+        assert job.result.words["source"] == "written"
+        assert [l["text"] for l in job.result.words["lines"]] == ["Father forgive"]
+    finally:
+        q.shutdown(wait=True, timeout=2)
 
 
 def test_known_words_skip_whisper_and_lrclib_and_say_written(monkeypatch):
