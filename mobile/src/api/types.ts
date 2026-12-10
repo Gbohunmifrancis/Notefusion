@@ -2400,6 +2400,8 @@ export interface AdminTranscriptionSummary {
   overallConfidence: number;
   status: string;
   createdAtUtc: string;
+  /** What paid for it (the API's JobAllowance code); null for a sheet with no job behind it. */
+  allowance?: string | null;
 }
 
 export interface AdminTranscriptionRow {

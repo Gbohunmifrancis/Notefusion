@@ -40,7 +40,9 @@ public sealed record TranscriptionLogRowDto(
     string? UserEmail,
     string? DeviceHash,
     string? FailureStage = null,
-    string? FailureCode = null);
+    string? FailureCode = null,
+    /// <summary>What paid for it (<see cref="Admin.JobAllowance"/>'s code); null with no job behind it (a refusal, a preview).</summary>
+    string? Allowance = null);
 
 /// <summary>
 /// Counts over everything the filters matched, not only the page shown. <c>Stops</c> is where the failed and refused

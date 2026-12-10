@@ -154,20 +154,32 @@ public sealed class GetUserAccountQueryHandler : IRequestHandler<GetUserAccountQ
                 a.OccurredAtUtc))
             .ToListAsync(ct);
 
-        var recentTranscriptions = await _db.Transcriptions.AsNoTracking()
+        var recentSheets = await _db.Transcriptions.AsNoTracking()
             .Where(t => t.UserId == request.UserId)
             .OrderByDescending(t => t.CreatedAtUtc)
             .ThenBy(t => t.Id)
             .Take(GetUserAccountQuery.HistoryLimit)
-            .Select(t => new AdminTranscriptionSummaryDto(
-                t.Id,
-                t.Title,
-                t.Key.ToString(),
-                t.TempoBpm,
-                t.OverallConfidence,
-                t.Status.ToString(),
-                t.CreatedAtUtc))
+            .Select(t => new
+            {
+                Row = new AdminTranscriptionSummaryDto(
+                    t.Id,
+                    t.Title,
+                    t.Key.ToString(),
+                    t.TempoBpm,
+                    t.OverallConfidence,
+                    t.Status.ToString(),
+                    t.CreatedAtUtc,
+                    null),
+                t.SourceJobId
+            })
             .ToListAsync(ct);
+        var sheetAllowances = await JobAllowance.ReadAsync(
+            _db, recentSheets.Select(t => t.SourceJobId).OfType<string>().ToList(), ct);
+        var recentTranscriptions = recentSheets
+            .Select(t => t.SourceJobId is { } job && sheetAllowances.TryGetValue(job, out var label)
+                ? t.Row with { Allowance = label }
+                : t.Row)
+            .ToList();
 
         return new AdminUserDetailDto(
             user.Id,

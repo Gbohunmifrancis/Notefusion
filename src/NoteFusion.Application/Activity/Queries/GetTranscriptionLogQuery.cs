@@ -116,6 +116,9 @@ public sealed class GetTranscriptionLogQueryHandler
             .Select(u => new { u.Id, u.FullName, u.Email })
             .ToDictionaryAsync(u => u.Id, ct);
 
+        var allowances = await Admin.JobAllowance.ReadAsync(
+            _db, rows.Select(r => r.Log.JobId).OfType<string>().Distinct().ToList(), ct);
+
         var items = rows.Select(r =>
         {
             var l = r.Log;
@@ -127,7 +130,8 @@ public sealed class GetTranscriptionLogQueryHandler
                 l.KeyRequested, l.TempoRequested, l.TimeSignatureRequested, l.StartSeconds, l.EndSeconds,
                 l.Status, l.FailureReason, l.FinishedAtUtc, l.AudioSeconds,
                 l.DetectedKey, l.DetectedTempo, l.NoteCount, l.Confidence, l.UsedStorePreview,
-                r.Saved, ownerId, owner?.FullName, owner?.Email, l.DeviceHash, l.FailureStage, l.FailureCode);
+                r.Saved, ownerId, owner?.FullName, owner?.Email, l.DeviceHash, l.FailureStage, l.FailureCode,
+                l.JobId is { } job ? allowances.GetValueOrDefault(job) : null);
         }).ToList();
 
         return new TranscriptionLogPageDto(
