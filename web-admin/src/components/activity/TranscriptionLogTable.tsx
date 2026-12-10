@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { TranscriptionLogRow } from "@/api/types";
 import { Badge } from "@/components/Badge";
 import type { BadgeTone } from "@/components/Badge";
+import { allowanceOf } from "@/lib/allowance";
 import { formatBytes, formatInstantDateTime } from "@/lib/format";
 
 const TH = "px-4 py-3 font-medium whitespace-nowrap";
@@ -93,6 +94,7 @@ export function TranscriptionLogTable({
         <tbody className="divide-y divide-border">
           {rows.map((row) => {
             const status = STATUS[row.status] ?? { label: row.status, tone: "neutral" as BadgeTone };
+            const allowance = allowanceOf(row.allowance);
             const details = [
               KIND[row.kind] ?? row.kind,
               row.contentType,
@@ -158,6 +160,11 @@ export function TranscriptionLogTable({
                 <td className={`${TD} max-w-[18rem]`}>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={status.tone}>{status.label}</Badge>
+                    {allowance && (
+                      <Badge tone={allowance.tone} title={allowance.hint}>
+                        {allowance.label}
+                      </Badge>
+                    )}
                     {row.usedStorePreview && (
                       <Badge tone="warning" title="The platform refused the song; the store's 30-second preview was used">
                         Store preview

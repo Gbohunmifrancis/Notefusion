@@ -170,7 +170,9 @@ public sealed record AdminTranscriptionSummaryDto(
     int TempoBpm,
     double OverallConfidence,
     string Status,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    /// <summary>What paid for it (<see cref="JobAllowance"/>'s code); null for a sheet with no job behind it.</summary>
+    string? Allowance = null);
 
 public sealed record AdminTranscriptionRowDto(
     Guid Id,

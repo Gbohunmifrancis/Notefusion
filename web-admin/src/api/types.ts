@@ -611,6 +611,8 @@ export interface AdminTranscriptionSummary {
   overallConfidence: number;
   status: string;
   createdAtUtc: string;
+  /** What paid for it (`lib/allowance`); null for a sheet with no job behind it. */
+  allowance?: string | null;
 }
 
 export interface AdminTranscriptionRow {
@@ -1113,6 +1115,8 @@ export interface TranscriptionLogRow {
    *  request or worker for this API's own refusals), and the reason's code. Null before steps were kept. */
   failureStage?: string | null;
   failureCode?: string | null;
+  /** What paid for it (`lib/allowance`); null with no job behind it (a refusal, a preview). */
+  allowance?: string | null;
 }
 
 /** Failed and refused transcriptions by the step and reason they stopped at. */

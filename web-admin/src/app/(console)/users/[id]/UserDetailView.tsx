@@ -86,6 +86,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { allowanceOf } from "@/lib/allowance";
 import { auditMeta } from "@/lib/audit";
 import { useAuth } from "@/lib/auth";
 import {
@@ -1385,7 +1386,7 @@ function TranscriptionsCard({ user, offset }: { user: AdminUserDetail; offset: n
         </p>
       ) : (
         <div className="border-t border-border">
-          <Table className="min-w-[38rem]">
+          <Table className="min-w-[46rem]">
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead className={TH}>When</TableHead>
@@ -1393,6 +1394,7 @@ function TranscriptionsCard({ user, offset }: { user: AdminUserDetail; offset: n
                 <TableHead className={TH}>Key</TableHead>
                 <TableHead className={TH}>Tempo</TableHead>
                 <TableHead className={TH}>Confidence</TableHead>
+                <TableHead className={TH}>Paid by</TableHead>
                 <TableHead className={`${TH} text-right`}>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -1408,6 +1410,18 @@ function TranscriptionsCard({ user, offset }: { user: AdminUserDetail; offset: n
                   <TableCell className={TD}>{t.key || "—"}</TableCell>
                   <TableCell className={TD}>{t.tempoBpm > 0 ? `${t.tempoBpm} BPM` : "—"}</TableCell>
                   <TableCell className={TD}>{Math.round(t.overallConfidence * 100)}%</TableCell>
+                  <TableCell className={TD}>
+                    {(() => {
+                      const allowance = allowanceOf(t.allowance);
+                      return allowance ? (
+                        <Badge tone={allowance.tone} title={allowance.hint}>
+                          {allowance.label}
+                        </Badge>
+                      ) : (
+                        "—"
+                      );
+                    })()}
+                  </TableCell>
                   <TableCell className={`${TD} text-right`}>
                     <Badge
                       tone={
