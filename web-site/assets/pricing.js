@@ -30,10 +30,7 @@
   // The top of the funnel: the plans scrolled into view, once per page.
   if ("IntersectionObserver" in window) {
     var plansSeen = new IntersectionObserver(function (entries) {
-      if (entries.some(function (e) { return e.isIntersecting; })) {
-        track("Plans viewed", "home"); plansSeen.disconnect();
-        plansInView = true; warmCheckout();
-      }
+      if (entries.some(function (e) { return e.isIntersecting; })) { track("Plans viewed", "home"); plansSeen.disconnect(); }
     }, { threshold: 0.4 });
     plansSeen.observe(container);
   }
@@ -69,12 +66,6 @@
     button.disabled = true;
     var label = button.textContent;
     button.textContent = "Opening checkout…";
-    // A dollar checkout opens in Bachs's overlay: its place is held from this tap while the API makes the checkout, and
-    // bachs.js loads meanwhile. Closed before it comes up, the checkout is let go and the button reads as before.
-    var hold = holdCheckout(plan, function () {
-      button.disabled = false; button.textContent = label;
-      track("Checkout overlay", "closed while opening");
-    });
     fetch(api + "/api/billing/checkout", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -90,7 +81,7 @@
         });
       })
       .then(function (session) {
-        if (session === null || hold.cancelled) return;
+        if (session === null) return;
         if (!session || !session.checkoutUrl) throw new Error("No checkout URL in the response");
         // Only the providers' hosted checkouts are followed: https on Paystack or Bachs, nothing else.
         if (!trustedCheckout(session.checkoutUrl)) throw new Error("Unexpected checkout host");
@@ -106,30 +97,9 @@
         openedHere = true;
         var provider = "";
         try { provider = new URL(session.checkoutUrl).hostname; } catch (e) { /* ignore */ }
-        // A dollar checkout on Bachs opens over this page; anything else, or an overlay that cannot open, is followed.
-        if (!/(^|\.)bachs\.io$/i.test(provider)) { trackThenGo("Checkout opened", provider, session.checkoutUrl); return; }
-        var go = function () { window.location.href = session.checkoutUrl; };
-        track("Checkout opened", provider + " · overlay");
-        return loadAsset(BACHS_OVERLAY).then(function () {
-          var O = window.NfBachsOverlay;
-          if (hold.cancelled) return;
-          if (!O.opensHere(session.checkoutUrl)) { go(); return; }
-          return O.open(session.checkoutUrl, {
-            load: loadAsset,
-            track: track,
-            // Bachs's overlay is coming up: the place held for it fades out as it fades in.
-            shown: function () { hold.end(true); },
-            // Paid: /app confirms it with the API and shows the welcome, as on the provider's own return.
-            paid: function () { window.location.href = "/app?paid=1"; },
-            // Closed unpaid: the same question as Back from the payment page.
-            left: backFromCheckout,
-            failed: go
-          });
-        }, go);
+        trackThenGo("Checkout opened", provider, session.checkoutUrl);
       })
       .catch(function (err) {
-        hold.end(false);
-        if (hold.cancelled) return;
         // An expired session, a plan the account cannot buy, or a provider hiccup: the app sorts it out.
         trackThenGo("Checkout failed", (err && err.message ? err.message : "Network error") + " · home",
           "/app?upgrade=" + encodeURIComponent(plan.id) + offerParam);
@@ -454,7 +424,6 @@
 
     var isNigeria = country === "NG";
     var expectedCurrency = isNigeria ? "NGN" : "USD";
-    dollarPlans = expectedCurrency === "USD"; warmCheckout();
     var plans = payload.plans.filter(function (plan) {
       return (
         plan &&
@@ -521,30 +490,7 @@
     }
   }
 
-  /** Loads a stylesheet or script once (the offer's files, "What stopped you?"'s, Bachs's overlay checkout). */
-  var BACHS_OVERLAY = "/assets/bachs-overlay.js?v=2";
-  /**
-   * A dollar checkout's overlay place, held from the tap until the checkout is made (NfBachsOverlay.waiting), with
-   * bachs.js loading meanwhile. `onCancel` runs if the person closes it first; then `cancelled` is true. end(fade):
-   * fade for Bachs's overlay coming up over it, else gone at once. Any other checkout holds nothing.
-   */
-  function holdCheckout(plan, onCancel) {
-    var h = { cancelled: false, done: false, close: null };
-    h.end = function (fade) { h.done = true; if (h.close) h.close(fade); };
-    if (plan.currency !== "USD") return h;
-    loadAsset(BACHS_OVERLAY).then(function () {
-      var O = window.NfBachsOverlay;
-      O.warm(loadAsset);
-      if (!h.done) h.close = O.waiting(function () { h.cancelled = true; h.done = true; onCancel(); });
-    }, function () { /* the checkout is followed as before */ });
-    return h;
-  }
-  /** The overlay made ready once a signed-in browser has the dollar plans in view, so a tap on one opens it sooner. */
-  var plansInView = !("IntersectionObserver" in window), dollarPlans = false;
-  function warmCheckout() {
-    if (!plansInView || !dollarPlans || !accessToken()) return;
-    loadAsset(BACHS_OVERLAY).then(function () { window.NfBachsOverlay.warm(loadAsset); }, function () { /* opened on the tap */ });
-  }
+  /** Loads a stylesheet or script once (the offer's files, "What stopped you?"'s). */
   var assetLoads = {};
   function loadAsset(url) {
     if (!assetLoads[url]) {
