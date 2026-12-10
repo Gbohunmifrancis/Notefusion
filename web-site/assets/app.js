@@ -1362,29 +1362,6 @@
   var MOMENT_3D = "/assets/moment-3d.js?v=1";
   var PRACTICE_ASSETS = ["/assets/practice-view.css?v=23", "/assets/practice-progress.js?v=12", "/assets/practice-track.js?v=6", "/assets/practice-modes.js?v=6", "/assets/practice-games.js?v=3", "/assets/practice-arcade.js?v=3", "/assets/practice-look.js?v=1"]
     .concat(MOMENT_ASSETS, [MOMENT_3D, "/assets/doh-moves.js?v=1", "/assets/doh-live.js?v=1", "/assets/practice-view.js?v=32"]);
-  // Bachs's overlay checkout (dollar plans), loaded once the dollar plans are on screen (warmBachs) or on a checkout's
-  // first open; it loads bachs.js itself.
-  var BACHS_OVERLAY = "/assets/bachs-overlay.js?v=2";
-  /** The overlay made ready while the dollar plans are on screen, so a tap on one opens it sooner (NfBachsOverlay.warm). */
-  function warmBachs() {
-    loadAsset(BACHS_OVERLAY).then(function () { window.NfBachsOverlay.warm(loadAsset); }, function () { /* opened on the tap */ });
-  }
-  /**
-   * A dollar checkout's overlay place, held from the tap until the checkout is made (NfBachsOverlay.waiting), with
-   * bachs.js loading meanwhile. `onCancel` runs if the person closes it first; then `cancelled` is true. end(fade):
-   * fade for Bachs's overlay coming up over it, else gone at once. Any other checkout holds nothing.
-   */
-  function holdCheckout(plan, onCancel) {
-    var h = { cancelled: false, done: false, close: null };
-    h.end = function (fade) { h.done = true; if (h.close) h.close(fade); };
-    if (plan.currency !== "USD") return h;
-    loadAsset(BACHS_OVERLAY).then(function () {
-      var O = window.NfBachsOverlay;
-      O.warm(loadAsset);
-      if (!h.done) h.close = O.waiting(function () { h.cancelled = true; h.done = true; onCancel(); });
-    }, function () { /* the checkout is followed as before */ });
-    return h;
-  }
   var assetLoads = {};
   /** One stylesheet or script, once per page; a failed one is tried again next time. Scripts run in the order asked. */
   function loadAsset(url) {
@@ -8162,7 +8139,6 @@
     Promise.all([p, pc, ps, offerSettled()]).then(function (all) {
       if (lastPlans && lastPlans.grid !== grid) return; // other plans were opened meanwhile
       var plans = all[0], choirPlans = (all[1] || []).slice().sort(function (a, b) { return a.amountMinor - b.amountMinor; });
-      if ((plans || []).some(function (x) { return x && x.currency === "USD"; })) warmBachs();
       grid.innerHTML = "";
       grid.classList.add("plan-picker");
       // An API from before the split still lists it in the main list; either way it is shown as one song.
@@ -8445,12 +8421,6 @@
     else if (opts.say) opts.say("Opening secure checkout…");
     else { note = $("app-alert"); alertIn(note, "info", "Opening secure checkout…"); }
     track("Checkout started", plan.id);
-    // A dollar checkout opens in Bachs's overlay: its place is held from this tap while the API makes the checkout, and
-    // bachs.js loads meanwhile. Closed before it comes up, the checkout is let go and the button reads as before.
-    var hold = holdCheckout(plan, function () {
-      btn.innerHTML = label; btn.disabled = false; if (note) hide(note);
-      track("Checkout overlay", "closed while opening");
-    });
     // At an offer's price the checkout names the offer; the API prices it again for this account and refuses it once
     // the offer has ended for them (BILLING_OFFER_ENDED).
     var body = { planId: plan.id, client: "web" }, offerAsked = offerFor(plan) ? offerNow : null;
@@ -8460,7 +8430,6 @@
     if (opts.unlockJobId) body.unlockJobId = opts.unlockJobId;
     request("/api/billing/checkout", { method: "POST", body: body })
       .then(function (session) {
-        if (hold.cancelled) return;
         if (!session || !trustedCheckout(session.checkoutUrl)) throw new ApiError(502, { code: "BILLING_CHECKOUT_URL" });
         var provider = "";
         try { provider = new URL(session.checkoutUrl).hostname; } catch (e) { /* ignore */ }
@@ -8484,34 +8453,9 @@
           // Bought from Unlock this song: the return reads that job until it is whole, then opens it.
           unlockJobId: opts.unlockJobId || null
         });
-        var go = function () { location.assign(session.checkoutUrl); };
-        // A dollar checkout on Bachs opens over this page (its own checkout in Bachs's frame); anything else, or an
-        // overlay that cannot open, is followed as before.
-        var overlay = /(^|\.)bachs\.io$/i.test(provider);
-        // Leaving for the provider's page, the step is handed over first; staying for the overlay, it goes as any other.
-        if (!overlay) return trackNow("Checkout opened", provider).then(go);
-        track("Checkout opened", provider + " · overlay");
-        return loadAsset(BACHS_OVERLAY).then(function () {
-          var O = window.NfBachsOverlay;
-          if (hold.cancelled) return;
-          if (!O.opensHere(session.checkoutUrl)) { go(); return; }
-          var settle = function () { btn.innerHTML = label; btn.disabled = false; if (note) hide(note); };
-          return O.open(session.checkoutUrl, {
-            load: loadAsset,
-            track: track,
-            // Bachs's overlay is coming up: the place held for it fades out as it fades in.
-            shown: function () { settle(); hold.end(true); },
-            // Paid in the overlay: the plans step aside and the page confirms with the API, as on the provider's return.
-            paid: function () { settle(); hide($("upgrade-panel")); watchPayment(false, false); },
-            // Closed unpaid: the API looks again and may ask "What stopped you?", as on Back from the provider's page.
-            left: function () { settle(); watchPayment(true, true); },
-            failed: go
-          });
-        }, go);
+        return trackNow("Checkout opened", provider).then(function () { location.assign(session.checkoutUrl); });
       })
       .catch(function (err) {
-        hold.end(false);
-        if (hold.cancelled) return;
         btn.innerHTML = label; // the page stays, so the button reads as it did (on success the page is leaving)
         if (note) hide(note);
         // An earlier checkout turned out to be paid: nothing to buy, so this is the welcome, not an error.
