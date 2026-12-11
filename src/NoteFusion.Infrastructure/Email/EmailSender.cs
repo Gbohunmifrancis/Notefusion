@@ -165,6 +165,24 @@ public sealed class EmailSender : IEmailSender
         CancellationToken ct = default)
         => TrySendAsync(EmailKind.AdminSecurity, _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl), ct);
 
+    public Task SendAdminStatusAsync(
+        EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
+        CancellationToken ct = default)
+        => TrySendAsync(EmailKind.AdminStatus,
+            _template.Custom(to, subject, heading, bodyHtml, ctaText, ctaUrl) with { Headers = HighestPriority }, ct);
+
+    /// <summary>
+    /// The headers mail apps read as "urgent": Outlook and Apple Mail flag it, and a Gmail filter can mark it important
+    /// (docs/DEPLOYMENT.md, "Status alerts"). <c>X-</c> headers only: Cloudflare Email Service refuses a whole send that
+    /// carries a header neither on its allowlist nor starting <c>X-</c>, and a refusal that is
+    /// its answer to us is never retried through Resend.
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> HighestPriority = new Dictionary<string, string>
+    {
+        ["X-Priority"] = "1 (Highest)",
+        ["X-MSMail-Priority"] = "High",
+    };
+
     public Task SendSecurityNoticeAsync(
         EmailRecipient to, string subject, string heading, string bodyHtml, string? ctaText = null, string? ctaUrl = null,
         CancellationToken ct = default)

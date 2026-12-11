@@ -21,6 +21,7 @@ public interface IApplicationDbContext
     DbSet<SupportConversation> SupportConversations { get; }
     DbSet<SupportMessage> SupportMessages { get; }
     DbSet<AdminSeen> AdminSeen { get; }
+    DbSet<ServiceIncident> ServiceIncidents { get; }
     DbSet<MetaAdClick> MetaAdClicks { get; }
     DbSet<MetaConversion> MetaConversions { get; }
 

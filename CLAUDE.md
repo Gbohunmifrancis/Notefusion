@@ -78,6 +78,16 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   session saved, placed or ended) has the page read again. The console is served with a content policy and HSTS (`web-admin/public/_headers`:
   scripts and workers from itself, requests to the API only, images and media from `*.notefusion.studio` and Google's
   avatars; a new outside host is added there), and CORS names no `*.vercel.app` origin.
+  The console's Status page (`/status`, System; `Application/Admin/Status`, `AdminStatusController` `api/admin/status`,
+  docs/DEPLOYMENT.md §3.8): `ServiceStatusWorker` (every `Status__IntervalSeconds` 60, `Status__Enabled`) looks at the API's
+  public `/health`, the database, the worker, YouTube links, backups, SheetSage (`Status__SheetSageUrl`), the website, /app and
+  the console (`ISiteProbe` over `OutboundResilience.StatusProbe`), payments applied, failed worker runs, push delivery and the
+  outside providers' breakers (`IProviderTrips`: open now down, 3 trips in 30 min unhealthy); two bad looks open a
+  `ServiceIncident` (`service_incidents`) and two good ones end it (`ServiceStatusRules`; an unknown look moves nothing),
+  each claimed before every active admin is emailed (`EmailKind.AdminStatus`, essential, `EmailBudget.AdminStatusPerDay` 60,
+  `X-Priority: 1` headers only, which Cloudflare accepts) with a console and phone push; reminded every
+  `Status__RemindAfterHours` 6. The page shows each service, its week's uptime and incidents, Check now (`?fresh=true`) and
+  Send a test alert (`POST …/test`, the caller alone, once a minute). A down API or database emails nobody.
   Web push (the web app with its tab closed): `WebPushSubscription` rows (unique endpoint, known push services only,
   `/api/push/web/key|subscriptions`), sent beside the Expo push by `NotifyTranscriptionReadyCommand` via `WebPushSender`
   (Lib.Net.Http.WebPush over `OutboundResilience.WebPush`, a breaker per push service; 404/410 deletes the row, 5 refusals

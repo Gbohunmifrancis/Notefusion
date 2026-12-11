@@ -524,7 +524,7 @@ public class SystemHealthTests
     /// wrong about, and the states worth testing — refused, un-migrated — cannot be produced against the
     /// in-memory SQLite the harness runs on.
     /// </summary>
-    private sealed class StubDatabaseHealth : IDatabaseHealth
+    internal sealed class StubDatabaseHealth : IDatabaseHealth
     {
         public DatabaseHealth Result { get; set; } = new(3, 0, null);
 
@@ -532,7 +532,7 @@ public class SystemHealthTests
     }
 
     /// <summary>Stands in for the Python worker; only the ping matters on this page.</summary>
-    private sealed class StubTranscriptionApi : ITranscriptionApi
+    internal sealed class StubTranscriptionApi : ITranscriptionApi
     {
         public Task<Result<HarmonyDto>> HarmoniseAsync(string key, int tempoBpm, string timeSignature, IReadOnlyList<NoteEventDto> notes, CancellationToken ct = default)
             => Task.FromResult(Result<HarmonyDto>.Success(new HarmonyDto(null, null)));

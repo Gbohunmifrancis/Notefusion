@@ -2589,3 +2589,52 @@ export interface AdminReferrals {
   peoplePerWeek: number;
   invited: AdminInvitedAccount[];
 }
+
+/* ------------------------------------------------------------------ Status page */
+
+/** A service's state: `off` is not set up here, `unknown` could not be looked at this time. */
+export type ServiceState = "healthy" | "degraded" | "down" | "off" | "unknown";
+
+export interface ServiceStatusRow {
+  key: string;
+  name: string;
+  status: ServiceState;
+  detail: string;
+  latencyMs: number | null;
+  /** When the open incident began, while one is open. */
+  badSinceUtc: string | null;
+  /** The share of the last 7 days it was not down; null for a service that is off. */
+  uptime7Days: number | null;
+}
+
+export interface ServiceStatusGroup {
+  name: string;
+  status: ServiceState;
+  services: ServiceStatusRow[];
+}
+
+export interface ServiceIncident {
+  id: string;
+  serviceName: string;
+  status: "down" | "degraded";
+  startedAtUtc: string;
+  endedAtUtc: string | null;
+  detail: string;
+  lastDetail: string;
+}
+
+export interface ServiceStatus {
+  status: ServiceState;
+  enabled: boolean;
+  intervalSeconds: number;
+  checkedAtUtc: string | null;
+  /** How many admins the alert emails go to. */
+  adminsAlerted: number;
+  groups: ServiceStatusGroup[];
+  incidents: ServiceIncident[];
+}
+
+export interface StatusTestAlert {
+  sentTo: string;
+  phones: number;
+}

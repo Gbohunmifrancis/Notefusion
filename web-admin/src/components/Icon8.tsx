@@ -108,6 +108,7 @@ export const PAGE_ICONS: Record<string, Icon8Name> = {
   "/inbox": "mail",
   "/social": "megaphone",
   "/studio": "sheet-music",
+  "/status": "online",
   "/health": "heart-with-pulse",
   "/security": "security-shield-green",
   "/flags": "flag",

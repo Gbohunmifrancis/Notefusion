@@ -243,6 +243,19 @@ public static class DependencyInjection
             services.AddHostedService<AdminInboxWatchWorker>();
         }
 
+        // The console's Status page: every service looked at each minute, the admins emailed at the highest priority when one
+        // goes down or unhealthy and when it is back. Status__Enabled=false stops the looking (the page still looks on asking).
+        var status = configuration.GetSection("Status").Get<NoteFusion.Application.Admin.Status.ServiceStatusSettings>()
+            ?? new NoteFusion.Application.Admin.Status.ServiceStatusSettings();
+        services.AddSingleton(status);
+        services.AddSingleton<NoteFusion.Application.Admin.Status.ServiceStatusMemory>();
+        services.AddScoped<NoteFusion.Application.Admin.Status.ServiceChecks>();
+        services.AddScoped<NoteFusion.Application.Admin.Status.ServiceStatusRunner>();
+        services.AddHttpClient<NoteFusion.Application.Admin.Status.ISiteProbe, Monitoring.HttpSiteProbe>()
+            .AddOutboundResilience(OutboundResilience.StatusProbe);
+        if (status.Enabled)
+            services.AddHostedService<Monitoring.ServiceStatusWorker>();
+
         // Web push for the web app: the VAPID pair is configured or derived from the JWT signing key
         // (see VapidKeys), so it needs no setup; WebPush__Enabled=false turns it off.
         var webPush = configuration.GetSection("WebPush").Get<WebPushSettings>() ?? new WebPushSettings();

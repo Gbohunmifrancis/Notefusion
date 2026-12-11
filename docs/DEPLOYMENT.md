@@ -810,6 +810,25 @@ To switch it on, all three, in this order:
 
 `MUSIC_ALLOW_DOWNLOAD` stays off unless the licence allows handing the files out.
 
+### 3.8 Status alerts (the console's Status page)
+
+The console's **System › Status** (`/status`) shows every server, website, background job and outside service, looked at
+once a minute by the API (`ServiceStatusWorker`). When a service is down or unhealthy on **two looks in a row**, every
+admin is emailed at once, marked highest priority (`X-Priority: 1`), with a console push and a phone push beside it. The
+email is sent again every 6 hours while it lasts (`Status__RemindAfterHours`), and once more when two looks find it working
+again. Nothing to set up: it is on by default.
+
+- **Make it reach you first.** Every status email's subject begins `[NoteFusion]` and its dot (`🔴 DOWN`, `🟠 Unhealthy`,
+  `✅ Recovered`). In Gmail, add a filter on `subject:"[NoteFusion]" (DOWN OR Unhealthy OR Still)` with **Never send it to
+  Spam**, **Always mark it as important** and a star, and turn on that label's notifications on your phone.
+- **Try it.** The page's **Send a test alert** sends the email and pushes to you alone.
+- **Settings** (`ops/env/api.map`): `STATUS_ENABLED=false` stops the minute's looks and the alerts (the page still looks
+  when opened). The SheetSage row reads `SHEETSAGE_URL`, so it is watched once that is set. `Status__WebsiteUrl`,
+  `__WebAppUrl`, `__ConsoleUrl` and `__ApiUrl` default to production's addresses.
+- **What it cannot tell you.** The looks run inside the API. If the API itself, or its database, is down, nobody is
+  emailed: the page cannot be read and nothing can be claimed. Watch the API from outside too (for example a free uptime
+  monitor on `https://api.notefusion.studio/health`).
+
 ## 4. Profile pictures (Cloudflare R2)
 
 Avatar uploads are proxied through the API — `POST /api/me/picture` — so the signing secret

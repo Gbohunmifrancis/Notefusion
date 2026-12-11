@@ -243,6 +243,18 @@ internal static class OutboundResilience
         MaxRetryAttempts = 2,
     };
 
+    /// <summary>
+    /// The Status page's looks at our own addresses (the API's public health, the sites, the SheetSage Worker): one GET
+    /// each, never retried, as a retry would hide the slowness or the failure the look is for. A breaker per host.
+    /// </summary>
+    public static readonly OutboundResilienceOptions StatusProbe = new()
+    {
+        Provider = OutboundProviders.StatusProbe,
+        AttemptTimeout = TimeSpan.FromSeconds(15),
+        TotalTimeout = TimeSpan.FromSeconds(20),
+        PerAuthority = true,
+    };
+
     /// <summary>The public website's own files (the blog catalogue): reads only.</summary>
     public static readonly OutboundResilienceOptions Website = new()
     {
@@ -428,6 +440,7 @@ internal static class OutboundResilience
     {
         services.TryAddSingleton(_ => new CircuitProviderHealth(TimeProvider.System));
         services.TryAddSingleton<IProviderHealth>(sp => sp.GetRequiredService<CircuitProviderHealth>());
+        services.TryAddSingleton<IProviderTrips>(sp => sp.GetRequiredService<CircuitProviderHealth>());
         return services;
     }
 
@@ -521,14 +534,37 @@ internal static class OutboundResilience
 /// passed — otherwise a batch that waits for the breaker would wait for ever, never making the call that
 /// would close it.
 /// </summary>
-internal sealed class CircuitProviderHealth(TimeProvider clock) : IProviderHealth
+internal sealed class CircuitProviderHealth(TimeProvider clock) : IProviderHealth, IProviderTrips
 {
+    /// <summary>The trips kept per provider (per host for a per-authority client): enough for the Status page's hour.</summary>
+    internal const int TripsKept = 50;
+
     private readonly ConcurrentDictionary<string, DateTimeOffset> _openUntil = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Queue<DateTimeOffset>> _trips = new(StringComparer.OrdinalIgnoreCase);
 
     public bool IsUnavailable(string provider)
         => _openUntil.TryGetValue(provider, out var until) && clock.GetUtcNow() < until;
 
-    internal void Opened(string provider, TimeSpan breakDuration) => _openUntil[provider] = clock.GetUtcNow() + breakDuration;
+    public IReadOnlyList<DateTimeOffset> TripsSince(string provider, DateTimeOffset since)
+    {
+        if (!_trips.TryGetValue(provider, out var trips))
+            return [];
+        lock (trips)
+            return trips.Where(t => t >= since).ToList();
+    }
+
+    internal void Opened(string provider, TimeSpan breakDuration)
+    {
+        var now = clock.GetUtcNow();
+        _openUntil[provider] = now + breakDuration;
+        var trips = _trips.GetOrAdd(provider, _ => new Queue<DateTimeOffset>());
+        lock (trips)
+        {
+            trips.Enqueue(now);
+            while (trips.Count > TripsKept)
+                trips.Dequeue();
+        }
+    }
 
     internal void Closed(string provider) => _openUntil.TryRemove(provider, out _);
 }

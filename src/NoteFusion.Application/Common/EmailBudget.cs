@@ -133,11 +133,18 @@ public static class EmailBudget
     /// </summary>
     public const int AdminSecurityPerDay = 40;
 
+    /// <summary>
+    /// The admins' status alerts (<see cref="EmailKind.AdminStatus"/>) in 24 hours, in all: a flapping service could
+    /// otherwise spend the day's room on them.
+    /// </summary>
+    public const int AdminStatusPerDay = 60;
+
     /// <summary>The kinds with a daily ceiling of their own, in all; null for the rest.</summary>
     public static int? DailyCeiling(EmailKind kind) => kind switch
     {
         EmailKind.AdminNotice => AdminNoticesPerDay,
         EmailKind.AdminSecurity => AdminSecurityPerDay,
+        EmailKind.AdminStatus => AdminStatusPerDay,
         _ => null,
     };
 
