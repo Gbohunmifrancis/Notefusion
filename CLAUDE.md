@@ -1890,6 +1890,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account's `status`), with Suspend on each linked account and Suspend all (them and this one, one confirmation, the fresh
   unlock's minute) beside them.
   `SharedDeviceAlerts__Enabled=false` stops it. The privacy policy says so.
+  Automatic suspension (`Application/Admin/AutoSuspend/AutoSuspend.cs`, `AutoSuspendWorker`: rung as a same-device flag or
+  an account is saved (`Work.AutoSuspend`), else every minute; `AutoSuspend__*`, `__Enabled=false` off): a newer account
+  of a non-quiet same-device flag (`__SameDevice`), a newer account on an inbox an older one has (`__SameInbox`), one
+  account sending `__JobsPerAccount` (15) transcriptions in `__JobWindowMinutes` (10), and one device sending
+  `__JobsPerDevice` (15) from two accounts or more (every account on it but the oldest), within `__LookBackHours` (24);
+  never admins or team accounts (either side), a closed or suspended one, or one that has paid (a payment through, a
+  Google Play purchase), is Pro now (gift and choir seat included) or is in a choir (left to the alerts above). It is the
+  console's Suspend (refresh tokens revoked, `IUserAccessReset`), saved with an `AutoSuspension` row (`auto_suspensions`,
+  unique account + reason: once a reason, so one an admin lets back in stays in), and every admin's console and phone is
+  told at once ("Account suspended automatically", the account's page; `AutoSuspendCopy`, names left out where a phone
+  asks; more than 3 in a look one summary). The account page's suspended banner says why (`GET /api/admin/users/{id}/
+  auto-suspensions`). The privacy policy and terms §17 say so.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in

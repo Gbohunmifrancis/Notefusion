@@ -2559,6 +2559,16 @@ export interface AdminSameDeviceAccount {
   status: "active" | "suspended" | "closed";
 }
 
+/** `GET /api/admin/users/{id}/auto-suspensions`: why the server suspended this account by itself (`AutoSuspend`). */
+export interface AdminAutoSuspension {
+  reason: "same-device" | "same-inbox" | "jobs-account" | "jobs-device" | string;
+  evidence: string;
+  /** The account it was matched with (the older one on the device or inbox, or the device's first). */
+  otherUserId: string | null;
+  otherName: string | null;
+  suspendedAtUtc: string;
+}
+
 /** One reason an invited account does not count (yet) towards its referrer (`ReferralChecks`). */
 export interface AdminReferralReason {
   code: string;

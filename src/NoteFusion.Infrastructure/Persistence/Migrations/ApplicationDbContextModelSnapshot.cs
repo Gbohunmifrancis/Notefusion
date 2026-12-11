@@ -761,6 +761,42 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                     b.ToTable("assistant_turns", (string)null);
                 });
 
+            modelBuilder.Entity("NoteFusion.Core.Entities.AutoSuspension", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("OtherUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("SuspendedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OtherUserId");
+
+                    b.HasIndex("SuspendedAtUtc");
+
+                    b.HasIndex("UserId", "Reason")
+                        .IsUnique();
+
+                    b.ToTable("auto_suspensions", (string)null);
+                });
+
             modelBuilder.Entity("NoteFusion.Core.Entities.BackupRun", b =>
                 {
                     b.Property<long>("Id")
@@ -5051,6 +5087,20 @@ namespace NoteFusion.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ConversationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NoteFusion.Core.Entities.AutoSuspension", b =>
+                {
+                    b.HasOne("NoteFusion.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OtherUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("NoteFusion.Core.Entities.User", null)
                         .WithMany()

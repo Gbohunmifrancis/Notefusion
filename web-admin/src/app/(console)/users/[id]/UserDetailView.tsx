@@ -37,6 +37,7 @@ import {
   extendSubscription,
   getJourney,
   getNotesFlags,
+  getAutoSuspensions,
   getSameDeviceAccounts,
   getUserReferrals,
   getTranscriptionLog,
@@ -970,6 +971,32 @@ function NotesCard({ user, ask, perform }: Omit<PanelProps, "offset">) {
 }
 
 /**
+ * Why the server suspended this account by itself (`AutoSuspend`: a second account on a used device or inbox, or a flood
+ * of transcriptions), under the suspended banner. Reactivate lets it back in, and it is never suspended again for that.
+ */
+function AutoSuspensionNote({ userId }: { userId: string }) {
+  const offset = getReportingOffset();
+  const state = useQuery({ queryKey: ["user-auto-suspensions", userId], queryFn: ({ signal }) => getAutoSuspensions(userId, signal) });
+  const latest = state.data?.[0];
+  if (!latest) return null;
+  return (
+    <span className="mt-1.5 block">
+      Suspended automatically {formatInstantDateTime(latest.suspendedAtUtc, offset)}: {latest.evidence}
+      {latest.otherUserId && (
+        <>
+          {" "}
+          <Link href={`/users/${latest.otherUserId}`} className="font-medium underline">
+            Open {latest.otherName || "the other account"}
+          </Link>
+          .
+        </>
+      )}{" "}
+      Reactivate lets it back in, and it is not suspended again for this.
+    </span>
+  );
+}
+
+/**
  * Other accounts seen on this account's phone or browser (`SharedDeviceFlag`): at sign-up, a sign-in, a transcription or
  * the app's and website's events. Shown only when there are some, as one person making accounts for more free use is
  * the commonest reason; a family sharing a phone is the other. Each can be suspended here, or all of them with this
@@ -1612,6 +1639,7 @@ export function UserDetailView({ id }: { id: string }) {
                 <span>
                   This account is suspended. It cannot sign in or refresh a session, and its refresh
                   tokens were revoked.
+                  <AutoSuspensionNote userId={loaded.id} />
                 </span>
               </p>
             )}

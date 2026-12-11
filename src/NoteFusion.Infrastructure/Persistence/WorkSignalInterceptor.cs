@@ -119,7 +119,14 @@ public sealed class WorkSignalInterceptor : SaveChangesInterceptor
                 case AccountDevice: // an account on a phone or browser: is another account on it?
                     staged.Work.Add(Work.SharedDevices);
                     break;
-                case User or TranscriptionJob or PreviewJob:
+                case SharedDeviceFlag: // two accounts on one device: suspend the newer at once
+                    staged.Work.Add(Work.AutoSuspend);
+                    break;
+                case User: // a new account: on an inbox another has?
+                    staged.Work.Add(Work.AutoSuspend);
+                    staged.Live = true;
+                    break;
+                case TranscriptionJob or PreviewJob:
                     staged.Live = true;
                     break;
             }

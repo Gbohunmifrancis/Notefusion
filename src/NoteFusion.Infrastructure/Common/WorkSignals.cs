@@ -45,6 +45,12 @@ public enum Work
     /// </summary>
     SharedDevices,
 
+    /// <summary>
+    /// A same-device pair was flagged (<see cref="SharedDeviceFlag"/>) or an account made (<see cref="User"/>):
+    /// <c>AutoSuspendWorker</c> looks at once whether to suspend it.
+    /// </summary>
+    AutoSuspend,
+
     /// <summary>A member asked for a song or a practice groove (<see cref="MusicSong"/>, <see cref="MusicGroove"/>): the music worker starts it at once.</summary>
     Music,
 }

@@ -1,5 +1,6 @@
 import { query, request, requestBlob } from "@/api/client";
 import type {
+  AdminAutoSuspension,
   AdminSameDeviceAccount,
   AdminReferrals,
   AdminSecurity,
@@ -281,6 +282,10 @@ export const getUserAccount = (id: string, signal?: AbortSignal) =>
 /** The other accounts flagged on this account's phone or browser. */
 export const getSameDeviceAccounts = (id: string, signal?: AbortSignal) =>
   request<AdminSameDeviceAccount[]>(`/api/admin/users/${id}/same-device`, signal ? { signal } : {});
+
+/** Why the server suspended this account by itself, newest first; empty when it never did. */
+export const getAutoSuspensions = (id: string, signal?: AbortSignal) =>
+  request<AdminAutoSuspension[]>(`/api/admin/users/${id}/auto-suspensions`, signal ? { signal } : {});
 
 export const getAuditLog = (
   page: number,
