@@ -5,3 +5,5 @@
 NF_YTDLP_PROXY                         YTDLP_PROXY
 NF_SENTRY_DSN                          SENTRY_DSN_WORKER
 NF_SHEETSAGE                           SHEETSAGE
+NF_SHEETSAGE_URL                       SHEETSAGE_URL
+NF_SHEETSAGE_KEY                       SHEETSAGE_KEY

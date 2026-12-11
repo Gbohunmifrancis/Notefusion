@@ -131,6 +131,37 @@ the sheet is our own reading's, as with it off. One song is heard at a time; a f
 ("same pitch class on 71% of 143s both wrote a note; theirs 216 notes, ours 307"). Where the two disagree the sheet is
 still SheetSage2's line ("leads"); `NF_SHEETSAGE_LEAD=0` on the worker keeps our own sheet there instead. To switch it off, set `SHEETSAGE` to `0` and deploy the worker.
 
+### On Cloudflare instead (its own host)
+
+SheetSage2 can run apart from the worker, so the worker needs neither its 4 GB image layer nor its 4 GB of memory:
+a Cloudflare Container (`server/sheetsage/Dockerfile`, the same environment, weights and checks as the worker
+image's layer, running `server/sheetsage/service.py`) behind a Worker that checks a key (`ops/cloudflare/sheetsage`).
+The worker decodes the song as before and sends that 24 kHz WAV over HTTPS with its token cap and deadline; the
+host sends back the same `.lab` files the child would have written (`sheetsage._read_remote`). Unreachable,
+refusing, late or stopped, the sheet is our own. One container (4 vCPU, 12 GiB) reads one song at a time, is
+started by the first song, kept warm five minutes after the last and then stopped; it has no Internet.
+
+To switch it on:
+
+1. Make a key (`openssl rand -hex 32`) and keep it as the repository secret `SHEETSAGE_KEY`.
+2. The Cloudflare account needs Workers Paid, and `CLOUDFLARE_API_TOKEN` the Containers edit permission besides
+   Workers. Run Actions › Deploy SheetSage2 to Cloudflare (`deploy-sheetsage.yml`; or `npx wrangler deploy` in
+   `ops/cloudflare/sheetsage` with Docker running, then `npx wrangler secret put SHEETSAGE_KEY`). It prints the
+   Worker's address, `https://notefusion-sheetsage.<account>.workers.dev`. The first start after a deploy waits for
+   the image (about 5 GB) to reach the machine, and every start loads the model before the first song is read
+   (neither time measured yet: the image could not be built where this was written).
+3. Set the repository variable `SHEETSAGE_URL` to that address and `SHEETSAGE` to `1`, then run Deploy to Railway
+   with services `settings` (`NF_SHEETSAGE_URL`, `NF_SHEETSAGE_KEY` and `NF_SHEETSAGE` reach the worker). No worker
+   build is needed, and later builds leave SheetSage2 out of the worker's image while `NF_SHEETSAGE_URL` is set.
+4. Before it goes on, check two things only the owner can: that the authors' written permission covers running it
+   on Cloudflare's machines, and the privacy policy's "Who else sees it", whose Cloudflare line must then say that a
+   song's audio may be read there for its second reading and deleted when it is done.
+
+Cost on Cloudflare (Workers Paid, $5 a month with 25 GiB-hours of memory and 375 vCPU-minutes included; then
+$0.0000025 a GiB-second while running, $0.00002 a vCPU-second of work): about $0.01 to $0.02 a song, the five warm
+minutes after the last song included. To switch it off, set `SHEETSAGE_URL` empty or `SHEETSAGE` to `0` and copy the
+settings again; the Worker then sees no requests and costs nothing beyond the plan.
+
 ## After the move
 
 - Delete the `tmp-echo` service (it only shows what the edge forwards) and the `scratch` database on Railway's

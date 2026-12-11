@@ -100,6 +100,8 @@ jobs:
           YTDLP_PROXY: ${{ vars.YTDLP_PROXY || secrets.YTDLP_PROXY }}
           SENTRY_DSN_WORKER: ${{ vars.SENTRY_DSN_WORKER || secrets.SENTRY_DSN_WORKER }}
           SHEETSAGE: ${{ vars.SHEETSAGE || secrets.SHEETSAGE }}
+          SHEETSAGE_URL: ${{ vars.SHEETSAGE_URL || secrets.SHEETSAGE_URL }}
+          SHEETSAGE_KEY: ${{ vars.SHEETSAGE_KEY || secrets.SHEETSAGE_KEY }}
         run: python3 ops/env/sync.py ops/env/worker.map "$RW_WORKER" ${{ vars.SETTINGS_FROM_GITHUB == 'true' && '--apply' || '' }}
 
       - name: Copy settings from GitHub (API)

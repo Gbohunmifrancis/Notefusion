@@ -42,7 +42,11 @@
   (`/opt/sheetsage`) and run as a separate program, on our own server, by `app/pipeline/sheetsage.py` on a song
   whose voice was separated from its band: the notes and bar lines it writes are checked against our own reading of
   the voice and, where the two agree, make the sheet (`app/pipeline/sheetsage_sheet.py`). NoteFusion's code does
-  not import or change it. Nothing is sent anywhere else, and the audio is deleted with the job.
+  not import or change it. Nothing is sent anywhere else, and the audio is deleted with the job. Or, with
+  `NF_SHEETSAGE_URL`, the same installation runs on a host of NoteFusion's own on Cloudflare (`sheetsage/Dockerfile`,
+  `sheetsage/service.py`, `ops/cloudflare/sheetsage`): only the WAV the worker decoded is sent there, over HTTPS with a
+  key, and its working copy is deleted when the reading is done. Before that is switched on, the owner checks that
+  the authors' permission covers it.
 
 ## LRCLIB — a song's published lyrics
 

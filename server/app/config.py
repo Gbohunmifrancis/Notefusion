@@ -955,6 +955,18 @@ class Settings:
         return os.getenv("NF_SHEETSAGE_BASE", "/app/models/mert-v2-fullsong").strip()
 
     @property
+    def sheetsage_url(self) -> str:
+        """SheetSage2 on a host of its own (``NF_SHEETSAGE_URL``, ops/cloudflare/sheetsage): the worker sends it the
+        song and reads back what it wrote, and runs no SheetSage2 itself.  Empty: it runs here, as before.  Only an
+        ``https`` address is used (``http`` to this machine only, for tests)."""
+        return os.getenv("NF_SHEETSAGE_URL", "").strip().rstrip("/")
+
+    @property
+    def sheetsage_key(self) -> str:
+        """The key that host's front checks (``NF_SHEETSAGE_KEY``, the Worker's secret ``SHEETSAGE_KEY``)."""
+        return os.getenv("NF_SHEETSAGE_KEY", "").strip()
+
+    @property
     def sheetsage_threads(self) -> int:
         """SheetSage2's CPU threads (``NF_SHEETSAGE_THREADS``): by default the container's CPUs, at most four,
         which is where its speed was measured."""

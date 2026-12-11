@@ -17,19 +17,28 @@ for it only so long (``NF_SHEETSAGE_WAIT_SECONDS``; a song still waiting for its
 four gigabytes go back when it exits, and it is marked for the kernel to take first when memory runs out, as
 the separation's and Whisper's children are.  Killed, late or failed, the sheet is our own, exactly as before.
 
+It can also run on a host of its own (``NF_SHEETSAGE_URL``; ops/cloudflare/sheetsage, ``server/sheetsage/service.py``):
+the worker then decodes the song as before, sends that WAV with its token cap and deadline, and reads back the
+same ``.lab`` files; nothing of SheetSage2 runs or is installed here.  Unreachable, refusing, late or stopped, the
+sheet is our own, as with the child.
+
 Not for a voice alone (it was trained on songs: an 18-second hum once decoded to its 5,120-token limit, ten
 minutes of work, which ``token_cap`` now stops), a choir, a page, or a visitor's preview.
 """
 
 from __future__ import annotations
 
+import json
+import socket
 import subprocess
 import tempfile
 import threading
 import time
 from collections import Counter
 from dataclasses import dataclass
+from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from app.config import settings
 
@@ -194,9 +203,31 @@ def token_cap(seconds: float) -> int:
 # ── Running it ───────────────────────────────────────────────────────────────────────────────────
 
 
+def _remote_address():
+    """Where SheetSage2's own host is (``NF_SHEETSAGE_URL`` split), when one is set with its key: an ``https``
+    address, or ``http`` to this machine; None otherwise, and it runs here."""
+    url, key = settings.sheetsage_url, settings.sheetsage_key
+    if not url or not key:
+        return None
+    parts = urlsplit(url)
+    if parts.hostname and (parts.scheme == "https"
+                           or (parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1"))):
+        return parts
+    return None
+
+
+def remote() -> bool:
+    """SheetSage2 is read on a host of its own, not in a child here."""
+    return _remote_address() is not None
+
+
 def available() -> bool:
-    """Switched on, and its program and both models are where the settings say."""
-    return (settings.sheetsage and Path(settings.sheetsage_python).is_file()
+    """Switched on, and either its own host set with its key, or its program and both models where the settings say."""
+    if not settings.sheetsage:
+        return False
+    if remote():
+        return True
+    return (Path(settings.sheetsage_python).is_file()
             and (Path(settings.sheetsage_model) / "model.safetensors").is_file()
             and (Path(settings.sheetsage_base) / "model.safetensors").is_file())
 
@@ -250,6 +281,8 @@ def read(audio_path: Path, started=None, keep: Path | None = None) -> Reading | 
         seconds = _decode(Path(audio_path), wav)
         if seconds is None:
             return None
+        if remote():
+            return _read_remote(wav, seconds, out, started)
         # ``-I``: its own environment's packages only, never the worker's path or the working directory.
         cmd = [settings.sheetsage_python, "-I", str(_CHILD), settings.sheetsage_model, settings.sheetsage_base,
                str(wav), str(out), str(token_cap(seconds)), str(settings.sheetsage_threads)]
@@ -275,6 +308,94 @@ def read(audio_path: Path, started=None, keep: Path | None = None) -> Reading | 
             print(f"[notefusion] sheetsage: failed ({returncode}): {err[-300:]}", flush=True)
             return None
         return parse(out, seconds)
+
+
+#: The files of a reading its host may send back (what ``parse`` reads), and the most it may send in all.
+REMOTE_FILES = ("key.lab", "beat.lab", "downbeat.lab", "melody_vocal.lab", "melody_instrumental.lab", "chord.lab")
+REMOTE_MOST_BYTES = 8 * 1024 * 1024
+
+
+class _Asked:
+    """A reading asked of SheetSage2's host, stopped from another thread as the child is (``Listening.stop``):
+    ``kill`` shuts the connection, which ends the wait here and, at its next keepalive, the decode there."""
+
+    def __init__(self, conn) -> None:
+        self._conn = conn
+        self.killed = False
+        self.done = False
+
+    def poll(self):
+        return 0 if self.done or self.killed else None
+
+    def kill(self) -> None:
+        self.killed = True
+        sock = getattr(self._conn, "sock", None)
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def _read_remote(wav: Path, seconds: float, out: Path, started=None) -> Reading | None:
+    """SheetSage2's reading of the decoded ``wav`` from its own host (``server/sheetsage/service.py``): sent with the
+    token cap and how long it may take (``timeout_for``), its answer's files written to ``out`` and read as the
+    child's are.  None when it cannot be reached, refuses, fails, answers past that time or is stopped."""
+    parts = _remote_address()
+    if parts is None:
+        return None
+    limit = timeout_for(seconds)
+    ends = time.monotonic() + limit
+    connection = HTTPSConnection if parts.scheme == "https" else HTTPConnection
+    conn = connection(parts.hostname, parts.port, timeout=limit)
+    asked = _Asked(conn)
+    if started is not None:
+        started(asked)
+    try:
+        body = wav.read_bytes()
+        conn.request("POST", (parts.path or "") + "/v1/read", body=body, headers={
+            "Authorization": f"Bearer {settings.sheetsage_key}", "Content-Type": "audio/wav",
+            "X-Token-Cap": str(token_cap(seconds)), "X-Deadline-Seconds": f"{limit:.0f}"})
+        response = conn.getresponse()
+        if response.status != 200:
+            print(f"[notefusion] sheetsage: its host answered {response.status}", flush=True)
+            return None
+        chunks, size = [], 0
+        while True:
+            if asked.killed:
+                return None
+            left = ends - time.monotonic()
+            if left <= 0:
+                print("[notefusion] sheetsage: its host did not finish in time", flush=True)
+                return None
+            if conn.sock is not None:
+                conn.sock.settimeout(left)
+            chunk = response.read1(65536)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > REMOTE_MOST_BYTES:
+                print("[notefusion] sheetsage: its host's answer is too large", flush=True)
+                return None
+            chunks.append(chunk)
+        answer = json.loads(b"".join(chunks) or b"{}")  # its keepalive spaces lead the JSON
+    except (OSError, HTTPException, ValueError) as exc:
+        if not asked.killed:
+            print(f"[notefusion] sheetsage: its host could not be read: {exc!r}", flush=True)
+        return None
+    finally:
+        asked.done = True
+        conn.close()
+    files = answer.get("files") if isinstance(answer, dict) else None
+    if not isinstance(files, dict):
+        error = answer.get("error") if isinstance(answer, dict) else None
+        print(f"[notefusion] sheetsage: its host gave no reading ({str(error)[:40]})", flush=True)
+        return None
+    out.mkdir(parents=True, exist_ok=True)
+    for name in REMOTE_FILES:
+        if isinstance(text := files.get(name), str):
+            (out / name).write_text(text, encoding="utf-8")
+    return parse(out, seconds)
 
 
 class Listening:
