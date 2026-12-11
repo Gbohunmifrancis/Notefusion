@@ -350,19 +350,24 @@ countries existed. [docs/geo-billing-plan.md](geo-billing-plan.md) explains why 
 
 Outside Nigeria everyone is charged in US dollars on Bachs' card page. In Ghana and Kenya most people pay by mobile money,
 and the analytics (11 Dec 2026) show a third of dollar checkouts closed within 20 seconds. Each of these countries can
-instead be offered its own currency, paid through Flutterwave's hosted page (mobile money, M-Pesa and local cards). The
+instead be offered its own currency, paid through Paystack (or, later, Flutterwave). The
 price sets are seeded off sale: Pro GHS 99 / KES 999 / ZAR 149 a month, GHS 799 / KES 7,900 / ZAR 1,199 a year, one song
 GHS 20 / KES 199 / ZAR 29, the choir, carol and Notes packs alike (`BillingSeeder.LocalPlans`; a price change is a new
 code). **Check these prices against the day's exchange rate before switching on.**
 
-1. Make Flutterwave live (§1.2: `FLUTTERWAVE__SECRETKEY`, `FLUTTERWAVE__WEBHOOKSECRET`) and list the currencies beside
-   dollars: `FLUTTERWAVE__SUPPORTEDCURRENCIES=USD,GHS,KES,ZAR`. Keep `BILLING__DEFAULTPROVIDER=Bachs`, so dollars still
-   go to Bachs and only these currencies reach Flutterwave. In Flutterwave's dashboard, turn on collections in GHS, KES
-   and ZAR and the mobile money methods.
-2. Set `PRICING_LOCAL_CURRENCY_COUNTRIES` to the countries to switch on, for example `GH,KE` (any of `GH`, `KE`, `ZA`),
+1. Have Paystack able to collect the currency. A Paystack account charges only the currencies enabled on it, and a
+   business registered in Nigeria has naira (and dollars once approved); cedis, shillings and rand belong to a Paystack
+   business registered in Ghana, Kenya or South Africa. Ask Paystack (support or your account manager) which of GHS,
+   KES and ZAR your account can take. Without it, every checkout in that currency is refused "Currency not supported by
+   merchant".
+2. List the enabled ones beside naira: `PAYSTACK__SUPPORTEDCURRENCIES=NGN,GHS` (for example). A currency goes to the
+   provider that lists it, so dollars still go to Bachs. (Flutterwave, once live per §1.2, can take a currency Paystack
+   does not list: `FLUTTERWAVE__SUPPORTEDCURRENCIES`.)
+3. Set `PRICING_LOCAL_CURRENCY_COUNTRIES` to the countries to switch on, for example `GH,KE` (any of `GH`, `KE`, `ZA`),
    and redeploy. Their set goes on sale and they see only it. Remove a country and redeploy to put it back on dollars.
    A member keeps the time they paid for either way.
-3. The API logs "Billing is not ready" at startup if a switched-on currency has no live provider.
+4. A country whose currency no live provider lists is left out at startup (`LocalCurrencyRouting`; the log says which)
+   and keeps the dollar plans, so naming one early never leaves its people with no way to pay.
 
 Offers (dollar only) are not shown in a switched-on country, and nothing changes for the phone app's Google Play prices.
 
