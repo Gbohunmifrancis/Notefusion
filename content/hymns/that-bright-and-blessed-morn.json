@@ -1,0 +1,79 @@
+{
+  "title": "That Bright and Blessed Morn",
+  "tune": "meribah",
+  "text": [
+    {
+      "name": "G. W. Frazer",
+      "born": 1830,
+      "died": 1896,
+      "role": "Words (1905)"
+    }
+  ],
+  "textPublished": 1905,
+  "description": "That Bright and Blessed Morn in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by G. W. Frazer, in print by 1905. The tune, MERIBAH, is by Lowell Mason (1839). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "That bright and bless-èd morn is near When He, the Bride-groom, shall ap-pear, And call His bride a-way. Her bless-ing then shall be com-plete, When with her Lord she takes her seat In ev-er-last-ing day.",
+  "verses": [
+    {
+      "lines": [
+        "That bright and blessèd morn is near",
+        "When He, the Bridegroom, shall appear,",
+        "And call His bride away.",
+        "Her blessing then shall be complete,",
+        "When with her Lord she takes her seat",
+        "In everlasting day."
+      ]
+    },
+    {
+      "lines": [
+        "The days and months are gliding past,",
+        "Soon shall be heard the trumpet's blast",
+        "Which wakes the sleeping saints.",
+        "The dead in Christ in glory rise,",
+        "When we with them shall reach the skies,",
+        "Where Jesus for us waits."
+      ]
+    },
+    {
+      "lines": [
+        "What wonder, joy, and glad surprise",
+        "Shall fill our hearts as thus we rise",
+        "To meet Him in the air;",
+        "To see His face, to hear His voice,",
+        "And in His perfect love rejoice,",
+        "Whose glory then we'll share!"
+      ]
+    },
+    {
+      "lines": [
+        "No more deferred our hope shall be,",
+        "No longer through a glass we'll see,",
+        "But clearly, face to face.",
+        "We'll dwell with Jesus then above,",
+        "Whom absent we have learned to love,",
+        "Blest objects of His grace."
+      ]
+    },
+    {
+      "lines": [
+        "O may this hope our spirits cheer,",
+        "While waiting for our Savior here!",
+        "He'll quickly come again.",
+        "O may our hearts look for that day,",
+        "And to His word responsive say,",
+        "\"Come, Jesus Lord, Amen.\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ThatBrightAndBlessedMorn",
+  "textPublishedBy": true
+}

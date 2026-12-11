@@ -1,0 +1,53 @@
+{
+  "title": "Communion",
+  "tune": "deerhurst-freehymns",
+  "text": [
+    {
+      "name": "Edward Denny",
+      "born": 1796,
+      "died": 1889,
+      "role": "Words (1906)"
+    }
+  ],
+  "textPublished": 1906,
+  "description": "Communion in Tonic Solfa: the solfa line by line with the words, staff notation, all 2 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edward Denny, in print by 1906. The tune, DEERHURST, is by James Langran (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "While in sweet com-mun-ion feed-ing On this earth-ly bread and wine, Sav-ior, may we see Thee bleed-ing On the cross, to make us Thine! Now, our eyes we would be clos-ing To this fleet-ing world be-low, And up-on Thy-self re-pos-ing, More of grace and mer-cy know.",
+  "verses": [
+    {
+      "lines": [
+        "While in sweet communion feeding",
+        "On this earthly bread and wine,",
+        "Savior, may we see Thee bleeding",
+        "On the cross, to make us Thine!",
+        "Now, our eyes we would be closing",
+        "To this fleeting world below,",
+        "And upon Thyself reposing,",
+        "More of grace and mercy know."
+      ]
+    },
+    {
+      "lines": [
+        "Though unseen, now be ever near us;",
+        "With the still small voice of love,",
+        "Whisp'ring words of peace to cheer us,",
+        "Ev'ry doubt and fear remove,",
+        "Bring before us all the story",
+        "Of Thy life and death of woe;",
+        "And, with hopes of endless glory,",
+        "Wean our hearts from all below."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:Communion",
+  "textPublishedBy": true
+}

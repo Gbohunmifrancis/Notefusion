@@ -1,0 +1,61 @@
+{
+  "title": "Sound the Battle Cry!",
+  "tune": "sound-the-battle-cry-freehymns",
+  "text": [
+    {
+      "name": "William Fiske Sherwin",
+      "born": 1826,
+      "died": 1888,
+      "role": "Words (1869)"
+    }
+  ],
+  "textPublished": 1869,
+  "description": "Sound the Battle Cry! in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William Fiske Sherwin, first published in 1869. The tune, SOUND THE BATTLE CRY, is by William Fiske Sherwin (1869). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Sound the bat-tle cry! See, the foe is nigh; Raise the stand-ard high for the_ Lord; Gird your ar-mor on, stand firm ev-'ry one; Rest your cause up-on His ho-ly Word. Rouse, then, sol-diers, ral-ly round the ban-ner, Read-y, stead-y, pass the word a-long; On-ward, for-ward, shout a-loud Ho-san-na! Christ is cap-tain of the might-y throng.",
+  "verses": [
+    {
+      "lines": [
+        "Sound the battle cry! See, the foe is nigh;",
+        "Raise the standard high for the Lord;",
+        "Gird your armor on, stand firm ev'ry one;",
+        "Rest your cause upon His holy Word."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Rouse, then, soldiers, rally round the banner,",
+        "Ready, steady, pass the word along;",
+        "Onward, forward, shout aloud Hosanna!",
+        "Christ is captain of the mighty throng."
+      ]
+    },
+    {
+      "lines": [
+        "Strong to meet the foe, marching on we go,",
+        "While our cause we know, must prevail;",
+        "Shield and banner bright, gleaming in the light,",
+        "Battling for the right we ne’er can fail."
+      ]
+    },
+    {
+      "lines": [
+        "O! Thou God of all, hear us when we call,",
+        "Help us one and all by Thy grace;",
+        "When the battle’s done, and the vict’ry’s won,",
+        "May we wear the crown before Thy face."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SoundTheBattleCry"
+}

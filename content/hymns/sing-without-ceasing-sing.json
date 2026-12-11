@@ -1,0 +1,85 @@
+{
+  "title": "Sing Without Ceasing, Sing",
+  "tune": "st-thomas-freehymns-3",
+  "text": [
+    {
+      "name": "John Nelson Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1921)"
+    }
+  ],
+  "textPublished": 1921,
+  "description": "Sing Without Ceasing, Sing in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Nelson Darby, in print by 1921. The tune, ST THOMAS, is by Aaron Williams (1770). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Sing with-out ceas-ing,_ sing The_ Sav-ior's_ pres-ent grace. How all things shine in light di-vine For those who've_ seen His face.",
+  "verses": [
+    {
+      "lines": [
+        "Sing without ceasing, sing",
+        "The Savior's present grace.",
+        "How all things shine in light divine",
+        "For those who've seen His face."
+      ]
+    },
+    {
+      "lines": [
+        "He's gone within the vail,",
+        "For us that place has won;",
+        "In Him we stand, a heav'nly band,",
+        "Where He Himself is gone."
+      ]
+    },
+    {
+      "lines": [
+        "There all's unsullied light,",
+        "our hearts let in its rays;",
+        "And heav'nly light makes all things bright,",
+        "Seen in that blissful gaze."
+      ]
+    },
+    {
+      "lines": [
+        "Such here on earth we are,",
+        "Though we in weakness roam;",
+        "Our place on high, God's self so nigh;",
+        "His presence is our home."
+      ]
+    },
+    {
+      "lines": [
+        "And stayed by joy divine,",
+        "As hirelings fill the day,",
+        "Through scenes of strife and desertlife",
+        "We tread in peace our way."
+      ]
+    },
+    {
+      "lines": [
+        "That way is upward still,",
+        "Where life and glory are;",
+        "Our rest's above; in perfect love",
+        "The glory we shall share."
+      ]
+    },
+    {
+      "lines": [
+        "Forever with the Lord,",
+        "Forever like Him then,",
+        "And see His face in that blest place,",
+        "Our Father's house in heav'n."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SingWithoutCeasingSing",
+  "textPublishedBy": true
+}

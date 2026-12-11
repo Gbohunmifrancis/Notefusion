@@ -1,0 +1,85 @@
+{
+  "title": "And Shall We See Thy Face",
+  "tune": "greenwood",
+  "text": [
+    {
+      "name": "John Nelson Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "And Shall We See Thy Face in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Nelson Darby, in print by 1912. The tune, GREENWOOD, is by Joseph Emerson Sweetser (1849). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "And shall we see Thy face, And hear Thy heav'n-ly voice, Well known to us in pres-ent grace! Well may_ our hearts re-joice.",
+  "verses": [
+    {
+      "lines": [
+        "And shall we see Thy face,",
+        "And hear Thy heav'nly voice,",
+        "Well known to us in present grace!",
+        "Well may our hearts rejoice."
+      ]
+    },
+    {
+      "lines": [
+        "With Thee in garments white,",
+        "O Jesus, we shall walk;",
+        "And, spotless in that heav'nly light,",
+        "Of all Thy suff'rings talk."
+      ]
+    },
+    {
+      "lines": [
+        "Close to Thy trusted side,",
+        "In fellowship divine,",
+        "No cloud, no distance, e'er shall hide",
+        "Glories that there shall shine."
+      ]
+    },
+    {
+      "lines": [
+        "Fruit of Thy boundless love",
+        "That gave Thyself for us,",
+        "For ever we shall with Thee prove",
+        "That Thou still lov'st us thus."
+      ]
+    },
+    {
+      "lines": [
+        "We love Thee, blessèd Lord,",
+        "E'en now, though feeble here;",
+        "Thy sorrows and Thy cross record",
+        "what makes us know Thee near."
+      ]
+    },
+    {
+      "lines": [
+        "We wait to see Thee, Lord!",
+        "Yet now within our hearts",
+        "Thou dwell'st in love, that doth afford",
+        "The joy that love imparts."
+      ]
+    },
+    {
+      "lines": [
+        "Yet still we wait for Thee,",
+        "To see Thee as Thou art,",
+        "Be with Thee, like Thee, Lord, and free",
+        "To love with all our heart."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:AndShallWeSeeThyFace",
+  "textPublishedBy": true
+}

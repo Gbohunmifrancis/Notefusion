@@ -1,0 +1,77 @@
+{
+  "title": "We Would See Jesus",
+  "tune": "consolation-freehymns-3",
+  "text": [
+    {
+      "name": "Anna Warner",
+      "born": 1827,
+      "died": 1915,
+      "role": "Words (1905)"
+    }
+  ],
+  "textPublished": 1905,
+  "description": "We Would See Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Anna Warner, in print by 1905. The tune, CONSOLATION, is by Felix Mendelssohn (1834). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We would see Je_-sus; for the shad-ows length-en A-cross this lit-tle land-scape of our life; We would see Je-sus, our weak faith to strength-en For the last wea-ri-ness, the fi-nal strife.",
+  "verses": [
+    {
+      "lines": [
+        "We would see Jesus; for the shadows lengthen",
+        "Across this little landscape of our life;",
+        "We would see Jesus, our weak faith to strengthen",
+        "For the last weariness, the final strife."
+      ]
+    },
+    {
+      "lines": [
+        "We would see Jesus, the great rock foundation",
+        "Whereon our feet were set with sov'reign grace;",
+        "Nor life nor death, with all their agitation,",
+        "Can thence remove us, if we see His face."
+      ]
+    },
+    {
+      "lines": [
+        "We would see Jesus; other lights are paling,",
+        "Which for long years we have rejoiced to see;",
+        "The blessings of our pilgrimage are failing;",
+        "We would not mourn them, for we go to Thee."
+      ]
+    },
+    {
+      "lines": [
+        "We would see Jesus; yet the spirit lingers",
+        "Round the dear objects it has loved so long,",
+        "And earth from earth can scarce unclasp its fingers;",
+        "Our love to Thee makes not this love less strong."
+      ]
+    },
+    {
+      "lines": [
+        "We would see Jesus: sense is all too binding,",
+        "And Heav;n appears too dim, too far away;",
+        "We would see Thee, Thyself our hearts reminding",
+        "What Thou hast suffered, our great debt to pay."
+      ]
+    },
+    {
+      "lines": [
+        "We would see Jesus: this is all we’re needing;",
+        "Strength, joy, and willingness come with the sight;",
+        "We would see Jesus, dying, risen, pleading;",
+        "Then welcome day, and farewell mortal night."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WeWouldSeeJesus",
+  "textPublishedBy": true
+}

@@ -1,0 +1,69 @@
+{
+  "title": "O Lord, While We Confess the Worth",
+  "tune": "st-bernard-richardson",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1910)"
+    }
+  ],
+  "textPublished": 1910,
+  "description": "O Lord, While We Confess the Worth in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, in print by 1910. The tune, ST BERNARD, is by John Richardson (1910). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Lord, while we con_-fess the worth Of this, the out-ward seal, Teach us the truths here-in set forth, Our ver-y own to feel.",
+  "verses": [
+    {
+      "lines": [
+        "O Lord, while we confess the worth",
+        "Of this, the outward seal,",
+        "Teach us the truths herein set forth,",
+        "Our very own to feel."
+      ]
+    },
+    {
+      "lines": [
+        "Death to the world we here avow,",
+        "Death to each fleshly lust;",
+        "Newness of life our portion now,",
+        "A risen Lord our trust."
+      ]
+    },
+    {
+      "lines": [
+        "And we, O Lord, who now partake",
+        "Of Your eternal life,",
+        "With ev'ry sin, for Your dear sake,",
+        "Would be at constant strife."
+      ]
+    },
+    {
+      "lines": [
+        "Baptized into the Father’s name,",
+        "We walk as heirs of God;",
+        "Baptized in Yours, with joy we claim",
+        "The merits of Your blood."
+      ]
+    },
+    {
+      "lines": [
+        "Baptized into the Holy Ghost,",
+        "We prove his mighty pow’r,",
+        "And making You our only boast,",
+        "Obey You hour by hour."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OLordWhileWeConfessTheWorth",
+  "textPublishedBy": true
+}

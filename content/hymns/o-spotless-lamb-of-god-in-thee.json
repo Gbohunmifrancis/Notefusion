@@ -1,0 +1,68 @@
+{
+  "title": "O Spotless Lamb of God, in Thee",
+  "tune": "quebec",
+  "text": [
+    {
+      "name": "Mary J. Walker",
+      "activeBy": 1821,
+      "role": "Words (1821)"
+    }
+  ],
+  "textPublished": 1821,
+  "description": "O Spotless Lamb of God, in Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary J. Walker, in print by 1821. The tune, HESPERUS, is by Henry Baker (1854). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O spot-less Lamb of God, in Thee The Fa-ther's ho-li-ness we see; And with de-light Thy chil-dren trace, In Thee, His won_-drous love and grace.",
+  "verses": [
+    {
+      "lines": [
+        "O spotless Lamb of God, in Thee",
+        "The Father's holiness we see;",
+        "And with delight Thy children trace,",
+        "In Thee, His wondrous love and grace."
+      ]
+    },
+    {
+      "lines": [
+        "For Thou didst leave Thy throne above",
+        "To teach us that our God is Love;",
+        "And now we see His glory shine",
+        "In ev'ry word and deed of Thine."
+      ]
+    },
+    {
+      "lines": [
+        "When we behold Thee, Lamb of God,",
+        "Beneath our sin's tremendous load;",
+        "Expiring on th'accursèd tree,",
+        "How great our guilt, with grief we see."
+      ]
+    },
+    {
+      "lines": [
+        "There we with joy Thy grace behold;",
+        "It's height and depth can ne'er be told!",
+        "It bursts our chains and sets us free,",
+        "And sweetly draws our souls to Thee."
+      ]
+    },
+    {
+      "lines": [
+        "The cross reveals Thy love below;",
+        "But better soon our hearts shall know,",
+        "When we behold Thy face above,",
+        "The fulness of our Father's love."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OSpotlessLambOfGodInThee",
+  "textPublishedBy": true
+}

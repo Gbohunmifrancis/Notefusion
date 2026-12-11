@@ -1,0 +1,24 @@
+{
+  "name": "THE WONDERFUL STORY",
+  "music": [
+    {
+      "name": "Charles Hutchinson Gabriel",
+      "born": 1856,
+      "died": 1932,
+      "role": "Music (1912)"
+    }
+  ],
+  "musicPublished": 1912,
+  "key": "C major",
+  "time": "9/8",
+  "tempo": 108,
+  "pickup": 1.5,
+  "lineBars": 2,
+  "melody": "G4:1.5 | G4:2 F#4:.5 G4:.5 A4:.5 G4:.5 F4:.5 | E4:1.5 G4:1.5 C5:1.5 | C5:2 B4:.5 C5:.5 D5:.5 C5:.5 A4:.5 | G4:3 E4:1.5 | F4:2 E4:.5 F4:.5 A4:.5 G4:.5 F4:.5 | E4:1.5 G4:1.5 C5:1.5 | B4:2 A4:.5 G4:.5 A4:.5 G4:.5 F#4:.5 | G4:3 G4:1.5 | C5:1.5~ C5:.5 B4:.5 C5:.5 D5:.5 C5:.5 A4:.5 | G4:1.5 E4:1.5 G4:1.5 | C5:1.5~ C5:.5 B4:.5 C5:.5 A4:.5 B4:.5 C5:.5 | D5:1.5~ D5:.5 G4:.5 A4:.5 B4:.5 C5:.5 D5:.5 | E5:1.5~ E5:.5 D5:.5 C5:.5 B4:.5 C5:.5 A4:.5 | G4:1.5 E4:1.5 C5:1.5 | B4:1.5~ B4:.5 A4:.5 G4:.5 B4:.5 A4:.5 G4:.5 | C5:1.5~ C5:1.5",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/the/TheWonderfulStory.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. The score gives no year for the tune; it was in print by 1912, the year of the book the score names. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

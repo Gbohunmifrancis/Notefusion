@@ -1,0 +1,23 @@
+{
+  "name": "HOLLEY",
+  "music": [
+    {
+      "name": "George Hews",
+      "activeBy": 1835,
+      "role": "Music (1835)"
+    }
+  ],
+  "musicPublished": 1835,
+  "key": "Eb major",
+  "time": "4/4",
+  "tempo": 132,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "G4:2 F#4:1 G4:1 | Eb4:2 G4:2 | F4:1 G4:1 Ab4:1 Bb4:1 | G4:4 | Bb4:2 A4:1 Bb4:1 | G4:2 G4:1 Bb4:1 | Bb4:1 Ab4:1 Ab4:1 G4:1 | F4:4 | G4:2 F4:1 F4:1 | Eb4:2 F4:2 | G4:1 Ab4:1 Bb4:1 C5:1 | F4:4 | G4:2 Bb4:1 Bb4:1 | Ab4:3 F4:1 | Eb4:2 D4:2 | Eb4:4",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/h/Holley.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

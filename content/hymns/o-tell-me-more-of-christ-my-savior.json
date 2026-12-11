@@ -1,0 +1,70 @@
+{
+  "title": "O Tell Me More of Christ, My Savior",
+  "tune": "o-tell-me-more-of-christ",
+  "text": [
+    {
+      "name": "Eliza Hewitt",
+      "born": 1851,
+      "died": 1920,
+      "role": "Words (1901)"
+    }
+  ],
+  "textPublished": 1901,
+  "description": "O Tell Me More of Christ, My Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Eliza Hewitt, in print by 1901. The tune, O TELL ME MORE OF CHRIST, is by Peter Philip Bilhorn (1901). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O tell me more of Christ, my Sav-ior; On this glad theme dwell o’er and o’er;_ His bound-less grace, His sav-ing fa-vor, His pre-cious name, O tell me more! O tell me more! So much I need His pow'r to keep, His hand to lead; O tell me more of Him I love, Un-til I see His face a-bove.",
+  "verses": [
+    {
+      "lines": [
+        "O tell me more of Christ, my Savior;",
+        "On this glad theme dwell o’er and o’er;",
+        "His boundless grace, His saving favor,",
+        "His precious name, O tell me more!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O tell me more! So much I need",
+        "His pow'r to keep, His hand to lead;",
+        "O tell me more of Him I love,",
+        "Until I see His face above."
+      ]
+    },
+    {
+      "lines": [
+        "O tell me more of love’s sweet story,",
+        "If you would cheer and comfort me;",
+        "How Jesus wept, the King of glory,",
+        "Those tender tears of sympathy."
+      ]
+    },
+    {
+      "lines": [
+        "O tell me more! How waves of sorrow",
+        "Shall hear His voice say, Peace, be still;",
+        "How after night, bright dawns the morrow,",
+        "To those who trust His blessèd will."
+      ]
+    },
+    {
+      "lines": [
+        "O tell me more! And I repeating",
+        "The happy news, shall spread the joy;",
+        "Come, blessèd Lord, Thy work completing,",
+        "Till songs of praise our lips employ."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OTellMeMoreOfChrist",
+  "textPublishedBy": true
+}

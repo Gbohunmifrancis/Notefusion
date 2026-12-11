@@ -1,0 +1,47 @@
+{
+  "title": "Endless Praises to the Lord",
+  "tune": "hendon",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1901)"
+    }
+  ],
+  "textPublished": 1901,
+  "description": "Endless Praises to the Lord in Tonic Solfa: the solfa line by line with the words, staff notation, all 2 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, in print by 1901. The tune, HENDON, is by Henri Abraham César Malan (1827). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "End-less prais_-es_ to our Lord! Ev-er be_ His_ name a_-dored! An-gels crown Him,_ crown the Lamb:_ He is wor-thy, praise_ His_ name._ He is wor-thy,_ praise His name.",
+  "verses": [
+    {
+      "lines": [
+        "Endless praises to our Lord!",
+        "Ever be His name adored!",
+        "Angels crown Him, crown the Lamb:",
+        "He is worthy, praise His name.",
+        "He is worthy, praise His name."
+      ]
+    },
+    {
+      "lines": [
+        "Saints adore Him, sound His fame,",
+        "You He saves from endless shame;",
+        "Saints and angels, jointly sing:",
+        "Glory, glory to our King!",
+        "Glory, glory to our King!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:EndlessPraisesToTheLord",
+  "textPublishedBy": true
+}

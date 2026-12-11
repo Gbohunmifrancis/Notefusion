@@ -1,0 +1,71 @@
+{
+  "title": "He Is So Precious to Me",
+  "tune": "precious-to-me",
+  "text": [
+    {
+      "name": "Charles Hutchinson Gabriel",
+      "born": 1856,
+      "died": 1932,
+      "role": "Words (1910)"
+    }
+  ],
+  "textPublished": 1910,
+  "description": "He Is So Precious to Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Hutchinson Gabriel, in print by 1910. The tune, HE IS SO PRECIOUS TO ME, is by Charles Hutchinson Gabriel (1910). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "So pre-cious is Je-sus, my Sav-ior, my king; His praise all the day long with rap-ture I sing. To Him in my weak-ness for strength I can cling, For He is so pre-cious to me. For He is so pre-cious, to me; For He is so pre-cious, to me. ’Tis heav-en be-low, My Re-deem-er to know, For He is so pre-cious to me.",
+  "verses": [
+    {
+      "lines": [
+        "So precious is Jesus, my Savior, my king;",
+        "His praise all the day long with rapture I sing.",
+        "To Him in my weakness for strength I can cling,",
+        "For He is so precious to me."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "For He is so precious, to me;",
+        "For He is so precious, to me.",
+        "’Tis heaven below,",
+        "My Redeemer to know,",
+        "For He is so precious to me."
+      ]
+    },
+    {
+      "lines": [
+        "He stood at my heart’s door ’mid sunshine and rain,",
+        "And patiently waited an entrance to gain.",
+        "What shame that so long He entreated in vain,",
+        "For He is so precious to me."
+      ]
+    },
+    {
+      "lines": [
+        "I stand on the mountain of blessing at last,",
+        "No cloud in the heavens a shadow to cast,",
+        "His smile is upon me; the valley is past,",
+        "For He is so precious to me."
+      ]
+    },
+    {
+      "lines": [
+        "I praise Him because He appointed a place",
+        "Where some day, through faith in His wonderful grace,",
+        "I know I shall see Him, shall look on His face,",
+        "For He is so precious to me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HeIsSoPreciousToMe",
+  "textPublishedBy": true
+}

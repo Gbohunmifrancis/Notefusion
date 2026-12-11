@@ -1,0 +1,77 @@
+{
+  "title": "O Blessèd Lord, What Hast Thou Done",
+  "tune": "st-bernard-richardson",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1910)"
+    }
+  ],
+  "textPublished": 1910,
+  "description": "O Blessèd Lord, What Hast Thou Done in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, in print by 1910. The tune, ST BERNARD, is by John Richardson (1910). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O bless-èd Lord, what_ hast Thou done! How vast a ran-som paid! Who could con-ceive God’s on-ly Son Up-on the al-tar laid!",
+  "verses": [
+    {
+      "lines": [
+        "O blessèd Lord, what hast Thou done!",
+        "How vast a ransom paid!",
+        "Who could conceive God’s only Son",
+        "Upon the altar laid!"
+      ]
+    },
+    {
+      "lines": [
+        "Thy Father, in His perfect love,",
+        "Did spare Thee from His side;",
+        "And Thou did stoop to bear above,",
+        "At such a cost Thy bride."
+      ]
+    },
+    {
+      "lines": [
+        "Lord, while our souls in faith repose",
+        "Upon Thy precious blood,",
+        "Peace like an even river flows,",
+        "And mercy like a flood."
+      ]
+    },
+    {
+      "lines": [
+        "But boundless joy shall fill our hearts",
+        "When gazing on Thy face,",
+        "We fully see what faith imparts,",
+        "And glory crowns Thy grace."
+      ]
+    },
+    {
+      "lines": [
+        "Unseen we love Thee, dear Thy name",
+        "But when our eyes behold,",
+        "With joyful wonder we’ll exclaim,",
+        "The half hath not been told!"
+      ]
+    },
+    {
+      "lines": [
+        "For Thou exceedest all the fame",
+        "Our ears have ever heard:",
+        "Happy are they who know Thy name,",
+        "And trust Thy faithful Word!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OBlessedLordWhatHastThouDone",
+  "textPublishedBy": true
+}

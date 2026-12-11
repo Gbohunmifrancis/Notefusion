@@ -1,0 +1,77 @@
+{
+  "title": "When This Passing World Is Done",
+  "tune": "gethsemane",
+  "text": [
+    {
+      "name": "Robert Murray McCheyne",
+      "activeBy": 1837,
+      "role": "Words (1837)"
+    }
+  ],
+  "textPublished": 1837,
+  "description": "When This Passing World Is Done in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Robert Murray McCheyne, first published in 1837. The tune, REDHEAD76, is by Richard Redhead (1853). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "When this pass-ing world is done, When has sunk yon glar-ing sun, When we stand with Christ on high Look-ing o'er life's his-to-ry, Then, Lord, shall I ful-ly know, Not till then, how much I owe.",
+  "verses": [
+    {
+      "lines": [
+        "When this passing world is done,",
+        "When has sunk yon glaring sun,",
+        "When we stand with Christ on high",
+        "Looking o'er life's history,",
+        "Then, Lord, shall I fully know,",
+        "Not till then, how much I owe."
+      ]
+    },
+    {
+      "lines": [
+        "When I hear the wicked call",
+        "On the rocks and hills to fall,",
+        "When I see them start and shrink",
+        "On the fiery deluge brink,",
+        "Then, Lord, shall I fully know,",
+        "Not till then, how much I owe."
+      ]
+    },
+    {
+      "lines": [
+        "When I stand before the throne,",
+        "Dressed in beauty not my own,",
+        "When I see Thee as Thou art,",
+        "Love Thee with unsinning heart,",
+        "Then, Lord, shall I fully know,",
+        "Not till then, how much I owe."
+      ]
+    },
+    {
+      "lines": [
+        "When the praise of heav'n I hear,",
+        "Loud as thunders to the ear,",
+        "Loud as many waters' noise,",
+        "Sweet as harp's melodious voice,",
+        "Then, Lord, shall I fully know,",
+        "Not till then, how much I owe."
+      ]
+    },
+    {
+      "lines": [
+        "Chosen not for good in me,",
+        "Wakened up from wrath to flee,",
+        "Hidden in the Savior's side,",
+        "By the Spirit sanctified,",
+        "Teach me, Lord, on earth to show,",
+        "By my love, how much I owe."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhenThisPassingWorldIsDone"
+}

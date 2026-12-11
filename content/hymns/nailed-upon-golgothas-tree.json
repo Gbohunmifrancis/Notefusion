@@ -1,0 +1,76 @@
+{
+  "title": "Nailed upon Golgotha'S Tree",
+  "tune": "martyn",
+  "text": [
+    {
+      "name": "Anonymous",
+      "traditional": true,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "Nailed upon Golgotha'S Tree in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are anonymous, in print by 1912. The tune, MARTYN, is by Simeon Butler Marsh (1834). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Nailed up-on Gol-go-tha's tree, Faint and bleed-ing. Who is He? Hands and feet so rude-ly torn, Wreathed with crown of twist-ed thorn. Once He lived in heav'n a-bove, Hap-py in His Fa-ther's love, Son of God, 'tis He, 'tis He, On the cross of Cal-va-ry.",
+  "verses": [
+    {
+      "lines": [
+        "Nailed upon Golgotha's tree,",
+        "Faint and bleeding. Who is He?",
+        "Hands and feet so rudely torn,",
+        "Wreathed with crown of twisted thorn.",
+        "Once He lived in heav'n above,",
+        "Happy in His Father's love,",
+        "Son of God, 'tis He, 'tis He,",
+        "On the cross of Calvary."
+      ]
+    },
+    {
+      "lines": [
+        "Nailed upon Golgotha's tree,",
+        "Mocked and taunted. Who is He?",
+        "Scorners tell Him to come down.",
+        "Claim His kingdom and His crown.",
+        "He it was who came to bless,",
+        "Full of love and tenderness.",
+        "Son of Man, 'tis He, 'tis He,",
+        "On the cross of Calvary."
+      ]
+    },
+    {
+      "lines": [
+        "Nailed upon Golgotha's tree,",
+        "As a victim. Who is He?",
+        "Bearing sin, but not His own,",
+        "Suff'ring agony unknown.",
+        "He, the promised sacrifice.",
+        "For our sins has paid the price.",
+        "Lamb of God, 'tis He, 'tis He,",
+        "On the cross of Calvary."
+      ]
+    },
+    {
+      "lines": [
+        "Throned in glorious majesty,",
+        "Lord triumphant. Who is He?",
+        "E'en the same Who came to die,",
+        "Now in heav'n, exalted high;",
+        "With adoring hearts we now",
+        "At His blessèd feet would bow.",
+        "Lord of all, 'tis He, 'tis He,",
+        "Throned in glorious majesty!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NailedUponGolgothasTree",
+  "textPublishedBy": true
+}

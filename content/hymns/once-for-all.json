@@ -1,0 +1,62 @@
+{
+  "title": "Once for All",
+  "tune": "free-from-the-law",
+  "text": [
+    {
+      "name": "Philip Paul Bliss",
+      "born": 1838,
+      "died": 1876,
+      "role": "Words (1874)"
+    }
+  ],
+  "textPublished": 1874,
+  "description": "Once for All in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Philip Paul Bliss, in print by 1874. The tune, FREE FROM THE LAW, is by Philip Paul Bliss (1874). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Free from the law, O hap-py con-di-tion, Je-sus has bled and there is re-mis-sion, Cursed by the law and bruised by the fall, Grace hath re-deemed us once for all. Once_ for all, O sin-ner, re-ceive it, Once_ for all, O broth-er, be-lieve it; Cling to the cross, the bur-den will fall, Christ hath re-deemed us once for all.",
+  "verses": [
+    {
+      "lines": [
+        "Free from the law, O happy condition,",
+        "Jesus has bled and there is remission,",
+        "Cursed by the law and bruised by the fall,",
+        "Grace hath redeemed us once for all."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Once for all, O sinner, receive it,",
+        "Once for all, O brother, believe it;",
+        "Cling to the cross, the burden will fall,",
+        "Christ hath redeemed us once for all."
+      ]
+    },
+    {
+      "lines": [
+        "Now we are free, there’s no condemnation,",
+        "Jesus provides a perfect salvation.",
+        "Come unto Me, O hear His sweet call,",
+        "Come, and He saves us once for all."
+      ]
+    },
+    {
+      "lines": [
+        "Children of God, O glorious calling,",
+        "Surely His grace will keep us from falling;",
+        "Passing from death to life at His call;",
+        "Blessèd salvation once for all."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OnceForAll",
+  "textPublishedBy": true
+}

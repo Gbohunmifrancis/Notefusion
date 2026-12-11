@@ -1,0 +1,24 @@
+{
+  "name": "STEPPING IN THE LIGHT",
+  "music": [
+    {
+      "name": "William James Kirkpatrick",
+      "born": 1838,
+      "died": 1921,
+      "role": "Music (1894)"
+    }
+  ],
+  "musicPublished": 1894,
+  "key": "Db major",
+  "time": "4/4",
+  "tempo": 100,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "Ab4:1 Ab4:.75 Bb4:.25 Ab4:1 F4:.75 Gb4:.25 | Ab4:1 Db5:.75 Eb5:.25 Db5:1 Bb4:1 | Ab4:1 Ab4:.75 Bb4:.25 Ab4:1 Gb4:.5 F4:.5 | F4:1 Eb4:.5 Db4:.5 Eb4:2 | F4:1 F4:.75 Gb4:.25 Ab4:1 Ab4:.5 Ab4:.5 | Bb4:1 Db5:.75 Eb5:.25 Db5:1 Bb4:1 | Ab4:.5 Ab4:1 Ab4:.5 Bb4:.5 Eb5:1 Db5:.5 | C5:1 Bb4:.5 C5:.5 Db5:1 Db5:.75 C5:.25 | Bb4:.5 Bb4:.5 Bb4:.75 Bb4:.25 Bb4:1 Bb4:.75 Bb4:.25 | Ab4:1 Ab4:.75 Ab4:.25 Ab4:1 F4:1 | Gb4:.5 Gb4:.5 Gb4:.75 F4:.25 Eb4:2 | F4:.5 F4:.5 F4:.75 Gb4:.25 Ab4:1 Ab4:1 | Bb4:.5 Bb4:.5 Bb4:.75 Bb4:.25 Db5:1 Db5:.75 Bb4:.25 | Ab4:1 Ab4:.75 Ab4:.25 Ab4:1 F4:1 | C5:1 C5:1 Bb4:1 C5:1 | Db5:3 r:1",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/s/SteppingInTheLight.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. The score gives no year for the tune; it was in print by 1894, the year of the book the score names. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

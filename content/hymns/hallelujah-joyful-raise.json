@@ -1,0 +1,45 @@
+{
+  "title": "Hallelujah Joyful Raise",
+  "tune": "university-college-freehymns",
+  "text": [
+    {
+      "name": "Newman Hall",
+      "born": 1816,
+      "died": 1902,
+      "role": "Words (1874)"
+    }
+  ],
+  "textPublished": 1874,
+  "description": "Hallelujah Joyful Raise in Tonic Solfa: the solfa line by line with the words, staff notation, all 2 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Newman Hall, in print by 1874. The tune, UNIVERSITY COLLEGE, is by Henry John Gauntlett (1848). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Hal-le-lu-jah Joy-ful Raise Heart and voice our God to praise! Praise the Fa-ther! praise the Son! Praise the Spir-it Three in One.",
+  "verses": [
+    {
+      "lines": [
+        "Hallelujah Joyful Raise",
+        "Heart and voice our God to praise!",
+        "Praise the Father! praise the Son!",
+        "Praise the Spirit Three in One."
+      ]
+    },
+    {
+      "lines": [
+        "One to perfect all the plan",
+        "Of redeeming ruined man!",
+        "Triune God to Thee be giv'n",
+        "Praise on earth and praise in heav'n."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HallelujahJoyfulRaise",
+  "textPublishedBy": true
+}

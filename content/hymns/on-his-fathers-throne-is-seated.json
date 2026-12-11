@@ -1,0 +1,69 @@
+{
+  "title": "On His Father'S Throne Is Seated",
+  "tune": "triumph",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "On His Father'S Throne Is Seated in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, in print by 1902. The tune, TRIUMPH, is by Henry John Gauntlett (1902). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "On His Fa-ther's throne is seat-ed Christ the Lord, the Liv-ing One! All His toil on earth com-plet-ed, All His work for sin-ners done. In the glo-ry, in the glo-ry, See Him, God's e-ter-nal Son!",
+  "verses": [
+    {
+      "lines": [
+        "On His Father's throne is seated",
+        "Christ the Lord, the Living One!",
+        "All His toil on earth completed,",
+        "All His work for sinners done.",
+        "In the glory, in the glory,",
+        "See Him, God's eternal Son!"
+      ]
+    },
+    {
+      "lines": [
+        "Ev'ry knee shall bow before Him,",
+        "Ev'ry tongue confess His name,",
+        "Ransomed myriads shall adore Him,",
+        "Who endured the sinners shame!",
+        "From the glory, from the glory,",
+        "God doth now His worth proclaim."
+      ]
+    },
+    {
+      "lines": [
+        "Man, the cross to Him awarded;",
+        "Man, the Savior crucified;",
+        "This world's judgment stands recorded,",
+        "God's own justice satisfied!",
+        "By the glory, by the glory,",
+        "Christ was claimed on earth who died."
+      ]
+    },
+    {
+      "lines": [
+        "Son of Man, His incarnation",
+        "Opened first the tale of grace;",
+        "Son of Man, in new creation",
+        "Leader of a chosen race!",
+        "Well may glory, Well may glory,",
+        "Give to Him the honored place!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OnHisFathersThroneIsSeated",
+  "textPublishedBy": true
+}

@@ -1,0 +1,92 @@
+{
+  "title": "Go, Labor on",
+  "tune": "quebec",
+  "text": [
+    {
+      "name": "Horatius Bonar",
+      "born": 1808,
+      "died": 1889,
+      "role": "Words (1843)"
+    }
+  ],
+  "textPublished": 1843,
+  "description": "Go, Labor on in Tonic Solfa: the solfa line by line with the words, staff notation, all 8 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Horatius Bonar, first published in 1843. The tune, HESPERUS, is by Henry Baker (1854). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Go, la-bor on: spend, and be spent, Thy joy to do the Fa-ther’s will: It is the way the Mast-er went; Should not the serv_-ant tread it still?",
+  "verses": [
+    {
+      "lines": [
+        "Go, labor on: spend, and be spent,",
+        "Thy joy to do the Father’s will:",
+        "It is the way the Master went;",
+        "Should not the servant tread it still?"
+      ]
+    },
+    {
+      "lines": [
+        "Go, labor on! ’tis not for naught",
+        "Thine earthly loss is heav'nly gain;",
+        "Men heed thee, love thee, praise thee not;",
+        "The Master praises: what are men?"
+      ]
+    },
+    {
+      "lines": [
+        "Go, labor on! enough, while here,",
+        "If He shall praise thee, if He deign",
+        "The willing heart to mark and cheer:",
+        "No toil for Him shall be in vain."
+      ]
+    },
+    {
+      "lines": [
+        "Go, labor on! Your hands are weak,",
+        "Your knees are faint, your soul cast down;",
+        "Yet falter not; the prize you seek",
+        "Is near: a kingdom and a crown."
+      ]
+    },
+    {
+      "lines": [
+        "Go, labor on while it is day:",
+        "The world’s dark night is hastening on;",
+        "Speed, speed thy work, cast sloth away;",
+        "It is not thus that souls are won."
+      ]
+    },
+    {
+      "lines": [
+        "Men die in darkness at thy side,",
+        "Without a hope to cheer the tomb;",
+        "Take up the torch and wave it wide,",
+        "The torch that lights time’s thickest gloom."
+      ]
+    },
+    {
+      "lines": [
+        "Toil on, faint not, keep watch and pray,",
+        "Be wise the erring soul to win;",
+        "Go forth into the world’s highway,",
+        "Compel the wanderer to come in."
+      ]
+    },
+    {
+      "lines": [
+        "Toil on, and in thy toil rejoice!",
+        "For toil comes rest, for exile home;",
+        "Soon shalt thou hear the Bridegroom’s voice,",
+        "The midnight peal, \"Behold, I come!\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:GoLaborOn"
+}

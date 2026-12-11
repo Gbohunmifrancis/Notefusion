@@ -1,0 +1,69 @@
+{
+  "title": "Revive Thy Work, O Lord",
+  "tune": "silchester",
+  "text": [
+    {
+      "name": "Albert Midlane",
+      "born": 1825,
+      "died": 1909,
+      "role": "Words (1889)"
+    }
+  ],
+  "textPublished": 1889,
+  "description": "Revive Thy Work, O Lord in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Albert Midlane, in print by 1889. The tune, SILCHESTER, is by Henri Abraham César Malan (1889). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Re-vive Thy_ work, O Lord, Thy might_-y_ arm make bare; Speak with the_ voice that wakes_ the_ dead, And make Thy peo-ple hear.",
+  "verses": [
+    {
+      "lines": [
+        "Revive Thy work, O Lord,",
+        "Thy mighty arm make bare;",
+        "Speak with the voice that wakes the dead,",
+        "And make Thy people hear."
+      ]
+    },
+    {
+      "lines": [
+        "Revive Thy work, O Lord,",
+        "Disturb this sleep of death;",
+        "Quicken the smoldering embers now",
+        "By Thine almighty breath."
+      ]
+    },
+    {
+      "lines": [
+        "Revive Thy work, O Lord,",
+        "Create soulthirst for Thee;",
+        "And hung'ring for the bread of life",
+        "O may our spirits be."
+      ]
+    },
+    {
+      "lines": [
+        "Revive Thy work, O Lord,",
+        "Exalt Thy precious name;",
+        "And, by the Holy Ghost, our love",
+        "For Thee and Thine inflame."
+      ]
+    },
+    {
+      "lines": [
+        "Revive Thy work, O Lord,",
+        "Give Pentecostal show'rs;",
+        "The glory shall be all Thine own,",
+        "The blessing, Lord, be ours."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ReviveThyWorkOLord",
+  "textPublishedBy": true
+}

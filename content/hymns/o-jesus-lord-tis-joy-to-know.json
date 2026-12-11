@@ -1,0 +1,69 @@
+{
+  "title": "O Jesus, Lord, 'Tis Joy to Know",
+  "tune": "meribah",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1905)"
+    }
+  ],
+  "textPublished": 1905,
+  "description": "O Jesus, Lord, 'Tis Joy to Know in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, in print by 1905. The tune, MERIBAH, is by Lowell Mason (1839). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Je-sus, Lord, 'tis joy to know Thy path is o'er of shame and woe, For us so meek-ly trod: All fin-ished is Thy work of toil, Thou reap-est now the fruit and spoil, Ex-alt-ed by our God.",
+  "verses": [
+    {
+      "lines": [
+        "O Jesus, Lord, 'tis joy to know",
+        "Thy path is o'er of shame and woe,",
+        "For us so meekly trod:",
+        "All finished is Thy work of toil,",
+        "Thou reapest now the fruit and spoil,",
+        "Exalted by our God."
+      ]
+    },
+    {
+      "lines": [
+        "Thy holy head, once bound with thorns,",
+        "The crown of glory now adorns;",
+        "Thy seat, the Father's throne;",
+        "O Lord, e'en now we sing Thy praise,",
+        "Ours the eternal song to raise--",
+        "Worthy the Lord alone!"
+      ]
+    },
+    {
+      "lines": [
+        "As Head for us Thou sittest there,",
+        "Until Thy members too shall share",
+        "In all Thou dost receive:",
+        "Thy glory and Thy royal throne",
+        "Thy boundless love has made our own,",
+        "Who in Thy name believe."
+      ]
+    },
+    {
+      "lines": [
+        "We triumph in Thy triumphs, Lord;",
+        "Thy joys our deepest joys afford,",
+        "The fruit of love divine.",
+        "While sorr'wing, suff'ring, toiling here,",
+        "How does the thought our spirits cheer,",
+        "The throne of glory's Thine."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OJesusLordTisJoyToKnow",
+  "textPublishedBy": true
+}

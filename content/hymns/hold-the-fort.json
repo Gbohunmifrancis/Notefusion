@@ -1,0 +1,69 @@
+{
+  "title": "Hold the Fort",
+  "tune": "hold-the-fort-freehymns",
+  "text": [
+    {
+      "name": "Philip P. Bliss",
+      "born": 1838,
+      "died": 1876,
+      "role": "Words (1870)"
+    }
+  ],
+  "textPublished": 1870,
+  "description": "Hold the Fort in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Philip P. Bliss, first published in 1870. The tune, HOLD THE FORT, is by Philip Paul Bliss (1870). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Ho, my com-rades! see the sig-nal Wav-ing in the sky! Re-in-force-ments now ap-pear-ing, Vic-to-ry is nigh. Hold the fort, for I am com-ing, Je-sus sig-nals still; Wave the an-swer back to Heav-en, By Thy grace we will.",
+  "verses": [
+    {
+      "lines": [
+        "Ho, my comrades! see the signal",
+        "Waving in the sky!",
+        "Reinforcements now appearing,",
+        "Victory is nigh."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Hold the fort, for I am coming,",
+        "Jesus signals still;",
+        "Wave the answer back to Heaven,",
+        "By Thy grace we will."
+      ]
+    },
+    {
+      "lines": [
+        "See the mighty host advancing,",
+        "Satan leading on;",
+        "Mighty ones around us falling,",
+        "Courage almost gone!"
+      ]
+    },
+    {
+      "lines": [
+        "See the glorious banner waving!",
+        "Hear the trumpet blow!",
+        "In our leader’s name we triumph",
+        "Over ev’ry foe."
+      ]
+    },
+    {
+      "lines": [
+        "Fierce and long the battle rages,",
+        "But our help is near;",
+        "Onward comes our great commander,",
+        "Cheer, my comrades, cheer!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HoldTheFort"
+}

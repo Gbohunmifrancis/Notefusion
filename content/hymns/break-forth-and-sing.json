@@ -1,0 +1,69 @@
+{
+  "title": "Break Forth and Sing",
+  "tune": "st-thomas-freehymns",
+  "text": [
+    {
+      "name": "Isaac Watts",
+      "born": 1674,
+      "died": 1748,
+      "role": "Words (1921)"
+    }
+  ],
+  "textPublished": 1921,
+  "description": "Break Forth and Sing in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Isaac Watts, in print by 1921. The tune, ST THOMAS, is by Aaron Williams (1770). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Break forth and sing the_ song Of_ Glo-ry_ to the Lamb! Wake ev-'ry heart and ev-'ry tongue, To praise the_ Sav-ior's name!",
+  "verses": [
+    {
+      "lines": [
+        "Break forth and sing the song",
+        "Of Glory to the Lamb!",
+        "Wake ev'ry heart and ev'ry tongue,",
+        "To praise the Savior's name!"
+      ]
+    },
+    {
+      "lines": [
+        "Sing of His dying love;",
+        "Sing of His rising pow'r;",
+        "Sing how He intercedes above",
+        "For those whose sins He bore."
+      ]
+    },
+    {
+      "lines": [
+        "Sing on your heav'nly road;",
+        "Ye sons of glory, sing;",
+        "To the ascended Lamb of God,",
+        "Your cheerful praises bring."
+      ]
+    },
+    {
+      "lines": [
+        "Soon shall we hear Him say,",
+        "Ye ransomed pilgrims, come;",
+        "Soon will He call us hence away,",
+        "And take us to His home."
+      ]
+    },
+    {
+      "lines": [
+        "Then shall each raptured tongue,",
+        "His fullest praise proclaim;",
+        "And sweeter voices wake the song",
+        "Of Glory to the Lamb!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BreakForthAndSing",
+  "textPublishedBy": true
+}

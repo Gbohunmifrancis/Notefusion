@@ -1,0 +1,61 @@
+{
+  "title": "Let the Lower Lights Be Burning",
+  "tune": "ithaca",
+  "text": [
+    {
+      "name": "Philip Paul Bliss",
+      "born": 1838,
+      "died": 1876,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "Let the Lower Lights Be Burning in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Philip Paul Bliss, first published in 1871. The tune, ITHACA, is by Philip Paul Bliss (1871). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Bright-ly beams our Fa-ther’s mer-cy From His light-house ev-er-more, But to us He gives the keep-ing Of the lights a-long the shore. Let the low-er lights be burn-ing! Send a gleam a-cross the wave! Some poor faint-ing strug-gling sea-man You may res-cue, you may save.",
+  "verses": [
+    {
+      "lines": [
+        "Brightly beams our Father’s mercy",
+        "From His lighthouse evermore,",
+        "But to us He gives the keeping",
+        "Of the lights along the shore."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Let the lower lights be burning!",
+        "Send a gleam across the wave!",
+        "Some poor fainting struggling seaman",
+        "You may rescue, you may save."
+      ]
+    },
+    {
+      "lines": [
+        "Dark the night of sin has settled,",
+        "Loud the angry billows roar;",
+        "Eager eyes are watching, longing",
+        "For the lights along the shore."
+      ]
+    },
+    {
+      "lines": [
+        "Trim your feeble lamp, my brother,",
+        "Some poor sailor tempest tossed,",
+        "Trying now to make the harbor,",
+        "In the darkness may be lost."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:LetTheLowerLightsBeBurning"
+}

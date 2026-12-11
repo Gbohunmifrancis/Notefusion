@@ -1,0 +1,79 @@
+{
+  "title": "All Glory Be to God",
+  "tune": "ellacombe",
+  "text": [
+    {
+      "name": "Charles Wesley",
+      "born": 1707,
+      "died": 1788,
+      "role": "Words (1745)"
+    }
+  ],
+  "textPublished": 1745,
+  "description": "All Glory Be to God in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Wesley, first published in 1745. The tune, ELLACOMBE, is by Gesangbuch der H. W. K. Hofkapelle (1784). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "All glo-ry_ be to God on high, And peace_ to earth des-cend; God leaves His_ throne a-bove the sky And shows_ Him-self our friend! The_ once in-vi-si-ble ap_-pears, The_ blest, the great I AM, He so-journs_ in this vale of tears, And Je_-sus is His name.",
+  "verses": [
+    {
+      "lines": [
+        "All glory be to God on high,",
+        "And peace to earth descend;",
+        "God leaves His throne above the sky",
+        "And shows Himself our friend!",
+        "The once invisible appears,",
+        "The blest, the great I AM,",
+        "He sojourns in this vale of tears,",
+        "And Jesus is His name."
+      ]
+    },
+    {
+      "lines": [
+        "He's by the angels all adored,",
+        "Their maker and their king;",
+        "And tidings of their humbled Lord",
+        "They now to mortals bring;",
+        "God, emptied of His majesty,",
+        "Of dazzling glories shorn,",
+        "Our being’s source begins to be,",
+        "For God Himself is born!"
+      ]
+    },
+    {
+      "lines": [
+        "See the eternal Son of God",
+        "A mortal Son of Man,",
+        "Now dwelling in an earthly clod",
+        "Whom Heav'n cannot contain!",
+        "Stand awed, oh heavens, look at this!",
+        "The Lord of earth and skies",
+        "Lo, humbled to the dust He is,",
+        "And in a manger lies!"
+      ]
+    },
+    {
+      "lines": [
+        "Now we the sons of men rejoice",
+        "Our Prince of Peace proclaim,",
+        "With Heaven’s host lift up your voice,",
+        "And shout Immanuel’s name;",
+        "Our knees and hearts to Him we bow,",
+        "He's of our flesh and bone;",
+        "Yes Jesus is our brother now,",
+        "And God is all our own!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:AllGloryBeToGod"
+}

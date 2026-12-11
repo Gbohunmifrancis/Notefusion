@@ -1,0 +1,91 @@
+{
+  "title": "Come, See the Place Where Jesus Lay",
+  "tune": "magdalen-college",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1804)"
+    }
+  ],
+  "textPublished": 1804,
+  "description": "Come, See the Place Where Jesus Lay in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1804. The tune, MAGDALEN COLLEGE, is by William Hayes (1774). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Come, see the place where Je-sus lay, And hear an-gel-ic watch-ers say, He lives, who once was slain: Why seek the Liv-ing midst the dead? Re-mem-ber how the Sav-ior said That He would rise a-gain.",
+  "verses": [
+    {
+      "lines": [
+        "Come, see the place where Jesus lay,",
+        "And hear angelic watchers say,",
+        "He lives, who once was slain:",
+        "Why seek the Living midst the dead?",
+        "Remember how the Savior said",
+        "That He would rise again."
+      ]
+    },
+    {
+      "lines": [
+        "O joyful sound! O glorious hour,",
+        "When by His own almighty pow'r",
+        "He rose and left the grave!",
+        "Now let our songs His triumph tell,",
+        "Who burst the bands of death and hell,",
+        "And ever lives to save."
+      ]
+    },
+    {
+      "lines": [
+        "The first begotten of the dead,",
+        "For us He rose, our glorious head,",
+        "Immortal life to bring;",
+        "What though the saints should die like He,",
+        "They share their leader's victory,",
+        "And triumph with their king."
+      ]
+    },
+    {
+      "lines": [
+        "Why should His people now be sad?",
+        "None have more reason to be glad,",
+        "And reconciled to God.",
+        "Jesus, the mighty Savior, lives,",
+        "To them eternal life He gives,",
+        "The purchase of His blood."
+      ]
+    },
+    {
+      "lines": [
+        "They need not tremble at the grave,",
+        "For Jesus will their spirits save,",
+        "And raise their slumb'ring dust",
+        "O risen Lord, in Thee we live,",
+        "To Thee our ransomed souls we give,",
+        "To Thee our bodies trust."
+      ]
+    },
+    {
+      "lines": [
+        "Ye ransomed, let your praise resound,",
+        "And in your master's work abound,",
+        "Steadfast, immovable;",
+        "Be sure your labor's not in vain;",
+        "Your bodies shall be raised again,",
+        "No more corruptible."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Easter"
+  ],
+  "importedFrom": "freehymns:ComeSeeThePlaceWhereJesusLay"
+}

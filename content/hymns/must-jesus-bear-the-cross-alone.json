@@ -1,0 +1,51 @@
+{
+  "title": "Must Jesus Bear the Cross Alone",
+  "tune": "maitland",
+  "text": [
+    {
+      "name": "Thomas Shepherd",
+      "activeBy": 1693,
+      "role": "Words (1693)"
+    }
+  ],
+  "textPublished": 1693,
+  "description": "Must Jesus Bear the Cross Alone in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Shepherd, first published in 1693. The tune, MAITLAND, is by George Nelson Allen (1844). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Must_ Je-sus bear the cross a-lone,_ And all the world go free? No,_ there’s a cross for ev-'ry-one,_ And there’s a cross for me.",
+  "verses": [
+    {
+      "lines": [
+        "Must Jesus bear the cross alone,",
+        "And all the world go free?",
+        "No, there’s a cross for ev'ryone,",
+        "And there’s a cross for me."
+      ]
+    },
+    {
+      "lines": [
+        "The consecrated cross I’ll bear",
+        "Till death shall set me free;",
+        "And then go home my crown to wear,",
+        "Yes, there’s a crown for me."
+      ]
+    },
+    {
+      "lines": [
+        "O precious cross! O glorious crown!",
+        "O resurrection day!",
+        "I long for when the Lord comes down",
+        "And bears my soul away."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:MustJesusBearTheCrossAlone"
+}

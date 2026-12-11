@@ -1,0 +1,61 @@
+{
+  "title": "O Lord, 'Tis Joy to Look Above",
+  "tune": "barrow",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1908)"
+    }
+  ],
+  "textPublished": 1908,
+  "description": "O Lord, 'Tis Joy to Look Above in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, in print by 1908. The tune, BARROW, is Anonymous. This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Lord, 'tis joy to look a-bove And see Thee on the_ throne, To search the heights and depths of love Which Thou to us hast shown;",
+  "verses": [
+    {
+      "lines": [
+        "O Lord, 'tis joy to look above",
+        "And see Thee on the throne,",
+        "To search the heights and depths of love",
+        "Which Thou to us hast shown;"
+      ]
+    },
+    {
+      "lines": [
+        "To look beyond the long dark night",
+        "And hail the coming day,",
+        "When Thou to all Thy saints in light",
+        "Thy glories wilt display."
+      ]
+    },
+    {
+      "lines": [
+        "And O, 'tis joy the path to trace",
+        "By Thee so meekly trod,",
+        "Learning of Thee to walk in grace",
+        "And fellowship with God."
+      ]
+    },
+    {
+      "lines": [
+        "Joy to confess Thy blessèd name,",
+        "The virtues of Thy blood",
+        "And to the wearied heart proclaim,",
+        "Behold the Lamb of God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OLordTisJoyToLookAbove",
+  "textPublishedBy": true
+}

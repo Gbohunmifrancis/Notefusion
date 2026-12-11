@@ -1,0 +1,74 @@
+{
+  "title": "Tell Me the Story of Jesus",
+  "tune": "story-of-jesus",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1880)"
+    }
+  ],
+  "textPublished": 1880,
+  "description": "Tell Me the Story of Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, in print by 1880. The tune, TELL ME THE STORY OF JESUS, is by John Robson Sweney (1880). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Tell me the sto-ry of Je-sus, Write on my heart ev-'ry word. Tell me the sto-ry most pre-cious, Sweet-est that ev-er was heard. Tell how the an-gels in cho-rus, Sang as they wel-comed His birth. Glo-ry to God in the high-est! Peace and good ti_-dings to earth._ Tell me the sto-ry of Je-sus, Write on my heart ev-'ry word. Tell me the sto-ry most pre-cious, Sweet-est that ev-er was heard.",
+  "verses": [
+    {
+      "lines": [
+        "Tell me the story of Jesus,",
+        "Write on my heart ev'ry word.",
+        "Tell me the story most precious,",
+        "Sweetest that ever was heard.",
+        "Tell how the angels in chorus,",
+        "Sang as they welcomed His birth.",
+        "Glory to God in the highest!",
+        "Peace and good tidings to earth."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Tell me the story of Jesus,",
+        "Write on my heart ev'ry word.",
+        "Tell me the story most precious,",
+        "Sweetest that ever was heard."
+      ]
+    },
+    {
+      "lines": [
+        "Fasting alone in the desert,",
+        "Tell of the days that are past.",
+        "How for our sins He was tempted,",
+        "Yet was triumphant at last.",
+        "Tell of the years of His labor,",
+        "Tell of the sorrow He bore.",
+        "He was despised and afflicted,",
+        "Homeless, rejected and poor."
+      ]
+    },
+    {
+      "lines": [
+        "Tell of the cross where they nailed Him,",
+        "Writhing in anguish and pain.",
+        "Tell of the grave where they laid Him,",
+        "Tell how He liveth again.",
+        "Love in that story so tender,",
+        "Clearer than ever I see.",
+        "Stay, let me weep while you whisper,",
+        "Love paid the ransom for me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TellMeTheStoryOfJesus",
+  "textPublishedBy": true
+}

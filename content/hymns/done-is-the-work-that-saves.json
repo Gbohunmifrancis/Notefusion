@@ -1,0 +1,79 @@
+{
+  "title": "Done Is the Work That Saves!",
+  "tune": "st-john-parish-choir",
+  "text": [
+    {
+      "name": "Horatius Bonar",
+      "born": 1808,
+      "died": 1889,
+      "role": "Words (1927)"
+    }
+  ],
+  "textPublished": 1927,
+  "description": "Done Is the Work That Saves! in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Horatius Bonar, in print by 1927. The tune, ST JOHN, is by William H. Havergal (1927). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Done is the work that saves! Once and for-ev-er done; Fin-ished the right-eous-ness That clothes th'un-right-eous one. The love that bless-es us be-low Is flow-ing free-ly to us now.",
+  "verses": [
+    {
+      "lines": [
+        "Done is the work that saves!",
+        "Once and forever done;",
+        "Finished the righteousness",
+        "That clothes th'unrighteous one.",
+        "The love that blesses us below",
+        "Is flowing freely to us now."
+      ]
+    },
+    {
+      "lines": [
+        "The sacrifice is o'er,",
+        "The veil is rent in twain,",
+        "The mercyseat is red",
+        "With blood of victim slain.",
+        "Why stand we then without, in fear?",
+        "The blood of Christ invites us near."
+      ]
+    },
+    {
+      "lines": [
+        "The gate is open wide;",
+        "The new and living way",
+        "Is clear, and free, and bright,",
+        "With love, and peace, and day.",
+        "Into the holiest we come,",
+        "Our present and our endless home."
+      ]
+    },
+    {
+      "lines": [
+        "Enthroned in majesty,",
+        "The High Priest sits within;",
+        "His precious blood, once shed,",
+        "Has made and keeps us clean;",
+        "With boldness let us now draw near;",
+        "That blood has banished ev'ry fear."
+      ]
+    },
+    {
+      "lines": [
+        "Then to the Lamb once slain",
+        "Be glory, praise, and pow'r,",
+        "Who died and lives again,",
+        "Who liveth evermore;",
+        "Who loved us, cleansed us by His blood,",
+        "And made us kings and priests to God!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:DoneIsTheWorkThatSaves",
+  "textPublishedBy": true
+}

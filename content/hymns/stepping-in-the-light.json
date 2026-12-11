@@ -1,0 +1,69 @@
+{
+  "title": "Stepping in the Light",
+  "tune": "stepping-in-the-light",
+  "text": [
+    {
+      "name": "Eliza E. Hewitt",
+      "born": 1851,
+      "died": 1920,
+      "role": "Words (1890)"
+    }
+  ],
+  "textPublished": 1890,
+  "description": "Stepping in the Light in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Eliza E. Hewitt, first published in 1890. The tune, STEPPING IN THE LIGHT, is by William James Kirkpatrick (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Try-ing to walk in the steps of the Sav-ior, Try-ing to fol-low our Sav-ior and king; Shap-ing our lives by His bless-èd ex-am-ple, Hap-py, how hap-py, the songs that we bring. How_ beau-ti-ful to walk in the steps of the Sav-ior, Stepp-ing in the light, stepp-ing in the light, How beau-ti-ful to walk in the steps of the Sav-ior, Led in paths of light.",
+  "verses": [
+    {
+      "lines": [
+        "Trying to walk in the steps of the Savior,",
+        "Trying to follow our Savior and king;",
+        "Shaping our lives by His blessèd example,",
+        "Happy, how happy, the songs that we bring."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "How beautiful to walk in the steps of the Savior,",
+        "Stepping in the light, stepping in the light,",
+        "How beautiful to walk in the steps of the Savior,",
+        "Led in paths of light."
+      ]
+    },
+    {
+      "lines": [
+        "Pressing more closely to Him who is leading,",
+        "When we are tempted to turn from the way;",
+        "Trusting the arm that is strong to defend us,",
+        "Happy, how happy, our praises each day."
+      ]
+    },
+    {
+      "lines": [
+        "Walking in footsteps of gentle forbearance,",
+        "Footsteps of faithfulness, mercy, and love,",
+        "Looking to Him for the grace freely promised,",
+        "Happy, how happy, our journey above."
+      ]
+    },
+    {
+      "lines": [
+        "Trying to walk in the steps of the Savior,",
+        "Upward, still upward, we follow our guide;",
+        "When we shall see Him, the King in His beauty,",
+        "Happy, how happy, our place at His side."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SteppingInTheLight"
+}

@@ -126,6 +126,9 @@ export function parsePeople(value) {
     // year kept for the public-domain test is that year plus a century, which no one outlives.
     const fl = /^(.*?)\s*\((?:circa|ca?\.)\s*(\d{3,4})\)\s*$/i.exec(part);
     if (fl) return { name: displayName(fl[1]), died: Number(fl[2]) + 100, lived: `fl. c. ${fl[2]}` };
+    // "(active by 1819)": no death year known, work in print by then (the pre-1850 rule, content.mjs PD_ACTIVE_BEFORE).
+    const ab = /^(.*?)\s*\(active by (\d{3,4})\)\s*$/i.exec(part);
+    if (ab) return { name: displayName(ab[1]), activeBy: Number(ab[2]) };
     if (TRADITIONAL.test(part)) {
       const name = /^(unknown|anonymous)$/i.test(part) ? "Anonymous" : /^(from|psalm|liturgy|genevan|ancient|medieval|mediaeval|plainsong|gregorian|traditional)\b/i.test(part) ? part[0].toUpperCase() + part.slice(1) : `Traditional ${part}`;
       return { name, traditional: true };
@@ -528,7 +531,7 @@ export function convertScore(text, { base, today }) {
   const source = (f.S || []).join(" ").replace(/\s+/g, " ").replace(/^Music source:\s*/i, "").trim();
   const slug = slugify(title);
 
-  const people = (ps) => ps.map((p) => ({ name: p.name, ...(p.traditional ? { traditional: true } : {}), ...(p.born ? { born: p.born } : {}), ...(p.died != null ? { died: p.died } : {}), ...(p.lived ? { lived: p.lived } : {}), role: p.role }));
+  const people = (ps) => ps.map((p) => ({ name: p.name, ...(p.traditional ? { traditional: true } : {}), ...(p.born ? { born: p.born } : {}), ...(p.died != null ? { died: p.died } : {}), ...(p.activeBy ? { activeBy: p.activeBy } : {}), ...(p.lived ? { lived: p.lived } : {}), role: p.role }));
   const confidence = problems.length ? "imported, unchecked: held back as a draft" : "imported, unchecked: every automatic check passed";
   const reviewNotes = [
     ...(problems.length ? [`Held back: ${problems.join("; ")}.`] : []),

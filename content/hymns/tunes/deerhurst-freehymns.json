@@ -1,0 +1,24 @@
+{
+  "name": "DEERHURST",
+  "music": [
+    {
+      "name": "James Langran",
+      "born": 1835,
+      "died": 1909,
+      "role": "Music (1859)"
+    }
+  ],
+  "musicPublished": 1859,
+  "key": "F major",
+  "time": "4/2",
+  "tempo": 110,
+  "pickup": 4,
+  "lineBars": 1,
+  "melody": "A4:1 C5:1 A4:1 F4:1 | E4:1 F4:1 G4:1 A4:1 Bb4:1 A4:1 G4:1 C5:1 | E5:1 D5:1 C5:2 A4:1 C5:1 A4:1 F4:1 | E4:1 F4:1 G4:1 A4:1 Bb4:1 A4:1 D5:1 C5:1 | A4:1 G4:1 F4:2 A4:1 C5:1 F5:1 D5:1 | C5:1 F4:1 Bb4:1 A4:1 G4:1 A4:1 C5:1 Bb4:1 | F4:1 G4:1 A4:2 A4:1 C5:1 F5:1 D5:1 | C5:1 F4:1 Bb4:1 A4:1 G4:1 A4:1 C5:1 Bb4:1 | D4:1 E4:1 F4:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/d/Deerhurst.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

@@ -1,0 +1,71 @@
+{
+  "title": "All Glory to God",
+  "tune": "aspinwall",
+  "text": [
+    {
+      "name": "Charles Wesley",
+      "born": 1707,
+      "died": 1788,
+      "role": "Words (1745)"
+    }
+  ],
+  "textPublished": 1745,
+  "description": "All Glory to God in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Wesley, first published in 1745. The tune, ASPINWALL, is by Charles Hutchinson Gabriel (1912). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "All glo-ry to God, and peace up-on earth, Be pub-lished a-broad_ at Je-sus-’s birth; The for-feit-ed fa-vor of Hea-ven we find_ Re-stored in the Sav-ior and friend of man-kind.",
+  "verses": [
+    {
+      "lines": [
+        "All glory to God, and peace upon earth,",
+        "Be published abroad at Jesus’s birth;",
+        "The forfeited favor of Heaven we find",
+        "Restored in the Savior and friend of mankind."
+      ]
+    },
+    {
+      "lines": [
+        "Then let us behold Messiah the Lord,",
+        "By prophets foretold, by angels adored;",
+        "Our God’s incarnation with angels proclaim,",
+        "And publish salvation in Jesus’s name."
+      ]
+    },
+    {
+      "lines": [
+        "Our newly born king by faith we have seen",
+        "And joyfully sing His goodness to men,",
+        "That all men may wonder at what we impart,",
+        "And thankfully ponder His love in their heart."
+      ]
+    },
+    {
+      "lines": [
+        "What moved the Most High so greatly to stoop?",
+        "He comes from the sky our souls to lift up;",
+        "That sinners forgiven, might sinless return",
+        "To God and to Heaven; their maker is born."
+      ]
+    },
+    {
+      "lines": [
+        "Immanuel’s love let sinners confess,",
+        "Who comes from above, to bring us His peace;",
+        "Let every believer His mercy adore,",
+        "And praise Him forever, when time is no more."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:AllGloryToGod"
+}

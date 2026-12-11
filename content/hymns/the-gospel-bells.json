@@ -1,0 +1,86 @@
+{
+  "title": "The Gospel Bells",
+  "tune": "the-gospel-bells",
+  "text": [
+    {
+      "name": "Samuel Wesley Martin",
+      "born": 1839,
+      "died": 1926,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "The Gospel Bells in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Samuel Wesley Martin, in print by 1894. The tune, THE GOSPEL BELLS, is by Samuel Wesley Martin (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The Gos-pel bells are ring-ing, O-ver land, from sea to sea: Bless-èd news of free sal-va-tion Do they of-fer you and me. \"For God so loved the world That His on-ly Son He gave; Who-so-e’er be-liev-eth in Him Ev-er-last-ing life shall have.\" Gos-pel bells, how they ring; O-ver land from sea to sea; Gos-pel bells free-ly bring Bless-èd news to_ you and me.",
+  "verses": [
+    {
+      "lines": [
+        "The Gospel bells are ringing,",
+        "Over land, from sea to sea:",
+        "Blessèd news of free salvation",
+        "Do they offer you and me.",
+        "\"For God so loved the world",
+        "That His only Son He gave;",
+        "Whosoe’er believeth in Him",
+        "Everlasting life shall have.\""
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Gospel bells, how they ring;",
+        "Over land from sea to sea;",
+        "Gospel bells freely bring",
+        "Blessèd news to you and me."
+      ]
+    },
+    {
+      "lines": [
+        "The Gospel bells invite us",
+        "To a feast prepared for all;",
+        "Do not slight the invitation,",
+        "Nor reject the gracious call.",
+        "\"I am the Bread of life;",
+        "Eat of Me, thou hungry soul;",
+        "Though your sins be red as crimson,",
+        "They shall be as white as wool.\""
+      ]
+    },
+    {
+      "lines": [
+        "The Gospel bells give warning,",
+        "As they sound from day to day,",
+        "Of the fate which doth await them",
+        "Who forever will delay.",
+        "\"Escape ye, for thy life;",
+        "Tarry not in all the plain,",
+        "Nor behind thee look, oh, never,",
+        "Lest thou be consumed in pain.\""
+      ]
+    },
+    {
+      "lines": [
+        "The Gospel bells are joyful,",
+        "As they echo far and wide,",
+        "Bearing notes of perfect pardon,",
+        "Through a Savior crucified.",
+        "\"Good tidings of great joy",
+        "To all people do I bring,",
+        "Unto you is born a Savior,",
+        "Which is Christ the Lord and King.\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheGospelBells",
+  "textPublishedBy": true
+}

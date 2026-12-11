@@ -1,0 +1,77 @@
+{
+  "title": "When My Life Work Is Ended",
+  "tune": "my-savior-first-of-all",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1890)"
+    }
+  ],
+  "textPublished": 1890,
+  "description": "When My Life Work Is Ended in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, first published in 1890. The tune, MY SAVIOR FIRST OF ALL, is by John Robson Sweney (1896). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "When my life work is end-ed, And I cross the swell-ing tide, When the bright and glor-ious morn-ing I shall see; I shall know my Re-deem-er When I reach the oth-er side, And His smile will be the first to wel-come me. I shall know Him, I shall know Him, And re-deemed by His side_ I shall stand, I shall know_ Him, I shall know Him, By the print of the nails_ in His hand.",
+  "verses": [
+    {
+      "lines": [
+        "When my life work is ended,",
+        "And I cross the swelling tide,",
+        "When the bright and glorious morning I shall see;",
+        "I shall know my Redeemer",
+        "When I reach the other side,",
+        "And His smile will be the first to welcome me."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "I shall know Him, I shall know Him,",
+        "And redeemed by His side I shall stand,",
+        "I shall know Him, I shall know Him,",
+        "By the print of the nails in His hand."
+      ]
+    },
+    {
+      "lines": [
+        "Oh, the soul thrilling rapture",
+        "When I view His blessèd face,",
+        "And the luster of His kindly beaming eye;",
+        "How my full heart will praise Him",
+        "For the mercy, love and grace,",
+        "That prepare for me a mansion in the sky."
+      ]
+    },
+    {
+      "lines": [
+        "Oh, the dear ones in glory,",
+        "How they beckon me to come,",
+        "And our parting at the river I recall;",
+        "To the sweet vales of Eden",
+        "They will sing my welcome home;",
+        "But I long to meet my Savior first of all."
+      ]
+    },
+    {
+      "lines": [
+        "Through the gates to the city",
+        "In a robe of spotless white,",
+        "He will lead me where no tears will ever fall;",
+        "In the glad song of ages",
+        "I shall mingle with delight;",
+        "But I long to meet my Savior first of all."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:MySaviorFirstOfAll"
+}

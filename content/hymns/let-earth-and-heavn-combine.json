@@ -1,0 +1,91 @@
+{
+  "title": "Let Earth and Heav'n Combine",
+  "tune": "st-john-parish-choir",
+  "text": [
+    {
+      "name": "Charles Wesley",
+      "born": 1707,
+      "died": 1788,
+      "role": "Words (1745)"
+    }
+  ],
+  "textPublished": 1745,
+  "description": "Let Earth and Heav'n Combine in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Wesley, first published in 1745. The tune, ST JOHN, is by William H. Havergal (1927). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Let earth and Heav'n com-bine, An-gels and men a-gree, To praise in songs di-vine In-car-nate De-i-ty, Our God con-tract-ed to a span, In-com-pre-hens-ib-ly made man.",
+  "verses": [
+    {
+      "lines": [
+        "Let earth and Heav'n combine,",
+        "Angels and men agree,",
+        "To praise in songs divine",
+        "Incarnate Deity,",
+        "Our God contracted to a span,",
+        "Incomprehensibly made man."
+      ]
+    },
+    {
+      "lines": [
+        "He laid His glory by,",
+        "And wrapped Himself in clay;",
+        "Unmarked by human eye,",
+        "The latent Godhead lay;",
+        "An infant child He here became,",
+        "And bore the loved Immanuel’s name."
+      ]
+    },
+    {
+      "lines": [
+        "See in that Infant’s face",
+        "The depths of deity,",
+        "And labor while you gaze",
+        "To sound the mystery:",
+        "If it is vain then gaze no more,",
+        "But fall, and silently adore."
+      ]
+    },
+    {
+      "lines": [
+        "Unsearchable the love",
+        "That hath the Savior brought,",
+        "The grace is far above",
+        "Both men or angels’ thought:",
+        "Suffice for us that God, we know,",
+        "Our God, is manifest below."
+      ]
+    },
+    {
+      "lines": [
+        "In flesh He doth appear,",
+        "Widest extremes align;",
+        "To bring our vileness near,",
+        "Yet grant us the divine:",
+        "That we the life of God shall know,",
+        "For God is manifest below."
+      ]
+    },
+    {
+      "lines": [
+        "Made perfect first in love,",
+        "And sanctified by grace,",
+        "We’ll join Him up above,",
+        "And see His glorious face:",
+        "His love shall then be fully shown,",
+        "Man shall be lost in God alone."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:LetEarthAndHeavnCombine"
+}

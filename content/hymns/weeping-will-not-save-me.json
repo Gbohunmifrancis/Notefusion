@@ -1,0 +1,74 @@
+{
+  "title": "Weeping Will Not Save Me",
+  "tune": "none-but-jesus",
+  "text": [
+    {
+      "name": "Robert Lowry",
+      "born": 1826,
+      "died": 1899,
+      "role": "Words (1868)"
+    }
+  ],
+  "textPublished": 1868,
+  "description": "Weeping Will Not Save Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Robert Lowry, in print by 1868. The tune, NONE BUT JESUS, is by Robert Lowry (1868). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Weep-ing will not save me; Though my face were bathed in tears, That could not al-lay my fears, Could not wash the sins of years; Weep-ing will not save me. Je-sus wept and died for me; Je-sus suf-fered on the tree; Je-sus waits to make me free; He a-lone can save me.",
+  "verses": [
+    {
+      "lines": [
+        "Weeping will not save me;",
+        "Though my face were bathed in tears,",
+        "That could not allay my fears,",
+        "Could not wash the sins of years;",
+        "Weeping will not save me."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Jesus wept and died for me;",
+        "Jesus suffered on the tree;",
+        "Jesus waits to make me free;",
+        "He alone can save me."
+      ]
+    },
+    {
+      "lines": [
+        "Working will not save me;",
+        "Purest deeds that I can do,",
+        "Holiest thoughts and feelings, too,",
+        "Cannot form my soul anew;",
+        "Working will not save me."
+      ]
+    },
+    {
+      "lines": [
+        "Waiting will not save me;",
+        "Helpless, guilty, lost, I lie;",
+        "In my ear is mercy’s cry;",
+        "If I wait I can but die;",
+        "Waiting will not save me."
+      ]
+    },
+    {
+      "lines": [
+        "Faith in Christ will save me;",
+        "Let me trust Thy weeping Son,",
+        "Trust the work that He has done;",
+        "To His arms, Lord, help me run;",
+        "Faith in Christ will save me;"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NoneButJesus",
+  "textPublishedBy": true
+}

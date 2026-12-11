@@ -1,0 +1,85 @@
+{
+  "title": "On Our Way Rejoicing",
+  "tune": "hermas",
+  "text": [
+    {
+      "name": "John S. B. Monsell",
+      "born": 1811,
+      "died": 1875,
+      "role": "Words (1863)"
+    }
+  ],
+  "textPublished": 1863,
+  "description": "On Our Way Rejoicing in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John S. B. Monsell, first published in 1863. The tune, HERMAS, is by Frances Ridley Havergal (1871). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "On our way re-joi-cing, As we home-ward move, Heark-en to our prais-es, O Thou God of love! Is there grief or sad-ness? Thine it can-not be! Is our sky be-cloud-ed? Clouds are not from Thee! On our way re-joi-cing, As we home-ward move, Heark-en to our prais-es, O Thou God of love!",
+  "verses": [
+    {
+      "lines": [
+        "On our way rejoicing,",
+        "As we homeward move,",
+        "Hearken to our praises,",
+        "O Thou God of love!",
+        "Is there grief or sadness?",
+        "Thine it cannot be!",
+        "Is our sky beclouded?",
+        "Clouds are not from Thee!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "On our way rejoicing,",
+        "As we homeward move,",
+        "Hearken to our praises,",
+        "O Thou God of love!"
+      ]
+    },
+    {
+      "lines": [
+        "If with honesthearted",
+        "Love for God and man,",
+        "Day by day Thou find us",
+        "Doing what we can,",
+        "Thou Who giv'st the seedtime",
+        "Wilt give large increase,",
+        "Crown the head with blessings,",
+        "Fill the heart with peace."
+      ]
+    },
+    {
+      "lines": [
+        "On our way rejoicing",
+        "Gladly let us go;",
+        "Conquered hath our Leader!",
+        "Vanquished is our foe!",
+        "Christ without, our safety;",
+        "Christ within, our joy;",
+        "Who, if we be faithful,",
+        "Can our hope destroy?"
+      ]
+    },
+    {
+      "lines": [
+        "Unto God the Father",
+        "Joyful songs we sing;",
+        "Unto God the Savior",
+        "Thankful hearts we bring;",
+        "Unto God the Spirit",
+        "Bow we and adore,",
+        "On our way rejoicing",
+        "Now and evermore."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OnOurWayRejoicing"
+}
