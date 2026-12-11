@@ -1166,3 +1166,11 @@ def test_shipped_cut_model_matches_the_features():
     assert m["features"] == list(vocal.CUT_FEATURES)
     assert len(m["weights"]) == len(m["mean"]) == len(m["scale"]) == len(vocal.CUT_FEATURES)
     assert 0.0 < m["threshold"] < 1.0
+
+
+def test_shipped_cut_model_loads_when_switched_on(monkeypatch):
+    monkeypatch.setenv("NF_SONG_CUT_MODEL", "1")
+    monkeypatch.setattr(vocal, "_CUT_MODEL_READ", False)
+    monkeypatch.setattr(vocal, "_CUT_MODEL", None)
+    m = vocal._cut_model()
+    assert m is not None and m["weights"].shape == (len(vocal.CUT_FEATURES),)

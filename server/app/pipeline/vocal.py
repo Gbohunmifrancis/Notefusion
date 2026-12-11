@@ -924,9 +924,15 @@ def _cut_model() -> dict | None:
             path = Path(__file__).resolve().parent.parent / "data" / "cut_model.json"
             try:
                 m = json.loads(path.read_text(encoding="utf-8"))
-                m = {k: np.asarray(v, dtype=float) if isinstance(v, list) else v for k, v in m.items()}
+                for key in ("mean", "scale", "weights"):
+                    m[key] = np.asarray(m[key], dtype=float)
+                if list(m["features"]) != list(CUT_FEATURES):
+                    raise ValueError("the cut model was fitted on other features")
                 _CUT_MODEL = m
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError) as e:
+                import logging
+
+                logging.getLogger(__name__).warning("NF_SONG_CUT_MODEL is on but %s could not be read: %s", path, e)
                 _CUT_MODEL = None
     return _CUT_MODEL
 
