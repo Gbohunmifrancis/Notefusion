@@ -223,7 +223,9 @@ def known_word_starts(times: Sequence[float] | None) -> Iterator[None]:
 # no shallower than HEARD_DIP_RATIO of its flanks and carries a fresh attack (``_onset_cue``), the cue a vibrato's
 # ripple lacks; none there, no cut.  CSD dev (23 takes): repeats written as one note 349 -> 292 of 744, notes.f1
 # 0.786 -> 0.793, precision 0.838 -> 0.821, recall 0.749 -> 0.775, f1 with lengths 0.551 -> 0.577, 14 takes up and
-# 9 down.  ``NF_SONG_HEARD_CUTS=1`` turns it on (off until the held-out half is measured).
+# 9 down; the held-out test half (24 takes): repeats as one note 433 -> 362 of 1,035, notes.f1 0.785 -> 0.787,
+# precision 0.824 -> 0.805, recall 0.755 -> 0.775, 11 takes up and 12 down.  Off (the owner's call, 11 Dec 2026):
+# fewer stretched notes, as many stray ones, and the notes waiting for the words.  ``NF_SONG_HEARD_CUTS=1`` turns it on.
 HEARD_WORD_LATE_SEC = 0.06
 HEARD_WORD_REACH_SEC = 0.15
 HEARD_DIP_RATIO = 0.95

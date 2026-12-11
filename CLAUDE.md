@@ -557,7 +557,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   songs not run; most of what stays merged, a "ye ye" whose dips are no deeper than the note's other dips or are none, has
   no cue in level, flux or voicing; a learned cut model over 14 such measurements, `NF_SONG_CUT_MODEL=1`,
   `app/data/cut_model.json`, `python -m tests.accuracy.cut_model`, is built and off: it ranks dips held out at AUC 0.79
-  but keeps only 15 more of CSD dev's 744 repeats and moves no sheet, docs/ENGINE_ACCURACY_IDEAS.md),
+  but keeps only 15 more of CSD dev's 744 repeats and moves no sheet, docs/ENGINE_ACCURACY_IDEAS.md; Whisper's heard word starts cutting at a dip with an attack near them,
+  `vocal.heard_word_starts`, `NF_SONG_HEARD_CUTS=1`, is built and off: CSD test half repeats as one note 433 -> 362 of
+  1,035 but notes.f1 0.785 -> 0.787, as many stray notes, and the notes wait for the words),
   and its notes more than `GHOST_BELOW_SEMITONES` (15) under the line's median dropped before the scale fit (`vocal.drop_ghosts`:
   pyin on a sixth of the voice, or the band; no sung line in the song sets goes an octave under its median),
   and a run of at most 3 notes jumping more than `FOLD_FROM_SEMITONES` (10.5) away from the notes either side, both the

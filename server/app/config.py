@@ -451,8 +451,8 @@ class Settings:
     @property
     def song_heard_cuts(self) -> bool:
         """Cut a song singer's note held on one pitch where a word Whisper heard starts at a level dip with an attack
-        (``vocal.heard_word_starts``): the notes wait for the words.  Off until the held-out half of the studio songs
-        is measured; ``NF_SONG_HEARD_CUTS=1`` turns it on."""
+        (``vocal.heard_word_starts``): the notes wait for the words.  Off: on the held-out studio songs it wrote fewer
+        repeats as one note but as many stray notes (notes.f1 0.785 -> 0.787); ``NF_SONG_HEARD_CUTS=1`` turns it on."""
         return os.getenv("NF_SONG_HEARD_CUTS", "0").strip().lower() not in ("0", "false", "no")
 
     @property
