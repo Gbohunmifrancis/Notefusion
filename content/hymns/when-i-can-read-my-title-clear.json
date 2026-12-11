@@ -1,0 +1,76 @@
+{
+  "title": "When I Can Read My Title Clear",
+  "tune": "pisgah-freehymns",
+  "text": [
+    {
+      "name": "Isaac Watts",
+      "born": 1674,
+      "died": 1748,
+      "role": "Words (1707)"
+    }
+  ],
+  "textPublished": 1707,
+  "description": "When I Can Read My Title Clear in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Isaac Watts, first published in 1707. The tune, PISGAH, is by Joseph C. Lowry (1817). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "When I can read_ my_ ti-tle clear_ To_ man-sions in_ the_ skies, I_ bid fare-well to_ ev-'ry fear, And_ wipe my_ weep-ing eyes. And wipe my weep_-ing_ eyes,___ And_ wipe my weep_-ing_ eyes I_ bid fare-well to_ ev-'ry fear, And_ wipe my_ weep-ing eyes.",
+  "verses": [
+    {
+      "lines": [
+        "When I can read my title clear",
+        "To mansions in the skies,",
+        "I bid farewell to ev'ry fear,",
+        "And wipe my weeping eyes.",
+        "And wipe my weeping eyes,",
+        "And wipe my weeping eyes",
+        "I bid farewell to ev'ry fear,",
+        "And wipe my weeping eyes."
+      ]
+    },
+    {
+      "lines": [
+        "Should earth against my soul engage,",
+        "And hellish darts be hurled,",
+        "Then I can smile at Satan’s rage,",
+        "And face a frowning world.",
+        "And face a frowning world,",
+        "And face a frowning world,",
+        "Then I can smile at Satan’s rage,",
+        "And face a frowning world."
+      ]
+    },
+    {
+      "lines": [
+        "Let cares, like a wild deluge come,",
+        "And storms of sorrow fall!",
+        "May I but safely reach my home,",
+        "My God, my heav’n, my all.",
+        "My God, my heav’n, my all,",
+        "My God, my heav’n, my all,",
+        "May I but safely reach my home,",
+        "My God, my heav’n, my all."
+      ]
+    },
+    {
+      "lines": [
+        "There shall I bathe my weary soul",
+        "In seas of heav’nly rest,",
+        "And not a wave of trouble roll,",
+        "Across my peaceful breast.",
+        "Across my peaceful breast,",
+        "Across my peaceful breast,",
+        "And not a wave of trouble roll",
+        "Across my peaceful breast."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain by its dates: everyone who wrote the words and the tune died before 1955 and both were published before 1929. The score's header (the Cyber Hymnal's transcription) states no terms of its own; the repository it comes from carries no licence file.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhenICanReadMyTitleClear"
+}

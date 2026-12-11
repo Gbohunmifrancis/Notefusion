@@ -1,0 +1,91 @@
+{
+  "title": "It Passeth Knowledge",
+  "tune": "it-passeth-knowledge",
+  "text": [
+    {
+      "name": "Mary Shekleton",
+      "born": 1827,
+      "died": 1883,
+      "role": "Words (1875)"
+    }
+  ],
+  "textPublished": 1875,
+  "description": "It Passeth Knowledge in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Shekleton, first published in 1875. The tune, IT PASSETH KNOWLEDGE, is by Ira David Sankey (1875). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "It pass-eth knowl-edge, that dear love of Thine! My Je-sus! Sav-ior! yet this soul of mine Would of that love, in all its depth and length, Its height and breadth, and ev-er-last-ing strength Know more and more.",
+  "verses": [
+    {
+      "lines": [
+        "It passeth knowledge, that dear love of Thine!",
+        "My Jesus! Savior! yet this soul of mine",
+        "Would of that love, in all its depth and length,",
+        "Its height and breadth, and everlasting strength",
+        "Know more and more."
+      ]
+    },
+    {
+      "lines": [
+        "It passeth telling! that dear love of Thine!",
+        "My Jesus! Savior! yet these lips of mine",
+        "Would fain proclaim to sinners far and near",
+        "A love which can remove all guilty fear,",
+        "And love beget."
+      ]
+    },
+    {
+      "lines": [
+        "It passeth praises! that dear love of Thine!",
+        "My Jesus! Savior yet this heart of mine",
+        "Would sing a love so rich, so full, so free,",
+        "Which brought an undone sinner, such as me,",
+        "Right home to God."
+      ]
+    },
+    {
+      "lines": [
+        "But though I cannot tell, or sing, or know,",
+        "The fullness of Thy love while here below,",
+        "My empty vessel I may freely bring:",
+        "O Thou, who art of love the living spring,",
+        "My vessel fill."
+      ]
+    },
+    {
+      "lines": [
+        "I am an empty vessel; not one thought,",
+        "Or look of love I ever to Thee brought;",
+        "Yet I may come, and come again to Thee,",
+        "With this the empty sinner’s only plea",
+        "Thou lovest me!"
+      ]
+    },
+    {
+      "lines": [
+        "Oh! fill me Jesus Savior with Thy love;",
+        "Lead, lead me to the living fount above!",
+        "Thither may I in simple faith draw nigh",
+        "And never to another fountain fly,",
+        "But unto Thee."
+      ]
+    },
+    {
+      "lines": [
+        "And when my Jesus face to face I see,",
+        "When at His lofty throne I bow the knee,",
+        "Then of His love, in all its breadth and length,",
+        "Its height and depth, its everlasting strength,",
+        "My soul shall sing."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ItPassethKnowledge"
+}

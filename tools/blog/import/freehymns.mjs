@@ -101,8 +101,28 @@ export function parseWords(text) {
 
 /** A line with its syllable hyphens: the syllables ("Bright-en the cor-ner" → [Bright, en, the, cor, ner]) and the plain line. */
 const BREAK = /(?<=[\p{L}'’])[-=](?=[\p{L}'’])/u;
-const syllablesOf = (line) => line.split(/\s+/).filter(Boolean).flatMap((w) => w.split(BREAK));
-const plainLine = (line) => line.replace(new RegExp(BREAK.source, "gu"), "").replace(/\s+/g, " ").trim();
+/**
+ * "=" or "_" after a syllable ("The= em-blem", "O_ safe", "Long__") is sung over one more note each, a slur: the next
+ * placeholder is held. "_" inside a word ("lov_est", "Temp_ta-tions") does the same and the word goes on. ("=" between
+ * two letters stays a plain break, as it also joins two words where the file has lost a space.)
+ */
+const SLUR = /(?<=[\p{L}'’.,;:!?])_+(?=[\p{L}'’])|(?<=[\p{L}'’.,;:!?])[=_]+(?=\s|$)/gu;
+/** One word's syllables: {t, joins, extra}, extra the notes it is slurred over. */
+const wordSyllables = (w) => {
+  const out = [];
+  for (const piece of w.split(BREAK)) {
+    const parts = piece.split(/(_+)(?=[\p{L}'’])/u);
+    for (let i = 0; i < parts.length; i += 2) {
+      const m = /^(.*?)([=_]*)$/u.exec(parts[i]);
+      out.push({ t: m[1], joins: true, extra: (m[2] || "").length + (parts[i + 1] || "").length });
+    }
+  }
+  out[out.length - 1].joins = false;
+  return out;
+};
+const lineSyllables = (line) => line.split(/\s+/).filter(Boolean).flatMap(wordSyllables);
+const syllablesOf = (line) => lineSyllables(line).map((x) => x.t);
+const plainLine = (line) => line.replace(/~/g, " ").replace(SLUR, "").replace(new RegExp(BREAK.source, "gu"), "").replace(/\s+/g, " ").trim();
 
 /** The score: header fields, the first voice's music lines joined, and its lyric placeholder tokens grouped by letter. */
 export function parseScore(text) {
@@ -259,14 +279,24 @@ export function convertPair({ base, words, score, known, today, years = {} }) {
     under.push(...b.lines); next += b.lines.length;
   }
   if (next !== L) return { skip: `the tune has ${L} lines of words, verse 1 ${verse1.lines.length}${refrain ? ` and the refrain ${refrain.lines.length}` : ""}` };
+  // Two words on one note ("man-y~a") would print as "‿", which the PDF's font does not have.
+  if (under.some((l) => l.includes("~"))) return { skip: "an elision (two words on one note) in the sung lines" };
   const wLines = [];
   for (let i = 0; i < L; i++) {
-    const syl = syllablesOf(under[i]);
-    if (syl.length !== s.lyricLines[i].holds.length) return { skip: `line ${i + 1} (“${plainLine(under[i]).slice(0, 40)}”) has ${syl.length} syllables for ${s.lyricLines[i].holds.length} placeholders` };
-    // A syllable ends a word when the next token is a new word; "_" after it holds the note over the next.
-    const words2 = under[i].split(/\s+/).filter(Boolean).map((x) => x.split(BREAK));
-    const flat = words2.flatMap((ws) => ws.map((t, j) => ({ t, joins: j < ws.length - 1 })));
-    wLines.push(flat.map((x, j) => `${x.t.replace(/_/g, "")}${x.joins ? "-" : ""}${s.lyricLines[i].holds[j] ? " " + "_".repeat(s.lyricLines[i].holds[j]).split("").join(" ") : ""}`).join(" "));
+    const syl = lineSyllables(under[i]);
+    const holds = s.lyricLines[i].holds;
+    const wanted = syl.reduce((n, x) => n + 1 + x.extra, 0);
+    if (wanted !== holds.length) return { skip: `line ${i + 1} (“${plainLine(under[i]).slice(0, 40)}”) has ${wanted} syllables for ${holds.length} placeholders` };
+    // A syllable ends a word when the next token is a new word; "_" after it holds the note over the next. A slurred
+    // syllable's extra placeholders are held notes ("_") too, each with its own holds from the score.
+    const held = (p) => (holds[p] ? " " + "_".repeat(holds[p]).split("").join(" ") : "");
+    const out = [];
+    let p = 0;
+    for (const x of syl) {
+      out.push(`${x.t.replace(/_/g, "")}${x.joins ? "-" : ""}${held(p)}`); p++;
+      for (let e = 0; e < x.extra; e++) { out.push(`_${held(p)}`); p++; }
+    }
+    wLines.push(out.join(" "));
   }
 
   // People and years.

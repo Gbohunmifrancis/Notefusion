@@ -1,0 +1,78 @@
+{
+  "title": "Home, Bright Home!",
+  "tune": "sweet-home",
+  "text": [
+    {
+      "name": "Henry D'Arcy Champney",
+      "born": 1854,
+      "died": 1942,
+      "role": "Words (1903)"
+    }
+  ],
+  "textPublished": 1903,
+  "description": "Home, Bright Home! in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Henry D'Arcy Champney, first published in 1903. The tune, SWEET HOME, is by Henry Rowley Bishop (1829). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "No fu-ture but glo-ry, Lord Je_-sus, have we, How bright is the pros-pect of be_-ing with Thee! O Home_ of all homes, with the Fa_-ther a-bove, O won_-der-ful dwell-ing of in_-fi-nite love! Home, Home,_ bright, bright Home! How bless_-ed the pros-pect, Lord Je_-sus, of Home!",
+  "verses": [
+    {
+      "lines": [
+        "No future but glory, Lord Jesus, have we,",
+        "How bright is the prospect of being with Thee!",
+        "O Home of all homes, with the Father above,",
+        "O wonderful dwelling of infinite love!",
+        "Home, Home, bright, bright Home!",
+        "How blessed the prospect, Lord Jesus, of Home!"
+      ]
+    },
+    {
+      "lines": [
+        "The path to the glory would seem to be long",
+        "If Thou didst not cheer us and lead us in song;",
+        "Whatever the suff’rings we meet on the road,",
+        "Our future is glory, our home is with God.",
+        "Home, Home, bright, bright Home!",
+        "How sweet are the foretastes, Lord Jesus, of Home!"
+      ]
+    },
+    {
+      "lines": [
+        "No future but glory, Lord Jesus, have we,",
+        "For man is in glory already, in Thee;",
+        "The brighter the glory that shines in Thy face,",
+        "The clearer our title to glorry, through grace.",
+        "Home, Home, bright, bright Home!",
+        "Our future is glory, in Thy blessèd Home!"
+      ]
+    },
+    {
+      "lines": [
+        "“This one thing” we'd do, we would press t'ward the goal,",
+        "Thyself, Lord, in glory the prize of our soul;",
+        "Forget what’s behind, for the bright things before,",
+        "Since all they who know Thee would know Thee still more.",
+        "Home, Home, bright, bright Home!",
+        "We'd press on to know Thee and reach Thee at Home!"
+      ]
+    },
+    {
+      "lines": [
+        "In heaven alone is our city and state,",
+        "From thence, Lord, as Savior, Thyself we await",
+        "Our bodies to change, and conform them to Thine,",
+        "That we in Thine image and glory may shine.",
+        "Home, Home, bright, bright Home!",
+        "We soon shal! be with Thee, and like Thee, at Home!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HomeBrightHome"
+}

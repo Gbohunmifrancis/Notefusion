@@ -1,0 +1,64 @@
+{
+  "title": "Nearer, Still Nearer",
+  "tune": "nearer-still-nearer",
+  "text": [
+    {
+      "name": "Lelia Naylor Morris",
+      "born": 1862,
+      "died": 1929,
+      "role": "Words (1898)"
+    }
+  ],
+  "textPublished": 1898,
+  "description": "Nearer, Still Nearer in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Lelia Naylor Morris, first published in 1898. The tune, NEARER, STILL NEARER, is by Lelia Naylor Morris (1898). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Near-er, still near-er, close to Thy heart, Draw me, my Sav-ior, so pre-cious Thou art! Fold me, oh, fold me close to Thy breast. Shel-ter me safe in that Ha-ven of Rest; Shel-ter me safe in that Ha-ven of Rest.",
+  "verses": [
+    {
+      "lines": [
+        "Nearer, still nearer, close to Thy heart,",
+        "Draw me, my Savior, so precious Thou art!",
+        "Fold me, oh, fold me close to Thy breast.",
+        "Shelter me safe in that Haven of Rest;",
+        "Shelter me safe in that Haven of Rest."
+      ]
+    },
+    {
+      "lines": [
+        "Nearer, still nearer, nothing I bring,",
+        "Naught as an off'ring to Jesus, my king;",
+        "Only my sinful, now contrite heart.",
+        "Grant me the cleansing Thy blood doth impart.",
+        "Grant me the cleansing Thy blood doth impart."
+      ]
+    },
+    {
+      "lines": [
+        "Nearer, still nearer, Lord, to be Thine!",
+        "Sin, with its follies, I gladly resign,",
+        "All of its pleasures, pomp and its pride,",
+        "Give me but Jesus, my Lord, crucified.",
+        "Give me but Jesus, my Lord, crucified."
+      ]
+    },
+    {
+      "lines": [
+        "Nearer, still nearer, while life shall last.",
+        "Till safe in glory my anchor is cast;",
+        "Through endless ages ever to be",
+        "Nearer, my Savior, still nearer to Thee;",
+        "Nearer, my Savior, still nearer to Thee!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NearerStillNearer"
+}

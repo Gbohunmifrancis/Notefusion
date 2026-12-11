@@ -1,0 +1,71 @@
+{
+  "title": "The King's Business",
+  "tune": "the-king",
+  "text": [
+    {
+      "name": "Elijah Taylor Cassel",
+      "born": 1849,
+      "died": 1930,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "The King's Business in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Elijah Taylor Cassel, first published in 1902. The tune, THE KING, is by Flora Hamilton Cassel (1909). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I am a stran-ger here, With-in a for-eign land; My home is far a-way, Up-on a gold-en strand; Am-bas-sa-dor to be Of realms be-yond the sea, I’m here on busi-ness for my king. This is the mes-sage that I bring, A mes-sage an-gels fain would sing: Oh, be ye rec-on-ciled, Thus saith my Lord and king, Oh, be ye rec-on-ciled to God.",
+  "verses": [
+    {
+      "lines": [
+        "I am a stranger here,",
+        "Within a foreign land;",
+        "My home is far away,",
+        "Upon a golden strand;",
+        "Ambassador to be",
+        "Of realms beyond the sea,",
+        "I’m here on business for my king."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "This is the message that I bring,",
+        "A message angels fain would sing:",
+        "Oh, be ye reconciled,",
+        "Thus saith my Lord and king,",
+        "Oh, be ye reconciled to God."
+      ]
+    },
+    {
+      "lines": [
+        "This is the King’s command:",
+        "That all men, ev'rywhere,",
+        "Repent and turn away",
+        "From sin’s seductive snare;",
+        "That all who will obey,",
+        "With Him shall reign for aye,",
+        "And that’s my business for my king."
+      ]
+    },
+    {
+      "lines": [
+        "My home is brighter far",
+        "Than Sharon’s rosy plain,",
+        "Eternal life and joy",
+        "Throughout its vast domain;",
+        "My sov'reign bids me tell",
+        "How mortals there may dwell,",
+        "And that’s my business for my king."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheKingsBusiness"
+}

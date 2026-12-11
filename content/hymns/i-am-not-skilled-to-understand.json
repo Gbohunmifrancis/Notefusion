@@ -1,0 +1,68 @@
+{
+  "title": "I Am Not Skilled to Understand",
+  "tune": "greenwell",
+  "text": [
+    {
+      "name": "Dora Greenwell",
+      "born": 1821,
+      "died": 1882,
+      "role": "Words (1873)"
+    }
+  ],
+  "textPublished": 1873,
+  "description": "I Am Not Skilled to Understand in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Dora Greenwell, first published in 1873. The tune, CARRADALE, is by William James Kirkpatrick (1885). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I am not skilled to un-der-stand What God hath willed, what God hath planned; I on-ly know at His right hand Is_ One who is my Sav-ior!",
+  "verses": [
+    {
+      "lines": [
+        "I am not skilled to understand",
+        "What God hath willed, what God hath planned;",
+        "I only know at His right hand",
+        "Is One who is my Savior!"
+      ]
+    },
+    {
+      "lines": [
+        "I take Him at His word indeed;",
+        "Christ died for sinners, this I read;",
+        "For in my heart I find a need",
+        "Of Him to be my Savior!"
+      ]
+    },
+    {
+      "lines": [
+        "That He should leave His place on high",
+        "And come for sinful man to die,",
+        "You count it strange? So once did I,",
+        "Before I knew my Savior!"
+      ]
+    },
+    {
+      "lines": [
+        "And oh, that He fulfilled may see",
+        "The travail of His soul in me,",
+        "And with His work contented be,",
+        "As I with my dear Savior!"
+      ]
+    },
+    {
+      "lines": [
+        "Yea, living, dying, let me bring",
+        "My strength, my solace from this spring;",
+        "That He who lives to be my king",
+        "Once died to be my Savior!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IAmNotSkilledToUnderstand"
+}

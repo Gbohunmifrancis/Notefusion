@@ -1,0 +1,69 @@
+{
+  "title": "Jesus Is Coming!",
+  "tune": "jesus-is-coming",
+  "text": [
+    {
+      "name": "Daniel W. Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "Jesus Is Coming! in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel W. Whittle, first published in 1881. The tune, JESUS IS COMING, is by James McGranahan (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Je-sus is com-ing!_ Sing the glad word! Com-ing for those He re-deemed by His blood, Com-ing to reign as the glo-ri-fied Lord! Je-sus is com-ing a-gain! Je-sus is com-ing, is com-ing a-gain! Je-sus is com-ing a-gain! Shout the glad ti-dings o’er moun-tain and plain! Je-sus is com-ing a-gain!",
+  "verses": [
+    {
+      "lines": [
+        "Jesus is coming! Sing the glad word!",
+        "Coming for those He redeemed by His blood,",
+        "Coming to reign as the glorified Lord!",
+        "Jesus is coming again!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Jesus is coming, is coming again!",
+        "Jesus is coming again!",
+        "Shout the glad tidings o’er mountain and plain!",
+        "Jesus is coming again!"
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is coming! The dead shall arise,",
+        "Loved ones shall meet in a joyful surprise,",
+        "Caught up together to Him in the skies",
+        "Jesus is coming again!"
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is coming! His saints to release;",
+        "Coming to give to the warring earth peace:",
+        "Sinning and sighing, and sorrow shall cease.",
+        "Jesus is coming again."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus is coming! The promise is true;",
+        "Who are the chosen, the faithful, the few,",
+        "Waiting and watching, prepared for review?",
+        "Jesus is coming again!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JesusIsComing"
+}

@@ -1,0 +1,36 @@
+{
+  "title": "Wide, Wide as the Ocean",
+  "tune": "wide-wide-as-the-ocean",
+  "text": [
+    {
+      "name": "Charles Austin Miles",
+      "born": 1868,
+      "died": 1946,
+      "role": "Words (1914)"
+    }
+  ],
+  "textPublished": 1914,
+  "description": "Wide, Wide as the Ocean in Tonic Solfa: the solfa line by line with the words, staff notation, the words, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Austin Miles, first published in 1914. The tune, WIDE, WIDE AS THE OCEAN, is by Charles Austin Miles (1914). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Wide, wide as the o-cean, high as the Heav-en a-bove; Deep, deep as the deep-est sea is my Sav-ior’s love. I, though so un-wor-thy, still am a child of His care; For His Word teach-es me that His love reach-es me ev-'ry-where.",
+  "verses": [
+    {
+      "lines": [
+        "Wide, wide as the ocean, high as the Heaven above;",
+        "Deep, deep as the deepest sea is my Savior’s love.",
+        "I, though so unworthy, still am a child of His care;",
+        "For His Word teaches me that His love reaches me ev'rywhere."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WideWideAsTheOcean"
+}

@@ -1,0 +1,88 @@
+{
+  "title": "I Need Thee, Precious Jesus",
+  "tune": "munich-mendelssohn",
+  "text": [
+    {
+      "name": "Frederick Whitfield",
+      "born": 1829,
+      "died": 1904,
+      "role": "Words (1855)"
+    }
+  ],
+  "textPublished": 1855,
+  "description": "I Need Thee, Precious Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frederick Whitfield, first published in 1855. The tune, MUNICH, is by \"Meiningen Gesangbuch-Buch\" (1693). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I_ need Thee, pre-cious Je-sus, For I am_ full of sin; My_ soul is dark and guilt-y, The flesh still_ wars with-in. I need the cleans-ing foun-tain Where I can al-ways flee, The blood of Christ most pre-cious, The sin-ner’s per-fect plea.",
+  "verses": [
+    {
+      "lines": [
+        "I need Thee, precious Jesus,",
+        "For I am full of sin;",
+        "My soul is dark and guilty,",
+        "The flesh still wars within.",
+        "I need the cleansing fountain",
+        "Where I can always flee,",
+        "The blood of Christ most precious,",
+        "The sinner’s perfect plea."
+      ]
+    },
+    {
+      "lines": [
+        "I need Thee, precious Jesus,",
+        "For I am very poor;",
+        "A stranger and a pilgrim,",
+        "I have no earthly store.",
+        "I need the love of Jesus",
+        "To cheer me on my way,",
+        "To guide my doubting footsteps,",
+        "To be my strength and stay."
+      ]
+    },
+    {
+      "lines": [
+        "I need Thee, precious Jesus,",
+        "I need a friend like Thee,",
+        "A friend to soothe and pity,",
+        "A friend to care for me.",
+        "I need the heart of Jesus",
+        "To feel each anxious care,",
+        "To tell my ev'ry trouble,",
+        "And all my sorrows share."
+      ]
+    },
+    {
+      "lines": [
+        "I need Thee, precious Jesus,",
+        "I need Thee, day by day,",
+        "To fill me with Thy fullness,",
+        "To lead me on my way;",
+        "I need Thy Holy Spirit,",
+        "To teach me what I am,",
+        "To show me more of Jesus,",
+        "To point me to the Lamb."
+      ]
+    },
+    {
+      "lines": [
+        "I need Thee, precious Jesus,",
+        "And hope to see Thee soon,",
+        "Encircled with the rainbow",
+        "And seated on Thy throne.",
+        "There, with Thy blood bought children,",
+        "My joy shall ever be,",
+        "To sing Thy praises, Jesus,",
+        "To gaze, O Lord, on Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:INeedTheePreciousJesus"
+}

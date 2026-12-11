@@ -1,0 +1,73 @@
+{
+  "title": "I’m Waiting for Thee, Lord",
+  "tune": "jewels-freehymns",
+  "text": [
+    {
+      "name": "Hannah K. Burlingham",
+      "born": 1842,
+      "died": 1901,
+      "role": "Words (1884)"
+    }
+  ],
+  "textPublished": 1884,
+  "description": "I’m Waiting for Thee, Lord in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Hannah K. Burlingham, first published in 1884. The tune, JEWELS, is by George Frederick Root (1866). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I’m_ wait-ing for_ Thee, Lord,/:\\n:/ Thy beau-ty to see, Lord; I’m_ wait-ing for_ Thee, for Thy com-ing a-gain. Thou'rt_ gone o-ver there, Lord, A_ place to pre-pare, Lord, Thy_ home I shall share at Thy com-ing a-gain.",
+  "verses": [
+    {
+      "lines": [
+        "I’m waiting for Thee, Lord,/:\\n:/ Thy beauty to see, Lord;",
+        "I’m waiting for Thee, for Thy coming again.",
+        "Thou'rt gone over there, Lord,",
+        "A place to prepare, Lord,",
+        "Thy home I shall share at Thy coming again."
+      ]
+    },
+    {
+      "lines": [
+        "’Mid danger and fear, Lord,/:\\n:/ I’m oft weary here, Lord,",
+        "The day must be near of Thy coming again.",
+        "’Tis all sunshine there, Lord,",
+        "No sighing nor care, Lord,",
+        "But glory so fair at Thy coming again."
+      ]
+    },
+    {
+      "lines": [
+        "Whilst Thou art away, Lord,/:\\n:/ I stumble and stray, Lord;",
+        "Oh! hasten the day of Thy coming again.",
+        "This is not my rest, Lord,",
+        "A pilgrim confessed, Lord,",
+        "I wait to be blest at Thy coming again."
+      ]
+    },
+    {
+      "lines": [
+        "Our loved ones before, Lord,/:\\n:/ Their troubles are o’er, Lord,",
+        "I’ll meet them once more at Thy coming again;",
+        "Thy blood was the sign, Lord,",
+        "That marked them as Thine, Lord,",
+        "And brightly they’ll shine at Thy coming again."
+      ]
+    },
+    {
+      "lines": [
+        "E'en now let my ways, Lord,/:\\n:/ Be bright with Thy praise, Lord;",
+        "For brief are the days ’ere Thy coming again.",
+        "I’m waiting for Thee, Lord,",
+        "Thy beauty to see, Lord,",
+        "No triumph for me like Thy coming again."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ImWaitingForTheeLord"
+}

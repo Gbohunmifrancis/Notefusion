@@ -1,0 +1,77 @@
+{
+  "title": "Praise the Lamb",
+  "tune": "hold-the-fort-freehymns",
+  "text": [
+    {
+      "name": "Henry D'Arcy Champney",
+      "born": 1854,
+      "died": 1942,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "Praise the Lamb in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Henry D'Arcy Champney, first published in 1902. The tune, HOLD THE FORT, is by Philip Paul Bliss (1870). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Bless-èd Lord, our hal-le-lu-jahs Now to Thee we raise. Nev-er could we ful-ly ut-ter All Thy worth and praise! Praise the Lamb, for He is wor-thy! Sweet e-ter-nal strain. Hal-le-lu-jah! Hal-le-lu-jah! Praise the Lord! A-men.",
+  "verses": [
+    {
+      "lines": [
+        "Blessèd Lord, our hallelujahs",
+        "Now to Thee we raise.",
+        "Never could we fully utter",
+        "All Thy worth and praise!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Praise the Lamb, for He is worthy!",
+        "Sweet eternal strain.",
+        "Hallelujah! Hallelujah!",
+        "Praise the Lord! Amen."
+      ]
+    },
+    {
+      "lines": [
+        "Praise the Lamb! Yes, Thou art worthy,",
+        "Who didst shed Thy blood",
+        "To redeem Thy saints, and make us",
+        "Kings and priests to God!"
+      ]
+    },
+    {
+      "lines": [
+        "Yes! we praise Thee, for Thou lov'st us;",
+        "And we bless Thee, Lord,",
+        "For Thy ceaseless intercession,",
+        "And Thy precious Word."
+      ]
+    },
+    {
+      "lines": [
+        "Hallelujah! Thou, Lord Jesus,",
+        "Canst not cease to love;",
+        "Thine we are and Thine forever,",
+        "One with Thee above."
+      ]
+    },
+    {
+      "lines": [
+        "Praise the Lord! Yes, hallelujah!",
+        "Who would hush the song?",
+        "Join with saints from ev'ry nation",
+        "Ev'ry tribe and tongue."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:PraiseTheLamb"
+}

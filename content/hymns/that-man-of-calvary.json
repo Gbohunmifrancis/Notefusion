@@ -1,0 +1,69 @@
+{
+  "title": "That Man of Calvary",
+  "tune": "that-man-of-calvary",
+  "text": [
+    {
+      "name": "Manie Payne Ferguson",
+      "born": 1850,
+      "died": 1932,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "That Man of Calvary in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Manie Payne Ferguson, first published in 1894. The tune, THAT MAN OF CALVARY, is by Manie Payne Ferguson (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Fair-est of all the earth be-side, Chief-est of all un-to Thy bride, Full-ness di-vine in Thee I see, Beau-ti-ful Man of Cal-va-ry! That Man of Cal-va-ry Has won my heart from me, And died to set me free, Blest Man of Cal-va-ry!",
+  "verses": [
+    {
+      "lines": [
+        "Fairest of all the earth beside,",
+        "Chiefest of all unto Thy bride,",
+        "Fullness divine in Thee I see,",
+        "Beautiful Man of Calvary!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "That Man of Calvary",
+        "Has won my heart from me,",
+        "And died to set me free,",
+        "Blest Man of Calvary!"
+      ]
+    },
+    {
+      "lines": [
+        "Granting the sinner life and peace,",
+        "Granting the captive sweet release,",
+        "Shedding His blood to make us free,",
+        "Merciful Man of Calvary!"
+      ]
+    },
+    {
+      "lines": [
+        "Giving the gifts obtained for men,",
+        "Pouring out love beyond our ken,",
+        "Giving us spotless purity,",
+        "Bountiful Man of Calvary!"
+      ]
+    },
+    {
+      "lines": [
+        "Comfort of all my earthly way,",
+        "Jesus I’ll meet Thee some sweet day;",
+        "Center of glory Thee I’ll see,",
+        "Wonderful Man of Calvary!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ThatManOfCalvary"
+}

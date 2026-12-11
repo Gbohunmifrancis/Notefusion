@@ -1,0 +1,24 @@
+{
+  "name": "NEARER, STILL NEARER",
+  "music": [
+    {
+      "name": "Lelia Naylor Morris",
+      "born": 1862,
+      "died": 1929,
+      "role": "Music (1898)"
+    }
+  ],
+  "musicPublished": 1898,
+  "key": "Db major",
+  "time": "4/4",
+  "tempo": 125,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "F4:2 F4:1 F4:1 | Ab4:2 Ab4:2 | Db4:2 Gb4:1 Gb4:1 | F4:3 r:1 | Bb4:2 Bb4:1 Bb4:1 | Ab4:2 F4:1 F4:1 | F4:2 Eb4:1 Eb4:1 | Eb4:3 r:1 | F4:2 F4:1 F4:1 | Ab4:2 Ab4:2 | Bb4:2 C5:1 Db5:1 | C5:3 r:1 | Db5:2 C5:1 Bb4:1 | Ab4:2 F4:1 Ab4:1 | Ab4:2 Ab4:1.5 Gb4:.5 | F4:3 r:1 | Bb4:2 C5:1 Db5:1 | Db5:2 Db4:1 Eb4:1 | F4:2 F4:1.5 Eb4:.5 | Db4:3 r:1",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/n/NearerStillNearer.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

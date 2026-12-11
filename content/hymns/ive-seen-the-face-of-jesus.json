@@ -1,0 +1,97 @@
+{
+  "title": "I’ve Seen the Face of Jesus",
+  "tune": "wondrous-sight",
+  "text": [
+    {
+      "name": "W. Spencer Walton",
+      "born": 1850,
+      "died": 1906,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "I’ve Seen the Face of Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by W. Spencer Walton, first published in 1902. The tune, WONDROUS SIGHT, is by Daniel Brink Towner (1902). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I’ve seen the face of Je-sus, He smiled in love on me; It filled my heart with rap-ture, My soul with ec-sta-sy. The scars of deep-est an-guish Were lost in glo-ry bright; I’ve seen the face of Je-sus, It was a won-drous sight! Oh! glor-ious face of beau-ty, Oh, gen-tle touch of care; If here it is so bless-èd, What will it be up there?",
+  "verses": [
+    {
+      "lines": [
+        "I’ve seen the face of Jesus,",
+        "He smiled in love on me;",
+        "It filled my heart with rapture,",
+        "My soul with ecstasy.",
+        "The scars of deepest anguish",
+        "Were lost in glory bright;",
+        "I’ve seen the face of Jesus,",
+        "It was a wondrous sight!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh! glorious face of beauty,",
+        "Oh, gentle touch of care;",
+        "If here it is so blessèd,",
+        "What will it be up there?"
+      ]
+    },
+    {
+      "lines": [
+        "And since I’ve seen His beauty",
+        "All else I count but loss;",
+        "The world, its fame and pleasure,",
+        "Is now to me but dross;",
+        "His light dispelled my darkness,",
+        "His smile was, oh, so sweet!",
+        "I’ve seen the face of Jesus,",
+        "I can but kiss His feet."
+      ]
+    },
+    {
+      "lines": [
+        "I’ve heard the voice of Jesus,",
+        "He told me of His love;",
+        "And called me His own treasure,",
+        "His undefiled, His dove.",
+        "It came like softest music",
+        "Across an ocean calm,",
+        "And seemed to play so sweetly",
+        "Some wondrous holy psalm."
+      ]
+    },
+    {
+      "lines": [
+        "I felt the hand of Jesus,",
+        "My brow it throbbed with care;",
+        "He placed it there so softly,",
+        "And whispered Do not fear.",
+        "Like clouds before the sunshine,",
+        "My cares have rolled away;",
+        "I’m sitting in His presence,",
+        "It is a cloudless day."
+      ]
+    },
+    {
+      "lines": [
+        "I know He’s coming shortly",
+        "To take us all above;",
+        "We’ll sing redemption’s story",
+        "The story of His love;",
+        "We’ll hear His voice of music,",
+        "We’ll feel His hand of care;",
+        "He’ll never rest, He says so,",
+        "Until He has us there."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IveSeenTheFaceOfJesus"
+}

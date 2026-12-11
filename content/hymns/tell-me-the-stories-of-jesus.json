@@ -1,0 +1,100 @@
+{
+  "title": "Tell Me the Stories of Jesus",
+  "tune": "tell-me-the-stories-of-jesus",
+  "text": [
+    {
+      "name": "William Henry Parker",
+      "born": 1845,
+      "died": 1929,
+      "role": "Words (1885)"
+    }
+  ],
+  "textPublished": 1885,
+  "description": "Tell Me the Stories of Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William Henry Parker, first published in 1885. The tune, TELL ME THE STORIES OF JESUS, is by Frederic Arthur Challinor (1903). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Tell me the sto-ries of Je-sus I love to hear; Things I would ask Him to tell me If He were here; Scenes by the way-side, Tales of the sea,_ Sto-ries of Je-sus, tell them to me.",
+  "verses": [
+    {
+      "lines": [
+        "Tell me the stories of Jesus",
+        "I love to hear;",
+        "Things I would ask Him to tell me",
+        "If He were here;",
+        "Scenes by the wayside,",
+        "Tales of the sea,",
+        "Stories of Jesus,",
+        "tell them to me."
+      ]
+    },
+    {
+      "lines": [
+        "First let me hear how the children",
+        "Stood round His knee,",
+        "And I shall fancy His blessing",
+        "Resting on me;",
+        "Words full of kindness,",
+        "Deeds full of grace,",
+        "All in the love light",
+        "of Jesus’ face."
+      ]
+    },
+    {
+      "lines": [
+        "Tell me, in accents of wonder,",
+        "How rolled the sea,",
+        "Tossing the boat in a tempest",
+        "On Galilee;",
+        "And how the Maker,",
+        "Ready and kind,",
+        "Chided the billows,",
+        "And hushed the wind."
+      ]
+    },
+    {
+      "lines": [
+        "Into the city I’d follow",
+        "The children’s band,",
+        "Waving a branch of the palm tree",
+        "High in my hand.",
+        "One of His heralds,",
+        "Yes, I would sing",
+        "Loudest hosannas,",
+        "Jesus is King!"
+      ]
+    },
+    {
+      "lines": [
+        "Tell how the sparrow that twitters",
+        "On yonder tree,",
+        "And the sweet meadowside lily",
+        "May speak to me,",
+        "Give me their message,",
+        "For I would hear",
+        "How Jesus taught us",
+        "Our Father’s care."
+      ]
+    },
+    {
+      "lines": [
+        "Show me that scene in the garden,",
+        "Of bitter pain.",
+        "Show me the cross where my Savior",
+        "For me was slain.",
+        "Sad ones or bright ones,",
+        "So that they be",
+        "Stories of Jesus,",
+        "Tell them to me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TellMeTheStoriesOfJesus"
+}

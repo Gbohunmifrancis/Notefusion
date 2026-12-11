@@ -1,0 +1,77 @@
+{
+  "title": "Will the Circle Be Unbroken?",
+  "tune": "will-the-circle-be-unbroken",
+  "text": [
+    {
+      "name": "Ada R. Habershon",
+      "born": 1861,
+      "died": 1918,
+      "role": "Words (1907)"
+    }
+  ],
+  "textPublished": 1907,
+  "description": "Will the Circle Be Unbroken? in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Ada R. Habershon, first published in 1907. The tune, WILL THE CIRCLE BE UNBROKEN?, is by Charles Hutchinson Gabriel (1924). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There are loved ones in the glo-ry, Whose dear forms you of-ten miss; When you close your earth-ly sto-ry, Will you join them in their bliss? Will the cir-cle be un-bro-ken By and by,_ by and by? In a bet-ter home a-wait-ing In the sky, in the sky?",
+  "verses": [
+    {
+      "lines": [
+        "There are loved ones in the glory,",
+        "Whose dear forms you often miss;",
+        "When you close your earthly story,",
+        "Will you join them in their bliss?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Will the circle be unbroken",
+        "By and by, by and by?",
+        "In a better home awaiting",
+        "In the sky, in the sky?"
+      ]
+    },
+    {
+      "lines": [
+        "In the joyous days of childhood,",
+        "Oft they told of wondrous love,",
+        "Pointed to the dying Savior",
+        "Now they dwell with Him above."
+      ]
+    },
+    {
+      "lines": [
+        "You remember songs of Heaven",
+        "Which you sang with childish voice,",
+        "Do you love the hymns they taught you,",
+        "Or are songs of earth your choice?"
+      ]
+    },
+    {
+      "lines": [
+        "You can picture happy gathr'ings",
+        "Round the fireside long ago,",
+        "And you think of tearful partings,",
+        "When they left you here below:"
+      ]
+    },
+    {
+      "lines": [
+        "One by one their seats were emptied,",
+        "One by one they went away;",
+        "Here the circle has been broken,",
+        "Will it be complete one day?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WillTheCircleBeUnbroken"
+}

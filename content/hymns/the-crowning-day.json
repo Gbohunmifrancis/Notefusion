@@ -1,0 +1,85 @@
+{
+  "title": "The Crowning Day",
+  "tune": "the-crowning-day",
+  "text": [
+    {
+      "name": "Daniel Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "The Crowning Day in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel Whittle, in print by 1894. The tune, THE CROWNING DAY, is by James McGranahan (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Our Lord is now re-ject-ed, And by the world dis-owned, By_ man-y still neg-lect-ed, And by the few en-throned, But soon He’ll come in glo-ry, The hour is draw-ing nigh, For the crown-ing day is com-ing by and by. Oh, the crown-ing day is com-ing, Is com-ing by and by, When our Lord shall come in \"pow-er,\" And \"glo-ry\" from on high. Oh, the glor-ious sight will glad-den, Each wait-ing, watch-ful eye, In the crown-ing day that’s com-ing by and by.",
+  "verses": [
+    {
+      "lines": [
+        "Our Lord is now rejected,",
+        "And by the world disowned,",
+        "By many still neglected,",
+        "And by the few enthroned,",
+        "But soon He’ll come in glory,",
+        "The hour is drawing nigh,",
+        "For the crowning day is coming by and by."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, the crowning day is coming,",
+        "Is coming by and by,",
+        "When our Lord shall come in \"power,\"",
+        "And \"glory\" from on high.",
+        "Oh, the glorious sight will gladden,",
+        "Each waiting, watchful eye,",
+        "In the crowning day that’s coming by and by."
+      ]
+    },
+    {
+      "lines": [
+        "The heav’ns shall glow with splendor,",
+        "But brighter far than they",
+        "The saints shall shine in glory,",
+        "As Christ shall them array,",
+        "The beauty of the Savior,",
+        "Shall dazzle ev’ry eye,",
+        "In the crowning day that’s coming by and by."
+      ]
+    },
+    {
+      "lines": [
+        "Our pain shall then be over,",
+        "We’ll sin and sigh no more,",
+        "Behind us all of sorrow,",
+        "And naught but joy before,",
+        "A joy in our Redeemer,",
+        "As we to Him are nigh,",
+        "In the crowning day that’s coming by and by."
+      ]
+    },
+    {
+      "lines": [
+        "Let all that look for hasten",
+        "The coming joyful day,",
+        "By earnest consecration,",
+        "To walk the narrow way,",
+        "By gath’ring in the lost ones,",
+        "For whom our Lord did die,",
+        "For the crowning day that’s coming by and by."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheCrowningDay",
+  "textPublishedBy": true
+}

@@ -1,0 +1,72 @@
+{
+  "title": "Dwelling in Beulah Land",
+  "tune": "beulah-land-miles",
+  "text": [
+    {
+      "name": "Charles Austin Miles",
+      "born": 1868,
+      "died": 1946,
+      "role": "Words (1908)"
+    }
+  ],
+  "textPublished": 1908,
+  "description": "Dwelling in Beulah Land in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Austin Miles, first published in 1908. The tune, DWELLING IN BEULAH LAND, is by Charles Austin Miles (1908). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Far a-way the noise of strife up-on my ear is fall-ing. Then I know the sins of earth be-set on ev-'ry hand. Doubt and fear and things of earth in vain to me are call-ing. None of these shall move me from Beu-lah Land. I’m liv-ing on the moun-tain, Un-der-neath a cloud-less sky. I’m drink-ing at the foun-tain That nev-er shall run dry. O yes! I’m feast-ing on the man-na From a boun-ti-ful sup-ply, For I am dwell-ing in Beu-lah Land.",
+  "verses": [
+    {
+      "lines": [
+        "Far away the noise of strife upon my ear is falling.",
+        "Then I know the sins of earth beset on ev'ry hand.",
+        "Doubt and fear and things of earth in vain to me are calling.",
+        "None of these shall move me from Beulah Land."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "I’m living on the mountain,",
+        "Underneath a cloudless sky.",
+        "I’m drinking at the fountain",
+        "That never shall run dry.",
+        "O yes! I’m feasting on the manna",
+        "From a bountiful supply,",
+        "For I am dwelling in Beulah Land."
+      ]
+    },
+    {
+      "lines": [
+        "Far below the storm of doubt upon the world is beating.",
+        "Sons of men in battle long the enemy withstand.",
+        "Safe am I within the castle of God’s Word retreating.",
+        "Nothing then can reach me, ’Tis Beulah Land."
+      ]
+    },
+    {
+      "lines": [
+        "Let the stormy breezes blow, their cry cannot alarm me;",
+        "I am safely sheltered here, protected by God’s hand.",
+        "Here the sun is always shining, here there’s naught can harm me.",
+        "I am safe forever in Beulah Land."
+      ]
+    },
+    {
+      "lines": [
+        "Viewing here the works of God, I sink in contemplation.",
+        "Hearing now His blessèd voice, I see the way He planned.",
+        "Dwelling in the Spirit here I learn of full salvation.",
+        "Gladly I will tarry in Beulah Land."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:DwellingInBeulahLand"
+}

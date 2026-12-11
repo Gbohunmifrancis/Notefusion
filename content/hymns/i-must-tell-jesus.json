@@ -1,0 +1,69 @@
+{
+  "title": "I Must Tell Jesus",
+  "tune": "orwigsburg",
+  "text": [
+    {
+      "name": "Elisha Albright Hoffman",
+      "born": 1839,
+      "died": 1929,
+      "role": "Words (1893)"
+    }
+  ],
+  "textPublished": 1893,
+  "description": "I Must Tell Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Elisha Albright Hoffman, first published in 1893. The tune, I MUST TELL JESUS, is by Elisha Albright Hoffman (1893). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I must tell Je-sus all of my tri-als; I can-not bear these bur-dens a-lone; In my dis-tress He kind-ly will help me; He ev-er loves and cares for His own. I must tell Je-sus! I must tell Je-sus! I can-not bear my bur-dens a-lone; I must tell Je-sus! I must tell Je-sus! Je-sus can help me, Je-sus a-lone.",
+  "verses": [
+    {
+      "lines": [
+        "I must tell Jesus all of my trials;",
+        "I cannot bear these burdens alone;",
+        "In my distress He kindly will help me;",
+        "He ever loves and cares for His own."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "I must tell Jesus! I must tell Jesus!",
+        "I cannot bear my burdens alone;",
+        "I must tell Jesus! I must tell Jesus!",
+        "Jesus can help me, Jesus alone."
+      ]
+    },
+    {
+      "lines": [
+        "I must tell Jesus all of my troubles;",
+        "He is a kind, compassionate friend;",
+        "If I but ask Him, He will deliver,",
+        "Make of my troubles quickly an end."
+      ]
+    },
+    {
+      "lines": [
+        "Tempted and tried, I need a great Savior;",
+        "One who can help my burdens to bear;",
+        "I must tell Jesus, I must tell Jesus;",
+        "He all my cares and sorrows will share."
+      ]
+    },
+    {
+      "lines": [
+        "O how the world to evil allures me!",
+        "O how my heart is tempted to sin!",
+        "I must tell Jesus, and He will help me",
+        "Over the world the vict'ry to win."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IMustTellJesus"
+}

@@ -1,0 +1,59 @@
+{
+  "title": "I Think, When I Read That Sweet Story",
+  "tune": "sweet-story",
+  "text": [
+    {
+      "name": "Jemima T. Luke",
+      "activeBy": 1841,
+      "role": "Words (1841)"
+    }
+  ],
+  "textPublished": 1841,
+  "description": "I Think, When I Read That Sweet Story in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Jemima T. Luke, first published in 1841. The tune, SWEET STORY, is by William Batchelder Bradbury (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I_ think, when I read_ that sweet sto-ry of old, When_ Je-sus was here_ a-mong men, How He called_ lit-tle chil-dren as lambs_ to His fold, I should like to have been_ with them then.",
+  "verses": [
+    {
+      "lines": [
+        "I think, when I read that sweet story of old,",
+        "When Jesus was here among men,",
+        "How He called little children as lambs to His fold,",
+        "I should like to have been with them then."
+      ]
+    },
+    {
+      "lines": [
+        "I wish that His hands had been placed on my head,",
+        "That His arms had been thrown around me,",
+        "And that I might have seen His kind look when He said,",
+        "Let the little ones come unto Me."
+      ]
+    },
+    {
+      "lines": [
+        "In that beautiful place He has gone to prepare",
+        "For all who are washed and forgiv’n;",
+        "So many dear children shall be with Him there,",
+        "For of such is the kingdom of Heav’n."
+      ]
+    },
+    {
+      "lines": [
+        "I long for the joy of that glorious time,",
+        "The sweetest and brightest and best,",
+        "When the dear little children of everry clime",
+        "Shall crowd to His arms and be blest."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IThinkWhenIReadThatSweetStory"
+}
