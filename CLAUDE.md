@@ -2306,6 +2306,10 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   horizontal scroll, dialogs fit `100dvh`; images sized for phones (AVIF/WebP `srcset`), fonts self-hosted
   (`assets/fonts/`), heavy libraries (OSMD, jsPDF, the piano) loaded only when needed; a changed CSS/JS file gets a new `?v=`.
 - Web /app's Home is the phone's (7 Dec 2026): the day and the greeting, one big record button, Upload · Song link · Sheet music as chips (Upload opens the picker; the others their panel, with Back to Record), the newest three sheets (`renderHomeRecent`); what is in a recording and its beats in a bar are asked after the take, file or link, in `#ask-dialog` (app.js `askBeforeSending`: the last kind picked, the rarer kinds behind More, the cost under them; closed, a take is kept with Send it again). After a transcription the sheet is the page: Recent and the tip fold away with the studio (`body.is-focus`), and the web shows no weak-result card or "hard to hear" line, no "check the notes" steps, and no Fix a note tile or tap-to-fix (owner's call, 7 Dec 2026; the phone unchanged).
+- Web /app's first-week card (`assets/first-week.js`, tested; `#r-first-week` above the verdict question): a fresh result of a
+  signed-in account under 7 days old carries "Sing it back" to Practice (singing a drill in week one is the clearest sign of
+  coming back, 4.9 times, the Advisor's drivers), until that account opens Practice or puts it away (`nf.web.firstWeek`);
+  counted "First week card: shown|practise|hid".
 - Web /app: the sign-up's code step is kept ten minutes (`nf.web.verify`) and reopened after a reload; six digits send
   themselves. The shell paints from the account as last seen (`nf.web.account`: /api/me + subscription, the token's own
   `sub` only, written only from the server's answer, dropped with the session); a Pro copy is held (`inert`) until the

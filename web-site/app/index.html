@@ -31,7 +31,7 @@
 <!-- Only what the first screen needs; the range picker's and the recorder's styles load at the end of the body. -->
 <link rel="stylesheet" href="/assets/theme.css?v=7">
 <link rel="stylesheet" href="/assets/app.css?v=61">
-<link rel="stylesheet" href="/assets/night.css?v=25">
+<link rel="stylesheet" href="/assets/night.css?v=26">
 <link rel="stylesheet" href="/assets/install-prompt.css?v=2">
 <link rel="stylesheet" href="/assets/news-card.css?v=1">
 <link rel="stylesheet" href="/assets/keys.css?v=1">
@@ -1045,6 +1045,17 @@
 
     <!-- The sheet's card ends with what you can do with the sheet; the question about the app and the way to Pro follow it
          on the page (board n-ux-low V1k). Hidden with the card (app.css #result.hidden ~). -->
+    <!-- The first week's practice card (assets/first-week.js): a new account's fresh result, until Practice is opened. -->
+    <div class="verdict-card first-week hidden" id="r-first-week" role="group" aria-labelledby="first-week-title">
+      <div class="first-week-words">
+        <p class="verdict-q" id="first-week-title"></p>
+        <p class="small" id="first-week-body" style="margin:4px 0 0"></p>
+      </div>
+      <span class="row" style="gap:8px;flex:none">
+        <button class="btn btn-primary btn-sm" id="first-week-go" type="button"></button>
+        <button class="btn btn-ghost btn-sm" id="first-week-x" type="button" aria-label="Not now">Not now</button>
+      </span>
+    </div>
     <div class="verdict-card hidden" id="r-verdict" role="group" aria-labelledby="verdict-q">
       <p class="verdict-q" id="verdict-q">How did this transcription come out?</p>
       <div class="verdicts">
@@ -1545,6 +1556,7 @@
 <script src="/assets/preview.js?v=23" defer></script>
 <script src="/assets/confidence.js?v=1" defer></script>
 <script src="/assets/weak-result.js?v=1" defer></script>
+<script src="/assets/first-week.js?v=1" defer></script>
 <script src="/assets/song-words.js?v=3" defer></script>
 <script src="/assets/hymnbook.js?v=5" defer></script>
 <script src="/assets/parts.js?v=1" defer></script>
@@ -1567,7 +1579,7 @@
 <script src="/assets/learn-my-part.js?v=1" defer></script>
 <script src="/assets/review-unsure.js?v=1" defer></script>
 <script src="/assets/song-access.js?v=4" defer></script>
-<script src="/assets/app.js?v=169" defer></script>
+<script src="/assets/app.js?v=170" defer></script>
 <script src="/assets/season.js?v=6" defer></script>
 <script src="/assets/track.js?v=10" defer></script>
   <script src="/assets/support.js?v=12" defer></script>
