@@ -1,0 +1,69 @@
+{
+  "title": "Trusting Jesus",
+  "tune": "trusting-jesus",
+  "text": [
+    {
+      "name": "Edgar Page Stites",
+      "born": 1836,
+      "died": 1921,
+      "role": "Words (1876)"
+    }
+  ],
+  "textPublished": 1876,
+  "description": "Trusting Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edgar Page Stites, first published in 1876. The tune, TRUSTING JESUS, is by Ira David Sankey (1876). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Sim-ply trust-ing ev-'ry day, Trust-ing through a storm_-y way; E-ven when my faith is small, Trust_-ing Je-sus, that is all. Trust-ing as the mo-ments fly, Trust-ing as the days go by; Trust-ing Him what-e’er be-fall, Trust-ing Je_-sus, that is all.",
+  "verses": [
+    {
+      "lines": [
+        "Simply trusting ev'ry day,",
+        "Trusting through a stormy way;",
+        "Even when my faith is small,",
+        "Trusting Jesus, that is all."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Trusting as the moments fly,",
+        "Trusting as the days go by;",
+        "Trusting Him whate’er befall,",
+        "Trusting Jesus, that is all."
+      ]
+    },
+    {
+      "lines": [
+        "Brightly does His Spirit shine",
+        "Into this poor heart of mine;",
+        "While He leads I cannot fall;",
+        "Trusting Jesus, that is all."
+      ]
+    },
+    {
+      "lines": [
+        "Singing if my way is clear,",
+        "Praying if the path be drear;",
+        "If in danger for Him call;",
+        "Trusting Jesus, that is all."
+      ]
+    },
+    {
+      "lines": [
+        "Trusting Him while life shall last,",
+        "Trusting Him till earth be past;",
+        "Till within the jasper wall,",
+        "Trusting Jesus, that is all."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TrustingJesus"
+}

@@ -1,0 +1,87 @@
+{
+  "title": "In Tenderness He Sought Me",
+  "tune": "in-tenderness-he-sought-me",
+  "text": [
+    {
+      "name": "W. Spencer Walton",
+      "born": 1850,
+      "died": 1906,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "In Tenderness He Sought Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by W. Spencer Walton, first published in 1894. The tune, IN TENDERNESS HE SOUGHT ME, is by Adoniram Judson Gordon (1902). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "In ten-der-ness He sought me, Wea-ry and sick with sin; And on His shoul-ders brought me Back to His fold a-gain. While an-gels in His pres-ence sang Un-til the courts of Heav-en rang. Oh, the love that sought me! Oh, the blood that bought me! Oh, the grace that brought me to the fold, Won-drous grace that brought me to the fold.",
+  "verses": [
+    {
+      "lines": [
+        "In tenderness He sought me,",
+        "Weary and sick with sin;",
+        "And on His shoulders brought me",
+        "Back to His fold again.",
+        "While angels in His presence sang",
+        "Until the courts of Heaven rang."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, the love that sought me!",
+        "Oh, the blood that bought me!",
+        "Oh, the grace that brought me to the fold,",
+        "Wondrous grace that brought me to the fold."
+      ]
+    },
+    {
+      "lines": [
+        "He washed the bleeding sin wounds,",
+        "And poured in oil and wine;",
+        "He whispered to assure me,",
+        "I’ve found thee, thou art Mine;",
+        "I never heard a sweeter voice;",
+        "It made my aching heart rejoice!"
+      ]
+    },
+    {
+      "lines": [
+        "He pointed to the nail prints,",
+        "For me His blood was shed,",
+        "A mocking crown so thorny",
+        "Was placed upon His head;",
+        "I wondered what He saw in me,",
+        "To suffer such deep agony."
+      ]
+    },
+    {
+      "lines": [
+        "I’m sitting in His presence,",
+        "The sunshine of His face,",
+        "While with adoring wonder",
+        "His blessings I retrace.",
+        "It seems as if eternal days",
+        "Are far too short to sound His praise."
+      ]
+    },
+    {
+      "lines": [
+        "So while the hours are passing,",
+        "All now is perfect rest,",
+        "I’m waiting for the morning,",
+        "The brightest and the best,",
+        "When He will call us to His side,",
+        "To be with Him, His spotless bride."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:InTendernessHeSoughtMe"
+}

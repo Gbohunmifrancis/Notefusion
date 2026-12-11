@@ -1,0 +1,76 @@
+{
+  "title": "Blessèd Lord, Our Souls Are Longing",
+  "tune": "bradbury",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "Blessèd Lord, Our Souls Are Longing in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1871. The tune, BRADBURY, is by William Batchelder Bradbury (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Bless-èd Lord, our souls are long_-ing_ Thee, our ris-en Head, to see; And the cloud-less morn-ing's dawn_-ing,_ When Thy saints shall gath-ered be: Grace and glo-ry, grace and glo-ry, All our well-springs are in Thee. Grace and glo-ry, grace and glo-ry, All our well-springs are in Thee.",
+  "verses": [
+    {
+      "lines": [
+        "Blessèd Lord, our souls are longing",
+        "Thee, our risen Head, to see;",
+        "And the cloudless morning's dawning,",
+        "When Thy saints shall gathered be:",
+        "Grace and glory, grace and glory,",
+        "All our wellsprings are in Thee.",
+        "Grace and glory, grace and glory,",
+        "All our wellsprings are in Thee."
+      ]
+    },
+    {
+      "lines": [
+        "All the sorrow we are tasting",
+        "Is but as the dream of night:",
+        "To the day of God we're hasting,",
+        "Looking for it with delight;",
+        "Thou art coming, Thou art coming,",
+        "This will satisfy our sight.",
+        "Thou art coming, Thou art coming,",
+        "This will satisfy our sight."
+      ]
+    },
+    {
+      "lines": [
+        "True, the silent grave is keeping",
+        "Many a seed in weakness sown:",
+        "But the saints, in Thee now sleeping,",
+        "Raised in pow'r, shall share Thy throne:",
+        "Resurrection! Resurrection!",
+        "Lord of Glory! '˜Tis Thine own.",
+        "Resurrection! Resurrection!",
+        "Lord of Glory! 'Tis Thine own."
+      ]
+    },
+    {
+      "lines": [
+        "As we sing, our hearts grow lighter;",
+        "We are children of the day;",
+        "Sorrow makes our hope the brighter;",
+        "Faith regards not His delay;",
+        "Sure the promise! Sure the promise!",
+        "We shall meet Thee on the way.",
+        "Sure the promise! Sure the promise!",
+        "We shall meet Thee on the way."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BlessedLordOurSoulsAreLonging"
+}

@@ -1,0 +1,61 @@
+{
+  "title": "The Way of the Cross",
+  "tune": "way-of-the-cross",
+  "text": [
+    {
+      "name": "Jessie Brown Pounds",
+      "born": 1861,
+      "died": 1921,
+      "role": "Words (1906)"
+    }
+  ],
+  "textPublished": 1906,
+  "description": "The Way of the Cross in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Jessie Brown Pounds, first published in 1906. The tune, WAY OF THE CROSS, is by Charles Hutchinson Gabriel (1916). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I must needs go home by the way of the cross, There’s no oth-er way but this; I shall ne’er get sight of the gates of light, If the way of the cross I miss. The way of the cross leads home, The_ way of the cross leads home, It is sweet to know as I on-ward go, The way of the cross leads home.",
+  "verses": [
+    {
+      "lines": [
+        "I must needs go home by the way of the cross,",
+        "There’s no other way but this;",
+        "I shall ne’er get sight of the gates of light,",
+        "If the way of the cross I miss."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "The way of the cross leads home,",
+        "The way of the cross leads home,",
+        "It is sweet to know as I onward go,",
+        "The way of the cross leads home."
+      ]
+    },
+    {
+      "lines": [
+        "I must needs go on in the blood sprinkled way,",
+        "The path that the Savior trod,",
+        "If I ever climb to the heights sublime,",
+        "Where the soul is at home with God."
+      ]
+    },
+    {
+      "lines": [
+        "Then I bid farewell to the way of the world,",
+        "To walk in it never more;",
+        "For the Lord says, \"Come,\" and I seek my home,",
+        "Where He waits at the open door."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheWayOfTheCross"
+}

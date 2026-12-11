@@ -1,0 +1,69 @@
+{
+  "title": "No Night There",
+  "tune": "no-night-there",
+  "text": [
+    {
+      "name": "John R. Clements",
+      "born": 1868,
+      "died": 1946,
+      "role": "Words (1899)"
+    }
+  ],
+  "textPublished": 1899,
+  "description": "No Night There in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John R. Clements, first published in 1899. The tune, NO NIGHT THERE, is by Hart Pease Danks (1899). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "In the land of fade-less day, Lies the \"cit-y four-square,\" It shall nev-er pass a-way, And there is \"no night there.\" God shall wipe a-way all tears There’s no death, no pain, nor fears; And they count not time by years,_ For there is \"no night there.\"",
+  "verses": [
+    {
+      "lines": [
+        "In the land of fadeless day,",
+        "Lies the \"city foursquare,\"",
+        "It shall never pass away,",
+        "And there is \"no night there.\""
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "God shall wipe away all tears",
+        "There’s no death, no pain, nor fears;",
+        "And they count not time by years,",
+        "For there is \"no night there.\""
+      ]
+    },
+    {
+      "lines": [
+        "All the gates of pearl are made,",
+        "In the \"city foursquare,\"",
+        "All the streets with gold are laid,",
+        "And there is \"no night there.\""
+      ]
+    },
+    {
+      "lines": [
+        "All the gates shall never close,",
+        "To the \"city foursquare,\"",
+        "There life’s crystal river flows,",
+        "And there is \"no night there.\""
+      ]
+    },
+    {
+      "lines": [
+        "There they need no sunshine bright,",
+        "In that \"city foursquare,\"",
+        "For the Lamb is all the light,",
+        "And there is \"no night there.\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NoNightThere"
+}

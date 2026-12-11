@@ -1,0 +1,24 @@
+{
+  "name": "TELL ME THE STORIES OF JESUS",
+  "music": [
+    {
+      "name": "Frederic Arthur Challinor",
+      "born": 1866,
+      "died": 1952,
+      "role": "Music (1903)"
+    }
+  ],
+  "musicPublished": 1903,
+  "key": "C major",
+  "time": "6/8",
+  "tempo": 90,
+  "pickup": 0,
+  "lineBars": 4,
+  "melody": "G4:.5 E4:.5 F4:.5 G4:.5 B4:.5 A4:.5 | G4:1.5 E4:1.5 | F4:1.5 G4:1 D4:.5 | E4:3 | G4:.5 E4:.5 F4:.5 G4:.5 B4:.5 A4:.5 | G4:1.5 A4:1.5 | B4:1.5 A4:1 D4:.5 | G4:3 | D5:1.5 B4:1 G4:.5 | A4:1.5 G4:1.5 | D5:1.5 C5:1 Bb4:.5 | A4:1.5 A4:1.5 | E5:1.5 D5:1 B4:.5 | C5:1.5 F#4:1.5 | G4:1.5 D5:1 G4:.5 | C5:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/t/TellMeTheStoriesOfJesus.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

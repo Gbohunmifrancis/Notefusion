@@ -1,0 +1,79 @@
+{
+  "title": "O Christ, What Burdens Bowed Thy Head!",
+  "tune": "substitution",
+  "text": [
+    {
+      "name": "Anne Ross Cousin",
+      "born": 1824,
+      "died": 1906,
+      "role": "Words (1875)"
+    }
+  ],
+  "textPublished": 1875,
+  "description": "O Christ, What Burdens Bowed Thy Head! in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Anne Ross Cousin, in print by 1875. The tune, SUBSTITUTION, is by Ira David Sankey (1875). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O_ Christ, what bur-dens bowed Thy head! Our load was laid on Thee; Thou_ stood-est in the sin-ner's stead To bear all ill for me. A Vic-tim led, Thy blood was shed; Now there's no load for me.",
+  "verses": [
+    {
+      "lines": [
+        "O Christ, what burdens bowed Thy head!",
+        "Our load was laid on Thee;",
+        "Thou stoodest in the sinner's stead",
+        "To bear all ill for me.",
+        "A Victim led, Thy blood was shed;",
+        "Now there's no load for me."
+      ]
+    },
+    {
+      "lines": [
+        "Death and the curse were in our cup,",
+        "O Christ, 'twas full for Thee!",
+        "But Thou hast drained the last dark drop,",
+        "'Tis empty now for me.",
+        "That bitter cup, love drank it up;",
+        "Left but the love for me."
+      ]
+    },
+    {
+      "lines": [
+        "Jehovah lifted up His rod,",
+        "O Christ, it fell on Thee!",
+        "Thou wast sore stricken of Thy God;",
+        "There's not one stroke for me.",
+        "Thy blood beneath that rod has flowed:",
+        "Thy bruising healeth me."
+      ]
+    },
+    {
+      "lines": [
+        "The tempest's awful voice was heard,",
+        "O Christ, it broke on Thee;",
+        "Thy open bosom was my ward;",
+        "It bore the storm for me.",
+        "Thy form was scarred, Thy visage marred;",
+        "Now cloudless peace for me."
+      ]
+    },
+    {
+      "lines": [
+        "For me, Lord Jesus, Thou hast died,",
+        "And I have died in Thee;",
+        "Thou'rt ris'n: my bands are all untied,",
+        "And now Thou liv'st in me.",
+        "The Father's face of radiant grace",
+        "Shines now in light on me!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OChristWhatBurdensBowedThyHead",
+  "textPublishedBy": true
+}

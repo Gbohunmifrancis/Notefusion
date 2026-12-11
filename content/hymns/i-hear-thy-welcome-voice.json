@@ -1,0 +1,85 @@
+{
+  "title": "I Hear Thy Welcome Voice",
+  "tune": "welcome-voice",
+  "text": [
+    {
+      "name": "Lewis Hartsough",
+      "born": 1828,
+      "died": 1919,
+      "role": "Words (1872)"
+    }
+  ],
+  "textPublished": 1872,
+  "description": "I Hear Thy Welcome Voice in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Lewis Hartsough, first published in 1872. The tune, WELCOME VOICE, is by Lewis Hartsough (1872). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I_ hear Thy wel-come voice That calls me, Lord, to Thee, For cleans-ing in Thy pre-cious blood That flowed on Cal-va-ry. I am com-ing Lord! Com-ing now to Thee! Wash me, cleanse me in the blood That flowed on Cal-va-ry!",
+  "verses": [
+    {
+      "lines": [
+        "I hear Thy welcome voice",
+        "That calls me, Lord, to Thee,",
+        "For cleansing in Thy precious blood",
+        "That flowed on Calvary."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "I am coming Lord!",
+        "Coming now to Thee!",
+        "Wash me, cleanse me in the blood",
+        "That flowed on Calvary!"
+      ]
+    },
+    {
+      "lines": [
+        "Though coming weak and vile,",
+        "Thou dost my strength assure;",
+        "Thou dost my vileness fully cleanse,",
+        "Till spotless all, and pure."
+      ]
+    },
+    {
+      "lines": [
+        "’Tis Jesus calls me on",
+        "To perfect faith and love,",
+        "To perfect hope and peace and trust,",
+        "For earth and Heav’n above."
+      ]
+    },
+    {
+      "lines": [
+        "’Tis Jesus who confirms",
+        "The blessèd work within,",
+        "By adding grace to welcomed grace,",
+        "Where reigned the pow'r of sin."
+      ]
+    },
+    {
+      "lines": [
+        "And He the witness gives",
+        "To loyal hearts and free",
+        "That ev'ry promise is fulfilled,",
+        "If faith but brings the plea."
+      ]
+    },
+    {
+      "lines": [
+        "All hail! Atoning blood!",
+        "All hail! Redeeming grace!",
+        "All hail! The gift of Christ our Lord,",
+        "Our strength and righteousness."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IHearThyWelcomeVoice"
+}

@@ -1,0 +1,76 @@
+{
+  "title": "To Calv'ry, Lord, in Spirit Now",
+  "tune": "martyrdom",
+  "text": [
+    {
+      "name": "Edward Denny",
+      "born": 1796,
+      "died": 1889,
+      "role": "Words (1850)"
+    }
+  ],
+  "textPublished": 1850,
+  "description": "To Calv'ry, Lord, in Spirit Now in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edward Denny, first published in 1850. The tune, MARTYRDOM, is by Hugh Wilson (1800). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "To Cal-v'ry, Lord, in_ spir-it now Our grate-ful_ souls re-pair, To dwell up-on Thy dy-ing love, And taste_ its_ sweet-ness there.",
+  "verses": [
+    {
+      "lines": [
+        "To Calv'ry, Lord, in spirit now",
+        "Our grateful souls repair,",
+        "To dwell upon Thy dying love,",
+        "And taste its sweetness there."
+      ]
+    },
+    {
+      "lines": [
+        "Sweet resting place of ev'ry heart",
+        "That feels the plague of sin,",
+        "Yet knows the deep, mysterious joy",
+        "Of peace with God within."
+      ]
+    },
+    {
+      "lines": [
+        "There, through Thine hour of deepest woe,",
+        "Thy suff'ring spirit passed;",
+        "Grace there its wondrous vict'ry gained,",
+        "And love endured its last."
+      ]
+    },
+    {
+      "lines": [
+        "O Lamb of God! Thy bleeding wounds,",
+        "With cords of love divine,",
+        "Have drawn our willing hearts to Thee,",
+        "And linked our life with Thine."
+      ]
+    },
+    {
+      "lines": [
+        "Our longing eyes would fain behold",
+        "That bright and blessed brow,",
+        "Once wrung with bitt'rest anguish, wear",
+        "Its crown of glory now."
+      ]
+    },
+    {
+      "lines": [
+        "Thy sympathies and hopes are ours:",
+        "We long, O Lord, to see",
+        "Creation all below, above,",
+        "Redeemed and blessed by Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ToCalvryLordInSpiritNow"
+}

@@ -1,0 +1,3969 @@
+{
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "repository": "https://github.com/freehymns/hymns",
+  "date": "2026-12-11",
+  "published": [
+    {
+      "slug": "blessed-lord-our-souls-are-longing",
+      "words": "BlessedLordOurSoulsAreLonging",
+      "tune": "bradbury",
+      "reusedTune": true
+    },
+    {
+      "slug": "christ-is-born-and-heavn-rejoices",
+      "words": "ChristIsBornAndHeavnRejoices",
+      "tune": "regent-square-freehymns",
+      "reusedTune": true
+    },
+    {
+      "slug": "day-by-day",
+      "words": "DayByDay",
+      "tune": "blott-en-dag",
+      "reusedTune": true
+    },
+    {
+      "slug": "have-you-any-room-for-jesus",
+      "words": "HaveYouAnyRoomForJesus",
+      "tune": "room-for-jesus"
+    },
+    {
+      "slug": "honey-in-the-rock",
+      "words": "HoneyInTheRock",
+      "tune": "honey-in-the-rock"
+    },
+    {
+      "slug": "ill-be-a-friend-to-jesus",
+      "words": "IllBeAFriendToJesus",
+      "tune": "i"
+    },
+    {
+      "slug": "i-hear-thy-welcome-voice",
+      "words": "IHearThyWelcomeVoice",
+      "tune": "welcome-voice",
+      "reusedTune": true
+    },
+    {
+      "slug": "jesus-is-risen",
+      "words": "JesusIsRisen",
+      "tune": "epiphany"
+    },
+    {
+      "slug": "jesus-is-tenderly-calling-you-home",
+      "words": "JesusIsTenderlyCallingYouHome",
+      "tune": "calling-today",
+      "reusedTune": true
+    },
+    {
+      "slug": "just-over-in-the-glory-land",
+      "words": "JustOverInTheGloryLand",
+      "tune": "just-over-in-the-glory-land"
+    },
+    {
+      "slug": "may-the-mind-of-christ-my-savior",
+      "words": "MayTheMindOfChristMySavior",
+      "tune": "st-leonards"
+    },
+    {
+      "slug": "no-night-there",
+      "words": "NoNightThere",
+      "tune": "no-night-there",
+      "reusedTune": true
+    },
+    {
+      "slug": "none-but-christ",
+      "words": "NoneButChrist",
+      "tune": "none-but-christ"
+    },
+    {
+      "slug": "only-a-sinner",
+      "words": "OnlyASinner",
+      "tune": "only-a-sinner",
+      "reusedTune": true
+    },
+    {
+      "slug": "o-jesus-gracious-savior",
+      "words": "OJesusGraciousSavior",
+      "tune": "aurelia",
+      "reusedTune": true
+    },
+    {
+      "slug": "o-lord-how-blest-our-journey",
+      "words": "OLordHowBlestOurJourney",
+      "tune": "morning-light",
+      "reusedTune": true
+    },
+    {
+      "slug": "o-lord-our-hearts-are-waiting",
+      "words": "OLordOurHeartsAreWaiting",
+      "tune": "angels-story",
+      "reusedTune": true
+    },
+    {
+      "slug": "o-lord-we-know-it-matters-nought",
+      "words": "OLordWeKnowItMattersNought",
+      "tune": "martyrdom",
+      "reusedTune": true
+    },
+    {
+      "slug": "son-of-god-twas-love-that-made-thee",
+      "words": "SonOfGodTwasLoveThatMadeThee",
+      "tune": "room-for-jesus-freehymns"
+    },
+    {
+      "slug": "sunlight",
+      "words": "Sunlight",
+      "tune": "sunlight-freehymns"
+    },
+    {
+      "slug": "sweet-peace-the-gift-of-gods-love",
+      "words": "SweetPeaceTheGiftOfGodsLove",
+      "tune": "sweet-peace",
+      "reusedTune": true
+    },
+    {
+      "slug": "take-the-world-but-give-me-jesus",
+      "words": "TakeTheWorldButGiveMeJesus",
+      "tune": "abruzzo"
+    },
+    {
+      "slug": "trusting-jesus",
+      "words": "TrustingJesus",
+      "tune": "trusting-jesus",
+      "reusedTune": true
+    },
+    {
+      "slug": "the-holiest-we-enter",
+      "words": "TheHoliestWeEnter",
+      "tune": "missionary-hymn",
+      "reusedTune": true
+    },
+    {
+      "slug": "the-name-of-jesus",
+      "words": "TheNameOfJesus",
+      "tune": "name-of-jesus-lorenz",
+      "reusedTune": true
+    },
+    {
+      "slug": "the-old-account-was-settled-long-ago",
+      "words": "TheOldAccountWasSettled",
+      "tune": "the-old-account-was-settled"
+    },
+    {
+      "slug": "unto-the-hills-around-do-i-lift-up",
+      "words": "UntoTheHillsAroundDoILiftUp",
+      "tune": "sandon",
+      "reusedTune": true
+    },
+    {
+      "slug": "we-shall-see-the-king",
+      "words": "WeShallSeeTheKing",
+      "tune": "we-shall-see-the-king"
+    },
+    {
+      "slug": "well-praise-thee-glorious-lord",
+      "words": "WellPraiseTheeGloriousLord",
+      "tune": "welcome-voice-no-refrain"
+    },
+    {
+      "slug": "when-he-cometh",
+      "words": "WhenHeCometh",
+      "tune": "jewels-freehymns",
+      "reusedTune": true
+    }
+  ],
+  "skipped": [
+    {
+      "words": ".txt",
+      "title": "Create Txt File",
+      "reason": "the tune has 10 lines of words, verse 1 1"
+    },
+    {
+      "words": "AbbaFatherWeWhoKnowThee",
+      "title": "Abba, Father, We Who Know Thee",
+      "reason": "bar 4 does not add up to 8 beats; the melody does not parse: bar 4 has 12 beats, not 8"
+    },
+    {
+      "words": "AcceptedInTheBeloved",
+      "title": "Accepted In the Beloved",
+      "reason": "not provably public domain: Wendell Phillips Loveless: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "AdventSong",
+      "title": "Advent Song",
+      "reason": "line 5 (“Glory to God, in the highest!”) has 8 syllables for 10 placeholders"
+    },
+    {
+      "words": "AllForJesusAllForJesus",
+      "title": "All For Jesus, All For Jesus",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "AllThatThrillsMySoulIsJesus",
+      "title": "All that Thrills My Soul Is Jesus",
+      "reason": "not provably public domain: Thoro Harris: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "AmidstUsOurBelovedStands",
+      "title": "Amidst Us Our Belovèd Stands",
+      "reason": "the score gives no year for the words; not provably public domain: Alfred P. Gibbs: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929; the score has an unread character \"$\", which the importer does not render"
+    },
+    {
+      "words": "AngelsAdoreHim",
+      "title": "Angels Adore Him",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "AngryWords",
+      "title": "Angry Words",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "AroundThyTableHolyLord",
+      "title": "Around Thy Table, Holy Lord",
+      "reason": "line 3 (“Obedient to Thy gracious word,”) has 9 syllables for 8 placeholders"
+    },
+    {
+      "words": "AsGatheredInThyPreciousName",
+      "title": "As Gathered in Thy Precious Name,",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "AsSinnersSaved",
+      "title": "As Sinners Saved",
+      "reason": "the composer is not one plain name (“Attributed to John Hatton, 1793”)"
+    },
+    {
+      "words": "AtCalvary",
+      "title": "At Calvary",
+      "reason": "not provably public domain: William R. Newell: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ADebtorToMercyAlone",
+      "title": "A Debtor to Mercy Alone",
+      "reason": "the composer is not one plain name (“Arranged from Bach by Lewis Edson (1748-1820)”)"
+    },
+    {
+      "words": "AGloriousMorrow",
+      "title": "A Glorious Morrow",
+      "reason": "the words carry an alteration, revision or versification note"
+    },
+    {
+      "words": "ALittleShipWasOnTheSea",
+      "title": "A Little Ship Was On The Sea",
+      "reason": "no death year for D. B. Thompson"
+    },
+    {
+      "words": "ALittleWhile",
+      "title": "A Little While!",
+      "reason": "the tune has 4 lines of words, verse 1 8"
+    },
+    {
+      "words": "AMindAtPerfectPeaceWithGod",
+      "title": "A Mind At Perfect Peace With God",
+      "reason": "no death year for Catesby Paget"
+    },
+    {
+      "words": "ANewNameInGlory",
+      "title": "A New Name In Glory",
+      "reason": "bar 3 has 8 beats, more than 4; bar 6 has 7 beats, more than 4; bar 7 does not add up to 4 beats; the melody does not parse: bar 3 has 8 beats, not 4"
+    },
+    {
+      "words": "APartingHymn",
+      "title": "Once More, Before We Part",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ASongInTheNight",
+      "title": "A Song in the Night",
+      "reason": "the score has a change of metre, which the importer does not render; bar 11 does not add up to 6 beats; the melody does not parse: bar 11 has 9 beats, not 6"
+    },
+    {
+      "words": "AThousandAThousandThanksgivings",
+      "title": "A Thousand a Thousand Thanksgivings",
+      "reason": "the score's terms are not plain “Public Domain” (“Copyrighted in 1933, but no record of renewal.”)"
+    },
+    {
+      "words": "AnEveningPrayer",
+      "title": "An Evening Prayer",
+      "reason": "no death year for C. Maude Battersby"
+    },
+    {
+      "words": "BalmInGilead",
+      "title": "Balm in Gilead",
+      "reason": "line 1 (“Some times I feel discouraged,”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "BeStillMySoul",
+      "title": "Be Still, My Soul",
+      "reason": "line 1 (“Be still, my soul: the Lord is on thy si”) has 10 syllables for 11 placeholders"
+    },
+    {
+      "words": "BeautifulIsleOfSomewhere",
+      "title": "Beautiful Isle of Somewhere",
+      "reason": "bar 3 has 6 beats, more than 3; the melody does not parse: bar 3 has 6 beats, not 3"
+    },
+    {
+      "words": "BeautifulWordsOfJesus",
+      "title": "Beautiful Words Of Jesus",
+      "reason": "not provably public domain: Isaac Hickman Meredith: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "BeginAJoyfulSong",
+      "title": "Begin a Joyful Song",
+      "reason": "no death year for William Howard Walter"
+    },
+    {
+      "words": "BeholdBeholdTheLambOfGod",
+      "title": "Behold! Behold The Lamb Of God",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "BeholdTheLambWithGloryCrowned",
+      "title": "Behold The Lamb, With Glory Crowned",
+      "reason": "no death year for Thomas Kelly"
+    },
+    {
+      "words": "BeulahLand",
+      "title": "Beulah Land",
+      "reason": "bar 9 has 4 beats, more than 3; bar 10 does not add up to 3 beats; the melody does not parse: bar 9 has 4 beats, not 3"
+    },
+    {
+      "words": "BlessedBeGodOurGod",
+      "title": "Blessed Be God, Our God",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "BlessedQuietness",
+      "title": "Blessed Quietness",
+      "reason": "no death year for William S. Marshall"
+    },
+    {
+      "words": "BlessedRedeemer",
+      "title": "Blessèd Redeemer",
+      "reason": "not provably public domain: Avis Burgeson Christiansen: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: Harry Dixon Loes: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "BothEastwardAndWestward",
+      "title": "Both Eastward and Westward",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "BoundlessLove",
+      "title": "Boundless Love",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929; the score has a change of metre, which the importer does not render; bar 9 does not add up to 4 beats; bar 10 has 6 beats, more than 4; bar 11 has 6 beats, more than 4; bar 12 has 6 beats, more than 4; bar 13 has 6 beats, more than 4; bar 14 has 6 beats, more than 4; bar 15 has 6 beats, more than 4; bar 16 has 6 beats, more than 4; bar 17 has 4.5 beats, more than 4; the melody does not parse: bar 9 has 4.5 beats, not 4"
+    },
+    {
+      "words": "BreakThouTheBreadOfLife",
+      "title": "Break Thou The Bread Of Life",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "BrethrenWeHaveMetToWorship",
+      "title": "Brethren, We Have Met To Worship",
+      "reason": "bar 6 has 8 beats, more than 4; the melody does not parse: bar 6 has 8 beats, not 4"
+    },
+    {
+      "words": "BrideOfTheLamb",
+      "title": "Bride Of The Lamb",
+      "reason": "no death year for Thompson"
+    },
+    {
+      "words": "BrightInTheGlory",
+      "title": "Bright In The Glory",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "BrightenTheCorner",
+      "title": "Brighten the Corner Where You Are",
+      "reason": "not provably public domain: Ina Duley Ogdon: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 17 does not add up to 4 beats; the melody does not parse: the last bar has 6 beats; it should have 3 (a full bar less the pickup)"
+    },
+    {
+      "words": "BrightnessOfEternalGlory",
+      "title": "Brightness Of Eternal Glory",
+      "reason": "line 3 (“Who would hush the heav'n-\\-sent story”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "BringATorch",
+      "title": "Bring a Torch",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "BringThemIn",
+      "title": "Bring Them In",
+      "reason": "no death year for Alexcenah Thomas"
+    },
+    {
+      "words": "ByChristRedeemedInChristRestored",
+      "title": "By Christ Redeemed, In Christ Restored",
+      "reason": "the words' author is not one plain name (“George Rawson, 1807, 1889.”)"
+    },
+    {
+      "words": "ByFaithILook",
+      "title": "By Faith I Look",
+      "reason": "no death year for C. E. Peglar"
+    },
+    {
+      "words": "Calvary",
+      "title": "Calvary",
+      "reason": "no death year for John Robson Sweney"
+    },
+    {
+      "words": "ChannelsOnly",
+      "title": "Channels Only",
+      "reason": "no death year for Mary E. Maxwell"
+    },
+    {
+      "words": "ChildInTheManger",
+      "title": "Child In the Manger",
+      "reason": "the score cannot be read: cannot read the key \"K: clef=treble\""
+    },
+    {
+      "words": "ChildrenOfTheHeavnlyFather",
+      "title": "Children Of The Heav'nly Father",
+      "reason": "the score gives no year for the words; the score gives no year for the translation; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ChristHasRisenFromTheDead",
+      "title": "Christ Has Risen from the Dead",
+      "reason": "no death year for Maud Fraser"
+    },
+    {
+      "words": "ChristIsBorn",
+      "title": "Christ is Born",
+      "reason": "no death year for G. Gething"
+    },
+    {
+      "words": "ChristReceivethSinfulMen",
+      "title": "Christ Receiveth Sinful Men",
+      "reason": "the score has a change of metre, which the importer does not render; bar 9 does not add up to 3 beats; bar 10 has 6 beats, more than 3; bar 11 has 6 beats, more than 3; bar 12 has 6 beats, more than 3; bar 13 has 6 beats, more than 3; bar 14 has 4.5 beats, more than 3; bar 15 does not add up to 3 beats; bar 16 has 6 beats, more than 3; bar 17 has 3.5 beats, more than 3; the melody does not parse: bar 9 has 3.5 beats, not 3"
+    },
+    {
+      "words": "ChristTheLordIsRisnTodayCrosby",
+      "title": "Christ, the Lord, Is Ris'n Today",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "ChristTheLordWillComeAgain",
+      "title": "Christ The Lord Will Come Again",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ChristianBrethrenEreWePart",
+      "title": "Christian Brethren, Ere We Part",
+      "reason": "no death year for R. White"
+    },
+    {
+      "words": "ChristmasJoy",
+      "title": "Christmas Joy",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "ComeAndDine",
+      "title": "Come And Dine",
+      "reason": "the score's terms are not plain “Public Domain” (“Music: C. B.Widmeyer, arranged by S. H. Bolton”)"
+    },
+    {
+      "words": "ComeAndLiftYourJoyousVoices",
+      "title": "Come, and Lift Your Joyous Voices",
+      "reason": "the score cannot be read: cannot read the metre \"M: undefined\""
+    },
+    {
+      "words": "ComeChristiansJoinToSing",
+      "title": "Come, Christians, Join To Sing",
+      "reason": "the score's terms are not plain “Public Domain” (“Courtesy of the Cyber Hymnal”)"
+    },
+    {
+      "words": "ComeJoinUsInSinging",
+      "title": "Come Join Us In Singing",
+      "reason": "the score cannot be read: cannot read the key \"K: clef=treble\""
+    },
+    {
+      "words": "ComeLetUsAllUniteAndSing",
+      "title": "Come, Let Us All Unite and Sing",
+      "reason": "no death year for Howard Kinsbury, John Hayhurst"
+    },
+    {
+      "words": "ComeYeFaithfulRaiseTheStrain",
+      "title": "Come Ye Faithful, Raise the Strain",
+      "reason": "the words' author is not one plain name (“John of Damascus (675-749)”)"
+    },
+    {
+      "words": "ComeYeSinnersPoorAndNeedy",
+      "title": "Come, Ye Sinners, Poor And Needy",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ComingToTheGarden",
+      "title": "Coming to the Garden",
+      "reason": "no death year for William A. Post"
+    },
+    {
+      "words": "CompleteInThee",
+      "title": "Complete In Thee!",
+      "reason": "not provably public domain: Talmage J. Bittikofer: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 2 has 6 beats, more than 3; bar 3 has 6 beats, more than 3; bar 4 has 6 beats, more than 3; bar 7 has 6 beats, more than 3; bar 8 has 6 beats, more than 3; bar 9 has 6 beats, more than 3; bar 12 has 6 beats, more than 3; bar 13 has 6 beats, more than 3; bar 14 has 6 beats, more than 3; bar 17 has 6 beats, more than 3; bar 18 has 6 beats, more than 3; bar 19 has 6 beats, more than 3; the melody does not parse: bar 2 has 6 beats, not 3"
+    },
+    {
+      "words": "ConstantlyAbiding",
+      "title": "Constantly Abiding",
+      "reason": "the score has a change of metre, which the importer does not render; bar 9 does not add up to 3 beats; bar 16 has 4 beats, more than 3; bar 17 has 4 beats, more than 3; bar 18 has 4 beats, more than 3; bar 19 has 4 beats, more than 3; bar 20 has 4 beats, more than 3; bar 21 has 4 beats, more than 3; bar 22 has 4 beats, more than 3; bar 23 has 4 beats, more than 3; bar 24 has 4 beats, more than 3; bar 25 has 4 beats, more than 3; bar 26 has 4 beats, more than 3; bar 27 has 4 beats, more than 3; bar 28 has 4 beats, more than 3; bar 29 has 4 beats, more than 3; bar 30 has 4 beats, more than 3; the melody does not parse: bar 9 has 4 beats, not 3"
+    },
+    {
+      "words": "CrownedWithTheVictorsCrown",
+      "title": "Crowned With The Victor'S Crown",
+      "reason": "no death year for J. G. Wheeler"
+    },
+    {
+      "words": "CrownedWithThornsUponTheTree",
+      "title": "Crowned With Thorns Upon The Tree",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "Crucified",
+      "title": "Crucified",
+      "reason": "a syllable of the first verse falls on a tied note"
+    },
+    {
+      "words": "DeathAndJudgmentAreBehindUs",
+      "title": "Death and Judgment Are Behind Us",
+      "reason": "bar 4 does not add up to 8 beats; the melody does not parse: bar 4 has 12 beats, not 8"
+    },
+    {
+      "words": "DoYouWonderWhy",
+      "title": "Do You Wonder Why?",
+      "reason": "no death year for Ida A. Koritz"
+    },
+    {
+      "words": "DoesJesusCare",
+      "title": "Does Jesus Care?",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "DownFromHisGlory",
+      "title": "Down from His Glory",
+      "reason": "the composer is not one plain name (“Arranged from Eduardo di Capua, 1898”)"
+    },
+    {
+      "words": "EreYetAnotherMorning",
+      "title": "Ere Yet Another Morning",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "EverlastingGloryBe",
+      "title": "Everlasting Glory Be",
+      "reason": "no death year for J. Wilson Smith"
+    },
+    {
+      "words": "EverlastingGloryUntoJesusBe",
+      "title": "Everlasting Glory Unto Jesus Be",
+      "reason": "no death year for Hannah K. Burlingham"
+    },
+    {
+      "words": "EverlastingLove",
+      "title": "Everlasting Love",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "FaithIsTheVictory",
+      "title": "Faith Is the Victory",
+      "reason": "line 11 (“O glorious victory,”) has 6 syllables for 7 placeholders"
+    },
+    {
+      "words": "FartherAlong",
+      "title": "Farther Along",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "FatherAndGodInGratefulLove",
+      "title": "Father And God, In Grateful Love",
+      "reason": "no death year for Edward Whyte"
+    },
+    {
+      "words": "FatherToSeekThyFace",
+      "title": "Father, To Seek Thy Face",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "FatherWeWorshipThee",
+      "title": "Father, We Worship Thee",
+      "reason": "not provably public domain: Alfred P. Gibbs: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "FavorAndPeaceOnEarth",
+      "title": "Favor and Peace on Earth",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "FinishedIsTheBattleNow",
+      "title": "Finished Is the Battle Now",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "FreeFreeFree",
+      "title": "Free, Free, Free",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "FromHisBrightThroneEternal",
+      "title": "From His Bright Throne Eternal",
+      "reason": "no death year for A. Stevenson, H. Laher"
+    },
+    {
+      "words": "GatheredInThyNameLordJesus",
+      "title": "Gathered In Thy Name, Lord Jesus",
+      "reason": "no death year for C. A. Wellesley"
+    },
+    {
+      "words": "GatheredRoundThyselfLordJesus",
+      "title": "Gathered 'Round Thyself, Lord Jesus",
+      "reason": "no death year for Douglas Russell"
+    },
+    {
+      "words": "GazingOnTheLordInGlory",
+      "title": "Gazing On The Lord In Glory",
+      "reason": "no death year for C. Thompson"
+    },
+    {
+      "words": "GiveOfYourBestToTheMaster",
+      "title": "Give Of Your Best To The Master",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "GloryBeToHimWhoLovedUs",
+      "title": "Glory Be To Him Who Loved Us",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GloryToGodOnHigh",
+      "title": "Glory To God On High",
+      "reason": "line 5 (“His Name all names above,”) has 7 syllables for 6 placeholders"
+    },
+    {
+      "words": "GoAndSearchTheTombOfJesus",
+      "title": "Go and Search the Tomb of Jesus",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GoTellItOnTheMountain",
+      "title": "Go, Tell It on the Mountain",
+      "reason": "the tune's 8 lines of words do not line up with verse 1 and the refrain (a block starts at line 5, expected 1)"
+    },
+    {
+      "words": "GodInHeavenHathATreasure",
+      "title": "God In Heaven Hath A Treasure",
+      "reason": "no death year for \"P.S.\""
+    },
+    {
+      "words": "GodInMercySentHisSon",
+      "title": "God In Mercy Sent His Son",
+      "reason": "the tune has 10 lines of words, verse 1 4 and the refrain 4"
+    },
+    {
+      "words": "GodIsLoveHisWordHasSaidIt",
+      "title": "\"God Is Love,\" His Word Has Said It",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GodIsStillOnTheThrone",
+      "title": "God Is Still On the Throne",
+      "reason": "not provably public domain: Kittie Louise Suffield: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GodLeadsUsAlong",
+      "title": "God Leads Us Along",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "GodOfOurFathers",
+      "title": "God Of Our Fathers",
+      "reason": "3 of 40 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "GoldenDeeds",
+      "title": "Golden Deeds",
+      "reason": "the words carry an alteration, revision or versification note"
+    },
+    {
+      "words": "GoodChristianMenRejoice",
+      "title": "Good Christian Men, Rejoice",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GraceGreaterThanOurSin",
+      "title": "Grace Greater Than Our Sin",
+      "reason": "line 3 (“Yonder on Calvary’s mount outpoured,”) has 10 syllables for 9 placeholders"
+    },
+    {
+      "words": "GraciousGodWeWorshipThee",
+      "title": "Gracious God, We Worship Thee",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "GreatGodOfWonders",
+      "title": "Great God Of Wonders!",
+      "reason": "no death year for Samuel Davies"
+    },
+    {
+      "words": "GreatIsThyFaithfulness",
+      "title": "Great Is Thy Faithfulness",
+      "reason": "not provably public domain: Thomas O. Chisholm: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: William Marion Runyan: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "GreatShepherdOfThyChosenFlock",
+      "title": "Great Shepherd Of Thy Chosen Flock",
+      "reason": "bar 3 has 5 beats, more than 4; bar 5 has 5 beats, more than 4; bar 7 has 5 beats, more than 4; the melody does not parse: bar 3 has 5 beats, not 4"
+    },
+    {
+      "words": "GreatTheJoyWhenChristiansMeet",
+      "title": "Great The Joy When Christians Meet",
+      "reason": "no death year for G. Burder"
+    },
+    {
+      "words": "HailThouOnceDespisedJesus",
+      "title": "Hail, Thou Once Despised Jesus!",
+      "reason": "no death year for John Bakewell"
+    },
+    {
+      "words": "HallelujahChristHathConquered",
+      "title": "Hallelujah! Christ Hath Conquered",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "HallelujahForTheCross",
+      "title": "The Cross, It Standeth Fast",
+      "reason": "line 7 (“Yet it is not overthrown,”) has 7 syllables for 6 placeholders"
+    },
+    {
+      "words": "HallelujahHeIsRisen",
+      "title": "Hallelujah, He Is Risen!",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "HappyPeople",
+      "title": "Happy People",
+      "reason": "no death year for Thomas Kelly"
+    },
+    {
+      "words": "HaveIDoneMyBestForJesus",
+      "title": "Have I Done My Best For Jesus?",
+      "reason": "no death year for E. Edwin Young, Harry E. Storrs"
+    },
+    {
+      "words": "HaveYouCountedTheCost",
+      "title": "Have You Counted the Cost?",
+      "reason": "no death year for Arthur J. Hodge"
+    },
+    {
+      "words": "HeArose",
+      "title": "He Arose",
+      "reason": "no death year for J. M. Copeland"
+    },
+    {
+      "words": "HeDidNotComeToJudge",
+      "title": "He Did Not Come to Judge",
+      "reason": "the words' author is not one plain name (“”)"
+    },
+    {
+      "words": "HeGivethMoreGrace",
+      "title": "He Giveth More Grace",
+      "reason": "not provably public domain: Ray Steadman-Allen: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "HeIsComingAgain",
+      "title": "He Is Coming Again",
+      "reason": "bar 30 has 4 beats, more than 3; the melody does not parse: bar 30 has 4 beats, not 3"
+    },
+    {
+      "words": "HeIsComingComingForUs",
+      "title": "He Is Coming, Coming For Us",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "HeLiftedMe",
+      "title": "He Lifted Me",
+      "reason": "bar 13 has 6 beats, more than 3; bar 15 does not add up to 3 beats; the melody does not parse: bar 13 has 6 beats, not 3"
+    },
+    {
+      "words": "HeRansomedMe",
+      "title": "He Ransomed Me",
+      "reason": "no death year for J. W. Henderson"
+    },
+    {
+      "words": "HeThePearlyGatesWillOpen",
+      "title": "He The Pearly Gates Will Open",
+      "reason": "the score's terms are not plain “Public Domain” (“Courtesy of the Cyber Hymnal”)"
+    },
+    {
+      "words": "HeWillHoldMeFast",
+      "title": "He Will Hold Me Fast",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "HellComeAndTarryNot",
+      "title": "He'll Come and Tarry Not",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "HereIsLove",
+      "title": "Here Is Love, Vast As The Ocean",
+      "reason": "no death year for William Edwards"
+    },
+    {
+      "words": "HidingInThee",
+      "title": "Hiding In Thee",
+      "reason": "bar 17 does not add up to 4 beats; the melody does not parse: bar 17 has 7 beats, not 4"
+    },
+    {
+      "words": "HisBeTheVictorsName",
+      "title": "His Be the Victor's Name",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "HisEyeIsOnTheSparrow",
+      "title": "His Eye Is On the Sparrow",
+      "reason": "line 7 (“His eye is on the sparrow,”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "HolyHolyHolyGodOfGraceAndGlory",
+      "title": "Holy, Holy, Holy! God Of Grace And Glory",
+      "reason": "line 3 (“Holy, Holy! Holy! Merciful and mighty!”) has 12 syllables for 13 placeholders"
+    },
+    {
+      "words": "HolySaviorWeAdoreThee",
+      "title": "Holy Savior, We Adore Thee",
+      "reason": "no death year for Samuel P. Tregelles"
+    },
+    {
+      "words": "HowBlestAHome",
+      "title": "How Blest A Home!",
+      "reason": "not provably public domain: Old English Air: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "HowCanIHelpButLoveHim",
+      "title": "How Can I Help But Love Him?",
+      "reason": "6 of 56 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "HowGoodIsTheGodWeAdore",
+      "title": "How Good Is The God We Adore",
+      "reason": "no death year for Anonymous"
+    },
+    {
+      "words": "HowGreatOurJoy",
+      "title": "How Great Our Joy",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "HowTediousAndTastelessTheHours",
+      "title": "How Tedious And Tasteless The Hours",
+      "reason": "the composer is not one plain name (“Arranged from Bach by Lewis Edson (1748-1820)”)"
+    },
+    {
+      "words": "IfIGainedTheWorld",
+      "title": "If I Gained The World",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "IllGoWhereYouWantMeToGo",
+      "title": "I’ll Go Where You Want Me To Go",
+      "reason": "the score has an unread character \"L\", which the importer does not render"
+    },
+    {
+      "words": "IllLiveForHim",
+      "title": "I'll Live For Him",
+      "reason": "the tune's 4 lines of words do not line up with verse 1 and the refrain (a block starts at line 1, expected 5)"
+    },
+    {
+      "words": "ImmanuelsLand",
+      "title": "Immanuel's Land",
+      "reason": "line 4 (“The fair, sweet morn awakes:”) has 7 syllables for 6 placeholders"
+    },
+    {
+      "words": "InGloryBrightAbove",
+      "title": "In Glory Bright Above",
+      "reason": "no death year for H. J. Vine"
+    },
+    {
+      "words": "InHeavnlyLoveAbiding",
+      "title": "In Heav’nly Love Abiding",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "InHopeWeLiftOurEyes",
+      "title": "In Hope We Lift Eyes",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "InJesus",
+      "title": "In Jesus",
+      "reason": "the words' author is not one plain name (“James Procter (b. 1858)”)"
+    },
+    {
+      "words": "InRemembranceOfThee",
+      "title": "In Remembrance Of Thee",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: Alfred P. Gibbs: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "InTheSecretOfHisPresence",
+      "title": "In the Secret of His Presence",
+      "reason": "bar 19 has 3 beats, more than 2; the melody does not parse: the last bar has 3 beats; it should have 1.5 (a full bar less the pickup)"
+    },
+    {
+      "words": "InfantHolyInfantLowly",
+      "title": "Infant Holy, Infant Lowly",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "InsideTheVeil",
+      "title": "Inside the Veil",
+      "reason": "no death year for Elizabeth Dark"
+    },
+    {
+      "words": "IntoMyHeart",
+      "title": "Into My Heart",
+      "reason": "no death year for Harry Dudley Clarke"
+    },
+    {
+      "words": "IsYourAllOnTheAltar",
+      "title": "Is Your All on the Altar?",
+      "reason": "bar 25 has 6 beats, more than 3; the melody does not parse: bar 25 has 6 beats, not 3"
+    },
+    {
+      "words": "ItIsGloryJustToWalkWithHim",
+      "title": "It Is Glory Just To Walk With Him",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "ItPaysToServeJesus",
+      "title": "The Service Of Jesus",
+      "reason": "not provably public domain: Frank Claude Huston: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "IvoryPalaces",
+      "title": "Ivory Palaces",
+      "reason": "not provably public domain: Henry Barraclough: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 9 does not add up to 6 beats; bar 12 does not add up to 6 beats; the melody does not parse: bar 9 has 10 beats, not 6"
+    },
+    {
+      "words": "IAmHeThatLiveth",
+      "title": "I Am He That Liveth",
+      "reason": "bar 15 has 8 beats, more than 4; the melody does not parse: bar 15 has 8 beats, not 4"
+    },
+    {
+      "words": "IAmWaitingForTheDawning",
+      "title": "I Am Waiting For The Dawning",
+      "reason": "the tune has 8 lines of words, verse 1 9"
+    },
+    {
+      "words": "IGaveMyLifeForThee",
+      "title": "I Gave My Life For Thee",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "IHaveAShepherd",
+      "title": "I Have A Shepherd",
+      "reason": "no death year for Leonard Weaver"
+    },
+    {
+      "words": "IHaveDecidedToFollowJesus",
+      "title": "I Have Decided To Follow Jesus",
+      "reason": "the tune has 4 lines of words, verse 1 1 and the refrain 1"
+    },
+    {
+      "words": "IHearTheWordsOfLove",
+      "title": "I Hear The Words Of Love",
+      "reason": "the score's terms are not plain “Public Domain” (“Melody by Louis Bourgeois, adapted by William Crotch, 1836”)"
+    },
+    {
+      "words": "IRememberCalvary",
+      "title": "I Remember Calvary",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "IWillPraiseHim",
+      "title": "I Will Praise Him",
+      "reason": "bar 9 has 4.5 beats, more than 4; the melody does not parse: bar 9 has 4.5 beats, not 4"
+    },
+    {
+      "words": "IWillSingOfMyRedeemer",
+      "title": "I Will Sing Of My Redeemer",
+      "reason": "the score has a change of metre, which the importer does not render; bar 10 has 6 beats, more than 4.5; bar 12 does not add up to 4.5 beats; bar 13 has 6 beats, more than 4.5; bar 14 has 6 beats, more than 4.5; bar 16 does not add up to 4.5 beats; the melody does not parse: bar 10 has 6 beats, not 4.5"
+    },
+    {
+      "words": "IWillSingTheWondrousStory",
+      "title": "I Will Sing The Wondrous Story",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "IWouldBeTrue",
+      "title": "I Would Be True",
+      "reason": "the tune has 5 lines of words, verse 1 4"
+    },
+    {
+      "words": "JesusBeforeThyFaceWeFall",
+      "title": "Jesus, Before Thy Face We Fall",
+      "reason": "bar 8 has 4 beats, more than 3; the melody does not parse: bar 8 has 4 beats, not 3"
+    },
+    {
+      "words": "JesusBlessedLordAndSavior",
+      "title": "Jesus, Blessèd Lord And Savior",
+      "reason": "no death year for G. de Mattos"
+    },
+    {
+      "words": "JesusChristThouKingOfGlory",
+      "title": "Jesus Christ, Thou King Of Glory",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "JesusGaveHimselfForMe",
+      "title": "Jesus Gave Himself for Me",
+      "reason": "no death year for J. J. Hopkins"
+    },
+    {
+      "words": "JesusHowMuchThyNameUnfolds",
+      "title": "Jesus! How Much Thy Name Unfolds",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "JesusIAmRestingResting",
+      "title": "Jesus, I Am Resting, Resting",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "JesusICome",
+      "title": "Jesus, I Come",
+      "reason": "5 of 66 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "JesusInHisHeavnlyGlory",
+      "title": "Jesus, In His Heav'nly Glory",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "JesusIsTheSweetestNameIKnow",
+      "title": "Jesus Is the Sweetest Name I Know",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "JesusLivesAndSoShallI",
+      "title": "Jesus Lives and So Shall I",
+      "reason": "the composer is not one plain name (“Johann Cruger (1598-1662), adpated J. S. Bach”)"
+    },
+    {
+      "words": "JesusLordImNeverWeary",
+      "title": "Jesus, Lord, I'm Never Weary",
+      "reason": "no death year for Thompson"
+    },
+    {
+      "words": "JesusLordWeKnowTheePresent",
+      "title": "Jesus, Lord, We Know Thee Present",
+      "reason": "no death year for Thompson"
+    },
+    {
+      "words": "JesusLovesEvenMe",
+      "title": "Jesus Loves Even Me",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "JesusLovesTheLittleChildren",
+      "title": "Jesus Loves The Little Children",
+      "reason": "no death year for Edwin L. Bowyer"
+    },
+    {
+      "words": "JesusMySaviorDied",
+      "title": "Jesus, My Savior, Died",
+      "reason": "the composer is not one plain name (“Calvin & Farel Jouard, 1903”)"
+    },
+    {
+      "words": "JesusSourceOfLifeEternal",
+      "title": "Jesus! Source Of Life Eternal!",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "JesusThatNameIsLove",
+      "title": "Jesus! That Name Is Love",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929; bar 4 does not add up to 4 beats; bar 7 does not add up to 4 beats; the melody does not parse: bar 4 has 6 beats, not 4"
+    },
+    {
+      "words": "JesusThouAloneArtWorthy",
+      "title": "Jesus, Thou Alone Art Worthy",
+      "reason": "no death year for J. A. Trench"
+    },
+    {
+      "words": "JesusThouJoyOfLovingHearts",
+      "title": "Jesus, Thou Joy Of Loving Hearts",
+      "reason": "the words' author is not one plain name (“Bernard of Clairvaux, 12th Century”)"
+    },
+    {
+      "words": "JesusThyBloodAndRighteousness",
+      "title": "Jesus, Thy Blood And Righteousness",
+      "reason": "bar 8 has 4 beats, more than 3; the melody does not parse: bar 8 has 4 beats, not 3"
+    },
+    {
+      "words": "JesusWhatAFriendForSinners",
+      "title": "Jesus! What A Friend For Sinners",
+      "reason": "bar 8 has 6 beats, more than 3; bar 15 has 6 beats, more than 3; the melody does not parse: bar 8 has 6 beats, not 3"
+    },
+    {
+      "words": "JesusWillWalkWithMe",
+      "title": "Jesus Will Walk With Me",
+      "reason": "the words' author is not one plain name (“Haldor Lillenas 1922”)"
+    },
+    {
+      "words": "JesusWondrousSavior",
+      "title": "Jesus, Wondrous Savior!",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "JustACloserWalkWithThee",
+      "title": "Just A Closer Walk With Thee",
+      "reason": "the tune's 4 lines of words do not line up with verse 1 and the refrain (a block starts at line 1, expected 5)"
+    },
+    {
+      "words": "KingOfKingsAndLordOfLords",
+      "title": "King Of Kings And Lord Of Lords",
+      "reason": "no death year for J. Wilson Smith"
+    },
+    {
+      "words": "KneelAtTheCross",
+      "title": "Kneel At The Cross",
+      "reason": "no death year for Charles Ernest Moody"
+    },
+    {
+      "words": "LambOfGodOurSoulsAdoreThee",
+      "title": "Lamb Of God! Our Souls Adore Thee",
+      "reason": "line 7 (“Heaven and earth alike confess Thee,”) has 9 syllables for 8 placeholders"
+    },
+    {
+      "words": "LeadMeSavior",
+      "title": "Lead Me Savior",
+      "reason": "the words hold digits or editor's marks"
+    },
+    {
+      "words": "LeadMeToCalvary",
+      "title": "King Of My Life, I Crown Thee Now",
+      "reason": "line 5 (“Lest I forget Gethsemane,”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "LetJesusComeIntoYourHeart",
+      "title": "Let Jesus Come Into Your Heart",
+      "reason": "bar 9 has 6 beats, more than 3; bar 12 has 6 beats, more than 3; the melody does not parse: bar 9 has 6 beats, not 3"
+    },
+    {
+      "words": "LetUsSingOfHisLoveOnceAgain",
+      "title": "Let Us Sing Of His Love Once Again",
+      "reason": "the words hold digits or editor's marks"
+    },
+    {
+      "words": "LifeAtBestIsVeryBrief",
+      "title": "Life At Best Is Very Brief",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "LifeLifeOfLovePouredOut",
+      "title": "Life, Life Of Love Poured Out",
+      "reason": "no death year for F. Allaben"
+    },
+    {
+      "words": "LifesRailwayToHeaven",
+      "title": "Life’s Railway To Heaven",
+      "reason": "no death year for M. E. Abbey"
+    },
+    {
+      "words": "LiftUpYourVoices",
+      "title": "Lift Up Your Voices",
+      "reason": "5 of 64 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "LittleIsMuchWhenGodIsInIt",
+      "title": "Little Is Much When God Is In It",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "LivingForJesus",
+      "title": "Living For Jesus",
+      "reason": "not provably public domain: Thomas O. Chisholm: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: C. Harold Lowden: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 30 has 5 beats, more than 4; the range (MIDI 62–86) is outside what a congregation sings; the melody does not parse: bar 30 has 5 beats, not 4"
+    },
+    {
+      "words": "LongingForTheBrideLordJesus",
+      "title": "Longing For The Bride, Lord Jesus",
+      "reason": "no death year for C. A. Wellesley"
+    },
+    {
+      "words": "LordAcceptOurJoyfulSong",
+      "title": "Lord! Accept Our Joyful Song",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "LordEenToDeathThyLoveCould",
+      "title": "Lord, E'en To Death Thy Love Could Go",
+      "reason": "no death year for C. A. Wellesley"
+    },
+    {
+      "words": "LordJesusAreWeOneWithThee",
+      "title": "Lord Jesus, Are We One With Thee",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "LordJesusChristOurSaviourThou",
+      "title": "Lord Jesus Christ, Our Saviour Thou",
+      "reason": "the words' author is not one plain name (“T. E. Purdom (c.1852-1942)”)"
+    },
+    {
+      "words": "LordJesusChristWeSeekThyFace",
+      "title": "Lord Jesus Christ, We Seek Thy Face",
+      "reason": "no death year for Alexander Stewart"
+    },
+    {
+      "words": "LordJesusCome",
+      "title": "Lord Jesus, Come!",
+      "reason": "no death year for George Jekel"
+    },
+    {
+      "words": "LordJesusThouWhoOnlyArt",
+      "title": "Lord Jesus, Thou Who Only Art",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929; bar 2 does not add up to 4 beats; bar 3 does not add up to 4 beats; bar 4 does not add up to 4 beats; bar 5 does not add up to 4 beats; bar 6 does not add up to 4 beats; bar 7 does not add up to 4 beats; bar 8 does not add up to 4 beats; bar 9 does not add up to 4 beats; bar 10 does not add up to 4 beats; bar 11 does not add up to 4 beats; bar 12 does not add up to 4 beats; bar 13 does not add up to 4 beats; the melody does not parse: bar 2 has 6 beats, not 4"
+    },
+    {
+      "words": "LordJesusToTellOfThyLove",
+      "title": "Lord Jesus, To Tell Of Thy Love",
+      "reason": "the composer is not one plain name (“Arranged from Bach by Lewis Edson (1748-1820)”)"
+    },
+    {
+      "words": "LordJesusWeLoveThee",
+      "title": "Lord Jesus, We Love Thee",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; bar 9 has 8 beats, more than 4; the melody does not parse: bar 9 has 8 beats, not 4"
+    },
+    {
+      "words": "LordJesusWeWorship",
+      "title": "Lord Jesus We Worship",
+      "reason": "bar 9 has 8 beats, more than 4; the melody does not parse: bar 9 has 8 beats, not 4"
+    },
+    {
+      "words": "LordOfGloryWeAdoreThee",
+      "title": "Lord Of Glory, We Adore Thee",
+      "reason": "no death year for R. Holden"
+    },
+    {
+      "words": "LordOurTeacherBe",
+      "title": "Lord, Our Teacher Be",
+      "reason": "the score's terms are not plain “Public Domain” (“Copyright 1946. No record of renewal.”)"
+    },
+    {
+      "words": "LordThouArtWorthy",
+      "title": "Lord, Thou Art Worthy",
+      "reason": "4 of 84 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "LordWeWouldNeerForgetThyLove",
+      "title": "Lord, We Would Ne'Er Forget Thy Love",
+      "reason": "no death year for Carl P. E. Bach"
+    },
+    {
+      "words": "LoveFoundAWay",
+      "title": "Love Found A Way",
+      "reason": "not provably public domain: Avis Burgeson Christiansen: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: Harry Dixon Loes: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929; bar 10 has 6 beats, more than 3; the melody does not parse: bar 10 has 6 beats, not 3"
+    },
+    {
+      "words": "Loved",
+      "title": "Loved",
+      "reason": "no death year for Grace Pennell, H. Ross Phillips"
+    },
+    {
+      "words": "LowAtThyFeet",
+      "title": "Low At Thy Feet",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: Alfred P. Gibbs: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929; the score has an unread character \"$\", which the importer does not render"
+    },
+    {
+      "words": "MakeMeABlessing",
+      "title": "Make Me A Blessing",
+      "reason": "not provably public domain: George S. Schuler: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; the range (MIDI 60–81) is outside what a congregation sings"
+    },
+    {
+      "words": "MeetingInTheSaviorsName",
+      "title": "Meeting In The Savior's Name",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "MerryChristmasFromJapan",
+      "title": "Merry Christmas from Japan",
+      "reason": "the tune's 7 lines of words do not line up with verse 1 and the refrain (a block starts at line 2, expected 1)"
+    },
+    {
+      "words": "MidstTheDarkness",
+      "title": "’Midst The Darkness",
+      "reason": "the score gives no year for the words; the score gives no year for the translation; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "MightyArmyOfTheYoung",
+      "title": "Mighty Army Of The Young",
+      "reason": "bar 16 has 5.5 beats, more than 4; the melody does not parse: the last bar has 5.5 beats; it should have 4"
+    },
+    {
+      "words": "MomentByMoment",
+      "title": "Moment By Moment",
+      "reason": "not provably public domain: May Whittle Moody: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "MoreSecureIsNoOneEver",
+      "title": "More Secure Is No One Ever",
+      "reason": "no death year for Composite Translation"
+    },
+    {
+      "words": "MoreThanTongueCanTell",
+      "title": "More Than Tongue Can Tell",
+      "reason": "no death year for Jane E. Hall"
+    },
+    {
+      "words": "MyAnchorHolds",
+      "title": "My Anchor Holds",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "MyChainsAreSnapped",
+      "title": "My Chains Are Snapped",
+      "reason": "no death year for Margaret L. Carson"
+    },
+    {
+      "words": "MyRedeemer",
+      "title": "My Redeemer",
+      "reason": "the tune has 8 lines of words, verse 1 6"
+    },
+    {
+      "words": "MyRedeemerOhWhatBeauties",
+      "title": "My Redeemer, Oh What Beauties",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "MyShepherdIsTheLamb",
+      "title": "My Shepherd Is The Lamb",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "MySongShallBeOfJesus",
+      "title": "My Song Shall Be Of Jesus",
+      "reason": "the words' author is not one plain name (“Mrs. Frances J. Van Alstyne (Fanny Crosby) (1820-1915)”)"
+    },
+    {
+      "words": "MyTask",
+      "title": "My Task",
+      "reason": "3 of 46 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "NailPrints",
+      "title": "Nail Prints",
+      "reason": "no death year for Bud Morris"
+    },
+    {
+      "words": "NameOfJesusHighestName",
+      "title": "Name Of Jesus! Highest Name",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "NeverAlonePickett",
+      "title": "Never Alone",
+      "reason": "no death year for Fred Jackey"
+    },
+    {
+      "words": "NeverAloneRexford",
+      "title": "Never Alone",
+      "reason": "no death year for Fred Jackey"
+    },
+    {
+      "words": "NeverGrowOld",
+      "title": "Never Grow Old",
+      "reason": "not provably public domain: James Cleveland Moore: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "NoBloodNoAltarNow",
+      "title": "No Blood, No Altar Now",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "NoBoneOfTheeWasBroken",
+      "title": "No Bone Of Thee Was Broken",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "NorSilverNorGold",
+      "title": "Nor Silver Nor Gold",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "NotIButChrist",
+      "title": "Not I, But Christ",
+      "reason": "the composer is not one plain name (“C. H. Forrest (1846–1925”)"
+    },
+    {
+      "words": "NothingBetween",
+      "title": "Nothing Between",
+      "reason": "bar 6 has 6 beats, more than 3; the melody does not parse: bar 6 has 6 beats, not 3"
+    },
+    {
+      "words": "OfTheeLordWeWouldNeverTire",
+      "title": "Of Thee, Lord, We Would Never Tire",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OnCalvaryWeveAdoringStood",
+      "title": "On Calv'ry We've Adoring Stood",
+      "reason": "the composer is not one plain name (“”)"
+    },
+    {
+      "words": "OnJordansStormyBanks",
+      "title": "On Jordan's Stormy Banks",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929; the score has an unread character \"$\", which the importer does not render; bar 2 has 4 beats, more than 3; bar 3 has 4 beats, more than 3; bar 4 has 4 beats, more than 3; bar 5 has 4 beats, more than 3; bar 6 has 4 beats, more than 3; bar 7 has 4 beats, more than 3; bar 8 has 4 beats, more than 3; bar 10 does not add up to 3 beats; bar 11 has 4 beats, more than 3; bar 12 has 4 beats, more than 3; bar 13 has 4 beats, more than 3; bar 14 has 4 beats, more than 3; bar 15 has 4 beats, more than 3; bar 16 has 4 beats, more than 3; the melody does not parse: bar 2 has 4 beats, not 3"
+    },
+    {
+      "words": "OnThatSameNightLordJesus",
+      "title": "On That Same Night, Lord Jesus",
+      "reason": "no death year for J. C. Trench"
+    },
+    {
+      "words": "OnTheLambOurSoulsAreResting",
+      "title": "On The Lamb Our Souls Are Resting",
+      "reason": "the composer is not one plain name (“C. and F. Jourard”)"
+    },
+    {
+      "words": "OnceMoreAroundThyTableLord",
+      "title": "Once More Around Thy Table Lord",
+      "reason": "no death year for C. H. Von Poseck"
+    },
+    {
+      "words": "OneDay",
+      "title": "One Day",
+      "reason": "line 8 (“One day He’s coming—O glorious day!”) has 8 syllables for 10 placeholders"
+    },
+    {
+      "words": "OneSpiritWithTheLord",
+      "title": "One Spirit With The Lord;",
+      "reason": "the composer is not one plain name (“Isaac Woodbury, 1852;”)"
+    },
+    {
+      "words": "OnlyALittleLonger",
+      "title": "Only a Little Longer",
+      "reason": "the score's terms are not plain “Public Domain” (“Copyright 1956. No record of renewal.”)"
+    },
+    {
+      "words": "OnlyAStep",
+      "title": "Only A Step",
+      "reason": "bar 12 has 3.5 beats, more than 3; the melody does not parse: bar 12 has 3.5 beats, not 3"
+    },
+    {
+      "words": "OnlyBelieve",
+      "title": "Only Believe",
+      "reason": "the score has a change of metre, which the importer does not render; bar 18 has 6 beats, more than 3; bar 19 has 6 beats, more than 3; bar 20 has 6 beats, more than 3; bar 21 has 6 beats, more than 3; bar 22 has 6 beats, more than 3; bar 23 has 6 beats, more than 3; bar 24 has 6 beats, more than 3; bar 25 has 5 beats, more than 3; the melody does not parse: bar 18 has 6 beats, not 3"
+    },
+    {
+      "words": "OpenMyEyes",
+      "title": "Open My Eyes, That I May See",
+      "reason": "3 of 61 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "Others",
+      "title": "Others",
+      "reason": "no death year for Charles D. Meigs"
+    },
+    {
+      "words": "OurGreatHighPriestIsSitting",
+      "title": "Our Great High Priest Is Sitting",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OurShepherdIsTheLord",
+      "title": "Our Shepherd Is The Lord",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OBlessedSaviorIsThyLove",
+      "title": "O Blessed Savior, Is Thy Love",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OForThePeace",
+      "title": "O for the Peace",
+      "reason": "the first verse has fewer syllables than notes in line 1"
+    },
+    {
+      "words": "OGodOfGraceOurFather",
+      "title": "O God Of Grace, Our Father",
+      "reason": "line 1 (“O God of grace, our Father,”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "OGodOfMatchlessGrace",
+      "title": "O God Of Matchless Grace",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OGodOurFatherWeWouldComeToThee",
+      "title": "O God Our Father, We Would Come To Thee",
+      "reason": "no death year for W. B. Dick"
+    },
+    {
+      "words": "OGodOurHeartsAreLifted",
+      "title": "Oh God, Our Hearts Are Lifted",
+      "reason": "no death year for Arthur Cutting"
+    },
+    {
+      "words": "OHeadOnceFilledWithBruises",
+      "title": "O Head Once Filled With Bruises",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OJesusFriendUnfailing",
+      "title": "O Jesus, Friend Unfailing",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OLordAndSaviorWeRecline",
+      "title": "O Lord And Savior, We Recline",
+      "reason": "no death year for E. Helyer"
+    },
+    {
+      "words": "OLordByTheeInvited",
+      "title": "O Lord, By Thee Invited",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OLordOfGloryWhoCouldstLeave",
+      "title": "O Lord Of Glory! Who Couldst Leave",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OLordThyLovesUnbounded",
+      "title": "O Lord, Thy Love's Unbounded!",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OLordWeAdoreThee",
+      "title": "O Lord, We Adore Thee",
+      "reason": "the composer is not one plain name (“John Francis Wade, circa 1743”)"
+    },
+    {
+      "words": "OLordWhenWeThePathRetrace",
+      "title": "O Lord, When We The Path Retrace",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "OMakeMeUnderstandIt",
+      "title": "O Make Me Understand It",
+      "reason": "line 2 (“Of Thy wondrous love to me,”) has 7 syllables for 6 placeholders"
+    },
+    {
+      "words": "OPatientSpotlessOne",
+      "title": "O Patient, Spotless One",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "OSolemnHourOHourAlone",
+      "title": "O Solemn Hour! O Hour Alone",
+      "reason": "no death year for T. Willey"
+    },
+    {
+      "words": "OThatWillBeGlory",
+      "title": "O That Will Be Glory",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "OThouGreatAllgraciousShepherd",
+      "title": "O Thou Great Allgracious Shepherd",
+      "reason": "no death year for C. A. Wellesley"
+    },
+    {
+      "words": "OToBeLikeThee",
+      "title": "O To Be Like Thee!",
+      "reason": "not provably public domain: Thomas O. Chisholm: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "OhBelieveIt",
+      "title": "Oh Believe It",
+      "reason": "the words hold digits or editor's marks"
+    },
+    {
+      "words": "OhMySaviorCrucified",
+      "title": "Oh, My Savior Crucified",
+      "reason": "line 3 (“Gazing with adoring eye”) has 7 syllables for 8 placeholders"
+    },
+    {
+      "words": "OhSayButImGlad",
+      "title": "Oh! Say But I’m Glad",
+      "reason": "line 2 (“Something I never had;”) has 6 syllables for 7 placeholders"
+    },
+    {
+      "words": "OhScenesOfHeavenlyJoy",
+      "title": "Oh Scenes Of Heavenly Joy",
+      "reason": "no death year for T. Porter, Johann G. Nägeli"
+    },
+    {
+      "words": "OhThatWeNeverMightForget",
+      "title": "Oh That We Never Might Forget",
+      "reason": "no death year for R. Viney"
+    },
+    {
+      "words": "PeaceBeStill",
+      "title": "Peace, Be Still",
+      "reason": "the score cannot be read: cannot read the key \"K: none\""
+    },
+    {
+      "words": "PeacePeaceIsMine",
+      "title": "Peace, Peace Is Mine",
+      "reason": "line 3 (“Judgment scenes need not to confound me;”) has 9 syllables for 8 placeholders"
+    },
+    {
+      "words": "PraiseBeToOurInfantSavior",
+      "title": "Praise Be to Our Infant Savior",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "PraiseHisNameForever",
+      "title": "Praise His Name Forever",
+      "reason": "the words hold digits or editor's marks"
+    },
+    {
+      "words": "PraiseTheLordWhoDiedToSaveUs",
+      "title": "Praise The Lord, Who Died To Save Us",
+      "reason": "no death year for Thomas Kelly"
+    },
+    {
+      "words": "PraiseTheSavior",
+      "title": "Praise The Savior",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "PraiseYeTheLordAgainAgain",
+      "title": "Praise Ye The Lord, Again, Again.",
+      "reason": "line 2 (“The Spirit strikes the chord;”) has 7 syllables for 6 placeholders"
+    },
+    {
+      "words": "PraiseYeTheTriuneGod",
+      "title": "Praise Ye The Triune God",
+      "reason": "the words' author is not one plain name (“Elizabeth R. Charles, circa 1858”)"
+    },
+    {
+      "words": "PreciousHidingPlace",
+      "title": "Precious Hiding Place",
+      "reason": "not provably public domain: Avis Burgeson Christiansen: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: Wendell Phillips Loveless: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "PutThouThyTrustInGod",
+      "title": "Put Thou Thy Trust in God",
+      "reason": "no death year for Paul Gerhardt, William Howard Walter"
+    },
+    {
+      "words": "RingOutTheNews",
+      "title": "Ring Out the News",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "RingTheBells",
+      "title": "Ring the Bells",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "RiseMySoulBeholdTisJesus",
+      "title": "Rise My Soul! Behold 'Tis Jesus",
+      "reason": "line 2 (“Jesus fills Thy wond'ring eyes;”) has 8 syllables for 7 placeholders"
+    },
+    {
+      "words": "RiseUpOMenOfGod",
+      "title": "Rise Up, O Men Of God",
+      "reason": "no death year for William Howard Walter"
+    },
+    {
+      "words": "RiseUpShepherdAndFollow",
+      "title": "Rise Up Shepherd and Follow",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929; bar 5 does not add up to 4 beats; the melody does not parse: bar 5 has 7.5 beats, not 4"
+    },
+    {
+      "words": "RockedInTheCradleOfTheDeep",
+      "title": "Rocked In The Cradle Of The Deep",
+      "reason": "bar 4 does not add up to 4 beats; bar 11 does not add up to 4 beats; the melody does not parse: bar 4 has 7.5 beats, not 4"
+    },
+    {
+      "words": "SatisfiedWithTheeLordJesus",
+      "title": "Satisfied With Thee, Lord Jesus",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SavedByTheBlood",
+      "title": "Saved By The Blood",
+      "reason": "no death year for S. J. Henderson"
+    },
+    {
+      "words": "SavedSaved",
+      "title": "Saved, Saved",
+      "reason": "not provably public domain: John Prentice Scholfield: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; the score has a change of metre, which the importer does not render; the range (MIDI 65–82) is outside what a congregation sings"
+    },
+    {
+      "words": "SaviorComeThySaintsAreWaiting",
+      "title": "Savior, Come, Thy Saints Are Waiting",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SaviorOfSinners",
+      "title": "Savior Of Sinners",
+      "reason": "no death year for Heyman Wreford"
+    },
+    {
+      "words": "SaviorWeRememberThee",
+      "title": "Savior, We Remember Thee!",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SearchMeOGod",
+      "title": "Search Me, O God",
+      "reason": "not provably public domain: J. Edwin Orr: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SeekingForMe",
+      "title": "Seeking For Me",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SeekingTheLost",
+      "title": "Seeking The Lost",
+      "reason": "the score has a change of metre, which the importer does not render; bar 10 has 6 beats, more than 4.5; bar 11 has 6 beats, more than 4.5; bar 12 has 6 beats, more than 4.5; bar 13 has 6 beats, more than 4.5; bar 14 has 6 beats, more than 4.5; bar 15 has 6 beats, more than 4.5; bar 16 has 6 beats, more than 4.5; the melody does not parse: bar 10 has 6 beats, not 4.5"
+    },
+    {
+      "words": "SendTheLight",
+      "title": "Send the Light",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "ShiningOutOfDarkness",
+      "title": "Shining Out of Darkness",
+      "reason": "line 3 (“Glory\\--light from Heaven thrilled the s”) has 10 syllables for 11 placeholders"
+    },
+    {
+      "words": "SinceIHaveBeenRedeemed",
+      "title": "Since I Have Been Redeemed",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SingWeNowOfChristmas",
+      "title": "Sing We Now of Christmas",
+      "reason": "line 1 (“Sing we now of Christmas,”) has 6 syllables for 7 placeholders"
+    },
+    {
+      "words": "SingingIGo",
+      "title": "Singing I Go",
+      "reason": "line 3 (“But at the cross of Calvary, sings,”) has 9 syllables for 8 placeholders"
+    },
+    {
+      "words": "SpiritOfGodDescendUponMyHeart",
+      "title": "Spirit Of God, Descend Upon My Heart",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "StillSweeterEveryDay",
+      "title": "Still Sweeter Ev'ry Day",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929; the score has a change of metre, which the importer does not render; bar 9 does not add up to 4 beats; bar 10 does not add up to 4 beats; the melody does not parse: bar 9 has 5 beats, not 4"
+    },
+    {
+      "words": "StoryOfTheWiseMen",
+      "title": "Story of the Wise Men",
+      "reason": "the composer is not one plain name (“Arranged from Beethoven by Helen M. Browne”)"
+    },
+    {
+      "words": "Sunrise",
+      "title": "Sunrise",
+      "reason": "not provably public domain: Bentley DeForest Ackley: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929; the range (MIDI 65–86) is outside what a congregation sings"
+    },
+    {
+      "words": "SweetAreTheSeasons",
+      "title": "Sweet Are The Seasons",
+      "reason": "bar 3 has 5 beats, more than 4; bar 5 has 5 beats, more than 4; bar 7 has 5 beats, more than 4; the melody does not parse: bar 3 has 5 beats, not 4"
+    },
+    {
+      "words": "SweetFeastOfLoveDivine",
+      "title": "Sweet Feast Of Love Divine",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "SweetTheMoments",
+      "title": "Sweet The Moments",
+      "reason": "the words carry an alteration, revision or versification note"
+    },
+    {
+      "words": "SweeterAsTheYearsGoBy",
+      "title": "Sweeter As The Years Go By",
+      "reason": "the score has a change of metre, which the importer does not render; bar 18 has 4 beats, more than 3; bar 19 has 4 beats, more than 3; bar 20 has 4 beats, more than 3; bar 21 has 4 beats, more than 3; bar 22 has 4 beats, more than 3; bar 23 has 4 beats, more than 3; bar 24 has 4 beats, more than 3; the melody does not parse: bar 18 has 4 beats, not 3"
+    },
+    {
+      "words": "TakeUpThyCross",
+      "title": "Take Up Thy Cross",
+      "reason": "not provably public domain: Alfred Henry Ackley: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "TeachMeThyWayOLord",
+      "title": "Teach Me Thy Way, O Lord",
+      "reason": "3 of 43 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "TellItAgain",
+      "title": "Tell It Again",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TellItToJesus",
+      "title": "Tell It to Jesus",
+      "reason": "the score gives no year for the words; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ThatNightOfDeepestWoe",
+      "title": "That Night Of Deepest Woe",
+      "reason": "no death year for Alexander Zarnock"
+    },
+    {
+      "words": "ThatNightWhenDoomed",
+      "title": "That Night When Doomed",
+      "reason": "no death year for Carl P. E. Bach"
+    },
+    {
+      "words": "ThereIsLifeForALook",
+      "title": "There Is Life For a Look",
+      "reason": "no death year for Edward G. Taylor"
+    },
+    {
+      "words": "TherellBeNoSorrowThere",
+      "title": "There’ll Be No Sorrow There",
+      "reason": "the tune's 4 lines of words do not line up with verse 1 and the refrain (a block starts at line 1, expected 5)"
+    },
+    {
+      "words": "ThisDoRememberMe",
+      "title": "\"This Do, Remember Me\"",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "ThisIsMyFathersWorld",
+      "title": "This Is My Father’s World",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929; bar 13 has 8 beats, more than 4; the melody does not parse: bar 13 has 8 beats, not 4"
+    },
+    {
+      "words": "ThisWorldIsAWildernessWide",
+      "title": "This World Is A Wilderness Wide",
+      "reason": "no death year for Anonymous"
+    },
+    {
+      "words": "ThouArtTheEverlastingWord",
+      "title": "Thou Art The Everlasting Word",
+      "reason": "the composer is not one plain name (“W. Wilson, b. 1833”)"
+    },
+    {
+      "words": "ThouDidstLeaveThyThrone",
+      "title": "Thou Didst Leave Thy Throne",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "ThouHastStoodHereLordJesus",
+      "title": "Thou Hast Stood Here, Lord Jesus",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ThouSonOfGodEternalWord",
+      "title": "Thou Son Of God, Eternal Word",
+      "reason": "line 3 (“Upholding by Thy word and power”) has 9 syllables for 8 placeholders"
+    },
+    {
+      "words": "ThoughYourSinsBeAsScarlet",
+      "title": "Though Your Sins Be As Scarlet",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "ThrowOutTheLifeLine",
+      "title": "Throw Out The Life Line",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "ThyNameWeLoveLordJesus",
+      "title": "Thy Name We Love, Lord Jesus",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TisSweetToThinkOfThoseAtRest",
+      "title": "'Tis Sweet To Think Of Those At Rest",
+      "reason": "bar 8 has 6 beats, more than 3; the melody does not parse: bar 8 has 6 beats, not 3"
+    },
+    {
+      "words": "ToDwellAbove",
+      "title": "To Dwell Above",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TurnYourEyesUponJesus",
+      "title": "Turn Your Eyes Upon Jesus",
+      "reason": "not provably public domain: Helen Howarth Lemmel: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "TwasAGladDayWhenJesusFoundMe",
+      "title": "’Twas a Glad Day When Jesus Found Me",
+      "reason": "not provably public domain: Albert Simpson Reitz: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 10 has 8 beats, more than 4; the melody does not parse: bar 10 has 8 beats, not 4"
+    },
+    {
+      "words": "TheBethlehemStar",
+      "title": "The Bethlehem Star",
+      "reason": "line 6 (“Along /:(along):/ our way;”) has 5 syllables for 4 placeholders"
+    },
+    {
+      "words": "TheBibleStands",
+      "title": "The Bible Stands",
+      "reason": "not provably public domain: Haldor Lillenas: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "TheBirthdayOfAKing",
+      "title": "The Birthday of a King",
+      "reason": "no death year for William Harold Neidlinger"
+    },
+    {
+      "words": "TheChristComesToEarth",
+      "title": "The Christ Comes to Earth",
+      "reason": "no death year for William A. Post"
+    },
+    {
+      "words": "TheCloudlessDayIsNearing",
+      "title": "The Cloudless Day Is Nearing",
+      "reason": "no death year for C. A. H"
+    },
+    {
+      "words": "TheCountlessMultitudeOnHigh",
+      "title": "The Countless Multitude On High",
+      "reason": "no death year for Archibald Rutherford"
+    },
+    {
+      "words": "TheCrossTheCross",
+      "title": "The Cross! the Cross!",
+      "reason": "the words' author is not one plain name (“”)"
+    },
+    {
+      "words": "TheFeastOfFeasts",
+      "title": "The Feast of Feasts",
+      "reason": "the score's terms are not plain “Public Domain” (“Copyright 1946. No record of renewal.”)"
+    },
+    {
+      "words": "TheGiftOfMatchlessSplendor",
+      "title": "The Gift of Matchless Splendor",
+      "reason": "not provably public domain: Edith Sanford Tillotson: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: Isaac Hickman Meredith: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "TheGiftOnTheTree",
+      "title": "The Gift on the Tree",
+      "reason": "no death year for Bud Moris, Chuck Morris"
+    },
+    {
+      "words": "TheGreatGodOfHeaven",
+      "title": "The Great God of Heaven",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TheHallowedCross",
+      "title": "The Hallowed Cross",
+      "reason": "no death year for John H. Stockton, John Hart Stockton"
+    },
+    {
+      "words": "TheHavenOfRest",
+      "title": "The Haven Of Rest",
+      "reason": "line 8 (“In Jesus I’m safe evermore.”) has 8 syllables for 9 placeholders"
+    },
+    {
+      "words": "TheHolyOneWhoKnewNoSin",
+      "title": "The Holy One Who Knew No Sin",
+      "reason": "not provably public domain: Old English Air: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TheLambOfGodToSlaughterLed",
+      "title": "The Lamb Of God To Slaughter Led",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TheLightOfTheWorldIsJesus",
+      "title": "The Light Of the World Is Jesus",
+      "reason": "4 of 73 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "TheLivingStone",
+      "title": "The Living Stone",
+      "reason": "the composer is not one plain name (“Attributed to John Hatton, 1793”)"
+    },
+    {
+      "words": "TheLordHimselfShallCome",
+      "title": "The Lord Himself Shall Come",
+      "reason": "the tune does not end on its key note"
+    },
+    {
+      "words": "TheLordIsRisn",
+      "title": "The Lord Is Ris'n",
+      "reason": "no death year for William P. Mackay"
+    },
+    {
+      "words": "TheLowlyChild",
+      "title": "The Lowly Child",
+      "reason": "3 of 53 notes are outside the key's scale (a transcription slip, or too chromatic to trust)"
+    },
+    {
+      "words": "TheMasterHathCome",
+      "title": "The Master Hath Come",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "TheMatchlessWorth",
+      "title": "The Matchless Worth",
+      "reason": "the composer is not one plain name (“Arranged from Mozart by Lowell Mason, 1836”)"
+    },
+    {
+      "words": "TheNinetyAndNine",
+      "title": "The Ninety And Nine",
+      "reason": "line 1 (“There were ninety and nine that safely l”) has 10 syllables for 11 placeholders"
+    },
+    {
+      "words": "TheOldRuggedCross",
+      "title": "The Old Rugged Cross",
+      "reason": "not provably public domain: George Bennard: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; bar 9 does not add up to 3 beats; the melody does not parse: bar 9 has 5.5 beats, not 3"
+    },
+    {
+      "words": "ThePerfectRighteousnessOfGod",
+      "title": "The Perfect Righteousness Of God",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "ThePersonOfTheChrist",
+      "title": "The Person Of The Christ",
+      "reason": "no death year for F. T. Wigram"
+    },
+    {
+      "words": "ThePilgrimsSong",
+      "title": "The Pilgrim's Song",
+      "reason": "no death year for Henry Tucker"
+    },
+    {
+      "words": "TheSaviorWithMe",
+      "title": "The Savior With Me",
+      "reason": "bar 10 has 4 beats, more than 3; bar 11 has 4 beats, more than 3; bar 12 has 4 beats, more than 3; bar 13 has 4 beats, more than 3; bar 14 has 4 beats, more than 3; bar 15 has 4 beats, more than 3; bar 16 has 4 beats, more than 3; the melody does not parse: bar 10 has 4 beats, not 3"
+    },
+    {
+      "words": "TheSnowLayOnTheGround",
+      "title": "The Snow Lay on the Ground",
+      "reason": "the tune has 6 lines of words, verse 1 4 and the refrain 1"
+    },
+    {
+      "words": "TheStrangerOfGalilee",
+      "title": "The Stranger of Galilee",
+      "reason": "a block of the words is not a verse or refrain"
+    },
+    {
+      "words": "TheStrifeIsOer",
+      "title": "The Strife Is O'er",
+      "reason": "the score's terms are not plain “Public Domain” (“Arranged by William Henry Monk, 1861”)"
+    },
+    {
+      "words": "UncloudedDay",
+      "title": "Unclouded Day",
+      "reason": "bar 9 does not add up to 4 beats; bar 13 does not add up to 4 beats; the melody does not parse: bar 9 has 5 beats, not 4"
+    },
+    {
+      "words": "UntoHimWhoHathLovedUs",
+      "title": "Unto Him Who Hath Loved Us",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "UntoHimWhoLovedUs",
+      "title": "Unto Him Who Loved Us  Gave Us",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "Victory",
+      "title": "Victory",
+      "reason": "the score's terms are not plain “Public Domain” (“Arranged by William Henry Monk, 1861”)"
+    },
+    {
+      "words": "WakingOutOfSilence",
+      "title": "Waking Out of Silence",
+      "reason": "an elision (two words on one note) in the sung lines"
+    },
+    {
+      "words": "WatchForMeForIAmComing",
+      "title": "Watch for Me, for I Am Coming",
+      "reason": "no death year for A. S. M"
+    },
+    {
+      "words": "WeAreByChristRedeemed",
+      "title": "We Are By Christ Redeemed",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WeComeOurGraciousFather",
+      "title": "We Come, Our Gracious Father",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WeRestOnThee",
+      "title": "We Rest On Thee, Our Shield And Our Defender",
+      "reason": "not provably public domain: Jean Sibelius: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929; bar 5 has 7 beats, more than 4; bar 9 has 8 beats, more than 4; bar 16 has 8 beats, more than 4; bar 19 has 8 beats, more than 4; the melody does not parse: bar 5 has 7 beats, not 4"
+    },
+    {
+      "words": "WeShallRise",
+      "title": "We Shall Rise",
+      "reason": "no death year for Albert Bolster, Axel Edward Bloom"
+    },
+    {
+      "words": "WeWouldRememberThee",
+      "title": "We Would Remember Thee",
+      "reason": "not provably public domain: Alfred P. Gibbs: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WellSingOfTheShepherdThatDied",
+      "title": "We'll Sing Of The Shepherd That Died",
+      "reason": "no death year for Anonymous"
+    },
+    {
+      "words": "WeveAStoryToTellToTheNations",
+      "title": "We’ve a Story To Tell To The Nations",
+      "reason": "the tune has 9 lines of words, verse 1 5 and the refrain 5"
+    },
+    {
+      "words": "WhatAWonderfulSavior",
+      "title": "What a Wonderful Savior",
+      "reason": "bar 10 does not add up to 4 beats; the melody does not parse: bar 10 has 5 beats, not 4"
+    },
+    {
+      "words": "WhatDidHeDo",
+      "title": "What Did He Do?",
+      "reason": "line 5 (“Who saved us from eternal loss? /:\\n(Who”) has 16 syllables for 8 placeholders"
+    },
+    {
+      "words": "WhatGodHathPromised",
+      "title": "What God Hath Promised",
+      "reason": "not provably public domain: William Marion Runyan: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WhatIsHeWorthToYourSoul",
+      "title": "What Is He Worth to Your Soul?",
+      "reason": "line 5 (“What is He worth/: (to you):/,”) has 6 syllables for 4 placeholders"
+    },
+    {
+      "words": "WhatLoveItWas",
+      "title": "What Love It Was",
+      "reason": "no death year for E. W. T"
+    },
+    {
+      "words": "WhatRichEternalBurstsOfPraise",
+      "title": "What Rich Eternal Bursts Of Praise",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WhatWasItBlessedGod",
+      "title": "What Was It, Blessèd God",
+      "reason": "the score gives no year for the words; the score gives no year for the tune; not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WhenIGetToTheEndOfTheWay",
+      "title": "When I Get to the End of the Way",
+      "reason": "a repeat, D.C./D.S./Fine or triplet in the music"
+    },
+    {
+      "words": "WhenISeeTheBlood",
+      "title": "When I See the Blood",
+      "reason": "the words' author is not one plain name (“J. F. G. and E. A. H., 19th century”)"
+    },
+    {
+      "words": "WhenMothersOfSalem",
+      "title": "When Mothers Of Salem",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WhenTheyRingTheGoldenBells",
+      "title": "When They Ring the Golden Bells",
+      "reason": "bar 9 does not add up to 4 beats; the melody does not parse: bar 9 has 8 beats, not 4"
+    },
+    {
+      "words": "WhoAtMyDoorIsStanding",
+      "title": "Who At My Door Is Standing?",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WhosoeverWill",
+      "title": "Whosoever Will May Come",
+      "reason": "bar 8 does not add up to 4 beats; the melody does not parse: bar 8 has 7 beats, not 4"
+    },
+    {
+      "words": "WhyDoISingAboutJesus",
+      "title": "Why Do I Sing About Jesus?",
+      "reason": "no death year for Albert Allen Ketchum"
+    },
+    {
+      "words": "WhyShouldHeLoveMeSo",
+      "title": "Why Should He Love Me So?",
+      "reason": "not provably public domain: Robert Harkness: public domain needs a death year before 1955, work in print before 1850 (\"activeBy\"), or \"traditional\": true for an anonymous source"
+    },
+    {
+      "words": "WillIEmptyHandedBe",
+      "title": "Will I Empty Handed Be?",
+      "reason": "no death year for Neal A. McAulay, John P. Hillis"
+    },
+    {
+      "words": "WillThereBeAnyStars",
+      "title": "Will There Be Any Stars?",
+      "reason": "bar 7 has 8 beats, more than 4; the melody does not parse: bar 7 has 8 beats, not 4"
+    },
+    {
+      "words": "WithJesusInOurMidst",
+      "title": "With Jesus In Our Midst",
+      "reason": "no death year for Johann G. Nägeli"
+    },
+    {
+      "words": "WithoutACloudBetween",
+      "title": "Without a Cloud Between",
+      "reason": "the words' author is not one plain name (“”)"
+    },
+    {
+      "words": "WonderfulGraceOfJesus",
+      "title": "Wonderful Grace of Jesus",
+      "reason": "the tune has 15 lines of words, verse 1 7 and the refrain 12"
+    },
+    {
+      "words": "WonderfulLove",
+      "title": "Wonderful Love",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WonderfulPeace",
+      "title": "Wonderful Peace",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WonderfulWonderfulJesus",
+      "title": "Wonderful Wonderful Jesus",
+      "reason": "bar 4 has 6 beats, more than 3; the melody does not parse: bar 4 has 6 beats, not 3"
+    },
+    {
+      "words": "WordOfTheEverLivingGod",
+      "title": "Word of the Ever Living God",
+      "reason": "the score gives no year for the tune; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WorkForTheDayIsComing",
+      "title": "Work, for the Day is Coming",
+      "reason": "bar 10 has 8 beats, more than 4; the melody does not parse: bar 10 has 8 beats, not 4"
+    },
+    {
+      "words": "WorthyArtThou",
+      "title": "Worthy Art Thou",
+      "reason": "no death year for David Penman"
+    },
+    {
+      "words": "WorthyOfHomageAndOfPraise",
+      "title": "Worthy Of Homage And of Praise",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929"
+    },
+    {
+      "words": "WoundedForMe",
+      "title": "Wounded For Me, Wounded For Me",
+      "reason": "not provably public domain: \"textPublished\" must be a year before 1929; not provably public domain: \"musicPublished\" must be a year before 1929"
+    },
+    {
+      "words": "YeMustBeBornAgain",
+      "title": "Ye Must Be Born Again",
+      "reason": "not provably public domain: \"musicPublished\" must be a year before 1929; bar 9 does not add up to 3 beats; the melody does not parse: bar 9 has 6 beats, not 3"
+    },
+    {
+      "words": "YesterdayTodayForever",
+      "title": "Yesterday, Today, Forever",
+      "reason": "a block of the words is not a verse or refrain"
+    }
+  ],
+  "alreadyOnSite": [
+    {
+      "words": "AbbaFatherWeApproachThee",
+      "title": "\"Abba, Father,\" We Approach Thee"
+    },
+    {
+      "words": "AbideWithMe",
+      "title": "Abide With Me"
+    },
+    {
+      "words": "AccordingToThyGraciousWord",
+      "title": "According To Thy Gracious Word"
+    },
+    {
+      "words": "AhLordGod",
+      "title": "Ah! Lord God, the World’s Creator"
+    },
+    {
+      "words": "AhLordGodOriginal",
+      "title": "Ah! Lord God, the World’s Creator"
+    },
+    {
+      "words": "AlasAndDidMySaviorBleed",
+      "title": "Alas! And Did My Savior Bleed"
+    },
+    {
+      "words": "AllCreaturesOfOurGodAndKing",
+      "title": "All Creatures Of Our God And King"
+    },
+    {
+      "words": "AllGloryBeToGod",
+      "title": "All Glory Be to God"
+    },
+    {
+      "words": "AllGloryLaudAndHonor",
+      "title": "All Glory, Laud And Honor"
+    },
+    {
+      "words": "AllGloryToGod",
+      "title": "All Glory to God"
+    },
+    {
+      "words": "AllHailThePowerOfJesusName",
+      "title": "All Hail The Pow'r Of Jesus' Name"
+    },
+    {
+      "words": "AllPeopleThatOnEarthDoDwell",
+      "title": "All People That On Earth Do Dwell"
+    },
+    {
+      "words": "AllThatIWasMySinMyGuilt",
+      "title": "All That I Was"
+    },
+    {
+      "words": "AllTheWayMySaviorLeadsMe",
+      "title": "All The Way My Savior Leads Me"
+    },
+    {
+      "words": "AllThingsBrightAndBeautiful",
+      "title": "All Things Bright and Beautiful,"
+    },
+    {
+      "words": "AllWillBeWell",
+      "title": "All Will Be Well"
+    },
+    {
+      "words": "AlmostPersuaded",
+      "title": "Almost Persuaded"
+    },
+    {
+      "words": "AmIASoldierOfTheCross",
+      "title": "Am I A Soldier Of The Cross"
+    },
+    {
+      "words": "AmazingGrace",
+      "title": "Amazing Grace!"
+    },
+    {
+      "words": "AmazingLove",
+      "title": "Amazing Love"
+    },
+    {
+      "words": "AndShallWeSeeThyFace",
+      "title": "And Shall We See Thy Face"
+    },
+    {
+      "words": "AngelsFromTheRealmsOfGlory",
+      "title": "Angels from the Realms of Glory"
+    },
+    {
+      "words": "AngelsInBrightAttire",
+      "title": "Angels In Bright Attire"
+    },
+    {
+      "words": "AngelsWeHaveHeardOnHigh",
+      "title": "Angels We Have Heard on High"
+    },
+    {
+      "words": "AnywhereWithJesus",
+      "title": "Anywhere With Jesus"
+    },
+    {
+      "words": "AreYouWashedInTheBlood",
+      "title": "Are You Washed In the Blood"
+    },
+    {
+      "words": "AriseMySoulArise",
+      "title": "Arise, My Soul, Arise"
+    },
+    {
+      "words": "AsWithGladnessMenOfOld",
+      "title": "As With Gladness, Men of Old"
+    },
+    {
+      "words": "AshamedOfJesus",
+      "title": "Ashamed of Jesus?"
+    },
+    {
+      "words": "AsleepInJesus",
+      "title": "Asleep In Jesus!"
+    },
+    {
+      "words": "AwakeMySoulInJoyfulLays",
+      "title": "Awake, My Soul, in Joyful Lays",
+      "sameWordsAs": "Awake, My Soul, to Joyful Lays"
+    },
+    {
+      "words": "AwayInAManger",
+      "title": "Away In a Manger"
+    },
+    {
+      "words": "AChildOfTheKing",
+      "title": "A Child of the King"
+    },
+    {
+      "words": "AGreatAndMightyWonder",
+      "title": "A Great and Mighty Wonder"
+    },
+    {
+      "words": "AMightyFortressIsOurGod",
+      "title": "A Mighty Fortress Is Our God"
+    },
+    {
+      "words": "AShelterInTheTimeOfStorm",
+      "title": "A Shelter In the Time Of Storm"
+    },
+    {
+      "words": "BaptismalHymn",
+      "title": "Baptismal Hymn"
+    },
+    {
+      "words": "BeThouMyVision",
+      "title": "Be Thou My Vision"
+    },
+    {
+      "words": "BeforeTheThroneOfGodAbove",
+      "title": "Before The Throne Of God Above"
+    },
+    {
+      "words": "BeholdASpotlessVictimDies",
+      "title": "Behold! A Spotless Victim Dies"
+    },
+    {
+      "words": "BeholdTheGloriesOfTheLamb",
+      "title": "Behold The Glories Of The Lamb"
+    },
+    {
+      "words": "BeholdTheThroneOfGrace",
+      "title": "Behold The Throne Of Grace"
+    },
+    {
+      "words": "BeneathTheCrossOfJesus",
+      "title": "Beneath The Cross Of Jesus"
+    },
+    {
+      "words": "BlessedAssurance",
+      "title": "Blessèd Assurance"
+    },
+    {
+      "words": "BlessedBeTheName",
+      "title": "Blessèd Be the Name"
+    },
+    {
+      "words": "BlestBeTheTieThatBinds",
+      "title": "Blest Be The Tie That Binds"
+    },
+    {
+      "words": "BreakForthAndSing",
+      "title": "Break Forth and Sing"
+    },
+    {
+      "words": "BreatheOnMeBreathOfGod",
+      "title": "Breathe On Me, Breath Of God"
+    },
+    {
+      "words": "BrethrenLetUsJoinToBless",
+      "title": "Brethren, Let Us Join To Bless"
+    },
+    {
+      "words": "BringingInTheSheaves",
+      "title": "Bringing In The Sheaves"
+    },
+    {
+      "words": "ByTheeOGodInvited",
+      "title": "By Thee, O God, Invited"
+    },
+    {
+      "words": "ChristArose",
+      "title": "Christ Arose"
+    },
+    {
+      "words": "ChristLivethInMe",
+      "title": "Christ Liveth In Me"
+    },
+    {
+      "words": "ChristReturneth",
+      "title": "Christ Returneth"
+    },
+    {
+      "words": "ChristTheLordIsRisnIndeed",
+      "title": "Christ The Lord Is Ris'n Indeed"
+    },
+    {
+      "words": "ChristTheLordIsRisnOnHigh",
+      "title": "Christ The Lord Is Ris'n On High"
+    },
+    {
+      "words": "ChristTheLordIsRisnTodayWesley",
+      "title": "Christ the Lord Is Ris'n Today"
+    },
+    {
+      "words": "CloseToThee",
+      "title": "Close To Thee"
+    },
+    {
+      "words": "ComeLetUsJoinOurCheerfulSongs",
+      "title": "Come Let Us Join Our Cheerful Songs"
+    },
+    {
+      "words": "ComeSeeThePlaceWhereJesusLay",
+      "title": "Come, See the Place Where Jesus Lay"
+    },
+    {
+      "words": "ComeThouAlmightyKing",
+      "title": "Come, Thou Almighty King"
+    },
+    {
+      "words": "ComeThouFountOfEvryBlessing",
+      "title": "Come Thou Fount of Ev'ry Blessing"
+    },
+    {
+      "words": "ComeThouLongExpectedJesus",
+      "title": "Come, Thou Long Expected Jesus"
+    },
+    {
+      "words": "ComeToTheSavior",
+      "title": "Come To The Savior"
+    },
+    {
+      "words": "ComeUntoMe",
+      "title": "Come Unto Me"
+    },
+    {
+      "words": "ComeYeDisconsolate",
+      "title": "Come, Ye Disconsolate"
+    },
+    {
+      "words": "ComeYeSaintsLookHereAndWonder",
+      "title": "Come Ye Saints, Look Here and Wonder"
+    },
+    {
+      "words": "ComeYeThankfulPeopleCome",
+      "title": "Come, Ye Thankful People, Come"
+    },
+    {
+      "words": "Communion",
+      "title": "Communion"
+    },
+    {
+      "words": "CountYourBlessings",
+      "title": "Count Your Blessings"
+    },
+    {
+      "words": "CrownHimWithManyCrowns",
+      "title": "Crown Him With Many Crowns"
+    },
+    {
+      "words": "CrownsOfGloryEverBright",
+      "title": "Crowns Of Glory, Ever Bright"
+    },
+    {
+      "words": "DareToBeADaniel",
+      "title": "Dare To Be A Daniel"
+    },
+    {
+      "words": "DidYouThinkToPray",
+      "title": "Did You Think To Pray?"
+    },
+    {
+      "words": "DingDongMerrilyOnHigh",
+      "title": "Ding Dong Merrily on High"
+    },
+    {
+      "words": "DoneIsTheWorkThatSaves",
+      "title": "Done Is The Work That Saves!"
+    },
+    {
+      "words": "DownAtTheCross",
+      "title": "Down At The Cross"
+    },
+    {
+      "words": "DownToTheDepthsOfWoe",
+      "title": "Down To The Depths Of Woe"
+    },
+    {
+      "words": "DrawMeNearer",
+      "title": "Draw Me Nearer"
+    },
+    {
+      "words": "DwellingInBeulahLand",
+      "title": "Dwelling In Beulah Land"
+    },
+    {
+      "words": "EndlessPraisesToTheLord",
+      "title": "Endless Praises To The Lord"
+    },
+    {
+      "words": "EternalFatherStrongToSave",
+      "title": "Eternal Father, Strong To Save"
+    },
+    {
+      "words": "FaceToFace",
+      "title": "Face To Face"
+    },
+    {
+      "words": "FairestLordJesus",
+      "title": "Fairest Lord Jesus"
+    },
+    {
+      "words": "FaithOfOurFathers",
+      "title": "Faith Of Our Fathers!"
+    },
+    {
+      "words": "FatherOfMerciesInYourWord",
+      "title": "Father Of Mercies, In Your Word",
+      "sameWordsAs": "Father of Mercies, in Thy Word"
+    },
+    {
+      "words": "FatherWeCommendOurSpirits",
+      "title": "Father, We Commend Our Spirits"
+    },
+    {
+      "words": "FollowAllTheWay",
+      "title": "Follow All the Way"
+    },
+    {
+      "words": "ForAllTheSaints",
+      "title": "For All The Saints"
+    },
+    {
+      "words": "ForTheBreadAndForTheWine",
+      "title": "For The Bread And For The Wine"
+    },
+    {
+      "words": "ForeverWithTheLord",
+      "title": "Forever With The Lord"
+    },
+    {
+      "words": "FromEvryStormyWind",
+      "title": "From Ev'ry Stormy Wind"
+    },
+    {
+      "words": "FromHeavenAbovetoEarth",
+      "title": "From Heav'n Above to Earth"
+    },
+    {
+      "words": "GentleJesusPureAndHoly",
+      "title": "Gentle Jesus, Pure and Holy"
+    },
+    {
+      "words": "GentleMaryLaidHerChild",
+      "title": "Gentle Mary Laid Her Child"
+    },
+    {
+      "words": "GiveToOurGodImmortalPraise",
+      "title": "Give To Our God Immortal Praise"
+    },
+    {
+      "words": "GloriousThingsOfTheeAreSpoken",
+      "title": "Glorious Things Of Thee Are Spoken"
+    },
+    {
+      "words": "GloryGloryEverlasting",
+      "title": "Glory, Glory Everlasting"
+    },
+    {
+      "words": "GoLaborOn",
+      "title": "Go, Labor On"
+    },
+    {
+      "words": "GoYeIntoAllTheWorld",
+      "title": "Go Ye Into All the World"
+    },
+    {
+      "words": "GodBeWithYouTillWeMeetAgain",
+      "title": "God Be With You Till We Meet Again"
+    },
+    {
+      "words": "GodMovesInAMysteriousWay",
+      "title": "God Moves In A Mysterious Way"
+    },
+    {
+      "words": "GodOurFatherWeAdoreThee",
+      "title": "God, Our Father, We Adore Thee!"
+    },
+    {
+      "words": "GodRestYeMerry",
+      "title": "God Rest Ye Merry, Gentlemen"
+    },
+    {
+      "words": "GodWillTakeCareOfYou",
+      "title": "God Will Take Care Of You"
+    },
+    {
+      "words": "GraceTisACharmingSound",
+      "title": "Grace! 'Tis A Charming Sound"
+    },
+    {
+      "words": "GuideMeOThouGreatJehovah",
+      "title": "Guide Me, O Thou Great Jehovah"
+    },
+    {
+      "words": "HallelujahJoyfulRaise",
+      "title": "Hallelujah Joyful Raise"
+    },
+    {
+      "words": "HallelujahWhatASavior",
+      "title": "Hallelujah! What a Sav-ior"
+    },
+    {
+      "words": "HarkTenThousandVoicesCrying",
+      "title": "Hark! Ten Thousand Voices Crying"
+    },
+    {
+      "words": "HarkTheHeraldAngelsSing",
+      "title": "Hark! The Herald Angels Sing"
+    },
+    {
+      "words": "HaveThineOwnWayLord",
+      "title": "Have Thine Own Way, Lord"
+    },
+    {
+      "words": "HeDiesTheFriendOfSinnersDies",
+      "title": "He Dies! The Friend of Sinners Dies"
+    },
+    {
+      "words": "HeHidethMySoul",
+      "title": "He Hideth My Soul"
+    },
+    {
+      "words": "HeIsAbleToDeliverThee",
+      "title": "He Is Able To Deliver Thee"
+    },
+    {
+      "words": "HeIsSoPreciousToMe",
+      "title": "He Is So Precious To Me"
+    },
+    {
+      "words": "HeKeepsMeSinging",
+      "title": "He Keeps Me Singing"
+    },
+    {
+      "words": "HeLeadethMe",
+      "title": "He Leadeth Me"
+    },
+    {
+      "words": "HeWasNotWilling",
+      "title": "He Was Not Willing"
+    },
+    {
+      "words": "HereOMyLord",
+      "title": "Here, O My Lord"
+    },
+    {
+      "words": "HigherGround",
+      "title": "Higher Ground"
+    },
+    {
+      "words": "HisYokeIsEasy",
+      "title": "His Yoke Is Easy",
+      "sameWordsAs": "The Lord's My Shepherd (Marosa)"
+    },
+    {
+      "words": "HoldTheFort",
+      "title": "Hold the Fort"
+    },
+    {
+      "words": "HolyBibleBookDivine",
+      "title": "Holy Bible, Book Divine"
+    },
+    {
+      "words": "HolyHolyHoly",
+      "title": "Holy, Holy, Holy!"
+    },
+    {
+      "words": "HomeBrightHome",
+      "title": "Home, Bright Home!"
+    },
+    {
+      "words": "HosannaLoudHosanna",
+      "title": "Hosanna, Loud Hosanna"
+    },
+    {
+      "words": "HowFirmAFoundation",
+      "title": "How Firm A Foundation"
+    },
+    {
+      "words": "HowPreciousIsTheBookDivine",
+      "title": "How Precious is the Book Divine"
+    },
+    {
+      "words": "HowSweetAndAwefulIsThePlace",
+      "title": "How Sweet and Awe-ful is the Place"
+    },
+    {
+      "words": "HowSweetTheNameOfJesusSounds",
+      "title": "How Sweet The Name Of Jesus Sounds"
+    },
+    {
+      "words": "IllBeASunbeam",
+      "title": "I'll Be a Sunbeam"
+    },
+    {
+      "words": "ImButAStrangerHere",
+      "title": "I’m But A Stranger Here"
+    },
+    {
+      "words": "ImWaitingForTheeLord",
+      "title": "I’m Waiting For Thee, Lord"
+    },
+    {
+      "words": "ImmortalInvisibleGodOnlyWise",
+      "title": "Immortal, Invisible, God Only Wise"
+    },
+    {
+      "words": "InMyHeartThereRingsAMelody",
+      "title": "In My Heart There Rings a Melody"
+    },
+    {
+      "words": "InTendernessHeSoughtMe",
+      "title": "In Tenderness He Sought Me"
+    },
+    {
+      "words": "InTheBleakMidwinter",
+      "title": "In the Bleak Midwinter"
+    },
+    {
+      "words": "InTheCrossOfChristIGlory",
+      "title": "In The Cross Of Christ I Glory"
+    },
+    {
+      "words": "InTheGarden",
+      "title": "In the Garden"
+    },
+    {
+      "words": "InTheSweetByAndBy",
+      "title": "In the Sweet By and By"
+    },
+    {
+      "words": "IsItThyWillThatIShouldBe",
+      "title": "Is It Thy Will That I Should Be"
+    },
+    {
+      "words": "ItCameUponTheMidnightClear",
+      "title": "It Came upon the Midnight Clear"
+    },
+    {
+      "words": "ItIsWellWithMySoul",
+      "title": "It Is Well With My Soul"
+    },
+    {
+      "words": "ItPassethKnowledge",
+      "title": "It Passeth Knowledge"
+    },
+    {
+      "words": "IveFoundAFriend",
+      "title": "I’ve Found A Friend"
+    },
+    {
+      "words": "IveSeenTheFaceOfJesus",
+      "title": "I’ve Seen The Face Of Jesus"
+    },
+    {
+      "words": "IAmNotSkilledToUnderstand",
+      "title": "I Am Not Skilled To Understand"
+    },
+    {
+      "words": "IHeardTheBells",
+      "title": "I Heard the Bells on Christmas Day"
+    },
+    {
+      "words": "IHeardTheVoiceOfJesusSay",
+      "title": "I Heard The Voice Of Jesus Say"
+    },
+    {
+      "words": "IKnowThatMyRedeemerLives",
+      "title": "I Know That My Redeemer Lives"
+    },
+    {
+      "words": "IKnowThatMyRedeemerLiveth",
+      "title": "I Know That My Redeemer Liveth"
+    },
+    {
+      "words": "IKnowWhomIHaveBelieved",
+      "title": "I Know Whom I have Believed"
+    },
+    {
+      "words": "ILoveToTellTheStory",
+      "title": "I Love To Tell The Story"
+    },
+    {
+      "words": "IMustTellJesus",
+      "title": "I Must Tell Jesus"
+    },
+    {
+      "words": "INeedTheeEveryHour",
+      "title": "I Need Thee Ev'ry Hour"
+    },
+    {
+      "words": "INeedTheePreciousJesus",
+      "title": "I Need Thee, Precious Jesus"
+    },
+    {
+      "words": "ISawOneHangingOnATree",
+      "title": "I Saw One Hanging On A Tree"
+    },
+    {
+      "words": "ISawThreeShips",
+      "title": "I Saw Three Ships"
+    },
+    {
+      "words": "IShallBeLikeThySon",
+      "title": "I Shall Be Like Thy Son"
+    },
+    {
+      "words": "ISingTheMightyPowerOfGod",
+      "title": "I Sing the Mighty Power of God"
+    },
+    {
+      "words": "ISurrenderAll",
+      "title": "I Surrender All"
+    },
+    {
+      "words": "IThinkWhenIReadThatSweetStory",
+      "title": "I Think, When I Read That Sweet Story"
+    },
+    {
+      "words": "IWillPassOverYou",
+      "title": "I Will Pass Over You"
+    },
+    {
+      "words": "JesusBidsUsShine",
+      "title": "Jesus Bids Us Shine"
+    },
+    {
+      "words": "JesusCallsUs",
+      "title": "Jesus Calls Us"
+    },
+    {
+      "words": "JesusChristIsRisenToday",
+      "title": "Jesus Christ Is Ris'n Today"
+    },
+    {
+      "words": "JesusIMyCrossHaveTaken",
+      "title": "Jesus, I My Cross Have Taken"
+    },
+    {
+      "words": "JesusIsAlltheWorldToMe",
+      "title": "Jesus Is All The World To Me"
+    },
+    {
+      "words": "JesusIsComing",
+      "title": "Jesus Is Coming!"
+    },
+    {
+      "words": "JesusKeepMeNearTheCross",
+      "title": "Jesus, Keep Me Near The Cross"
+    },
+    {
+      "words": "JesusLoverOfMySoul",
+      "title": "Jesus, Lover Of My Soul"
+    },
+    {
+      "words": "JesusLovesMe",
+      "title": "Jesus Loves Me"
+    },
+    {
+      "words": "JesusMySaviorThouArtMine",
+      "title": "Jesus, My Savior! Thou Art Mine"
+    },
+    {
+      "words": "JesusOurSavior",
+      "title": "Jesus Our Savior"
+    },
+    {
+      "words": "JesusPaidItAll",
+      "title": "Jesus Paid It All"
+    },
+    {
+      "words": "JesusSaves",
+      "title": "Jesus Saves"
+    },
+    {
+      "words": "JesusSaviorPilotMe",
+      "title": "Jesus, Savior, Pilot Me"
+    },
+    {
+      "words": "JesusShallReign",
+      "title": "Jesus Shall Reign"
+    },
+    {
+      "words": "JesusTheVeryThoughtOfThee",
+      "title": "Jesus! The Very Thought Of Thee"
+    },
+    {
+      "words": "JesusThyHeadOnceCrowndWithThorns",
+      "title": "Jesus, Thy Head, Once Crown'd With Thorns",
+      "sameWordsAs": "The Head That Once Was Crowned with Thorns"
+    },
+    {
+      "words": "JoinAllTheGloriousNames",
+      "title": "Join All the Glorious Names",
+      "sameWordsAs": "Join All the Names of Love and Power"
+    },
+    {
+      "words": "JoyToTheWorld",
+      "title": "Joy To the World"
+    },
+    {
+      "words": "JoyfulJoyfulWeAdoreThee",
+      "title": "Joyful, Joyful, We Adore Thee"
+    },
+    {
+      "words": "JustAsIAmWithoutOnePlea",
+      "title": "Just As I Am, Without One Plea"
+    },
+    {
+      "words": "JustAsThouArtHowWondrousFair",
+      "title": "Just As Thou Art, How Wondrous Fair"
+    },
+    {
+      "words": "LampOfOurFeet",
+      "title": "Lamp Of Our Feet"
+    },
+    {
+      "words": "LeadThousUsOn",
+      "title": "Lead Thou Us On"
+    },
+    {
+      "words": "LeaningOnTheEverlastingArms",
+      "title": "Leaning On the Everlasting Arms"
+    },
+    {
+      "words": "LeaveItThere",
+      "title": "Leave It There"
+    },
+    {
+      "words": "LetEarthAndHeavnCombine",
+      "title": "Let Earth and Heav'n Combine"
+    },
+    {
+      "words": "LetOthersSeeJesusInYou",
+      "title": "Let Others See Jesus In You"
+    },
+    {
+      "words": "LetTheLowerLightsBeBurning",
+      "title": "Let the Lower Lights Be Burning"
+    },
+    {
+      "words": "LikeARiverGlorious",
+      "title": "Like A River Glorious"
+    },
+    {
+      "words": "LoHowARose",
+      "title": "Lo, How a Rose E’er Blooming"
+    },
+    {
+      "words": "LookYeSaintsTheSightIsGlorious",
+      "title": "Look, Ye Saints, the Sight is Glorious"
+    },
+    {
+      "words": "LordImComingHome",
+      "title": "Lord, I’m Coming Home"
+    },
+    {
+      "words": "LordJesusILoveThee",
+      "title": "Lord Jesus, I Love Thee"
+    },
+    {
+      "words": "LordJesusWhenIThinkOfThee",
+      "title": "Lord Jesus! When I Think Of Thee"
+    },
+    {
+      "words": "LordSpeakToMeThatIMaySpeak",
+      "title": "Lord, Speak To Me, That I May Speak"
+    },
+    {
+      "words": "LordWeRejoiceThatThouArtGone",
+      "title": "Lord, We Rejoice That Thou Art Gone"
+    },
+    {
+      "words": "LoveDivineAllLovesExcelling",
+      "title": "Love Divine, All Loves Excelling"
+    },
+    {
+      "words": "LoveLiftedMe",
+      "title": "Love Lifted Me"
+    },
+    {
+      "words": "MajesticSweetnessSitsEnthroned",
+      "title": "Majestic Sweetness Sits Enthroned"
+    },
+    {
+      "words": "MarchingToZion",
+      "title": "Marching To Zion"
+    },
+    {
+      "words": "MayTheGraceOfChristOurSaviour",
+      "title": "May The Grace Of Christ, Our Savior"
+    },
+    {
+      "words": "MidScenesOfConfusion",
+      "title": "’Mid Scenes Of Confusion"
+    },
+    {
+      "words": "MoreAboutJesus",
+      "title": "More About Jesus"
+    },
+    {
+      "words": "MoreLoveToThee",
+      "title": "More Love To Thee"
+    },
+    {
+      "words": "MustJesusBearTheCrossAlone",
+      "title": "Must Jesus Bear The Cross Alone"
+    },
+    {
+      "words": "MyFaithLooksUpToThee",
+      "title": "My Faith Looks Up To Thee"
+    },
+    {
+      "words": "MyJesusAsThouWilt",
+      "title": "My Jesus, As Thou Wilt"
+    },
+    {
+      "words": "MyJesusHathDoneAllThingsWell",
+      "title": "My Jesus Hath Done All Things Well"
+    },
+    {
+      "words": "MySaviorFirstOfAll",
+      "title": "When My Life Work Is Ended"
+    },
+    {
+      "words": "MySaviorsLove",
+      "title": "My Savior's Love"
+    },
+    {
+      "words": "NailedToTheCross",
+      "title": "Nailed To The Cross"
+    },
+    {
+      "words": "NailedUponGolgothasTree",
+      "title": "Nailed Upon Golgotha'S Tree"
+    },
+    {
+      "words": "NearToTheHeartOfGod",
+      "title": "Near To the Heart of God"
+    },
+    {
+      "words": "NearerMyGodToThee",
+      "title": "Nearer, My God, To Thee"
+    },
+    {
+      "words": "NearerStillNearer",
+      "title": "Nearer, Still Nearer"
+    },
+    {
+      "words": "NoNotOne",
+      "title": "No Not One"
+    },
+    {
+      "words": "NoOtherPlea",
+      "title": "No Other Plea"
+    },
+    {
+      "words": "NoneButJesus",
+      "title": "Weeping Will Not Save Me"
+    },
+    {
+      "words": "NotAllTheBloodOfBeasts",
+      "title": "Not All The Blood Of Beasts"
+    },
+    {
+      "words": "NotWhatTheseHandsHaveDone",
+      "title": "Not What These Hands Have Done"
+    },
+    {
+      "words": "NothingButChrist",
+      "title": "Nothing But Christ"
+    },
+    {
+      "words": "NothingButTheBlood",
+      "title": "Nothing But The Blood"
+    },
+    {
+      "words": "NowThankWeAllOurGod",
+      "title": "Now Thank We All Our God"
+    },
+    {
+      "words": "OnEarthTheSongBegins",
+      "title": "On Earth The Song Begins"
+    },
+    {
+      "words": "OnHisFathersThroneIsSeated",
+      "title": "On His Father'S Throne Is Seated"
+    },
+    {
+      "words": "OnOurWayRejoicing",
+      "title": "On Our Way Rejoicing"
+    },
+    {
+      "words": "OnceForAll",
+      "title": "Once For All"
+    },
+    {
+      "words": "OnceInRoyalDavidsCity",
+      "title": "Once in Royal David’s City"
+    },
+    {
+      "words": "OnlyTrustHim",
+      "title": "Only Trust Him"
+    },
+    {
+      "words": "OnwardChristianSoldiers",
+      "title": "Onward, Christian Soldiers"
+    },
+    {
+      "words": "OurTimesAreInThyHand",
+      "title": "Our Times Are In Thy Hand"
+    },
+    {
+      "words": "OBlessedLordWhatHastThouDone",
+      "title": "O Blessèd Lord, What Hast Thou Done"
+    },
+    {
+      "words": "OChristWhatBurdensBowedThyHead",
+      "title": "O Christ, What Burdens Bowed Thy Head!"
+    },
+    {
+      "words": "OComeAllYeFaithful",
+      "title": "O Come, All Ye Faithful"
+    },
+    {
+      "words": "OComeOComeEmmanuel",
+      "title": "O Come, O Come, Emmanuel"
+    },
+    {
+      "words": "OFatherAllCreating",
+      "title": "O Father, All Creating"
+    },
+    {
+      "words": "OForAHeartToPraiseMyGod",
+      "title": "O For A Heart To Praise My God"
+    },
+    {
+      "words": "OForAThousandTongues",
+      "title": "O For A Thousand Tongues To Sing"
+    },
+    {
+      "words": "OGodOurHelpInAgesPast",
+      "title": "O God, Our Help In Ages Past"
+    },
+    {
+      "words": "OHappyDay",
+      "title": "O Happy Day!"
+    },
+    {
+      "words": "OHappyDayThatFixedMyChoice",
+      "title": "O Happy Day That Fixed My Choice"
+    },
+    {
+      "words": "OHolyNight",
+      "title": "O Holy Night"
+    },
+    {
+      "words": "OJesusIHavePromised",
+      "title": "O Jesus, I Have Promised"
+    },
+    {
+      "words": "OJesusLordTisJoyToKnow",
+      "title": "O Jesus, Lord, 'Tis Joy To Know"
+    },
+    {
+      "words": "OLambOfGodStillKeepMe",
+      "title": "O Lamb Of God, Still Keep Me"
+    },
+    {
+      "words": "OLittleTownOfBethlehem",
+      "title": "O Little Town of Bethlehem"
+    },
+    {
+      "words": "OLordTisJoyToLookAbove",
+      "title": "O Lord, 'Tis Joy To Look Above"
+    },
+    {
+      "words": "OLordWherereThyPeopleMeet",
+      "title": "O Lord, Where're Thy People Meet",
+      "sameWordsAs": "Jesus, Where'er Thy People Meet"
+    },
+    {
+      "words": "OLordWhileWeConfessTheWorth",
+      "title": "O Lord, While We Confess The Worth"
+    },
+    {
+      "words": "OLoveThatWiltNotLetMeGo",
+      "title": "O Love that Wilt Not Let Me Go"
+    },
+    {
+      "words": "OMasterLetMeWalkWithThee",
+      "title": "O Master, Let Me Walk With Thee"
+    },
+    {
+      "words": "OMySaviorGlorified",
+      "title": "O My Savior, Glorified!"
+    },
+    {
+      "words": "OPerfectLove",
+      "title": "O Perfect Love"
+    },
+    {
+      "words": "OSpotlessLambOfGodInThee",
+      "title": "O Spotless Lamb Of God, In Thee"
+    },
+    {
+      "words": "OTeachMeMore",
+      "title": "O Teach Me More Of Thy Blest Ways"
+    },
+    {
+      "words": "OTeachUsLord",
+      "title": "O Teach Us, Lord"
+    },
+    {
+      "words": "OTellMeMoreOfChrist",
+      "title": "O Tell Me More Of Christ, My Savior"
+    },
+    {
+      "words": "OTheDeepDeepLoveOfJesus",
+      "title": "O The Deep, Deep Love Of Jesus"
+    },
+    {
+      "words": "OThouWhoseBountyFillsOurCup",
+      "title": "O Thou, Whose Bounty Fills Our Cup"
+    },
+    {
+      "words": "OWorshipTheKing",
+      "title": "O Worship the King"
+    },
+    {
+      "words": "OhItIsWonderful",
+      "title": "Oh It Is Wonderful!"
+    },
+    {
+      "words": "OhThePeaceForeverFlowing",
+      "title": "Oh, The Peace Forever Flowing From"
+    },
+    {
+      "words": "OhToBeWithoutASavior",
+      "title": "Oh To Be Without a Savior"
+    },
+    {
+      "words": "PassMeNotOGentleSavior",
+      "title": "Pass Me Not, O Gentle Savior"
+    },
+    {
+      "words": "PassionChorale",
+      "title": "O Sacred Head, Now Wounded"
+    },
+    {
+      "words": "PeacePerfectPeace",
+      "title": "Peace, Perfect Peace"
+    },
+    {
+      "words": "PraiseHimPraiseHim",
+      "title": "Praise Him! Praise Him!"
+    },
+    {
+      "words": "PraiseMySoulTheKingOfHeaven",
+      "title": "Praise, My Soul, The King Of Heaven"
+    },
+    {
+      "words": "PraiseTheLamb",
+      "title": "Praise the Lamb"
+    },
+    {
+      "words": "PraiseToTheLordTheAlmighty",
+      "title": "Praise To The Lord"
+    },
+    {
+      "words": "PrayerIsTheSoulsSincereDesire",
+      "title": "Prayer Is The Soul's Sincere Desire"
+    },
+    {
+      "words": "PreciousPreciousBloodOfJesus",
+      "title": "Precious, Precious Blood Of Jesus"
+    },
+    {
+      "words": "RedeemedHowILoveToProclaimIt",
+      "title": "Redeemed, How I Love To Proclaim It"
+    },
+    {
+      "words": "RedemptionGround",
+      "title": "Redemption Ground"
+    },
+    {
+      "words": "RejoiceAndBeGlad",
+      "title": "Rejoice And Be Glad"
+    },
+    {
+      "words": "RejoiceTheLordIsKing",
+      "title": "Rejoice, the Lord Is King"
+    },
+    {
+      "words": "RejoiceYePureInHeart",
+      "title": "Rejoice Ye Pure In Heart"
+    },
+    {
+      "words": "RescueThePerishing",
+      "title": "Rescue The Perishing"
+    },
+    {
+      "words": "ReviveThyWorkOLord",
+      "title": "Revive Thy Work, O Lord"
+    },
+    {
+      "words": "ReviveUsAgain",
+      "title": "Revive Us Again"
+    },
+    {
+      "words": "RiseMySoulThyGodDirectsThee",
+      "title": "Rise My Soul, Thy God Directs Thee"
+    },
+    {
+      "words": "RockOfAges",
+      "title": "Rock Of Ages"
+    },
+    {
+      "words": "SafeInTheArmsOfJesus",
+      "title": "Safe In The Arms Of Jesus"
+    },
+    {
+      "words": "SaviorIFollowOn",
+      "title": "Savior, I Follow On"
+    },
+    {
+      "words": "SaviorThroughTheDesertLeadUs",
+      "title": "Savior, Through The Desert Lead Us"
+    },
+    {
+      "words": "ShallWeGatherAtTheRiver",
+      "title": "Shall We Gather At The River"
+    },
+    {
+      "words": "ShowersOfBlessing",
+      "title": "Showers of Blessing"
+    },
+    {
+      "words": "SilentNight",
+      "title": "Silent Night"
+    },
+    {
+      "words": "SinceJesusCameIntoMyHeart",
+      "title": "Since Jesus Came Into My Heart"
+    },
+    {
+      "words": "SingPraiseToGodWhoReignsAbove",
+      "title": "Sing Praise to God Who Reigns Above"
+    },
+    {
+      "words": "SingWithoutCeasingSing",
+      "title": "Sing Without Ceasing, Sing"
+    },
+    {
+      "words": "SoftlyAndTenderlyJesusIsCalling",
+      "title": "Softly And Tenderly Jesus Is Calling"
+    },
+    {
+      "words": "SoldiersOfChristArise",
+      "title": "Soldiers Of Christ, Arise"
+    },
+    {
+      "words": "SoundTheBattleCry",
+      "title": "Sound The Battle Cry!"
+    },
+    {
+      "words": "SovreignGraceOerSinAbounding",
+      "title": "Sov'reign Grace O'er Sin Abounding"
+    },
+    {
+      "words": "SsavedByGrace",
+      "title": "Saved By Grace"
+    },
+    {
+      "words": "StandUpStandUpForJesus",
+      "title": "Stand Up, Stand Up For Jesus"
+    },
+    {
+      "words": "StandingOnThePromises",
+      "title": "Standing On The Promises"
+    },
+    {
+      "words": "SteppingInTheLight",
+      "title": "Stepping in the Light"
+    },
+    {
+      "words": "StillStillWithThee",
+      "title": "Still, Still With Thee"
+    },
+    {
+      "words": "StrickenSmittenAndAfflicted",
+      "title": "Stricken, Smitten, And Afflicted"
+    },
+    {
+      "words": "SunOfMySoul",
+      "title": "Sun Of My Soul"
+    },
+    {
+      "words": "SweetHourOfPrayer",
+      "title": "Sweet Hour Of Prayer"
+    },
+    {
+      "words": "TakeMyLifeAndLetItBe",
+      "title": "Take My Life, And Let It Be"
+    },
+    {
+      "words": "TakeTheNameOfJesusWithYou",
+      "title": "Take The Name Of Jesus With You"
+    },
+    {
+      "words": "TakeTimeToBeHoly",
+      "title": "Take Time To Be Holy"
+    },
+    {
+      "words": "TellMeTheOldOldStory",
+      "title": "Tell Me The Old, Old Story"
+    },
+    {
+      "words": "TellMeTheStoriesOfJesus",
+      "title": "Tell Me The Stories Of Jesus"
+    },
+    {
+      "words": "TellMeTheStoryOfJesus",
+      "title": "Tell Me The Story Of Jesus"
+    },
+    {
+      "words": "ThatBrightAndBlessedMorn",
+      "title": "That Bright And Blessed Morn"
+    },
+    {
+      "words": "ThatManOfCalvary",
+      "title": "That Man of Calvary"
+    },
+    {
+      "words": "ThereIsAFountainFilledWithBlood",
+      "title": "There Is A Fountain Filled With Blood"
+    },
+    {
+      "words": "ThereIsAGreenHillFarAway",
+      "title": "There Is A Green Hill Far Away"
+    },
+    {
+      "words": "ThereIsAHappyLand",
+      "title": "There Is A Happy Land"
+    },
+    {
+      "words": "ThereIsANameILoveToHear",
+      "title": "There Is A Name I Love To Hear"
+    },
+    {
+      "words": "ThereIsPowerInTheBlood",
+      "title": "There Is Power in the Blood"
+    },
+    {
+      "words": "TherellBeNoDarkValley",
+      "title": "There’ll Be No Dark Valley When Jesus Comes"
+    },
+    {
+      "words": "TheresASongInTheAir",
+      "title": "There’s a Song in the Air"
+    },
+    {
+      "words": "TheresAWidenessInGodsMercy",
+      "title": "There’s A Wideness In God’s Mercy"
+    },
+    {
+      "words": "ThineBeTheGlory",
+      "title": "Thine Be The Glory"
+    },
+    {
+      "words": "ThySorrowsSaviorWeRetrace",
+      "title": "Thy Sorrows, Savior, We Retrace"
+    },
+    {
+      "words": "TillHeCome",
+      "title": "\"Till He Come!\""
+    },
+    {
+      "words": "TisPastTheDarkAndDrearyNight",
+      "title": "'Tis Past, The Dark And Dreary Night"
+    },
+    {
+      "words": "TisSoSweetToTrustInJesus",
+      "title": "’Tis So Sweet To Trust In Jesus"
+    },
+    {
+      "words": "TisTheBlessedHourOfPrayer",
+      "title": "’Tis The Blessèd Hour Of Prayer"
+    },
+    {
+      "words": "ToCalvryLordInSpiritNow",
+      "title": "To Calv'ry, Lord, In Spirit Now"
+    },
+    {
+      "words": "ToGodBeTheGlory",
+      "title": "To God Be The Glory"
+    },
+    {
+      "words": "ToShepherdsAsTheyWatchedByNight",
+      "title": "To Shepherds as they Watched by Night"
+    },
+    {
+      "words": "ToUsAChildOfRoyalBirth",
+      "title": "To Us a Child of Royal Birth"
+    },
+    {
+      "words": "TrustAndObey",
+      "title": "Trust and Obey"
+    },
+    {
+      "words": "TheChurchsOneFoundation",
+      "title": "The Church's One Foundation"
+    },
+    {
+      "words": "TheCrowningDay",
+      "title": "The Crowning Day"
+    },
+    {
+      "words": "TheDayOfResurrection",
+      "title": "The Day of Resurrection"
+    },
+    {
+      "words": "TheDoxology",
+      "title": "The Doxology"
+    },
+    {
+      "words": "TheGloryShinesBeforeMe",
+      "title": "The Glory Shines Before Me"
+    },
+    {
+      "words": "TheGodOfAbrahamPraise",
+      "title": "The God Of Abram Praise",
+      "sameWordsAs": "The God of Abraham Praise"
+    },
+    {
+      "words": "TheGospelBells",
+      "title": "The Gospel Bells"
+    },
+    {
+      "words": "TheHeadThatOnceWasCrowned",
+      "title": "The Head That Once Was Crowned"
+    },
+    {
+      "words": "TheHollyAndTheIvy",
+      "title": "The Holly and the Ivy"
+    },
+    {
+      "words": "TheKingOfLoveMyShepherdIs",
+      "title": "The King of Love My Shepherd Is"
+    },
+    {
+      "words": "TheKingsBusiness",
+      "title": "The King's Business"
+    },
+    {
+      "words": "TheLilyOfTheValley",
+      "title": "The Lily of the Valley"
+    },
+    {
+      "words": "TheLordsMyShepherd",
+      "title": "The Lord’s My Shepherd"
+    },
+    {
+      "words": "TheLoveOfGod",
+      "title": "The Love Of God"
+    },
+    {
+      "words": "TheSaviorLivesNoMoreToDie",
+      "title": "The Savior Lives, No More To Die"
+    },
+    {
+      "words": "TheSolidRock",
+      "title": "The Solid Rock"
+    },
+    {
+      "words": "TheVeilIsRent",
+      "title": "The Veil Is Rent"
+    },
+    {
+      "words": "TheWayOfTheCross",
+      "title": "The Way Of The Cross"
+    },
+    {
+      "words": "TheWonderfulStory",
+      "title": "The Wonderful Story"
+    },
+    {
+      "words": "UnderHisWings",
+      "title": "Under His Wings"
+    },
+    {
+      "words": "VerilyVerily",
+      "title": "Verily Verily"
+    },
+    {
+      "words": "VictoryThroughGrace",
+      "title": "Victory Through Grace"
+    },
+    {
+      "words": "WasItForMe",
+      "title": "Was It For Me?"
+    },
+    {
+      "words": "WeBlessOurSaviorsName",
+      "title": "We Bless Our Savior's Name"
+    },
+    {
+      "words": "WeGatherTogether",
+      "title": "We Gather Together"
+    },
+    {
+      "words": "WeHaveAHome",
+      "title": "We Have A Home Above"
+    },
+    {
+      "words": "WeHaveAnAnchor",
+      "title": "We Have an Anchor"
+    },
+    {
+      "words": "WePlowTheFields",
+      "title": "We Plow The Fields",
+      "sameWordsAs": "We Plough the Fields and Scatter"
+    },
+    {
+      "words": "WeSingThePraiseOfHimWhoDied",
+      "title": "We Sing The Praise Of Him Who Died"
+    },
+    {
+      "words": "WeThreeKings",
+      "title": "We Three Kings"
+    },
+    {
+      "words": "WeWouldSeeJesus",
+      "title": "We Would See Jesus"
+    },
+    {
+      "words": "WellMayWeSing",
+      "title": "Well May We Sing, With Triumph Sing"
+    },
+    {
+      "words": "WellUnderstandItBetterByAndBy",
+      "title": "We'll Understand It Better By and By"
+    },
+    {
+      "words": "WereYouThere",
+      "title": "Were You There?"
+    },
+    {
+      "words": "WhatAFriendWeHaveInJesus",
+      "title": "What A Friend We Have In Jesus"
+    },
+    {
+      "words": "WhatChildIsThis",
+      "title": "What Child Is This?"
+    },
+    {
+      "words": "WhatGraceOLordAndBeautyShone",
+      "title": "What Grace, O Lord, And Beauty Shone"
+    },
+    {
+      "words": "WhatIfItWereToday",
+      "title": "What If It Were Today?"
+    },
+    {
+      "words": "WhatWondrousLoveIsThis",
+      "title": "What Wondrous Love Is This?"
+    },
+    {
+      "words": "WhenICanReadMyTitleClear",
+      "title": "When I Can Read My Title Clear"
+    },
+    {
+      "words": "WhenISurveyTheWondrousCross",
+      "title": "When I Survey The Wondrous Cross"
+    },
+    {
+      "words": "WhenMorningGildsTheSkies",
+      "title": "When Morning Gilds The Skies"
+    },
+    {
+      "words": "WhenTheRollIsCalledUpYonder",
+      "title": "When the Roll is Called Up Yonder"
+    },
+    {
+      "words": "WhenThisPassingWorldIsDone",
+      "title": "When This Passing World Is Done"
+    },
+    {
+      "words": "WhenWeAllGetToHeaven",
+      "title": "When We All Get to Heaven"
+    },
+    {
+      "words": "WhereHeLeadsMe",
+      "title": "Where He Leads Me"
+    },
+    {
+      "words": "WhileShepherdsWatchedTheirFlocks",
+      "title": "While Shepherds Watched Their Flocks"
+    },
+    {
+      "words": "WhisperingHope",
+      "title": "Whispering Hope"
+    },
+    {
+      "words": "WhiterThanSnow",
+      "title": "Whiter Than Snow"
+    },
+    {
+      "words": "WhoIsHeInYonderStall",
+      "title": "Who Is He In Yonder Stall?"
+    },
+    {
+      "words": "WhoIsOnTheLordsSide",
+      "title": "Who Is On The Lord’S Side?"
+    },
+    {
+      "words": "WhomHaveWeLordButThee",
+      "title": "Whom Have We, Lord, But Thee"
+    },
+    {
+      "words": "WideWideAsTheOcean",
+      "title": "Wide, Wide as the Ocean"
+    },
+    {
+      "words": "WillTheCircleBeUnbroken",
+      "title": "Will the Circle Be Unbroken?"
+    },
+    {
+      "words": "WithJoyWeMeditateTheGrace",
+      "title": "With Joy We Meditate The Grace"
+    },
+    {
+      "words": "WonderfulStoryOfLove",
+      "title": "Wonderful Story of Love"
+    },
+    {
+      "words": "WonderfulWordsOfLife",
+      "title": "Wonderful Words of Life"
+    },
+    {
+      "words": "WorkForTheNightIsComing",
+      "title": "Work, For the Night is Coming"
+    },
+    {
+      "words": "WorthyIsTheLamb",
+      "title": "Worthy Is The Lamb"
+    },
+    {
+      "words": "YieldNotToTemptation",
+      "title": "Yield Not To Temptation"
+    },
+    {
+      "words": "ZionStandsByHillsSurrounded",
+      "title": "Zion Stands By Hills Surrounded",
+      "sameWordsAs": "Zion Stands with Hills Surrounded"
+    }
+  ],
+  "undatedPeople": {
+    "C. A. Wellesley": 4,
+    "William Howard Walter": 3,
+    "Thomas Kelly": 3,
+    "Thompson": 3,
+    "Anonymous": 3,
+    "William A. Post": 2,
+    "J. Wilson Smith": 2,
+    "Carl P. E. Bach": 2,
+    "Fred Jackey": 2,
+    "Johann G. Nägeli": 2,
+    "D. B. Thompson": 1,
+    "Catesby Paget": 1,
+    "C. Maude Battersby": 1,
+    "William S. Marshall": 1,
+    "Alexcenah Thomas": 1,
+    "C. E. Peglar": 1,
+    "John Robson Sweney": 1,
+    "Mary E. Maxwell": 1,
+    "Maud Fraser": 1,
+    "G. Gething": 1,
+    "R. White": 1,
+    "Howard Kinsbury": 1,
+    "John Hayhurst": 1,
+    "J. G. Wheeler": 1,
+    "Ida A. Koritz": 1,
+    "Hannah K. Burlingham": 1,
+    "Edward Whyte": 1,
+    "A. Stevenson": 1,
+    "H. Laher": 1,
+    "Douglas Russell": 1,
+    "C. Thompson": 1,
+    "\"P.S.\"": 1,
+    "Samuel Davies": 1,
+    "G. Burder": 1,
+    "John Bakewell": 1,
+    "E. Edwin Young": 1,
+    "Harry E. Storrs": 1,
+    "Arthur J. Hodge": 1,
+    "J. M. Copeland": 1,
+    "J. W. Henderson": 1,
+    "William Edwards": 1,
+    "Samuel P. Tregelles": 1,
+    "H. J. Vine": 1,
+    "Elizabeth Dark": 1,
+    "Harry Dudley Clarke": 1,
+    "Leonard Weaver": 1,
+    "G. de Mattos": 1,
+    "J. J. Hopkins": 1,
+    "Edwin L. Bowyer": 1,
+    "J. A. Trench": 1,
+    "Charles Ernest Moody": 1,
+    "F. Allaben": 1,
+    "M. E. Abbey": 1,
+    "Alexander Stewart": 1,
+    "George Jekel": 1,
+    "R. Holden": 1,
+    "Grace Pennell": 1,
+    "H. Ross Phillips": 1,
+    "Composite Translation": 1,
+    "Jane E. Hall": 1,
+    "Margaret L. Carson": 1,
+    "Bud Morris": 1,
+    "J. C. Trench": 1,
+    "C. H. Von Poseck": 1,
+    "Charles D. Meigs": 1,
+    "W. B. Dick": 1,
+    "Arthur Cutting": 1,
+    "E. Helyer": 1,
+    "T. Willey": 1,
+    "T. Porter": 1,
+    "R. Viney": 1,
+    "Paul Gerhardt": 1,
+    "S. J. Henderson": 1,
+    "Heyman Wreford": 1,
+    "Alexander Zarnock": 1,
+    "Edward G. Taylor": 1,
+    "William Harold Neidlinger": 1,
+    "C. A. H": 1,
+    "Archibald Rutherford": 1,
+    "Bud Moris": 1,
+    "Chuck Morris": 1,
+    "John H. Stockton": 1,
+    "John Hart Stockton": 1,
+    "William P. Mackay": 1,
+    "F. T. Wigram": 1,
+    "Henry Tucker": 1,
+    "A. S. M": 1,
+    "Albert Bolster": 1,
+    "Axel Edward Bloom": 1,
+    "E. W. T": 1,
+    "Albert Allen Ketchum": 1,
+    "Neal A. McAulay": 1,
+    "John P. Hillis": 1,
+    "David Penman": 1
+  },
+  "counts": {
+    "published": 30,
+    "newTunes": 13,
+    "skipped": 419,
+    "alreadyOnSite": 396,
+    "wordsFiles": 845
+  }
+}

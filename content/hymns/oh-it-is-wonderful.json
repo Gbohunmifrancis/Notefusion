@@ -1,0 +1,60 @@
+{
+  "title": "Oh It Is Wonderful!",
+  "tune": "oh-it-is-wonderful",
+  "text": [
+    {
+      "name": "Charles Hutchinson Gabriel",
+      "born": 1856,
+      "died": 1932,
+      "role": "Words (1898)"
+    }
+  ],
+  "textPublished": 1898,
+  "description": "Oh It Is Wonderful! in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Hutchinson Gabriel, first published in 1898. The tune, OH IT IS WONDERFUL, is by Charles Hutchinson Gabriel (1898). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I stand all a-mazed at the love Je-sus of-fers me, Con-fused at the grace that so ful-ly He prof-fers me; I trem-ble to know that for me He was cru-ci-fied, That for me, a sin-ner, He suf-fered, He bled, and died. Oh, it is won-der-ful that He should care for me! E-nough to die for me! Oh, it is won-der-ful, won-der-ful to me!",
+  "verses": [
+    {
+      "lines": [
+        "I stand all amazed at the love Jesus offers me,",
+        "Confused at the grace that so fully He proffers me;",
+        "I tremble to know that for me He was crucified,",
+        "That for me, a sinner, He suffered, He bled, and died."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, it is wonderful that He should care for me!",
+        "Enough to die for me!",
+        "Oh, it is wonderful, wonderful to me!"
+      ]
+    },
+    {
+      "lines": [
+        "I marvel that He would descend from His throne divine,",
+        "To rescue a soul so rebellious and proud as mine;",
+        "That He should extend His great love unto such as I;",
+        "Sufficient to own, to redeem, and to justify."
+      ]
+    },
+    {
+      "lines": [
+        "I think of His hands pierced and bleeding to pay the debt!",
+        "Such mercy, such love and devotion can I forget?",
+        "No, no! I will praise and adore at the mercy seat,",
+        "Until at the glorified throne I kneel at His feet."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OhItIsWonderful"
+}

@@ -1,0 +1,68 @@
+{
+  "title": "O Lord, We Know It Matters Nought",
+  "tune": "martyrdom",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "O Lord, We Know It Matters Nought in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1881. The tune, MARTYRDOM, is by Hugh Wilson (1800). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Lord, we know it_ mat-ters nought, How sweet the_ song may be, No heart but of the Spir-it taught Makes mel_-o_-dy to Thee.",
+  "verses": [
+    {
+      "lines": [
+        "O Lord, we know it matters nought,",
+        "How sweet the song may be,",
+        "No heart but of the Spirit taught",
+        "Makes melody to Thee."
+      ]
+    },
+    {
+      "lines": [
+        "Then teach Thy gathered saints, O Lord,",
+        "To worship in Thy fear;",
+        "And let Thy grace mould ev'ry word",
+        "That meets Thy holy ear."
+      ]
+    },
+    {
+      "lines": [
+        "Thou hast by blood made sinners meet,",
+        "As saints in light, to come",
+        "And worship at the mercyseat,",
+        "Before th'eternal throne."
+      ]
+    },
+    {
+      "lines": [
+        "Thy precious name is all we show,",
+        "Our only passport, Lord;",
+        "And full assurance now we know,",
+        "Confiding in Thy word."
+      ]
+    },
+    {
+      "lines": [
+        "O largely give, 'tis all Thine own,",
+        "The Spirit's goodly fruit;",
+        "Praise, flowing forth in life, alone",
+        "Our living Lord can suit."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OLordWeKnowItMattersNought"
+}

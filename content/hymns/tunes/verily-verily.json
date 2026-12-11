@@ -1,0 +1,24 @@
+{
+  "name": "VERILY VERILY",
+  "music": [
+    {
+      "name": "James McGranahan",
+      "born": 1840,
+      "died": 1907,
+      "role": "Music (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "F major",
+  "time": "4/4",
+  "tempo": 103,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "F4:1 F4:.75 G4:.25 F4:.5 E4:.5 D4:.5 C4:.5 | F4:1 G4:1 A4:2 | G4:1 G4:.5 A4:.5 G4:.5 F4:.5 E4:.5 F4:.5 | G4:1 A4:1 Bb4:2 | A4:1 C5:.75 C5:.25 Bb4:.5 A4:.5 G4:.5 F4:.5 | E4:1 D4:1 Bb4:2 | D5:1 C5:.5 Bb4:.5 A4:1 G4:1 | F4:4 | A4:.75 Bb4:.25 C5:1 A4:.75 Bb4:.25 C5:1 | D5:.5 C5:.5 Bb4:.5 A4:.5 Bb4:2 | G4:.75 A4:.25 Bb4:1 G4:.75 A4:.25 Bb4:1 | C5:.5 Bb4:.5 A4:.5 G4:.5 A4:2 | A4:1 C5:.75 C5:.25 Bb4:.5 A4:.5 G4:.5 F4:.5 | E4:1 D4:1 Bb4:2 | D5:1 C5:.5 Bb4:.5 A4:1 G4:1 | F4:4",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/v/VerilyVerily.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

@@ -1,0 +1,24 @@
+{
+  "name": "CWM RHONDDA",
+  "music": [
+    {
+      "name": "John Hughes",
+      "born": 1873,
+      "died": 1932,
+      "role": "Music (1907)"
+    }
+  ],
+  "musicPublished": 1907,
+  "key": "A major",
+  "time": "4/4",
+  "tempo": 107,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "E4:1 F#4:1 E4:1.5 A4:.5 | A4:.5 G#4:.5 A4:.5 B4:.5 C#5:1 B4:1 | C#5:1 A4:1 F#4:1 D5:1 | C#5:1 B4:1 A4:2 | E4:1 F#4:1 E4:1.5 A4:.5 | A4:.5 G#4:.5 A4:.5 B4:.5 C#5:1 B4:1 | C#5:1 D5:1 E5:1 D5:.5 B4:.5 | A4:1 G#4:1 A4:2 | B4:1.5 C#5:.5 D5:1 B4:1 | C#5:1.5 D5:.5 E5:1 C#5:1 | E5:1.5 E5:.5 D5:.5 C#5:.5 B4:.5 A4:.5 | E5:4 | E5:1.5 D5:.5 C#5:.5 E5:.5 D5:.5 B4:.5 | A4:1 G#4:1 A4:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/c/CwmRhondda.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

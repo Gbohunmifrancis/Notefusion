@@ -1,0 +1,60 @@
+{
+  "title": "O Thou, Whose Bounty Fills Our Cup",
+  "tune": "arlington",
+  "text": [
+    {
+      "name": "Jane Crewdson",
+      "born": 1809,
+      "died": 1863,
+      "role": "Words (1860)"
+    }
+  ],
+  "textPublished": 1860,
+  "description": "O Thou, Whose Bounty Fills Our Cup in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Jane Crewdson, first published in 1860. The tune, ARLINGTON, is by Thomas Augustine Arne (1762). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Thou, whose boun-ty fills our cup With ev-'ry bless-ing meet!_ We give Thee thanks for ev-'ry drop, The bit-ter and the sweet.",
+  "verses": [
+    {
+      "lines": [
+        "O Thou, whose bounty fills our cup",
+        "With ev'ry blessing meet!",
+        "We give Thee thanks for ev'ry drop,",
+        "The bitter and the sweet."
+      ]
+    },
+    {
+      "lines": [
+        "We thank Thee for the desert road,",
+        "And for the river side;",
+        "For all Thy goodness has bestowed,",
+        "And all Thy grace denied."
+      ]
+    },
+    {
+      "lines": [
+        "We thank Thee for the smile and frown,",
+        "And for the gain and loss;",
+        "We bless Thee for the future crown,",
+        "And for the present cross."
+      ]
+    },
+    {
+      "lines": [
+        "We bless Thee for the glad increase,",
+        "And for the waning joy;",
+        "And for the calm and settled peace",
+        "Which nothing can destroy."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OThouWhoseBountyFillsOurCup"
+}

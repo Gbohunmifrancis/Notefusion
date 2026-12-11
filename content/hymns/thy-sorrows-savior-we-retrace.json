@@ -1,0 +1,77 @@
+{
+  "title": "Thy Sorrows, Savior, We Retrace",
+  "tune": "wareham",
+  "text": [
+    {
+      "name": "Frank Allaben",
+      "born": 1867,
+      "died": 1927,
+      "role": "Words (1906)"
+    }
+  ],
+  "textPublished": 1906,
+  "description": "Thy Sorrows, Savior, We Retrace in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frank Allaben, in print by 1906. The tune, WAREHAM, is by William Knapp (1738). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Thy sor_-rows, Sav-ior, we_ re-trace, And tears_ of praise_ Thy griefs_ com-pel. What love_ and_ grace il-lume Thy face As_ Je_-sus, as_ Im-man_-u-el!",
+  "verses": [
+    {
+      "lines": [
+        "Thy sorrows, Savior, we retrace,",
+        "And tears of praise Thy griefs compel.",
+        "What love and grace illume Thy face",
+        "As Jesus, as Immanuel!"
+      ]
+    },
+    {
+      "lines": [
+        "Amid Thy loneliness below,",
+        "What scorn and outrage Thee befell:",
+        "Deep shame and woe, rude blow on blow,",
+        "Endured for us, Immanuel!"
+      ]
+    },
+    {
+      "lines": [
+        "But oh, what grief, what agony,",
+        "When wrathful judgment’s awful spell",
+        "Burst over Thee on Calv’ry’s tree,",
+        "God’s Lamb for us, Immanuel!"
+      ]
+    },
+    {
+      "lines": [
+        "Arisen radiant from the dead,",
+        "Thy sorrow’s scars forever tell,",
+        "Creation’s Head is He who bled,",
+        "Still Jesus, still Immanuel!"
+      ]
+    },
+    {
+      "lines": [
+        "E’en now from saints, in concord sweet,",
+        "Celestial strains of worship well;",
+        "For, O, ’tis meet glad songs should greet",
+        "Thy heart of love, Immanuel!"
+      ]
+    },
+    {
+      "lines": [
+        "But when Thy glorious face we see,",
+        "How shall the bursting chorus swell!",
+        "Our souls shall be outpoured for Thee",
+        "Outpoured for Thee, Immanuel!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ThySorrowsSaviorWeRetrace",
+  "textPublishedBy": true
+}

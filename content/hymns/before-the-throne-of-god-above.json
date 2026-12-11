@@ -1,0 +1,64 @@
+{
+  "title": "Before the Throne of God Above",
+  "tune": "duane-street-freehymns",
+  "text": [
+    {
+      "name": "Charitie Lees Smith Bancroft",
+      "born": 1841,
+      "died": 1923,
+      "role": "Words (1863)"
+    }
+  ],
+  "textPublished": 1863,
+  "description": "Before the Throne of God Above in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charitie Lees Smith Bancroft, first published in 1863. The tune, DUANE STREET, is by George Coles (1835). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Be-fore the throne of God a-bove I have a strong and per-fect plea. A_ great high priest whose name is Love Who ev-er lives_ and_ pleads for me. My name is grav-en on His hands, My name is writ-ten on His heart. I_ know that while in Heav'n He stands No tongue can bid_ me_ thence de-part.",
+  "verses": [
+    {
+      "lines": [
+        "Before the throne of God above",
+        "I have a strong and perfect plea.",
+        "A great high priest whose name is Love",
+        "Who ever lives and pleads for me.",
+        "My name is graven on His hands,",
+        "My name is written on His heart.",
+        "I know that while in Heav'n He stands",
+        "No tongue can bid me thence depart."
+      ]
+    },
+    {
+      "lines": [
+        "When Satan tempts me to despair",
+        "And tells me of the guilt within,",
+        "Upward I look and see Him there",
+        "Who made an end of all my sin.",
+        "Because the sinless Savior died",
+        "My sinful soul is counted free.",
+        "For God the just is satisfied",
+        "To look on Him and pardon me."
+      ]
+    },
+    {
+      "lines": [
+        "Behold Him there the risen Lamb,",
+        "My perfect spotless righteousness,",
+        "The great unchangeable I AM,",
+        "The King of glory and of grace,",
+        "One in Himself I cannot die.",
+        "My soul is purchased by His blood,",
+        "My life is hid with Christ on high,",
+        "With Christ my Savior and my God!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BeforeTheThroneOfGodAbove"
+}

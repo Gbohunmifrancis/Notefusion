@@ -1,0 +1,73 @@
+{
+  "title": "Come unto Me",
+  "tune": "come-unto-me",
+  "text": [
+    {
+      "name": "Charles Price Jones",
+      "born": 1865,
+      "died": 1949,
+      "role": "Words (1908)"
+    }
+  ],
+  "textPublished": 1908,
+  "description": "Come unto Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Price Jones, first published in 1908. The tune, COME UNTO ME, is by Charles Price Jones (1908). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Hear the bless-èd Sav-ior, call-ing the op-pressed, \"O ye heav-y lad-en, come to Me and rest. Come, no long-er tar-ry, I your load will bear, Bring Me ev-'ry bur-den, bring Me ev-'ry care.\" \"Come un-to Me. I will give you rest. Take My yoke up-on you, Hear Me and be blessed. I am meek and low-ly, Come and trust My might. Come, My yoke is eas-y, And My bur-den’s light.\"",
+  "verses": [
+    {
+      "lines": [
+        "Hear the blessèd Savior, calling the oppressed,",
+        "\"O ye heavy laden, come to Me and rest.",
+        "Come, no longer tarry, I your load will bear,",
+        "Bring Me ev'ry burden, bring Me ev'ry care.\""
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "\"Come unto Me.",
+        "I will give you rest.",
+        "Take My yoke upon you,",
+        "Hear Me and be blessed.",
+        "I am meek and lowly,",
+        "Come and trust My might.",
+        "Come, My yoke is easy,",
+        "And My burden’s light.\""
+      ]
+    },
+    {
+      "lines": [
+        "Are you disappointed, wand'ring here and there,",
+        "Dragging chains of doubt and loaded down with care?",
+        "Do unholy feelings struggle in your breast?",
+        "Bring your case to Jesus, He will give you rest."
+      ]
+    },
+    {
+      "lines": [
+        "Stumbling on the mountains dark with sin and shame,",
+        "Stumbling t'ward the pit of hell’s consuming flame.",
+        "By the pow'rs of sin deluded and oppressed,",
+        "Hear the tender Shepherd, \"Come to Me and rest.\""
+      ]
+    },
+    {
+      "lines": [
+        "Have you by temptation often conquered been,",
+        "Has a sense of weakness brought distress within?",
+        "Christ will sanctify you, if you’ll claim His best.",
+        "In the Holy Spirit, He will give you rest."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ComeUntoMe"
+}

@@ -1,0 +1,82 @@
+{
+  "title": "’Mid Scenes of Confusion",
+  "tune": "sweet-home",
+  "text": [
+    {
+      "name": "David Denham",
+      "activeBy": 1826,
+      "role": "Words (1826)"
+    }
+  ],
+  "textPublished": 1826,
+  "description": "’Mid Scenes of Confusion in Tonic Solfa: the solfa line by line with the words, staff notation, all 7 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by David Denham, first published in 1826. The tune, SWEET HOME, is by Henry Rowley Bishop (1829). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "’Mid scenes of con-fu-sion and crea_-ture com-plaint, How sweet to the soul is com-mun_-ion with saints; To find_ at the ban-quet of mer_-cy there’s room, And feel_ in the pres-ence of Je_-sus at home! Home, home,_ sweet, sweet home; Pre-pare_ me dear Sav-ior, for Heav_-en, my home.",
+  "verses": [
+    {
+      "lines": [
+        "’Mid scenes of confusion and creature complaint,",
+        "How sweet to the soul is communion with saints;",
+        "To find at the banquet of mercy there’s room,",
+        "And feel in the presence of Jesus at home!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Home, home, sweet, sweet home;",
+        "Prepare me dear Savior, for Heaven, my home."
+      ]
+    },
+    {
+      "lines": [
+        "Sweet hands that unite all the children of peace!",
+        "And thrice precious Jesus, whose love cannot cease!",
+        "Tho’ oft from Thy presence in sadness I roam,",
+        "I long to behold Thee in glory at home."
+      ]
+    },
+    {
+      "lines": [
+        "I sigh from this body of sin to be free,",
+        "Which hinders my joy and communion with Thee,",
+        "Though now my temptations like billows may foam,",
+        "All, all will be peace when I’m with Thee at home."
+      ]
+    },
+    {
+      "lines": [
+        "While here in the valley of conflict I stay,",
+        "O give me submission, and strength as my day;",
+        "In all my afflictions to Thee would I come,",
+        "Rejoicing in hope of my glorious home."
+      ]
+    },
+    {
+      "lines": [
+        "Whate’er Thou deniest, O give me Thy grace!",
+        "The Spirit’s true witness, and smiles of Thy face;",
+        "Indulge me with patience to wait at Thy throne,",
+        "And find, even now, a sweet foretaste of home."
+      ]
+    },
+    {
+      "lines": [
+        "I long, dearest Lord, in Thy beauties to shine,",
+        "No more as an exile in sorrow to pine;",
+        "But in Thy fair image arise from the tomb,",
+        "With glorified millions to praise Thee, at home."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:MidScenesOfConfusion"
+}

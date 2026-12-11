@@ -1,0 +1,74 @@
+{
+  "title": "What If It Were Today?",
+  "tune": "second-coming",
+  "text": [
+    {
+      "name": "Lelia Naylor Morris",
+      "born": 1862,
+      "died": 1929,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "What If It Were Today? in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Lelia Naylor Morris, in print by 1912. The tune, WHAT IF IT WERE TODAY?, is by Lelia Naylor Morris (1912). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Je-sus is com-ing to earth a-gain; What if it were to-day? Com-ing in pow-er and love to reign; What if it were to-day? Com-ing to claim_ His cho-sen bride, All the re-deemed_ and pu-ri-fied, O-ver this whole earth scat-tered wide;_ What if it were to-day? Glo-ry, glo-ry! Joy to my heart ’twill bring. Glo-ry, glo-ry! When we shall crown Him king. Glo-ry, glo-ry! Haste to pre-pare the way; Glo-ry, glo-ry! Je-sus will come some day.",
+  "verses": [
+    {
+      "lines": [
+        "Jesus is coming to earth again;",
+        "What if it were today?",
+        "Coming in power and love to reign;",
+        "What if it were today?",
+        "Coming to claim His chosen bride,",
+        "All the redeemed and purified,",
+        "Over this whole earth scattered wide;",
+        "What if it were today?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Glory, glory! Joy to my heart ’twill bring.",
+        "Glory, glory! When we shall crown Him king.",
+        "Glory, glory! Haste to prepare the way;",
+        "Glory, glory! Jesus will come some day."
+      ]
+    },
+    {
+      "lines": [
+        "Satan’s dominion will then be o’er,",
+        "O that it were today!",
+        "Sorrow and sighing shall be no more,",
+        "O that it were today!",
+        "Then shall the dead in Christ arise,",
+        "Caught up to meet Him in the skies,",
+        "When shall these glories meet our eyes?",
+        "What if it were today?"
+      ]
+    },
+    {
+      "lines": [
+        "Faithful and true would He find us here",
+        "If He should come today?",
+        "Watching in gladness and not in fear,",
+        "If He should come today?",
+        "Signs of His coming multiply;",
+        "Morning light breaks in eastern sky.",
+        "Watch, for the time is drawing nigh;",
+        "What if it were today?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhatIfItWereToday",
+  "textPublishedBy": true
+}

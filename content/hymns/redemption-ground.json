@@ -1,0 +1,77 @@
+{
+  "title": "Redemption Ground",
+  "tune": "redemption-ground",
+  "text": [
+    {
+      "name": "Daniel W. Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1879)"
+    }
+  ],
+  "textPublished": 1879,
+  "description": "Redemption Ground in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel W. Whittle, first published in 1879. The tune, REDEMPTION GROUND, is by James McGranahan (1879). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Come sing, my soul, and praise the Lord, Who hath re-deemed thee by His blood; De-liv-ered thee from chains that bound, And brought thee to re-demp-tion_ ground. Re-demp-tion ground, the ground of peace! Re-demp-tion ground, O won-drous grace! Here let our praise to God a-bound! Who saves us on re-demp-tion_ ground.",
+  "verses": [
+    {
+      "lines": [
+        "Come sing, my soul, and praise the Lord,",
+        "Who hath redeemed thee by His blood;",
+        "Delivered thee from chains that bound,",
+        "And brought thee to redemption ground."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Redemption ground, the ground of peace!",
+        "Redemption ground, O wondrous grace!",
+        "Here let our praise to God abound!",
+        "Who saves us on redemption ground."
+      ]
+    },
+    {
+      "lines": [
+        "Once from my God I wandered far,",
+        "And with His holy will made war;",
+        "But now my songs to God abound;",
+        "I’m standing on redemption ground."
+      ]
+    },
+    {
+      "lines": [
+        "O joyous hour! when God to me",
+        "A vision gave of Calvary;",
+        "My bonds were loosed, my soul unbound;",
+        "I sang upon redemption ground."
+      ]
+    },
+    {
+      "lines": [
+        "No words of merit now I plead,",
+        "But Jesus take for all my need;",
+        "No righteousness in me is found,",
+        "Except upon redemption ground."
+      ]
+    },
+    {
+      "lines": [
+        "Come, weary soul, and here find rest;",
+        "Accept redemption, and be blest;",
+        "The Christ who died, by God is crowned",
+        "To pardon on redemption ground."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:RedemptionGround"
+}

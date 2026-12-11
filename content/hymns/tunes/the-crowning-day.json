@@ -1,0 +1,24 @@
+{
+  "name": "THE CROWNING DAY",
+  "music": [
+    {
+      "name": "James McGranahan",
+      "born": 1840,
+      "died": 1907,
+      "role": "Music (1894)"
+    }
+  ],
+  "musicPublished": 1894,
+  "key": "Ab major",
+  "time": "4/4",
+  "tempo": 88,
+  "pickup": 0.5,
+  "lineBars": 2,
+  "melody": "Eb4:.5 | Eb4:.5 Ab4:.5 Ab4:.5 Bb4:.5 C5:1 Bb4:.5 Ab4:.5 | F4:.5 Ab4:.5 Ab4:.75 F4:.25 Eb4:1.5 Eb4:.25 Eb4:.25 | Eb4:.5 Ab4:.5 Ab4:.5 Bb4:.5 C5:1 C5:.5 Db5:.5 | Eb5:.5 C5:.5 C5:.5 Ab4:.5 Bb4:1.5 Bb4:.5 | Bb4:.5 Db5:.5 C5:.5 Bb4:.5 Ab4:1 Ab4:.5 G4:.5 | F4:.5 Ab4:.5 G4:.5 F4:.5 Eb4:1 Ab4:.5 Bb4:.5 | C5:.5 Eb5:.5 Db5:.5 F5:.5 Eb5:.25 C5:.75 Bb4:.75 Ab4:.25 | Ab4:3 Ab4:.5 Ab4:.5 | Ab4:.5 Db5:.5 Db5:.5 Db5:.5 Db5:.25 F5:1.5 F5:.25 | F5:.25 Eb5:.75 Eb5:.75 C5:.25 Eb5:1 C5:.5 Bb4:.5 | Ab4:.75 Ab4:.25 Ab4:.5 Ab4:.5 Ab4:1 G4:.5 Ab4:.5 | Bb4:.75 A4:.25 Bb4:.5 C5:.5 Bb4:1 Eb5:.5 Db5:.5 | C5:.75 Db5:.25 Eb5:.5 C5:.5 Ab4:1 Ab4:.5 G4:.5 | F4:.25 Ab4:.75 Ab4:.75 F4:.25 Eb4:1 Ab4:.5 Bb4:.5 | C5:.5 Eb5:.5 Db5:.5 F5:.5 Eb5:.25 C5:.75 Bb4:.75 Ab4:.25 | Ab4:3 r:.5",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/the/TheCrowningDay.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. The score gives no year for the tune; it was in print by 1894, the year of the book the score names. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

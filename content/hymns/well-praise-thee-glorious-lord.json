@@ -1,0 +1,76 @@
+{
+  "title": "We'll Praise Thee, Glorious Lord",
+  "tune": "welcome-voice-no-refrain",
+  "text": [
+    {
+      "name": "J. N. Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1881)"
+    }
+  ],
+  "textPublished": 1881,
+  "description": "We'll Praise Thee, Glorious Lord in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by J. N. Darby, first published in 1881. The tune, WELCOME VOICE NO REFRAIN, is by Lewis Hartsough (1872). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We'll_ praise Thee, glor-ious Lord, Who died to set us free, No earth-ly songs can joy af-ford Like heav'n-ly mel-o-dy.",
+  "verses": [
+    {
+      "lines": [
+        "We'll praise Thee, glorious Lord,",
+        "Who died to set us free,",
+        "No earthly songs can joy afford",
+        "Like heav'nly melody."
+      ]
+    },
+    {
+      "lines": [
+        "Love that no suffering stayed,",
+        "We'll praise true love divine;",
+        "Love that for us atonement made,",
+        "Love that has made us Thine."
+      ]
+    },
+    {
+      "lines": [
+        "Love in Thy lonely life",
+        "Of sorrow here below;",
+        "Thy words of grace, with mercy rife,",
+        "Make grateful praises flow."
+      ]
+    },
+    {
+      "lines": [
+        "Love that on death's dark vale",
+        "Its sweetest odors spread,",
+        "Where sin o'er all seemed to prevail,",
+        "Redemption's glory shed."
+      ]
+    },
+    {
+      "lines": [
+        "And now we see Thee ris'n,",
+        "Who once for us hast died,",
+        "Seated above the highest heav'n,",
+        "The Father's glorified."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus, we wait for Thee,",
+        "With Thee to have our part;",
+        "What can full joy and blessing be",
+        "But being where Thou art?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WellPraiseTheeGloriousLord"
+}

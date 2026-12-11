@@ -1,0 +1,70 @@
+{
+  "title": "Christ Is Born and Heav’n Rejoices",
+  "tune": "regent-square-freehymns",
+  "text": [
+    {
+      "name": "Alfred Arthur Graley",
+      "born": 1813,
+      "died": 1905,
+      "role": "Words (1865)"
+    }
+  ],
+  "textPublished": 1865,
+  "description": "Christ Is Born and Heav’n Rejoices in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Alfred Arthur Graley, first published in 1865. The tune, REGENT SQUARE, is by Henry Thomas Smart (1867). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Christ is born, and Heav’n re-joic-es, Jud-ah’s plain is bathed in light; Thous-and, thou-sand_ harps and voic-es Break the si-lence_ of the night. Glo-ry in the high-est, glo-ry, Peace on earth, good will to_ men.",
+  "verses": [
+    {
+      "lines": [
+        "Christ is born, and Heav’n rejoices,",
+        "Judah’s plain is bathed in light;",
+        "Thousand, thousand harps and voices",
+        "Break the silence of the night."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Glory in the highest, glory,",
+        "Peace on earth, good will to men."
+      ]
+    },
+    {
+      "lines": [
+        "To the lost He brings salvation,",
+        "Freedom to the captive slave;",
+        "Peace amid death’s desolation,",
+        "Vict'ry o’er the boasting grave."
+      ]
+    },
+    {
+      "lines": [
+        "Christ is born, O wondrous story!",
+        "Lord of life, yet born to die;",
+        "Sorrow’s child, yet King of Glory:",
+        "Born to rule and reign on high."
+      ]
+    },
+    {
+      "lines": [
+        "Royal babe, though few enthrone Him,",
+        "Few their grateful off'rings bring;",
+        "All the tribes of earth shall own Him",
+        "Prince of Peace, creation’s king."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:ChristIsBornAndHeavnRejoices"
+}

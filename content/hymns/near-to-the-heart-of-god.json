@@ -1,0 +1,61 @@
+{
+  "title": "Near to the Heart of God",
+  "tune": "near-to-the-heart-of-god",
+  "text": [
+    {
+      "name": "Cleland Boyd McAfee",
+      "born": 1866,
+      "died": 1944,
+      "role": "Words (1903)"
+    }
+  ],
+  "textPublished": 1903,
+  "description": "Near to the Heart of God in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Cleland Boyd McAfee, first published in 1903. The tune, NEAR TO THE HEART OF GOD, is by Cleland Boyd McAfee (1903). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There is a place of qui-et rest, Near to the heart of God. A place where sin can-not mo-lest, Near to the heart of God. O Je-sus, blest Re-deem-er, Sent from the heart of God, Hold us who wait be-fore Thee Near to the heart of God.",
+  "verses": [
+    {
+      "lines": [
+        "There is a place of quiet rest,",
+        "Near to the heart of God.",
+        "A place where sin cannot molest,",
+        "Near to the heart of God."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O Jesus, blest Redeemer,",
+        "Sent from the heart of God,",
+        "Hold us who wait before Thee",
+        "Near to the heart of God."
+      ]
+    },
+    {
+      "lines": [
+        "There is a place of comfort sweet,",
+        "Near to the heart of God.",
+        "A place where we our Savior meet,",
+        "Near to the heart of God."
+      ]
+    },
+    {
+      "lines": [
+        "There is a place of full release,",
+        "Near to the heart of God.",
+        "A place where all is joy and peace,",
+        "Near to the heart of God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NearToTheHeartOfGod"
+}

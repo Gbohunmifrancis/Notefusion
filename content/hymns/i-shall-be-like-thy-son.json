@@ -1,0 +1,60 @@
+{
+  "title": "I Shall Be Like Thy Son",
+  "tune": "eventide",
+  "text": [
+    {
+      "name": "J. N. Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1872)"
+    }
+  ],
+  "textPublished": 1872,
+  "description": "I Shall Be Like Thy Son in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by J. N. Darby, first published in 1872. The tune, EVENTIDE, is by William Henry Monk (1861). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "And is it so, I shall be like Thy Son? Is this the grace which He for me has won? Fa-ther of glo-ry, (thought be-yond all thought!) In glo-ry, to His own blest like-ness brought!",
+  "verses": [
+    {
+      "lines": [
+        "And is it so, I shall be like Thy Son?",
+        "Is this the grace which He for me has won?",
+        "Father of glory, (thought beyond all thought!)",
+        "In glory, to His own blest likeness brought!"
+      ]
+    },
+    {
+      "lines": [
+        "Oh, Jesus, Lord, who loved me like to Thee?",
+        "Fruit of Thy work, with Thee, too, there to see",
+        "Thy glory, Lord, while endless ages roll,",
+        "Myself the prize and travail of Thy soul."
+      ]
+    },
+    {
+      "lines": [
+        "Yet it must be: Thy love had not its rest",
+        "Were Thy redeemed not with Thee fully blest.",
+        "That love that gives not as the world, but shares",
+        "All it possesses with its loved coheirs."
+      ]
+    },
+    {
+      "lines": [
+        "Nor I alone; Thy loved ones all, complete",
+        "In glory, round Thee there with joy shall meet,",
+        "All like Thee, for Thy glory like Thee, Lord,",
+        "Object supreme of all, by all adored."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IShallBeLikeThySon"
+}

@@ -1,0 +1,24 @@
+{
+  "name": "THAT MAN OF CALVARY",
+  "music": [
+    {
+      "name": "Manie Payne Ferguson",
+      "born": 1850,
+      "died": 1932,
+      "role": "Music (1894)"
+    }
+  ],
+  "musicPublished": 1894,
+  "key": "Bb major",
+  "time": "6/8",
+  "tempo": 107,
+  "pickup": 0,
+  "lineBars": 4,
+  "melody": "F4:.5 F4:.5 F4:.5 F4:1 F4:.5 | Bb4:1 F4:.5 F4:1.5 | G4:.5 G4:.5 G4:.5 G4:1 G4:.5 | F4:1 Eb4:.5 D4:1.5 | F4:.5 F4:.5 F4:.5 D5:1 C5:.5 | Bb4:1 G4:.5 G4:1.5 | F4:.5 F4:.5 F4:.5 A4:1 C5:.5 | C5:1 Bb4:.5 Bb4:1 F4:.5 | G4:1 G4:.5 Bb4:1 G4:.5 | F4:1.5~ F4:1 F4:.5 | G4:1 G4:.5 F4:1 Eb4:.5 | D4:1.5~ D4:1 F4:.5 | D5:1 C5:.5 Bb4:1 G4:.5 | F4:1.5~ F4:1 Eb5:.5 | D5:1 Bb4:.5 C5:1 A4:.5 | Bb4:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/t/ThatManOfCalvary.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

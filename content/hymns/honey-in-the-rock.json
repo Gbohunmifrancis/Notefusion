@@ -1,0 +1,69 @@
+{
+  "title": "Honey in the Rock",
+  "tune": "honey-in-the-rock",
+  "text": [
+    {
+      "name": "Frederick Arthur Graves",
+      "born": 1856,
+      "died": 1927,
+      "role": "Words (1895)"
+    }
+  ],
+  "textPublished": 1895,
+  "description": "Honey in the Rock in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frederick Arthur Graves, first published in 1895. The tune, HONEY IN THE ROCK, is by Frederick Arthur Graves (1895). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O my broth-er, do you know the Sav-ior, Who is won-drous_ kind and_ true? He’s the Rock of_ your sal-va-tion! There’s hon-ey in the Rock for you. Oh, there’s hon-ey in the Rock, my broth-er, There’s hon-ey in the Rock for you; Leave your sins for the blood to cov-er, There’s hon-ey in the Rock for you.",
+  "verses": [
+    {
+      "lines": [
+        "O my brother, do you know the Savior,",
+        "Who is wondrous kind and true?",
+        "He’s the Rock of your salvation!",
+        "There’s honey in the Rock for you."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, there’s honey in the Rock, my brother,",
+        "There’s honey in the Rock for you;",
+        "Leave your sins for the blood to cover,",
+        "There’s honey in the Rock for you."
+      ]
+    },
+    {
+      "lines": [
+        "Have you tasted that the Lord is gracious,",
+        "Do you walk in the way that’s new?",
+        "Have you drunk from the living Fountain?",
+        "There’s honey in the Rock for you."
+      ]
+    },
+    {
+      "lines": [
+        "Do you pray unto God the Father,",
+        "What wilt Thou have me to do?",
+        "Never fear, He will surely answer,",
+        "There’s honey in the Rock for you."
+      ]
+    },
+    {
+      "lines": [
+        "Then go out through the streets and byways,",
+        "Preach the Word to the many or few;",
+        "Say to ev'ry fallen brother,",
+        "There’s honey in the Rock for you."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HoneyInTheRock"
+}

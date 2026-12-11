@@ -1,0 +1,23 @@
+{
+  "name": "SWEET HOME",
+  "music": [
+    {
+      "name": "Henry Rowley Bishop",
+      "activeBy": 1829,
+      "role": "Music (1829)"
+    }
+  ],
+  "musicPublished": 1829,
+  "key": "Eb major",
+  "time": "2/4",
+  "tempo": 90,
+  "pickup": 0.5,
+  "lineBars": 4,
+  "melody": "Eb4:.5 | G4:1 Ab4:.5 C5:.5 | Bb4:1 G4:.5 Bb4:.5 | Ab4:.75 G4:.25 Ab4:.5 F4:.5 | G4:1.5 Eb4:.5 | G4:1 Ab4:.5 C5:.5 | Bb4:1 G4:.5 Bb4:.5 | Ab4:.75 G4:.25 Ab4:.5 F4:.5 | Eb4:1.5 Bb4:.5 | Eb5:.75 D5:.25 C5:.5 Bb4:.5 | Bb4:1 G4:.5 Bb4:.5 | Ab4:.75 G4:.25 Ab4:.5 F4:.5 | G4:1.5 Bb4:.5 | Eb5:.75 D5:.25 C5:.5 Bb4:.5 | Bb4:1 G4:.5 Bb4:.5 | Ab4:.75 G4:.25 Ab4:.5 F4:.5 | Eb4:1.5 r:.5 | Bb4:2 | Ab4:1 F4:1 | Eb4:1 F4:1 | G4:1.5 Bb4:.5 | Eb5:.75 D5:.25 C5:.5 Bb4:.5 | Bb4:1 G4:.5 Bb4:.5 | Ab4:.75 G4:.25 Ab4:.5 F4:.5 | Eb4:1.5",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/s/SweetHome.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

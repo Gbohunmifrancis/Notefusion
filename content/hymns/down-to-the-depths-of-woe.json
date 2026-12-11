@@ -1,0 +1,69 @@
+{
+  "title": "Down to the Depths of Woe",
+  "tune": "ferguson",
+  "text": [
+    {
+      "name": "G. W. Frazer",
+      "born": 1830,
+      "died": 1896,
+      "role": "Words (1907)"
+    }
+  ],
+  "textPublished": 1907,
+  "description": "Down to the Depths of Woe in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by G. W. Frazer, in print by 1907. The tune, FERGUSON, is by George Kingsley (1843). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Down to_ the depths_ of woe Christ came to set me free: He bared His breast,_ re-ceived_ the blow, Which Jus_-tice aimed at me!",
+  "verses": [
+    {
+      "lines": [
+        "Down to the depths of woe",
+        "Christ came to set me free:",
+        "He bared His breast, received the blow,",
+        "Which Justice aimed at me!"
+      ]
+    },
+    {
+      "lines": [
+        "There Justice met my sin,",
+        "On the accursèd tree:",
+        "To prove His love, my heart to win,",
+        "Christ \"gave Himself for me!\""
+      ]
+    },
+    {
+      "lines": [
+        "As Advocate on high,",
+        "My soul, He pleads for thee!",
+        "And when I wander, draws me nigh,",
+        "He ever lives for me!"
+      ]
+    },
+    {
+      "lines": [
+        "Through all this desert place,",
+        "My Guide and Strength is He,",
+        "Till I shall see Him face to face,",
+        "When He shall come for me!"
+      ]
+    },
+    {
+      "lines": [
+        "Yes! soon this waiting hour",
+        "On time's swift wing shall flee:",
+        "Soon He will come in glorious pow'r,",
+        "Jesus Himself for me!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:DownToTheDepthsOfWoe",
+  "textPublishedBy": true
+}

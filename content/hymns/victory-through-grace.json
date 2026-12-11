@@ -1,0 +1,74 @@
+{
+  "title": "Victory Through Grace",
+  "tune": "victory-through-grace-freehymns",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1890)"
+    }
+  ],
+  "textPublished": 1890,
+  "description": "Victory Through Grace in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, in print by 1890. The tune, VICTORY THROUGH GRACE, is by John Robson Sweney (1890). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Con-quer-ing now and still_ to con-quer, Rid-eth a king in His might; Lead-ing the host of all_ the faith-ful In-to the midst of the fight; See them with cour-age ad-vanc-ing, Clad in their bril-liant ar-ray, Shout-ing the name of their lead-er, Hear them ex-ult-ing-ly say: Not to the strong is_ the bat-tle, Not to the swift is the race, Yet to the true and the faith-ful Vic-t'ry is prom-ised through grace.",
+  "verses": [
+    {
+      "lines": [
+        "Conquering now and still to conquer,",
+        "Rideth a king in His might;",
+        "Leading the host of all the faithful",
+        "Into the midst of the fight;",
+        "See them with courage advancing,",
+        "Clad in their brilliant array,",
+        "Shouting the name of their leader,",
+        "Hear them exultingly say:"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Not to the strong is the battle,",
+        "Not to the swift is the race,",
+        "Yet to the true and the faithful",
+        "Vict'ry is promised through grace."
+      ]
+    },
+    {
+      "lines": [
+        "Conquering now and still to conquer,",
+        "Who is this wonderful king?",
+        "Whence are the armies which He leadeth,",
+        "While of His glory they sing?",
+        "He is our Lord and Redeemer,",
+        "Savior and monarch divine;",
+        "They are the stars that forever",
+        "Bright in His kingdom shall shine."
+      ]
+    },
+    {
+      "lines": [
+        "Conquering now and still to conquer,",
+        "Jesus, Thou ruler of all,",
+        "Thrones and their scepters all shall perish,",
+        "Crowns and their splendor shall fall,",
+        "Yet shall the armies Thou leadest,",
+        "Faithful and true to the last,",
+        "Find in Thy mansions eternal",
+        "Rest, when their warfare is past."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:VictoryThroughGrace",
+  "textPublishedBy": true
+}

@@ -1,0 +1,74 @@
+{
+  "title": "Have You Any Room for Jesus",
+  "tune": "room-for-jesus",
+  "text": [
+    {
+      "name": "Daniel Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1878)"
+    }
+  ],
+  "textPublished": 1878,
+  "description": "Have You Any Room for Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel Whittle, first published in 1878. The tune, ROOM FOR JESUS, is by Charlie C. Williams (1878). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Have you a-ny room for Je-sus, He who bore your load of sin?_ As He knocks and asks ad-mis-sion,_ Sin-ner, will you let Him in? Room for Je-sus, King of Glo-ry! Has-ten now His Word o-bey; Swing the heart’s door wide-ly o-pen, Bid Him en-ter while you may.",
+  "verses": [
+    {
+      "lines": [
+        "Have you any room for Jesus,",
+        "He who bore your load of sin?",
+        "As He knocks and asks admission,",
+        "Sinner, will you let Him in?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Room for Jesus, King of Glory!",
+        "Hasten now His Word obey;",
+        "Swing the heart’s door widely open,",
+        "Bid Him enter while you may."
+      ]
+    },
+    {
+      "lines": [
+        "Room for pleasure, room for business,",
+        "But for Christ the Crucified,",
+        "Not a place that He can enter,",
+        "In the heart for which He died?"
+      ]
+    },
+    {
+      "lines": [
+        "Have you any room for Jesus,",
+        "As in grace He calls again?",
+        "O today is time accepted,",
+        "/:To-:/morrow you may call in vain."
+      ]
+    },
+    {
+      "lines": [
+        "To"
+      ]
+    },
+    {
+      "lines": [
+        "Room and time now give to Jesus,",
+        "Soon will pass God’s day of grace;",
+        "Soon your heart left cold and silent,",
+        "And the Savior’s pleading cease."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HaveYouAnyRoomForJesus"
+}

@@ -1,0 +1,63 @@
+{
+  "title": "The Wonderful Story",
+  "tune": "the-wonderful-story",
+  "text": [
+    {
+      "name": "Charles Hutchinson Gabriel",
+      "born": 1856,
+      "died": 1932,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "The Wonderful Story in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Hutchinson Gabriel, in print by 1912. The tune, THE WONDERFUL STORY, is by Charles Hutchinson Gabriel (1912). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O sweet is the sto-ry of Je-sus, The won-der-ful Sav-ior of men, Who suf-fered and died for the sin-ner, I’ll tell it a-gain and a-gain! O won-der-ful, won-der-ful sto-ry The dear-est that ev-er was told; I’ll re-peat it in glo-ry, The won-der-ful sto-ry, Where I shall His beau-ty be-hold.",
+  "verses": [
+    {
+      "lines": [
+        "O sweet is the story of Jesus,",
+        "The wonderful Savior of men,",
+        "Who suffered and died for the sinner,",
+        "I’ll tell it again and again!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O wonderful, wonderful story",
+        "The dearest that ever was told;",
+        "I’ll repeat it in glory,",
+        "The wonderful story,",
+        "Where I shall His beauty behold."
+      ]
+    },
+    {
+      "lines": [
+        "He came from the brightest of glory;",
+        "His blood as a ransom He gave,",
+        "To purchase eternal redemption;",
+        "And, O, He is mighty to save!"
+      ]
+    },
+    {
+      "lines": [
+        "His mercy flows on like a river;",
+        "His love is unmeasured and free;",
+        "His grace is forever sufficient,",
+        "It reaches and purifies me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheWonderfulStory",
+  "textPublishedBy": true
+}

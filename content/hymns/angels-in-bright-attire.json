@@ -1,0 +1,71 @@
+{
+  "title": "Angels in Bright Attire",
+  "tune": "darwall",
+  "text": [
+    {
+      "name": "Benjamin Beddome",
+      "born": 1717,
+      "died": 1795,
+      "role": "Words (1818)"
+    }
+  ],
+  "textPublished": 1818,
+  "description": "Angels in Bright Attire in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Benjamin Beddome, first published in 1818. The tune, DARWALLS148TH, is by John Darwall (1770). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "An-gels in bright at-tire Des-cend from Heav’n to earth, And spread the joy-ful news Of our Re-deem-er’s birth. See in a shed: a cat-tle stall The Mas-ter and the Lord of all.",
+  "verses": [
+    {
+      "lines": [
+        "Angels in bright attire",
+        "Descend from Heav’n to earth,",
+        "And spread the joyful news",
+        "Of our Redeemer’s birth.",
+        "See in a shed: a cattle stall",
+        "The Master and the Lord of all."
+      ]
+    },
+    {
+      "lines": [
+        "\"Glory to God!\" they sing",
+        "In most exalted strains,",
+        "\"Peace and good will to men",
+        "So long as Jesus reigns.\"",
+        "And reign He shall, from shore to shore",
+        "Till sun and moon shall shine no more."
+      ]
+    },
+    {
+      "lines": [
+        "We’ll join the heav’nly song,",
+        "And sound His name abroad;",
+        "\"Welcome, the wondrous Man,",
+        "The great incarnate God.\"",
+        "O source divine of life and joy,",
+        "Thy praises shall our lips employ."
+      ]
+    },
+    {
+      "lines": [
+        "For love so great as Thine,",
+        "Ourselves to Thee we give,",
+        "And seek to do Thy will",
+        "As long as we shall live.",
+        "Before Thy feet we prostrate fall",
+        "And own Thee as the Lord of all."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:AngelsInBrightAttire"
+}

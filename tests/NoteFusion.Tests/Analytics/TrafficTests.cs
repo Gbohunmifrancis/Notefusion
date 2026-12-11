@@ -202,4 +202,18 @@ public class TrafficTests
 
         Assert.Equal(["v1"], presence.Since(Now.AddMinutes(-1)).Select(b => b.VisitorId).ToArray());
     }
+
+    [Fact]
+    public void A_flood_of_new_browsers_is_cut_to_below_the_cap_keeping_the_newest()
+    {
+        var presence = new InMemoryWebPresence();
+        for (var i = 0; i <= InMemoryWebPresence.MaxBrowsers; i++)
+            presence.Touch("v" + i, "/", Now.AddMilliseconds(i));
+
+        var kept = presence.Since(Now.AddMinutes(-1));
+
+        Assert.Equal(InMemoryWebPresence.PruneTo, kept.Count);
+        Assert.Contains(kept, b => b.VisitorId == "v" + InMemoryWebPresence.MaxBrowsers);
+        Assert.DoesNotContain(kept, b => b.VisitorId == "v0");
+    }
 }

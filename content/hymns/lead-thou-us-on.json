@@ -1,0 +1,67 @@
+{
+  "title": "Lead Thou Us on",
+  "tune": "sandon",
+  "text": [
+    {
+      "name": "John H. Newman",
+      "activeBy": 1833,
+      "role": "Words (1833)"
+    }
+  ],
+  "textPublished": 1833,
+  "description": "Lead Thou Us on in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John H. Newman, first published in 1833. The tune, SANDON, is by Charles Henry Purday (1857). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Je-sus, Lord, Great Shep-herd of Thy sheep, Lead Thou us on: Fool-ish and weak, we need Thee still to keep And lead us on: Dan-gers a-bound, and we are not yet home, O keep us near, nor let us from Thee roam.",
+  "verses": [
+    {
+      "lines": [
+        "O Jesus, Lord, Great Shepherd of Thy sheep,",
+        "Lead Thou us on:",
+        "Foolish and weak, we need Thee still to keep",
+        "And lead us on:",
+        "Dangers abound, and we are not yet home,",
+        "O keep us near, nor let us from Thee roam."
+      ]
+    },
+    {
+      "lines": [
+        "Thy blood was shed that we might with Thee be",
+        "At home on high,",
+        "Amid that scene of light and radiancy",
+        "Beyond the sky.",
+        "Yet even here we know Thee near, and hear",
+        "Thy voice, and follow, Savior, without fear."
+      ]
+    },
+    {
+      "lines": [
+        "Dark though the path may be, we follow Thee",
+        "Along the way,",
+        "Which leads us on, Thy glory soon to see",
+        "In cloudless day:",
+        "Thus led by Thee, Thy tender shepherd care",
+        "Will keep, and guard, and guide us safely there."
+      ]
+    },
+    {
+      "lines": [
+        "What will it be when dangers all are past,",
+        "And led by Thee,",
+        "We reach our home, the Father's house, at last,",
+        "To dwell with Thee?",
+        "How loud the chorus which we then shall raise,",
+        "And sing for ever to Thee, in Thy praise!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:LeadThousUsOn"
+}

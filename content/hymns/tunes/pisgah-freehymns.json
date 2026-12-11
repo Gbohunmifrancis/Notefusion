@@ -1,0 +1,23 @@
+{
+  "name": "PISGAH",
+  "music": [
+    {
+      "name": "Joseph C. Lowry",
+      "activeBy": 1817,
+      "role": "Music (1817)"
+    }
+  ],
+  "musicPublished": 1817,
+  "key": "G major",
+  "time": "4/4",
+  "tempo": 113,
+  "pickup": 1,
+  "lineBars": 2,
+  "melody": "D4:1 | G4:1 G4:1 G4:.5 A4:.5 B4:.5 G4:.5 | E4:1 E4:1 E4:.5 D4:.5 B3:.5 D4:.5 | G4:1 G4:1 B4:.5 A4:.5 G4:.5 B4:.5 | A4:3 B4:.5 C5:.5 | D5:1 D5:1 D5:1 E5:.5 D5:.5 | B4:1 B4:1 A4:1 G4:.5 A4:.5 | B4:1 A4:.5 G4:.5 D4:1 F#4:1 | G4:3 D4:1 | G4:1 G4:1 G4:.5 A4:.5 B4:.5 G4:.5 | E4:1 E4:1 E4:.5 D4:.5 B3:.5 D4:.5 | G4:1 G4:1 B4:.5 A4:.5 G4:.5 B4:.5 | A4:3 B4:.5 C5:.5 | D5:1 D5:1 D5:1 E5:.5 D5:.5 | B4:1 B4:1 A4:1 G4:.5 A4:.5 | B4:1 A4:.5 G4:.5 D4:1 F#4:1 | G4:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain by its dates: everyone who wrote the words and the tune died before 1955 and both were published before 1929. The score's header (the Cyber Hymnal's transcription) states no terms of its own; the repository it comes from carries no licence file.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/p/Pisgah.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

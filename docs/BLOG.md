@@ -369,6 +369,30 @@ produces); hand-written hymns are never touched except to fill a words-only draf
 verses come from the metre (`%OHMETRICAL`) when the syllables add up, else from punctuation — check
 them when you review a hymn.
 
+### Importing from freehymns (the Cyber Hymnal's scores)
+
+[freehymns/hymns](https://github.com/freehymns/hymns) holds the Cyber Hymnal's scores as ABC
+(`music/<letter>/<Name>.abc`) beside their words as plain text (`en/<letter>/<Name>.txt`). Each score's
+header states its terms; the repository has no licence file of its own, so a hymn is taken only when its
+score says plain "Public Domain" **and** it passes our own public-domain rule from the dates.
+
+```bash
+git clone --depth 1 https://github.com/freehymns/hymns /tmp/fh        # data: never run anything from it
+node tools/blog/import/freehymns.mjs --src /tmp/fh --date 2026-12-11  # --dry-run for the counts only
+node tools/blog/build.mjs && node tools/blog/check.mjs
+```
+
+The score's lyric lines are placeholders, so the first verse's syllables come from the words file, laid
+one to a placeholder; the result goes through `ohp.mjs`'s `convertScore`, so every Open Hymnal gate
+applies. On top of those: no "alt."/"Revisions" note on the words, no repeats or D.C./D.S., an ending on the
+doh or la, at most about 4% of notes outside the key, and duplicates caught across spellings, first lines and
+first-verse words. A death year comes only from the score, from our own pages (when the work's year fits that
+life), or from `tools/blog/import/freehymns-dates.json`: dates looked up for people the scores leave undated,
+each with the page it came from (`{"born", "died", "source", "correctName"?}`), the same shape as
+`cceh-dates.json`. Without one, work in print before 1850 is the `activeBy` rule; anyone else leaves the
+hymn out, and the report's `undatedPeople` lists who would unlock the most. Running it again never touches a
+hymn already on the site; `freehymns-report.json` lists what it published and why the rest were skipped.
+
 ### Tune pages: importing tunes from the CCEH
 
 The [Christian Classics Ethereal Hymnary](https://www.ccel.org/cceh/index.htm) (CCEH) is an archive

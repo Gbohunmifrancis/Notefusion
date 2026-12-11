@@ -1,0 +1,54 @@
+{
+  "title": "When He Cometh",
+  "tune": "jewels-freehymns",
+  "text": [
+    {
+      "name": "William Orcutt Cushing",
+      "born": 1823,
+      "died": 1902,
+      "role": "Words (1856)"
+    }
+  ],
+  "textPublished": 1856,
+  "description": "When He Cometh in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William Orcutt Cushing, first published in 1856. The tune, JEWELS, is by George Frederick Root (1866). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "When He com-eth, when He com-eth/:\\n:/ To make up His jew-els, All His jew-els, pre-cious jew-els,/:\\n:/ His loved and His own: Like the stars of the morn-ing, His_ bright crown a-dorn-ing, They shall shine in their beau-ty,/:\\n:/ Bright gems for His crown.",
+  "verses": [
+    {
+      "lines": [
+        "When He cometh, when He cometh/:\\n:/ To make up His jewels,",
+        "All His jewels, precious jewels,/:\\n:/ His loved and His own:"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Like the stars of the morning,",
+        "His bright crown adorning,",
+        "They shall shine in their beauty,/:\\n:/ Bright gems for His crown."
+      ]
+    },
+    {
+      "lines": [
+        "He will gather, He will gather/:\\n:/ The gems for His kingdom;",
+        "All the pure ones, all the bright ones,/:\\n:/ His loved and His own."
+      ]
+    },
+    {
+      "lines": [
+        "Little children, little children,/:\\n:/ Who love their Redeemer,",
+        "Are the jewels, precious jewels,/:\\n:/ His loved and His own."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhenHeCometh"
+}

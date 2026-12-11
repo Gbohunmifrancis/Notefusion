@@ -1,0 +1,77 @@
+{
+  "title": "Still, Still with Thee",
+  "tune": "consolation-freehymns",
+  "text": [
+    {
+      "name": "Harriet Stowe",
+      "born": 1812,
+      "died": 1896,
+      "role": "Words (1905)"
+    }
+  ],
+  "textPublished": 1905,
+  "description": "Still, Still with Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Harriet Stowe, in print by 1905. The tune, CONSOLATION, is by Felix Mendelssohn (1834). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Still, still with Thee,_ when pur-ple morn-ing break-eth, When the bird wak-eth, and the shad-ows flee; Fair-er than morn-ing, love-li-er than day-light, Dawns the sweet con-scious-ness, I am with Thee.",
+  "verses": [
+    {
+      "lines": [
+        "Still, still with Thee, when purple morning breaketh,",
+        "When the bird waketh, and the shadows flee;",
+        "Fairer than morning, lovelier than daylight,",
+        "Dawns the sweet consciousness, I am with Thee."
+      ]
+    },
+    {
+      "lines": [
+        "Alone with Thee, amid the mystic shadows,",
+        "The solemn hush of nature newly born;",
+        "Alone with Thee in breathless adoration,",
+        "In the calm dew and freshness of the morn."
+      ]
+    },
+    {
+      "lines": [
+        "As in the dawning o’er the waveless ocean",
+        "The image of the morning star doth rest,",
+        "So in the stillness Thou beholdest only",
+        "Thine image in the waters of my breast."
+      ]
+    },
+    {
+      "lines": [
+        "Still, still with Thee, as to each newborn morning,",
+        "A fresh and solemn splendor still is giv'n,",
+        "So does this blessèd consciousness, awaking,",
+        "Breathe each day nearness unto Thee and Heav'n."
+      ]
+    },
+    {
+      "lines": [
+        "When sinks the soul, subdued by toil, to slumber,",
+        "Its closing eye looks up to Thee in prayer;",
+        "Sweet the repose beneath the wings o’ershading,",
+        "But sweeter still to wake and find Thee there."
+      ]
+    },
+    {
+      "lines": [
+        "So shall it be at last, in that bright morning,",
+        "When the soul waketh and life’s shadows flee;",
+        "O in that hour, fairer than daylight dawning,",
+        "Shall rise the glorious thought, I am with Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:StillStillWithThee",
+  "textPublishedBy": true
+}

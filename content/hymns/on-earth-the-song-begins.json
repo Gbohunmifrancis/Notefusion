@@ -1,0 +1,50 @@
+{
+  "title": "On Earth the Song Begins",
+  "tune": "lenox",
+  "text": [
+    {
+      "name": "Joseph Swain",
+      "born": 1761,
+      "died": 1796,
+      "role": "Words (1817)"
+    }
+  ],
+  "textPublished": 1817,
+  "description": "On Earth the Song Begins in Tonic Solfa: the solfa line by line with the words, staff notation, all 2 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Joseph Swain, first published in 1817. The tune, LENOX, is by Lewis Edson (1782). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "On earth the song be-gins; In heav'n more sweet and loud, \"To Him that cleansed our sins By His a-ton-ing blood, To Him,\" we sing in joy-ful strain, \"Be hon-or, pow'r, and praise, A-men. Be hon-or, pow'r, and praise, A-men.\"",
+  "verses": [
+    {
+      "lines": [
+        "On earth the song begins;",
+        "In heav'n more sweet and loud,",
+        "\"To Him that cleansed our sins",
+        "By His atoning blood,",
+        "To Him,\" we sing in joyful strain,",
+        "\"Be honor, pow'r, and praise, Amen.",
+        "Be honor, pow'r, and praise, Amen.\""
+      ]
+    },
+    {
+      "lines": [
+        "Alone He bore the cross,",
+        "Alone its grief sustained;",
+        "His was the shame and loss,",
+        "And He the vict'ry gained;",
+        "The mighty work was all His own,",
+        "Though we shall share His glorious throne.",
+        "Though we shall share His glorious throne."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OnEarthTheSongBegins"
+}

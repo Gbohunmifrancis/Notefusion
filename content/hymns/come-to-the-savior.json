@@ -1,0 +1,61 @@
+{
+  "title": "Come to the Savior",
+  "tune": "invitation",
+  "text": [
+    {
+      "name": "George Frederick Root",
+      "born": 1820,
+      "died": 1895,
+      "role": "Words (1870)"
+    }
+  ],
+  "textPublished": 1870,
+  "description": "Come to the Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by George Frederick Root, first published in 1870. The tune, INVITATION, is by George Frederick Root (1870). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Come to the Sav-ior, make no de-lay; Here in His Word He’s shown us the way; Here in our midst He’s stand-ing to-day, Ten-der-ly say-ing, \"Come!\" Joy-ful, joy-ful will the meet-ing be, When from sin our hearts are pure and free; And we shall gath-er, Sav-ior, with Thee, In our e-ter-nal home.",
+  "verses": [
+    {
+      "lines": [
+        "Come to the Savior, make no delay;",
+        "Here in His Word He’s shown us the way;",
+        "Here in our midst He’s standing today,",
+        "Tenderly saying, \"Come!\""
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Joyful, joyful will the meeting be,",
+        "When from sin our hearts are pure and free;",
+        "And we shall gather, Savior, with Thee,",
+        "In our eternal home."
+      ]
+    },
+    {
+      "lines": [
+        "\"Suffer the children!\" oh, hear His voice!",
+        "Let ev’ry heart leap forth and rejoice;",
+        "And let us freely make Him our choice;",
+        "Do not delay, but come."
+      ]
+    },
+    {
+      "lines": [
+        "Think once again, He’s with us today;",
+        "Heed now His blest command, and obey;",
+        "Hear now His accents tenderly say,",
+        "\"Will you, My children, come?\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ComeToTheSavior"
+}

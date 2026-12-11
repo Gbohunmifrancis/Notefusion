@@ -1,0 +1,69 @@
+{
+  "title": "There’ll Be No Dark Valley When Jesus Comes",
+  "tune": "there",
+  "text": [
+    {
+      "name": "William O. Cushing",
+      "born": 1823,
+      "died": 1902,
+      "role": "Words (1896)"
+    }
+  ],
+  "textPublished": 1896,
+  "description": "There’ll Be No Dark Valley When Jesus Comes in Tonic Solfa: the solfa with the words, staff notation, all 5 verses and a piano.",
+  "about": [
+    "The words are by William O. Cushing, first published in 1896. The tune, THERE, is by Ira David Sankey (1903). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There’ll be no dark val-ley when Je-sus comes, There’ll be no dark val-ley when Je-sus comes; There’ll be no dark val-ley when Je-sus comes To gath-er His loved ones home. To gath-er His loved_ ones home, To_ gath-er His loved ones home; There’ll be no dark val-ley when Je-sus comes To gath-er His loved ones home.",
+  "verses": [
+    {
+      "lines": [
+        "There’ll be no dark valley when Jesus comes,",
+        "There’ll be no dark valley when Jesus comes;",
+        "There’ll be no dark valley when Jesus comes",
+        "To gather His loved ones home."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "To gather His loved ones home,",
+        "To gather His loved ones home;",
+        "There’ll be no dark valley when Jesus comes",
+        "To gather His loved ones home."
+      ]
+    },
+    {
+      "lines": [
+        "There’ll be no more sorrow when Jesus comes,",
+        "There’ll be no more sorrow when Jesus comes;",
+        "But a glorious morrow when Jesus comes",
+        "To gather His loved ones home."
+      ]
+    },
+    {
+      "lines": [
+        "There’ll be no more weeping when Jesus comes,",
+        "There’ll be no more weeping when Jesus comes;",
+        "But a blessèd reaping when Jesus comes",
+        "To gather His loved ones home."
+      ]
+    },
+    {
+      "lines": [
+        "There’ll be songs of greeting when Jesus comes,",
+        "There’ll be songs of greeting when Jesus comes;",
+        "And a joyful meeting when Jesus comes",
+        "To gather His loved ones home."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TherellBeNoDarkValley"
+}

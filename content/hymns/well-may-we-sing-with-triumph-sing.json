@@ -1,0 +1,60 @@
+{
+  "title": "Well May We Sing, with Triumph Sing",
+  "tune": "azmon-freehymns",
+  "text": [
+    {
+      "name": "G. V. Wigram",
+      "born": 1805,
+      "died": 1879,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "Well May We Sing, with Triumph Sing in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by G. V. Wigram, first published in 1920. The tune, AZMON, is by Carl Gläser (1828). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Well may we sing, with tri-umph sing, The great Re-deem-er's praise! The glo-ries of the liv-ing God, Re_-vealed in Je-sus' face.",
+  "verses": [
+    {
+      "lines": [
+        "Well may we sing, with triumph sing,",
+        "The great Redeemer's praise!",
+        "The glories of the living God,",
+        "Revealed in Jesus' face."
+      ]
+    },
+    {
+      "lines": [
+        "The love of God it was that sought",
+        "From sin to set us free,",
+        "That gave the Son, whose precious blood",
+        "Has wrought our liberty."
+      ]
+    },
+    {
+      "lines": [
+        "In Him we read the Father's love,",
+        "And find eternal peace;",
+        "We meet in Him a SaviorGod,",
+        "And fear and terror cease."
+      ]
+    },
+    {
+      "lines": [
+        "Then gladly sing, and sound abroad",
+        "The great Redeemer's praise;",
+        "The glories of the living God,",
+        "The riches of His grace!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WellMayWeSing"
+}

@@ -1,0 +1,61 @@
+{
+  "title": "Jesus, My Savior! Thou Art Mine",
+  "tune": "holley",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1911)"
+    }
+  ],
+  "textPublished": 1911,
+  "description": "Jesus, My Savior! Thou Art Mine in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, in print by 1911. The tune, HOLLEY, is by George Hews (1835). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Je-sus, my Sav-ior! Thou_ art_ mine, The Fa-ther's gift of_ love_ di_-vine; All Thou hast done, and all_ Thou_ art, Are now the por-tion of my heart.",
+  "verses": [
+    {
+      "lines": [
+        "Jesus, my Savior! Thou art mine,",
+        "The Father's gift of love divine;",
+        "All Thou hast done, and all Thou art,",
+        "Are now the portion of my heart."
+      ]
+    },
+    {
+      "lines": [
+        "Poor, feeble, wretched, as I am,",
+        "I now can glory in Thy name;",
+        "Now cleansed in Thy most precious blood,",
+        "And made the righteousness of God."
+      ]
+    },
+    {
+      "lines": [
+        "All that Thou hast Thou hast for me,",
+        "All my fresh springs are hid in Thee;",
+        "In Thee I live; while I confess",
+        "I nothing am, yet all possess."
+      ]
+    },
+    {
+      "lines": [
+        "O Savior, teach me to abide,",
+        "Close sheltered at Thy wounded side,",
+        "Each hour receiving grace, on grace,",
+        "Until I see Thee face to face."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JesusMySaviorThouArtMine",
+  "textPublishedBy": true
+}

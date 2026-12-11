@@ -1,0 +1,77 @@
+{
+  "title": "Who Is He in Yonder Stall?",
+  "tune": "who-is-he-in-yonder-stall",
+  "text": [
+    {
+      "name": "Benjamin Russell Hanby",
+      "born": 1833,
+      "died": 1867,
+      "role": "Words (1866)"
+    }
+  ],
+  "textPublished": 1866,
+  "description": "Who Is He in Yonder Stall? in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Benjamin Russell Hanby, first published in 1866. The tune, WHO IS HE IN YONDER STALL?, is by Benjamin Russell Hanby (1866). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Who is He in yon-der stall At whose feet the shep-herds fall? Who is He in deep dis-tress, Fast-ing in the wil-der-ness? ’Tis the Lord! O won-drous sto-ry! ’Tis the Lord! the King of glo-ry! At His feet we hum-bly fall, Crown Him! crown Him, Lord of all!",
+  "verses": [
+    {
+      "lines": [
+        "Who is He in yonder stall",
+        "At whose feet the shepherds fall?",
+        "Who is He in deep distress,",
+        "Fasting in the wilderness?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "’Tis the Lord! O wondrous story!",
+        "’Tis the Lord! the King of glory!",
+        "At His feet we humbly fall,",
+        "Crown Him! crown Him, Lord of all!"
+      ]
+    },
+    {
+      "lines": [
+        "Who is He the people bless",
+        "For His words of gentleness?",
+        "Who is He to whom they bring",
+        "All the sick and sorrowing?"
+      ]
+    },
+    {
+      "lines": [
+        "Who is He that stands and weeps",
+        "At the grave where Laz'rus sleeps?",
+        "Who is He the gath'ring throng",
+        "Greet with loud triumphant song?"
+      ]
+    },
+    {
+      "lines": [
+        "Lo! at midnight, who is He",
+        "Prays in dark Gethsemane?",
+        "Who is He on yonder tree",
+        "Dies in grief and agony?"
+      ]
+    },
+    {
+      "lines": [
+        "Who is He that from the grave",
+        "Comes to heal and help and save?",
+        "Who is He that from His throne",
+        "Rules through all the world alone?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhoIsHeInYonderStall"
+}

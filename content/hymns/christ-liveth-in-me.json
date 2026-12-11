@@ -1,0 +1,70 @@
+{
+  "title": "Christ Liveth in Me",
+  "tune": "christ-liveth-in-me",
+  "text": [
+    {
+      "name": "Daniel Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "Christ Liveth in Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel Whittle, in print by 1894. The tune, CHRIST LIVETH IN ME, is by James McGrahanan (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Once far from God and dead_ in sin, No light my heart could see; But in God’s Word_ the light I found, Now Christ_ liv-eth in me. Christ liv-eth in me, Christ liv-eth in me, Oh! what a sal-va-tion this, That Christ liv-eth in me.",
+  "verses": [
+    {
+      "lines": [
+        "Once far from God and dead in sin,",
+        "No light my heart could see;",
+        "But in God’s Word the light I found,",
+        "Now Christ liveth in me."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Christ liveth in me,",
+        "Christ liveth in me,",
+        "Oh! what a salvation this,",
+        "That Christ liveth in me."
+      ]
+    },
+    {
+      "lines": [
+        "As rays of light from yonder sun,",
+        "The flow'rs of earth set free,",
+        "So life and light and love came forth",
+        "From Christ living in me."
+      ]
+    },
+    {
+      "lines": [
+        "As lives the flow'r within the seed,",
+        "As in the cone the tree,",
+        "So, praise the God of truth and grace,",
+        "His Spirit dwelleth in me."
+      ]
+    },
+    {
+      "lines": [
+        "With longing all my heart is filled,",
+        "That like Him I may be,",
+        "As on the wondrous thought I dwell",
+        "That Christ liveth in me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ChristLivethInMe",
+  "textPublishedBy": true
+}

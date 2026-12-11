@@ -1,0 +1,64 @@
+{
+  "title": "Come Ye Saints, Look Here and Wonder",
+  "tune": "cwm-rhondda-freehymns",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1809)"
+    }
+  ],
+  "textPublished": 1809,
+  "description": "Come Ye Saints, Look Here and Wonder in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1809. The tune, CWM RHONDDA, is by John Hughes (1907). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Come, ye saints, look here_ and_ won-der, See the place where Je-sus lay; He has burst His bands_ a_-sund-er; He has borne our_ sins a-way; Joy-ful tid-ings! Joy-ful tid-ings! Yes, the Lord has ris'n to-day. Yes, the Lord_ has_ ris'n to-day.",
+  "verses": [
+    {
+      "lines": [
+        "Come, ye saints, look here and wonder,",
+        "See the place where Jesus lay;",
+        "He has burst His bands asunder;",
+        "He has borne our sins away;",
+        "Joyful tidings! Joyful tidings!",
+        "Yes, the Lord has ris'n today.",
+        "Yes, the Lord has ris'n today."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus triumphs! sing ye praises;",
+        "By His death He overcame;",
+        "Thus the Lord His glory raises,",
+        "Thus He fills His foes with shame:",
+        "Sing ye praises! Sing ye praises!",
+        "Praises to the Victor's name.",
+        "Praises to the Victor's name."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus triumphs! countless legions",
+        "Come from heav'n to meet their King;",
+        "Soon, in yonder blessed regions,",
+        "They shall join His praise to sing;",
+        "Songs eternal, Songs eternal,",
+        "Shall through heav'n's high arches ring.",
+        "Shall through heav'n's high arches ring."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Easter"
+  ],
+  "importedFrom": "freehymns:ComeYeSaintsLookHereAndWonder"
+}

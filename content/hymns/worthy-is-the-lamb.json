@@ -1,0 +1,70 @@
+{
+  "title": "Worthy Is the Lamb",
+  "tune": "worthy-is-the-lamb",
+  "text": [
+    {
+      "name": "William P. Mackay",
+      "born": 1839,
+      "died": 1885,
+      "role": "Words (1925)"
+    }
+  ],
+  "textPublished": 1925,
+  "description": "Worthy Is the Lamb in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William P. Mackay, in print by 1925. The tune, WORTHY IS THE LAMB!, is by William Paton Mackay (1925). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Wor-thy, wor-thy is the Lamb, Wor-thy, wor-thy is the Lamb, Wor-thy, wor-thy is the Lamb That was slain! Praise Him, Hal-le-lu-jah! Bless Him, Hal-le-lu-jah! Praise Him, Hal-le-lu-jah! Praise the Lamb!",
+  "verses": [
+    {
+      "lines": [
+        "Worthy, worthy is the Lamb,",
+        "Worthy, worthy is the Lamb,",
+        "Worthy, worthy is the Lamb",
+        "That was slain!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Praise Him, Hallelujah!",
+        "Bless Him, Hallelujah!",
+        "Praise Him, Hallelujah!",
+        "Praise the Lamb!"
+      ]
+    },
+    {
+      "lines": [
+        "Thou redeemst our souls to God,",
+        "Thou redeemst our souls to God,",
+        "Thou redeemst our souls to God",
+        "By Thy blood."
+      ]
+    },
+    {
+      "lines": [
+        "Thou hast made us kings and priests,",
+        "Thou hast made us kings and priests,",
+        "Thou hast made us kings and priests",
+        "To our God."
+      ]
+    },
+    {
+      "lines": [
+        "We shall ever reign with Thee,",
+        "We shall ever reign with Thee,",
+        "We shall ever reign with Thee",
+        "Lamb of God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WorthyIsTheLamb",
+  "textPublishedBy": true
+}

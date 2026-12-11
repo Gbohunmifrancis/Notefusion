@@ -1,0 +1,70 @@
+{
+  "title": "We'll Understand It Better by and by",
+  "tune": "we",
+  "text": [
+    {
+      "name": "Charles Albert Tindley",
+      "born": 1851,
+      "died": 1933,
+      "role": "Words (1928)"
+    }
+  ],
+  "textPublished": 1928,
+  "description": "We'll Understand It Better by and by in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles Albert Tindley, in print by 1928. The tune, WE, is by Charles Albert Tindley (1928). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We are oft-en tossed and driv’n on the rest-less sea of time; Som-ber skies and howl-ing tem-pests oft suc-ceed a bright sun-shine; In that land of per-fect day, when the mists have rolled a-way, We will un-der-stand it bet-ter by and by. By and by, when the morn-ing comes, When the saints of God are gath-ered home, We’ll tell the sto-ry how we’ve o-ver-come, For we’ll un-der-stand it bet-ter by and by.",
+  "verses": [
+    {
+      "lines": [
+        "We are often tossed and driv’n on the restless sea of time;",
+        "Somber skies and howling tempests oft succeed a bright sunshine;",
+        "In that land of perfect day, when the mists have rolled away,",
+        "We will understand it better by and by."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "By and by, when the morning comes,",
+        "When the saints of God are gathered home,",
+        "We’ll tell the story how we’ve overcome,",
+        "For we’ll understand it better by and by."
+      ]
+    },
+    {
+      "lines": [
+        "We are often destitute of the things that life demands,",
+        "Want of food and want of shelter, thirsty hills and barren lands;",
+        "We are trusting in the Lord, and according to His Word,",
+        "We will understand it better by and by."
+      ]
+    },
+    {
+      "lines": [
+        "Trials dark on ev'ry hand, and we cannot understand",
+        "All the ways that God could lead us to that blessèd promised land;",
+        "But He guides us with His eye, and we’ll follow till we die,",
+        "For we’ll understand it better by and by."
+      ]
+    },
+    {
+      "lines": [
+        "Temptations, hidden snares often take us unawares,",
+        "And our hearts are made to bleed for a thoughtless word or deed;",
+        "And we wonder why the test when we try to do our best,",
+        "But we’ll understand it better by and by."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WellUnderstandItBetterByAndBy",
+  "textPublishedBy": true
+}

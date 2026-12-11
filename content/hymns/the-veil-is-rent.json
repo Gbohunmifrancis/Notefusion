@@ -1,0 +1,76 @@
+{
+  "title": "The Veil Is Rent",
+  "tune": "st-peter",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1874)"
+    }
+  ],
+  "textPublished": 1874,
+  "description": "The Veil Is Rent in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, first published in 1874. The tune, ST PETER, is by Alexander Robert Reinagle (1836). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The veil is rent: Lo! Je-sus stands Be-fore the throne of grace; And clouds of in-cense from his hands Fill all that glor-ious place.",
+  "verses": [
+    {
+      "lines": [
+        "The veil is rent: Lo! Jesus stands",
+        "Before the throne of grace;",
+        "And clouds of incense from his hands",
+        "Fill all that glorious place."
+      ]
+    },
+    {
+      "lines": [
+        "His precious blood is sprinkled there,",
+        "Before and on the throne;",
+        "And His own wounds in heav'n declare",
+        "The work that saves is done."
+      ]
+    },
+    {
+      "lines": [
+        "\"Tis finished!\" on the cross He said,",
+        "In agonies and blood;",
+        "'Tis finished! now He lives to plead",
+        "Before the face of God."
+      ]
+    },
+    {
+      "lines": [
+        "'Tis finished! here our souls can rest,",
+        "His work can never fail;",
+        "By Him our Sacrifice and Priest,",
+        "We enter through the veil."
+      ]
+    },
+    {
+      "lines": [
+        "Within the holiest of all,",
+        "Cleansed by His precious blood,",
+        "Before the throne we prostrate fall,",
+        "And worship Thee, our God."
+      ]
+    },
+    {
+      "lines": [
+        "Boldly our heart and voice we raise,",
+        "His name, His blood, our plea;",
+        "Assured our prayers and songs of praise",
+        "Ascend, by Him, to Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheVeilIsRent"
+}

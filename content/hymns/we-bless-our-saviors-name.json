@@ -1,0 +1,69 @@
+{
+  "title": "We Bless Our Savior's Name",
+  "tune": "silchester-freehymns",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1889)"
+    }
+  ],
+  "textPublished": 1889,
+  "description": "We Bless Our Savior's Name in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, in print by 1889. The tune, SILCHESTER, is by Henri Abraham César Malan (1889). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We bless our_ Sav-ior's name, Our sins_ are_ all for-giv'n To suf-fer,_ once to earth_ He_ came, He now is crowned in Heav'n.",
+  "verses": [
+    {
+      "lines": [
+        "We bless our Savior's name,",
+        "Our sins are all forgiv'n",
+        "To suffer, once to earth He came,",
+        "He now is crowned in Heav'n."
+      ]
+    },
+    {
+      "lines": [
+        "His precious blood was shed,",
+        "His body bruised for sin;",
+        "Remembring this, we take the bread,",
+        "And joyful drink the wine."
+      ]
+    },
+    {
+      "lines": [
+        "While we remember Thee,",
+        "Lord, in our midst appear!",
+        "Let each by faith Thy body see,",
+        "While we assemble here."
+      ]
+    },
+    {
+      "lines": [
+        "Lord, let us ne'er forget,",
+        "Thy rich, Thy precious love;",
+        "Our theme of joy and wonder here,",
+        "Our endless song above!"
+      ]
+    },
+    {
+      "lines": [
+        "Lord, let Thy love constrain",
+        "Our souls to cleave to Thee!",
+        "And ever in our hearts remain",
+        "That word: \"Remember Me!\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WeBlessOurSaviorsName",
+  "textPublishedBy": true
+}

@@ -1,0 +1,60 @@
+{
+  "title": "Jesus Our Savior",
+  "tune": "st-peter",
+  "text": [
+    {
+      "name": "Hugh Stowell",
+      "born": 1799,
+      "died": 1865,
+      "role": "Words (1872)"
+    }
+  ],
+  "textPublished": 1872,
+  "description": "Jesus Our Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Hugh Stowell, first published in 1872. The tune, ST PETER, is by Alexander Robert Reinagle (1836). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Je-sus our Sav-ior and our Lord! To Thee we lift our eyes; Teach and in-struct us by Thy word, And make us tru-ly wise.",
+  "verses": [
+    {
+      "lines": [
+        "Jesus our Savior and our Lord!",
+        "To Thee we lift our eyes;",
+        "Teach and instruct us by Thy word,",
+        "And make us truly wise."
+      ]
+    },
+    {
+      "lines": [
+        "Make us to know and understand",
+        "Thy whole revealèd will;",
+        "Fain would we learn to comprehend",
+        "Thy love more clearly still."
+      ]
+    },
+    {
+      "lines": [
+        "Lord! May Thy word our thoughts engage",
+        "In each perplexing case;",
+        "Help us to feed on ev'ry page,",
+        "And grow in ev'ry grace."
+      ]
+    },
+    {
+      "lines": [
+        "Oh let it purify our heart,",
+        "And guide us all our days!",
+        "Thy wonders, Lord, to us impart,",
+        "And Thou shalt have the praise!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JesusOurSavior"
+}

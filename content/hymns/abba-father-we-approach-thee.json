@@ -1,0 +1,76 @@
+{
+  "title": "\"Abba, Father,\" We Approach Thee",
+  "tune": "beecher",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "\"Abba, Father,\" We Approach Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, first published in 1871. The tune, BEECHER, is by John Zundel (1870). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "\"Ab-ba, Fa-ther,\" we ap_-proach Thee In our Sav-ior's pre-cious_ name. We, Thy chil-dren, here as_-sem-bling, Ac-cess to Thy pres-ence_ claim. From our guilt His blood has_ washed us, 'Tis through Him our souls draw_ nigh, And Thy Spir-it too has_ taught us \"Ab-ba, Fa-ther,\" thus to_ cry.",
+  "verses": [
+    {
+      "lines": [
+        "\"Abba, Father,\" we approach Thee",
+        "In our Savior's precious name.",
+        "We, Thy children, here assembling,",
+        "Access to Thy presence claim.",
+        "From our guilt His blood has washed us,",
+        "'Tis through Him our souls draw nigh,",
+        "And Thy Spirit too has taught us",
+        "\"Abba, Father,\" thus to cry."
+      ]
+    },
+    {
+      "lines": [
+        "Once as prodigals we wandered,",
+        "In our folly, far from Thee;",
+        "But Thy grace, o'er sin abounding,",
+        "Rescued us from misery.",
+        "Thou thy prodigals hast pardoned,",
+        "\"Kissed us\" with a Father's love;",
+        "Welcomed us with joy o'erflowing,",
+        "E'en to dwell with Thee above."
+      ]
+    },
+    {
+      "lines": [
+        "Clothed in garments of salvation",
+        "At Thy table is our place;",
+        "We rejoice, and Thou rejoicest,",
+        "In the riches of Thy grace.",
+        "\"It is meet,\" we hear Thee saying,",
+        "\"We should merry be and glad;",
+        "I have found My once lost children,",
+        "Now they live who once were dead.\""
+      ]
+    },
+    {
+      "lines": [
+        "\"Abba, Father,\" we adore Thee,",
+        "While the hosts in heav'n above",
+        "E'en in us now learn the wonders",
+        "Of Thy wisdom, grace, and love.",
+        "Soon before Thy throne assembled,",
+        "All Thy children shall proclaim",
+        "Abba's love as shown in Jesus,",
+        "And how full is Abba's name!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:AbbaFatherWeApproachThee"
+}

@@ -1,0 +1,24 @@
+{
+  "name": "ASPINWALL",
+  "music": [
+    {
+      "name": "Charles Hutchinson Gabriel",
+      "born": 1856,
+      "died": 1932,
+      "role": "Music (1912)"
+    }
+  ],
+  "musicPublished": 1912,
+  "key": "C major",
+  "time": "3/4",
+  "tempo": 115,
+  "pickup": 1,
+  "lineBars": 4,
+  "melody": "G4:1 | C5:1 C5:1 C5:1 | C5:2 G4:1 | E4:1 D4:1 C4:1 | G4:2 G4:1 | D5:1 D5:1 D5:1 | D5:1 C5:1 B4:1 | C5:1 C5:1 C5:1 | C5:2 G4:1 | E5:1 E5:1 E5:1 | E5:1 D5:1 B4:1 | C5:1 C5:1 C5:1 | C5:1 B4:1 A4:1 | G4:1 A4:1 B4:1 | C5:1 D5:1 E5:1 | D5:1 A4:1 B4:1 | C5:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/a/Aspinwall.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

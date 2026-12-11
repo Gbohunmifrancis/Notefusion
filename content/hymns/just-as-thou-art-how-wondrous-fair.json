@@ -1,0 +1,69 @@
+{
+  "title": "Just as Thou Art, How Wondrous Fair",
+  "tune": "ernan",
+  "text": [
+    {
+      "name": "J. Denham Smith",
+      "born": 1817,
+      "died": 1889,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "Just as Thou Art, How Wondrous Fair in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by J. Denham Smith, in print by 1920. The tune, ERNAN, is by Lowell Mason (1850). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Just as Thou art, how won_-drous_ fair, Lord Je-sus, all Thy_ mem_-bers_ are! A life di-vine to them_ is_ giv'n, A long in-her-it_-ance_ in_ heav'n.",
+  "verses": [
+    {
+      "lines": [
+        "Just as Thou art, how wondrous fair,",
+        "Lord Jesus, all Thy members are!",
+        "A life divine to them is giv'n,",
+        "A long inheritance in heav'n."
+      ]
+    },
+    {
+      "lines": [
+        "Just as I was, I came to Thee,",
+        "An heir of wrath and misery;",
+        "Just as Thou art before the throne,",
+        "I stand in righteousness: Thine own."
+      ]
+    },
+    {
+      "lines": [
+        "Just as Thou art, how wondrous free:",
+        "Loosed by the sorrows of the tree:",
+        "Savior! the curse, the wrath were Thine,",
+        "To give Thy saints this life divine."
+      ]
+    },
+    {
+      "lines": [
+        "Just as Thou art, O blissful ray,",
+        "That turned my darkness into day!",
+        "That woke me from my death in sin",
+        "To know my perfectness in Him."
+      ]
+    },
+    {
+      "lines": [
+        "Soon, soon, 'mid joys on joys untold,",
+        "Thou wilt this grace and love unfold,",
+        "Till worlds on worlds adoring see",
+        "The part Thy members have in Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:JustAsThouArtHowWondrousFair",
+  "textPublishedBy": true
+}

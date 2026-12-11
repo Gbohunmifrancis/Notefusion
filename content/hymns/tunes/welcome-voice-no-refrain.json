@@ -1,0 +1,24 @@
+{
+  "name": "WELCOME VOICE NO REFRAIN",
+  "music": [
+    {
+      "name": "Lewis Hartsough",
+      "born": 1828,
+      "died": 1919,
+      "role": "Music (1872)"
+    }
+  ],
+  "musicPublished": 1872,
+  "key": "Eb major",
+  "time": "3/4",
+  "tempo": 102,
+  "pickup": 1,
+  "lineBars": 4,
+  "melody": "Eb4:.5 G4:.5 | Bb4:1.5 G4:.5 F4:.5 Eb4:.5 | Eb4:2 Eb4:1 | F4:1.5 Ab4:.5 C5:.5 Bb4:.5 | G4:2 Bb4:1 | Eb5:1.5 D5:.5 C5:.5 Bb4:.5 | C5:.5 Bb4:.5 G4:1 Eb4:1 | F4:1.5 Eb4:.5 G4:.5 F4:.5 | Eb4:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/w/WelcomeVoiceNoRefrain.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

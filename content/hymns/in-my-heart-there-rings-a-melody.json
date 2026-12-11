@@ -1,0 +1,61 @@
+{
+  "title": "In My Heart There Rings a Melody",
+  "tune": "i-have-a-song-that-jesus-gave-me",
+  "text": [
+    {
+      "name": "Elton Menno Roth",
+      "born": 1891,
+      "died": 1951,
+      "role": "Words (1924)"
+    }
+  ],
+  "textPublished": 1924,
+  "description": "In My Heart There Rings a Melody in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Elton Menno Roth, first published in 1924. The tune, I HAVE A SONG THAT JESUS GAVE ME, is by Elton Menno Roth (1924). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I have a song that Je-sus gave me, It was sent from Heav’n a-bove; There nev-er was a sweet-er mel-o-dy, ’Tis the mel-o-dy of love. In my heart there rings a mel-o-dy, There rings a mel-o-dy with Heav-en’s har-mo-ny; In my heart there rings a mel-o-dy, There rings a mel-o-dy of love.",
+  "verses": [
+    {
+      "lines": [
+        "I have a song that Jesus gave me,",
+        "It was sent from Heav’n above;",
+        "There never was a sweeter melody,",
+        "’Tis the melody of love."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "In my heart there rings a melody,",
+        "There rings a melody with Heaven’s harmony;",
+        "In my heart there rings a melody,",
+        "There rings a melody of love."
+      ]
+    },
+    {
+      "lines": [
+        "I love the Christ who died on Calv’ry,",
+        "For He washed my sins away;",
+        "He put within my heart a melody,",
+        "And I know it’s there to stay."
+      ]
+    },
+    {
+      "lines": [
+        "’Twill be my endless theme in glory,",
+        "With the angels I will sing;",
+        "’Twill be a song with glorious harmony,",
+        "When the courts of Heaven ring."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:InMyHeartThereRingsAMelody"
+}

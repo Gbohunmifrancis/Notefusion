@@ -1,0 +1,24 @@
+{
+  "name": "ITHACA",
+  "music": [
+    {
+      "name": "Philip Paul Bliss",
+      "born": 1838,
+      "died": 1876,
+      "role": "Music (1871)"
+    }
+  ],
+  "musicPublished": 1871,
+  "key": "Bb major",
+  "time": "3/4",
+  "tempo": 100,
+  "pickup": 1,
+  "lineBars": 4,
+  "melody": "F4:.75 G4:.25 | F4:1.5 D5:.5 C5:.5 Bb4:.5 | A4:.5 G4:1.5 G4:.75 G4:.25 | C5:1.5 Bb4:.5 A4:.5 Bb4:.5 | C5:2 F4:.75 G4:.25 | F4:1.5 Bb4:.5 C5:.5 D5:.5 | Eb5:.5 G4:1.5 Bb4:.75 C5:.25 | D5:1.5 Bb4:.5 C5:.75 A4:.25 | Bb4:2 Bb4:.75 Bb4:.25 | Eb5:1.5 Eb5:.5 Eb5:.75 Eb5:.25 | Eb5:.5 D5:1.5 D5:.75 D5:.25 | D5:1.5 C5:.5 G4:.75 C5:.25 | C5:2 F4:.75 G4:.25 | F4:1.5 Bb4:.5 C5:.5 D5:.5 | Eb5:.5 G4:1.5 Bb4:.75 C5:.25 | D5:1.5 Bb4:.5 C5:.75 A4:.25 | Bb4:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/i/Ithaca.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

@@ -1,0 +1,86 @@
+{
+  "title": "Rejoice and Be Glad",
+  "tune": "revive-us-again",
+  "text": [
+    {
+      "name": "Horatius Bonar",
+      "born": 1808,
+      "died": 1889,
+      "role": "Words (1874)"
+    }
+  ],
+  "textPublished": 1874,
+  "description": "Rejoice and Be Glad in Tonic Solfa: the solfa line by line with the words, staff notation, all 8 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Horatius Bonar, first published in 1874. The tune, REVIVE US AGAIN, is by John Jenkins Husband (1815). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Re-joice and be glad! The Re-deem-er has come! Go_ look on His cra-dle, His cross, and His tomb. Sound His prais-es, tell the sto-ry, Of_ Him who was slain; Sound His prais-es, tell with glad-ness, He liv-eth a-gain.",
+  "verses": [
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "The Redeemer has come!",
+        "Go look on His cradle, His cross, and His tomb."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Sound His praises, tell the story,",
+        "Of Him who was slain;",
+        "Sound His praises, tell with gladness,",
+        "He liveth again."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "It is sunshine at last!",
+        "The clouds have departed, the shadows are past."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "For the blood hath been shed;",
+        "Redemption is finished, the price has been paid."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "Now the pardon is free!",
+        "The Just for the unjust has died on the tree."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "For the Lamb that was slain",
+        "O’er death is triumphant, and liveth again."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "For our king is on high,",
+        "He pleadeth for us on His throne in the sky."
+      ]
+    },
+    {
+      "lines": [
+        "Rejoice and be glad!",
+        "For He cometh again;",
+        "He cometh in glory, the Lamb that was slain."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:RejoiceAndBeGlad"
+}

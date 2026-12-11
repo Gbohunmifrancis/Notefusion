@@ -1,0 +1,69 @@
+{
+  "title": "Lord, We Rejoice That Thou Art Gone",
+  "tune": "maryton",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "born": 1807,
+      "died": 1884,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "Lord, We Rejoice That Thou Art Gone in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, in print by 1912. The tune, MARYTON, is by Henry Percy Smith (1874). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Lord, we re-joice that Thou art gone To sit up-on Thy Fa_-ther's throne; Thy path of shame and suf_-f'ring o'er, Thy heart shall grieve and mourn_ no more.",
+  "verses": [
+    {
+      "lines": [
+        "Lord, we rejoice that Thou art gone",
+        "To sit upon Thy Father's throne;",
+        "Thy path of shame and suff'ring o'er,",
+        "Thy heart shall grieve and mourn no more."
+      ]
+    },
+    {
+      "lines": [
+        "O cross of Christ! O Calvary!",
+        "What place can be compared with thee,",
+        "Where God's own Son was crucified,",
+        "And for our sins a ransom died?"
+      ]
+    },
+    {
+      "lines": [
+        "We love to look within the tomb",
+        "Thy death has robbed of all it's gloom;",
+        "The stone forever rolled away;",
+        "Thy death the pow'r of death did slay."
+      ]
+    },
+    {
+      "lines": [
+        "We joy to see Thee, Lord arise",
+        "Triumphant through the opening skies;",
+        "And hear all heav'n united own",
+        "Thee worthy to ascend the throne."
+      ]
+    },
+    {
+      "lines": [
+        "Lord, now we wait for Thee to come",
+        "And take us to Thy Father's home;",
+        "Oh what ecstatic joy 'twill be",
+        "To spend eternity with Thee!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:LordWeRejoiceThatThouArtGone",
+  "textPublishedBy": true
+}

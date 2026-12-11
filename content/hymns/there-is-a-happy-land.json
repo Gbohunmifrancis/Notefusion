@@ -1,0 +1,63 @@
+{
+  "title": "There Is a Happy Land",
+  "tune": "happy-land-freehymns",
+  "text": [
+    {
+      "name": "Andrew Young",
+      "activeBy": 1838,
+      "role": "Words (1838)"
+    }
+  ],
+  "textPublished": 1838,
+  "description": "There Is a Happy Land in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Andrew Young, first published in 1838. The tune, HAPPY LAND, is Anonymous. This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There is a hap-py land, Far, far a-way, Where saints in glo-ry stand, Bright, bright as day. Oh, how they sweet-ly sing, \"Wor-thy is our Sav-ior king,\" Loud let His prais-es ring, Praise, praise for aye.",
+  "verses": [
+    {
+      "lines": [
+        "There is a happy land,",
+        "Far, far away,",
+        "Where saints in glory stand,",
+        "Bright, bright as day.",
+        "Oh, how they sweetly sing,",
+        "\"Worthy is our Savior king,\"",
+        "Loud let His praises ring,",
+        "Praise, praise for aye."
+      ]
+    },
+    {
+      "lines": [
+        "Come to that happy land,",
+        "Come, come away;",
+        "Why will ye doubting stand,",
+        "Why still delay?",
+        "Oh, we shall happy be,",
+        "When from sin and sorrow free,",
+        "Lord, we shall live with Thee,",
+        "Blest, blest for aye."
+      ]
+    },
+    {
+      "lines": [
+        "Bright, in that happy land,",
+        "Beams ev'ry eye;",
+        "Kept by a Father’s hand,",
+        "Love cannot die.",
+        "On, then, to glory run;",
+        "Be a crown and kingdom won;",
+        "And, bright, above the sun,",
+        "Reign, reign for aye."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ThereIsAHappyLand"
+}

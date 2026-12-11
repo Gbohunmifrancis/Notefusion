@@ -1,0 +1,70 @@
+{
+  "title": "Let Others See Jesus in You",
+  "tune": "let-others-see-jesus-in-you",
+  "text": [
+    {
+      "name": "B. B. McKinney",
+      "born": 1886,
+      "died": 1952,
+      "role": "Words (1924)"
+    }
+  ],
+  "textPublished": 1924,
+  "description": "Let Others See Jesus in You in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by B. B. McKinney, first published in 1924. The tune, LET OTHERS SEE JESUS IN YOU, is by B. B. McKinney (1924). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "While pass-ing through this world of sin, And oth-ers your life shall view, Be clean and pure with-out, with-in, Let oth-ers see Je-sus in you. Let oth-ers see Je-sus in you, Let oth-ers see Je-sus in you; Keep tell-ing the sto-ry, Be faith-ful and true, Let oth-ers see Je-sus in you.",
+  "verses": [
+    {
+      "lines": [
+        "While passing through this world of sin,",
+        "And others your life shall view,",
+        "Be clean and pure without, within,",
+        "Let others see Jesus in you."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Let others see Jesus in you,",
+        "Let others see Jesus in you;",
+        "Keep telling the story,",
+        "Be faithful and true,",
+        "Let others see Jesus in you."
+      ]
+    },
+    {
+      "lines": [
+        "Your life’s a book before their eyes,",
+        "They’re reading it through and through;",
+        "Say, does it point them to the skies?",
+        "Do others see Jesus in you?"
+      ]
+    },
+    {
+      "lines": [
+        "What joy ’twill be at set of sun,",
+        "In mansions beyond the blue,",
+        "To find some souls that you have won;",
+        "Let others see Jesus in you."
+      ]
+    },
+    {
+      "lines": [
+        "Then live for Christ both day and night,",
+        "Be faithful, be brave and true,",
+        "And lead the lost to life and light;",
+        "Let others see Jesus in you."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:LetOthersSeeJesusInYou"
+}

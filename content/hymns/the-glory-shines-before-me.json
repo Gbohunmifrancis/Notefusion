@@ -1,0 +1,76 @@
+{
+  "title": "The Glory Shines Before Me",
+  "tune": "aalborg",
+  "text": [
+    {
+      "name": "Hannah K. Burlingham",
+      "born": 1842,
+      "died": 1901,
+      "role": "Words (1901)"
+    }
+  ],
+  "textPublished": 1901,
+  "description": "The Glory Shines Before Me in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Hannah K. Burlingham, first published in 1901. The tune, AALBORG, is by Edward Little White (1893). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The glo-ry shines be-fore me; I can-not lin-ger here! Though clouds may dark-en o'er me, My Fa-ther's house is near. If through this bar-ren des-ert A lit-tle while I roam, The glo-ry shines be-fore me, I am not far from home.",
+  "verses": [
+    {
+      "lines": [
+        "The glory shines before me;",
+        "I cannot linger here!",
+        "Though clouds may darken o'er me,",
+        "My Father's house is near.",
+        "If through this barren desert",
+        "A little while I roam,",
+        "The glory shines before me,",
+        "I am not far from home."
+      ]
+    },
+    {
+      "lines": [
+        "Beyond the storms I'm going,",
+        "Beyond this vale of tears;",
+        "Beyond the floods o'erflowing,",
+        "Beyond the changing years.",
+        "I'm going to the homeland,",
+        "By faith long since possessed:",
+        "The glory shines before me,",
+        "For this is not my rest."
+      ]
+    },
+    {
+      "lines": [
+        "The Lamb is there the glory:",
+        "The Lamb is there the light.",
+        "Affliction's grasp but tore me",
+        "From phantoms of the night.",
+        "The voice of Jesus calls me;",
+        "My race will soon be run:",
+        "The glory shines before me;",
+        "The prize will soon be won."
+      ]
+    },
+    {
+      "lines": [
+        "The glory shines before me;",
+        "I know that all is well:",
+        "My Father's care is o'er me,",
+        "His praises I would tell;",
+        "The love of Christ constrains me;",
+        "His blood has washed me white;",
+        "Where Jesus is in glory,",
+        "'Tis home, and love, and light."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheGloryShinesBeforeMe"
+}

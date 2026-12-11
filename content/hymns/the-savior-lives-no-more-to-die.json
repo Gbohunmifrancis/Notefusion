@@ -1,0 +1,63 @@
+{
+  "title": "The Savior Lives, No More to Die",
+  "tune": "israel",
+  "text": [
+    {
+      "name": "Samuel Medley",
+      "born": 1738,
+      "died": 1799,
+      "role": "Words (1775)"
+    }
+  ],
+  "textPublished": 1775,
+  "description": "The Savior Lives, No More to Die in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Samuel Medley, first published in 1775. The tune, ISRAEL, is by John Goss (1920). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The Sav-ior lives, no more to die; He lives, the Lord en-throned on high; He lives, tri-um-phant o'er the grave; He lives et-er-nal-ly to save.",
+  "verses": [
+    {
+      "lines": [
+        "The Savior lives, no more to die;",
+        "He lives, the Lord enthroned on high;",
+        "He lives, triumphant o'er the grave;",
+        "He lives eternally to save."
+      ]
+    },
+    {
+      "lines": [
+        "He lives, to still His servants’ fears;",
+        "He lives, to wipe away their tears;",
+        "He lives, their mansions to prepare;",
+        "He lives, to bring them safely there."
+      ]
+    },
+    {
+      "lines": [
+        "Ye mourning souls, dry up your tears;",
+        "Dismiss your gloomy doubts and fears;",
+        "With cheerful hope your hearts revive,",
+        "For Christ, the Lord, is yet alive."
+      ]
+    },
+    {
+      "lines": [
+        "His saints He loves and never leaves;",
+        "The contrite sinner He receives;",
+        "Abundant grace will He afford,",
+        "Till all are present with the Lord."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Easter"
+  ],
+  "importedFrom": "freehymns:TheSaviorLivesNoMoreToDie"
+}

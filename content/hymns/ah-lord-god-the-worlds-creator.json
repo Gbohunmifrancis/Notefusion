@@ -1,0 +1,66 @@
+{
+  "title": "Ah! Lord God, the World’s Creator",
+  "tune": "ebeling-why-should-cross-and-trial-grieve-me",
+  "text": [
+    {
+      "name": "Jean Mauburn",
+      "activeBy": 1494,
+      "role": "Words (1494)"
+    },
+    {
+      "name": "George Ratcliffe Woodward",
+      "born": 1848,
+      "died": 1934,
+      "role": "Translated (1904)"
+    }
+  ],
+  "textPublished": 1904,
+  "description": "Ah! Lord God, the World’s Creator in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Jean Mauburn, first published in 1494. The English translation is by George Ratcliffe Woodward (1904). The tune, EBELING, is by Johann Georg Ebeling (1666). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Ah! Lord God, the world’s cre-at-or, King of all, great or small, Earth’s Re-gen-er-at-or; Art Thou cra-dled, art Thou cry-ing, Swathed and bound, on the ground, In the sta-ble ly-ing?",
+  "verses": [
+    {
+      "lines": [
+        "Ah! Lord God, the world’s creator,",
+        "King of all, great or small,",
+        "Earth’s Regenerator;",
+        "Art Thou cradled, art Thou crying,",
+        "Swathed and bound, on the ground,",
+        "In the stable lying?"
+      ]
+    },
+    {
+      "lines": [
+        "\"Love of man hath brought Me hither,",
+        "Cords of love, from above,",
+        "To exalt him thither;",
+        "Dead in trespass, child, I sought thee;",
+        "Gone astray, from My way,",
+        "Life and pardon brought thee.\""
+      ]
+    },
+    {
+      "lines": [
+        "Thousand, thousand grateful praises",
+        "Are Thy due, Babe Jesu,",
+        "These my heart upraises;",
+        "Angels, mortals, furthest, nighest,",
+        "Sing in mirth, \"Peace on earth,",
+        "Glory in the highest.\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:AhLordGod"
+}

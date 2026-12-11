@@ -1,0 +1,86 @@
+{
+  "title": "’Tis the Blessèd Hour of Prayer",
+  "tune": "tis-the-blessed-hour-of-prayer",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "’Tis the Blessèd Hour of Prayer in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, in print by 1894. The tune, ’TIS THE BLESSÈD HOUR OF PRAYER, is by William Howard Doane (1894). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "’Tis the bless-èd hour of prayer, When our hearts low-ly bend, And we gath-er to Je-sus, Our Sav-ior and friend; If we come to Him in faith, His pro-tec-tion to share, What a balm for the wea-ry, O how sweet_ to be there! Bless-èd hour of prayer, Bless-èd hour_ of prayer, What a balm for the wea-ry, O how sweet_ to be there!",
+  "verses": [
+    {
+      "lines": [
+        "’Tis the blessèd hour of prayer,",
+        "When our hearts lowly bend,",
+        "And we gather to Jesus,",
+        "Our Savior and friend;",
+        "If we come to Him in faith,",
+        "His protection to share,",
+        "What a balm for the weary,",
+        "O how sweet to be there!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Blessèd hour of prayer,",
+        "Blessèd hour of prayer,",
+        "What a balm for the weary,",
+        "O how sweet to be there!"
+      ]
+    },
+    {
+      "lines": [
+        "’Tis the blessèd hour of prayer,",
+        "When the Savior draws near,",
+        "With a tender compassion",
+        "His children to hear;",
+        "When He tells us we may cast",
+        "At His feet ev'ry care,",
+        "What a balm for the weary,",
+        "O how sweet to be there!"
+      ]
+    },
+    {
+      "lines": [
+        "’Tis the blessèd hour of prayer,",
+        "When the tempted and tried",
+        "To the Savior who loves them",
+        "Their sorrow confide;",
+        "With a sympathizing heart",
+        "He removes ev'ry care;",
+        "What a balm for the weary,",
+        "O how sweet to be there!"
+      ]
+    },
+    {
+      "lines": [
+        "At the blessèd hour of prayer,",
+        "Trusting Him, we believe",
+        "That the blessing we’re needing",
+        "We’ll surely receive;",
+        "In the fullness of the trust",
+        "We shall lose ev'ry care;",
+        "What a balm for the weary,",
+        "O how sweet to be there!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TisTheBlessedHourOfPrayer",
+  "textPublishedBy": true
+}

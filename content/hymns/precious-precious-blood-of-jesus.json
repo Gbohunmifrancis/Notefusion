@@ -1,0 +1,68 @@
+{
+  "title": "Precious, Precious Blood of Jesus",
+  "tune": "stephanos",
+  "text": [
+    {
+      "name": "Frances Ridley Havergal",
+      "born": 1836,
+      "died": 1879,
+      "role": "Words (1874)"
+    }
+  ],
+  "textPublished": 1874,
+  "description": "Precious, Precious Blood of Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frances Ridley Havergal, first published in 1874. The tune, STEPHANOS, is by Henry Williams Baker (1868). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Pre-cious, pre-cious blood of Je-sus, Shed on Cal-va-ry, Shed for_ reb-els, shed for_ sin-ners, Shed for me.",
+  "verses": [
+    {
+      "lines": [
+        "Precious, precious blood of Jesus,",
+        "Shed on Calvary,",
+        "Shed for rebels, shed for sinners,",
+        "Shed for me."
+      ]
+    },
+    {
+      "lines": [
+        "Precious blood, that hath redeemed us!",
+        "All the price is paid;",
+        "Perfect pardon now is offered,",
+        "Peace is made."
+      ]
+    },
+    {
+      "lines": [
+        "Precious, precious blood of Jesus,",
+        "Let it make thee whole;",
+        "Let it flow in mighty cleansing",
+        "O’er thy soul."
+      ]
+    },
+    {
+      "lines": [
+        "Though thy sins are red like crimson,",
+        "Deep in scarlet glow,",
+        "Jesus’ precious blood can make them",
+        "White as snow."
+      ]
+    },
+    {
+      "lines": [
+        "Precious, precious blood of Jesus,",
+        "Ever flowing free!",
+        "O believe it, O receive it,",
+        "’Tis for thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:PreciousPreciousBloodOfJesus"
+}

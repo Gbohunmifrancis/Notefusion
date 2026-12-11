@@ -1,0 +1,78 @@
+{
+  "title": "Baptismal Hymn",
+  "tune": "aurelia",
+  "text": [
+    {
+      "name": "James G. Deck",
+      "activeBy": 1842,
+      "role": "Words (1842)"
+    }
+  ],
+  "textPublished": 1842,
+  "description": "Baptismal Hymn in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James G. Deck, first published in 1842. The tune, AURELIA, is by Samuel Sebastian Wesley (1864). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "A-round Thy grave, Lord Je-sus, In spir-it here we stand, With hearts all full of prais-es, To keep Thy blest com-mand. By faith, our souls re-joic-ing, To trace Thy path of love, Through death's dark an-gry bil-lows, Up to the throne a-bove.",
+  "verses": [
+    {
+      "lines": [
+        "Around Thy grave, Lord Jesus,",
+        "In spirit here we stand,",
+        "With hearts all full of praises,",
+        "To keep Thy blest command.",
+        "By faith, our souls rejoicing,",
+        "To trace Thy path of love,",
+        "Through death's dark angry billows,",
+        "Up to the throne above."
+      ]
+    },
+    {
+      "lines": [
+        "Lord, Jesus, we remember",
+        "The travail of Thy soul,",
+        "When in Thy love's deep pity",
+        "The waves did o’er Thee roll.",
+        "Baptized in death's cold waters,",
+        "For us Thy blood was shed,",
+        "For us Thou, Lord of Glory,",
+        "Wast numbered with the dead."
+      ]
+    },
+    {
+      "lines": [
+        "O Lord, Thou now art risen,",
+        "Thy travail all is o'er;",
+        "For sin Thou once has suffered:",
+        "Thou liv'st to die no more.",
+        "Sin, death, and hell are vanquished",
+        "By Thee, the Church's Head;",
+        "And now we share Thy triumph,",
+        "Thou Firstborn from the dead."
+      ]
+    },
+    {
+      "lines": [
+        "Unto Thy death baptized,",
+        "We own with Thee we died;",
+        "With Thee, our life, we're risen",
+        "And shall be glorified.",
+        "From sin, the world, and Satan,",
+        "We're ransomed by Thy blood,",
+        "And here would walk as strangers,",
+        "Alive with Thee to God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Baptism"
+  ],
+  "importedFrom": "freehymns:BaptismalHymn"
+}

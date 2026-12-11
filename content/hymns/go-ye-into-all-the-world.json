@@ -1,0 +1,69 @@
+{
+  "title": "Go Ye into All the World",
+  "tune": "go-ye",
+  "text": [
+    {
+      "name": "James McGranahan",
+      "born": 1840,
+      "died": 1907,
+      "role": "Words (1886)"
+    }
+  ],
+  "textPublished": 1886,
+  "description": "Go Ye into All the World in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James McGranahan, first published in 1886. The tune, GO YE INTO ALL THE WORLD, is by James McGranahan (1886). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Far, far a-way, in death and dark-ness dwell-ing, Mil-lions of souls for-ev-er may be lost; Who, who will go, sal-va-tion’s sto-ry tell-ing, Look-ing to Je-sus, heed-ing not the cost? All pow'r is giv-en un-to Me, All pow'r is giv-en un-to Me, Go ye in-to all the world and preach the Gos-pel, And lo, I am with you al-ways.",
+  "verses": [
+    {
+      "lines": [
+        "Far, far away, in death and darkness dwelling,",
+        "Millions of souls forever may be lost;",
+        "Who, who will go, salvation’s story telling,",
+        "Looking to Jesus, heeding not the cost?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "All pow'r is given unto Me,",
+        "All pow'r is given unto Me,",
+        "Go ye into all the world and preach the Gospel,",
+        "And lo, I am with you always."
+      ]
+    },
+    {
+      "lines": [
+        "See o’er the world wide open doors inviting,",
+        "Soldiers of Christ, arise and enter in!",
+        "Christians, awake! your forces all uniting,",
+        "Send forth the Gospel, break the chains of sin."
+      ]
+    },
+    {
+      "lines": [
+        "Why will you die? the voice of God is calling.",
+        "Why will you die? reecho in His name;",
+        "Jesus has died to save from death appalling,",
+        "Life and salvation, therefore go proclaim."
+      ]
+    },
+    {
+      "lines": [
+        "God speed the day, when those of ev'ry nation",
+        "Glory to God triumphantly shall sing.",
+        "Ransomed, redeemed, rejoicing in salvation,",
+        "Shout Hallelujah, for the Lord is king."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:GoYeIntoAllTheWorld"
+}

@@ -1,0 +1,76 @@
+{
+  "title": "Sov'reign Grace O'er Sin Abounding",
+  "tune": "bradbury",
+  "text": [
+    {
+      "name": "John Kent",
+      "born": 1766,
+      "died": 1843,
+      "role": "Words (1871)"
+    }
+  ],
+  "textPublished": 1871,
+  "description": "Sov'reign Grace O'er Sin Abounding in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Kent, first published in 1871. The tune, BRADBURY, is by William Batchelder Bradbury (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Sov-'reign grace o'er sin a-bound_-ing,_ Ran-somed souls, the ti-dings swell; 'Tis a deep that knows no sound_-ing,_ Who its breadth or length can tell? On its glo-ries, on its glo-ries, Let my soul for-ev-er dwell! On its glo-ries, on its glo-ries, Let my soul for-ev-er dwell!",
+  "verses": [
+    {
+      "lines": [
+        "Sov'reign grace o'er sin abounding,",
+        "Ransomed souls, the tidings swell;",
+        "'Tis a deep that knows no sounding,",
+        "Who its breadth or length can tell?",
+        "On its glories, on its glories,",
+        "Let my soul forever dwell!",
+        "On its glories, on its glories,",
+        "Let my soul forever dwell!"
+      ]
+    },
+    {
+      "lines": [
+        "What from Christ the soul can sever,",
+        "Bound by everlasting bands?",
+        "Once in Him, in Him forever,",
+        "Thus th'eternal cov'nant stands.",
+        "None shall pluck thee, none shall pluck thee",
+        "From the Savior's mighty hands!",
+        "None shall pluck thee, none shall pluck thee",
+        "From the Savior's mighty hands!"
+      ]
+    },
+    {
+      "lines": [
+        "Heirs of God, jointheirs with Jesus,",
+        "Long ere time its race begun;",
+        "To His name eternal praises,",
+        "O what wonders love has done!",
+        "One with Jesus, one with Jesus,",
+        "By eternal union one.",
+        "One with Jesus, one with Jesus,",
+        "By eternal union one."
+      ]
+    },
+    {
+      "lines": [
+        "On such love, my soul, still ponder,",
+        "Love, so great, so rich, so free;",
+        "Say, while lost in holy wonder,",
+        "Why, O Lord, such love to me?",
+        "Hallelujah! Hallelujah!",
+        "Grace shall reign eternally!",
+        "Hallelujah! Hallelujah",
+        "Grace shall reign eternally!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SovreignGraceOerSinAbounding"
+}

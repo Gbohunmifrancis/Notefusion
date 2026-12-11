@@ -1,0 +1,74 @@
+{
+  "title": "The Name of Jesus",
+  "tune": "name-of-jesus-lorenz",
+  "text": [
+    {
+      "name": "William C. Martin",
+      "born": 1864,
+      "died": 1914,
+      "role": "Words (1902)"
+    }
+  ],
+  "textPublished": 1902,
+  "description": "The Name of Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William C. Martin, first published in 1902. The tune, THE NAME OF JESUS, is by Edmund Simon Lorenz (1928). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "The name of Je-sus is so sweet, I love its mu-sic to re-peat; It makes my joys full and com-plete, The pre-cious name of Je-sus! Je-sus, O how sweet the name! Je-sus, ev-'ry day the same; Je-sus, let all saints pro-claim Its wor-thy praise for-ev-er!",
+  "verses": [
+    {
+      "lines": [
+        "The name of Jesus is so sweet,",
+        "I love its music to repeat;",
+        "It makes my joys full and complete,",
+        "The precious name of Jesus!"
+      ]
+    },
+    {
+      "lines": [
+        "The precious name"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Jesus, O how sweet the name!",
+        "Jesus, ev'ry day the same;",
+        "Jesus, let all saints proclaim",
+        "Its worthy praise forever!"
+      ]
+    },
+    {
+      "lines": [
+        "I love the name of Him whose heart",
+        "Knows all my griefs and bears a part;",
+        "Who bids all anxious fears depart,",
+        "I love the name of Jesus!"
+      ]
+    },
+    {
+      "lines": [
+        "That name I fondly love to hear,",
+        "It never fails my heart to cheer;",
+        "Its music dries the falling tear,",
+        "Exalt the name of Jesus!"
+      ]
+    },
+    {
+      "lines": [
+        "No word of man can ever tell",
+        "How sweet the name I love so well;",
+        "O let its praises ever swell,",
+        "O praise the name of Jesus!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TheNameOfJesus"
+}

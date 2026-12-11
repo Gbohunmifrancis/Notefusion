@@ -1,0 +1,71 @@
+{
+  "title": "There’s a Song in the Air",
+  "tune": "there-freehymns",
+  "text": [
+    {
+      "name": "Josiah Gilbert Holland",
+      "born": 1819,
+      "died": 1881,
+      "role": "Words (1872)"
+    }
+  ],
+  "textPublished": 1872,
+  "description": "There’s a Song in the Air in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Josiah Gilbert Holland, first published in 1872. The tune, THERE, is by Karl Pomeroy Harrington (1904). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There’s a song in the air! There’s a star in the sky! There’s a mo-ther’s deep prayer And a ba-by’s low cry! And the star rains its fire while the beau-ti-ful sing, For the man-ger of Beth-le-hem cra-dles a king!",
+  "verses": [
+    {
+      "lines": [
+        "There’s a song in the air!",
+        "There’s a star in the sky!",
+        "There’s a mother’s deep prayer",
+        "And a baby’s low cry!",
+        "And the star rains its fire while the beautiful sing,",
+        "For the manger of Bethlehem cradles a king!"
+      ]
+    },
+    {
+      "lines": [
+        "There’s a tumult of joy",
+        "O’er the wonderful birth,",
+        "For the virgin’s sweet boy",
+        "Is the Lord of the earth.",
+        "Ay! the star rains its fire while the beautiful sing,",
+        "For the manger of Bethlehem cradles a king!"
+      ]
+    },
+    {
+      "lines": [
+        "In the light of that star",
+        "Lie the ages impearled;",
+        "And that song from afar",
+        "Has swept over the world.",
+        "Every hearth is aflame and the beautiful sing",
+        "In the homes of the nations that Jesus is king!"
+      ]
+    },
+    {
+      "lines": [
+        "We rejoice in the light,",
+        "And we echo the song",
+        "That comes down through the night",
+        "From the heavenly throng.",
+        "Ay! we shout to the lovely evangel they bring,",
+        "And we greet in His cradle our Savior and king!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:TheresASongInTheAir"
+}

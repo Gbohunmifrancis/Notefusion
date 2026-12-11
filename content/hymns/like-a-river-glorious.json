@@ -1,0 +1,59 @@
+{
+  "title": "Like a River Glorious",
+  "tune": "wye-valley",
+  "text": [
+    {
+      "name": "Frances Ridley Havergal",
+      "born": 1836,
+      "died": 1879,
+      "role": "Words (1876)"
+    }
+  ],
+  "textPublished": 1876,
+  "description": "Like a River Glorious in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frances Ridley Havergal, first published in 1876. The tune, WYE VALLEY, is by James Mountain (1876). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Like a riv-er glor-ious, is God’s per-fect peace, O-ver all vic-tor-ious, in its bright in-crease; Per-fect, yet it flow-eth, full-er ev-'ry day, Per-fect, yet it grow-eth, deep-er all the way. Stayed up-on Je-ho-vah, hearts are ful-ly blest Find-ing, as He prom-ised, per-fect peace and rest.",
+  "verses": [
+    {
+      "lines": [
+        "Like a river glorious, is God’s perfect peace,",
+        "Over all victorious, in its bright increase;",
+        "Perfect, yet it floweth, fuller ev'ry day,",
+        "Perfect, yet it groweth, deeper all the way."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Stayed upon Jehovah, hearts are fully blest",
+        "Finding, as He promised, perfect peace and rest."
+      ]
+    },
+    {
+      "lines": [
+        "Hidden in the hollow of His blessèd hand,",
+        "Never foe can follow, never traitor stand;",
+        "Not a surge of worry, not a shade of care,",
+        "Not a blast of hurry touch the spirit there."
+      ]
+    },
+    {
+      "lines": [
+        "Ev'ry joy or trial falleth from above,",
+        "Traced upon our dial by the Sun of Love;",
+        "We may trust Him fully all for us to do.",
+        "They who trust Him wholly find Him wholly true."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:LikeARiverGlorious"
+}

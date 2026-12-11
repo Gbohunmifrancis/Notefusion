@@ -1,0 +1,77 @@
+{
+  "title": "Sunlight",
+  "tune": "sunlight-freehymns",
+  "text": [
+    {
+      "name": "Judson W. Van DeVenter",
+      "born": 1855,
+      "died": 1939,
+      "role": "Words (1897)"
+    }
+  ],
+  "textPublished": 1897,
+  "description": "Sunlight in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Judson W. Van DeVenter, first published in 1897. The tune, SUNLIGHT, is by Winfield Scott Weeden (1897). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I wan-dered in the shades of night, Till Je-sus came to me, And with the sun-light of His love Bid all my dark-ness flee. Sun-light, sun-light in my soul to-day, Sun-light, sun-light all a-long the way; Since the Sav-ior found me, took a-way my sin, I have had the sun-light of His love with-in.",
+  "verses": [
+    {
+      "lines": [
+        "I wandered in the shades of night,",
+        "Till Jesus came to me,",
+        "And with the sunlight of His love",
+        "Bid all my darkness flee."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Sunlight, sunlight in my soul today,",
+        "Sunlight, sunlight all along the way;",
+        "Since the Savior found me, took away my sin,",
+        "I have had the sunlight of His love within."
+      ]
+    },
+    {
+      "lines": [
+        "Though clouds may gather in the sky,",
+        "And billows round me roll,",
+        "However dark the world may be",
+        "I’ve sunlight in my soul."
+      ]
+    },
+    {
+      "lines": [
+        "While walking in the light of God,",
+        "I sweet communion find;",
+        "I press with holy vigor on",
+        "And leave the world behind."
+      ]
+    },
+    {
+      "lines": [
+        "I cross the wide extended fields,",
+        "I journey o’er the plain,",
+        "And in the sunlight of His love",
+        "I reap the golden grain."
+      ]
+    },
+    {
+      "lines": [
+        "Soon I shall see Him as He is,",
+        "The Light that came to me;",
+        "Behold the brightness of His face,",
+        "Throughout eternity."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:Sunlight"
+}

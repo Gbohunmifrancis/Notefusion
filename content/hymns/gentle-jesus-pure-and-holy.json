@@ -1,0 +1,67 @@
+{
+  "title": "Gentle Jesus, Pure and Holy",
+  "tune": "beecher",
+  "text": [
+    {
+      "name": "Charles W. Wendte",
+      "born": 1844,
+      "died": 1911,
+      "role": "Words (1900)"
+    }
+  ],
+  "textPublished": 1900,
+  "description": "Gentle Jesus, Pure and Holy in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Charles W. Wendte, first published in 1900. The tune, BEECHER, is by John Zundel (1870). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Gen-tle Je-sus, pure and_ ho-ly, Once You were a lit-tle_ child, God in hea-ven was your_ Fa-ther, Ma-ry was your mo-ther_ mild. Cra-dled in a man-ger_ low-ly, In a sta-ble meek, for_-lorn, There be-gan the wond-rous_ sto-ry, There the Prince of Peace was_ born!",
+  "verses": [
+    {
+      "lines": [
+        "Gentle Jesus, pure and holy,",
+        "Once You were a little child,",
+        "God in heaven was your Father,",
+        "Mary was your mother mild.",
+        "Cradled in a manger lowly,",
+        "In a stable meek, forlorn,",
+        "There began the wondrous story,",
+        "There the Prince of Peace was born!"
+      ]
+    },
+    {
+      "lines": [
+        "Angels sang in heav'n above You,",
+        "And there shone a brilliant star,",
+        "And the wise men followed after,",
+        "Bringing treasures from afar;",
+        "Happy shepherds joined the magi,",
+        "Found the place where Jesus lay;",
+        "And they all bowed down adoring,",
+        "Kneeling humbly in the hay."
+      ]
+    },
+    {
+      "lines": [
+        "Gentle Jesus, pure and holy,",
+        "Lead us sinners unto Thee;",
+        "May we come in true repentance",
+        "To the Child of Galilee.",
+        "Like the wise men, gifts we bring You,",
+        "Like the shepherds, we adore,",
+        "Like the angels, songs we sing You,",
+        "Worship You forever more."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "occasions": [
+    "Christmas"
+  ],
+  "importedFrom": "freehymns:GentleJesusPureAndHoly"
+}

@@ -904,6 +904,88 @@ def _has_rearticulation(c: Contour, a_start: int, a_end: int, b_start: int, b_en
     return _is_restrike(ratio, typical, strong, clear) and _onset_cue(c, a_start + k, a_start, b_end)
 
 
+#: A learned second opinion on a song's level dips (``NF_SONG_CUT_MODEL=1``, off by default): logistic regression
+#: over ``_cut_features`` whose weights, the features' scaling and the threshold are in ``app/data/cut_model.json``,
+#: fitted by ``python -m tests.accuracy.cut_model`` on the song sets' dev halves (a dip is a re-strike where a
+#: reference note starts).  It only adds cuts the rules above refused; every other test of a cut still applies.
+_CUT_MODEL: dict | None = None
+_CUT_MODEL_READ = False
+
+
+def _cut_model() -> dict | None:
+    global _CUT_MODEL, _CUT_MODEL_READ
+    if not _CUT_MODEL_READ:
+        _CUT_MODEL_READ = True
+        import json
+        import os
+        from pathlib import Path
+
+        if os.getenv("NF_SONG_CUT_MODEL", "0").strip().lower() in ("1", "true", "yes"):
+            path = Path(__file__).resolve().parent.parent / "data" / "cut_model.json"
+            try:
+                m = json.loads(path.read_text(encoding="utf-8"))
+                m = {k: np.asarray(v, dtype=float) if isinstance(v, list) else v for k, v in m.items()}
+                _CUT_MODEL = m
+            except (OSError, ValueError):
+                _CUT_MODEL = None
+    return _CUT_MODEL
+
+
+def _cut_features(c: Contour, a: int, b: int, k: int, ratio: float, typical: float, valleys: list[tuple[int, float]]) -> np.ndarray:
+    """What is measured at the level dip ``k`` frames into the span ``[a, b)`` (see ``CUT_FEATURES``)."""
+    hop = _hop_sec(c)
+    w = VALLEY_WIDTH_FRAMES
+    i = a + k
+    n = b - a
+    flux = _attack_flux(c, i, a, b)
+    vp = c.voiced_prob
+    dip = float(np.min(vp[max(a, i - w) : min(b, i + w + 1)], initial=1.0))
+    sides = np.concatenate((vp[max(a, i - 4 * w) : max(a, i - w - 1)], vp[min(b, i + w + 2) : min(b, i + 4 * w + 1)]))
+    side = float(np.median(sides)) if sides.size else 1.0
+    ks = [v for v, _r in valleys]
+    j = ks.index(k)
+    before = (k - ks[j - 1]) * hop if j > 0 else k * hop
+    after = (ks[j + 1] - k) * hop if j + 1 < len(ks) else (n - k) * hop
+    gaps = np.diff(ks) * hop if len(ks) >= 3 else np.array([1.0])
+    regular = float(np.std(gaps) / max(float(np.mean(gaps)), 1e-6))
+    midi = c.midi
+    left = midi[max(a, i - 10) : max(a, i - 2)]
+    right = midi[min(b, i + 3) : min(b, i + 11)]
+    left, right = left[~np.isnan(left)], right[~np.isnan(right)]
+    step = abs(float(np.median(right)) - float(np.median(left))) if left.size and right.size else 0.0
+    here = midi[max(a, i - w) : min(b, i + w + 1)]
+    unvoiced = float(np.mean(np.isnan(here))) if here.size else 0.0
+    around = here[~np.isnan(here)]
+    centre = float(np.median(midi[a:b][~np.isnan(midi[a:b])])) if np.any(~np.isnan(midi[a:b])) else 0.0
+    wobble = float(np.max(np.abs(around - centre))) if around.size else 0.0
+    level = c.rms_fast[a:b]
+    rise = float(np.max(level[k : k + 4], initial=0.0)) / max(float(level[k]), 1e-9)
+    loud = 20.0 * np.log10(max(float(level[k]), 1e-9) / max(float(level.max()), 1e-9))
+    return np.array([
+        ratio, ratio / max(typical, 1e-6), np.log1p(max(flux, 0.0)), dip, dip / max(side, 1e-3),
+        np.log(max(before, 1e-3)), np.log(max(after, 1e-3)), min(regular, 3.0), min(step, 3.0), unvoiced,
+        min(wobble, 3.0), np.log(max(rise, 1e-3)), max(loud, -60.0), np.log(len(ks) / max(n * hop, 1e-3)),
+    ])
+
+
+CUT_FEATURES = ("ratio", "ratio_rel", "log_flux", "voice_dip", "voice_dip_rel", "log_before", "log_after",
+                "spacing_cv", "pitch_step", "unvoiced", "wobble", "log_rise", "level_db", "log_density")
+
+
+def _model_cuts(c: Contour, a: int, b: int, valleys: list[tuple[int, float]], typical: float) -> set[int]:
+    """Dips the cut model calls re-strikes (none while it is off)."""
+    m = _cut_model()
+    if m is None or not valleys:
+        return set()
+    out = set()
+    for k, ratio in valleys:
+        x = (_cut_features(c, a, b, k, ratio, typical, valleys) - m["mean"]) / m["scale"]
+        z = float(m["bias"] + x @ m["weights"])
+        if 1.0 / (1.0 + np.exp(-z)) >= float(m["threshold"]):
+            out.add(k)
+    return out
+
+
 def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tuple[int, int]]:
     """Cut a span at RMS valleys deep enough to be re-struck notes of the same pitch and, in a
     song's separated vocal (``song``), before each clear attack inside it (``_attacks``)."""
@@ -916,6 +998,8 @@ def _split_on_valleys(c: Contour, a: int, b: int, song: bool = False) -> list[tu
     typical = _typical_valley(valleys)
 
     struck = set(_attacks(c, a, b)) if song else set()
+    if song:
+        struck |= _model_cuts(c, a, b, valleys, typical)
     for k, ratio in valleys:
         strong = _attack_flux(c, a + k, a, b) >= ONSET_CUE_STRONG_FLUX
         if _is_restrike(ratio, typical, strong, _clear_attack(c, a + k, a, b)) and _onset_cue(c, a + k, a, b):

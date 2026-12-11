@@ -1,0 +1,75 @@
+{
+  "title": "Anywhere with Jesus",
+  "tune": "anywhere-with-jesus-freehymns",
+  "text": [
+    {
+      "name": "Jessie Brown Pounds",
+      "born": 1861,
+      "died": 1921,
+      "role": "Words (1887)"
+    }
+  ],
+  "textPublished": 1887,
+  "description": "Anywhere with Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Jessie Brown Pounds, first published in 1887. The tune, ANYWHERE WITH JESUS, is by Daniel Brink Towner (1887). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "A-ny-where with Je-sus I can safe-ly go, A-ny-where He leads me in this world be-low; A-ny-where with-out Him dear-est joys would fade; A-ny-where with Je-sus I am not a-fraid. A-ny-where, a-ny-where! Fear I can-not know; A-ny-where with Je-sus I can safe-ly go.",
+  "verses": [
+    {
+      "lines": [
+        "Anywhere with Jesus I can safely go,",
+        "Anywhere He leads me in this world below;",
+        "Anywhere without Him dearest joys would fade;",
+        "Anywhere with Jesus I am not afraid."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Anywhere, anywhere! Fear I cannot know;",
+        "Anywhere with Jesus I can safely go."
+      ]
+    },
+    {
+      "lines": [
+        "Anywhere with Jesus I need fear no ill,",
+        "Though temptations gather round my pathway still;",
+        "He Himself was tempted that He might help me;",
+        "Anywhere with Jesus I may victor be."
+      ]
+    },
+    {
+      "lines": [
+        "Anywhere with Jesus I am not alone;",
+        "Other friends may fail me, He is still my own;",
+        "Though His hand may lead me over drearest ways,",
+        "Anywhere with Jesus is a house of praise."
+      ]
+    },
+    {
+      "lines": [
+        "Anywhere with Jesus, over land and sea,",
+        "Telling souls in darkness of salvation free;",
+        "Ready as He summons me to go or stay,",
+        "Anywhere with Jesus when He points the way."
+      ]
+    },
+    {
+      "lines": [
+        "Anywhere with Jesus I can go to sleep,",
+        "When the dark'ning shadows round about me creep,",
+        "Knowing I shall waken nevermore to roam;",
+        "Anywhere with Jesus will be home, sweet home."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:AnywhereWithJesus"
+}

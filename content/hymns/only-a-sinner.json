@@ -1,0 +1,69 @@
+{
+  "title": "Only a Sinner",
+  "tune": "only-a-sinner",
+  "text": [
+    {
+      "name": "James M. Gray",
+      "born": 1851,
+      "died": 1935,
+      "role": "Words (1905)"
+    }
+  ],
+  "textPublished": 1905,
+  "description": "Only a Sinner in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James M. Gray, first published in 1905. The tune, ONLY ASINNER, is by Daniel Brink Towner (1905). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Naught have I got-ten but what I re-ceived; Grace hath be-stowed it since I have be-lieved; Boast-ing ex-clud-ed, pride I a-base; I’m on-ly a sin-ner, saved by grace! On-ly a sin-ner, saved by grace! On-ly a sin-ner, saved by grace! This is my sto-ry, to God be the glo-ry, I’m on-ly a sin-ner, saved by grace!",
+  "verses": [
+    {
+      "lines": [
+        "Naught have I gotten but what I received;",
+        "Grace hath bestowed it since I have believed;",
+        "Boasting excluded, pride I abase;",
+        "I’m only a sinner, saved by grace!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Only a sinner, saved by grace!",
+        "Only a sinner, saved by grace!",
+        "This is my story, to God be the glory,",
+        "I’m only a sinner, saved by grace!"
+      ]
+    },
+    {
+      "lines": [
+        "Once I was foolish, and sin ruled my heart,",
+        "Causing my footsteps from God to depart;",
+        "Jesus hath found me, happy my case;",
+        "I now am a sinner, saved by grace!"
+      ]
+    },
+    {
+      "lines": [
+        "Tears unavailing, no merit had I;",
+        "Mercy had saved me, or else I must die;",
+        "Sin had alarmed me fearing God’s face;",
+        "But now I’m a sinner saved by grace!"
+      ]
+    },
+    {
+      "lines": [
+        "Suffer a sinner whose heart overflows,",
+        "Loving his Savior to tell what he knows;",
+        "Once more to tell it would I embrace,",
+        "I’m only a sinner saved by grace!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OnlyASinner"
+}

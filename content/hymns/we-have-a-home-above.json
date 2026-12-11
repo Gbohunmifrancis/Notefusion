@@ -1,0 +1,77 @@
+{
+  "title": "We Have a Home Above",
+  "tune": "st-thomas-freehymns-4",
+  "text": [
+    {
+      "name": "Henry Bennett",
+      "born": 1813,
+      "died": 1868,
+      "role": "Words (1921)"
+    }
+  ],
+  "textPublished": 1921,
+  "description": "We Have a Home Above in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Henry Bennett, in print by 1921. The tune, ST THOMAS, is by Aaron Williams (1770). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We have a home a_-bove, From_ sin and_ sor-row free; A man-sion which e-ter-nal love Pre-pared our_ rest to be.",
+  "verses": [
+    {
+      "lines": [
+        "We have a home above,",
+        "From sin and sorrow free;",
+        "A mansion which eternal love",
+        "Prepared our rest to be."
+      ]
+    },
+    {
+      "lines": [
+        "The Father's gracious hand",
+        "Has built this blest abode;",
+        "From everlasting it was planned;",
+        "The dwellingplace of God."
+      ]
+    },
+    {
+      "lines": [
+        "The Savior's precious blood",
+        "Has made our title sure;",
+        "He passed through death's dark raging flood",
+        "To make our rest secure."
+      ]
+    },
+    {
+      "lines": [
+        "The Comforter is come,",
+        "The Earnest has been giv'n;",
+        "He leads us onward to the home",
+        "Reserved for us in heaven."
+      ]
+    },
+    {
+      "lines": [
+        "Thy love, most gracious Lord,",
+        "Our joy and strength shall be,",
+        "Till Thou shalt speak the gladd'ning word",
+        "That bids us rise to Thee."
+      ]
+    },
+    {
+      "lines": [
+        "And then through endless days,",
+        "Where all Thy glories shine,",
+        "In happier, holier strains we'll praise",
+        "The grace that made us Thine."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WeHaveAHome",
+  "textPublishedBy": true
+}

@@ -1,0 +1,76 @@
+{
+  "title": "O Master, Let Me Walk with Thee",
+  "tune": "maryton",
+  "text": [
+    {
+      "name": "Washington Gladden",
+      "born": 1836,
+      "died": 1918,
+      "role": "Words (1879)"
+    }
+  ],
+  "textPublished": 1879,
+  "description": "O Master, Let Me Walk with Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Washington Gladden, first published in 1879. The tune, MARYTON, is by Henry Percy Smith (1874). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O Mast-er, let me walk with Thee, In low-ly paths of serv_-ice free; Tell me Thy se-cret; help_ me bear The strain of toil, the fret_ of care.",
+  "verses": [
+    {
+      "lines": [
+        "O Master, let me walk with Thee,",
+        "In lowly paths of service free;",
+        "Tell me Thy secret; help me bear",
+        "The strain of toil, the fret of care."
+      ]
+    },
+    {
+      "lines": [
+        "Help me the slow of heart to move",
+        "By some clear, winning word of love;",
+        "Teach me the wayward feet to stay,",
+        "And guide them in the homeward way."
+      ]
+    },
+    {
+      "lines": [
+        "O Master, let me walk with Thee,",
+        "Before the taunting Pharisee;",
+        "Help me to bear the sting of spite,",
+        "The hate of men who hide Thy light."
+      ]
+    },
+    {
+      "lines": [
+        "The sore distrust of souls sincere",
+        "Who cannot read Thy judgments clear,",
+        "The dullness of the multitude,",
+        "Who dimly guess that Thou art good."
+      ]
+    },
+    {
+      "lines": [
+        "Teach me Thy patience; still with Thee",
+        "In closer, dearer, company,",
+        "In work that keeps faith sweet and strong,",
+        "In trust that triumphs over wrong."
+      ]
+    },
+    {
+      "lines": [
+        "In hope that sends a shining ray",
+        "Far down the future’s broad'ning way,",
+        "In peace that only Thou canst give,",
+        "With Thee, O Master, let me live."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OMasterLetMeWalkWithThee"
+}

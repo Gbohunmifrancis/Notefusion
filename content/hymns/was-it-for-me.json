@@ -1,0 +1,77 @@
+{
+  "title": "Was It for Me?",
+  "tune": "cantabria",
+  "text": [
+    {
+      "name": "John Marchant Whyte",
+      "born": 1850,
+      "died": 1927,
+      "role": "Words (1889)"
+    }
+  ],
+  "textPublished": 1889,
+  "description": "Was It for Me? in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Marchant Whyte, first published in 1889. The tune, CANTABRIA, is by John Marchant Whyte (1889). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Was it for me, for me a-lone, The Sav-ior left His glor-ious throne; The dazz-ling splen-dors of the sky, Was it for me He came to die? It was for me, yes, all for me, O love of God, so great, so free! O won-drous love, I’ll shout and sing, He died for me, my Lord and king!",
+  "verses": [
+    {
+      "lines": [
+        "Was it for me, for me alone,",
+        "The Savior left His glorious throne;",
+        "The dazzling splendors of the sky,",
+        "Was it for me He came to die?"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "It was for me, yes, all for me,",
+        "O love of God, so great, so free!",
+        "O wondrous love, I’ll shout and sing,",
+        "He died for me, my Lord and king!"
+      ]
+    },
+    {
+      "lines": [
+        "Was it for me sweet angel strains",
+        "Came floating o’er Judea’s plains?",
+        "That starlit night so long ago,",
+        "Was it for me God planned it so?"
+      ]
+    },
+    {
+      "lines": [
+        "Was it for me the Savior said,",
+        "\"Pillow thy weary, aching head,",
+        "Trustingly on thy Savior’s breast?\"",
+        "Was it for me, can I thus rest?"
+      ]
+    },
+    {
+      "lines": [
+        "Was it for me He wept and prayed,",
+        "My load of sin before Him laid;",
+        "That night within Gethsemane,",
+        "Was it for me, that agony?"
+      ]
+    },
+    {
+      "lines": [
+        "Was it for me He bowed His head",
+        "Upon the cross, and freely shed",
+        "His precious blood, that crimson tide;",
+        "Was it for me the Savior died?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WasItForMe"
+}

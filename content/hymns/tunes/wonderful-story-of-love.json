@@ -1,0 +1,24 @@
+{
+  "name": "WONDERFUL STORY OF LOVE",
+  "music": [
+    {
+      "name": "John Merritte Driver",
+      "born": 1858,
+      "died": 1918,
+      "role": "Music (1892)"
+    }
+  ],
+  "musicPublished": 1892,
+  "key": "C major",
+  "time": "6/8",
+  "tempo": 110,
+  "pickup": 0,
+  "lineBars": 4,
+  "melody": "C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 A4:.5 | G4:3 | C5:.5 C5:.5 C5:.5 B4:1 D5:.5 | C5:3 | C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 A4:.5 | G4:3 | C5:.5 B4:.5 C5:.5 E5:1 D5:.5 | C5:3 | C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 A4:.5 | A4:1.5 G4:1.5 | C5:.5 C5:.5 C5:.5 C5:.5 B4:.5 C5:.5 | D5:1.5 D5:1.5 | E5:.5 E5:.5 E5:.5 E5:.5 D5:.5 C5:.5 | D5:1.5 A4:1.5 | G4:.5 G4:.5 C5:.5 B4:.5 A4:.5 B4:.5 | C5:3 | G4:1.5 A4:1.5 | G4:3 | C5:1.5 C5:1.5 | C5:3 | E5:1.5 C5:1.5 | D5:1.5 A4:1.5 | G4:.5 G4:.5 C5:.5 B4:.5 A4:.5 B4:.5 | C5:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/w/WonderfulStoryOfLove.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

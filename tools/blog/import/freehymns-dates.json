@@ -1,0 +1,837 @@
+{
+  "A. Katherine Hankey": {
+    "born": 1834,
+    "died": 1911,
+    "source": "https://hymnary.org/person/Hankey_Kate (Arabella Katherine Hankey (b. Clapham, England, 1834; d. Westminster, London, England, 1911))",
+    "correctName": "Arabella Katherine (Kate) Hankey"
+  },
+  "Aaron R. Wolfe": {
+    "born": 1821,
+    "died": 1902,
+    "source": "https://hymnary.org/person/Wolfe_Aaron (page keywords: Wolfe Aaron R. (Aaron Robarts) 1821-1902)",
+    "correctName": "Aaron Robarts Wolfe"
+  },
+  "Ada R. Habershon": {
+    "born": 1861,
+    "died": 1918,
+    "source": "https://hymnary.org/person/Habershon_AR (Habershon, Ada R. (Ada Ruth), 1861-1918)"
+  },
+  "Albert Simpson Reitz": {
+    "born": 1879,
+    "died": 1966,
+    "source": "https://hymnary.org/person/Reitz_AS (Albert Simpson, 1879-1966 Birth Year: 1879 Death Year: 1966)"
+  },
+  "Alexander Stewart": {
+    "born": 1843,
+    "died": 1923,
+    "source": "https://hymnary.org/person/Stewart_Alexander (Full Name: Stewart, Alexander, 1843-1923. Birth Year: 1843. Death Year: 1923; author in The Believers Hymn Book)"
+  },
+  "Alfred Henry Ackley": {
+    "born": 1887,
+    "died": 1960,
+    "source": "https://hymnary.org/person/Ackley_Alfred (born 21 January 1887 ... He died 3 July 1960, per text/ive_found_a_refuge_where_none_can_molest)"
+  },
+  "Alfred P. Gibbs": {
+    "born": 1890,
+    "died": 1967,
+    "source": "https://hymnary.org/person/Gibbs_AP (Full Name: Gibbs, Alfred P., 1890-1967 Birth Year: 1890 Death Year: 1967)"
+  },
+  "Anna B. Russell": {
+    "born": 1862,
+    "died": 1954,
+    "source": "https://hymnary.org/person/Russell_Anna (Full Name: Russell, Anna B., 1862-1954. Birth Year: 1862. Death Year: 1954)"
+  },
+  "Anna L. Waring": {
+    "born": 1823,
+    "died": 1910,
+    "source": "https://hymnary.org/person/Waring_AL (page keywords: Waring Anna Letitia 1823-1910; Julian's bio text says born 1820)",
+    "correctName": "Anna Letitia Waring"
+  },
+  "Anna Ölander": {
+    "born": 1861,
+    "died": 1939,
+    "source": "https://hymnary.org/person/Olander_Anna (Ölander, Anna. (Linköping, Sweden, December 15, 1861--October 23, 1939, Linköping))"
+  },
+  "Anne May Sebring Murphy": {
+    "born": 1877,
+    "died": 1942,
+    "source": "https://hymnary.org/person/Murphy_AS (page keywords: Murphy Anne S. 1877-1942); https://hymnary.org/hymn/CYBER/1055 names the composer of the same hymn 'Anne May Sebring Murphy'",
+    "correctName": "Anne S. Murphy"
+  },
+  "Annie J. Flint": {
+    "born": 1866,
+    "died": 1932,
+    "source": "https://hymnary.org/person/Flint_Annie (poetess/hymn-writer Annie Johnson Flint (1866-1932))",
+    "correctName": "Annie Johnson Flint"
+  },
+  "Arthur A. Graley": {
+    "born": 1813,
+    "died": 1905,
+    "source": "https://hymnary.org/person/Graley_AA (Alfred A. Graley, Birth Year: 1813 Death Year: 1905; lists \"Christ is born, and heaven...\" by Alfred Arthur Graley)",
+    "correctName": "Alfred Arthur Graley"
+  },
+  "Arthur Cyril Barham-Gould": {
+    "born": 1891,
+    "died": 1953,
+    "source": "https://hymnary.org/person/BarhamGould_ACyril (A. Cyril Barham-Gould (b. England, 1891; d. Turnbridge Wells, Kent, England, 1953))"
+  },
+  "Avis M. Christiansen": {
+    "born": 1895,
+    "died": 1985,
+    "source": "https://hymnary.org/person/Christiansen_Avis (Avis B. Christiansen 1895 - 1985; Avis Marguerite Burgeson was born in 1895)",
+    "correctName": "Avis Burgeson Christiansen"
+  },
+  "Baylus Benjamin McKinney": {
+    "born": 1886,
+    "died": 1952,
+    "source": "https://hymnary.org/search?qu=meter%3A9.9.9.10withrefrain%20in%3Apeople (Person Name: B. B. McKinney, 1886-1952); https://hymnary.org/person/McKinney_BB",
+    "correctName": "B. B. McKinney"
+  },
+  "Benjamin Mansell Ramsey": {
+    "born": 1849,
+    "died": 1923,
+    "source": "https://hymnary.org/search?page=2&qu=%20tuneAuthNumber%3A%22%5Ebethany_mason%24%22%20in%3Apeople (B. Mansell Ramsey. 1849 - 1923 Person Name: Benjamin M. Ramsey); https://hymnary.org/person/Ramsey_BM"
+  },
+  "Benjamin Russell Hanby": {
+    "born": 1833,
+    "died": 1867,
+    "source": "https://hymnary.org/text/who_is_he_in_yonder_stall (By Benjamin Russell Hanby, an American divine, born 1833, died 1867); https://hymnary.org/person/Hanby_BR"
+  },
+  "C. H. Von Poseck": {
+    "born": 1859,
+    "died": 1953,
+    "source": "https://hymnary.org/person/Poseck_CH1 (Full Name: Poseck, C. H. von Birth Year: 1859 Death Year: 1953 Christina Helena von Poseck)"
+  },
+  "C. Russell Hurditch": {
+    "born": 1839,
+    "died": 1908,
+    "source": "https://hymnary.org/person/Hurditch_CR (Charles Russell, 1839-1908 ... born in Exeter, Dec. 20, 1839)"
+  },
+  "Carl Harold Lowden": {
+    "born": 1883,
+    "died": 1963,
+    "source": "https://hymnary.org/person/Lowden_CHarold (Harold, 1883-1963 Birth Year: 1883 Death Year: 1963)",
+    "correctName": "C. Harold Lowden"
+  },
+  "Carl P. E. Bach": {
+    "born": 1714,
+    "died": 1788,
+    "source": "https://hymnary.org/people?page=2&qu=all%3A%28m.c.%29%20in%3Apeople&sort=&prefix=b (Carl Philipp Emanuel Bach, M · 1714 -- 1788); https://hymnary.org/person/Bach_Carl",
+    "correctName": "Carl Philipp Emanuel Bach"
+  },
+  "Carrie Esther Parker Rounsefell": {
+    "born": 1862,
+    "died": 1930,
+    "source": "https://hymnary.org/person/Rounsefell_Carrie (Carrie Esther Parker Rounsefell USA 1862-1930)"
+  },
+  "Charitie Lees Bancroft": {
+    "born": 1841,
+    "died": 1923,
+    "source": "https://hymnary.org/person/Smith_Charitie (page keywords: Smith Charitie Lees 1841-1923; 'Bancroft, Charitie Lees, née Smith')",
+    "correctName": "Charitie Lees Smith Bancroft"
+  },
+  "Charles Austin Miles": {
+    "born": 1868,
+    "died": 1946,
+    "source": "https://hymnary.org/person/Miles_CAustin (Charles Austin Miles USA 1868-1946)"
+  },
+  "Charles Davis Tillman": {
+    "born": 1861,
+    "died": 1943,
+    "source": "https://hymnary.org/person/Tillman_Charles (Full Name: Tillman, Charlie D. (Charles Davis), 1861-1943 Birth Year: 1861 Death Year: 1943)"
+  },
+  "Charles Hutchinson Garbriel": {
+    "born": 1856,
+    "died": 1932,
+    "source": "https://hymnary.org/person/Gabriel_Charles (page keywords: Gabriel Chas. H. (Charles Hutchinson) 1856-1932)",
+    "correctName": "Charles Hutchinson Gabriel"
+  },
+  "Charles L. Hutchins": {
+    "born": 1838,
+    "died": 1920,
+    "source": "https://hymnary.org/search?qu=textAuthNumber%3Aye_servants_of_god_your_master_proclaim%20in%3Apeople (Charles L. Hutchins. 1838 - 1920); https://hymnary.org/person/Hutchins_CL"
+  },
+  "Charles Price Jones": {
+    "born": 1865,
+    "died": 1949,
+    "source": "https://hymnary.org/person/Jones_CharlesPrice (page keywords: Jones Charles Price 1865-1949)"
+  },
+  "Charles Spurgeon Brown": {
+    "born": 1860,
+    "died": 1943,
+    "source": "https://hymnary.org/person/Brown_Charles (Charles Spurgeon, 1860- Birth Year: 1860 Death Year: 1943)"
+  },
+  "Charles W. Wendte": {
+    "born": 1844,
+    "died": 1911,
+    "source": "https://hymnary.org/person/Wendte_CW (Wendte, Rev. Charles William. (Boston, Massachusetts, June 11, 1844--September 9, 1911, San Francisco))"
+  },
+  "Civilla D. Martin": {
+    "born": 1866,
+    "died": 1948,
+    "source": "https://hymnary.org/person/Martin_CD (Martin, Civilla Durfee (Jordan Falls, Nova Scotia, August 21, 1866--March 9, 1948, Atlanta, Georgia))"
+  },
+  "Cleland Boyd McAfee": {
+    "born": 1866,
+    "died": 1944,
+    "source": "https://hymnary.org/person/McAfee_CB (Cleland Boyd McAfee (September 25, 1866 – February 4, 1944))"
+  },
+  "Daniel A. De Marbelle": {
+    "born": 1818,
+    "died": 1903,
+    "source": "https://hymnary.org/person/Marbelle_DD (De Marbelle, Dion, 1818-1903 Birth Year: 1818 Death Year: 1903; composer of 'There's a land beyond the river', credited 'Daniel De Marbelle' in hymn/FH1933/63)",
+    "correctName": "Dion De Marbelle"
+  },
+  "Daniel A. McGregor": {
+    "born": 1847,
+    "died": 1890,
+    "source": "https://hymnary.org/person/McGregor_DA1 (1847-1890 Birth Year: 1847 Death Year: 1890)"
+  },
+  "Daniel C. Roberts": {
+    "born": 1841,
+    "died": 1907,
+    "source": "https://hymnary.org/person/Roberts_Daniel (Daniel C. Roberts (b. Bridgehampton, Long Island, NY, 1841; d. Concord, NH, 1907))"
+  },
+  "Dorothy Greenwell": {
+    "born": 1821,
+    "died": 1882,
+    "source": "https://hymnary.org/text/i_am_not_skilled_to_understand (Greenwell, Dorothy, commonly known as \"Dora Greenwell,\" was born at Greenwell Ford, Durham, in 1821; she died in 1882); https://hymnary.org/person/Greenwell_Dora",
+    "correctName": "Dora Greenwell"
+  },
+  "E. Taylor Cassel": {
+    "born": 1849,
+    "died": 1930,
+    "source": "https://hymnary.org/person/Cassel_Elijah (Cassel, E. T. (Elijah Taylor), 1849-1930. Birth Year: 1849. Death Year: 1930)",
+    "correctName": "Elijah Taylor Cassel"
+  },
+  "Eben E. Rexford": {
+    "born": 1848,
+    "died": 1916,
+    "source": "https://hymnary.org/person/Rexford_EE (page keywords: Rexford Eben E. (Eben Eugene) 1848-1916)"
+  },
+  "Edgar P. Stites": {
+    "born": 1836,
+    "died": 1921,
+    "source": "https://hymnary.org/person/Stites_EP (Edgar Page. 1836 - 1921 ... Real name Edgar Page Stites)",
+    "correctName": "Edgar Page Stites"
+  },
+  "Edith S. Tillotson": {
+    "born": 1876,
+    "died": 1968,
+    "source": "https://www.wikidata.org/wiki/Q70780111 (Edith Sanford Tillotson. American hymnwriter (1876–1968)); hymnary person/Tillotson_Edith has no dates",
+    "correctName": "Edith Sanford Tillotson"
+  },
+  "Edmund Simon Lorenz": {
+    "born": 1854,
+    "died": 1942,
+    "source": "https://hymnary.org/person/Lorenz_Edmund (Full Name: Lorenz, Edmund S. (Edmund Simon), 1854-1942)"
+  },
+  "Elisha Albright Hoffman": {
+    "born": 1839,
+    "died": 1929,
+    "source": "https://hymnary.org/person/Hoffman_Elisha (Elisha Hoffman (1839-1929))"
+  },
+  "Elisha Albright Hoffmann": {
+    "born": 1839,
+    "died": 1929,
+    "source": "https://hymnary.org/person/Hoffman_Elisha (Elisha Hoffman (1839-1929))",
+    "correctName": "Elisha Albright Hoffman"
+  },
+  "Ellen L. Goreh": {
+    "born": 1853,
+    "died": 1937,
+    "source": "https://hymnary.org/person/Goreh_Ellen (page keywords: Goreh Ellen L. (Ellen Lakshmi) 1853-1937)",
+    "correctName": "Ellen Lakshmi Goreh"
+  },
+  "Elton Menno Roth": {
+    "born": 1891,
+    "died": 1951,
+    "source": "https://hymnary.org/person/Roth_EltonM (Elton Menno, 1891-1951 Birth Year: 1891 Death Year: 1951)"
+  },
+  "Emma Louise Hindle Ashford": {
+    "born": 1850,
+    "died": 1930,
+    "source": "https://hymnary.org/person/Ashford_Emma (Emma Louise, 1850-1930 Birth Year: 1850 Death Year: 1930)",
+    "correctName": "Emma Louise Ashford"
+  },
+  "Ethelbert William Bullinger": {
+    "born": 1837,
+    "died": 1913,
+    "source": "https://hymnary.org/person/Bullinger_Ethelbert (Ethelbert William Bullinger DD United Kingdom 1837-1913)"
+  },
+  "F. Allaben": {
+    "born": 1867,
+    "died": 1927,
+    "source": "https://hymnary.org/person/Allaben_Frank (Full Name: Allaben, Frank, 1867-1927 Birth Year: 1867 Death Year: 1927)",
+    "correctName": "Frank Allaben"
+  },
+  "Flora Kirkland": {
+    "born": 1862,
+    "died": 1911,
+    "source": "https://hymnary.org/person/Kirkland_Flora (Flora Kirkland was born in 1862 in Kentucky ... She died 17 January 1911)"
+  },
+  "Frances R. Havergal": {
+    "born": 1836,
+    "died": 1879,
+    "source": "https://hymnary.org/person/Havergal_Frances (page keywords: Havergal Frances Ridley 1836-1879)",
+    "correctName": "Frances Ridley Havergal"
+  },
+  "Frank Claude Huston": {
+    "born": 1871,
+    "died": 1959,
+    "source": "https://hymnary.org/person/Huston_FC (Full Name: Huston, Frank C. (Frank Claude), 1871-1959. Birth Year: 1871. Death Year: 1959)"
+  },
+  "Frank E. Graeff": {
+    "born": 1860,
+    "died": 1919,
+    "source": "https://hymnary.org/person/Graeff_Frank (page keywords: Graeff Frank E. 1860-1919)"
+  },
+  "Frank Marion Davis": {
+    "born": 1839,
+    "died": 1896,
+    "source": "https://hymnary.org/person/Davis_Frank (Frank Marion Davis USA 1839-1896)"
+  },
+  "Frank Monford Graham": {
+    "born": 1859,
+    "died": 1931,
+    "source": "https://hymnary.org/person/Graham_Frank (Full Name: Graham, Frank M. Birth Year: 1859. Death Year: 1931. Born: March 1, 1859, Birmingham, Illinois)"
+  },
+  "Fred Jackey": {
+    "born": 1863,
+    "died": 1941,
+    "source": "https://hymnary.org/person/Jackey_Fred (Friedrich (Fred) Jackey Germany 1863-1941)"
+  },
+  "Frederic Arthur Challinor": {
+    "born": 1866,
+    "died": 1952,
+    "source": "https://hymnary.org/person/Challinor_Frederick (Challinor, Fred A. (Frederick Arthur) Birth Year: 1866 Death Year: 1952)"
+  },
+  "Frederick Arthur Graves": {
+    "born": 1856,
+    "died": 1927,
+    "source": "https://hymnary.org/person/Graves_FA (Frederick Arthur Graves USA 1856-1927)"
+  },
+  "Frederick Cook Atkinson": {
+    "born": 1841,
+    "died": 1896,
+    "source": "https://hymnary.org/tune/morecambe_atkinson (Frederick C. Atkinson (b. Norwich, England, 1841; d. East Dereham, England, 1896))"
+  },
+  "Frederick Whitfield": {
+    "born": 1829,
+    "died": 1904,
+    "source": "https://hymnary.org/person/Whitfield_F (page keywords: Whitfield Frederick 1829-1904)"
+  },
+  "G. Burder": {
+    "born": 1752,
+    "died": 1832,
+    "source": "https://hymnary.org/search?page=7&qu=tuneAuthNumber%3A%22%5Einnocents_parishchoir%24%22%20in%3Apeople (George Burder 1752 - 1832 Person Name: G. Burder); https://hymnary.org/person/Burder_George",
+    "correctName": "George Burder"
+  },
+  "George Bennard": {
+    "born": 1873,
+    "died": 1958,
+    "source": "https://hymnary.org/person/Bennard_George (George Bennard (1873-1958) ... wrote words and tune for ... \"The Old Rugged Cross\" in 1913)"
+  },
+  "George R. Woodward": {
+    "born": 1848,
+    "died": 1934,
+    "source": "https://hymnary.org/person/Woodward_George (George Ratcliffe Woodward 1848 - 1934)",
+    "correctName": "George Ratcliffe Woodward"
+  },
+  "George Stark Schuler": {
+    "born": 1882,
+    "died": 1973,
+    "source": "https://hymnary.org/person/Schuler_George (Full Name: Schuler, George S. Birth Year: 1882. Death Year: 1973)",
+    "correctName": "George S. Schuler"
+  },
+  "Giocchino Antonio Rossini": {
+    "born": 1792,
+    "died": 1868,
+    "source": "https://hymnary.org/person/Rossini_GA (Rossini, Gioacchino, 1792-1868)",
+    "correctName": "Gioacchino Antonio Rossini"
+  },
+  "H. D'A. Champney": {
+    "born": 1854,
+    "died": 1942,
+    "source": "https://hymnary.org/person/Champney_HDA1 (Full Name: Champney, Henry D'Arcy, 1854-1942)",
+    "correctName": "Henry D'Arcy Champney"
+  },
+  "H. D’A. Champney": {
+    "born": 1854,
+    "died": 1942,
+    "source": "https://hymnary.org/person/Champney_HDA1 (Full Name: Champney, Henry D'Arcy, 1854-1942)",
+    "correctName": "Henry D'Arcy Champney"
+  },
+  "Haldor Lillenas": {
+    "born": 1885,
+    "died": 1959,
+    "source": "https://hymnary.org/text/gathered_in_an_upper_chamber (Rv Haldor Lillenas DMus Norway/USA 1885-1959); https://hymnary.org/person/Lillenas_Haldor"
+  },
+  "Hannah K. Burlingham": {
+    "born": 1842,
+    "died": 1901,
+    "source": "https://hymnary.org/person/Burlingham_HK1 (Hannah K. Burlingham, 1842-1901; died at Evesham, May 15, 1901)"
+  },
+  "Harriet M. Kimball": {
+    "born": 1834,
+    "died": 1917,
+    "source": "https://hymnary.org/search?qu=%20textAuthNumber%3A%22%5Echrist_is_risen_christ_is_risen_conquer%24%22%20in%3Apeople (1834 - 1917 Person Name: Harriet McEwen Kimball); https://hymnary.org/person/Kimball_HM1",
+    "correctName": "Harriet McEwen Kimball"
+  },
+  "Helen Howarth Lemmel": {
+    "born": 1863,
+    "died": 1961,
+    "source": "https://hymnary.org/person/Lemmel_HH (Born: November 14, 1863, Wardle, England. Died: November 1, 1961 ... Seattle)"
+  },
+  "Henry Barraclough": {
+    "born": 1891,
+    "died": 1983,
+    "source": "https://hymnary.org/person/Barraclough_Henry (Henry, 1891-1983 Birth Year: 1891 Death Year: 1983)"
+  },
+  "Howard Kinsbury": {
+    "born": 1842,
+    "died": 1878,
+    "source": "https://hymnary.org/person/Kingsbury_Howard (Kingsbury, Howard, 1842-1878 Birth Year: 1842 Death Year: 1878)",
+    "correctName": "Howard Kingsbury"
+  },
+  "Ina D. Ogdon": {
+    "born": 1872,
+    "died": 1964,
+    "source": "https://hymnary.org/person/Ogdon_Ina (Full Name: Ogdon, Ina Duley, 1872?-1964; Birth Year (est.): 1872; Death Year: 1964)",
+    "correctName": "Ina Duley Ogdon"
+  },
+  "Ira B. Wilson": {
+    "born": 1880,
+    "died": 1950,
+    "source": "https://hymnary.org/person/Wilson_Ira (Ira Bishop Wilson, 1880-1950. Born: September 6, 1880 ... Died: April 3, 1950)"
+  },
+  "Isaac Hickman Meredith": {
+    "born": 1872,
+    "died": 1962,
+    "source": "https://hymnary.org/search?qu=textAuthNumber%3A%22%5Eall_hail_to_the_prince_of_life%24%22&sort=hymnalTitle&order=asc (I. H. Meredith 1872 - 1962 Person Name: Isaac Hickman Meredith); https://hymnary.org/person/Meredith_Isaac"
+  },
+  "J. A. Trench": {
+    "born": 1843,
+    "died": 1925,
+    "source": "https://hymnary.org/person/Trench_JAMrs (Mrs. J. A. Trench. Full Name: Trench, J. A., Mrs., 1843-1925. Birth Year: 1843. Death Year: 1925. Maiden name Janetta W. Taylor)"
+  },
+  "J. Edwin Orr": {
+    "born": 1912,
+    "died": 1987,
+    "source": "https://hymnary.org/search?qu=hymnalNumber%3As51948%20in%3Aperson (J. Edwin Orr. 1912 - 1987); https://hymnary.org/person/Orr_JE"
+  },
+  "J. Wilbur Chapman": {
+    "born": 1859,
+    "died": 1918,
+    "source": "https://hymnary.org/person/Chapman_JW (Rv John Wilbur Chapman DD LLD USA 1859-1918)"
+  },
+  "James G. Small": {
+    "born": 1817,
+    "died": 1888,
+    "source": "https://hymnary.org/person/Small_JG (page keywords: Small James G. 1817-1888)",
+    "correctName": "James Grindlay Small"
+  },
+  "James H. Burke": {
+    "born": 1855,
+    "died": 1901,
+    "source": "https://hymnary.org/person/Burke_JH (James H Burke, 1855-1901, Born in Ireland, he emigrated to the U.S. in 1873)"
+  },
+  "James M. Gray": {
+    "born": 1851,
+    "died": 1935,
+    "source": "https://hymnary.org/person/Gray_James (James M. (James Martin), 1851-1935 Birth Year: 1851 Death Year: 1935)"
+  },
+  "James McGrahanan": {
+    "born": 1840,
+    "died": 1907,
+    "source": "https://hymnary.org/person/McGranahan_James (Name: McGranahan, James, 1840-1907 Birth Year: 1840 Death Year: 1907)",
+    "correctName": "James McGranahan"
+  },
+  "James W. Acuff": {
+    "born": 1864,
+    "died": 1937,
+    "source": "https://hymnary.org/person/Acuff_JW (Born: January 4, 1864, Freestone County, Texas. Died: August 1, 1937, Georgetown, Texas)",
+    "correctName": "J. W. Acuff"
+  },
+  "Janette W. Trench": {
+    "born": 1843,
+    "died": 1925,
+    "source": "https://hymnary.org/person/Trench_JAMrs (page keywords: Trench J. A. Mrs. 1843-1925; the page lists 'How blest a home, the Father's house, Janette W. Trench (Author)')",
+    "correctName": "Mrs. J. A. Trench"
+  },
+  "Jean Sibelius": {
+    "born": 1865,
+    "died": 1957,
+    "source": "https://hymnary.org/person/Sibelius_J (Johann Julius Christian [Jean] Sibelius DM Finland 1865-1957)"
+  },
+  "Jessie B. Pounds": {
+    "born": 1861,
+    "died": 1921,
+    "source": "https://hymnary.org/person/Pounds_Jessie (page keywords: Pounds Jessie Brown 1861-1921)",
+    "correctName": "Jessie Brown Pounds"
+  },
+  "Johann G. Nägeli": {
+    "born": 1773,
+    "died": 1836,
+    "source": "https://hymnary.org/person/Nageli_JG (AZMON, Johann George Nägeli, 1773-1836 (Composer)); https://hymnary.org/person/Nageli_Hans (Johann G. Nageli (b. Wetzikon ... 1773; d. Wetzikon, 1836))"
+  },
+  "John Bakewell": {
+    "born": 1721,
+    "died": 1819,
+    "source": "https://hymnary.org/person/Bakewell_John (page keywords: Bakewell John 1721-1819)"
+  },
+  "John D. Campbell": {
+    "born": 1845,
+    "died": 1914,
+    "source": "https://hymnary.org/person/Argyll_JohnCampbell (page keywords: Argyll John Douglas Sutherland Campbell Duke of 1845-1914; his texts include \"Unto the hills around do I lift up\", the file's hymn)",
+    "correctName": "John Douglas Sutherland Campbell, Duke of Argyll"
+  },
+  "John H. Stockton": {
+    "born": 1813,
+    "died": 1877,
+    "source": "https://hymnary.org/person/Stockton_John (Stockton, John Hart, b. April 19, 1813, and d. March 25, 1877)"
+  },
+  "John Hart Stockton": {
+    "born": 1813,
+    "died": 1877,
+    "source": "https://hymnary.org/person/Stockton_John (Stockton, John Hart, b. April 19, 1813, and d. March 25, 1877)"
+  },
+  "John M. Whyte": {
+    "born": 1850,
+    "died": 1927,
+    "source": "https://hymnary.org/person/Whyte_John (John M. (Marchant) Whyte. Evangelist, hymn writer, singer, b Paris, Canada West (Ontario), 8 Jun 1850, d Toronto 17 Mar 1927)",
+    "correctName": "John Marchant Whyte"
+  },
+  "John Marchant Whyte": {
+    "born": 1850,
+    "died": 1927,
+    "source": "https://hymnary.org/person/Whyte_John (John M. (Marchant) Whyte ... b Paris, Canada West (Ontario), 8 Jun 1850, d Toronto 17 Mar 1927)"
+  },
+  "John Merritte Driver": {
+    "born": 1858,
+    "died": 1918,
+    "source": "https://hymnary.org/person/Driver_JM (Driver, J. M. (John Merritte), 1858-1918 Birth Year: 1858 Death Year: 1918)"
+  },
+  "John Prentice Scholfield": {
+    "born": 1882,
+    "died": 1972,
+    "source": "https://hymnary.org/person/Scholfield_Jack (page keywords: Scholfield Jack P. 1882-1972; author 'John Prentice (Jack) Scholfield')"
+  },
+  "John R. Clements": {
+    "born": 1868,
+    "died": 1946,
+    "source": "https://hymnary.org/person/Clements_JohnR (page keywords: Clements John R. (John Ralston) 1868-1946)"
+  },
+  "John R. Colgan": {
+    "born": 1830,
+    "died": 1911,
+    "source": "https://hymnary.org/person/Colgan_JR (Rv John Roland Colgan USA 1830-1911)"
+  },
+  "John Robson Sweney": {
+    "born": 1837,
+    "died": 1899,
+    "source": "https://hymnary.org/tune/like_a_shepherd_tender_true_sweney (Composer: John Robson Sweney. John R. Sweney (1837-1899))"
+  },
+  "John Sylvester Fearis": {
+    "born": 1867,
+    "died": 1932,
+    "source": "https://hymnary.org/person/Fearis_J (John Sylvester Fearis, 1867-1932 ... Died: September 2, 1932)"
+  },
+  "John Wesley Dennis": {
+    "born": 1866,
+    "died": 1947,
+    "source": "https://hymnary.org/person/Dennis_JW (Dennis, J. W. (John Wesley), 1866-1947 Birth Year: 1866 Death Year: 1947)"
+  },
+  "Joseph Francis Thrupp": {
+    "born": 1827,
+    "died": 1867,
+    "source": "https://hymnary.org/person/Thrupp_JF1 (page keywords: Thrupp Joseph Francis 1827-1867)"
+  },
+  "Joseph Lincoln Hall": {
+    "born": 1866,
+    "died": 1930,
+    "source": "https://hymnary.org/person/Hall_JLincoln (page keywords: Hall J. Lincoln (Joseph Lincoln) 1866-1930)"
+  },
+  "Josiah G. Holland": {
+    "born": 1819,
+    "died": 1881,
+    "source": "https://hymnary.org/search?page=2&qu=hymnalNumber%3Asl1879%20in%3Apeople (Josiah G. Holland. 1819 - 1881); https://hymnary.org/person/Holland_JG (born at Belchertown, Massachusetts, July 24, 1819)",
+    "correctName": "Josiah Gilbert Holland"
+  },
+  "Josiah Kelly Alwood": {
+    "born": 1828,
+    "died": 1909,
+    "source": "https://hymnary.org/person/Alwood_Josiah (Alwood, J. K. (Josiah Kelly), 1828-1909 Birth Year: 1828 Death Year: 1909)"
+  },
+  "Judson Van DeVenter": {
+    "born": 1855,
+    "died": 1939,
+    "source": "https://hymnary.org/person/VanDeVenter_JW (page keywords: Van DeVenter Judson W. (Judson Wheeler) 1855-1939)",
+    "correctName": "Judson W. Van DeVenter"
+  },
+  "Julia H. Johnston": {
+    "born": 1849,
+    "died": 1919,
+    "source": "https://hymnary.org/person/Johnston_Julia (page keywords: Johnston Julia H. (Julia Harriette) 1849-1919)"
+  },
+  "Karl Pomeroy Harrington": {
+    "born": 1861,
+    "died": 1953,
+    "source": "https://hymnary.org/person/Harrington_KP (Born: June 13, 1861 ... Died: November 14, 1953, Berkeley, California)"
+  },
+  "Karolina W. Sandell-Berg": {
+    "born": 1832,
+    "died": 1903,
+    "source": "https://hymnary.org/person/Sandell_Carolina (Caroline W. Sandell Berg (b. Froderyd, Sweden, 1832; d. Stockholm, Sweden, 1903))",
+    "correctName": "Carolina Sandell Berg (Lina Sandell)"
+  },
+  "Kittie Louise Suffield": {
+    "born": 1884,
+    "died": 1972,
+    "source": "https://hymnary.org/person/Suffield_Kittie (Birth Year: 1884 Death Year: 1972 Kittie Louise Suffield)"
+  },
+  "Lachlan Macbean": {
+    "born": 1853,
+    "died": 1931,
+    "source": "https://hymnary.org/person/Macbean_L (Born: November 6, 1853 ... Died: January 24, 1931, Kirkcaldy, Scotland)"
+  },
+  "Lelia Naylor Morris": {
+    "born": 1862,
+    "died": 1929,
+    "source": "https://hymnary.org/person/Morris_LN (Lelia (Mrs. C.H.) Morris (1862-1929))"
+  },
+  "Lewis T. Hartsough": {
+    "born": 1828,
+    "died": 1919,
+    "source": "https://hymnary.org/person/Hartsough_Lewis (page keywords: Hartsough Lewis 1828-1919)",
+    "correctName": "Lewis Hartsough"
+  },
+  "Lizzie DeArmond": {
+    "born": 1847,
+    "died": 1936,
+    "source": "https://hymnary.org/person/DeArmond_Lizzie (Lizzie De Armond. 1847 - 1936)",
+    "correctName": "Lizzie De Armond"
+  },
+  "Ludie D. Pickett": {
+    "born": 1867,
+    "died": 1953,
+    "source": "https://hymnary.org/person/Pickett_LD (Ludie Carrington Day Pickett USA 1867-1953)"
+  },
+  "Manie Payne Ferguson": {
+    "born": 1850,
+    "died": 1932,
+    "source": "https://hymnary.org/person/Ferguson_Manie (Manie Payne Ferguson United Kingdom 1850-1932)"
+  },
+  "Margaret Jenkins Harris": {
+    "born": 1865,
+    "died": 1919,
+    "source": "https://hymnary.org/person/Harris_MJ (Margaret Jenkins Harris USA 1865-1919)"
+  },
+  "Mary Ann Baker": {
+    "born": 1831,
+    "died": 1921,
+    "source": "https://hymnary.org/person/Baker_MaryAnn (page keywords: Baker Mary Ann 1831-1921; bio: \"Master, the tempest is raging\" written in 1874)"
+  },
+  "Mary Brown": {
+    "born": 1856,
+    "died": 1918,
+    "source": "https://hymnary.org/person/Brown_Mary (page keywords: Brown Mary 1856-1918; bio: wrote the words of \"I'll Go Where You Want Me to Go\")"
+  },
+  "Mary Shekleton": {
+    "born": 1827,
+    "died": 1883,
+    "source": "https://hymnary.org/person/Shekleton_Mary (Shekleton, Mary, was born in 1827, and died in Dublin, Sep. 28, 1883)"
+  },
+  "Minnie A. Greiner": {
+    "born": 1859,
+    "died": 1942,
+    "source": "https://hymnary.org/person/GreinerEdington_MA (page keywords: Greiner-Edington Minnie A. (Minnie Alvina) 1859-1942; her texts include \"Lift up your jubilant voices\", the file's first line)",
+    "correctName": "Minnie A. Greiner-Edington"
+  },
+  "Mrs. J. A. Trench": {
+    "born": 1843,
+    "died": 1925,
+    "source": "https://hymnary.org/person/Trench_JAMrs (page keywords: Trench J. A. Mrs. 1843-1925)"
+  },
+  "Oskar Ahnfelt": {
+    "born": 1813,
+    "died": 1882,
+    "source": "https://hymnary.org/person/Ahnfelt_Oscar (Oscar Ahnfelt (1813 -1882) was a Swedish singer and composer)",
+    "correctName": "Oscar Ahnfelt"
+  },
+  "Paul Gerhardt": {
+    "born": 1607,
+    "died": 1676,
+    "source": "https://hymnary.org/person/Gerhardt_Paul (Paul Gerhardt (b. Gräfenheinichen, Saxony, Germany, 1607; d. Lubben, Germany, 1676))"
+  },
+  "Peter Philip Billhorn": {
+    "born": 1865,
+    "died": 1936,
+    "source": "https://hymnary.org/person/Bilhorn_Peter (page keywords: Bilhorn P. P. (Peter Philip) 1865-1936)",
+    "correctName": "Peter Philip Bilhorn"
+  },
+  "Robert Boswel": {
+    "born": 1746,
+    "died": 1804,
+    "source": "https://hymnary.org/search?page=10&qu=hymnalNumber%3AHLMC1920%20in%3Ainstances&sort=personName (Author: Robert Boswell, 1746-1804); https://hymnary.org/person/Boswell_Robert",
+    "correctName": "Robert Boswell"
+  },
+  "Robert Harkness": {
+    "born": 1880,
+    "died": 1961,
+    "source": "https://hymnary.org/person/Harkness_Robert (page keywords: Harkness Robert 1880-1961)"
+  },
+  "S. Trevor Fancis": {
+    "born": 1834,
+    "died": 1925,
+    "source": "https://hymnary.org/person/Francis_ST (page keywords: Francis S. Trevor (Samuel Trevor) 1834-1925)",
+    "correctName": "S. Trevor Francis"
+  },
+  "Samuel Davies": {
+    "born": 1723,
+    "died": 1761,
+    "source": "https://hymnary.org/person/Davies_S (Davies, Samuel, 1723-1761 Birth Year: 1723 Death Year: 1761)"
+  },
+  "Samuel P. Tregelles": {
+    "born": 1813,
+    "died": 1875,
+    "source": "https://hymnary.org/search?qu=meter%3A7.7.8.7d%20in%3Apeople (Samuel P. Tregelles (1813-1875)); https://hymnary.org/person/Tregelles_SP1",
+    "correctName": "Samuel Prideaux Tregelles"
+  },
+  "Sarah Doudney": {
+    "born": 1841,
+    "died": 1926,
+    "source": "https://hymnary.org/person/Doudney_Sarah (page keywords: Doudney Sarah 1841-1926)"
+  },
+  "T. D. W. Muir": {
+    "born": 1855,
+    "died": 1931,
+    "source": "https://assemblytestimony.org/issues/2020s/may-june-2023/ (T.D.W. Muir (1855-1931), a faithful preacher of the gospel in North America ... based in Detroit); hymnary person/Muir_TDW has no dates"
+  },
+  "Talmage J. Bittikofer": {
+    "born": 1892,
+    "died": 1986,
+    "source": "https://hymnary.org/person/Bittikofer_Talmage (Birth Year: 1892. Death Year: 1986)"
+  },
+  "Theodore C. Pease": {
+    "born": 1853,
+    "died": 1893,
+    "source": "https://hymnary.org/person/Pease_Theodore (page keywords: Pease Theodore C. (Claudius) 1853-1893)"
+  },
+  "Thomas Kelly": {
+    "born": 1769,
+    "died": 1855,
+    "source": "https://hymnary.org/person/Kelly_Thomas (page keywords: Kelly Thomas 1769-1855; born in Dublin, July 13, 1769)"
+  },
+  "Thomas O. Chisholm": {
+    "born": 1866,
+    "died": 1960,
+    "source": "https://hymnary.org/person/Chisholm_Thomas (page keywords: Chisholm Thomas O. 1866-1960)"
+  },
+  "Thoro Harris": {
+    "born": 1874,
+    "died": 1955,
+    "source": "https://hymnary.org/person/Harris_Thoro (Harris, Thoro, 1874-1955 Birth Year: 1874)"
+  },
+  "W. Spencer Walton": {
+    "born": 1850,
+    "died": 1906,
+    "source": "https://hymnary.org/person/Walton_WS (Full Name: Walton, W. Spencer, 1850-1906 Birth Year: 1850 Death Year: 1906)"
+  },
+  "W. Yerbury": {
+    "died": 1863,
+    "source": "https://hymnary.org/person/Yerbury_W1 (Full Name: Yerbury, W. Death Year: 1863. His Hymns and Poems for Believers, were published posthumously)"
+  },
+  "Warren D. Cornell": {
+    "born": 1858,
+    "died": 1936,
+    "source": "https://hymnary.org/person/Cornell_WD1 (Rv Warren Donald Cornell USA 1858-1936)"
+  },
+  "Washington Gladden": {
+    "born": 1836,
+    "died": 1918,
+    "source": "https://hymnary.org/person/Gladden_Washington (Washington Gladden (1836-1918))"
+  },
+  "Wendell Phillips Loveless": {
+    "born": 1892,
+    "died": 1987,
+    "source": "https://hymnary.org/person/Loveless_Wendell (Rv Wendell Phillips Loveless USA 1892-1987)"
+  },
+  "William Augustine Ogden": {
+    "born": 1841,
+    "died": 1897,
+    "source": "https://hymnary.org/person/Ogden_William (William Augustine Ogden USA 1841-1897)"
+  },
+  "William C. Martin": {
+    "born": 1864,
+    "died": 1914,
+    "source": "https://hymnary.org/person/Martin_William (Martin, W. C. (William Clark), 1864-1914 Birth Year: 1864 Death Year: 1914)"
+  },
+  "William C. Poole": {
+    "born": 1875,
+    "died": 1949,
+    "source": "https://hymnary.org/person/Poole_William (Birth Year: 1875 Death Year: 1949 William C. Poole was born and raised on a farm in Maryland)"
+  },
+  "William Cushing": {
+    "born": 1823,
+    "died": 1902,
+    "source": "https://hymnary.org/person/Cushing_WO (Rv William Orcutt Cushing USA 1823-1902)",
+    "correctName": "William Orcutt Cushing"
+  },
+  "William H. Neidlinger": {
+    "born": 1863,
+    "died": 1924,
+    "source": "https://hymnary.org/person/Neidlinger_WH (William Harold Neidlinger USA 1863-1924)",
+    "correctName": "William Harold Neidlinger"
+  },
+  "William H. Parker": {
+    "born": 1845,
+    "died": 1929,
+    "source": "https://hymnary.org/person/Parker_William (Parker, William Henry, was born at New Basford, Nottingham, March 4th, 1845); instance result 'Author: William Henry Parker, 1845-1929'",
+    "correctName": "William Henry Parker"
+  },
+  "William Harold Neidlinger": {
+    "born": 1863,
+    "died": 1924,
+    "source": "https://hymnary.org/person/Neidlinger_WH (William Harold Neidlinger USA 1863-1924)"
+  },
+  "William M. Darwood": {
+    "born": 1835,
+    "died": 1914,
+    "source": "https://hymnary.org/person/Darwood_William (Full Name: Darwood, W. M'K, 1835-1914 ... Rv William McKendree Darwood)",
+    "correctName": "William McKendree Darwood"
+  },
+  "William M. Hutchings": {
+    "born": 1827,
+    "died": 1876,
+    "source": "https://hymnary.org/person/Hutchings_WM (Hutchings, William Medlen, 1827-1876. Birth Year: 1827. Death Year: 1876)",
+    "correctName": "William Medlen Hutchings"
+  },
+  "William Marion Runyan": {
+    "born": 1870,
+    "died": 1957,
+    "source": "https://hymnary.org/person/Runyan_WM (William Marion Runyan (b. Marion, NY, 1870; d. Pittsburg, KS, 1957))"
+  },
+  "William P. Mackay": {
+    "born": 1839,
+    "died": 1885,
+    "source": "https://hymnary.org/search?qu=hymnalNumber%3Arf1966%20in%3Apeople (Mackay. 1839 - 1885 Person Name: William P. Mackay); https://hymnary.org/person/Mackay_WP (born at Montrose, May 13, 1839)",
+    "correctName": "William Paton Mackay"
+  },
+  "William P. Merrill": {
+    "born": 1867,
+    "died": 1954,
+    "source": "https://hymnary.org/search?page=63&qu=topics%3AGospel%2BCall%20in%3Ainstances (Author: William P. Merrill, 1867-1954); https://hymnary.org/person/Merrill_William",
+    "correctName": "William Pierson Merrill"
+  },
+  "William R. Newell": {
+    "born": 1868,
+    "died": 1956,
+    "source": "https://hymnary.org/person/Newell_WilliamR (William Newell (1868-1956) was born in Savannah, OH)"
+  },
+  "William T. Sleeper": {
+    "born": 1819,
+    "died": 1904,
+    "source": "https://hymnary.org/person/Sleeper_WT (Born: February 9, 1819 ... Died: September 24, 1904)"
+  }
+}

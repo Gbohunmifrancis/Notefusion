@@ -1,0 +1,109 @@
+{
+  "title": "My Jesus Hath Done All Things Well",
+  "tune": "ernan",
+  "text": [
+    {
+      "name": "Samuel Medley",
+      "born": 1738,
+      "died": 1799,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "My Jesus Hath Done All Things Well in Tonic Solfa: the solfa line by line with the words, staff notation, all 10 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Samuel Medley, in print by 1920. The tune, ERNAN, is by Lowell Mason (1850). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Now, in a song of grate_-ful_ praise, To my dear Lord my_ voice_ I’ll_ raise; With all His saints I’ll join_ to_ tell: My Je-sus hath done_ all_ things_ well.",
+  "verses": [
+    {
+      "lines": [
+        "Now, in a song of grateful praise,",
+        "To my dear Lord my voice I’ll raise;",
+        "With all His saints I’ll join to tell:",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "All worlds His glorious pow'r confess,",
+        "His wisdom all His works express;",
+        "But oh! His love what tongue can tell?",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "How sov'reign, powerful and free",
+        "Hath been His love to sinful me!",
+        "He plucked me from the jaws of hell:",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "I spurned His grace, I broke His laws,",
+        "And then he undertook my cause;",
+        "To save me though I did rebel,",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "And since my soul hath known His love,",
+        "What blessings hath he made me prove!",
+        "Mercy which doth all praise excel,",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "Whene’er my Savior or my God,",
+        "Hath on me laid His gentle rod;",
+        "I know in all that hath befell,",
+        "That Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "Though many~a flaming fiery dart,",
+        "Attempt their level at my heart;",
+        "With this I all his rage repel:",
+        "My Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "Sometimes the Lord His face doth hide,",
+        "To make me pray, and kill my pride;",
+        "Yet on my heart it still doth dwell,",
+        "That Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "Soon I shall pass this vale of death,",
+        "And in His arms resign my breath:",
+        "Yet then my happy soul shall tell,",
+        "How Jesus hath done all things well."
+      ]
+    },
+    {
+      "lines": [
+        "When to bright regions I shall rise,",
+        "And join the anthem of the skies;",
+        "This grateful note shall ever swell,",
+        "My Jesus hath done all things well."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:MyJesusHathDoneAllThingsWell",
+  "textPublishedBy": true
+}

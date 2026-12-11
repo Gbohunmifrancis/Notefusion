@@ -1,0 +1,69 @@
+{
+  "title": "Take the World, but Give Me Jesus",
+  "tune": "abruzzo",
+  "text": [
+    {
+      "name": "Fanny Crosby",
+      "born": 1820,
+      "died": 1915,
+      "role": "Words (1879)"
+    }
+  ],
+  "textPublished": 1879,
+  "description": "Take the World, but Give Me Jesus in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Fanny Crosby, first published in 1879. The tune, ABRUZZO, is by John Robson Sweney (1879). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Take the world, but give me Je-sus, All its joys are but a name; But His love a-bid-eth ev-er, Through e-ter-nal years the same. Oh, the height and depth of mer-cy! Oh, the length and breadth of love! Oh, the full-ness of re-demp-tion, Pledge of end-less life a-bove!",
+  "verses": [
+    {
+      "lines": [
+        "Take the world, but give me Jesus,",
+        "All its joys are but a name;",
+        "But His love abideth ever,",
+        "Through eternal years the same."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, the height and depth of mercy!",
+        "Oh, the length and breadth of love!",
+        "Oh, the fullness of redemption,",
+        "Pledge of endless life above!"
+      ]
+    },
+    {
+      "lines": [
+        "Take the world, but give me Jesus,",
+        "Sweetest comfort of my soul;",
+        "With my Savior watching o’er me,",
+        "I can sing though billows roll."
+      ]
+    },
+    {
+      "lines": [
+        "Take the world, but give me Jesus,",
+        "Let me view His constant smile;",
+        "Then throughout my pilgrim journey",
+        "Light will cheer me all the while."
+      ]
+    },
+    {
+      "lines": [
+        "Take the world, but give me Jesus.",
+        "In His cross my trust shall be,",
+        "Till, with clearer, brighter vision,",
+        "Face to face my Lord I see."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TakeTheWorldButGiveMeJesus"
+}

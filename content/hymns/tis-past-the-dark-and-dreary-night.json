@@ -1,0 +1,76 @@
+{
+  "title": "'Tis Past, the Dark and Dreary Night",
+  "tune": "st-peter",
+  "text": [
+    {
+      "name": "Edward Denny",
+      "born": 1796,
+      "died": 1889,
+      "role": "Words (1858)"
+    }
+  ],
+  "textPublished": 1858,
+  "description": "'Tis Past, the Dark and Dreary Night in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edward Denny, first published in 1858. The tune, ST PETER, is by Alexander Robert Reinagle (1836). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "'Tis past, the dark and drear-y night: And, Lord, we hail Thee now, The Morn-ing Star, with-out a cloud Of sad-ness on Thy brow.",
+  "verses": [
+    {
+      "lines": [
+        "'Tis past, the dark and dreary night:",
+        "And, Lord, we hail Thee now,",
+        "The Morning Star, without a cloud",
+        "Of sadness on Thy brow."
+      ]
+    },
+    {
+      "lines": [
+        "Thy path on earth, the cross, the grave,",
+        "Thy sorrows all are o'er,",
+        "And, oh, sweet thought! Thine eye shall weep,",
+        "Thy heart shall break no more."
+      ]
+    },
+    {
+      "lines": [
+        "Deep were those sorrows, deeper still",
+        "The love that brought Thee low,",
+        "That bade the streams of life from Thee,",
+        "A lifeless victim, flow."
+      ]
+    },
+    {
+      "lines": [
+        "Drawn from Thy pierced and bleeding side,",
+        "That pure and cleansing flood",
+        "Speaks peace to ev'ry heart that knows",
+        "The virtues of Thy blood."
+      ]
+    },
+    {
+      "lines": [
+        "Yet 'tis not that we know the joy",
+        "Of cancelled sin alone,",
+        "But, happier far, Thy saints are called",
+        "To share Thy glorious throne."
+      ]
+    },
+    {
+      "lines": [
+        "Yes, when the storm of life is calmed,",
+        "The dreary desert past,",
+        "Our wayworn hearts shall find in Thee",
+        "Their full repose at last."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TisPastTheDarkAndDrearyNight"
+}

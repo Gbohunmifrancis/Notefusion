@@ -1,0 +1,24 @@
+{
+  "name": "CANTABRIA",
+  "music": [
+    {
+      "name": "John Marchant Whyte",
+      "born": 1850,
+      "died": 1927,
+      "role": "Music (1889)"
+    }
+  ],
+  "musicPublished": 1889,
+  "key": "Eb major",
+  "time": "3/2",
+  "tempo": 132,
+  "pickup": 3,
+  "lineBars": 2,
+  "melody": "Bb4:1 Bb4:1 Ab4:1 | G4:3 Ab4:1 Bb4:1 C5:1 | Bb4:3 Eb4:1 G4:1 Bb4:1 | Bb4:3 G4:1 G4:1 F4:1 | F4:3 G4:1 Ab4:1 Bb4:1 | C5:3 Eb5:1 D5:1 C5:1 | Bb4:3 Eb5:1 Eb5:1 G4:1 | Bb4:3 Eb4:1 G4:1 F4:1 | Eb4:3 G4:1 F4:1 Ab4:1 | Ab4:3 F4:1 Ab4:1 G4:1 | G4:3 Bb4:1 Bb4:1 G4:1 | G4:3 Eb4:1 G4:1 F4:1 | F4:3 G4:1 Ab4:1 Bb4:1 | C5:3 Eb5:1 D5:1 C5:1 | Bb4:3 Eb5:1 Eb5:1 G4:1 | Bb4:3 Eb4:1 G4:1 F4:1 | Eb4:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/c/Cantabria.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

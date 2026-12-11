@@ -1,0 +1,132 @@
+{
+  "title": "For the Bread and for the Wine",
+  "tune": "evelyn",
+  "text": [
+    {
+      "name": "Horatius Bonar",
+      "born": 1808,
+      "died": 1889,
+      "role": "Words (1872)"
+    }
+  ],
+  "textPublished": 1872,
+  "description": "For the Bread and for the Wine in Tonic Solfa: the solfa line by line with the words, staff notation, all 13 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Horatius Bonar, first published in 1872. The tune, EVELYN, is by Arthur Seymour Sullivan (1874). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "For the bread and for the wine, For the pledge that seals Him mine, For the words of love di-vine, We give Thee thanks, O Lord.",
+  "verses": [
+    {
+      "lines": [
+        "For the bread and for the wine,",
+        "For the pledge that seals Him mine,",
+        "For the words of love divine,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the body and the blood,",
+        "For the more than angels’ food,",
+        "For the boundless grace of God,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the chalice whence we sip",
+        "Moisture for the parchèd lip,",
+        "For the board of fellowship,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the feast of love and peace,",
+        "Bidding all our sorrows cease,",
+        "Earnest of the kingdom’s bliss,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the heav’nly presencebread,",
+        "On the golden table laid,",
+        "Blessèd banquet for us made,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the paschal lamb here giv’n,",
+        "For the loaf without the leav’n,",
+        "For the manna dropped from Heav’n,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "Only bread and only wine,",
+        "Yet to faith the solemn sign",
+        "Of the heav’nly and divine!",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the words that turn our eye",
+        "To the cross of Calvary,",
+        "Bidding us in faith draw nigh,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the words that fragrance breathe,",
+        "These poor symbols underneath,",
+        "Words that His own peace bequeath,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For the words that tell of home,",
+        "Pointing us beyond the tomb,",
+        "Do ye this until I come,",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "Till He come we take the bread,",
+        "Type of Him on whom we feed,",
+        "Him who liveth and was dead!",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "Till He come we take the cup;",
+        "As we at His table sup,",
+        "Eye and heart are lifted up!",
+        "We give Thee thanks, O Lord."
+      ]
+    },
+    {
+      "lines": [
+        "For that coming, here foreshown,",
+        "For that day to man unknown,",
+        "For the glory and the throne,",
+        "We give Thee thanks, O Lord."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ForTheBreadAndForTheWine"
+}

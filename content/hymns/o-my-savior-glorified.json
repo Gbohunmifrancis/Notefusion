@@ -1,0 +1,69 @@
+{
+  "title": "O My Savior, Glorified!",
+  "tune": "mozart-freehymns",
+  "text": [
+    {
+      "name": "F. C. Jennings",
+      "born": 1847,
+      "died": 1948,
+      "role": "Words (1912)"
+    }
+  ],
+  "textPublished": 1912,
+  "description": "O My Savior, Glorified! in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by F. C. Jennings, in print by 1912. The tune, MOZART, is by Wolfgang A. Mozart (1912). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O_ my Sav-ior, glo-ri-fied! Now_ the heav_-ens, o-pened_ wide, Show_ to faith's_ ex-ult-ant eye One_ in beau_-teous maj-es-ty.",
+  "verses": [
+    {
+      "lines": [
+        "O my Savior, glorified!",
+        "Now the heavens, opened wide,",
+        "Show to faith's exultant eye",
+        "One in beauteous majesty."
+      ]
+    },
+    {
+      "lines": [
+        "Worthy of the sweetest praise",
+        "That my ransomed heart can raise,",
+        "Is that Man in whom alone",
+        "God Himself is fully known."
+      ]
+    },
+    {
+      "lines": [
+        "For those clust'ring glories prove",
+        "That glad gospel, \"God is Love,\"",
+        "Whilst those wounds, in glory bright,",
+        "Voice the solemn, \"God is Light.\""
+      ]
+    },
+    {
+      "lines": [
+        "Hark, my soul! thy Savior sings;",
+        "Catch the joy that music brings;",
+        "And, with that sweet flood of song,",
+        "Pour thy whispering praise along."
+      ]
+    },
+    {
+      "lines": [
+        "O my Savior, glorified,",
+        "Turn my eye from all beside,",
+        "Let me but Thy beauty see;",
+        "Other light is dark to me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OMySaviorGlorified",
+  "textPublishedBy": true
+}

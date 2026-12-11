@@ -1,0 +1,68 @@
+{
+  "title": "Behold! a Spotless Victim Dies",
+  "tune": "dundee-french",
+  "text": [
+    {
+      "name": "Anonymous",
+      "traditional": true,
+      "role": "Words (1906)"
+    }
+  ],
+  "textPublished": 1906,
+  "description": "Behold! a Spotless Victim Dies in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are anonymous, in print by 1906. The tune, DUNDEE, is by Scottish Psalter (1615). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Be-hold! A spot-less Vic-tim dies, My Sure-ty on the tree; The Lamb of God, the Sac-ri-fice, He gave Him-self for me!",
+  "verses": [
+    {
+      "lines": [
+        "Behold! A spotless Victim dies,",
+        "My Surety on the tree;",
+        "The Lamb of God, the Sacrifice,",
+        "He gave Himself for me!"
+      ]
+    },
+    {
+      "lines": [
+        "Whatever curse was mine, He bore;",
+        "The wormwood and the gall,",
+        "There, in that lone mysterious hour,",
+        "My cup, He drained it all!"
+      ]
+    },
+    {
+      "lines": [
+        "Lord Jesus! Thou, and none beside,",
+        "It's bitterness could know,",
+        "Nor others tell Thy joy's full tide",
+        "That from that cup shall flow."
+      ]
+    },
+    {
+      "lines": [
+        "Thine is the joy, but yet 'tis mine.",
+        "'Tis ours as one with Thee;",
+        "My joy flows from that grief of Thine;",
+        "Thy death brings life to me!"
+      ]
+    },
+    {
+      "lines": [
+        "And while the ages roll along,",
+        "This shall my glory be;",
+        "And this the new and endless song,",
+        "Thy love to us, to me!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BeholdASpotlessVictimDies",
+  "textPublishedBy": true
+}

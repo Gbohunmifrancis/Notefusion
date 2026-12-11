@@ -1,0 +1,76 @@
+{
+  "title": "I’ve Found a Friend",
+  "tune": "friend",
+  "text": [
+    {
+      "name": "James Grindlay Small",
+      "born": 1817,
+      "died": 1888,
+      "role": "Words (1863)"
+    }
+  ],
+  "textPublished": 1863,
+  "description": "I’ve Found a Friend in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James Grindlay Small, first published in 1863. The tune, FRIEND, is by George Coles Stebbins (1878). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I’ve found a friend, O such a friend! He loved me ere I knew Him; He drew me with the_ cords of love, And thus He bound me to Him; And round my heart still close-ly twine Those ties which naught can sev-er, For I am His, and_ He is mine, For-ev-er and for-ev-er.",
+  "verses": [
+    {
+      "lines": [
+        "I’ve found a friend, O such a friend!",
+        "He loved me ere I knew Him;",
+        "He drew me with the cords of love,",
+        "And thus He bound me to Him;",
+        "And round my heart still closely twine",
+        "Those ties which naught can sever,",
+        "For I am His, and He is mine,",
+        "Forever and forever."
+      ]
+    },
+    {
+      "lines": [
+        "I’ve found a friend, O such a friend!",
+        "He bled, He died to save me;",
+        "And not alone the gift of life,",
+        "But His own self He gave me!",
+        "Naught that I have mine own I call,",
+        "I’ll hold it for the giver,",
+        "My heart, my strength, my life, my all",
+        "Are His, and His forever."
+      ]
+    },
+    {
+      "lines": [
+        "I’ve found a friend, O such a friend!",
+        "All pow'r to Him is given,",
+        "To guard me on my onward course,",
+        "And bring me safe to Heaven.",
+        "Th’eternal glories gleam afar,",
+        "To nerve my faint endeavor;",
+        "So now to watch, to work, to war,",
+        "And then to rest forever."
+      ]
+    },
+    {
+      "lines": [
+        "I’ve found a friend, O such a friend!",
+        "So kind and true and tender,",
+        "So wise a counselor and guide,",
+        "So mighty a defender!",
+        "From Him who loves me now so well",
+        "What pow'r my soul can sever?",
+        "Shall life or death, shall earth or hell?",
+        "No! I am His forever."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IveFoundAFriend"
+}

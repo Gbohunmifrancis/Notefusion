@@ -1,0 +1,64 @@
+{
+  "title": "All Will Be Well",
+  "tune": "evensong",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1846)"
+    }
+  ],
+  "textPublished": 1846,
+  "description": "All Will Be Well in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1846. The tune, EVENSONG, is by Thomas Bishop Southgate (1858). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Through the love of God our Sav-ior, All will be well; Free and change-less is His fa-vor, All, all is well. Pre-cious is the blood that healed us, Per-fect is the grace that sealed us, Strong the hand stretched forth to shield us, All must be well.",
+  "verses": [
+    {
+      "lines": [
+        "Through the love of God our Savior,",
+        "All will be well;",
+        "Free and changeless is His favor,",
+        "All, all is well.",
+        "Precious is the blood that healed us,",
+        "Perfect is the grace that sealed us,",
+        "Strong the hand stretched forth to shield us,",
+        "All must be well."
+      ]
+    },
+    {
+      "lines": [
+        "Though we pass through tribulation,",
+        "All will be well;",
+        "Ours is such a full salvation,",
+        "All, all is well.",
+        "Happy still in God confiding;",
+        "Fruitful, if in Christ abiding;",
+        "Holy, through the Spirit's guiding:",
+        "All must be well."
+      ]
+    },
+    {
+      "lines": [
+        "We expect a bright tomorrow;",
+        "All will be well.",
+        "Faith can sing through days of sorrow,",
+        "All, all is well.",
+        "On our Father's love relying,",
+        "Jesus ev'ry need supplying;",
+        "Or in living, or in dying,",
+        "All must be well."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:AllWillBeWell"
+}

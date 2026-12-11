@@ -1,0 +1,68 @@
+{
+  "title": "Unto the Hills Around Do I Lift Up",
+  "tune": "sandon",
+  "text": [
+    {
+      "name": "Duke of Argyll John Douglas Sutherland Campbell",
+      "born": 1845,
+      "died": 1914,
+      "role": "Words (1877)"
+    }
+  ],
+  "textPublished": 1877,
+  "description": "Unto the Hills Around Do I Lift Up in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Duke of Argyll John Douglas Sutherland Campbell, first published in 1877. The tune, SANDON, is by Charles Henry Purday (1857). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Un-to the hills a-round do I lift up My long-ing eyes O whence for me shall my sal-va-tion come, from whence a-rise? From God, the Lord, doth come my cer-tain aid, From God, the Lord, who Heav'n and earth hath made.",
+  "verses": [
+    {
+      "lines": [
+        "Unto the hills around do I lift up",
+        "My longing eyes",
+        "O whence for me shall my salvation come,",
+        "from whence arise?",
+        "From God, the Lord, doth come my certain aid,",
+        "From God, the Lord, who Heav'n and earth hath made."
+      ]
+    },
+    {
+      "lines": [
+        "He will not suffer that thy foot be moved:",
+        "Safe shalt thou be.",
+        "No careless slumber shall His eyelids close,",
+        "Who keepeth thee.",
+        "Behold, He sleepeth not, He slumb’reth ne’er,",
+        "Who keepeth Israel in His holy care."
+      ]
+    },
+    {
+      "lines": [
+        "Jehovah is Himself thy keeper true,",
+        "Thy changeless shade;",
+        "Jehovah thy defense on thy right hand",
+        "Himself hath made.",
+        "And thee no sun by day shall ever smite;",
+        "No moon shall harm thee in the silent night."
+      ]
+    },
+    {
+      "lines": [
+        "From ev'ry evil shall He keep thy soul,",
+        "From ev'ry sin;",
+        "Jehovah shall preserve thy going out,",
+        "Thy coming in.",
+        "Above thee watching, He whom we adore",
+        "Shall keep thee henceforth, yea, forevermore."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:UntoTheHillsAroundDoILiftUp"
+}

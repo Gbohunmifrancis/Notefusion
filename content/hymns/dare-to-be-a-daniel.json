@@ -1,0 +1,69 @@
+{
+  "title": "Dare to Be a Daniel",
+  "tune": "dare-to-be-a-daniel",
+  "text": [
+    {
+      "name": "Philip Paul Bliss",
+      "born": 1838,
+      "died": 1876,
+      "role": "Words (1873)"
+    }
+  ],
+  "textPublished": 1873,
+  "description": "Dare to Be a Daniel in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Philip Paul Bliss, first published in 1873. The tune, DARE TO BE ADANIEL, is by Philip Paul Bliss (1873). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Stand-ing by a pur-pose true, Heed-ing God’s com-mand, Hon-or them, the faith-ful few! All hail to Dan-iel’s band! Dare to be a Dan-iel, Dare to stand a-lone! Dare to have a pur-pose firm!_ Dare to make it known.",
+  "verses": [
+    {
+      "lines": [
+        "Standing by a purpose true,",
+        "Heeding God’s command,",
+        "Honor them, the faithful few!",
+        "All hail to Daniel’s band!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Dare to be a Daniel,",
+        "Dare to stand alone!",
+        "Dare to have a purpose firm!",
+        "Dare to make it known."
+      ]
+    },
+    {
+      "lines": [
+        "Many mighty men are lost",
+        "Daring not to stand,",
+        "Who for God had been a host",
+        "By joining Daniel’s band."
+      ]
+    },
+    {
+      "lines": [
+        "Many giants, great and tall,",
+        "Stalking through the land,",
+        "Headlong to the earth would fall,",
+        "If met by Daniel’s band."
+      ]
+    },
+    {
+      "lines": [
+        "Hold the Gospel banner high!",
+        "On to vict’ry grand!",
+        "Satan and his hosts defy,",
+        "And shout for Daniel’s band."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:DareToBeADaniel"
+}

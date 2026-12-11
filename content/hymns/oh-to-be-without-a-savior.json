@@ -1,0 +1,62 @@
+{
+  "title": "Oh to Be Without a Savior",
+  "tune": "out-of-christ",
+  "text": [
+    {
+      "name": "Frank Marion Davis",
+      "born": 1839,
+      "died": 1896,
+      "role": "Words (1892)"
+    }
+  ],
+  "textPublished": 1892,
+  "description": "Oh to Be Without a Savior in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frank Marion Davis, in print by 1892. The tune, OUT OF CHRIST, is by Frank Marion Davis (1892). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Out of Christ, with-out a Sav-ior, Oh, can it, can it be? Like a ship with-out a rud-der, On a wild and storm-y sea. Oh, to be with-out a Sav-ior, With no hope or ref-uge nigh! Can it be, Oh bless-èd Sav-ior, One with-out Thee dare to die?",
+  "verses": [
+    {
+      "lines": [
+        "Out of Christ, without a Savior,",
+        "Oh, can it, can it be?",
+        "Like a ship without a rudder,",
+        "On a wild and stormy sea."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Oh, to be without a Savior,",
+        "With no hope or refuge nigh!",
+        "Can it be, Oh blessèd Savior,",
+        "One without Thee dare to die?"
+      ]
+    },
+    {
+      "lines": [
+        "Out of Christ, without a Savior,",
+        "Lonely and dark the way,",
+        "With no light, no hope in Jesus,",
+        "Making bright the cheerless day."
+      ]
+    },
+    {
+      "lines": [
+        "Out of Christ, without a Savior,",
+        "No help or refuge nigh,",
+        "How can you, Oh friend and brother,",
+        "Dare to live or dare to die?"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OhToBeWithoutASavior",
+  "textPublishedBy": true
+}

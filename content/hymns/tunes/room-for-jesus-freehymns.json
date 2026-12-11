@@ -1,0 +1,24 @@
+{
+  "name": "ROOM FOR JESUS",
+  "music": [
+    {
+      "name": "Charlie C. Williams",
+      "born": 1852,
+      "died": 1882,
+      "role": "Music (1878)"
+    }
+  ],
+  "musicPublished": 1878,
+  "key": "C major",
+  "time": "4/4",
+  "tempo": 102,
+  "pickup": 0,
+  "lineBars": 2,
+  "melody": "G4:1.5 A4:.5 G4:.5 C5:.5 B4:.75 A4:.25 | A4:2 G4:2 | F4:1.5 E4:.5 F4:.5 G4:.5 A4:.75 G4:.25 | G4:2 E4:2 | G4:1.5 A4:.5 G4:.5 C5:.5 B4:.75 A4:.25 | A4:2 G4:1.5 G4:.5 | F4:1.5 E4:.5 F4:.5 G4:.5 A4:.75 B4:.25 | C5:4 | D5:1.5 D5:.5 D5:.5 D5:.5 E5:.75 D5:.25 | C5:2 G4:2 | A4:1.5 A4:.5 A4:.5 A4:.5 B4:.5 C5:.5 | D5:4 | E5:1.5 E5:.5 F5:.5 E5:.5 C5:.75 A4:.25 | G4:2 E4:2 | F4:1.5 A4:.5 G4:.5 C5:.5 B4:.75 B4:.25 | C5:4",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/r/RoomForJesus.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. The score gives no year for the tune; it was in print by 1950, the year of the book the score names. The tune's year (1878) was looked up: words: https://hymnary.org/text/son_of_god_twas_love_that_made_thee_die (earliest hymnal: Gospel Hymns, 1871, \"Son of God, 'twas love that made thee die\"); music: https://hymnary.org/tune/have_you_any_room_for_jesus_williams (tune ROOM FOR JESUS by C. C. Williams; earliest hymnal: Gospel Hymns No. 3, 1878). Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

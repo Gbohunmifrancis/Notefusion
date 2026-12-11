@@ -1,0 +1,69 @@
+{
+  "title": "Oh, the Peace Forever Flowing from",
+  "tune": "ovio",
+  "text": [
+    {
+      "name": "Adalbert Cecil",
+      "born": 1841,
+      "died": 1889,
+      "role": "Words (1894)"
+    }
+  ],
+  "textPublished": 1894,
+  "description": "Oh, the Peace Forever Flowing from in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Adalbert Cecil, in print by 1894. The tune, OVIO, is by Lowell Mason (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Oh, the peace for-ev-er flow-ing From God's thoughts of His own Son! Oh, the peace of sim-ply know-ing On the cross that all was done!",
+  "verses": [
+    {
+      "lines": [
+        "Oh, the peace forever flowing",
+        "From God's thoughts of His own Son!",
+        "Oh, the peace of simply knowing",
+        "On the cross that all was done!"
+      ]
+    },
+    {
+      "lines": [
+        "Peace with God! the blood in heaven",
+        "Speaks of pardon now to me:",
+        "Peace with God! the Lord is risen!",
+        "Righteousness now counts me free."
+      ]
+    },
+    {
+      "lines": [
+        "Peace with God is Christ in glory;",
+        "God is just and God is love;",
+        "Jesus died to tell the story,",
+        "Foes to bring to God above."
+      ]
+    },
+    {
+      "lines": [
+        "Now, free access to the Father,",
+        "Through the Christ of God, we have;",
+        "By the Spirit here abiding,",
+        "Promise of the Father's love."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus, Savior, we adore Thee!",
+        "Christ of God, Anointed Son!",
+        "We confess Thee, Lord of glory,",
+        "Fruits of vict'ry Thou hast won!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OhThePeaceForeverFlowing",
+  "textPublishedBy": true
+}

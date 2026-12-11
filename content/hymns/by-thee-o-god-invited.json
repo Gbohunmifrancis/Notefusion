@@ -1,0 +1,76 @@
+{
+  "title": "By Thee, O God, Invited",
+  "tune": "missionary-hymn",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "By Thee, O God, Invited in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1920. The tune, MISSIONARY HYMN, is by Lowell Mason (1823). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "By Thee, O God, in-vit-ed, We look un-to the Son,_ In whom Thy heart de-light-ed, Who all Thy will hath done; And by the one chief treas-ure Thy bos-om free_-ly gave,_ Thine own pure love we meas-ure, Thy will-ing mind to save.",
+  "verses": [
+    {
+      "lines": [
+        "By Thee, O God, invited,",
+        "We look unto the Son,",
+        "In whom Thy heart delighted,",
+        "Who all Thy will hath done;",
+        "And by the one chief treasure",
+        "Thy bosom freely gave,",
+        "Thine own pure love we measure,",
+        "Thy willing mind to save."
+      ]
+    },
+    {
+      "lines": [
+        "O God of mercy, Father!",
+        "The one unchanging claim,",
+        "The brightest hopes, we gather",
+        "From Christ’s most precious name:",
+        "What always sounds so sweetly",
+        "In Thine unwearied ear,",
+        "Has freed our souls completely",
+        "From all our guilt and fear."
+      ]
+    },
+    {
+      "lines": [
+        "The trembling sinner feareth",
+        "That God can ne’er forget;",
+        "But Christ’s full payment cleareth",
+        "His mem'ry of all debt.",
+        "When nought beside could free us,",
+        "Or set our souls at large,",
+        "Thy holy work Lord Jesus",
+        "Secured a full discharge."
+      ]
+    },
+    {
+      "lines": [
+        "No wrath God’s heart retaineth",
+        "To usward who believe;",
+        "No dread in ours remaineth",
+        "As we His love receive;",
+        "Returning sons He kisses,",
+        "And with His robe invests;",
+        "His perfect love dismisses",
+        "All terror from our breasts."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ByTheeOGodInvited"
+}

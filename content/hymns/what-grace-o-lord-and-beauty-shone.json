@@ -1,0 +1,68 @@
+{
+  "title": "What Grace, O Lord, and Beauty Shone",
+  "tune": "sawley",
+  "text": [
+    {
+      "name": "Edward Denny",
+      "born": 1796,
+      "died": 1889,
+      "role": "Words (1839)"
+    }
+  ],
+  "textPublished": 1839,
+  "description": "What Grace, O Lord, and Beauty Shone in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edward Denny, first published in 1839. The tune, SAWLEY, is by James Walch (1860). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "What grace, O Lord, and beau_-ty shone A-round Thy steps_ be-low! What pa-tient love was seen_ in all Thy life and death of woe!",
+  "verses": [
+    {
+      "lines": [
+        "What grace, O Lord, and beauty shone",
+        "Around Thy steps below!",
+        "What patient love was seen in all",
+        "Thy life and death of woe!"
+      ]
+    },
+    {
+      "lines": [
+        "Forever on Thy burdened heart",
+        "A weight of sorrow hung;",
+        "Yet no ungentle murm'ring word",
+        "Escaped Thy silent tongue."
+      ]
+    },
+    {
+      "lines": [
+        "Thy foes might hate, despise, revile,",
+        "Thy friends unfaithful prove;",
+        "Unwearied in forgiveness still,",
+        "Thy heart could only love."
+      ]
+    },
+    {
+      "lines": [
+        "Oh, give us hearts to love like Thee,",
+        "Like Thee, O Lord, to grieve",
+        "Far more for other's sins than all",
+        "The wrongs that we receive."
+      ]
+    },
+    {
+      "lines": [
+        "One with Thyself, may ev'ry eye",
+        "In us, Thy brethren, see",
+        "That gentleness and grace that spring",
+        "From union, Lord, with Thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhatGraceOLordAndBeautyShone"
+}

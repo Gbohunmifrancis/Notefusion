@@ -1,0 +1,24 @@
+{
+  "name": "HONEY IN THE ROCK",
+  "music": [
+    {
+      "name": "Frederick Arthur Graves",
+      "born": 1856,
+      "died": 1927,
+      "role": "Music (1895)"
+    }
+  ],
+  "musicPublished": 1895,
+  "key": "F major",
+  "time": "4/4",
+  "tempo": 120,
+  "pickup": 1,
+  "lineBars": 2,
+  "melody": "C4:.75 F4:.25 | A4:.25 A4:.75 A4:.75 G4:.25 F4:1 A4:1 | D5:1 C5:2 A4:.75 G4:.25 | F4:1 D5:.5 D5:.5 C5:1 A4:.5 A4:.5 | G4:3 C5:.75 Bb4:.25 | A4:1 Bb4:.5 Bb4:.5 C5:1 F5:1 | E5:1 D5:2 D5:1 | C5:.25 C5:.75 C5:.75 C5:.25 C5:1 E4:1 | F4:3 C5:.75 Bb4:.25 | A4:.25 A4:.75 A4:.75 A4:.25 A4:1 C5:1 | C5:.5 Bb4:1.5~ Bb4:1 Bb4:1 | Bb4:.25 Bb4:.75 Bb4:.75 Bb4:.25 D5:1 C5:1 | A4:3 C5:.75 Bb4:.25 | A4:1 A4:.75 A4:.25 Bb4:1 C5:1 | D5:.5 D5:1.5~ D5:1 D5:1 | C5:.25 C5:.75 C5:.75 C5:.25 C5:1 E4:1 | F4:3",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/h/HoneyInTheRock.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

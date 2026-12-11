@@ -1,0 +1,109 @@
+{
+  "title": "There Is a Name I Love to Hear",
+  "tune": "belmont",
+  "text": [
+    {
+      "name": "Frederick Whitfield",
+      "born": 1829,
+      "died": 1904,
+      "role": "Words (1885)"
+    }
+  ],
+  "textPublished": 1885,
+  "description": "There Is a Name I Love to Hear in Tonic Solfa: the solfa line by line with the words, staff notation, all 10 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Frederick Whitfield, first published in 1885. The tune, BELMONT, is by William Gardiner (1812). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "There is a name I love_ to hear, I love_ to speak_ its worth;_ It sounds like mu-sic in_ my ear, The sweet_-est name_ on earth.",
+  "verses": [
+    {
+      "lines": [
+        "There is a name I love to hear,",
+        "I love to speak its worth;",
+        "It sounds like music in my ear,",
+        "The sweetest name on earth."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O how I love Jesus,",
+        "O how I love Jesus,",
+        "O how I love Jesus,",
+        "Because He first loved me!"
+      ]
+    },
+    {
+      "lines": [
+        "It tells me of a Savior’s love,",
+        "Who died to set me free;",
+        "It tells me of His precious blood,",
+        "The sinner’s perfect plea."
+      ]
+    },
+    {
+      "lines": [
+        "It tells me of a Father’s smile",
+        "That beams upon His child;",
+        "It cheers me through this little while,",
+        "Through desert, waste, and wild."
+      ]
+    },
+    {
+      "lines": [
+        "It tells me what my Father hath",
+        "In store for ev'ry day,",
+        "And though I tread a darksome path,",
+        "Yields sunshine all the way."
+      ]
+    },
+    {
+      "lines": [
+        "It tells of One whose loving heart",
+        "Can feel my deepest woe;",
+        "Who in my sorrow bears a part,",
+        "That none can bear below."
+      ]
+    },
+    {
+      "lines": [
+        "It bids my trembling heart rejoice;",
+        "It dries each rising tear;",
+        "It tells me, in a still small voice,",
+        "To trust and never fear."
+      ]
+    },
+    {
+      "lines": [
+        "Jesus, the name I love so well,",
+        "The name I love to hear!",
+        "No saint on earth its worth can tell,",
+        "No heart conceive how dear."
+      ]
+    },
+    {
+      "lines": [
+        "This name shall shed its fragrance still",
+        "Along this thorny road,",
+        "Shall sweetly smooth the rugged hill",
+        "That leads me up to God."
+      ]
+    },
+    {
+      "lines": [
+        "And there, with all the bloodbought throng,",
+        "From sin and sorrow free,",
+        "I’ll sing the new eternal song",
+        "Of Jesus’ love to me."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ThereIsANameILoveToHear"
+}
