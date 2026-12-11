@@ -204,11 +204,14 @@ test("run: an import into a scratch copy — new hymn published, a words-only dr
 // ── The committed import ────────────────────────────────────────────────────
 const { hymns, allHymns } = loadAll({ includeDrafts: true });
 const published = hymns.filter((h) => !h.draft);
+/** The Open Hymnal's imports: named by their own file, with no "source:" prefix (freehymns:, watts:, …). */
+const ohp = (h) => h.importedFrom && !h.setByMetre && !h.importedFrom.includes(":");
 
 test("the import: well over a hundred published, every one unreviewed, with its source, licence and confidence", () => {
-  // The Open Hymnal's; words set by metre (import/watts.mjs) have a test of their own (watts.test.mjs).
-  const imported = allHymns.filter((h) => h.importedFrom && !h.setByMetre);
-  assert.ok(published.filter((h) => h.importedFrom && !h.setByMetre).length >= 150);
+  // The Open Hymnal's; words set by metre (import/watts.mjs) have a test of their own (watts.test.mjs), and the
+  // freehymns scores (import/freehymns.mjs) the test after this one.
+  const imported = allHymns.filter(ohp);
+  assert.ok(published.filter(ohp).length >= 150);
   for (const h of imported) {
     assert.equal(h.reviewed, false, h.slug);
     assert.equal(h.tuneData.reviewed, false, h.slug);
@@ -221,6 +224,17 @@ test("the import: well over a hundred published, every one unreviewed, with its 
   }
   const report = JSON.parse(fs.readFileSync(path.join(here, "..", "import", "ohp-report.json"), "utf8"));
   assert.equal(report.counts.published + report.counts.drafts, imported.length);
+});
+
+test("the freehymns import: every one unreviewed, with its source, the repository and a public-domain licence", () => {
+  const imported = allHymns.filter((h) => h.importedFrom?.startsWith("freehymns:"));
+  assert.ok(imported.length >= 100);
+  for (const h of imported) {
+    assert.equal(h.reviewed, false, h.slug);
+    assert.equal(h.source, "freehymns (the Cyber Hymnal's scores)", h.slug);
+    assert.equal(h.sourceUrl, "https://github.com/freehymns/hymns", h.slug);
+    assert.match(h.licence, /^Public domain/, h.slug);
+  }
 });
 
 test("the semiquaver hymns the half-beat grid could not show are published now", () => {
@@ -236,7 +250,7 @@ test("the semiquaver hymns the half-beat grid could not show are published now",
 });
 
 test("every imported hymn page shows the credit line, linking the source and the credits page", () => {
-  const sample = published.filter((h) => h.importedFrom && !h.setByMetre).slice(0, 12).concat(published.filter((h) => h.slug === "to-god-be-the-glory"));
+  const sample = published.filter(ohp).slice(0, 12).concat(published.filter((h) => h.slug === "to-god-be-the-glory"));
   for (const h of sample) {
     prepareHymn(h);
     const html = renderHymn(h, { hymns: published, posts: [] });

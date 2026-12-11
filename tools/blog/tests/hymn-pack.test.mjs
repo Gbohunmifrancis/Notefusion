@@ -80,16 +80,18 @@ test("packErrors catches a version file that disagrees with the pack", () => {
 test("the carols and the Halloween songs carry their occasions, for the app's season shelves", () => {
   const carols = pack.hymns.filter((h) => h.occasions?.includes("Christmas")).map((h) => h.slug).sort();
   assert.deepEqual(carols, [
+    "ah-lord-god-the-worlds-creator", "all-glory-be-to-god", "all-glory-to-god",
     "all-my-heart-this-night-rejoices", "all-praise-to-jesus-hallowed-name", "angels-from-the-realms-of-glory",
-    "angels-we-have-heard-on-high", "as-with-gladness-men-of-old", "away-in-a-manger", "christians-awake-salute-the-happy-morn",
+    "angels-in-bright-attire", "angels-we-have-heard-on-high", "as-with-gladness-men-of-old", "away-in-a-manger", "christ-is-born-and-heavn-rejoices", "christians-awake-salute-the-happy-morn",
     "come-your-hearts-and-voices-raising", "coventry-carol", "deck-the-halls", "far-far-away-on-judeas-plains",
-    "from-heaven-above-to-earth-i-come", "gabriels-message", "gentle-mary-laid-her-child", "god-rest-ye-merry-gentlemen",
+    "from-heaven-above-to-earth-i-come", "gabriels-message", "gentle-jesus-pure-and-holy", "gentle-mary-laid-her-child", "god-rest-ye-merry-gentlemen",
     "good-king-wenceslas", "hark-the-herald-angels-sing", "i-heard-the-bells-on-christmas-day", "in-the-bleak-midwinter",
-    "it-came-upon-a-midnight-clear", "joy-to-the-world", "let-our-gladness-have-no-end", "now-praise-we-christ-the-holy-one",
+    "it-came-upon-a-midnight-clear", "joy-to-the-world", "let-earth-and-heavn-combine", "let-our-gladness-have-no-end", "now-praise-we-christ-the-holy-one",
     "o-chief-of-cities-bethlehem", "o-come-all-ye-faithful", "o-holy-night", "o-little-town-of-bethlehem",
     "of-the-fathers-love-begotten-divinum-mysterium-isorythmic", "once-in-royal-davids-city", "see-amid-the-winters-snow",
     "silent-night", "sing-o-sing-this-blessed-morn", "songs-of-thankfulness-and-praise", "the-first-noel",
     "the-people-that-in-darkness-sat", "the-star-proclaims-the-king-is-here", "there-came-a-message-from-the-sky",
+    "theres-a-song-in-the-air",
     "to-jordan-came-our-lord-the-christ", "to-shepherds-as-they-watched-by-night", "we-three-kings", "what-child-is-this",
     "while-shepherds-watched-their-flocks", "within-the-fathers-house",
   ]);
