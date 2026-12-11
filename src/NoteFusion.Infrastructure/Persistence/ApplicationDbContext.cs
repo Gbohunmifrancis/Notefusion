@@ -37,6 +37,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     public DbSet<UserActivity> UserActivities => Set<UserActivity>();
     public DbSet<AccountDevice> AccountDevices => Set<AccountDevice>();
     public DbSet<SharedDeviceFlag> SharedDeviceFlags => Set<SharedDeviceFlag>();
+    public DbSet<AutoSuspension> AutoSuspensions => Set<AutoSuspension>();
     public DbSet<TranscriptionLog> TranscriptionLogs => Set<TranscriptionLog>();
     public DbSet<UserFeedback> UserFeedback => Set<UserFeedback>();
     public DbSet<FolderShare> FolderShares => Set<FolderShare>();

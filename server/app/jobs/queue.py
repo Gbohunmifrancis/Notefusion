@@ -54,6 +54,7 @@ from app.jobs.journal import JobJournal
 from app.jobs.progress import ProgressReporter
 from app.pipeline.transcriber import (KeyAlternative, LowConfidenceError, StageClock, TranscribedNote,
                                       TranscriptionResult, transcribe)
+from app.pipeline import vocal
 from app.pipeline.tuning import bound as tuned
 
 logger = logging.getLogger(__name__)
@@ -869,16 +870,17 @@ class JobQueue:
             chord_source = None
             if read_mode == "melody":
                 chord_source = backing if stem and backing.is_file() else wav
-            result = _timed_transcribe(
-                job, path, mode=read_mode, key_override=key, tempo_override=tempo,
-                time_signature=time_signature,
-                progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
-                # The fast lane drops the mixture guard, which a mixture with a band in it needs.
-                fast=job.priority == PRIORITY_HIGH and stem,
-                tempo_source=wav if stem else None,
-                audio_preview=audio_preview, harmony=harmony,
-                keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
-                lead_instrument=job.instruments and stem, lead_from_mix=job.instruments and not stem)
+            with vocal.heard_word_starts(_heard_starts(hearing) if read_mode == "melody" else None):
+                result = _timed_transcribe(
+                    job, path, mode=read_mode, key_override=key, tempo_override=tempo,
+                    time_signature=time_signature,
+                    progress=lambda fraction: setattr(job, "progress", 0.55 + 0.45 * fraction),
+                    # The fast lane drops the mixture guard, which a mixture with a band in it needs.
+                    fast=job.priority == PRIORITY_HIGH and stem,
+                    tempo_source=wav if stem else None,
+                    audio_preview=audio_preview, harmony=harmony,
+                    keyboard_transpose=keyboard_transpose, chord_source=chord_source, song_start=song_start,
+                    lead_instrument=job.instruments and stem, lead_from_mix=job.instruments and not stem)
             result.read_as_chords = read_mode == "chords" and mode != "chords"
             return result
 
@@ -1403,6 +1405,7 @@ def _second_sheet(job: Job, second: _SecondReading, ours: TranscriptionResult | 
             return None
         if key and ours is None:
             return None  # a key was given, and only our own reading writes notes in a given key
+        their = sheetsage_sheet.split_at_words(their, _word_starts(job))
         result = sheetsage_sheet.sheet(their, ours, audio_preview=audio_preview, keep_key=bool(key))
     except Exception as exc:  # noqa: BLE001 - the sheet stays our own
         logger.warning("Job %s: the second reading's sheet failed: %r", job.id[:8], exc)
@@ -1519,11 +1522,31 @@ def _seconds_of(path: Path) -> float:
     return float(soundfile.info(str(path)).duration)
 
 
+def _word_starts(job: Job) -> list[float]:
+    """When each of a written song's words starts (seconds), so a note held across two of them on one pitch is
+    written twice (``vocal.known_word_starts``); none for any other job, or an instrument's line."""
+    if not job.known_words or job.instruments:
+        return []
+    from app.pipeline import lyrics
+
+    return [word.start for line in lyrics.from_known(job.known_words) for word in line.words]
+
+
+def _heard_starts(hearing):
+    """When each word Whisper is hearing on a song's stem starts, for the notes to be cut at (``vocal.heard_word_starts``);
+    asked only once a held note needs them, so the notes wait for the words there and nowhere else.  None without a
+    hearing, or with ``NF_SONG_HEARD_CUTS=0``."""
+    if hearing is None or not settings.song_heard_cuts:
+        return None
+    return lambda: [word.start for line in hearing.lines() for word in line.words]
+
+
 def _timed_transcribe(job: Job, path: Path, progress, **options) -> TranscriptionResult:
     """``transcribe``, with the time each of its stages took (``StageClock``) added to the job's timings."""
     clock = StageClock(progress)
     try:
-        return transcribe(path, progress=clock, **options)
+        with vocal.known_word_starts(_word_starts(job)):
+            return transcribe(path, progress=clock, **options)
     finally:
         for name, ms in clock.ms().items():
             job.timings[name] = job.timings.get(name, 0.0) + ms / 1000.0

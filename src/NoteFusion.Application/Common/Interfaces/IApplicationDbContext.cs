@@ -51,6 +51,7 @@ public interface IApplicationDbContext
     DbSet<UserActivity> UserActivities { get; }
     DbSet<AccountDevice> AccountDevices { get; }
     DbSet<SharedDeviceFlag> SharedDeviceFlags { get; }
+    DbSet<AutoSuspension> AutoSuspensions { get; }
 
     /// <summary>Every transcription asked for, saved or not: what was sent and how it ended; the activity log.</summary>
     DbSet<TranscriptionLog> TranscriptionLogs { get; }

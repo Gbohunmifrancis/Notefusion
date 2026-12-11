@@ -557,7 +557,9 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   songs not run; most of what stays merged, a "ye ye" whose dips are no deeper than the note's other dips or are none, has
   no cue in level, flux or voicing; a learned cut model over 14 such measurements, `NF_SONG_CUT_MODEL=1`,
   `app/data/cut_model.json`, `python -m tests.accuracy.cut_model`, is built and off: it ranks dips held out at AUC 0.79
-  but keeps only 15 more of CSD dev's 744 repeats and moves no sheet, docs/ENGINE_ACCURACY_IDEAS.md),
+  but keeps only 15 more of CSD dev's 744 repeats and moves no sheet, docs/ENGINE_ACCURACY_IDEAS.md; Whisper's heard word starts cutting at a dip with an attack near them,
+  `vocal.heard_word_starts`, `NF_SONG_HEARD_CUTS=1`, is built and off: CSD test half repeats as one note 433 -> 362 of
+  1,035 but notes.f1 0.785 -> 0.787, as many stray notes, and the notes wait for the words),
   and its notes more than `GHOST_BELOW_SEMITONES` (15) under the line's median dropped before the scale fit (`vocal.drop_ghosts`:
   pyin on a sixth of the voice, or the band; no sung line in the song sets goes an octave under its median),
   and a run of at most 3 notes jumping more than `FOLD_FROM_SEMITONES` (10.5) away from the notes either side, both the
@@ -1888,6 +1890,18 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   account's `status`), with Suspend on each linked account and Suspend all (them and this one, one confirmation, the fresh
   unlock's minute) beside them.
   `SharedDeviceAlerts__Enabled=false` stops it. The privacy policy says so.
+  Automatic suspension (`Application/Admin/AutoSuspend/AutoSuspend.cs`, `AutoSuspendWorker`: rung as a same-device flag or
+  an account is saved (`Work.AutoSuspend`), else every minute; `AutoSuspend__*`, `__Enabled=false` off): a newer account
+  of a non-quiet same-device flag (`__SameDevice`), a newer account on an inbox an older one has (`__SameInbox`), one
+  account sending `__JobsPerAccount` (15) transcriptions in `__JobWindowMinutes` (10), and one device sending
+  `__JobsPerDevice` (15) from two accounts or more (every account on it but the oldest), within `__LookBackHours` (24);
+  never admins or team accounts (either side), a closed or suspended one, or one that has paid (a payment through, a
+  Google Play purchase), is Pro now (gift and choir seat included) or is in a choir (left to the alerts above). It is the
+  console's Suspend (refresh tokens revoked, `IUserAccessReset`), saved with an `AutoSuspension` row (`auto_suspensions`,
+  unique account + reason: once a reason, so one an admin lets back in stays in), and every admin's console and phone is
+  told at once ("Account suspended automatically", the account's page; `AutoSuspendCopy`, names left out where a phone
+  asks; more than 3 in a look one summary). The account page's suspended banner says why (`GET /api/admin/users/{id}/
+  auto-suspensions`). The privacy policy and terms §17 say so.
 - Founder outreach (`Application/Outreach`, `Infrastructure/Outreach`): an hourly worker writes customer-research
   notes from the founder (email with Reply-To the founder + a one-line push when a device is registered) to five
   segments in priority order — unpaid checkout ≥3 days old (and ≥2 days after `RemindAbandonedCheckouts`, which in
@@ -2004,7 +2018,7 @@ service. Reference coding patterns come from `Model-Carbon/SbzFarms`.
   one solo voice; Claude drafts the words when none are given and plans it (`MusicWriter`, `music-writer.md`; the plan
   built in code, `MusicPlanner`), `MusicWorker` (`MusicSteps`, each paid step claimed first, two at once) has ElevenLabs
   Music compose it (`ElevenLabsMusicClient` over `OutboundResilience.ElevenLabs`), and `SubmitWrittenSongCommand` reads it
-  as a song is read (the words sent as `known_words`, ElevenLabs' `words_timestamps`, which it returns only when asked: `with_timestamps`), so it is filed as a sheet with solfa, staff, SATB parts and the band
+  as a song is read (the words sent as `known_words`, ElevenLabs' `words_timestamps`, which it returns only when asked: `with_timestamps`; each word's start also cuts a note held across it on one pitch, ours by `vocal.known_word_starts` and the second reading's by `sheetsage_sheet.split_at_words`, so "ye ye" is two notes, not one stretched), so it is filed as a sheet with solfa, staff, SATB parts and the band
   kept as its backing. A groove: a percussion-only loop in a feel (`MusicPresets.GrooveFeels`, or custom words) fitted to a
   sheet's tempo in whole bars by the worker (`POST /v1/groove/fit`, `app/pipeline/groove.py`, 422 `groove_off_tempo`) and
   played under it (`POST|GET /api/library/{id}/groove`, one a sheet). A song's recording goes when its owner deletes its

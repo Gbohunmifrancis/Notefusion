@@ -556,6 +556,29 @@ def _chords_on(their: Line, ours):
     return moved or None
 
 
+#: The shortest part (beats, a sixteenth: their grid) a known word's start leaves either side of it when it cuts one of
+#: their notes.
+WORD_CUT_BEATS = 0.25
+
+
+def split_at_words(their: Line, starts: Sequence[float]) -> Line:
+    """``their`` with each note held across a known word's start (a written song's words, ``starts`` in seconds on the
+    recording's clock) cut there into two of the same pitch, on their sixteenth grid: their reading, like ours, writes
+    "ye ye" sung on one pitch as one long note when nothing in the sound dips between the two."""
+    if not starts or not their.notes or len(their.beat_times) < 2:
+        return their
+    beats = np.asarray(their.beat_times, dtype=float)
+    at = sorted({float(b) for b in np.round(_index_of(np.asarray(starts, dtype=float), beats) / WORD_CUT_BEATS)
+                 * WORD_CUT_BEATS})
+    out: list[tuple[float, float, int, float]] = []
+    for start, length, pitch, confidence in their.notes:
+        end = start + length
+        cuts = [b for b in at if start + WORD_CUT_BEATS - 1e-9 <= b <= end - WORD_CUT_BEATS + 1e-9]
+        bounds = [start, *cuts, end]
+        out.extend((a, b - a, pitch, confidence) for a, b in zip(bounds, bounds[1:]))
+    return their if len(out) == len(their.notes) else replace(their, notes=tuple(out))
+
+
 def sheet(their: Line, ours=None, audio_preview: bool = True, keep_key: bool = False):
     """The song's sheet with ``their`` notes and bars.  Everything else is what our own reading (``ours``)
     settled: the key and the question about it when ours asked one, the chords, how much is sung.  A line

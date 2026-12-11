@@ -176,6 +176,41 @@ def test_a_voice_alone_job_with_known_words_still_says_written(monkeypatch, tmp_
         q.shutdown(wait=True, timeout=2)
 
 
+def test_a_written_song_is_read_with_its_word_starts_and_another_job_without(monkeypatch, tmp_path):
+    # The note segmenter is told when each word starts, so "ye ye" held on one pitch is two notes, not one long one.
+    import time
+
+    from app.jobs import queue as queue_mod
+    from app.jobs.queue import JobQueue
+    from app.pipeline import vocal
+    from tests.test_free_part import _result
+
+    seen = []
+
+    def transcribe(path, **kw):
+        seen.append(vocal._word_starts.get())
+        return _result(with_words=False)
+
+    monkeypatch.setattr(queue_mod, "transcribe", transcribe)
+    monkeypatch.setattr(queue_mod, "_sounds_like_a_song", lambda *a: queue_mod.BAND_NONE)
+    monkeypatch.setattr(lyrics, "available", lambda: False)
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"RIFF")
+    q = JobQueue(workers=1, pro_lane_workers=0)
+    try:
+        jobs = [q.submit(audio, "melody", None, None,
+                         known_words=[w("[Chorus]", 0, 10), w("ye", 500, 800), w("ye,", 800, 1300)]),
+                q.submit(audio, "melody", None, None)]
+        deadline = time.monotonic() + 5
+        while any(q.get(j).status != "done" for j in jobs) and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert all(q.get(j).status == "done" for j in jobs)
+    finally:
+        q.shutdown(wait=True, timeout=2)
+    assert seen == [(0.5, 0.8), ()]
+    assert vocal._word_starts.get() == ()
+
+
 def test_known_words_skip_whisper_and_lrclib_and_say_written(monkeypatch):
     from app.jobs import queue as queue_mod
     from app.jobs.queue import Job
@@ -196,3 +231,17 @@ def test_known_words_skip_whisper_and_lrclib_and_say_written(monkeypatch):
     queue_mod._hear_words(job, None, result)
     assert result.words["source"] == "written"
     assert clients_syllabify(result.words["underlay"]) == ["Fa-", "ther", "for-", "give", "me", "_"]
+
+
+def test_a_songs_heard_words_are_offered_to_the_notes_unless_switched_off(monkeypatch):
+    from app.jobs import queue as queue_mod
+
+    class Hearing:
+        def lines(self):
+            return [lyrics.Line(0.5, 1.3, (lyrics.Word(0.5, 0.8, "ye", 0.9), lyrics.Word(0.8, 1.3, "ye", 0.9)))]
+
+    monkeypatch.setenv("NF_SONG_HEARD_CUTS", "1")
+    assert queue_mod._heard_starts(None) is None
+    assert queue_mod._heard_starts(Hearing())() == [0.5, 0.8]
+    monkeypatch.setenv("NF_SONG_HEARD_CUTS", "0")
+    assert queue_mod._heard_starts(Hearing()) is None

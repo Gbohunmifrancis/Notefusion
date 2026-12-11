@@ -457,3 +457,14 @@ class TestLead:
     def test_a_key_that_was_given_is_kept(self):
         their = fused.lead(_reading(pitches=self.OTHER), _ours())
         assert fused.sheet(their, _ours(key="G major"), audio_preview=False, keep_key=True).key == "G major"
+
+
+def test_a_known_word_start_cuts_their_held_note_in_two():
+    # Beats at 0.5 s (120 BPM): "ye" at 1.0 s and "ye" at 1.5 s, sung as one held G from beat 2 for two beats.
+    their = fused.Line(notes=((2.0, 2.0, 67, 1.0), (4.0, 1.0, 69, 0.8)), bpm=120.0, meter="4/4",
+                       beat_times=tuple(0.5 * i for i in range(8)))
+    split = fused.split_at_words(their, [1.0, 1.52])
+    assert split.notes == ((2.0, 1.0, 67, 1.0), (3.0, 1.0, 67, 1.0), (4.0, 1.0, 69, 0.8))
+    assert fused.split_at_words(their, []) is their
+    # A start on a note's own beat, or under a sixteenth from either end, cuts nothing.
+    assert fused.split_at_words(their, [1.0 + 0.5 * 0.0, 1.99, 2.5 - 0.05]).notes == their.notes

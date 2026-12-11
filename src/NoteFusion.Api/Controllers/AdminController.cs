@@ -228,6 +228,11 @@ public sealed class AdminController : ApiControllerBase
     public async Task<IActionResult> SameDevice(Guid id, CancellationToken ct)
         => HandleResult(await _sender.Send(new NoteFusion.Application.Admin.SharedDevices.GetSameDeviceAccountsQuery(id), ct));
 
+    /// <summary>Why the server suspended this account by itself (AutoSuspend), newest first; empty when it never did.</summary>
+    [HttpGet("users/{id:guid}/auto-suspensions")]
+    public async Task<IActionResult> AutoSuspensions(Guid id, CancellationToken ct)
+        => HandleResult(await _sender.Send(new NoteFusion.Application.Admin.AutoSuspend.GetAutoSuspensionsQuery(id), ct));
+
     /// <summary>An account's referrals: its code and whether it is frozen, who invited it, and the people it invited with their checks.</summary>
     [HttpGet("users/{id:guid}/referrals")]
     public async Task<IActionResult> Referrals(Guid id, CancellationToken ct)

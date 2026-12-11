@@ -1174,3 +1174,105 @@ def test_shipped_cut_model_loads_when_switched_on(monkeypatch):
     monkeypatch.setattr(vocal, "_CUT_MODEL", None)
     m = vocal._cut_model()
     assert m is not None and m["weights"].shape == (len(vocal.CUT_FEATURES),)
+
+
+# ── A written song's known word starts ─────────────────────────────────────────
+
+
+def _flat_span(n: int = 200) -> vocal.Contour:
+    """One held pitch at an even level: nothing in the sound says it was sung twice."""
+    return vocal.Contour(times=np.arange(n) * HOP_SEC, midi=np.full(n, 60.0), voiced_prob=np.ones(n), rms=np.ones(n),
+                         rms_fast=np.ones(n))
+
+
+def test_a_held_note_is_cut_where_a_known_word_starts():
+    c = _flat_span()
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # no word starts known: one note
+    with vocal.known_word_starts([c.times[0], c.times[100]]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+        assert vocal._split_on_valleys(c, 0, 200, song=False) == [(0, 100), (100, 200)]
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # and none once the block is left
+
+
+def test_a_known_word_start_snaps_to_the_dip_beside_it():
+    c = _dipped_span()  # dips at frame 100
+    with vocal.known_word_starts([c.times[100] - 0.03]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+
+
+def test_a_known_word_start_at_the_edge_or_off_pitch_cuts_nothing():
+    c = _flat_span()
+    with vocal.known_word_starts([c.times[2], c.times[198]]):  # within MIN_NOTE_SEC of the ends
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    midi = np.full(200, 60.0)
+    midi[100:] = 62.0  # a span that changes pitch is not cut into a part off its pitch
+    c = vocal.Contour(times=np.arange(200) * HOP_SEC, midi=midi, voiced_prob=np.ones(200), rms=np.ones(200),
+                      rms_fast=np.ones(200))
+    with vocal.known_word_starts([c.times[150]]):
+        parts = vocal._split_on_valleys(c, 0, 200, song=False)
+        assert parts == [(0, 200)]
+
+
+def test_clean_keeps_a_word_cut_apart():
+    # 5e re-joins what notates to the same pitch, but never across a cut 5d made on purpose.
+    c = vocal.smooth(_flat_span(300))
+    with vocal.known_word_starts([c.times[150]]):
+        notes = vocal.clean(c, [(0, 300)], song=True)
+    assert len(notes) == 2 and notes[0][1] == notes[1][0]
+
+
+def test_a_known_word_start_too_near_the_end_is_the_next_notes_own():
+    c = _flat_span()
+    room = int(vocal.ATTACK_ROOM_SEC / HOP_SEC)
+    with vocal.known_word_starts([c.times[200 - room + 1]]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    with vocal.known_word_starts([c.times[200 - room - 1]]):
+        assert len(vocal._split_on_valleys(c, 0, 200, song=True)) == 2
+
+
+# ── A song's heard word starts ─────────────────────────────────────────────────
+
+
+def _dip_with(onset_at: int | None, n: int = 200, at: int = 100) -> vocal.Contour:
+    """``_dipped_span`` with an onset strength track: a fresh attack at ``onset_at``, else none."""
+    c = _dipped_span(n, at)
+    onset = np.zeros(n)
+    if onset_at is not None:
+        onset[onset_at] = 2.5  # past ONSET_CUE_FLUX, short of the strong attack that cuts on its own
+    return vocal.Contour(c.times, c.midi, c.voiced_prob, c.rms, c.rms_fast, c.stable, onset=onset)
+
+
+def test_a_heard_word_start_cuts_at_the_dip_with_an_attack_near_it():
+    c = _dip_with(100)
+    assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]  # the rules alone leave it one note
+    early = c.times[100] - vocal.HEARD_WORD_LATE_SEC - 0.1  # Whisper's start, a tenth of a second out
+    with vocal.heard_word_starts(lambda: [early]):
+        assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 100), (100, 200)]
+
+
+def test_a_heard_word_start_without_a_dip_or_an_attack_cuts_nothing():
+    flat = _flat_span()
+    near_dip = _dip_with(None)  # a dip, but nothing starts there: a vibrato's ripple
+    for c in (flat, near_dip):
+        with vocal.heard_word_starts(lambda: [c.times[100] - vocal.HEARD_WORD_LATE_SEC]):
+            assert vocal._split_on_valleys(c, 0, 200, song=True) == [(0, 200)]
+    far = _dip_with(100)
+    with vocal.heard_word_starts(lambda: [far.times[100] - vocal.HEARD_WORD_LATE_SEC - 0.3]):  # too far from it
+        assert vocal._split_on_valleys(far, 0, 200, song=True) == [(0, 200)]
+
+
+def test_heard_word_starts_are_asked_for_once_and_only_when_needed():
+    asked = []
+
+    def provider():
+        asked.append(1)
+        return [1.0]
+
+    with vocal.heard_word_starts(provider):
+        assert asked == []  # nothing waits for the words until a held note needs them
+        c = _dip_with(100)
+        vocal._split_on_valleys(c, 0, 200, song=True)
+        vocal._split_on_valleys(c, 0, 200, song=True)
+    assert asked == [1]
+    with vocal.heard_word_starts(lambda: (_ for _ in ()).throw(RuntimeError("Whisper failed"))):
+        assert vocal._split_on_valleys(_dip_with(100), 0, 200, song=True) == [(0, 200)]

@@ -69,6 +69,13 @@ public static class DependencyInjection
         if (sharedDevices.Enabled)
             services.AddHostedService<Accounts.SharedDeviceWorker>();
         services.AddHostedService<Accounts.ReferralCountWorker>();
+        // Accounts suspended by themselves for a second account (device or inbox) or a flood of transcriptions, and every
+        // admin told at once. AutoSuspend__Enabled=false is off.
+        var autoSuspend = configuration.GetSection("AutoSuspend").Get<NoteFusion.Application.Admin.AutoSuspend.AutoSuspendSettings>()
+            ?? new NoteFusion.Application.Admin.AutoSuspend.AutoSuspendSettings();
+        services.AddSingleton(autoSuspend);
+        if (autoSuspend.Enabled)
+            services.AddHostedService<Accounts.AutoSuspendWorker>();
         services.AddPracticeModes(configuration);
         services.AddBlog(configuration);
         services.AddSentrySessions(configuration);
