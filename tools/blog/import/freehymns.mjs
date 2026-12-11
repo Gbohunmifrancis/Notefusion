@@ -17,9 +17,10 @@
 // What is added to those gates here, because the score is a transcription of someone else's, not an editor's own:
 //   - the file's own terms must read plain "Public Domain" (a copyright note, an arrangement credit or an
 //     "alt."/"Alterations"/"Revisions" note on the words keeps it out);
-//   - nobody is taken as dead before 1955 from a guess: a death year comes from the score's own "(1856–1932)", or from what
-//     our other pages already say of the same person; with no death year, work in print before 1850 is the rule the
-//     CCEH importer uses ("activeBy"); everyone else is left undated and the hymn is not imported;
+//   - nobody is taken as dead before 1955 from a guess: a death year comes from the score's own "(1856–1932)", from what
+//     our other pages already say of the same person, or from freehymns-dates.json (dates looked up by hand, each with the
+//     page it came from, as cceh-dates.json); with no death year, work in print before 1850 is the rule the CCEH importer
+//     uses ("activeBy"); everyone else is left undated and the hymn is not imported;
 //   - the tune must look like a tune: no repeats, D.C./D.S. or key change, an ending on the doh or la, and almost no
 //     note outside its key (a transcription slip shows as a stray accidental);
 //   - already on the site (same title, same first line) is never touched; a tune we hold note for note (same pitches
@@ -38,6 +39,22 @@ const HYMNS_DIR = path.join(CONTENT_DIR, "hymns");
 const TUNES_DIR = path.join(HYMNS_DIR, "tunes");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPORT_PATH = path.join(HERE, "freehymns-report.json");
+/**
+ * Dates looked up for people the scores name without them: {"Charles Austin Miles": {"born": 1868, "died": 1946,
+ * "source": "the page and the words the dates came from"}}, optionally "correctName" where the score misspells the name.
+ * Every entry needs a death year and its source; a work whose year does not fit the life is still refused (a namesake).
+ */
+export const DATES_PATH = path.join(HERE, "freehymns-dates.json");
+export function readCheckedDates(file = DATES_PATH) {
+  if (!fs.existsSync(file)) return {};
+  const data = readJson(file);
+  for (const [name, d] of Object.entries(data)) {
+    if (!Number.isInteger(d.died) || typeof d.source !== "string" || !d.source.trim()) throw new Error(`freehymns-dates.json: ${name} needs a "died" year and a "source"`);
+    if (d.born != null && !Number.isInteger(d.born)) throw new Error(`freehymns-dates.json: ${name}: "born" is a year`);
+    if (d.correctName != null && (typeof d.correctName !== "string" || !d.correctName.trim())) throw new Error(`freehymns-dates.json: ${name}: "correctName" is text`);
+  }
+  return data;
+}
 
 export const SOURCE_NAME = "freehymns (the Cyber Hymnal's scores)";
 export const SOURCE_REPO = "https://github.com/freehymns/hymns";
@@ -154,7 +171,7 @@ function datedPerson(p, known, byYear, undated) {
   }
   // A death year from our own pages is used only when the work's year fits that life (a namesake would not).
   const work = [p.year, byYear].filter(Number.isFinite);
-  if (k && k.died && !k.ambiguous && work.every((y) => y <= k.died + 3 && (!k.born || y >= k.born + 8))) return `${p.name} (${k.born || "?"}-${k.died})`;
+  if (k && k.died && !k.ambiguous && work.every((y) => y <= k.died + 3 && (!k.born || y >= k.born + 8))) return `${k.name || p.name} (${k.born || "?"}-${k.died})`;
   const early = [p.year, byYear, k && k.activeBy].filter(Number.isFinite).filter((y) => y < 1850);
   if (early.length && !(k && k.died)) return `${p.name} (active by ${Math.min(...early)})`;
   undated.add(p.name);
@@ -304,7 +321,7 @@ const firstLineKeys = (verses) => {
 /** A spelling-proof key ("Ev'ry"/"Every", "Ris'n"/"Risen", "Savior"/"Saviour"): the letters without vowels, so an elision does not hide a copy. */
 const skeleton = (t) => "§" + normalizeTitle(t).replace(/[aeiouy ]/g, "");
 
-export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir = HYMNS_DIR, tunesDir = TUNES_DIR, reportPath = REPORT_PATH, log = console.log }) {
+export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir = HYMNS_DIR, tunesDir = TUNES_DIR, reportPath = REPORT_PATH, log = console.log, checkedDates = readCheckedDates() }) {
   const musicFiles = new Map(walk(path.join(src, "music")).filter((f) => f.endsWith(".abc")).map((f) => [path.basename(f, ".abc").toLowerCase(), f]));
   const wordFiles = walk(path.join(src, "en")).filter((f) => f.endsWith(".txt")).sort();
   const hymnsOnSite = fs.readdirSync(hymnsDir).filter((f) => f.endsWith(".json")).map((f) => readJson(path.join(hymnsDir, f)));
@@ -316,6 +333,11 @@ export function runImport({ src, today, dryRun = false, max = Infinity, hymnsDir
   const pieces = path.join(CONTENT_DIR, "pieces");
   if (fs.existsSync(pieces)) for (const f of fs.readdirSync(pieces).filter((f) => f.endsWith(".json"))) { const p = readJson(path.join(pieces, f)); if (p.title) { have.add(normalizeTitle(p.title)); have.add(skeleton(p.title)); } }
   const known = knownPeople([hymnsDir, tunesDir]);
+  // Dates looked up by hand fill in only who our own pages do not date.
+  for (const [name, d] of Object.entries(checkedDates)) {
+    const k = normalizeTitle(name);
+    if (!known.get(k)?.died) known.set(k, { ...(known.get(k) || {}), born: d.born, died: d.died, ambiguous: false, ...(d.correctName ? { name: d.correctName } : {}) });
+  }
   // The same words under another title or another spelling: the first verses share most of their words.
   const wordSet = (lines) => new Set(normalizeTitle((lines || []).join(" ")).replace(/[aeiouy]/g, "").split(" ").filter((x) => x.length > 1));
   const verseSets = hymnsOnSite.filter((h) => h.verses && h.verses[0]).map((h) => ({ slug: h.title, set: wordSet(h.verses[0].lines) }));
