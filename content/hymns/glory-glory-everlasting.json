@@ -1,0 +1,58 @@
+{
+  "title": "Glory, Glory Everlasting",
+  "tune": "regent-square-freehymns",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1809)"
+    }
+  ],
+  "textPublished": 1809,
+  "description": "Glory, Glory Everlasting in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1809. The tune, REGENT SQUARE, is by Henry Thomas Smart (1867). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Glo-ry, glo-ry ev-er-last-ing, Be to Him who bore the cross, Who re-deemed our_ souls by tast-ing, Death, the death de_-served by us! Spread His glo-ry, Spread His glo-ry, Who re-deemed His peo-ple_ thus!",
+  "verses": [
+    {
+      "lines": [
+        "Glory, glory everlasting,",
+        "Be to Him who bore the cross,",
+        "Who redeemed our souls by tasting,",
+        "Death, the death deserved by us!",
+        "Spread His glory, Spread His glory,",
+        "Who redeemed His people thus!"
+      ]
+    },
+    {
+      "lines": [
+        "His is love, 'tis love unbounded,",
+        "Without measure, without end,",
+        "Human thought is here confounded,",
+        "'Tis too vast to comprehend!",
+        "Praise the Savior! Praise the Savior!",
+        "Magnify the sinner's Friend!"
+      ]
+    },
+    {
+      "lines": [
+        "While we hear the wondrous story",
+        "Of the Savior's cross and shame,",
+        "Sing we, \"Everlasting glory",
+        "Be to God and to the Lamb!\"",
+        "Hallelujah! Hallelujah!",
+        "Give ye glory to His name!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:GloryGloryEverlasting"
+}

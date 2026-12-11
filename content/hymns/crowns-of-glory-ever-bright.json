@@ -1,0 +1,70 @@
+{
+  "title": "Crowns of Glory, Ever Bright",
+  "tune": "mendelssohn",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1855)"
+    }
+  ],
+  "textPublished": 1855,
+  "description": "Crowns of Glory, Ever Bright in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1855. The tune, MENDELSSOHN, is by Felix Mendelssohn (1840). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Crowns of glo-ry, ev-er bright,_ Rest up-on the Vic-tor's head; Crowns of glo-ry are His right,_ His, who liv-eth and was dead. Je-sus fought and won the day;_ Such a fight was nev-er fought;_ Well His peo-ple now may say, See what_ God, our God, has wrought. Well His peo-ple now may say, See what_ God, our God, has wrought.",
+  "verses": [
+    {
+      "lines": [
+        "Crowns of glory, ever bright,",
+        "Rest upon the Victor's head;",
+        "Crowns of glory are His right,",
+        "His, who liveth and was dead.",
+        "Jesus fought and won the day;",
+        "Such a fight was never fought;",
+        "Well His people now may say,",
+        "See what God, our God, has wrought.",
+        "Well His people now may say,",
+        "See what God, our God, has wrought."
+      ]
+    },
+    {
+      "lines": [
+        "He subdued the pow'rs of hell;",
+        "In the fight He stood alone;",
+        "All His foes before Him fell,",
+        "By His single arm o'erthrown.",
+        "They did fall to rise no more;",
+        "Final is the foe's defeat:",
+        "Jesus triumphed by His pow'r,",
+        "And His triumph is complete.",
+        "Jesus triumphed by His pow'r,",
+        "And His triumph is complete."
+      ]
+    },
+    {
+      "lines": [
+        "His the fight, the arduous toil,",
+        "His the honors of the day;",
+        "His the glory and the spoil:",
+        "Jesus bears them all away!",
+        "Now proclaim His deeds afar;",
+        "Fill the world with His renown;",
+        "His alone the victor's car;",
+        "His the everlasting crown.",
+        "His alone the victor's car;",
+        "His the everlasting crown."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:CrownsOfGloryEverBright"
+}

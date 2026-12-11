@@ -1,0 +1,58 @@
+{
+  "title": "O Teach Us, Lord",
+  "tune": "sandon",
+  "text": [
+    {
+      "name": "James Boyd",
+      "born": 1851,
+      "died": 1936,
+      "role": "Words (1911)"
+    }
+  ],
+  "textPublished": 1911,
+  "description": "O Teach Us, Lord in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James Boyd, first published in 1911. The tune, SANDON, is by Charles Henry Purday (1857). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O teach us, Lord, Thy search-less love to know, Thou, who hast died. Be-fore our fee-ble faith, Lord Je-sus, show Thy hands and side; That our glad hearts, re-spon-sive un-to Thine, May wake with all the pow'r of love di-vine.",
+  "verses": [
+    {
+      "lines": [
+        "O teach us, Lord, Thy searchless love to know,",
+        "Thou, who hast died.",
+        "Before our feeble faith, Lord Jesus, show",
+        "Thy hands and side;",
+        "That our glad hearts, responsive unto Thine,",
+        "May wake with all the pow'r of love divine."
+      ]
+    },
+    {
+      "lines": [
+        "Thy death has brought to light the Father's heart,",
+        "And ours has won;",
+        "And now we contemplate Thee as Thou art,",
+        "God's glorious Son!",
+        "And know that we are loved with that great love,",
+        "That rests on Thee in those bright courts above."
+      ]
+    },
+    {
+      "lines": [
+        "Thy flesh is meat, Thy blood, blest Savior, shed,",
+        "Is drink indeed;",
+        "On Thee, the true, the heav'nly, living Bread,",
+        "Our souls would feed,",
+        "And live with Thee in life's eternal home,",
+        "Where sin, nor want, nor woe, nor death can come."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OTeachUsLord"
+}

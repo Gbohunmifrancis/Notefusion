@@ -1,0 +1,76 @@
+{
+  "title": "Hark! Ten Thousand Voices Crying",
+  "tune": "stuttgart",
+  "text": [
+    {
+      "name": "John N. Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1835)"
+    }
+  ],
+  "textPublished": 1835,
+  "description": "Hark! Ten Thousand Voices Crying in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John N. Darby, first published in 1835. The tune, STUTTGART, is by Christian Friedrich Witt (1715). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Hark! ten thou-sand voic-es cry-ing, \"Lamb of God!\" with one ac-cord; Thou-sand thou-sand saints re-ply-ing, Wake at once the ech-oing chord.",
+  "verses": [
+    {
+      "lines": [
+        "Hark! ten thousand voices crying,",
+        "\"Lamb of God!\" with one accord;",
+        "Thousand thousand saints replying,",
+        "Wake at once the echoing chord."
+      ]
+    },
+    {
+      "lines": [
+        "\"Praise the Lamb!\" the chorus waking,",
+        "All in heav'n together throng;",
+        "Loud and far each tongue partaking",
+        "Rolls around the endless song."
+      ]
+    },
+    {
+      "lines": [
+        "Grateful incense is, ascending",
+        "Ever to the Father's throne;",
+        "Ev'ry knee to Jesus bending,",
+        "All the mind in heav'n is one."
+      ]
+    },
+    {
+      "lines": [
+        "All the Father's counsels claiming",
+        "Equal honors to the Son,",
+        "All the Son's effulgence beaming,",
+        "Makes the Father's glory known."
+      ]
+    },
+    {
+      "lines": [
+        "By the Spirit all pervading,",
+        "Hosts unnumbered round the Lamb,",
+        "Crowned with light and joy unfading,",
+        "Hail Him as the great \"I AM.\""
+      ]
+    },
+    {
+      "lines": [
+        "Joyful now the new creation",
+        "Rests in undisturbed repose,",
+        "Blest in Jesus' full salvation,",
+        "Sorrow now nor bondage knows."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HarkTenThousandVoicesCrying"
+}

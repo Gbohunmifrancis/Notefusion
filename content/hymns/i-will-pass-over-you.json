@@ -1,0 +1,77 @@
+{
+  "title": "I Will Pass Over You",
+  "tune": "i-will-pass-over-you",
+  "text": [
+    {
+      "name": "Daniel W. Whittle",
+      "born": 1840,
+      "died": 1901,
+      "role": "Words (1891)"
+    }
+  ],
+  "textPublished": 1891,
+  "description": "I Will Pass Over You in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Daniel W. Whittle, first published in 1891. The tune, I WILL PASS OVER YOU, is by James McGranahan (1891). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "When God of old the way of life Would teach to all His own, He placed them safe be-yond the reach Of death, by blood a-lone. It is His Word, God’s pre-cious Word, It stands for-ev-er true; When I the Lord, shall see the blood, I will pass o-ver you.",
+  "verses": [
+    {
+      "lines": [
+        "When God of old the way of life",
+        "Would teach to all His own,",
+        "He placed them safe beyond the reach",
+        "Of death, by blood alone."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "It is His Word, God’s precious Word,",
+        "It stands forever true;",
+        "When I the Lord, shall see the blood,",
+        "I will pass over you."
+      ]
+    },
+    {
+      "lines": [
+        "By Christ, the sinless Lamb of God,",
+        "The precious blood was shed,",
+        "When He fulfilled God’s holy Word,",
+        "And suffered in our stead."
+      ]
+    },
+    {
+      "lines": [
+        "O soul, for thee salvation thus",
+        "By God is freely giv’n;",
+        "The blood of Christ atones for sin,",
+        "And makes us meet for Heav’n."
+      ]
+    },
+    {
+      "lines": [
+        "The wrath of God that was our due,",
+        "Upon the Lamb was laid;",
+        "And by the shedding of His blood,",
+        "The debt for us was paid."
+      ]
+    },
+    {
+      "lines": [
+        "How calm the Judgment hour shall pass",
+        "To all who do obey",
+        "The Word of God, and trust the blood,",
+        "And make that Word their stay!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:IWillPassOverYou"
+}

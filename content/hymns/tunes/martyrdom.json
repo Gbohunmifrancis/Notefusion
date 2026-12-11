@@ -1,0 +1,23 @@
+{
+  "name": "MARTYRDOM",
+  "music": [
+    {
+      "name": "Hugh Wilson",
+      "activeBy": 1800,
+      "role": "Music (1800)"
+    }
+  ],
+  "musicPublished": 1800,
+  "key": "G major",
+  "time": "3/4",
+  "tempo": 100,
+  "pickup": 1,
+  "lineBars": 4,
+  "melody": "D4:1 | G4:2 E4:1 | D4:2 G4:.5 A4:.5 | B4:2 A4:1 | G4:2 B4:1 | D5:2 B4:.5 A4:.5 | G4:2 B4:1 | A4:3~ | A4:2 D5:1 | B4:2 A4:1 | G4:2 B4:1 | C5:2 B4:1 | A4:2 B4:1 | D4:1 E4:1 G4:.5 A4:.5 | B4:2 A4:1 | G4:3~ | G4:2",
+  "reviewed": false,
+  "confidence": "imported, unchecked: every automatic check passed",
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "reviewNotes": "Imported from the freehymns data set's ABC score of the Cyber Hymnal's transcription (music/m/Martyrdom.abc); check the notes against a hymn book you trust, then set \"reviewed\": true. Line breaks in the words are worked out from the syllables and punctuation; check them against a hymn book."
+}

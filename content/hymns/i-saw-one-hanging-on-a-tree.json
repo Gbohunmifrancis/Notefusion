@@ -1,0 +1,69 @@
+{
+  "title": "I Saw One Hanging on a Tree",
+  "tune": "canberra",
+  "text": [
+    {
+      "name": "John Newton",
+      "born": 1725,
+      "died": 1807,
+      "role": "Words (1779)"
+    }
+  ],
+  "textPublished": 1779,
+  "description": "I Saw One Hanging on a Tree in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Newton, first published in 1779. The tune, CANBERRA, is by Edwin Othello Excell (1917). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "I saw One hang-ing on a tree, In ag-o-ny and blood, Who fixed His lan-guid eyes on me, As near His cross I stood. O, can it be, up-on a tree, The Sav-ior died for me? My soul is thrilled, my heart is filled, To think He died for me!",
+  "verses": [
+    {
+      "lines": [
+        "I saw One hanging on a tree,",
+        "In agony and blood,",
+        "Who fixed His languid eyes on me,",
+        "As near His cross I stood."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "O, can it be, upon a tree,",
+        "The Savior died for me?",
+        "My soul is thrilled, my heart is filled,",
+        "To think He died for me!"
+      ]
+    },
+    {
+      "lines": [
+        "Sure, never to my latest breath,",
+        "Can I forget that look;",
+        "It seemed to charge me with His death,",
+        "Though not a word He spoke."
+      ]
+    },
+    {
+      "lines": [
+        "My conscience felt and owned the guilt,",
+        "And plunged me in despair,",
+        "I saw my sins His blood had spilt,",
+        "And helped to nail Him there."
+      ]
+    },
+    {
+      "lines": [
+        "A second look He gave, which said,",
+        "I freely all forgive;",
+        "This blood is for thy ransom paid;",
+        "I die that thou mayst live."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:ISawOneHangingOnATree"
+}

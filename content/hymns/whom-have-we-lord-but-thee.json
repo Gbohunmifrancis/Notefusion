@@ -1,0 +1,68 @@
+{
+  "title": "Whom Have We, Lord, but Thee",
+  "tune": "trentham",
+  "text": [
+    {
+      "name": "Mary Bowley Peters",
+      "born": 1813,
+      "died": 1856,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "Whom Have We, Lord, but Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Mary Bowley Peters, first published in 1920. The tune, TRENTHAM, is by Robert Jackson (1888). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Whom have we, Lord, but Thee, Soul thirst to sat-is-fy? Ex-haust-less spring! The wa-ters free! All oth_-er streams are dry.",
+  "verses": [
+    {
+      "lines": [
+        "Whom have we, Lord, but Thee,",
+        "Soul thirst to satisfy?",
+        "Exhaustless spring! The waters free!",
+        "All other streams are dry."
+      ]
+    },
+    {
+      "lines": [
+        "Our hearts by Thee are set",
+        "On brighter things above;",
+        "Strange that we ever should forget",
+        "Thine own most faithful love."
+      ]
+    },
+    {
+      "lines": [
+        "Yet oft we credit not",
+        "That Thou dost give as God,",
+        "Though well we know our happy lot",
+        "In trusting to Thy blood."
+      ]
+    },
+    {
+      "lines": [
+        "None like the ransomed host",
+        "That precious blood have known;",
+        "Redemption gives faith's holy boast",
+        "To draw so near the throne."
+      ]
+    },
+    {
+      "lines": [
+        "Higher and higher yet!",
+        "Pleading that same lifeblood,",
+        "We rise assured our need is met",
+        "In Thee and Abba God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WhomHaveWeLordButThee"
+}

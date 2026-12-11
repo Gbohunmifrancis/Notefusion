@@ -1,0 +1,52 @@
+{
+  "title": "Father, We Commend Our Spirits",
+  "tune": "vesper-hymn",
+  "text": [
+    {
+      "name": "Dorothy A. Thrupp",
+      "born": 1779,
+      "died": 1847,
+      "role": "Words (1866)"
+    }
+  ],
+  "textPublished": 1866,
+  "description": "Father, We Commend Our Spirits in Tonic Solfa: the solfa line by line with the words, staff notation, all 2 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Dorothy A. Thrupp, first published in 1866. The tune, VESPER HYMN, is by John A. Stevenson (1818). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Fa-ther, we com-mend our spir-its To Thy love, in Je-sus' name, Love which His a-ton-ing mer-its Give us con-fi-dence to claim. Oh how sweet, how real a pleas-ure Flows from love so full and free! 'Tis a vast ex-haust-less treas-ure, Sav-ior, we pos_-sess in Thee!",
+  "verses": [
+    {
+      "lines": [
+        "Father, we commend our spirits",
+        "To Thy love, in Jesus' name,",
+        "Love which His atoning merits",
+        "Give us confidence to claim.",
+        "Oh how sweet, how real a pleasure",
+        "Flows from love so full and free!",
+        "'Tis a vast exhaustless treasure,",
+        "Savior, we possess in Thee!"
+      ]
+    },
+    {
+      "lines": [
+        "From the world and its confusion,",
+        "Here we turn and find our rest,",
+        "From its care and its delusion,",
+        "Turn to Thee, in whom we're blest.",
+        "By the Holy Ghost anointed,",
+        "May we do the Father's will,",
+        "Walk the path by Him appointed,",
+        "All His pleasure to fulfill."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:FatherWeCommendOurSpirits"
+}

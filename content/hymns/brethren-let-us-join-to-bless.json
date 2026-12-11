@@ -1,0 +1,68 @@
+{
+  "title": "Brethren, Let Us Join to Bless",
+  "tune": "innocents",
+  "text": [
+    {
+      "name": "John Cennick",
+      "born": 1718,
+      "died": 1755,
+      "role": "Words (1790)"
+    }
+  ],
+  "textPublished": 1790,
+  "description": "Brethren, Let Us Join to Bless in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Cennick, first published in 1790. The tune, INNOCENTS, is by George F. Handel (1728). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Breth-ren, let us join to bless Je-sus Christ, our joy and peace He, who bowed His head so low Un-der-neath our load of woe.",
+  "verses": [
+    {
+      "lines": [
+        "Brethren, let us join to bless",
+        "Jesus Christ, our joy and peace",
+        "He, who bowed His head so low",
+        "Underneath our load of woe."
+      ]
+    },
+    {
+      "lines": [
+        "His the curse, the wounds, the gall,",
+        "His the stripes: He bore them all;",
+        "His the dying and the pain",
+        "When our sins He did sustain."
+      ]
+    },
+    {
+      "lines": [
+        "He, th'accepted Sacrifice,",
+        "From the vanquished grave did rise;",
+        "Free Himself, He set us free",
+        "In His perfect liberty."
+      ]
+    },
+    {
+      "lines": [
+        "Ransomed now, accepted, free,",
+        "Safe from judgment, Lord, in Thee,",
+        "We rejoice that God can bless",
+        "All who do Thy name confess."
+      ]
+    },
+    {
+      "lines": [
+        "Praise our God who willed it thus;",
+        "Praise the Lamb who died for us;",
+        "Praise the Father, through the Son,",
+        "Who so vast a work hath done!"
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BrethrenLetUsJoinToBless"
+}

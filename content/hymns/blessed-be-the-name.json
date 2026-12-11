@@ -1,0 +1,71 @@
+{
+  "title": "Blessèd Be the Name",
+  "tune": "blessed-be-the-name",
+  "text": [
+    {
+      "name": "William H. Clark",
+      "born": 1854,
+      "died": 1925,
+      "role": "Words (1888)"
+    }
+  ],
+  "textPublished": 1888,
+  "description": "Blessèd Be the Name in Tonic Solfa: the solfa line by line with the words, staff notation, all 5 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William H. Clark, first published in 1888. The tune, BLESSED BE THE NAME, is by Ralph E. Hudson (1887). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "All praise to Him who reigns a-bove In maj-es-ty su-preme, Who gave His Son for man to die, That He might man re-deem! Bless-èd be the name! Bless-èd be the name! Bless-èd be the name of the Lord! Bless-èd be the name! Bless-èd be the name! Bless-èd be the name of the Lord!",
+  "verses": [
+    {
+      "lines": [
+        "All praise to Him who reigns above",
+        "In majesty supreme,",
+        "Who gave His Son for man to die,",
+        "That He might man redeem!"
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "Blessèd be the name!",
+        "Blessèd be the name!",
+        "Blessèd be the name of the Lord!",
+        "Blessèd be the name!",
+        "Blessèd be the name!",
+        "Blessèd be the name of the Lord!"
+      ]
+    },
+    {
+      "lines": [
+        "His name above all names shall stand,",
+        "Exalted more and more,",
+        "At God the Father’s own right hand,",
+        "Where angel hosts adore."
+      ]
+    },
+    {
+      "lines": [
+        "Redeemer, Savior, friend of man",
+        "Once ruined by the fall,",
+        "Thou hast devised salvation’s plan,",
+        "For Thou hast died for all."
+      ]
+    },
+    {
+      "lines": [
+        "His name shall be the counselor,",
+        "The mighty Prince of Peace,",
+        "Of all earth’s kingdoms conqueror,",
+        "Whose reign shall never cease."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:BlessedBeTheName"
+}

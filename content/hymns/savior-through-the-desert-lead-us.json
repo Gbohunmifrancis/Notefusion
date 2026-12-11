@@ -1,0 +1,64 @@
+{
+  "title": "Savior, Through the Desert Lead Us",
+  "tune": "bradbury",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1849)"
+    }
+  ],
+  "textPublished": 1849,
+  "description": "Savior, Through the Desert Lead Us in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1849. The tune, BRADBURY, is by William Batchelder Bradbury (1859). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Sav-ior, through the de-sert lead_ us,_ With-out Thee we can-not go; Thou from cru-el chains hast freed_ us,_ Thou hast laid the tyr-ant low: Let Thy pres-ence, Let Thy pres-ence, Cheer us all our jour-ney through. Let Thy pres-ence, Let Thy pres-ence, Cheer us all our jour-ney through.",
+  "verses": [
+    {
+      "lines": [
+        "Savior, through the desert lead us,",
+        "Without Thee we cannot go;",
+        "Thou from cruel chains hast freed us,",
+        "Thou hast laid the tyrant low:",
+        "Let Thy presence, Let Thy presence,",
+        "Cheer us all our journey through.",
+        "Let Thy presence, Let Thy presence,",
+        "Cheer us all our journey through."
+      ]
+    },
+    {
+      "lines": [
+        "With a price Thy love has bought us:",
+        "(Savior, what a love is thine!)",
+        "Hitherto Thy pow'r has brought us;",
+        "(pow'r and love in Thee combine;)",
+        "Lord of glory, Lord of glory,",
+        "Ever on thine Israel shine.",
+        "Lord of glory, Lord of glory,",
+        "Ever on thine Israel shine."
+      ]
+    },
+    {
+      "lines": [
+        "Through a desert waste and cheerless,",
+        "Though our destined journey lie,",
+        "Rendered by Thy presence fearless,",
+        "We may ev'ry foe defy;",
+        "Nought shall move us, Nought shall move us,",
+        "While we see our Savior nigh.",
+        "Nought shall move us, Nought shall move us,",
+        "While we see our Savior nigh."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:SaviorThroughTheDesertLeadUs"
+}

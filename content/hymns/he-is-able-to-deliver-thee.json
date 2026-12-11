@@ -1,0 +1,61 @@
+{
+  "title": "He Is Able to Deliver Thee",
+  "tune": "he-is-able-to-deliver-thee",
+  "text": [
+    {
+      "name": "William Augustine Ogden",
+      "born": 1841,
+      "died": 1897,
+      "role": "Words (1887)"
+    }
+  ],
+  "textPublished": 1887,
+  "description": "He Is Able to Deliver Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by William Augustine Ogden, first published in 1887. The tune, HE IS ABLE TO DELIVER THEE, is by William Augustine Ogden (1887). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "’Tis the grand-est theme through the ag-es rung; ’Tis the grand-est theme for a mor-tal tongue; ’Tis the grand-est theme that the world e’er sung,_ Our_ God is a-ble to de-liv-er thee. He is a-ble to de-liv-er thee, He is a-ble to de-liv-er thee; Though by sin op-pressed, go to Him for rest;_ Our_ God is a-ble to de-liv-er thee.",
+  "verses": [
+    {
+      "lines": [
+        "’Tis the grandest theme through the ages rung;",
+        "’Tis the grandest theme for a mortal tongue;",
+        "’Tis the grandest theme that the world e’er sung,",
+        "Our God is able to deliver thee."
+      ]
+    },
+    {
+      "label": "Refrain",
+      "lines": [
+        "He is able to deliver thee,",
+        "He is able to deliver thee;",
+        "Though by sin oppressed, go to Him for rest;",
+        "Our God is able to deliver thee."
+      ]
+    },
+    {
+      "lines": [
+        "’Tis the grandest theme in the earth or main;",
+        "’Tis the grandest theme for a mortal strain;",
+        "’Tis the grandest theme, tell the world again,",
+        "Our God is able to deliver thee."
+      ]
+    },
+    {
+      "lines": [
+        "’Tis the grandest theme, let the tidings roll,",
+        "To the guilty heart, to the sinful soul;",
+        "Look to God in faith, He will make thee whole,",
+        "Our God is able to deliver thee."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:HeIsAbleToDeliverThee"
+}

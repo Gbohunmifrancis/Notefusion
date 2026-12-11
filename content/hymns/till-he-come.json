@@ -1,0 +1,68 @@
+{
+  "title": "\"Till He Come!\"",
+  "tune": "wells",
+  "text": [
+    {
+      "name": "Edward H. Bickersteth",
+      "born": 1825,
+      "died": 1906,
+      "role": "Words (1862)"
+    }
+  ],
+  "textPublished": 1862,
+  "description": "\"Till He Come!\" in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Edward H. Bickersteth, first published in 1862. The tune, WELLS, is by Dimitri Stepanovich Bortniansky (1822). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "\"Till_ He come!\" O let_ the words Lin_-ger on the trem_-bling chords; Let_ the \"lit-tle while\"_ be-tween In_ their gold-en light_ be seen; Let us think how heav'n_ and home_ Lie_ be-yond that \"Till He come!\"",
+  "verses": [
+    {
+      "lines": [
+        "\"Till He come!\" O let the words",
+        "Linger on the trembling chords;",
+        "Let the \"little while\" between",
+        "In their golden light be seen;",
+        "Let us think how heav'n and home",
+        "Lie beyond that \"Till He come!\""
+      ]
+    },
+    {
+      "lines": [
+        "When the weary ones we love",
+        "Enter on their rest above,",
+        "When their words of love and cheer",
+        "Fall no longer on our ear,",
+        "Hush! be ev'ry murmur dumb,",
+        "It is only \"Till He come!\""
+      ]
+    },
+    {
+      "lines": [
+        "Clouds and darkness round us press;",
+        "Would we have one sorrow less?",
+        "All the sharpness of the cross,",
+        "All that tells the world is loss,",
+        "Death, and darkness, and the tomb,",
+        "Pain us only \"Till He come!\""
+      ]
+    },
+    {
+      "lines": [
+        "Sweet the feast of love divine,",
+        "Broken bread and outpoured wine;",
+        "Sweet memorials, 'till the Lord",
+        "Call us round His heav'nly board,",
+        "Some from earth, from glory some,",
+        "Severed only \"Till He come!\""
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:TillHeCome"
+}

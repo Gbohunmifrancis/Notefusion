@@ -1,0 +1,52 @@
+{
+  "title": "Nothing but Christ",
+  "tune": "hursley",
+  "text": [
+    {
+      "name": "Samuel O'Malley Cluff",
+      "born": 1837,
+      "died": 1910,
+      "role": "Words (1920)"
+    }
+  ],
+  "textPublished": 1920,
+  "description": "Nothing but Christ in Tonic Solfa: the solfa line by line with the words, staff notation, all 3 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Samuel O'Malley Cluff, first published in 1920. The tune, HURSLEY, is by Katholisches Gesangbuch (1774). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Noth-ing but Christ,_ as on_ we tread, The Gift un-priced,_ God's liv_-ing Bread, With staff in hand and feet well shod, Noth-ing but Christ, the Christ_ of God.",
+  "verses": [
+    {
+      "lines": [
+        "Nothing but Christ, as on we tread,",
+        "The Gift unpriced, God's living Bread,",
+        "With staff in hand and feet well shod,",
+        "Nothing but Christ, the Christ of God."
+      ]
+    },
+    {
+      "lines": [
+        "Ev'rything loss for Him below,",
+        "Taking the cross wheree'er we go;",
+        "Showing to all, where once He trod,",
+        "Nothing but Christ, the Christ of God."
+      ]
+    },
+    {
+      "lines": [
+        "Nothing save Him, in all our ways,",
+        "Giving the theme for ceaseless praise;",
+        "Our whole resource along the road,",
+        "Nothing but Christ, the Christ of God."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:NothingButChrist"
+}

@@ -1,0 +1,76 @@
+{
+  "title": "We Sing the Praise of Him Who Died",
+  "tune": "federal-street",
+  "text": [
+    {
+      "name": "Thomas Kelly",
+      "born": 1769,
+      "died": 1855,
+      "role": "Words (1815)"
+    }
+  ],
+  "textPublished": 1815,
+  "description": "We Sing the Praise of Him Who Died in Tonic Solfa: the solfa line by line with the words, staff notation, all 6 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by Thomas Kelly, first published in 1815. The tune, FEDERAL STREET, is by Henry Kemble Oliver (1832). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "We sing the praise of_ Him who died, Of Him who died up-on the cross; The sin-ner’s hope let men_ de_-ride, For this we count the world but loss.",
+  "verses": [
+    {
+      "lines": [
+        "We sing the praise of Him who died,",
+        "Of Him who died upon the cross;",
+        "The sinner’s hope let men deride,",
+        "For this we count the world but loss."
+      ]
+    },
+    {
+      "lines": [
+        "Inscribed upon the cross we see",
+        "In shining letters, God is love;",
+        "He bears our sins upon the tree;",
+        "He brings us mercy from above."
+      ]
+    },
+    {
+      "lines": [
+        "The cross! it takes our guilt away;",
+        "It holds the fainting spirit up;",
+        "It cheers with hope the gloomy day,",
+        "And sweetens ev'ry bitter cup."
+      ]
+    },
+    {
+      "lines": [
+        "It makes the coward spirit brave,",
+        "And nerves the feeble arm for fight;",
+        "It takes the terror from the grave,",
+        "And gilds the bed of death with light."
+      ]
+    },
+    {
+      "lines": [
+        "The balm of life, the cure of woe,",
+        "The measure and the pledge of love,",
+        "The sinner’s refuge here below,",
+        "The angels’ theme in Heav’n above."
+      ]
+    },
+    {
+      "lines": [
+        "To Christ, who won for sinners grace",
+        "By bitter grief and anguish sore,",
+        "Be praise from all the ransomed race",
+        "Forever and forevermore."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:WeSingThePraiseOfHimWhoDied"
+}

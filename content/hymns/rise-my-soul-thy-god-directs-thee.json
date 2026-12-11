@@ -1,0 +1,100 @@
+{
+  "title": "Rise My Soul, Thy God Directs Thee",
+  "tune": "stuttgart",
+  "text": [
+    {
+      "name": "John Nelson Darby",
+      "born": 1800,
+      "died": 1882,
+      "role": "Words (1860)"
+    }
+  ],
+  "textPublished": 1860,
+  "description": "Rise My Soul, Thy God Directs Thee in Tonic Solfa: the solfa line by line with the words, staff notation, all 9 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by John Nelson Darby, first published in 1860. The tune, STUTTGART, is by Christian Friedrich Witt (1715). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "Rise, my soul, thy God di-rects thee; Stran-ger hands no more im-pede; Pass thou on, His strength pro-tects thee, Strength that has the cap-tive freed.",
+  "verses": [
+    {
+      "lines": [
+        "Rise, my soul, thy God directs thee;",
+        "Stranger hands no more impede;",
+        "Pass thou on, His strength protects thee,",
+        "Strength that has the captive freed."
+      ]
+    },
+    {
+      "lines": [
+        "Is the wilderness before thee,",
+        "Desert lands where drought abides?",
+        "Heav’nly springs shall there restore thee,",
+        "Fresh from God’s exhaustless tides."
+      ]
+    },
+    {
+      "lines": [
+        "Light divine surrounds thy going,",
+        "God Himself shall mark thy way;",
+        "Secret blessings, richly flowing,",
+        "Lead to everlasting day."
+      ]
+    },
+    {
+      "lines": [
+        "God, thine everlasting portion,",
+        "Feeds thee with the Mighty’s meat;",
+        "Saved from Egypt’s hard extortion,",
+        "Egypt’s food no more to eat."
+      ]
+    },
+    {
+      "lines": [
+        "Art thou weaned from Egypt’s pleasures?",
+        "God in secret shall thee keep;",
+        "There unfold His hidden treasures,",
+        "There His love’s exhaustless deep."
+      ]
+    },
+    {
+      "lines": [
+        "In the desert God will teach thee",
+        "What the God that thou hast found,",
+        "Patient, gracious, pow'rful, holy;",
+        "All His grace shall there abound."
+      ]
+    },
+    {
+      "lines": [
+        "On to Canaan’s rest still wending,",
+        "E’en thy wants and woes shall bring",
+        "Suited grace from high descending;",
+        "Thou shalt taste of mercy’s spring."
+      ]
+    },
+    {
+      "lines": [
+        "Though thy way be long and dreary,",
+        "Eagle strength He’ll still renew;",
+        "Garments fresh, and feet unweary,",
+        "Tell how God hath brought thee through."
+      ]
+    },
+    {
+      "lines": [
+        "When to Canaan’s longloved dwelling",
+        "Love divine thy feet shall bring,",
+        "Thou, with shouts of triumph swelling,",
+        "Zion’s songs in rest shall sing."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:RiseMySoulThyGodDirectsThee"
+}

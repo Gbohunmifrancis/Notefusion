@@ -1,0 +1,60 @@
+{
+  "title": "O Teach Me More of Thy Blest Ways",
+  "tune": "sawley",
+  "text": [
+    {
+      "name": "James Hutton",
+      "born": 1715,
+      "died": 1795,
+      "role": "Words (1880)"
+    }
+  ],
+  "textPublished": 1880,
+  "description": "O Teach Me More of Thy Blest Ways in Tonic Solfa: the solfa line by line with the words, staff notation, all 4 verses, and a piano to sing along with.",
+  "about": [
+    "The words are by James Hutton, first published in 1880. The tune, SAWLEY, is by James Walch (1860). This version of the melody and the words comes from the freehymns data set, which transcribes the Cyber Hymnal's scores."
+  ],
+  "underlay": "O teach me more of Thy_ blest ways! Thou ho-ly Lamb_ of God, And fix and root me in_ Thy grace, As one re-deemed by blood.",
+  "verses": [
+    {
+      "lines": [
+        "O teach me more of Thy blest ways!",
+        "Thou holy Lamb of God,",
+        "And fix and root me in Thy grace,",
+        "As one redeemed by blood."
+      ]
+    },
+    {
+      "lines": [
+        "O tell me often of Thy love,",
+        "Of all Thy grief and pain!",
+        "And let my heart with joy confess",
+        "That thence comes all my gain."
+      ]
+    },
+    {
+      "lines": [
+        "For this, O may I freely count",
+        "Whate’er I have but loss,",
+        "The dearest object of my love,",
+        "Compared with Thee, but dross."
+      ]
+    },
+    {
+      "lines": [
+        "Engrave this deeply on my heart",
+        "With an eternal pen,",
+        "That I may, in some small degree,",
+        "Return Thy love again."
+      ]
+    }
+  ],
+  "source": "freehymns (the Cyber Hymnal's scores)",
+  "sourceUrl": "https://github.com/freehymns/hymns",
+  "licence": "Public domain. The score's own header says “Terms: Public Domain” (it is the Cyber Hymnal's transcription of a hymn whose words and tune are public domain by their dates); the repository it comes from carries no licence file of its own.",
+  "credits": "Melody and words from the freehymns data set (Cyber Hymnal transcriptions), public domain by the dates given.",
+  "updated": "2026-12-11",
+  "reviewed": false,
+  "draft": false,
+  "importedFrom": "freehymns:OTeachMeMore"
+}
